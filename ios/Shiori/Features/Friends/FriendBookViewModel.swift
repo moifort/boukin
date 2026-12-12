@@ -34,6 +34,10 @@ final class FriendBookViewModel {
     /// What the friends said of the story, the reader's own note among
     /// them, for the conversation at the foot of the page.
     private(set) var opinions = FriendOpinions()
+    /// The volumes the friend shares of the book's saga, in reading order,
+    /// for its series row: empty until they come, and the row then holds
+    /// the book alone.
+    private(set) var sagaVolumes: [Book] = []
     /// A write that failed, said in an alert.
     var addFailed: String?
 
@@ -81,6 +85,30 @@ final class FriendBookViewModel {
             }
         }
         isLoading = false
+    }
+
+    /// After the book, never blocking it: the friend's other volumes of its
+    /// saga, heard or read as this one is. A failure leaves the book alone on
+    /// its row.
+    func loadSagaVolumes() async {
+        guard let book = entry?.book, let series = book.series else { return }
+        do {
+            let fetched = Self.railVolumes(of: book, among: try await client.sagaVolumes(friendId, series.id))
+            guard fetched.map(\.id) != sagaVolumes.map(\.id) else { return }
+            withAnimation(.smooth) { sagaVolumes = fetched }
+        } catch {
+            guard !isCancellation(error) else { return }
+            _ = reportError(error)
+        }
+    }
+
+    /// The volumes a book's series row holds: the friend's, heard or read as
+    /// the book is, since a saga held both ways is two sagas; empty when the
+    /// book is not among them, and the row then holds it alone.
+    nonisolated static func railVolumes(of book: Book, among volumes: [Book]) -> [Book] {
+        let heard = book.format == .audiobook
+        let kept = volumes.filter { ($0.format == .audiobook) == heard }
+        return kept.contains { $0.id == book.id } ? kept : []
     }
 
     func loadAudio() async {

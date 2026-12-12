@@ -374,6 +374,15 @@ struct ShowcaseScreen: View {
         return entry
     }
 
+    /// The saga of the friend's book as they share it: the book, then the
+    /// showcase's own later volumes of it.
+    private static func friendSaga(of book: Book) -> [Book] {
+        [book] + Showcase.shelved.filter { volume in
+            volume.authors == book.authors && (volume.series?.volume ?? 1) > (book.series?.volume ?? 1)
+        }
+        .sorted { ($0.series?.volume ?? 0) < ($1.series?.volume ?? 0) }
+    }
+
     @ViewBuilder private var page: some View {
         switch name {
         case "goodreads":
@@ -666,10 +675,12 @@ struct ShowcaseScreen: View {
             // Pushed over the Amis tab, as the app opens it: a back button.
             inTab(.friends) { NavigationStack(path: .constant([0])) {
                 Color.clear.navigationDestination(for: Int.self) { _ in
+                    let entry = Self.friendBook(owned: name == "friend-book")
                     FriendBookPage(
-                        entry: Self.friendBook(owned: name == "friend-book"), friendId: "camille",
+                        entry: entry, friendId: "camille",
                         friendName: Showcase.local("Camille", "Chloe"), added: nil, awaited: [],
-                        formats: [.book, .audiobook]
+                        formats: [.book, .audiobook],
+                        sagaVolumes: Self.friendSaga(of: entry.book)
                     ) { _ in }
                 }
             } }

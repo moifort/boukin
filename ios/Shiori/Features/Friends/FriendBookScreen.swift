@@ -26,6 +26,7 @@ struct FriendBookScreen: View {
     @State private var openAwaited: AwaitedEdition?
     @State private var openAuthor: AuthorDestination?
     @State private var openNarrator: NarratorDestination?
+    @State private var openVolume: Book?
 
     init(
         friendId: String,
@@ -60,6 +61,7 @@ struct FriendBookScreen: View {
                     wished: viewModel.wished,
                     isRecommended: isRecommended,
                     opinions: viewModel.opinions,
+                    sagaVolumes: viewModel.sagaVolumes,
                     isCompleting: viewModel.isPartial
                 ) { action in
                     switch action {
@@ -72,6 +74,7 @@ struct FriendBookScreen: View {
                         if await viewModel.add(status, as: format) { onAdded() }
                     case let .awaitEdition(format): viewModel.awaitEdition(format)
                     case let .wish(format): await viewModel.wish(format)
+                    case let .openVolume(volume): openVolume = volume
                     }
                 }
             } else if let errorMessage = viewModel.errorMessage {
@@ -89,6 +92,8 @@ struct FriendBookScreen: View {
         .task { await viewModel.loadAudio() }
         .task { await viewModel.loadOffer() }
         .task { await viewModel.loadOpinions() }
+        // Once the book names its saga, the seed's or the server's.
+        .task(id: viewModel.entry?.book.series?.id) { await viewModel.loadSagaVolumes() }
         .reloadsOnWideChange {
             await viewModel.load()
             await viewModel.loadAudio()
@@ -100,6 +105,14 @@ struct FriendBookScreen: View {
         }
         .pushesDetail(item: $openNarrator) { narrator in
             NarratorScreen(key: narrator.key, name: narrator.name)
+        }
+        .pushesDetail(item: $openVolume) { volume in
+            FriendBookScreen(
+                friendId: viewModel.friendId,
+                bookId: volume.id,
+                friendName: friendName,
+                seed: volume
+            )
         }
         .pushesDetail(item: $openAwaited) { edition in
             AwaitedEditionScreen(edition: edition) {

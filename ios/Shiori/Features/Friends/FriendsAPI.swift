@@ -477,6 +477,22 @@ enum FriendsAPI {
         )
     }
 
+    /// The volumes a friend shares of a saga, in reading order, for the series
+    /// row of one of their books. Empty when they share none of it.
+    static func sagaVolumes(friendId: String, seriesId: String) async throws -> [Book] {
+        #if DEBUG
+        if Showcase.isOn {
+            return Showcase.shelved.filter { $0.series?.id == seriesId }
+                .sorted { ($0.series?.volume ?? 0) < ($1.series?.volume ?? 0) }
+        }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.FriendSagaVolumesQuery(userId: friendId, id: seriesId)
+        )
+        return data.friendSaga?.volumes.map { Book(row: $0.fragments.friendBookRow) } ?? []
+    }
+
     /// Whether the reader may take a friend's book as an audiobook. Nil for a
     /// book that is not shared with them.
     static func audio(friendId: String, bookId: String) async throws -> AudioAvailability? {

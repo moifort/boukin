@@ -121,6 +121,18 @@ extension FriendBook {
         ),
         inLibrary: true
     )
+
+    /// The saga `preview` opens, as the friend shares it: its first three
+    /// volumes, `preview` the first.
+    static let previewSaga: [Book] = [preview.book] + (2...3).map { number in
+        Book(
+            id: "kkc-\(number)",
+            title: number == 2 ? "La Peur du sage, première partie" : "La Peur du sage, seconde partie",
+            authors: ["Patrick Rothfuss"],
+            series: SeriesMembership(id: "kkc", name: "Chronique du tueur de roi", volume: number, kind: .main),
+            status: number == 2 ? .reading : .toRead
+        )
+    }
 }
 
 extension FriendInvitation {

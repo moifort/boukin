@@ -107,6 +107,40 @@ struct FriendBookViewModelTests {
         #expect(viewModel.addFailed != nil)
     }
 
+    @Test func seriesRowHoldsEveryVolumeTheFriendShares() async {
+        let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: .preview, caching: false)
+        await viewModel.load()
+
+        await viewModel.loadSagaVolumes()
+
+        #expect(viewModel.sagaVolumes.map(\.id) == ["preview", "kkc-2", "kkc-3"])
+    }
+
+    @Test func seriesRowKeepsTheBookAloneWhenTheVolumesFail() async {
+        var client = FriendsClient.preview
+        client.sagaVolumes = { _, _ in throw Boom() }
+        let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: client, caching: false)
+        await viewModel.load()
+
+        await viewModel.loadSagaVolumes()
+
+        #expect(viewModel.sagaVolumes.isEmpty)
+    }
+
+    @Test func seriesRowKeepsTheBooksHeardOrReadAsThisOne() {
+        func volume(_ id: String, _ number: Int, _ format: BookFormat) -> Book {
+            Book(
+                id: id, title: id, authors: [], format: format,
+                series: SeriesMembership(id: "s", name: "S", volume: number, kind: .main), status: .read
+            )
+        }
+        let heard = [volume("a1", 1, .audiobook), volume("a2", 2, .audiobook)]
+        let read = [volume("p1", 1, .book), volume("p2", 2, .book)]
+
+        #expect(FriendBookViewModel.railVolumes(of: heard[1], among: read + heard).map(\.id) == ["a1", "a2"])
+        #expect(FriendBookViewModel.railVolumes(of: read[0], among: heard).isEmpty)
+    }
+
     @Test func awaitedEditionShowsAtOnceAndGivesWayToTheAnswer() async {
         let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: .preview, caching: false)
         await viewModel.load()
