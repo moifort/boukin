@@ -3,7 +3,7 @@ import Foundation
 /// The line a poster carries inside its foot, and the marks beside it, as the
 /// Library tab draws them: always in white. A book being read wears the
 /// bookmark ribbon and says how far it got, "60%", where its pages or its
-/// player tell, else since when it is open; a recording adds a short bar. A book read
+/// player tell, else since the day it was started; a recording adds a short bar. A book read
 /// shows its five stars — a white heart for a favourite — or the day it was
 /// finished. A one-letter unit sticks to its figure, "6j", "68%"; a longer
 /// one stands apart, "3 sem.".
@@ -78,8 +78,12 @@ struct PosterLabel: Hashable, Sendable {
             if let progress = book.progressUnderWay {
                 return PosterLabel(caption: "\(progress)%", marksReading: true, progress: book.listeningProgress)
             }
-            guard let since else { return PosterLabel(caption: String(localized: "Commencé"), marksReading: true) }
-            return PosterLabel(caption: open(since, now: now, calendar: calendar), marksReading: true)
+            // "depuis…" counts from the day the book was opened, not from its
+            // last page: `shelvedAt` moves with every page turned.
+            guard let opened = book.startedAt ?? since else {
+                return PosterLabel(caption: String(localized: "Commencé"), marksReading: true)
+            }
+            return PosterLabel(caption: open(opened, now: now, calendar: calendar), marksReading: true)
         case .read:
             return readLabel(book, now: now, calendar: calendar)
         case .dropped:

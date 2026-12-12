@@ -315,10 +315,10 @@ export const mostRecentOf = <Item>(
   return latest === undefined ? [] : [latest]
 }
 
-/** When each rail of the friends' page orders its books by: the day its
- *  cover's label tells, so the rail reads newest first. A book in progress on
- *  the day it was last read or heard, else started (`shelfDateOf`, which the
- *  app's "depuis…" reads); a heart on its day, an undated one on the book's
+/** When each rail of the friends' page orders its books by, newest first. A
+ *  book in progress on the day it was last read or heard, else started
+ *  (`shelfDateOf`), so live reads lead; its cover's "depuis…" counts from
+ *  `startedAt` instead, the day it was opened. A heart on its day, an undated one on the book's
  *  shelf day; a finish on its day; the pile on the day a book joined it. */
 export const railDates = {
   reading: (book: DatedBook) => shelfDateOf(book),

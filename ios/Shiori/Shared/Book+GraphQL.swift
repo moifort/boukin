@@ -186,6 +186,7 @@ extension ShioriGraphQL.BookSummary {
             rating: rating,
             seriesRating: seriesRating,
             favorite: favorite,
+            startedAt: startedAt.flatMap(GraphQLHelpers.parseISO8601),
             shelvedAt: GraphQLHelpers.parseISO8601(shelvedAt),
             statusChangedAt: GraphQLHelpers.parseISO8601(statusChangedAt)
         )

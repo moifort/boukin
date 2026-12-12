@@ -51,6 +51,28 @@ struct PosterLabelTests {
         #expect(label.progress == nil)
     }
 
+    @Test func aBookBeingReadCountsFromTheDayItWasStartedNotItsLastPage() {
+        var started = book("s", .reading, shelved: 0)
+        started.startedAt = daysAgo(10)
+        let label = PosterLabel.of(started, in: .recent, now: now, calendar: calendar)
+
+        #expect(label.caption == String(localized: "depuis \(10)j"))
+        #expect(label.marksReading)
+    }
+
+    @Test func aBookStartedTodaySaysStartedWhateverItsShelfDay() {
+        var started = book("t", .reading, shelved: 0)
+        started.startedAt = daysAgo(0)
+
+        #expect(PosterLabel.of(started, in: .recent, now: now, calendar: calendar).caption == String(localized: "Commencé"))
+    }
+
+    @Test func aBookBeingReadWithoutAStartFallsBackToItsShelfDay() {
+        let undated = book("u", .reading, shelved: 3)
+
+        #expect(PosterLabel.of(undated, in: .recent, now: now, calendar: calendar).caption == String(localized: "depuis \(3)j"))
+    }
+
     @Test func aPaperBookWithItsPagesKnownSaysHowFarWithoutABar() {
         var open = book("p", .reading, shelved: 6)
         open.pageProgress = 42

@@ -55,6 +55,8 @@ fragment BookSummary on Book {
   shelvedAt
   # How long a book given up on has been set down.
   statusChangedAt
+  # The day a book in progress was opened: its cover's "depuis…".
+  startedAt
   series {
     id
     name
