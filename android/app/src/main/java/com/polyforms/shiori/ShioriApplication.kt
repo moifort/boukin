@@ -12,6 +12,7 @@ import coil3.request.crossfade
 import com.google.firebase.FirebaseApp
 import com.polyforms.shiori.shared.Analytics
 import com.polyforms.shiori.shared.AppContext
+import com.polyforms.shiori.shared.DistributionChannel
 import com.polyforms.shiori.shared.Strings
 import io.sentry.android.core.SentryAndroid
 import okhttp3.OkHttpClient
@@ -30,11 +31,12 @@ class ShioriApplication : Application(), SingletonImageLoader.Factory {
     }
 
     /**
-     * Debug builds never start Sentry, so their noise stays out of the production project; a
-     * release build reports when its DSN was given at build time.
+     * Only what Google Play installed reports, as iOS reports only what the App Store sold: debug,
+     * e2e and benchmark builds, and a release APK pushed by adb, stay out of the readers' project.
      */
     private fun startSentry() {
-        if (BuildConfig.DEBUG || BuildConfig.SENTRY_DSN.isEmpty()) return
+        val installer = DistributionChannel.installerOf(this)
+        if (!DistributionChannel.reportsToSentry(BuildConfig.DEBUG, BuildConfig.SENTRY_DSN, installer)) return
         SentryAndroid.init(this) { options ->
             options.dsn = BuildConfig.SENTRY_DSN
             options.tracesSampleRate = 0.1

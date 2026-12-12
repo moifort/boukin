@@ -296,7 +296,9 @@ Domains live in `server/domain/{domain}/` with `types.ts`, `primitives.ts`, `com
   is reported to Sentry, so a caught-and-recovered failure is logged, never swallowed. Keep the
   message constant and pass the rest apart — `logger.warn('cover lookup failed', { error,
   isbn13 })` — so Sentry groups one problem into one issue and keeps the stack. Sentry
-  activates only in a built bundle with `NITRO_SENTRY_DSN` set.
+  activates only in a built bundle with `NITRO_SENTRY_DSN` set. The apps report production only:
+  the App Store's copies on iOS (never Debug or TestFlight), Play's release copies on Android
+  (never debug, e2e, benchmark or adb); see the Stack sections of the iOS and Android guides.
 - **The reader's language** — lives on the profile (`users/{userId}.language`): written once,
   at onboarding, from `Accept-Language`, and kept whatever the phone says later (a profile older
   than the field takes it at its next launch, through `me`). A resolver

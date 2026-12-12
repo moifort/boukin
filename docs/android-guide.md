@@ -15,7 +15,12 @@ Pixel 8, and the tag is cut only after their validation. The design is
   (`ios/Shiori/Features/*/GraphQL/*.graphql`) and `shared/schema.graphql`. The only
   Android-only operations live in `android/app/src/main/graphql/` (the Play purchase sync).
 - **Firebase Auth** with Google sign-in, **Play Billing** for Premium, **FCM** for alerts,
-  **Sentry** (release builds with a DSN), **Coil** for covers.
+  **Sentry**, **Coil** for covers.
+- **Sentry reports production only**, as on iOS: a release build, given its DSN at build time,
+  installed by Google Play (`DistributionChannel.reportsToSentry`). Debug, e2e and benchmark
+  builds and a release APK pushed by adb never report. Android cannot tell a Play testing track
+  from production at runtime (the same bundle is promoted), so a Play tester's copy still
+  reports. Firebase Analytics is off in debug builds, e2e included (`Analytics.start`).
 - One emulator, `Pixel_9_Pro` (Android 37, Play Store image), created once and reused.
 
 ## The mirror

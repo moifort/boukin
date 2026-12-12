@@ -12,7 +12,11 @@ in line when it is next touched, one domain at a time — never a big-bang rewri
 
 - **SwiftUI**, iOS 26 deployment target, **Swift 6** strict concurrency
 - **Apollo iOS** — typed GraphQL operations, generated into `Generated/GraphQL/` (never edited)
-- **Firebase Auth** (Sign in with Apple), **Sentry**
+- **Firebase Auth** (Sign in with Apple), **Sentry** — production builds only: never in Debug
+  (Xcode, simulator, the e2e nights, the showcase), and of the Release builds only those the
+  App Store sold (`DistributionChannel`): TestFlight never reports. Firebase Analytics is off in
+  Debug and for UI-test runs (`startAnalytics`). The test accounts sign in only in Debug + E2E
+  builds, so they emit neither.
 - Xcode `fileSystemSynchronizedGroups`: a new file is picked up without touching the project
 
 ## The one rule
