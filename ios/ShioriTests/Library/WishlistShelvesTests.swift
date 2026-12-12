@@ -210,14 +210,40 @@ struct WishlistShelvesTests {
         #expect(edition("never", state: .unannounced).addedAt == Date(timeIntervalSince1970: 1_000))
     }
 
-    @Test func anEditionOutLeavesRecentlyAddedForRecentlyAvailable() {
+    private func wished(_ id: String, at date: Date) -> Wish {
+        Wish(
+            id: id, title: id, authors: ["Author"], format: .book, language: nil,
+            seriesName: nil, volume: nil, coverURL: nil, isbn13: nil, origin: .discovery,
+            originLabel: nil, friendId: nil, wishedAt: date
+        )
+    }
+
+    @Test func recentlyAddedKeepsAnEditionAlreadyOut() {
         let now = Date(timeIntervalSince1970: 10_000)
         let list = Wishlist(awaited: [
-            edition("waiting", state: .unannounced, awaitedAt: now),
+            edition("waiting", state: .unannounced, awaitedAt: now.addingTimeInterval(-1)),
             edition("out", state: .available, awaitedAt: now, availableSince: now),
         ])
-        #expect(list.recentlyAdded(now: now).map(\.id) == ["edition-waiting"])
+        #expect(list.recentlyAdded.map(\.id) == ["edition-out", "edition-waiting"])
         #expect(list.recentlyAvailable.map(\.id) == ["out"])
+    }
+
+    @Test func recentlyAddedReachesBackAsFarAsTheListGoes() {
+        let now = Date(timeIntervalSince1970: 10_000_000)
+        let list = Wishlist(wishes: [wished("old", at: now.addingTimeInterval(-40 * 86_400))])
+        #expect(list.recentlyAdded.map(\.id) == ["wish-old"])
+    }
+
+    @Test func recentlyAddedKeepsTheTenLatestNewestFirst() {
+        let wishes = (0..<6).map { wished("w\($0)", at: Date(timeIntervalSince1970: Double($0 * 2) * 1_000)) }
+        let editions = (0..<6).map {
+            edition("e\($0)", state: .announced, awaitedAt: Date(timeIntervalSince1970: Double($0 * 2 + 1) * 1_000))
+        }
+        let list = Wishlist(wishes: wishes, awaited: editions)
+        #expect(list.recentlyAdded.map(\.id) == [
+            "edition-e5", "wish-w5", "edition-e4", "wish-w4", "edition-e3",
+            "wish-w3", "edition-e2", "wish-w2", "edition-e1", "wish-w1",
+        ])
     }
 
     @Test func recentlyAvailableListsTheLastHadFirstAndKeepsTen() {

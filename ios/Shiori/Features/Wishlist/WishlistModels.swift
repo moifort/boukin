@@ -95,19 +95,14 @@ struct Wishlist: Codable, Sendable, Equatable {
 
     var isEmpty: Bool { wishes.isEmpty && awaited.isEmpty }
 
-    /// How far back "Récemment ajoutés" reaches.
-    static let recentDays = 30
+    /// How many covers "Récemment ajoutés" holds at most.
+    static let recentlyAddedLimit = 10
 
-    /// What came onto the list in the last month, wished for or awaited, the
-    /// latest first, each at the day it was added. An edition out is left to
-    /// "Récemment disponibles": one cover in one of the two rails.
-    func recentlyAdded(now: Date = .now, calendar: Calendar = .current) -> [WishlistEntry] {
-        guard let since = calendar.date(byAdding: .day, value: -Self.recentDays, to: now) else { return [] }
-        let entries = wishes.map(WishlistEntry.wish) + awaited.filter { $0.state != .available }.map(WishlistEntry.edition)
-        return entries
-            .filter { ($0.addedAt ?? .distantPast) >= since }
-            .sorted { ($0.addedAt ?? .distantPast) > ($1.addedAt ?? .distantPast) }
-    }
+    /// The last books that came onto the list, whatever they are: wished for
+    /// or awaited, out or not, however long ago, the latest first. An edition
+    /// out may sit here and in "Récemment disponibles" both: the reader asked
+    /// for this rail unfiltered.
+    var recentlyAdded: [WishlistEntry] { Array(entries.prefix(Self.recentlyAddedLimit)) }
 
     /// How many covers "Récemment disponibles" holds at most.
     static let recentlyAvailableLimit = 10
