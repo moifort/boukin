@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { UserId } from '~/domain/shared/types'
+import type { HomePrompt, MeView } from '~/domain/user/types'
 import { fakeDb, resetFakeFirestore, startFakeRequest } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
@@ -259,5 +260,46 @@ describe('changing the avatar', () => {
 
     expect(fake.data('users', reader)?.firstName).toBe('Alix')
     expect(fake.data('users', reader)?.avatar).toEqual({ kind: 'hero', hero: 'merlin' })
+  })
+})
+
+describe('home prompts', () => {
+  const meWith = (dismissedPrompts: HomePrompt[]): MeView => ({
+    userId: reader,
+    admin: false,
+    dismissedPrompts,
+  })
+
+  test('runs no reads when the reader dismissed all three prompts', async () => {
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+
+    const prompts = await UserUseCase.homePrompts(meWith(['audible', 'kindle', 'friends']))
+
+    expect(prompts).toEqual([])
+    expect(fake.docReads - before.docs).toBe(0)
+    expect(fake.queryReads - before.queries).toBe(0)
+  })
+
+  test('skips the friendships query when only friends is dismissed', async () => {
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+
+    const prompts = await UserUseCase.homePrompts(meWith(['friends']))
+
+    expect(prompts).toEqual(['audible', 'kindle'])
+    expect(fake.docReads - before.docs).toBe(2)
+    expect(fake.queryReads - before.queries).toBe(0)
+  })
+
+  test('skips each dismissed connection read independently', async () => {
+    const beforeAudible = { docs: fake.docReads, queries: fake.queryReads }
+    expect(await UserUseCase.homePrompts(meWith(['audible']))).toEqual(['kindle', 'friends'])
+    expect(fake.docReads - beforeAudible.docs).toBe(1)
+    expect(fake.queryReads - beforeAudible.queries).toBe(1)
+
+    startFakeRequest()
+    const beforeKindle = { docs: fake.docReads, queries: fake.queryReads }
+    expect(await UserUseCase.homePrompts(meWith(['kindle']))).toEqual(['audible', 'friends'])
+    expect(fake.docReads - beforeKindle.docs).toBe(1)
+    expect(fake.queryReads - beforeKindle.queries).toBe(1)
   })
 })
