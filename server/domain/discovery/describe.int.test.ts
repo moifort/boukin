@@ -318,6 +318,68 @@ describe('a saga’s volume announced', () => {
     expect(fake.docWrites - writes).toBe(0)
   })
 
+  test('keeps the cover its catalogue holds when its watch lists the volume without one', async () => {
+    // The watch is read first and the catalogue skipped: the page's cover must not replace
+    // the one every reader of the edition sees on the saga's strip (audit, 2026-12-13).
+    const heard = seriesKeyOf('Dungeon Crawler Carl', 'Matt Dinniman', 'audiobook')
+    const kept = 'https://m.media-amazon.com/carl3-kept.jpg'
+    fake.seed('saga-watches', `${heard}--fr`, {
+      key: `${heard}--fr`,
+      seriesId: heard,
+      name: 'Dungeon Crawler Carl',
+      author: 'Matt Dinniman',
+      language: 'fr',
+      checkedAt: new Date(),
+      volumes: [{ number: 3, title: 'Carl 3', date: '2022-05-02' }],
+    })
+    fake.seed('series', `${heard}~fr`, {
+      id: `${heard}~fr`,
+      saga: heard,
+      language: 'fr',
+      name: 'Dungeon Crawler Carl',
+      author: 'Matt Dinniman',
+      volumes: [{ number: 3, title: 'Carl 3', kind: 'main', covers: { fr: kept } }],
+      catalogedAt: new Date(),
+    })
+    type Catalogue = { volumes: { covers?: Record<string, string> }[] }
+
+    const opened = await DiscoveryUseCase.describeVolume(
+      reader,
+      { saga: heard, language: 'fr', number: VolumeNumber(3) } as never,
+      'fr',
+    )
+
+    expect(opened).toMatchObject({ describedCoverUrl: 'https://m.media-amazon.com/carl4.jpg' })
+    expect(
+      (fake.data('series', `${heard}~fr`) as Catalogue).volumes.map((entry) => entry.covers?.fr),
+    ).toEqual([kept])
+  })
+
+  test('reads no catalogue when its watch lists the volume and its page found no cover', async () => {
+    fake.seed('saga-watches', `${printed}--fr`, {
+      key: `${printed}--fr`,
+      seriesId: printed,
+      name: 'Dungeon Crawler Carl',
+      author: 'Matt Dinniman',
+      language: 'fr',
+      checkedAt: new Date(),
+      volumes: [{ number: 4, title: 'Carl 4', date: '2027-03-12', isbn13: '9782226488190' }],
+    })
+    // Described once, so the next opening reads only what it draws.
+    const opening = { saga: printed, language: 'fr', number: VolumeNumber(4) } as never
+    await DiscoveryUseCase.describeVolume(reader, opening, 'fr')
+
+    startFakeRequest()
+    const [docReads, queryReads] = [fake.docReads, fake.queryReads]
+    const again = await DiscoveryUseCase.describeVolume(other, opening, 'fr')
+
+    expect(again).toMatchObject({ described: true })
+    expect((again as { describedCoverUrl?: string }).describedCoverUrl).toBeUndefined()
+    // The watch and the release: no catalogue.
+    expect(fake.docReads - docReads).toBe(2)
+    expect(fake.queryReads - queryReads).toBe(0)
+  })
+
   test('is not found when neither a watch nor the catalogue holds it', async () => {
     expect(
       await DiscoveryUseCase.describeVolume(

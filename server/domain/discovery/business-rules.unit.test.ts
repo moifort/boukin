@@ -1292,6 +1292,18 @@ describe('volumeCoverFoundOf', () => {
     )
   })
 
+  test('keeps the catalogue’s cover when the watch shown lacks one', () => {
+    // A watch's volume without a cover says nothing of the catalogue's: one reader's opening
+    // must not swap the cover every reader of the edition sees.
+    expect(volumeCoverFoundOf(shown, { describedCoverUrl: found }, kept)).toBe(undefined)
+    expect(volumeCoverFoundOf(shown, { describedCoverUrl: found }, undefined)).toBe(found)
+  })
+
+  test('gives the catalogue a picked cover over its own, unless it draws it already', () => {
+    expect(volumeCoverFoundOf(shown, { chosenCoverUrl: picked }, kept)).toBe(picked)
+    expect(volumeCoverFoundOf(shown, { chosenCoverUrl: picked }, picked)).toBe(undefined)
+  })
+
   test('writes nothing when the page found no cover', () => {
     expect(volumeCoverFoundOf(shown, {})).toBe(undefined)
   })
