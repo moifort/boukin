@@ -58,6 +58,7 @@ import { watchedReleasesWrittenIn } from '~/system/migration/migrations/060-watc
 import { serbianEditionsFromLaguna } from '~/system/migration/migrations/061-serbian-editions-from-laguna'
 import { coversFoundOnAmazon } from '~/system/migration/migrations/062-covers-found-on-amazon'
 import { serbianShelfCaughtUp } from '~/system/migration/migrations/063-serbian-shelf-caught-up'
+import { goodreadsShelfCaughtUp } from '~/system/migration/migrations/064-goodreads-shelf-caught-up'
 import type { Migration } from '~/system/migration/types'
 
 // Forward-only, sequential, no rollback. Adding a new optional field or a new
@@ -128,4 +129,5 @@ export const migrations: Migration[] = [
   serbianEditionsFromLaguna,
   coversFoundOnAmazon,
   serbianShelfCaughtUp,
+  goodreadsShelfCaughtUp,
 ]
