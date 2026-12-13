@@ -86,6 +86,11 @@ struct WishlistPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Liste d'envies")
+        // The same "Partager" as the library's: its lists, the wish list's
+        // "Idées cadeaux" among them.
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { ShareListsButton() }
+        }
         .refreshable(until: isLoading) { onAction(.refresh) }
         .overlay { emptyState }
     }
