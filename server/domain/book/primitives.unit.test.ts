@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   BookFormatValue,
+  BookId,
   CoverUrl,
   GenreValue,
   Isbn13,
@@ -8,6 +9,19 @@ import {
   StarRating,
   Subgenre,
 } from '~/domain/book/primitives'
+
+describe('BookId', () => {
+  test('accepts a normal book id', () => {
+    expect(String(BookId('abc'))).toBe('abc')
+    expect(String(BookId('saga--author~fr'))).toBe('saga--author~fr')
+  })
+
+  test('refuses Firestore path separators and dot segments', () => {
+    expect(() => BookId('a/b')).toThrow()
+    expect(() => BookId('.')).toThrow()
+    expect(() => BookId('..')).toThrow()
+  })
+})
 
 describe('Isbn13', () => {
   test('accepts a valid ISBN-13 and strips its separators', () => {

@@ -18,11 +18,12 @@ import type {
   Synopsis as SynopsisType,
 } from '~/domain/book/types'
 import { BOOK_FORMATS, BOOK_LANGUAGES, GENRES } from '~/domain/book/types'
+import { documentIdPart } from '~/domain/shared/primitives'
 
 export { BookTitle, StarRating, Year } from '~/domain/shared/primitives'
 
 export const BookId = (value: unknown) => {
-  const v = z.string().min(1).max(200).parse(value)
+  const v = documentIdPart(200).parse(value)
   return make<BookIdType>()(v)
 }
 

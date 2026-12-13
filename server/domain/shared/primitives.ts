@@ -15,8 +15,21 @@ import type {
   Year as YearType,
 } from '~/domain/shared/types'
 
+/** A Firestore document id (or one part of a composite id): Firestore treats
+ *  `/` as a path separator and refuses `.` and `..` outright. */
+export const documentIdPart = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine(
+      (id) => !id.includes('/') && id !== '.' && id !== '..',
+      'a document id cannot contain / or be . or ..',
+    )
+
+// Firebase Auth uids are at most 128 characters.
 export const UserId = (value: unknown) => {
-  const v = z.string().min(1).parse(value)
+  const v = documentIdPart(128).parse(value)
   return make<UserIdType>()(v)
 }
 

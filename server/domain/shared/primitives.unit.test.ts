@@ -1,5 +1,20 @@
 import { describe, expect, test } from 'bun:test'
-import { AuthorName, BookTitle, Day } from '~/domain/shared/primitives'
+import { AuthorName, BookTitle, Day, UserId } from '~/domain/shared/primitives'
+
+describe('UserId', () => {
+  test('accepts a normal user id up to 128 characters', () => {
+    expect(String(UserId('abc'))).toBe('abc')
+    expect(String(UserId('saga--author~fr'))).toBe('saga--author~fr')
+    expect(String(UserId('a'.repeat(128)))).toBe('a'.repeat(128))
+  })
+
+  test('refuses Firestore path separators, dot segments and ids past 128 characters', () => {
+    expect(() => UserId('a/b')).toThrow()
+    expect(() => UserId('.')).toThrow()
+    expect(() => UserId('..')).toThrow()
+    expect(() => UserId('a'.repeat(129))).toThrow()
+  })
+})
 
 describe('a calendar day', () => {
   test('is a dashed year, month and day', () => {

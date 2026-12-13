@@ -11,18 +11,18 @@ import type {
   VolumeNumber as VolumeNumberType,
 } from '~/domain/series/types'
 import { VOLUME_KINDS } from '~/domain/series/types'
-import { singleSpaced } from '~/domain/shared/primitives'
+import { documentIdPart, singleSpaced } from '~/domain/shared/primitives'
 import { slugify } from '~/utils/slug'
 
 export const SagaKey = (value: unknown) => {
-  const v = z.string().min(1).max(200).parse(value)
+  const v = documentIdPart(200).parse(value)
   return make<SagaKeyType>()(v)
 }
 
 /** A series id as a client sends it: an edition's, or — from a build older
  *  than the edition ids — a bare saga key, which the API still accepts. */
 export const SeriesId = (value: unknown) => {
-  const v = z.string().min(1).max(200).parse(value)
+  const v = documentIdPart(200).parse(value)
   return make<SeriesIdType>()(v)
 }
 
