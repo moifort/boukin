@@ -39,7 +39,8 @@ struct PosterLabel: Hashable, Sendable {
         case pile
         /// The books read: the stars, or "Lu le 3 oct.".
         case read
-        /// The favourites on the entry screen: the year they were read.
+        /// The favourites on the entry screen: the month they were read,
+        /// "Janv. 2025".
         case lovedByYear
         /// A rail whose title already says the heart, as a friend's
         /// "Derniers coups de cœur": the book's genre, short enough for the
@@ -55,7 +56,7 @@ struct PosterLabel: Hashable, Sendable {
             return PosterLabel(caption: since.map { waited($0, now: now, calendar: calendar) } ?? "")
         case .lovedByYear:
             if let date = since, book.status == .read {
-                return PosterLabel(caption: String(localized: "Lu en \(String(calendar.component(.year, from: date)))"))
+                return PosterLabel(caption: monthRead(date, calendar: calendar))
             }
             return PosterLabel(caption: book.authorLine)
         case .read:
@@ -103,6 +104,16 @@ struct PosterLabel: Hashable, Sendable {
         if calendar.isDate(date, inSameDayAs: now) { return PosterLabel(caption: String(localized: "Lu aujourd'hui")) }
         if calendar.isDateInYesterday(date, relativeTo: now) { return PosterLabel(caption: String(localized: "Lu hier")) }
         return PosterLabel(caption: String(localized: "Lu le \(date.formatted(.dateTime.day().month(.abbreviated)))"))
+    }
+
+    /// The month a book was read, abbreviated, with its year: "Janv. 2025".
+    static func monthRead(_ date: Date, calendar: Calendar = .current) -> String {
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).year()
+        style.calendar = calendar
+        style.locale = calendar.locale ?? .current
+        style.timeZone = calendar.timeZone
+        let month = date.formatted(style)
+        return month.prefix(1).uppercased() + month.dropFirst()
     }
 
     /// Whole stars, and a half where the rating has one: "★★★★", "★★★½".

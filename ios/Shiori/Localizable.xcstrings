@@ -11185,22 +11185,6 @@
         }
       }
     },
-    "Lu en %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read in %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lu en %@"
-          }
-        }
-      }
-    },
     "Lu hier" : {
       "localizations" : {
         "en" : {

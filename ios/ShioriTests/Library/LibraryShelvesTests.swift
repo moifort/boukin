@@ -43,6 +43,12 @@ struct PosterLabelTests {
         #expect(PosterLabel.readOn(daysAgo(20), now: now, calendar: calendar) == String(localized: "lu le \(day)"))
     }
 
+    @Test func aFavouriteOnTheEntryScreenSaysTheMonthItWasRead() {
+        var loved = Book(id: "loved", title: "loved", authors: ["Auteur"], status: .read)
+        loved.shelvedAt = calendar.date(from: DateComponents(year: 2025, month: 1, day: 14, hour: 12))
+        #expect(PosterLabel.of(loved, in: .lovedByYear, now: now, calendar: calendar).caption == "Janv. 2025")
+    }
+
     @Test func aPaperBookBeingReadWearsTheBookmarkAndNoPercentage() {
         let label = PosterLabel.of(book("p", .reading, shelved: 6), in: .recent, now: now, calendar: calendar)
 
