@@ -316,12 +316,13 @@ export const mostRecentOf = <Item>(
 }
 
 /** When each rail of the friends' page orders its books by, newest first. A
- *  book in progress on the day it was last read or heard, else started
- *  (`shelfDateOf`), so live reads lead; its cover's "depuis…" counts from
- *  `startedAt` instead, the day it was opened. A heart on its day, an undated one on the book's
- *  shelf day; a finish on its day; the pile on the day a book joined it. */
+ *  book in progress on the day it was started, the date its cover's
+ *  "depuis…" counts from, so the rail reads 2j, 13j, 4 mois in order; one
+ *  never marked started on its shelf day (`shelfDateOf`). A heart on its day,
+ *  an undated one on the book's shelf day; a finish on its day; the pile on
+ *  the day a book joined it. */
 export const railDates = {
-  reading: (book: DatedBook) => shelfDateOf(book),
+  reading: (book: DatedBook) => book.startedAt ?? shelfDateOf(book),
   favorites: (book: DatedBook) => book.favoritedAt ?? shelfDateOf(book),
   finished: (book: DatedBook) => book.finishedAt,
   pile: (book: DatedBook) => book.addedAt,

@@ -478,3 +478,43 @@ describe('mostRecentOf', () => {
     expect(mostRecentOf([], railDates.reading)).toEqual([])
   })
 })
+
+describe('railDates.reading', () => {
+  test('orders books in progress by the day they were started, not last read', () => {
+    const rail = mergedRail(
+      [
+        {
+          friendId: 'lamia' as UserId,
+          books: [
+            {
+              title: 'Started long ago, read today',
+              status: 'reading' as const,
+              addedAt: day(0),
+              startedAt: day(1),
+              currentPageAt: day(20),
+            },
+          ],
+        },
+        {
+          friendId: 'guillaume' as UserId,
+          books: [
+            {
+              title: 'Started recently',
+              status: 'reading' as const,
+              addedAt: day(0),
+              startedAt: day(10),
+              currentPageAt: day(11),
+            },
+          ],
+        },
+      ],
+      railDates.reading,
+      10,
+    )
+
+    expect(rail.map(({ book }) => book.title)).toEqual([
+      'Started recently',
+      'Started long ago, read today',
+    ])
+  })
+})
