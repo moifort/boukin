@@ -5,7 +5,7 @@ import { awaitedByAuthorOf, viewOf } from '~/domain/awaited-edition/business-rul
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
 import { BookQuery } from '~/domain/book/query'
-import type { Book, BookLanguage } from '~/domain/book/types'
+import type { Book, BookLanguage, CoverUrl } from '~/domain/book/types'
 import {
   type Announcement,
   AUTHOR_WATCH_EVERY_MS,
@@ -462,7 +462,7 @@ export namespace DiscoveryUseCase {
       now,
     )
     if (typeof view === 'string' || 'failed' in view) return view
-    await recordVolumeCover(shown, view)
+    await recordVolumeCover(shown, view, catalogue === undefined)
     return view
   }
 
@@ -472,17 +472,41 @@ export namespace DiscoveryUseCase {
    *  just replaced (2026-12-12, Mona Lisa disjoncte). Shared, as the catalogue
    *  is: one reader's opening draws it for every reader of that edition. Costs
    *  no lookup — the cover was found by the description — and nothing once the
-   *  catalogue holds it. A failed write leaves the page as it was answered. */
-  const recordVolumeCover = async (shown: ShownVolume, view: ReleaseView): Promise<void> => {
-    const coverUrl = volumeCoverFoundOf(shown, view)
-    if (!coverUrl) return
+   *  catalogue holds it. A failed write leaves the page as it was answered.
+   *
+   *  When `shown` came from the watch (`fromWatch`), the catalogue was not read:
+   *  it is read only when a described cover would be written, so a cover the
+   *  catalogue already holds is kept (audit, 2026-12-13). */
+  const recordVolumeCover = async (
+    shown: ShownVolume,
+    view: ReleaseView,
+    fromWatch: boolean,
+  ): Promise<void> => {
+    const candidate = volumeCoverFoundOf(shown, view)
+    if (!candidate) return
     try {
+      const catalogueCoverUrl =
+        fromWatch && !view.chosenCoverUrl
+          ? await catalogueCoverOf(shown.saga.seriesId, shown.saga.language, shown.number)
+          : undefined
+      const coverUrl = volumeCoverFoundOf(shown, view, catalogueCoverUrl)
+      if (!coverUrl) return
       await SeriesCommand.recordReleases(shown.saga.seriesId, shown.saga.language, [
         { volume: shown.number, title: shown.title, coverUrl },
       ])
     } catch (error) {
       logger.warn('volume cover not recorded', { error, saga: shown.saga.seriesId })
     }
+  }
+
+  /** The cover a saga's catalogue draws for one volume in one edition. */
+  const catalogueCoverOf = async (
+    saga: SagaKey,
+    language: BookLanguage,
+    number: VolumeNumber,
+  ): Promise<CoverUrl | undefined> => {
+    const catalogue = await SeriesQuery.byId({ saga, language })
+    return catalogue ? catalogueVolumeOf(catalogue, language, number)?.coverUrl : undefined
   }
 
   /** Describe a book Découvrir shows — a saga's volume, an edition awaited,

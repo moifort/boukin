@@ -607,13 +607,19 @@ export const catalogueVolumeOf = (
  *  the one a reader picked by hand, else the one its description found when the
  *  catalogue had none. Undefined when the catalogue already draws the page's
  *  cover, or the page found none. The reader's photo and a cover found
- *  elsewhere are never the edition's: they stay on the page. */
+ *  elsewhere are never the edition's: they stay on the page.
+ *
+ *  `catalogueCoverUrl` is the catalogue's own cover for the volume, given when
+ *  `shown` came from the saga's watch: a watch's volume without a cover says
+ *  nothing of the catalogue's, which a description must not replace. */
 export const volumeCoverFoundOf = (
   shown: ShownVolume,
   view: Pick<ReleaseView, 'chosenCoverUrl' | 'describedCoverUrl'>,
+  catalogueCoverUrl?: CoverUrl,
 ): CoverUrl | undefined => {
-  const drawn = view.chosenCoverUrl ?? (shown.coverUrl ? undefined : view.describedCoverUrl)
-  return drawn && drawn !== shown.coverUrl ? drawn : undefined
+  const held = shown.coverUrl ?? catalogueCoverUrl
+  const drawn = view.chosenCoverUrl ?? (held ? undefined : view.describedCoverUrl)
+  return drawn && drawn !== shown.coverUrl && drawn !== catalogueCoverUrl ? drawn : undefined
 }
 
 /** What the server knows of a saga's volume before its description: the
