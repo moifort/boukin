@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { graphql } from 'graphql'
 import type { UserId } from '~/domain/shared/types'
-import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
+import { type FakeFirestore, fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 import { offlineCatalogues } from '~/test/offline-catalogues'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
@@ -15,8 +15,10 @@ const { schema } = await import('~/domain/shared/graphql/schema')
 
 const userId = 'reader-1' as UserId
 
+let fake: FakeFirestore
+
 beforeEach(() => {
-  resetFakeFirestore()
+  fake = resetFakeFirestore()
 })
 
 const execute = (source: string) => graphql({ schema, source, contextValue: { event: {}, userId } })
@@ -138,5 +140,14 @@ describe('what a reader makes of a saga, through the API', () => {
     const result = await execute(`{ series(id: "${DUNE}") { id } }`)
     expect(result.errors).toBeUndefined()
     expect(result.data?.series).toBeNull()
+  })
+
+  test('refuses a series id Firestore would read as a path', async () => {
+    const result = await execute(
+      'mutation { rateSeries(seriesId: "a/sub/doc", rating: 5) { rating } }',
+    )
+
+    expect(result.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(fake.docWrites).toBe(0)
   })
 })
