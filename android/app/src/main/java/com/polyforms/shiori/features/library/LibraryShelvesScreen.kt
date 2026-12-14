@@ -69,7 +69,7 @@ fun LibraryShelvesScreen(
         ) { action ->
             when (action) {
                 is LibraryShelvesAction.OpenBook -> open(LibraryDestination.BookPage(action.book))
-                is LibraryShelvesAction.OpenShelf -> open(LibraryDestination.Shelf(action.shelf, viewModel.view, formats = viewModel.formats))
+                is LibraryShelvesAction.OpenShelf -> open(LibraryDestination.Shelf(action.shelf, viewModel.view, formats = viewModel.formats, genres = viewModel.shelves.genres.map { it.genre }))
                 LibraryShelvesAction.OpenSeriesShelf -> open(LibraryDestination.SeriesShelf())
                 is LibraryShelvesAction.OpenSeries -> open(LibraryDestination.Series(action.series.seriesId))
                 LibraryShelvesAction.OpenAuthors -> open(LibraryDestination.Authors())
@@ -77,7 +77,15 @@ fun LibraryShelvesScreen(
                 LibraryShelvesAction.OpenNarrators -> open(LibraryDestination.Narrators())
                 is LibraryShelvesAction.OpenNarrator -> open(LibraryDestination.Narrator(NarratorDestination(action.narrator.key, action.narrator.name)))
                 LibraryShelvesAction.OpenWishlist -> open(LibraryDestination.Wishlist)
-                is LibraryShelvesAction.OpenGenre -> open(LibraryDestination.Genre(action.genre))
+                // A genre tile opens "Livres" on its genre, its pill chosen.
+                is LibraryShelvesAction.OpenGenre -> open(
+                    LibraryDestination.Shelf(
+                        BookShelf.ALL,
+                        viewModel.view.copy(genre = action.genre),
+                        formats = viewModel.formats,
+                        genres = viewModel.shelves.genres.map { it.genre },
+                    ),
+                )
                 is LibraryShelvesAction.SelectFormat -> viewModel.select(action.format)
                 is LibraryShelvesAction.SelectSubgenre -> viewModel.select(action.subgenre)
                 is LibraryShelvesAction.Menu -> quick(action.book, action.action)

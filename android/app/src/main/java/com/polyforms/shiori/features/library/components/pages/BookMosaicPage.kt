@@ -75,6 +75,7 @@ sealed interface BookShelfAction {
     data class SelectStatus(val status: ReadingStatus?) : BookShelfAction
     data class SelectFavorite(val favorite: Boolean) : BookShelfAction
     data class SelectFormat(val format: BookFormat?) : BookShelfAction
+    data class SelectGenre(val genre: com.polyforms.shiori.shared.BookGenre?) : BookShelfAction
     data class Menu(val book: Book, val action: BookQuickAction) : BookShelfAction
     data class Reached(val id: String) : BookShelfAction
     data object LoadMore : BookShelfAction
@@ -122,7 +123,8 @@ fun LazyGridScope.fullWidth(key: Any, inset: Dp = 0.dp, contentType: Any? = null
  * "Livres": every book, five covers to a row, month by month, narrowed from the bar
  * ([MosaicStatusMenu]) to one reading status and to the favourites — then titled "Coups de cœur",
  * under their year, with the share at the menu's foot. Every shelf of the reader's books opens
- * here: the rails' headers, the pile's, the statistics. A friend's "Livres" is this same page over
+ * here: the rails' headers, the pile's, the statistics. Its pills narrow it to a genre, as the
+ * pile's do: a genre tile of the Library opens it on its own. A friend's "Livres" is this same page over
  * their books, with the friend's long press, which leaves their record alone.
  *
  * [ownedByReader]: on a friend's shelf, whether the reader holds a book already; the long press
@@ -142,6 +144,9 @@ fun BookMosaicPage(
     title: String = BookShelf.ALL.title,
     /** Whether the favourites alone are kept; null where the menu offers no such choice, on a friend's shelf. */
     favorite: Boolean? = null,
+    /** The genre pills, which take the place of the formats' on the reader's own shelf, and the one chosen. */
+    genres: List<com.polyforms.shiori.shared.BookGenre> = emptyList(),
+    selectedGenre: com.polyforms.shiori.shared.BookGenre? = null,
     onAction: suspend (BookShelfAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -151,7 +156,15 @@ fun BookMosaicPage(
     val isShowingDropped = selectedStatus == ReadingStatus.DROPPED
     ShelfGrid(5, 2.dp, { onAction(BookShelfAction.Refresh) }) {
         fullWidth("title", contentType = "title") { LargeTitle(title) }
-        if (formats.size > 1) {
+        if (genres.size > 1) {
+            fullWidth("pills", contentType = "pills") {
+                Box(Modifier.padding(bottom = 8.dp)) {
+                    FilterPills(genres.map { FilterPill(it.name, it.label) }, selectedGenre?.name, { id ->
+                        send(BookShelfAction.SelectGenre(id?.let { com.polyforms.shiori.shared.BookGenre.valueOf(it) }))
+                    })
+                }
+            }
+        } else if (formats.size > 1) {
             fullWidth("pills", contentType = "pills") {
                 Box(Modifier.padding(bottom = 8.dp)) {
                     FilterPills(formats.map { FilterPill(it.name, it.shelfLabel) }, selectedFormat?.name, { id ->
@@ -177,6 +190,8 @@ fun BookMosaicPage(
                         isLoading -> CircularProgressIndicator()
                         errorMessage != null -> FailureState(L("Bibliothèque indisponible"), errorMessage) { onAction(BookShelfAction.Refresh) }
                         favorite == true -> EmptyState("heart", L("Aucun coup de cœur"), L("Les livres que vous aimez s'afficheront ici."))
+                        // A genre with no book under the status chosen.
+                        selectedGenre != null -> EmptyState("book-slash", L("Aucun livre"), "")
                         selectedStatus != null -> EmptyState(selectedStatus.symbol, L("Aucun livre"), L("Aucun livre de la bibliothèque n'a ce statut."))
                     }
                 }

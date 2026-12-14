@@ -32,11 +32,12 @@ fun BookShelfScreen(
     view: ShelvesView = ShelvesView(),
     status: ReadingStatus? = null,
     formats: List<BookFormat> = emptyList(),
+    genres: List<com.polyforms.shiori.shared.BookGenre> = emptyList(),
     client: LibraryClient = LibraryClient.live,
     shareClient: ShareListsClient = ShareListsClient.live,
 ) {
     val scope = rememberCoroutineScope()
-    val viewModel = remember { BookShelfViewModel(client, scope, view, status ?: shelf.status, shelf.favorite, formats) }
+    val viewModel = remember { BookShelfViewModel(client, scope, view, status ?: shelf.status, shelf.favorite, formats, genres) }
     val navigator = currentNavigator
     fun open(destination: LibraryDestination) = navigator.push { LibraryDestinationScreen(destination, client) }
     val quick = rememberBookQuickActions(client, ::open)
@@ -50,6 +51,7 @@ fun BookShelfScreen(
             is BookShelfAction.SelectStatus -> viewModel.select(action.status)
             is BookShelfAction.SelectFavorite -> viewModel.select(action.favorite)
             is BookShelfAction.SelectFormat -> viewModel.select(action.format)
+            is BookShelfAction.SelectGenre -> viewModel.select(action.genre)
             is BookShelfAction.Menu -> quick(action.book, action.action)
             is BookShelfAction.Reached -> viewModel.prefetchIfNeeded(action.id)
             BookShelfAction.LoadMore -> viewModel.loadMore()
@@ -68,6 +70,8 @@ fun BookShelfScreen(
             viewModel.errorMessage,
             viewModel.hasMore,
             viewModel.loadMoreFailed,
+            genres = viewModel.shownGenres,
+            selectedGenre = viewModel.query.view.genre,
             title = viewModel.title,
             favorite = viewModel.query.favorite,
             onAction = handle,
