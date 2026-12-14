@@ -30,6 +30,7 @@ import {
   type AwardedWork,
   type AwardedWorkView,
   type AwardSection,
+  type AwardWorkKey,
 } from '~/domain/award/types'
 import { BookQuery } from '~/domain/book/query'
 import { todayOf } from '~/domain/discovery/business-rules'
@@ -106,10 +107,11 @@ export namespace AwardUseCase {
   }
 
   /** "Pas intéressé" on a winner: gone from the lists, in every format. */
-  export const dismiss = (userId: UserId, key: string) => AwardCommand.dismiss(userId, key)
+  export const dismiss = (userId: UserId, key: AwardWorkKey) => AwardCommand.dismiss(userId, key)
 
   /** The red thumb pressed again: the winner is listed again. */
-  export const reconsider = (userId: UserId, key: string) => AwardCommand.reconsider(userId, key)
+  export const reconsider = (userId: UserId, key: AwardWorkKey) =>
+    AwardCommand.reconsider(userId, key)
 
   /** The daily pass: asks Wikidata, for every award, the winners of the
    *  ceremonies after the latest one known, and keeps each new year. It runs

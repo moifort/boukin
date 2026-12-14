@@ -91,3 +91,14 @@ describe('awardSections', () => {
     expect(result.data?.awardSections).toEqual([])
   })
 })
+
+describe('dismissAwardWinner and reconsiderAwardWinner', () => {
+  test('refuse an award key Firestore would read as a path', async () => {
+    const dismissed = await ask('mutation { dismissAwardWinner(key: "a/sub/doc") }')
+    const reconsidered = await ask('mutation { reconsiderAwardWinner(key: "a/b") }')
+
+    expect(dismissed.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(reconsidered.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(fake.docWrites).toBe(0)
+  })
+})

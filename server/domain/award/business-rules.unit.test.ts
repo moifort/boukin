@@ -9,6 +9,7 @@ import {
   winnerStateOf,
   worksOf,
 } from '~/domain/award/business-rules'
+import { AwardWorkKey } from '~/domain/award/primitives'
 import { AWARDS } from '~/domain/award/types'
 import { WINNERS } from '~/domain/award/winners'
 import type { Book } from '~/domain/book/types'
@@ -38,7 +39,7 @@ describe('the winners', () => {
       { award: 'hugo', year: 1966 },
       { award: 'nebula', year: 1966 },
     ])
-    expect(dune?.key).toBe('dune--frank-herbert')
+    expect(dune?.key).toBe(AwardWorkKey('dune--frank-herbert'))
   })
 
   test('works come newest first, co-authors apart', () => {

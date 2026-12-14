@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import type { AwardWorkKey } from '~/domain/award/types'
 import type { Genre } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
 import {
@@ -204,7 +205,7 @@ describe('the award sections', () => {
   test('leaves out a winner turned down, in every format, until it is taken back', async () => {
     fantasyReader()
     const [book] = await AwardUseCase.sections(reader, 'book', 'fr', now)
-    const key = book?.winners[0]?.work.key as string
+    const key = book?.winners[0]?.work.key as AwardWorkKey
 
     await AwardUseCase.dismiss(reader, key)
 

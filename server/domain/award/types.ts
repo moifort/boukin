@@ -1,3 +1,4 @@
+import type { Brand } from 'ts-brand'
 import type { AwaitedEditionId, AwaitedState, EditionWatch } from '~/domain/awaited-edition/types'
 import type { BookLanguage, Genre } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
@@ -21,12 +22,16 @@ export type AwardCategory = 'novel' | 'science-fiction-novel' | 'fantasy-novel'
 /** One prize a work won, and the year it was presented. */
 export type AwardMention = { award: Award; year: number }
 
+/** `shelfKeyOf(title, first author)` for an awarded novel: becomes part of the
+ *  Firestore document id in `award-dismissals/{userId}~{key}`. */
+export type AwardWorkKey = Brand<string, 'AwardWorkKey'>
+
 /** A novel that won at least one of the awards, once however many it won: the
  *  Hugo and the Nebula of the same year are one row with two mentions. Shared
  *  by every reader, holding nothing of anybody. */
 export type AwardedWork = {
   /** `shelfKeyOf(title, first author)`: how the work is told from another. */
-  key: string
+  key: AwardWorkKey
   title: BookTitle
   authors: AuthorName[]
   /** The language it won in: the award's — see `AWARD_LANGUAGES`. */
@@ -40,7 +45,7 @@ export type AwardedWork = {
 export type AwardDismissal = {
   userId: UserId
   /** `AwardedWork.key`: the novel, whatever its format. */
-  key: string
+  key: AwardWorkKey
   dismissedAt: Date
 }
 
