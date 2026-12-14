@@ -75,13 +75,13 @@ When a mission arrives, read CLAUDE.md (Workflow rules 5 to 13) and docs/board.m
   simulator for half an hour; it is the night's job. To check a flow, replay that flow alone on the
   installed build (`run.sh --no-install <flow>` on Android, `--no-build <flow>` on iOS), never a
   whole run, and never two suites at once.
-- **No iOS test suite in a ticket; the Release compile once per batch** (the user's word of
-  2026-12-14, « on le fait pas, c'est juste la tâche planifiée de nuit qui le fait »). A ticket
-  builds the app (`scripts/ios-build.sh`) and shows its captures; it never runs
-  `scripts/ios-test.sh`, the whole suite or a part of it: the nightly scheduled task runs the
-  full suite, and a failure it finds comes back as its own ticket. The Release compile
-  (`bun run ios:release-check`) runs once per batch, before the push, by the standby the parent
-  asks (CLAUDE.md rules 1 and 4). Still keep `#if DEBUG` symbols inside their blocks: a
+- **No iOS test suite in a ticket; the suite and the Release compile once per batch, at the
+  push** (the user's word of 2026-12-14, « pour les tests iOS au moment du push mais pas les
+  tests e2e »). A ticket builds the app (`scripts/ios-build.sh`) and shows its captures; it
+  never runs `scripts/ios-test.sh`, the whole suite or a part of it. Before the push, the
+  standby the parent asks runs the full suite (`scripts/ios-test.sh`) and the Release compile
+  (`bun run ios:release-check`) on `main`, never the e2e suites (CLAUDE.md rules 1 and 4); a
+  failure there holds the push and comes back to the ticket that caused it. Still keep `#if DEBUG` symbols inside their blocks: a
   Release-only break is found at the push, not by you.
 - **One turn per result.** Chain your steps in one turn; end a turn only when you have something
   to show the user or a question for them, never after each small step.
