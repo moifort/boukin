@@ -78,7 +78,7 @@ struct WishlistShelvesTests {
         let now = Date(timeIntervalSince1970: 1_000_000)
         let sixDaysAgo = now.addingTimeInterval(-6 * 86_400)
         #expect(wish(.discovery, wishedAt: sixDaysAgo).foot(in: .recent, now: now).text == String(localized: "Il y a \(6)j"))
-        #expect(wish(.discovery, wishedAt: now).foot(in: .recent, now: now).text == String(localized: "Ajouté"))
+        #expect(wish(.discovery, wishedAt: now).foot(in: .recent, now: now).text == String(localized: "Aujourd'hui"))
     }
 
     @Test func aFriendsRailSaysTheFirstNameAlone() {

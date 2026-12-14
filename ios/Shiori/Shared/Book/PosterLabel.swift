@@ -32,7 +32,7 @@ struct PosterLabel: Hashable, Sendable {
 
     /// Where the poster is shown, which decides what its line says.
     enum Context: Sendable {
-        /// What moved last, under rails: "Ajouté", "Ajouté hier", "Il y a 3j",
+        /// What moved last, under rails: "Aujourd'hui", "Ajouté hier", "Il y a 3j",
         /// "depuis 6j", the stars.
         case recent
         /// The pile: how long the book has waited, "Aujourd'hui", "10 jours".
@@ -138,11 +138,11 @@ struct PosterLabel: Hashable, Sendable {
         }
     }
 
-    /// When a book was added: "Ajouté", "Ajouté hier", "Il y a 3j",
+    /// When a book was added: "Aujourd'hui", "Ajouté hier", "Il y a 3j",
     /// "Il y a 2 sem.", "Il y a 4 mois", "Il y a 1 an".
     static func added(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         switch Span(from: date, to: now, calendar: calendar) {
-        case .today: String(localized: "Ajouté")
+        case .today: String(localized: "Aujourd'hui")
         case .yesterday: String(localized: "Ajouté hier")
         case let .days(days): String(localized: "Il y a \(days)j")
         case let .weeks(weeks): String(localized: "Il y a \(weeks) sem.")

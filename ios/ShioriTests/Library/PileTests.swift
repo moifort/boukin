@@ -46,7 +46,7 @@ struct PileLabelTests {
     }
 
     @Test func aBookRecentlyAddedSaysWhenAsTheLibraryDoes() {
-        #expect(caption(.recentlyAdded, PilePick(book: book("dune"))) == String(localized: "Ajouté"))
+        #expect(caption(.recentlyAdded, PilePick(book: book("dune"))) == String(localized: "Aujourd'hui"))
         #expect(caption(.recentlyAdded, PilePick(book: book("silo", waited: 1))) == String(localized: "Ajouté hier"))
         #expect(caption(.recentlyAdded, PilePick(book: book("ubik", waited: 3))) == String(localized: "Il y a \(3)j"))
     }
