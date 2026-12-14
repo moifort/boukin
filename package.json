@@ -24,7 +24,7 @@
     "infra:apply": "bun run infra:build && cd infra && ../scripts/tf apply"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@graphql-inspector/cli": "8.0.1",
     "@types/lodash-es": "4.17.12",
     "@types/node": "26.6.12",

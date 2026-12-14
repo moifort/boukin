@@ -23,11 +23,7 @@ import { createLogger } from '~/system/logger'
 const logger = createLogger('recommendation')
 
 type RecommendOutcome =
-  | { sentTo: UserId[] }
-  | 'not-found'
-  | 'not-recommendable'
-  | 'not-friends'
-  | 'too-many'
+  { sentTo: UserId[] } | 'not-found' | 'not-recommendable' | 'not-friends' | 'too-many'
 
 export namespace RecommendationUseCase {
   /** Recommend a book the reader finished to some of their friends. Each
