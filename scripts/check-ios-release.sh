@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Compiles the app in Release for a generic iOS device, unsigned, once per batch before the
-# push. Debug builds, the simulator and the pull request build all compile Debug, so a symbol
-# that only exists under #if DEBUG and is used outside it passes all three and breaks the
-# nightly archive. This is the only place that sees it before CI does.
+# push. Every build of a ticket compiles Debug, so a symbol that only exists under #if DEBUG
+# and is used outside it passes them all and breaks the nightly archive. A pull request
+# compiles Release too (build-ios.yml), but a direct push to main has no pull request: this is
+# the only place that sees it before main does.
 #
 #   scripts/check-ios-release.sh    prints the error lines and the verdict, exits 1 on failure
 #
