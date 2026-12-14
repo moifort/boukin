@@ -16,6 +16,8 @@ struct PosterCover: View {
     var showsEditionTags = true
     /// The line's colour: orange for the day a volume comes out.
     var captionColor: Color = .white
+    /// Two for a caption that is a whole title, centred at the foot.
+    var captionLines = 1
     /// How dark the cover is drawn under its line: a little, as the TV app
     /// dims its posters; more for a volume not out yet.
     var dimming: Double = 0.12
@@ -92,8 +94,9 @@ struct PosterCover: View {
                             .accessibilityLabel(caption)
                     } else {
                         Text(caption)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .lineLimit(captionLines)
+                            .multilineTextAlignment(.center)
+                            .minimumScaleFactor(captionLines > 1 ? 0.85 : 0.7)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(captionColor)
                     }
@@ -127,6 +130,7 @@ struct PosterCover: View {
         self.corner = corner
         self.height = height
         caption = label.caption
+        captionLines = label.captionLines
         self.width = width
         self.showsEditionTags = showsEditionTags
         dimming = label.dimming

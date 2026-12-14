@@ -20,6 +20,12 @@ enum NewsCard: Identifiable, Hashable, Sendable {
         }
     }
 
+    /// A month's discovery, whose foot says why in a whole title.
+    var isSuggestion: Bool {
+        if case .suggestion = self { return true }
+        return false
+    }
+
     /// What `taken`, `wished` and `dismissed` remember it by: a friend's book
     /// by its book id, as the rest of the tab does.
     var key: String {

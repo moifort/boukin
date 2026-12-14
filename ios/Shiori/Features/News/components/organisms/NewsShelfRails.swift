@@ -128,7 +128,8 @@ struct NewsPersonTile: View {
         Button(action: onOpen) {
             PosterCover(
                 book: item.card.cover,
-                label: PosterLabel(caption: item.caption, rating: item.rating),
+                // A discovery's reason is a whole title: two lines, never cut.
+                label: PosterLabel(caption: item.caption, rating: item.rating, captionLines: item.card.isSuggestion ? 2 : 1),
                 width: width,
                 clearsTopPill: item.pillName != nil
             )

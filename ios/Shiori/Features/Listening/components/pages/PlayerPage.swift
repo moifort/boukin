@@ -275,6 +275,8 @@ struct PlayerPage: View {
                 .font(.system(size: 16, weight: .semibold))
                 .frame(width: 36, height: 36)
                 .glassEffect(.regular.interactive(), in: .circle)
+                // Touched on 44 pt, drawn on 36.
+                .contentShape(.rect.inset(by: -4))
         }
         .buttonStyle(.plain)
         .disabled(!item.hasBook)

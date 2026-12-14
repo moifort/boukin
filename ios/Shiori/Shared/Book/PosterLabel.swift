@@ -24,6 +24,9 @@ struct PosterLabel: Hashable, Sendable {
     /// What VoiceOver says after the line that the cover's look says
     /// without words: "Indisponible" for a greyed edition of the wishlist.
     var spokenState: String?
+    /// How many lines the caption may take: two for a reason that is a whole
+    /// title, "comme Projet Dernière Chance", centred; one everywhere else.
+    var captionLines = 1
 
     /// The dimming of a book given up on, or of a saga set aside.
     static let setAsideDimming = 0.5

@@ -22,6 +22,8 @@ struct ReadingProgressSheet: View {
     @State private var isPristine = true
     @State private var isSaving = false
     @State private var errorMessage: String?
+    /// The sheet grows with the reader's text size, so nothing in it is cut.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     private static let maxDigits = 5
 
@@ -66,7 +68,7 @@ struct ReadingProgressSheet: View {
             }
             .allowsHitTesting(!isSaving)
             .alert(
-                "Une erreur est survenue",
+                "Enregistrement impossible",
                 isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
             ) {
                 Button("OK", role: .cancel) { errorMessage = nil }
@@ -74,7 +76,7 @@ struct ReadingProgressSheet: View {
                 Text(errorMessage ?? "")
             }
         }
-        .presentationDetents([.height(542)])
+        .presentationDetents([.height(542 * scale)])
         .presentationDragIndicator(.visible)
     }
 

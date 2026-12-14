@@ -81,7 +81,8 @@ struct PlayerAccessory: View, Equatable {
                     }
                 }
                 .frame(width: isInline ? 32 : 40, height: 40)
-                .contentShape(.rect)
+                // Touched on 44 pt, drawn as before.
+                .contentShape(.rect.inset(by: isInline ? -6 : -2))
             }
             .buttonStyle(.plain)
             .disabled(item.isLoading)
@@ -93,7 +94,7 @@ struct PlayerAccessory: View, Equatable {
                     Image(systemName: "gobackward.30")
                         .font(.system(size: 22))
                         .frame(width: 40, height: 40)
-                        .contentShape(.rect)
+                        .contentShape(.rect.inset(by: -2))
                 }
                 .buttonStyle(.plain)
                 .disabled(item.isLoading)

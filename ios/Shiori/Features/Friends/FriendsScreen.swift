@@ -99,7 +99,7 @@ struct FriendsScreen: View {
             welcomedFriend = nil
         }
         .alert(
-            "Une erreur est survenue",
+            "Action impossible",
             isPresented: .init(
                 get: { viewModel.errorMessage != nil },
                 set: { if !$0 { viewModel.errorMessage = nil } }

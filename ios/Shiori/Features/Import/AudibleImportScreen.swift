@@ -49,7 +49,7 @@ struct AudibleImportScreen: View {
             }, onCancel: { viewModel.cancelSignIn() })
         }
         .alert(
-            "Une erreur est survenue",
+            "Import impossible",
             isPresented: Binding(
                 get: { viewModel.errorMessage != nil },
                 set: { if !$0 { viewModel.errorMessage = nil } }

@@ -220,6 +220,9 @@ struct NewsAgendaSection: View {
     @State private var isMoved = false
     @State private var rail = ScrollPosition(idType: String.self)
     @State private var strip = ScrollPosition(idType: Date.self)
+    @ScaledMetric(relativeTo: .caption2) private var monthSize: CGFloat = 11
+    /// The first leaf on screen, which says its month too.
+    @State private var firstLeaf: Date?
 
     struct Entry: Identifiable {
         let id: String
@@ -255,8 +258,12 @@ struct NewsAgendaSection: View {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(Self.opensMonth(index, in: days) ? Self.month(day.day) : " ")
-                                .font(.system(size: 11, weight: .bold))
+                            // Over the month's first leaf, and over the first
+                            // leaf on screen: the strip scrolled, its month
+                            // stays said.
+                            Text(Self.opensMonth(index, in: days) || day.day == firstLeaf ? Self.month(day.day) : " ")
+                                .contentTransition(.opacity)
+                                .font(.system(size: monthSize, weight: .bold))
                                 .tracking(0.6)
                                 .foregroundStyle(.heroInk(0.6))
                                 .fixedSize()
@@ -274,6 +281,9 @@ struct NewsAgendaSection: View {
             .contentMargins(.horizontal, 20, for: .scrollContent)
             .scrollPosition($strip)
             .scrollIndicators(.hidden)
+            .onScrollTargetVisibilityChange(idType: Date.self, threshold: 0.6) { ids in
+                withAnimation(.smooth) { firstLeaf = ids.min() }
+            }
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: entries.count <= NewsShelf.cardLimit ? 12 : 13) {
                     ForEach(entries) { entry in
@@ -357,12 +367,14 @@ private struct NewsDayLeaf: View {
     let isPicked: Bool
     let onPick: () -> Void
 
+    @ScaledMetric(relativeTo: .caption2) private var weekdaySize: CGFloat = 10
+
     var body: some View {
         Button(action: onPick) {
             VStack(spacing: 6) {
                 VStack(spacing: 1) {
                     Text(day.day.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "").localizedUppercase)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: weekdaySize, weight: .semibold))
                         .foregroundStyle(isPicked ? AnyShapeStyle(Color(.systemBackground).opacity(0.6)) : AnyShapeStyle(Color.primary.opacity(0.8)))
                     Text(day.day.formatted(.dateTime.day()))
                         .font(.headline.weight(.bold))

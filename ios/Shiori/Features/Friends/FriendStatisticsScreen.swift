@@ -25,7 +25,7 @@ struct FriendStatisticsScreen: View {
                 )
                 .transition(.opacity)
             } else if let errorMessage {
-                EmptyState.failure("Impossible de charger ses statistiques", message: errorMessage) {
+                EmptyState.failure("Statistiques indisponibles", message: errorMessage) {
                     await load()
                 }
             } else {

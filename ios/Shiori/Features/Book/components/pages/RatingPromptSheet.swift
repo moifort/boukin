@@ -26,6 +26,8 @@ struct RatingPromptSheet: View {
     let onRate: (Double) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var rating: Double
+    /// The sheet grows with the reader's text size, so nothing in it is cut.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     init(
         subject: Subject = .book,
@@ -86,7 +88,7 @@ struct RatingPromptSheet: View {
             }
             #endif
         }
-        .presentationDetents([.height(current != nil && onRemove != nil ? 240 : 200)])
+        .presentationDetents([.height((current != nil && onRemove != nil ? 240 : 200) * scale)])
     }
 
     private var title: LocalizedStringKey {

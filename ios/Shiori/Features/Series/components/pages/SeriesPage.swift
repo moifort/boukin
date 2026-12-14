@@ -248,13 +248,6 @@ struct SeriesPage: View {
         }
     }
 
-    /// The bell says where the saga stands: plain while it is followed,
-    /// crossed out once set aside, as the "Non suivies" filter draws it. The
-    /// eye is for what the reader no longer wants shown ("Pas intéressé").
-    static func followSymbol(isFollowed: Bool) -> String {
-        isFollowed ? "bell" : SeriesState.unfollowed.symbol
-    }
-
     /// Following is the reader's: not on a friend's shelf, nor over a saga
     /// they hold nothing of.
     private var followsHere: Bool { friend == nil && !owned.isEmpty }
@@ -263,15 +256,13 @@ struct SeriesPage: View {
     /// black and white on every cover, with no pill to push the hero down.
     private var isSetAside: Bool { followsHere && !isFollowed }
 
-    /// The only way to follow the saga or set it aside: the bell on white
-    /// while it is followed, slashed on glass once set aside, as the "Non
-    /// suivies" filter draws it. Setting it aside asks first, as "Supprimer" does;
-    /// following it again does not.
+    /// The only way to follow the saga or set it aside: the bell, on white
+    /// while it is followed, on glass once set aside. Setting it aside asks
+    /// first, as "Supprimer" does; following it again does not.
     private var followButton: some View {
         ActionToggle(
             isOn: isFollowed,
             symbol: "bell",
-            offSymbol: Self.followSymbol(isFollowed: false),
             turnOnLabel: "Suivre",
             turnOffLabel: "Ne plus suivre",
             size: ProgressCapsule.height,

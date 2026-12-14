@@ -156,7 +156,7 @@ struct HomeScreen: View {
             }
         }
         .alert(
-            "Une erreur est survenue",
+            "Action impossible",
             isPresented: Binding(get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } })
         ) {
             Button("OK", role: .cancel) { viewModel.actionError = nil }

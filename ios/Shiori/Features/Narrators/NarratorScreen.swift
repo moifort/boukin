@@ -120,7 +120,7 @@ struct NarratorScreen: View {
         // The AI at work, said by a pill floating over the page.
         .generatingPill(viewModel.isCataloguing)
         .alert(
-            "Une erreur est survenue",
+            "Action impossible",
             isPresented: .init(
                 get: { viewModel.errorMessage != nil && viewModel.page != nil },
                 set: { if !$0 { viewModel.errorMessage = nil } }

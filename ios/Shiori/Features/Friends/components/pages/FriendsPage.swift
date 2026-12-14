@@ -50,7 +50,7 @@ struct FriendsPage: View {
     var body: some View {
         Group {
             if let loadFailed {
-                EmptyState.failure("Impossible de charger vos amis", message: loadFailed) {
+                EmptyState.failure("Amis indisponibles", message: loadFailed) {
                     await onAction(.refresh)
                 }
             } else if hasNoFriend {

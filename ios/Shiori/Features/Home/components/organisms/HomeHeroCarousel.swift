@@ -734,7 +734,6 @@ struct HomeHeroCarousel: View {
                     ActionToggle(
                         isOn: isDismissed,
                         symbol: "eye.slash",
-                        offSymbol: "eye",
                         turnOnLabel: "Pas intéressé",
                         turnOffLabel: "Plus intéressé",
                         gesture: .blink

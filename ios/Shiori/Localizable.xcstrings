@@ -2897,6 +2897,22 @@
         }
       }
     },
+    "Amis indisponibles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Friends unavailable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amis indisponibles"
+          }
+        }
+      }
+    },
     "Analyse de l'étagère" : {
       "localizations" : {
         "en" : {
@@ -9221,38 +9237,6 @@
         }
       }
     },
-    "Impossible de charger ses statistiques" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't load their statistics"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de charger ses statistiques"
-          }
-        }
-      }
-    },
-    "Impossible de charger vos amis" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't load your friends"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de charger vos amis"
-          }
-        }
-      }
-    },
     "Impossible de préparer l’achat. Réessayez dans un instant." : {
       "localizations" : {
         "en" : {
@@ -11549,38 +11533,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mark Watney"
-          }
-        }
-      }
-    },
-    "Marquer comme non vu" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mark as unseen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marquer comme non vu"
-          }
-        }
-      }
-    },
-    "Marquer comme vu" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mark as seen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marquer comme vu"
           }
         }
       }
@@ -16625,6 +16577,22 @@
         }
       }
     },
+    "Statistiques indisponibles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistics unavailable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistiques indisponibles"
+          }
+        }
+      }
+    },
     "Statut" : {
       "localizations" : {
         "en" : {
@@ -18317,22 +18285,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une couverture ou une étagère en photo, autant que vous voulez : résumé, série et couverture."
-          }
-        }
-      }
-    },
-    "Une erreur est survenue" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Something went wrong"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une erreur est survenue"
           }
         }
       }

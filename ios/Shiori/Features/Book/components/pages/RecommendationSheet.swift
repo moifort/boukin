@@ -82,7 +82,7 @@ struct RecommendationSheet: View {
             }
             .allowsHitTesting(!isSaving)
             .alert(
-                "Une erreur est survenue",
+                "Enregistrement impossible",
                 isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
             ) {
                 Button("OK", role: .cancel) { errorMessage = nil }

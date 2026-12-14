@@ -214,7 +214,7 @@ struct BookScreen: View {
                     if let book = viewModel.book { onChanged(book) }
                     guard !saved else { return nil }
                     defer { viewModel.dismissError() }
-                    return viewModel.errorMessage ?? String(localized: "Une erreur est survenue")
+                    return viewModel.errorMessage ?? String(localized: "Enregistrement impossible")
                 }
             }
         }
@@ -225,7 +225,7 @@ struct BookScreen: View {
                     if let book = viewModel.book { onChanged(book) }
                     guard !saved else { return nil }
                     defer { viewModel.dismissError() }
-                    return viewModel.errorMessage ?? String(localized: "Une erreur est survenue")
+                    return viewModel.errorMessage ?? String(localized: "Enregistrement impossible")
                 }
             }
         }
@@ -236,7 +236,7 @@ struct BookScreen: View {
                     if let book = viewModel.book { onChanged(book) }
                     guard !saved else { return nil }
                     defer { viewModel.dismissError() }
-                    return viewModel.errorMessage ?? String(localized: "Une erreur est survenue")
+                    return viewModel.errorMessage ?? String(localized: "Enregistrement impossible")
                 }
             }
         }
@@ -273,7 +273,7 @@ struct BookScreen: View {
                     if let book = viewModel.book { onChanged(book) }
                     guard !chosen else { return nil }
                     defer { viewModel.dismissError() }
-                    return viewModel.errorMessage ?? String(localized: "Une erreur est survenue")
+                    return viewModel.errorMessage ?? String(localized: "Enregistrement impossible")
                 }
                 .task { await viewModel.loadCoverChoices() }
             }
@@ -285,7 +285,7 @@ struct BookScreen: View {
                     if let book = viewModel.book { onChanged(book) }
                     guard !saved else { return nil }
                     defer { viewModel.dismissError() }
-                    return viewModel.errorMessage ?? String(localized: "Une erreur est survenue")
+                    return viewModel.errorMessage ?? String(localized: "Enregistrement impossible")
                 }
             }
         }
@@ -296,7 +296,7 @@ struct BookScreen: View {
                     if let book = viewModel.book { onChanged(book) }
                     guard !saved else { return nil }
                     defer { viewModel.dismissError() }
-                    return viewModel.errorMessage ?? String(localized: "Une erreur est survenue")
+                    return viewModel.errorMessage ?? String(localized: "Enregistrement impossible")
                 }
             }
         }
@@ -344,7 +344,7 @@ struct BookScreen: View {
             NarratorScreen(key: narrator.key, name: narrator.name)
         }
         .alert(
-            "Une erreur est survenue",
+            "Enregistrement impossible",
             isPresented: .init(
                 get: { viewModel.errorMessage != nil && viewModel.book != nil },
                 set: { if !$0 { viewModel.dismissError() } }
@@ -465,7 +465,7 @@ struct BookScreen: View {
             // The form shows the failure itself: an alert hung on this
             // screen would stay hidden behind the form's sheet.
             defer { viewModel.dismissError() }
-            return viewModel.errorMessage ?? String(localized: "Une erreur est survenue")
+            return viewModel.errorMessage ?? String(localized: "Enregistrement impossible")
         }
     }
 

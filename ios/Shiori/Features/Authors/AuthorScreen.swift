@@ -147,7 +147,7 @@ struct AuthorScreen: View {
         // under it stays readable and every action at hand.
         .generatingPill(viewModel.isGenerating)
         .alert(
-            "Une erreur est survenue",
+            "Action impossible",
             isPresented: .init(
                 get: { viewModel.errorMessage != nil && viewModel.page != nil },
                 set: { if !$0 { viewModel.errorMessage = nil } }

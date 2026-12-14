@@ -224,8 +224,8 @@ struct AddMenuButton<MenuItems: View>: View {
 }
 
 /// The barred eye beside "+ Ajouter": one tap turns the book down, its cover
-/// going black and white, and the eye opens on white; a second tap on the
-/// open eye takes the refusal back. Barred on glass while the book is offered.
+/// going black and white, and the eye fills white; a second tap takes the
+/// refusal back. Glass while the book is offered.
 struct NotInterestedToggle: View {
     let isOn: Bool
     var size: AddMenuButton<EmptyView>.Size = .card
@@ -234,10 +234,7 @@ struct NotInterestedToggle: View {
     var body: some View {
         ActionToggle(
             isOn: isOn,
-            // Barred while the book is offered; once turned down, the eye
-            // opens again: the tap that brings the book back.
-            symbol: "eye",
-            offSymbol: "eye.slash",
+            symbol: "eye.slash",
             turnOnLabel: "Pas intéressé",
             turnOffLabel: "Ça m'intéresse finalement",
             size: size == .card ? 28 : 50,

@@ -524,9 +524,10 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   "done" or "refused".
 - **A button says what its tap did.** A call it waits on goes through `AsyncButton`: the
   working state below; with `outcome:`, a success tap once done, a shake and an error tap
-  once refused. A two-state button is an `ActionToggle`: it shows the state, not the action —
-  on, its symbol on white; off, the same symbol slashed, on glass — turns over at once, and
-  shakes back if the server refuses. VoiceOver says the action.
+  once refused. A two-state button is an `ActionToggle`: its symbol is the action and never changes —
+  a bell to follow, a slashed eye for « Pas intéressé » — only its fill says the state: glass
+  off, white on. Never a slashed variant for the off state. It turns over at once, and shakes
+  back if the server refuses. VoiceOver says the action.
 - **A button that needs no answer acts at once**. Adding to a list,
   watching (« Guetter »), marking read, a favourite, a recommendation taken: the done state is
   drawn on the tap (after the menu folds, ≈450 ms), the request leaves behind it, and a refusal

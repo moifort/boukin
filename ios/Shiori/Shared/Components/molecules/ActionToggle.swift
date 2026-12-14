@@ -1,21 +1,20 @@
 import SwiftUI
 
 /// A round button that stands for a state the reader turns on and off: the
-/// alerts of a series or an edition, a book seen or set aside. It shows the
-/// state, never the action: on, its symbol in black on white; off, the same
-/// symbol slashed, in white on glass. VoiceOver says what a tap does.
+/// alerts of a series, a book turned down. Its symbol is the action and never
+/// changes — the bell follows, the slashed eye says « Pas intéressé » — and
+/// only its fill tells the state: glass off, white on. VoiceOver says what a
+/// tap does.
 ///
 /// The tap answers at once, before the server: the caller turns the state
-/// over as soon as asked (optimistically), the symbol is replaced in place
-/// with a bounce, and the phone taps back, firmer on than off. Should the
+/// over as soon as asked (optimistically), the fill turns over while the
+/// symbol makes its gesture, and the phone taps back, firmer on than off. Should the
 /// state fall back once the call settled, the server refused: the button
 /// shakes with an error tap.
 struct ActionToggle: View {
     let isOn: Bool
-    /// The symbol on; off, its `.slash` variant unless `offSymbol` says
-    /// otherwise.
+    /// The action, drawn in both states.
     let symbol: String
-    var offSymbol: String? = nil
     /// Read by VoiceOver: what a tap does in each state.
     let turnOnLabel: LocalizedStringKey
     let turnOffLabel: LocalizedStringKey
@@ -46,9 +45,8 @@ struct ActionToggle: View {
                 turnOver()
             }
         } label: {
-            Image(systemName: isShownOn ? symbol : (offSymbol ?? "\(symbol).slash"))
+            Image(systemName: symbol)
                 .font(size >= 44 ? .title3.weight(.medium) : .subheadline.weight(.semibold))
-                .contentTransition(.symbolEffect(.replace.magic(fallback: .downUp)))
                 .modifier(TurnEffect(gesture: gesture, turns: turns))
         }
         .buttonStyle(ActionButtonStyle(fill: isShownOn ? .white : .glass, shape: .circle, height: size))
@@ -103,8 +101,8 @@ private struct TurnEffect: ViewModifier {
         ActionToggle(isOn: on, symbol: "bell", turnOnLabel: "Suivre", turnOffLabel: "Ne plus suivre", gesture: .swing, turnOffConfirmation: "Ne plus suivre la série ?") {
             on = $0
         }
-        ActionToggle(isOn: true, symbol: "eye", turnOnLabel: "Marquer comme vu", turnOffLabel: "Marquer comme non vu") { _ in }
-        ActionToggle(isOn: false, symbol: "eye", turnOnLabel: "Marquer comme vu", turnOffLabel: "Marquer comme non vu") { _ in }
+        ActionToggle(isOn: true, symbol: "eye.slash", turnOnLabel: "Pas intéressé", turnOffLabel: "Ça m'intéresse finalement") { _ in }
+        ActionToggle(isOn: false, symbol: "eye.slash", turnOnLabel: "Pas intéressé", turnOffLabel: "Ça m'intéresse finalement") { _ in }
     }
     .padding()
     .background(.indigo)

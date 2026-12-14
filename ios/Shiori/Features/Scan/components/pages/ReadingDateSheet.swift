@@ -8,6 +8,8 @@ struct ReadingDateSheet: View {
     let range: ClosedRange<Date>
     let onPick: (Date) -> Void
     @Environment(\.dismiss) private var dismiss
+    /// The sheet grows with the reader's text size, so nothing in it is cut.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     @State private var date: Date
 
@@ -40,7 +42,7 @@ struct ReadingDateSheet: View {
                     }
                 }
         }
-        .presentationDetents([.height(480)])
+        .presentationDetents([.height(480 * scale)])
     }
 }
 

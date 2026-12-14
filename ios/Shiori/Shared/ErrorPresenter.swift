@@ -48,7 +48,7 @@ extension View {
     /// Presents an alert whenever the given presenter holds an error message.
     func errorAlert(_ presenter: ErrorPresenter) -> some View {
         alert(
-            "Une erreur est survenue",
+            "Enregistrement impossible",
             isPresented: Binding(
                 get: { presenter.message != nil },
                 set: { if !$0 { presenter.message = nil } }

@@ -107,6 +107,8 @@ struct AddBookSheet: View {
                     .foregroundStyle(.primary)
                     .frame(width: closeSide, height: closeSide)
                     .background(Color(.secondarySystemBackground), in: .circle)
+                    // Touched on 44 pt whatever it is drawn on.
+                    .contentShape(.rect.inset(by: -max(0, (44 - closeSide) / 2)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Fermer")
