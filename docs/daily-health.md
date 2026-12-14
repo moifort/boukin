@@ -258,7 +258,8 @@ Then five sections, each a table followed by its callouts:
   previous report, new this month, premium. Close with the trend in one line.
 - **Données** — one row per check: today, yesterday, of which in the last 48 h; then the cause
   of any rise.
-- **Monitoring** — CI, Deploy, `/app-config`, and a table of every scheduler job: schedule,
+- **Monitoring** — a table of the CI workflows (Deploy, its migrations, TestFlight, Release,
+  Build, tests), `/app-config`, and a table of every scheduler job: schedule,
   state, last run, status, runs over 8 days against what the schedule implies, latencies (mean /
   max), books added, and **Firestore writes** (creates / sets / updates / deletes over 24 h and
   8 days, runs with no write) with a verdict per job: adds data, only maintains, or runs for
@@ -276,7 +277,14 @@ its own line:
 carries one, so the eye finds it without reading: 🔴 broken or over a threshold (a 5xx, a red
 run, p95 > 2 s), 🟠 to watch (a rise, a partial day, a regression under the threshold), 🟢 a
 clear gain, ✅ a job or a check that is fine, ⏸️ a paused job, 🤖 automated traffic (E2E,
-captures). Plain cells stay plain: an emoji marks what deserves a look, not every figure.
+captures), 📈 / 📉 a figure that shot up or fell sharply (good or bad: the callout says which).
+Plain cells stay plain: an emoji marks what deserves a look, not every figure.
+
+**Monitoring is read at a glance**: there, **every row** starts with a status emoji (✅ fine,
+🟠 to watch, 🔴 broken, ⏸️ paused), in a table of the CI workflows (Deploy with its migrations,
+TestFlight, Release, Build, tests: last run on `main`, result) and in the scheduler table, and
+📈 / 📉 sits next to any latency, run count or write count that jumped or collapsed against its
+8-day usual.
 
 A section with nothing unusual gets no callout; « RAS » is said once, in the verdict.
 
