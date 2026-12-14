@@ -71,7 +71,9 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    child session never pushes; nobody pushes a tag, a release or the lib without the user's
    word. Every scheduled task (pi6, cloud, desktop) reaches `main` through a pull request that
    runs every check, iOS Release compile included, and is merged once all are green; an empty
-   check list is not green.
+   check list is not green. **`main` has no merge commit**: work lands by rebase or
+   fast-forward, a pull request by squash. GitHub enforces it (ruleset « main: linear history »,
+   merge commits disabled); a rejected push is rebased, never forced.
 4. **The session that pushes repairs its red.** It follows CI to the end and fixes forward.
    What is still red on `main`, or red with no push behind it (the nightly TestFlight), is
    repaired once a day by the `ci-autofix` task on pi6 through a `claude/ci-*` pull request.
