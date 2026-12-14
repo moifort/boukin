@@ -7,7 +7,7 @@ enum HomeAction {
     /// "Séries en cours"'s header: the Series tab on the sagas in progress.
     case showSeries(SeriesRequest)
     /// A card of "Séries en cours".
-    case openSeries(String)
+    case openSeries(String, SeriesOpening?)
     case openBook(Book)
     /// The figures over the hero: the statistics, beside or over the page.
     case showStatistics
@@ -119,6 +119,13 @@ struct HomePage: View {
     private static let figuresClearance: CGFloat = 70
 
     var body: some View {
+        // Compute hero items once per body pass rather than re-running
+        // `HomeHeroItem.items(...)` for each branch below.
+        let heroItems = isCompact ? self.heroItems : []
+        let showsCarousel = isCompact && !heroItems.isEmpty
+        let doneMonth = discoveries?.doneMonth(today: today)
+        let opensOnHero = isCompact && (dashboard.libraryIsEmpty || !heroItems.isEmpty || isSearchingDiscoveries || doneMonth != nil)
+        let opensOnBareBackdrop = opensOnHero && !showsCarousel && !dashboard.libraryIsEmpty && !isSearchingDiscoveries && doneMonth != nil
         ScrollView {
             VStack(spacing: 0) {
                 if opensOnHero, !dashboard.libraryIsEmpty {
@@ -126,7 +133,6 @@ struct HomePage: View {
                     // drawn above the backdrop that runs up under them. Not
                     // before the first book: four zeros greet no one.
                     figures
-                        .environment(\.colorScheme, .dark)
                         .padding(.horizontal, 24)
                         .padding(.top, 6)
                         .padding(.bottom, 12)
@@ -230,7 +236,9 @@ struct HomePage: View {
             // At the very top, or bouncing above it, the bar has its room
             // over the page: it shows. Scrolling down sends it away; scrolling
             // up calls it back once below the figures, where it covers none.
-            onLeftTop(offset > 6)
+            // The page opens with its figures tucked under the time: that is
+            // still its top, and no edge veils them there.
+            onLeftTop(offset > Self.openingOffset + 6)
             if offset <= 6 {
                 onBarCalled(true)
             } else if offset > old + 4 {
@@ -270,39 +278,10 @@ struct HomePage: View {
         )
     }
 
-    private var showsCarousel: Bool {
-        isCompact && !heroItems.isEmpty
-    }
-
-    /// The month's discoveries all answered and nothing else to put forward
-    /// on a phone: no hero, the bar's title and the figures over the colours
-    /// of the book read now, melting into the rows.
-    private var opensOnBareBackdrop: Bool {
-        opensOnHero && !showsCarousel && !dashboard.libraryIsEmpty && !isSearchingDiscoveries
-            && discoveries?.doneMonth(today: today) != nil
-    }
-
     /// How far down the bare backdrop reaches: the head and the figures.
     private static let bareBackdropHeight: CGFloat = 250
     /// How tall its fade into the page is, down to the first row.
     private static let bareFadeHeight: CGFloat = 110
-
-    /// Whether the page opens on a hero that runs up under the bar: the
-    /// carousel, the empty shelf's prompt before the first book, the wait
-    /// on the month's selection, or the bare backdrop once it is all answered.
-    private var opensOnHero: Bool {
-        Self.opensOnHero(
-            dashboard: dashboard,
-            recommendations: recommendations,
-            releases: releases,
-            seenReleases: seenReleases,
-            discoveries: discoveries,
-            isSearchingDiscoveries: isSearchingDiscoveries,
-            isCompact: isCompact,
-            prompt: prompt,
-            today: today
-        )
-    }
 
     /// The same test for the coordinator, which sets the bar up for a hero:
     /// on a phone, the carousel once a release is due this week or the
@@ -377,7 +356,7 @@ struct HomePage: View {
                                     onOpen: { onAction(.openBook(book)) },
                                     onFinish: { onAction(.finishBook(book)) },
                                     onProgress: { onAction(.recordProgress(book)) },
-                                    onOpenSeries: book.series.map { series in { onAction(.openSeries(series.id)) } },
+                                    onOpenSeries: book.series.map { series in { onAction(.openSeries(series.id, SeriesOpening(of: book))) } },
                                     listening: listeningState(book),
                                     onListen: {
                                         if let state = listeningState(book) { onAction(.listen(book, state)) }
@@ -486,7 +465,7 @@ struct HomePage: View {
                     SeriesCardRail(
                         cards: dashboard.series.map { series in
                             SeriesCardRail.Card(progress: series, tag: releaseTag(of: series)) {
-                                onAction(.openSeries(series.id))
+                                onAction(.openSeries(series.id, SeriesOpening(series)))
                             }
                         },
                         inset: 0
@@ -505,7 +484,7 @@ struct HomePage: View {
                     ) {
                         ForEach(shown) { series in
                             SeriesShowCard(series: series, tag: releaseTag(of: series)) {
-                                onAction(.openSeries(series.id))
+                                onAction(.openSeries(series.id, SeriesOpening(series)))
                             }
                             .transition(.homeCard)
                         }
@@ -530,11 +509,14 @@ struct HomePage: View {
     private var newsTiles: [NewsItem] {
         let releaseItems = releases.map { release in
             let tile = Self.releaseTile(release)
-            let upcoming = release.date.map { ReleaseDateText.isUpcoming($0) } ?? false
+            // Undated is still to come: a work announced with no day known.
+            let upcoming = release.date.map { ReleaseDateText.isUpcoming($0) } ?? true
             return NewsItem(
                 id: release.id,
                 book: tile,
-                caption: upcoming ? release.date.map(ReleaseDateText.short) ?? "" : String(localized: "Disponible"),
+                caption: upcoming
+                    ? NewsShelves.announcedCaption(release.date, calendar: .current)
+                    : String(localized: "Disponible"),
                 tint: upcoming ? .orange : .green,
                 open: { onAction(.openRelease(release)) }
             )
@@ -570,7 +552,7 @@ struct HomePage: View {
             }
             Text("Scannez la couverture d'un livre pour commencer. Chaque rangée ci-dessous se remplira avec vos lectures.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.heroSecondary)
             Button { onAction(.scan) } label: {
                 Label("Scanner un livre", systemImage: "camera")
                     .frame(maxWidth: .infinity)
@@ -592,6 +574,7 @@ struct HomePage: View {
         switch release {
         case let .volume(volume): volumeTile(volume)
         case let .awaited(edition): edition.cover
+        case let .announced(release): release.cover
         }
     }
 

@@ -32,6 +32,9 @@ struct FriendsClient: Sendable {
     var opinions: @Sendable (_ friendId: String, _ bookId: String) async throws -> FriendOpinions = { _, _ in
         FriendOpinions()
     }
+    /// The volumes a friend shares of a saga, in reading order: the series
+    /// row of one of their books.
+    var sagaVolumes: @Sendable (_ friendId: String, _ seriesId: String) async throws -> [Book] = { _, _ in [] }
 }
 
 extension FriendsClient {
@@ -53,7 +56,8 @@ extension FriendsClient {
         removeWish: { try await WishlistAPI.remove(id: $0) },
         friendsShelf: { try await FriendsAPI.friendsShelf(friendIds: $0) },
         statistics: { try await FriendsAPI.statistics(friendId: $0) },
-        opinions: { try await BookAPI.friendBookOpinions(friendId: $0, bookId: $1) }
+        opinions: { try await BookAPI.friendBookOpinions(friendId: $0, bookId: $1) },
+        sagaVolumes: { try await FriendsAPI.sagaVolumes(friendId: $0, seriesId: $1) }
     )
 
     /// Answers from the fixtures, at once, and accepts every write.
@@ -73,6 +77,7 @@ extension FriendsClient {
         remove: { _ in },
         friendsShelf: { ids in FriendsShelf.preview.narrowed(to: ids) },
         statistics: { _ in FriendStatistics(dashboard: .preview, years: ReadingYear.preview) },
-        opinions: { _, _ in .friendBookPreview }
+        opinions: { _, _ in .friendBookPreview },
+        sagaVolumes: { _, _ in FriendBook.previewSaga }
     )
 }

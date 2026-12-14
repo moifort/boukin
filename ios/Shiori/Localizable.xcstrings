@@ -1189,46 +1189,6 @@
         }
       }
     },
-    "%lld livres de votre liste d'envies" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld book from your wishlist"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld books from your wishlist"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld livre de votre liste d'envies"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld livres de votre liste d'envies"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld livres importés" : {
       "localizations" : {
         "en" : {
@@ -2201,6 +2161,22 @@
         }
       }
     },
+    "Abonnement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement"
+          }
+        }
+      }
+    },
     "Accueil" : {
       "localizations" : {
         "en" : {
@@ -2654,7 +2630,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added yesterday"
+            "value" : "Yesterday"
           }
         },
         "fr" : {
@@ -2809,22 +2785,6 @@
         }
       }
     },
-    "Allemand" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "German"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allemand"
-          }
-        }
-      }
-    },
     "Alphabétique" : {
       "localizations" : {
         "en" : {
@@ -2937,22 +2897,6 @@
         }
       }
     },
-    "Anglais" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "English"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anglais"
-          }
-        }
-      }
-    },
     "Annoncé" : {
       "localizations" : {
         "en" : {
@@ -2965,22 +2909,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annoncé"
-          }
-        }
-      }
-    },
-    "Annoncé · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Announced · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annoncé · %@"
           }
         }
       }
@@ -3125,22 +3053,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Application"
-          }
-        }
-      }
-    },
-    "Arabe" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arabic"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arabe"
           }
         }
       }
@@ -3445,22 +3357,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun livre dans ce fichier"
-          }
-        }
-      }
-    },
-    "Aucun livre de ce genre" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No books in this genre"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun livre de ce genre"
           }
         }
       }
@@ -3829,6 +3725,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune envie"
+          }
+        }
+      }
+    },
+    "Aucune idée cadeau" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No gift ideas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune idée cadeau"
           }
         }
       }
@@ -5289,22 +5201,6 @@
         }
       }
     },
-    "Chargement…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loading…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement…"
-          }
-        }
-      }
-    },
     "Cherchez un titre, un auteur ou une série de votre bibliothèque." : {
       "localizations" : {
         "en" : {
@@ -5349,22 +5245,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chez un ami"
-          }
-        }
-      }
-    },
-    "Chinois" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chinese"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chinois"
           }
         }
       }
@@ -6473,22 +6353,6 @@
         }
       }
     },
-    "Coréen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Korean"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coréen"
-          }
-        }
-      }
-    },
     "Coup de cœur" : {
       "localizations" : {
         "en" : {
@@ -7013,6 +6877,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponible"
+          }
+        }
+      }
+    },
+    "Disponibles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponibles"
           }
         }
       }
@@ -7753,22 +7633,6 @@
         }
       }
     },
-    "Espagnol" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spanish"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espagnol"
-          }
-        }
-      }
-    },
     "Essai" : {
       "localizations" : {
         "en" : {
@@ -8057,22 +7921,6 @@
         }
       }
     },
-    "Français" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "French"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Français"
-          }
-        }
-      }
-    },
     "Fusion impossible" : {
       "localizations" : {
         "en" : {
@@ -8357,22 +8205,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Goodreads réserve cette page à l'ordinateur. Si son site mobile s'affiche, touchez aA › Version pour ordinateur. Depuis Fichiers, Partager › Boukin fonctionne aussi."
-          }
-        }
-      }
-    },
-    "Guetter la sortie" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Watch for release"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guetter la sortie"
           }
         }
       }
@@ -9437,22 +9269,6 @@
         }
       }
     },
-    "Indisponible, toucher pour réessayer" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unavailable, tap to try again"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indisponible, toucher pour réessayer"
-          }
-        }
-      }
-    },
     "Informations" : {
       "localizations" : {
         "en" : {
@@ -9581,22 +9397,6 @@
         }
       }
     },
-    "Italien" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Italian"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Italien"
-          }
-        }
-      }
-    },
     "J'ai adoré ❤️" : {
       "localizations" : {
         "en" : {
@@ -9673,22 +9473,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jack Reacher"
-          }
-        }
-      }
-    },
-    "Japonais" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Japanese"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Japonais"
           }
         }
       }
@@ -10105,6 +9889,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La durée s'écrit comme 14h30, 14 h ou 45 min."
+          }
+        }
+      }
+    },
+    "La liste n'a pas pu être lue. Réessayez dans un instant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list could not be read. Try again in a moment."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste n'a pas pu être lue. Réessayez dans un instant."
           }
         }
       }
@@ -11065,22 +10865,6 @@
         }
       }
     },
-    "Liste d'envies vide" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empty wishlist"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liste d'envies vide"
-          }
-        }
-      }
-    },
     "Liste d'envies · %@" : {
       "localizations" : {
         "en" : {
@@ -11417,28 +11201,12 @@
         }
       }
     },
-    "Lu en %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read in %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lu en %@"
-          }
-        }
-      }
-    },
     "Lu hier" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Read yesterday"
+            "value" : "Yesterday"
           }
         },
         "fr" : {
@@ -11529,7 +11297,7 @@
         }
       }
     },
-    "Lus en 12 mois" : {
+    "Lus ces 12 derniers mois" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11540,7 +11308,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lus en 12 mois"
+            "value" : "Lus ces 12 derniers mois"
           }
         }
       }
@@ -12425,22 +12193,6 @@
         }
       }
     },
-    "Non disponible" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unavailable"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non disponible"
-          }
-        }
-      }
-    },
     "Non partagé" : {
       "localizations" : {
         "en" : {
@@ -12985,22 +12737,6 @@
         }
       }
     },
-    "Néerlandais" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dutch"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Néerlandais"
-          }
-        }
-      }
-    },
     "OK" : {
       "localizations" : {
         "en" : {
@@ -13461,6 +13197,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partage"
+          }
+        }
+      }
+    },
+    "Partage impossible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't share"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partage impossible"
           }
         }
       }
@@ -14073,22 +13825,6 @@
         }
       }
     },
-    "Polonais" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Polish"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Polonais"
-          }
-        }
-      }
-    },
     "Portrait" : {
       "localizations" : {
         "en" : {
@@ -14101,22 +13837,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Portrait"
-          }
-        }
-      }
-    },
-    "Portugais" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Portuguese"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Portugais"
           }
         }
       }
@@ -14302,7 +14022,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Award winner"
+            "value" : "Awarded"
           }
         },
         "fr" : {
@@ -15609,6 +15329,22 @@
         }
       }
     },
+    "Rien à partager pour l'instant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to share yet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à partager pour l'instant."
+          }
+        }
+      }
+    },
     "Rien à suivre" : {
       "localizations" : {
         "en" : {
@@ -15721,22 +15457,6 @@
         }
       }
     },
-    "Russe" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Russian"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Russe"
-          }
-        }
-      }
-    },
     "Récemment" : {
       "localizations" : {
         "en" : {
@@ -15765,6 +15485,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Récemment ajoutés"
+          }
+        }
+      }
+    },
+    "Récemment disponibles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently available"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récemment disponibles"
           }
         }
       }
@@ -16489,22 +16225,6 @@
         }
       }
     },
-    "Sorti" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Out"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sorti"
-          }
-        }
-      }
-    },
     "Sorti %@" : {
       "localizations" : {
         "en" : {
@@ -16549,22 +16269,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sorti le %@"
-          }
-        }
-      }
-    },
-    "Sorti · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Out · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sorti · %@"
           }
         }
       }
@@ -16997,22 +16701,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Surtout %@"
-          }
-        }
-      }
-    },
-    "Suédois" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Swedish"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suédois"
           }
         }
       }
@@ -17785,6 +17473,22 @@
         }
       }
     },
+    "Tome 1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume 1"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tome 1"
+          }
+        }
+      }
+    },
     "Tomes" : {
       "localizations" : {
         "en" : {
@@ -18185,22 +17889,6 @@
         }
       }
     },
-    "Turc" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turkish"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turc"
-          }
-        }
-      }
-    },
     "Type" : {
       "localizations" : {
         "en" : {
@@ -18277,22 +17965,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Téléchargé"
-          }
-        }
-      }
-    },
-    "Ukrainien" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ukrainian"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ukrainien"
           }
         }
       }
@@ -18421,22 +18093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un livre que vous avez aussi en papier garde une seule fiche."
-          }
-        }
-      }
-    },
-    "Un mois offert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One month free"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un mois offert"
           }
         }
       }
@@ -19916,9 +19572,21 @@
     "depuis %lldj" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "for %lldd"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "for %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "for %lld days"
+                }
+              }
+            }
           }
         },
         "fr" : {
@@ -19950,13 +19618,29 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "since yesterday"
+            "value" : "for 1 day"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "depuis hier"
+          }
+        }
+      }
+    },
+    "disponible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "available"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "disponible"
           }
         }
       }
@@ -20405,22 +20089,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "soit %@ par mois"
-          }
-        }
-      }
-    },
-    "sorti" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "out"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sorti"
           }
         }
       }
@@ -21148,9 +20816,21 @@
     "à lire depuis %lldj" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "to read for %lldd"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "to read for %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "to read for %lld days"
+                }
+              }
+            }
           }
         },
         "fr" : {

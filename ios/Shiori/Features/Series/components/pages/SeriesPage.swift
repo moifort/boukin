@@ -38,6 +38,9 @@ struct SeriesPage: View {
     let opinion: SeriesOpinion?
     let isLoading: Bool
     let errorMessage: String?
+    /// What the card or the book that opened the saga knew of it: the hero
+    /// stands on it while the first answer is on its way.
+    var opening: SeriesOpening? = nil
     /// The language of the edition opened; nil until it has loaded.
     let language: BookLanguage?
     /// The friend whose shelf it is: read-only.
@@ -77,10 +80,32 @@ struct SeriesPage: View {
         if isLoading && series == nil && owned.isEmpty {
             // Reading what is stored: the AI building a catalogue nobody
             // had is said in the bar, over the volumes held.
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationTitle(String(localized: "Série"))
-                .navigationBarTitleDisplayMode(.inline)
+            Group {
+                if let opening {
+                    // Its name, author and covers on the first frame, a
+                    // loader where the capsule and the stars will stand.
+                    ScrollView {
+                        SeriesHero(
+                            name: opening.name,
+                            author: opening.author,
+                            fan: SeriesFan(volumes: opening.covers, centredOn: 0)
+                        ) {
+                            ProgressView()
+                                .tint(.white)
+                                .frame(height: 44)
+                        }
+                    }
+                    .heroBarEdge()
+                    .background(Color(.systemGroupedBackground))
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .navigationTitle(String(localized: "Série"))
+            .navigationBarTitleDisplayMode(.inline)
+            // The hero names the saga: no word in the bar to flash over it.
+            .toolbar(removing: opening == nil ? nil : .title)
         } else if let series {
             // No title in the bar: the hero names the saga under it, as the
             // book page names its book.
@@ -152,6 +177,7 @@ struct SeriesPage: View {
                 .padding(.bottom, 32)
             }
         }
+        .heroBarEdge()
         .background(Color(.systemGroupedBackground))
         #if DEBUG
         .showcaseDemoScroll("series")
@@ -203,7 +229,7 @@ struct SeriesPage: View {
             }
         }
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.primary)
         .lineLimit(1)
         .fixedSize()
         .padding(.horizontal, 16)
@@ -681,13 +707,13 @@ private struct ProgressCapsule: View {
     var body: some View {
         HStack(spacing: 12) {
             Capsule()
-                .fill(.black.opacity(0.16))
+                .fill(Color(.systemBackground).opacity(0.16))
                 .frame(minWidth: 40, maxWidth: .infinity)
                 .frame(height: 6)
                 .overlay(alignment: .leading) {
                     GeometryReader { proxy in
                         Capsule()
-                            .fill(.black)
+                            .fill(Color(.systemBackground))
                             .frame(width: proxy.size.width * fraction)
                     }
                 }
@@ -695,18 +721,18 @@ private struct ProgressCapsule: View {
                 Text(read.formatted()).font(.title3.weight(.bold))
                 Text(verbatim: "/\(total.formatted())")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.black.opacity(0.5))
+                    .foregroundStyle(Color(.systemBackground).opacity(0.5))
             }
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()
         }
-        .foregroundStyle(.black)
+        .foregroundStyle(Color(.systemBackground))
         .padding(.leading, 20)
         .padding(.trailing, 18)
         .frame(maxWidth: .infinity)
         .frame(height: Self.height)
-        .background(.white, in: .capsule)
+        .background(Color.primary, in: .capsule)
         .shadow(color: .black.opacity(0.45), radius: 11, y: 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(read) tomes lus sur \(total)"))

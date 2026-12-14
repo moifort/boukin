@@ -6,19 +6,22 @@ enum BookShelfAction {
     case selectStatus(ReadingStatus?)
     case selectFavorite(Bool)
     case selectFormat(BookFormat?)
+    case selectGenre(BookGenre?)
     case menu(Book, BookQuickAction)
     case reached(String)
     case loadMore
     case refresh
-    case share
 }
 
 /// "Livres", as Photos lays out a library: the covers alone, five by
 /// row, edge to edge, under the month each was shelved in — the whole library
-/// at a glance. No title: each cover's foot carries its stars, a white heart
-/// for a favourite, and a tap opens the book. A menu in the toolbar narrows
+/// at a glance. No title: each cover's foot carries how far a book under way
+/// has got, "60%", else its stars, a white heart for a favourite, and a tap
+/// opens the book. A menu in the toolbar narrows
 /// the mosaic to one reading status and to the favourites — then titled
-/// "Coups de cœur", under their year. Beside it, on the reader's own shelf,
+/// "Coups de cœur", under their year. Its pills narrow it to a genre, as the
+/// pile's do: a genre tile of the Library opens it on its own. Beside the
+/// menu, on the reader's own shelf,
 /// "Partager" opens the lists they send a friend.
 /// Every shelf of the reader's books opens here: the rails' headers, the
 /// pile's, the statistics.
@@ -33,6 +36,10 @@ struct BookMosaicPage: View {
     var ownedByReader: ((Book) -> Bool)?
     var formats: [BookFormat] = []
     var selectedFormat: BookFormat?
+    /// The genre pills, which take the place of the formats' on the
+    /// reader's own shelf, and the one chosen.
+    var genres: [BookGenre] = []
+    var selectedGenre: BookGenre?
     var selectedStatus: ReadingStatus?
     /// Whether the favourites alone are kept; nil where the menu offers no
     /// such choice, on a friend's shelf, which offers no share either.
@@ -52,7 +59,13 @@ struct BookMosaicPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if formats.count > 1 {
+                if genres.count > 1 {
+                    FilterPills(
+                        pills: genres.map { FilterPills.Pill(id: $0.rawValue, label: $0.label) },
+                        selected: selectedGenre?.rawValue
+                    ) { onAction(.selectGenre($0.flatMap(BookGenre.init(rawValue:)))) }
+                    .padding(.bottom, 8)
+                } else if formats.count > 1 {
                     FilterPills(
                         pills: formats.map { FilterPills.Pill(id: $0.rawValue, label: $0.shelfLabel) },
                         selected: selectedFormat?.rawValue
@@ -79,6 +92,12 @@ struct BookMosaicPage: View {
                         message: "Les livres que vous aimez s'afficheront ici."
                     )
                     .padding(.top, 60)
+                } else if sections.isEmpty, selectedGenre != nil {
+                    // A genre with no book under the status chosen.
+                    EmptyState(systemImage: "book.closed", title: "Aucun livre")
+                        .assetSymbol("book-slash")
+                        .padding(.top, 60)
+                        .transition(.opacity)
                 } else if sections.isEmpty, let selectedStatus {
                     EmptyState(
                         systemImage: selectedStatus.symbol,
@@ -131,19 +150,14 @@ struct BookMosaicPage: View {
                 }
             }
             .padding(.bottom, 32)
+            .animation(.smooth, value: selectedGenre)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(title)
-        .refreshable { onAction(.refresh) }
+        .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
             if favorite != nil {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { onAction(.share) } label: {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                    .accessibilityLabel("Partager")
-                    .accessibilityIdentifier("all-books-share")
-                }
+                ToolbarItem(placement: .primaryAction) { ShareListsButton() }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             ToolbarItem(placement: .primaryAction) {
@@ -195,24 +209,46 @@ private struct MosaicMenu: ViewModifier {
     }
 }
 
-/// A cover's rating at its foot, in white on a blur of the cover: always five
-/// stars, the ones not given as outlines, or a single heart for a favourite.
-/// Nothing on a book not rated yet.
+/// What a cover's foot says in the mosaic: how far a book under way has got,
+/// "60%", even one read before and rated; else a white heart for a favourite,
+/// else its stars. Nothing on a book not rated yet, nor on one under way whose
+/// progress nobody knows: never a "0%" that is not true.
+enum LibraryMosaicFoot: Equatable {
+    case progress(String)
+    case favorite
+    case stars(Double)
+
+    init?(_ book: Book) {
+        if let progress = book.progressUnderWayLabel { self = .progress(progress) }
+        else if book.status == .reading { return nil }
+        else if book.favorite { self = .favorite }
+        else if let rating = book.shownRating { self = .stars(rating) }
+        else { return nil }
+    }
+}
+
+/// A cover's foot, in white on a blur of the cover.
 private struct MosaicRating: View {
     let book: Book
 
     var body: some View {
-        if book.favorite || book.shownRating != nil {
+        if let foot = LibraryMosaicFoot(book) {
             Group {
-                if book.favorite {
+                switch foot {
+                case let .progress(label):
+                    Text(label)
+                        .font(.system(size: 10, weight: .semibold))
+                        .monospacedDigit()
+                case .favorite:
                     Image(systemName: "heart.fill")
                         .font(.system(size: 10))
                         .accessibilityLabel(Text("Coup de cœur"))
-                } else if let rating = book.shownRating {
+                case let .stars(rating):
                     RatingStars(rating: rating, font: .system(size: 8), monochrome: true)
                 }
             }
             .foregroundStyle(.white)
+            // Dark in both schemes: white stars on a cover.
             .environment(\.colorScheme, .dark)
             .shadow(color: .black.opacity(0.45), radius: 2)
             .frame(maxWidth: .infinity)
@@ -233,6 +269,35 @@ private struct MosaicRating: View {
         BookMosaicPage(
             sections: ListSection.byMonth(Showcase.shelved, on: \.shelvedAt),
             formats: [.book, .manga],
+            isLoading: false,
+            errorMessage: nil,
+            hasMore: false,
+            loadMoreFailed: false
+        ) { _ in }
+    }
+}
+
+#Preview("Genre") {
+    NavigationStack {
+        BookMosaicPage(
+            sections: ListSection.byMonth(Showcase.shelved.filter { $0.genre == .scienceFiction }, on: \.shelvedAt),
+            genres: [.scienceFiction, .fantasy, .thriller],
+            selectedGenre: .scienceFiction,
+            isLoading: false,
+            errorMessage: nil,
+            hasMore: false,
+            loadMoreFailed: false
+        ) { _ in }
+    }
+}
+
+#Preview("Genre, empty") {
+    NavigationStack {
+        BookMosaicPage(
+            sections: [],
+            genres: [.scienceFiction, .fantasy, .thriller],
+            selectedGenre: .thriller,
+            selectedStatus: .dropped,
             isLoading: false,
             errorMessage: nil,
             hasMore: false,

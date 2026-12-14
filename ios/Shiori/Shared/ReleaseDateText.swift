@@ -30,13 +30,28 @@ enum ReleaseDateText {
         return (day, parts.count)
     }
 
-    /// Under a cover: "8 oct.", "oct. 2026", "2027".
+    /// Under a cover, the one rule of every caption: "8 oct.", "janvier",
+    /// "2027". The year shows only when the date is neither in the current
+    /// year nor within the twelve months ahead — "janv. 2028", "8 oct. 2025"
+    /// — since "janvier" alone reads as the coming one.
     static func short(_ date: String) -> String {
-        guard let (day, precision) = parts(date) else { return date }
-        switch precision {
-        case 3: return day.formatted(.dateTime.day().month(.abbreviated))
-        case 2: return day.formatted(.dateTime.month(.abbreviated).year())
-        default: return String(date.prefix(4))
+        short(date, today: .now, calendar: .current)
+    }
+
+    static func short(_ date: String, today: Date, calendar: Calendar) -> String {
+        let numbers = date.split(separator: "-").compactMap { Int($0) }
+        guard let year = numbers.first else { return date }
+        guard numbers.count > 1, let day = calendar.date(from: DateComponents(
+            year: year, month: numbers[1], day: numbers.count > 2 ? numbers[2] : 1
+        )) else { return String(year) }
+        let now = calendar.dateComponents([.year, .month], from: today)
+        let monthsAhead = (year - (now.year ?? year)) * 12 + numbers[1] - (now.month ?? numbers[1])
+        let yearShown = year != now.year && !(0..<12).contains(monthsAhead)
+        switch (numbers.count > 2, yearShown) {
+        case (true, false): return day.formatted(.dateTime.day().month(.abbreviated))
+        case (true, true): return day.formatted(.dateTime.day().month(.abbreviated).year())
+        case (false, false): return day.formatted(.dateTime.month(.wide))
+        case (false, true): return day.formatted(.dateTime.month(.abbreviated).year())
         }
     }
 
@@ -60,6 +75,14 @@ enum ReleaseDateText {
         }
     }
 
+    // Configured once and never mutated after; DateComponentsFormatter is thread-safe for formatting.
+    private nonisolated(unsafe) static let countdownFormatter: DateComponentsFormatter = {
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.maximumUnitCount = 1
+        return formatter
+    }()
+
     /// How long until it comes out: "1 jour", "10 jours", "2 mois", "1 an" — in days under a month, months under a year. Nil for a
     /// date given only as a year, or one not ahead any more.
     static func countdown(_ date: String, today: Date = .now) -> String? {
@@ -73,10 +96,7 @@ enum ReleaseDateText {
             if days < 30 { DateComponents(day: days) }
             else if let years = span.year, years > 0 { DateComponents(year: years) }
             else { DateComponents(month: max(span.month ?? 1, 1)) }
-        let formatter = DateComponentsFormatter()
-        formatter.unitsStyle = .full
-        formatter.maximumUnitCount = 1
-        return formatter.string(from: components)
+        return countdownFormatter.string(from: components)
     }
 
     /// For a volume not out yet: "Sort le 8 octobre 2026", "Sort en octobre

@@ -77,10 +77,6 @@ struct GoodreadsImportScreen: View {
         .task {
             if let file, csv == nil { read(file) }
         }
-        // Drawn on black like the onboarding it starts from: its white and glass
-        // buttons vanish on a light page. Always a full-screen cover, so the
-        // preference holds for the cover and its sheets alone.
-        .preferredColorScheme(.dark)
     }
 
     @ViewBuilder private var content: some View {
@@ -114,6 +110,9 @@ struct GoodreadsImportScreen: View {
             GoodreadsDonePage(outcome: outcome, preview: preview, choices: choices) {
                 importer.reset()
                 onFinished(true)
+                // The button promises the library: from the settings, the
+                // import closes onto that tab, wherever it was opened from.
+                if mode == .settings { NotificationCenter.default.post(name: .shioriOpenLibrary, object: nil) }
             }
         } else if case let .failed(message) = importer.phase {
             failure(nil, message: message)

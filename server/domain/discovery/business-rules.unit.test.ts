@@ -2,17 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import type { AudibleAsin } from '~/domain/audible/types'
 import { authorKeyOf } from '~/domain/author/primitives'
 import type { AuthorKey } from '~/domain/author/types'
-import type {
-  Book,
-  BookLanguage,
-  CoverUrl,
-  ListeningMinutes,
-  NarratorName,
-  Synopsis,
-} from '~/domain/book/types'
+import type { Book, BookLanguage, CoverUrl } from '~/domain/book/types'
 import {
   alertOf,
-  announcedPreviewOf,
   authorReleasesOf,
   authorWatchIsStale,
   digestOf,
@@ -42,6 +34,7 @@ import {
   sagasByAuthorOf,
   sagasToListOnAudible,
   shownVolumeOf,
+  volumeCoverFoundOf,
   type WorkContext,
   watchedAuthorsOf,
   watchedSagasOf,
@@ -59,9 +52,10 @@ import type {
   NarratorWatch,
   SagaDiscovery,
   SagaWatch,
+  ShownVolume,
   WatchedSaga,
 } from '~/domain/discovery/types'
-import { seriesIdOf, seriesKeyOf } from '~/domain/series/primitives'
+import { seriesIdOf } from '~/domain/series/primitives'
 import type { ReleaseDate, SagaKey, Series, SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { FollowedSeries } from '~/domain/series/use-case'
 import type { AuthorName, BookTitle, StarRating, UserId } from '~/domain/shared/types'
@@ -643,103 +637,6 @@ describe('the weekly digest', () => {
       'Dungeon Crawler Carl, tome 6, le 1er mai 2027',
       'et 2 autres',
     ])
-  })
-})
-
-describe('an announced volume’s page', () => {
-  const printed = seriesKeyOf('Dungeon Crawler Carl', 'Matt Dinniman', 'book')
-  const watchOf = (seriesId: string) => ({
-    key: `${seriesId}--fr`,
-    seriesId: seriesId as SagaKey,
-    name: 'Dungeon Crawler Carl' as SeriesName,
-    author: 'Matt Dinniman' as AuthorName,
-    language: 'fr' as BookLanguage,
-    checkedAt: new Date(),
-    volumes: [],
-  })
-  const described = {
-    recognized: true,
-    title: 'Carl, tome 4' as BookTitle,
-    authors: ['M. Dinniman' as AuthorName],
-    synopsis: 'Carl descend au quatrième étage.' as Synopsis,
-    genre: 'fantasy' as const,
-    subgenres: [],
-    pageCount: 612,
-    isbn13: '9782226000000',
-    coverUrl: 'https://covers.example/model.jpg' as CoverUrl,
-    series: {
-      id: seriesIdOf('other' as SagaKey),
-      saga: 'other' as SagaKey,
-      name: 'Autre' as SeriesName,
-      kind: 'main' as const,
-    },
-  } as never
-
-  test('keeps a printed volume where the watch found it, the model describing it', () => {
-    const preview = announcedPreviewOf(
-      watchOf(printed),
-      {
-        number: 4 as VolumeNumber,
-        title: 'Carl 4' as BookTitle,
-        date: '2027-02-12' as ReleaseDate,
-        isbn13: '9782226488190' as never,
-      },
-      undefined,
-      described,
-    )
-
-    expect(preview.book).toMatchObject({
-      title: 'Carl 4',
-      authors: ['Matt Dinniman'],
-      format: 'book',
-      language: 'fr',
-      synopsis: 'Carl descend au quatrième étage.',
-      pageCount: 612,
-      isbn13: '9782226488190',
-      coverUrl: 'https://covers.example/model.jpg',
-      series: {
-        saga: printed,
-        name: 'Dungeon Crawler Carl',
-        volume: 4,
-        kind: 'main',
-      },
-    })
-    expect(preview.releaseDate).toBe('2027-02-12' as ReleaseDate)
-    expect(preview.narrators).toEqual([])
-  })
-
-  test('takes Audible’s facts about a recording, and the model’s summary over its blurb', () => {
-    const preview = announcedPreviewOf(
-      watchOf(seriesKeyOf('Dungeon Crawler Carl', 'Matt Dinniman', 'audiobook')),
-      {
-        number: 4 as VolumeNumber,
-        title: 'Carl 4' as BookTitle,
-        asin: 'B0DM67WR2V' as AudibleAsin,
-      },
-      {
-        title: 'Dungeon Crawler Carl 4' as BookTitle,
-        authors: ['Matt Dinniman' as AuthorName],
-        narrators: ['Jeff Hays' as NarratorName],
-        synopsis: 'Le livre audio événement !' as Synopsis,
-        durationMinutes: 1200 as ListeningMinutes,
-        coverUrl: 'https://m.media-amazon.com/carl4.jpg' as CoverUrl,
-      },
-      described,
-    )
-
-    expect(preview.book).toMatchObject({
-      title: 'Dungeon Crawler Carl 4',
-      format: 'audiobook',
-      synopsis: 'Carl descend au quatrième étage.',
-      coverUrl: 'https://m.media-amazon.com/carl4.jpg',
-    })
-    expect(preview.book.pageCount).toBeUndefined()
-    expect(preview.book.isbn13).toBeUndefined()
-    expect(preview).toMatchObject({
-      narrators: ['Jeff Hays'],
-      durationMinutes: 1200,
-      asin: 'B0DM67WR2V',
-    })
   })
 })
 
@@ -1363,5 +1260,51 @@ describe('passStateUnchanged', () => {
 
   test('a narrator newly followed changes it', () => {
     expect(passStateUnchanged(state(), state(keys(['a', 'b'], ['x'], ['n'])))).toBe(false)
+  })
+})
+
+describe('volumeCoverFoundOf', () => {
+  const shown = {
+    number: 3,
+    title: 'Mona Lisa disjoncte',
+    saga: { seriesId: 'trilogie', name: 'Trilogie', language: 'fr' },
+  } as never as ShownVolume
+  const found = 'https://m.media-amazon.com/mona.jpg' as CoverUrl
+  const kept = 'https://m.media-amazon.com/kept.jpg' as CoverUrl
+  const picked = 'https://m.media-amazon.com/picked.jpg' as CoverUrl
+
+  test('gives the catalogue the cover the description found when it has none', () => {
+    expect(volumeCoverFoundOf(shown, { describedCoverUrl: found })).toBe(found)
+  })
+
+  test('keeps the catalogue’s cover over a description’s', () => {
+    expect(volumeCoverFoundOf({ ...shown, coverUrl: kept }, { describedCoverUrl: found })).toBe(
+      undefined,
+    )
+  })
+
+  test('gives the catalogue the cover a reader picked over its own', () => {
+    expect(volumeCoverFoundOf({ ...shown, coverUrl: kept }, { chosenCoverUrl: picked })).toBe(
+      picked,
+    )
+    expect(volumeCoverFoundOf({ ...shown, coverUrl: picked }, { chosenCoverUrl: picked })).toBe(
+      undefined,
+    )
+  })
+
+  test('keeps the catalogue’s cover when the watch shown lacks one', () => {
+    // A watch's volume without a cover says nothing of the catalogue's: one reader's opening
+    // must not swap the cover every reader of the edition sees.
+    expect(volumeCoverFoundOf(shown, { describedCoverUrl: found }, kept)).toBe(undefined)
+    expect(volumeCoverFoundOf(shown, { describedCoverUrl: found }, undefined)).toBe(found)
+  })
+
+  test('gives the catalogue a picked cover over its own, unless it draws it already', () => {
+    expect(volumeCoverFoundOf(shown, { chosenCoverUrl: picked }, kept)).toBe(picked)
+    expect(volumeCoverFoundOf(shown, { chosenCoverUrl: picked }, picked)).toBe(undefined)
+  })
+
+  test('writes nothing when the page found no cover', () => {
+    expect(volumeCoverFoundOf(shown, {})).toBe(undefined)
   })
 })

@@ -42,6 +42,24 @@ private struct PremiumBadgeLabelStyle: LabelStyle {
     }
 }
 
+/// The sparkles alone on a gold disc, pinned to a large avatar's rim to say
+/// the reader is Premium where a ring would be too heavy. A border of the grouped
+/// page's background cuts it from the picture behind.
+struct PremiumMark: View {
+    var size: CGFloat = 28
+
+    var body: some View {
+        Image(systemName: "sparkles")
+            .font(.system(size: size * 0.5, weight: .bold))
+            .foregroundStyle(PremiumGold.ink)
+            .frame(width: size, height: size)
+            .background(PremiumGold.gradient, in: .circle)
+            .padding(size / 10)
+            .background(Color(.systemGroupedBackground), in: .circle)
+            .accessibilityLabel("Premium")
+    }
+}
+
 /// The reader's avatar, ringed in gold when they are Premium. The frame is the
 /// same in both states, so the row does not move when the ring comes or goes.
 struct PremiumAvatar: View {
@@ -68,6 +86,7 @@ struct PremiumAvatar: View {
 #Preview {
     VStack(spacing: 20) {
         PremiumBadge()
+        PremiumMark()
         HStack(spacing: 20) {
             PremiumAvatar(avatar: .hero(.carl), firstName: "Thibaut", isPremium: true)
             PremiumAvatar(avatar: .hero(.carl), firstName: "Thibaut", isPremium: false)

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
-import { amazonCoverOf } from '~/domain/book/infrastructure/amazon-cover'
+import { amazonCoverOf, kindleCoverOf } from '~/domain/book/infrastructure/amazon-cover'
 import { Isbn13 } from '~/domain/book/primitives'
+import { KindleAsin } from '~/domain/kindle/primitives'
 
 const isbn = Isbn13('9782070612758')
 
@@ -50,5 +51,21 @@ describe('amazonCoverOf', () => {
 
     amazonAnswers(new Error('The operation timed out.'))
     expect(await amazonCoverOf(isbn)).toBeUndefined()
+  })
+})
+
+describe('kindleCoverOf', () => {
+  test("asks Amazon for the Kindle title's ASIN", async () => {
+    const requests = amazonAnswers('image/jpeg')
+
+    const cover = await kindleCoverOf(KindleAsin('B01GGOEM7K'))
+
+    expect(String(cover)).toBe('https://m.media-amazon.com/images/P/B01GGOEM7K.01._SCLZZZZZZZ_.jpg')
+    expect(requests[0]?.init?.method).toBe('HEAD')
+  })
+
+  test('treats the transparent GIF as no cover', async () => {
+    amazonAnswers('image/gif')
+    expect(await kindleCoverOf(KindleAsin('B01GGOEM7K'))).toBeUndefined()
   })
 })

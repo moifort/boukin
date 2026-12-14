@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +56,9 @@ private val Book.coverHue: Float
 
 val Book.coverTint: Color get() = Color.hsv(coverHue, 0.45f, 0.55f)
 
+/** The same hue, deeper: the far corner of the stand-in's gradient. */
+val Book.coverTintDeep: Color get() = Color.hsv(coverHue, 0.5f, 0.4f)
+
 fun Book.coverGround(dark: Boolean): Color {
     val hue = (coverHue + 30f) % 360f
     return if (dark) Color.hsv(hue, 0.5f, 0.3f) else Color.hsv(hue, 0.42f, 0.42f)
@@ -62,7 +66,9 @@ fun Book.coverGround(dark: Boolean): Color {
 
 /**
  * A book's cover at a width, 2:3, rounded in proportion; the typographic placeholder when there
- * is no cover or it fails to load. A recording wears the headphones badge.
+ * is no cover or it fails to load. A recording wears the headphones badge. The placeholder's sizes
+ * are measured ([CoverPrint]) so no word is ever split across two lines, and a cover too small for
+ * a legible title carries the title's initial instead.
  */
 @Composable
 fun BookCover(
@@ -82,6 +88,8 @@ fun BookCover(
      * centred, the author dropped when it does not fit; null keeps the title at the top.
      */
     placeholderBand: PlaceholderBand? = null,
+    /** How far up from the foot the stand-in's print must stop, where a poster melts into its blur under its own line. */
+    placeholderFootInset: Dp = 0.dp,
 ) {
     val height = max(width.value * 1.5f, minHeight?.value ?: 0f).dp
     val radius = cornerRadius ?: (width * if (isBound) 0.02f else 0.07f)
@@ -101,10 +109,10 @@ fun BookCover(
                     url,
                     Modifier.fillMaxSize(),
                     loading = { Box(Modifier.fillMaxSize().background(colors.quaternaryLabel)) },
-                    fallback = { CoverPlaceholder(book, width, showsPlaceholderAuthor, placeholderBand) },
+                    fallback = { CoverPlaceholder(book, width, showsPlaceholderAuthor, placeholderBand, placeholderFootInset) },
                 )
             } else {
-                CoverPlaceholder(book, width, showsPlaceholderAuthor, placeholderBand)
+                CoverPlaceholder(book, width, showsPlaceholderAuthor, placeholderBand, placeholderFootInset)
             }
             if (isBound) BindingRelief()
         }
@@ -120,35 +128,133 @@ fun BookCover(
 /** The top and bottom of a stand-in that something else covers. */
 data class PlaceholderBand(val top: Dp, val bottom: Dp)
 
+/**
+ * How the stand-in sets its print. Sizes are measured with the font the cover draws, never
+ * estimated: a title takes the largest size at which its widest word fits on one line, capped by
+ * its length, so no word is ever broken across two lines. Japanese, Chinese and Korean break
+ * between any two characters, as a printed book does. Where the title would fall under the smallest
+ * legible size, or the cover is a thumbnail, there is no title at all, only its initial.
+ */
+object CoverPrint {
+    /** A cover this narrow or narrower (dp) carries the initial alone. */
+    const val THUMBNAIL_WIDTH = 40f
+
+    /** The smallest title size still read on a cover. */
+    const val SMALLEST_TITLE = 7f
+
+    /** The smallest author size; under it the author line is left out. */
+    const val SMALLEST_AUTHOR = 6.5f
+
+    /** The share of the width the print may take: the side margins are 8 % each, less a sliver for rounding. */
+    fun printWidth(width: Float): Float = width * 0.84f * 0.97f
+
+    /** The title's size, or null when the cover carries its initial instead. [widest] measures the widest unit at a size. */
+    fun titleSize(title: String, width: Float, widest: (Float) -> Float): Float? {
+        if (width <= THUMBNAIL_WIDTH) return null
+        val byLength = width * min(0.22f, max(0.155f, 0.22f - 0.0046f * title.length))
+        val size = fittingSize(units(title).isEmpty(), printWidth(width), byLength, widest)
+        return size.takeIf { it >= SMALLEST_TITLE }
+    }
+
+    /** The author's size, or null when the line would not be legible. */
+    fun authorSize(author: String, width: Float, widest: (Float) -> Float): Float? {
+        if (author.isEmpty()) return null
+        val byLength = width * min(0.13f, max(0.105f, 0.13f - 0.001f * author.length))
+        val size = fittingSize(units(author).isEmpty(), printWidth(width), byLength, widest)
+        return size.takeIf { it >= SMALLEST_AUTHOR }
+    }
+
+    /** The first letter or figure of the title, in capitals. */
+    fun initial(title: String): String {
+        val letter = title.firstOrNull { it.isLetterOrDigit() } ?: title.firstOrNull() ?: ' '
+        return letter.toString().uppercase()
+    }
+
+    /**
+     * The largest size, up to [ceiling], at which the widest unbreakable run fits [target]. Measured
+     * at the size itself: a serif's width is not proportional across sizes, so one measure scaled
+     * down is not enough.
+     */
+    fun fittingSize(empty: Boolean, target: Float, ceiling: Float, widest: (Float) -> Float): Float {
+        if (empty) return ceiling
+        var size = ceiling
+        repeat(6) {
+            val measured = widest(size)
+            if (measured <= target) return size
+            size *= target / measured
+        }
+        return size * 0.97f
+    }
+
+    /** The runs a line may not break inside: words, cut after a hyphen as the layout does, and each character of a CJK script on its own. */
+    fun units(text: String): List<String> = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.flatMap { word ->
+        if (word.codePoints().anyMatch(::isIdeographic)) {
+            word.codePoints().toArray().map { String(Character.toChars(it)) }
+        } else {
+            val pieces = mutableListOf<String>()
+            val current = StringBuilder()
+            for (character in word) {
+                current.append(character)
+                if (character == '-') {
+                    pieces += current.toString()
+                    current.clear()
+                }
+            }
+            if (current.isNotEmpty()) pieces += current.toString()
+            pieces
+        }
+    }
+
+    private fun isIdeographic(scalar: Int): Boolean =
+        scalar in 0x3040..0x30FF || scalar in 0x3400..0x9FFF || scalar in 0xAC00..0xD7AF || scalar in 0xF900..0xFAFF || scalar in 0x20000..0x2FFFF
+}
+
 @Composable
-private fun CoverPlaceholder(book: Book, width: Dp, showsAuthor: Boolean, band: PlaceholderBand?) {
+private fun CoverPlaceholder(book: Book, width: Dp, showsAuthor: Boolean, band: PlaceholderBand?, footInset: Dp) {
     val authorLine = book.authors.joinToString(", ")
     val density = LocalDensity.current
-    fun fitted(text: String, largest: Float, smallest: Float, longWordFloor: Float, shrink: Float): Float {
-        val byLength = min(largest, max(smallest, largest - shrink * text.length))
-        val longest = text.split(" ").maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
-        val byWord = width.value * 0.84f / (longest * 0.62f)
-        return min(width.value * byLength, max(byWord, width.value * longWordFloor))
+    val measurer = rememberTextMeasurer()
+    fun widest(text: String, weight: FontWeight): (Float) -> Float = { size ->
+        val style = TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, fontFamily = FontFamily.Serif)
+        CoverPrint.units(text).maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width / density.density } ?: 0f
     }
-    val titleSize = with(density) { fitted(book.title, 0.22f, 0.155f, 0.12f, 0.0046f).dp.toSp() }
-    val authorSize = with(density) { fitted(authorLine, 0.13f, 0.105f, 0.09f, 0.001f).dp.toSp() }
-    val titleStyle = TextStyle(fontSize = titleSize, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Serif, color = Color.White, lineHeight = titleSize * 1.1f)
-    val authorStyle = TextStyle(
-        fontSize = authorSize,
-        fontWeight = FontWeight.Bold,
-        fontFamily = FontFamily.Serif,
-        color = Color.White,
-        shadow = Shadow(Color.Black.copy(alpha = 0.3f), Offset(0f, 1f), 2f),
-    )
+    val titleSize = remember(book.title, width, density) { CoverPrint.titleSize(book.title, width.value, widest(book.title, FontWeight.SemiBold)) }
+    val authorSize = remember(authorLine, width, density) { CoverPrint.authorSize(authorLine, width.value, widest(authorLine, FontWeight.Bold)) }
     Box(
-        Modifier.fillMaxSize().background(
-            Brush.linearGradient(listOf(book.coverTint, book.coverTint.copy(alpha = 0.65f))),
-        ),
+        // Opaque from corner to corner: a ground that faded out let a light page show through the cover.
+        Modifier.fillMaxSize().background(Brush.linearGradient(listOf(book.coverTint, book.coverTintDeep))),
+        contentAlignment = Alignment.Center,
     ) {
+        if (titleSize == null) {
+            // Where a title would be too small to read, the cover carries its initial alone, as large as a monogram.
+            Text(
+                CoverPrint.initial(book.title),
+                style = TextStyle(
+                    fontSize = with(density) { (width * 0.5f).toSp() },
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Serif,
+                    color = Color.White,
+                    shadow = Shadow(Color.Black.copy(alpha = 0.25f), Offset(0f, 0.5f), 1f),
+                ),
+            )
+            return@Box
+        }
+        val titleSp = with(density) { titleSize.dp.toSp() }
+        val titleStyle = TextStyle(fontSize = titleSp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Serif, color = Color.White, lineHeight = titleSp * 1.1f)
+        val authorStyle = TextStyle(
+            fontSize = with(density) { (authorSize ?: 0f).dp.toSp() },
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Serif,
+            color = Color.White,
+            shadow = Shadow(Color.Black.copy(alpha = 0.3f), Offset(0f, 1f), 2f),
+        )
+        val author = authorLine.takeIf { showsAuthor && authorSize != null }.orEmpty()
         if (band != null) {
-            BandPrint(book.title, authorLine.takeIf { showsAuthor }.orEmpty(), titleStyle, authorStyle, width, band)
+            BandPrint(book.title, author, titleStyle, authorStyle, width, band)
         } else Column(
-            Modifier.fillMaxSize().padding(horizontal = width * 0.08f, vertical = width * 0.12f),
+            Modifier.fillMaxSize()
+                .padding(horizontal = width * 0.08f)
+                .padding(top = width * 0.12f, bottom = maxOf(width * 0.12f, footInset)),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(width * 0.06f),
         ) {
@@ -160,9 +266,9 @@ private fun CoverPlaceholder(book: Book, width: Dp, showsAuthor: Boolean, band: 
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.weight(1f))
-            if (showsAuthor && authorLine.isNotEmpty()) {
+            if (author.isNotEmpty()) {
                 Text(
-                    authorLine,
+                    author,
                     style = authorStyle,
                     textAlign = TextAlign.Center,
                     maxLines = 2,

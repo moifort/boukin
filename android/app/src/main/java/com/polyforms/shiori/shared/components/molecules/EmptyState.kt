@@ -61,7 +61,8 @@ fun EmptyState(
             Icon(Symbol(symbol), null, Modifier.size(48.dp), tint = colors.secondaryLabel)
         }
         Text(title, style = Shiori.type.title2, color = colors.label, textAlign = TextAlign.Center)
-        Text(message, style = Shiori.type.callout, color = colors.secondaryLabel, textAlign = TextAlign.Center)
+        // A title alone, for an emptiness the screen around it already explains.
+        if (message.isNotEmpty()) Text(message, style = Shiori.type.callout, color = colors.secondaryLabel, textAlign = TextAlign.Center)
         if (primary != null || secondary != null) {
             Column(
                 Modifier.padding(top = 8.dp),

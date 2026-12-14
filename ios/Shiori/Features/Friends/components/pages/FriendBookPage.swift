@@ -16,6 +16,8 @@ enum FriendBookAction {
     case awaitEdition(ReleaseFormat)
     /// Onto the reader's wishlist.
     case wish(ReleaseFormat)
+    /// Another volume of the saga, as the friend holds it.
+    case openVolume(Book)
 }
 
 /// What a friend's book page draws once the book is known: the reader's own
@@ -50,6 +52,13 @@ struct FriendBookPage: View {
     /// What the friends said of the story, this friend among them, and the
     /// reader's own note when they keep it too.
     var opinions = FriendOpinions()
+    /// The volumes the friend shares of the book's saga, in reading order,
+    /// this one among them. Empty while they load: the row holds the book
+    /// alone.
+    var sagaVolumes: [Book] = []
+    /// Opened on the cover that was tapped: the hero stands, and what the
+    /// reader may do with the book waits for the book itself.
+    var isCompleting = false
     let onAction: (FriendBookAction) async -> Void
 
     private var book: Book { entry.book }
@@ -59,6 +68,12 @@ struct FriendBookPage: View {
         ScrollView {
             VStack(spacing: 0) {
                 hero
+                if isCompleting {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 24)
+                        .transition(.opacity)
+                }
                 VStack(alignment: .leading, spacing: 28) {
                     synopsis
                     facts
@@ -66,6 +81,7 @@ struct FriendBookPage: View {
                     series
                     comments
                 }
+                .opacity(isCompleting ? 0 : 1)
                 .padding(.horizontal, 20)
                 .padding(.top, 4)
                 .padding(.bottom, 32)
@@ -173,11 +189,12 @@ struct FriendBookPage: View {
             // in for the stars rather than sitting beside them.
             if book.favorite {
                 glassChip {
-                    // White, as every mark on glass, and said in words: the
-                    // heart alone read as a button to heart it oneself.
+                    // In the page's ink, as the stars beside it, and said in
+                    // words: the heart alone read as a button to heart it
+                    // oneself. White vanished on the pale glass of light.
                     Label("Coup de cœur", systemImage: "heart.fill")
                         .labelStyle(.titleAndIcon)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                 }
                 .accessibilityLabel(Text("Coup de cœur de \(friendName)"))
                 .accessibilityIdentifier("friend-book-favorite")
@@ -191,6 +208,10 @@ struct FriendBookPage: View {
         }
         .font(.headline)
         .fixedSize()
+        // Whether the reader holds it already is not known yet.
+        .opacity(isCompleting ? 0 : 1)
+        .allowsHitTesting(!isCompleting)
+        .animation(.smooth, value: isCompleting)
     }
 
     /// A large glass button's height.
@@ -304,16 +325,18 @@ struct FriendBookPage: View {
         return opinion
     }
 
-    /// The saga under its own name, this volume alone on the row: the
-    /// friend's other volumes are the saga screen's, one tap away.
+    /// The saga under its own name, with every volume of it the friend
+    /// shares, this one ringed; the book alone until they come.
     @ViewBuilder private var series: some View {
         if let membership = book.series {
             SeriesVolumesRow(
                 name: membership.name,
-                volumes: [.owned(book)],
+                volumes: sagaVolumes.contains { $0.id == book.id }
+                    ? sagaVolumes.map { .owned($0.id == book.id ? book : $0) }
+                    : [.owned(book)],
                 currentId: book.id,
                 onOpenSeries: { Task { await onAction(.openSeries) } },
-                onOpenVolume: { _ in }
+                onOpenVolume: { volume in Task { await onAction(.openVolume(volume)) } }
             )
         }
     }

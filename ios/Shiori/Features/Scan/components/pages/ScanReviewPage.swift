@@ -221,16 +221,17 @@ struct ScanReviewPage: View {
 
     /// Every way in, under "Ajouter" and under the bar's "+", as every
     /// "+ Ajouter" draws them: « Livre », with "En cours" since the book is in
-    /// hand, then « Livre audio » once its recording exists — a reader may
-    /// hold both — each with its wish and its edition to await.
+    /// hand, then « Livre audio » once its recording exists or is awaited — a
+    /// reader may hold both — each with its "Ajouter aux envies", which
+    /// awaits an edition still to come.
     @ViewBuilder private var addChoices: some View {
         let scanned: ReleaseFormat = draft.format == .audiobook ? .audiobook : .book
         AddMenuSections(
             sections: AddMenuSection.of(
-                taken: [draft.format] + (wishable.contains(scanned == .book ? .audiobook : .book)
-                    ? [scanned == .book ? .audiobook : .book] : []),
+                taken: [draft.format],
                 wishable: Array(Set(wishable + [scanned])),
-                awaitable: awaitable
+                awaitable: awaitable,
+                takesEveryFormat: true
             ),
             offersReading: draft.format != .audiobook,
             identifier: identifier
@@ -312,8 +313,9 @@ struct ScanReviewPage: View {
                 .padding(.bottom, 32)
             }
         }
-        // The bar keeps its edge: its title stays readable over the text
-        // scrolled under it, which the colours above the hero blur away.
+        // Clear over the hero, as every hero page's bar; once the page
+        // scrolls under it, an edge keeps its title readable.
+        .heroBarEdge()
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Vérifier")
         .navigationBarTitleDisplayMode(.inline)
@@ -456,6 +458,7 @@ struct ScanReviewPage: View {
                 title: "ISBN",
                 value: book.isbn13,
                 valueFont: .subheadline.weight(.semibold).monospacedDigit(),
+                fitsOneLine: true,
                 action: { editedField = .isbn13 }
             ))
         }
@@ -542,7 +545,7 @@ private struct OwnedCopyBlock: View {
 
     var body: some View {
         NavigationLink {
-            BookScreen(bookId: copy.id)
+            BookScreen(book: copy)
                 .closesAsPushed()
         } label: {
             HStack(alignment: .top, spacing: 12) {

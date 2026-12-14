@@ -10,12 +10,15 @@ enum WishlistAction {
     case selectGenre(BookGenre?)
     /// "Livres", narrowed to one way in when a rail's header asked.
     case openBooks(WishlistSource?)
+    /// "Livres" with "Disponibles" on, from "Récemment disponibles".
+    case openAvailableBooks
     case openSeries
     case refresh
 }
 
-/// "Liste d'envies", cut as the pile is: what came on last — an edition
-/// awaited coming back up the day the watch sees it announced, dated or out —
+/// "Liste d'envies", cut as the pile is: what came on last, each at the day it
+/// was added, then the editions awaited that are out, the one the reader could
+/// have last first —
 /// then a rail per way a book came onto the list: the reader's own shelf, a
 /// friend's, the discoveries, the award winners, a followed author's, the
 /// scans, the Goodreads import. An edition awaited sits in the rail of the
@@ -63,7 +66,8 @@ struct WishlistPage: View {
                 }
                 // Each header opens "Livres", the latest added first: the
                 // whole list from the newest rail, else its own way in.
-                rail("Récemment ajoutés", wishlist.recentlyAdded(now: now).map { item($0, in: .recent) }, id: "recent", opens: .openBooks(nil))
+                rail("Récemment ajoutés", wishlist.recentlyAdded.map { item($0, in: .recent) }, id: "recent", opens: .openBooks(nil))
+                rail("Récemment disponibles", wishlist.recentlyAvailable.map { item(.edition($0), in: .available) }, id: "available", opens: .openAvailableBooks)
                 rail("De votre bibliothèque", items(of: .library), id: "library", opens: .openBooks(.library))
                 rail("Conseillés par vos amis", items(of: .friend), id: "friends", opens: .openBooks(.friend))
                 rail("Découvertes", items(of: .discovery), id: "discovered", opens: .openBooks(.discovery))
@@ -82,7 +86,12 @@ struct WishlistPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Liste d'envies")
-        .refreshable { onAction(.refresh) }
+        // The same "Partager" as the library's: its lists, the wish list's
+        // "Idées cadeaux" among them.
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { ShareListsButton() }
+        }
+        .refreshable(until: isLoading) { onAction(.refresh) }
         .overlay { emptyState }
     }
 
@@ -95,17 +104,15 @@ struct WishlistPage: View {
 
     /// A cover with what its rail wants at its foot: the time since it was
     /// added, the friend, the award, the author, the genre — or an edition's
-    /// release day after the calendar. One not to be had yet is greyed, and
+    /// release day. One not to be had yet is greyed, and
     /// VoiceOver says so.
     private func item(_ entry: WishlistEntry, in rail: WishlistRail) -> PosterRow.Item {
         let foot = entry.foot(in: rail, now: now)
-        let symbol = foot.isReleaseDay ? "calendar" : nil
         switch entry {
         case let .wish(wish):
             return PosterRow.Item(
                 book: wish.cover,
                 caption: foot.text,
-                captionSymbol: symbol,
                 open: { onAction(.openWish(wish)) },
                 dropWished: { onAction(.dropWish(wish)) }
             )
@@ -113,7 +120,6 @@ struct WishlistPage: View {
             return PosterRow.Item(
                 book: edition.cover,
                 caption: foot.text,
-                captionSymbol: symbol,
                 greyed: edition.isUnavailable,
                 spokenState: edition.isUnavailable ? String(localized: "Indisponible") : nil,
                 open: { onAction(.openEdition(edition)) },

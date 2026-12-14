@@ -3,11 +3,12 @@ import SwiftUI
 /// Everything the profile page can ask for.
 enum ProfileSettingsAction {
     case changeAvatar(AccountAvatar)
+    case showPremium
     case signOut
     case deleteAccount
 }
 
-/// The account behind the library: its face, its name, and the two ways out —
+/// The account behind the library: its face, its subscription, its name, and the two ways out —
 /// signing out, which keeps everything, and deleting, which keeps nothing. The
 /// email is left out: Apple's sign-in often hands a relay address the reader
 /// never chose. The account id hides behind a button, there for a support
@@ -16,6 +17,8 @@ struct ProfileSettingsPage: View {
     let firstName: String?
     let avatar: AccountAvatar
     let isSavingAvatar: Bool
+    /// Nil until the store answered.
+    let isPremium: Bool?
     let displayName: String?
     /// The first eight characters of the account id: enough to name it in a
     /// support message, short enough to read aloud.
@@ -41,6 +44,15 @@ struct ProfileSettingsPage: View {
                         AccountAvatarView(avatar: avatar, firstName: firstName, size: 96)
                             .opacity(isSavingAvatar ? 0.5 : 1)
                             .overlay { if isSavingAvatar { WorkingRing().environment(\.workingRingSize, 28) } }
+                            // Premium, said on the face as the settings row says it.
+                            .overlay(alignment: .bottomTrailing) {
+                                if isPremium == true {
+                                    PremiumMark()
+                                        .offset(x: 2, y: 2)
+                                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                                }
+                            }
+                            .animation(.smooth, value: isPremium)
                         Text("Modifier")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.tint)
@@ -52,6 +64,24 @@ struct ProfileSettingsPage: View {
                 .accessibilityLabel("Modifier l'avatar")
                 .accessibilityIdentifier("profile-avatar")
                 .listRowBackground(Color.clear)
+            }
+
+            Section {
+                Button {
+                    Task { await onAction(.showPremium) }
+                } label: {
+                    SettingsRow(
+                        goldIcon: "sparkles",
+                        title: isPremium == true ? "Boukin Premium" : "Découvrir Premium",
+                        // What Premium brings, whatever the state: no trial to promise,
+                        // the subscription is required to get past the wall.
+                        subtitle: String(localized: "Import IA illimité")
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings-premium")
+            } header: {
+                Text("Abonnement")
             }
 
             Section {
@@ -112,17 +142,17 @@ struct ProfileSettingsPage: View {
 #Preview {
     NavigationStack {
         ProfileSettingsPage(
-            firstName: "Thibaut", avatar: .hero(.holmes), isSavingAvatar: false,
+            firstName: "Thibaut", avatar: .hero(.holmes), isSavingAvatar: false, isPremium: false,
             displayName: "Thibaut Mottet",
             shortUid: "a1b2c3d4", isDeletingAccount: false, errorMessage: nil
         ) { _ in }
     }
 }
 
-#Preview("Deleting") {
+#Preview("Premium, deleting") {
     NavigationStack {
         ProfileSettingsPage(
-            firstName: "Thibaut", avatar: .initials, isSavingAvatar: false, displayName: nil, shortUid: "a1b2c3d4",
+            firstName: "Thibaut", avatar: .initials, isSavingAvatar: false, isPremium: true, displayName: nil, shortUid: "a1b2c3d4",
             isDeletingAccount: true, errorMessage: nil
         ) { _ in }
     }

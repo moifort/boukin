@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -177,6 +178,9 @@ sealed interface HomeHeroItem {
             val coming = mutableListOf<Pair<HomeRelease, Long>>()
             for (release in releases) {
                 if (release.id in seen) continue
+                // A favourite author's news stays in "Prochaines sorties": the hero tells the sagas'
+                // volumes and the editions awaited.
+                if (release is HomeRelease.Announced) continue
                 val date = release.date ?: continue
                 if (date.length == 7) {
                     if (date == month) thisMonth += release
@@ -355,9 +359,9 @@ fun HomeHeroCarousel(
     // A discovery turned down from the eye: black and white, cover and wash, as on its page.
     val turnedDown = (shown is HomeHeroItem.Discovery && choices.isTurnedDown(shown.suggestion)) ||
         (shown is HomeHeroItem.Recommendation && dismissedRecommendations[shown.recommendation.id] == true)
-    val saturation by animateFloatAsState(if (turnedDown) 0f else 1f, tween(600), label = "turnedDown")
+    val saturation = animateFloatAsState(if (turnedDown) 0f else 1f, tween(600), label = "turnedDown")
     Box(Modifier.fillMaxWidth().height(height)) {
-        Crossfade(backdrop(shown), Modifier.saturation(saturation), label = "backdrop") { url ->
+        Crossfade(backdrop(shown), Modifier.saturation { saturation.value }, label = "backdrop") { url ->
             CoverBackdrop(url, Modifier.fillMaxWidth().requiredHeight(height + BACKDROP_RISE).offset(y = -BACKDROP_RISE / 2), fadeHeight = 240.dp)
         }
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }) { index ->
@@ -424,7 +428,7 @@ fun HomeHeroCarousel(
                                 Spacer(Modifier.weight(1f))
                             }
                             is HomeHeroItem.Release -> {
-                                HeroButton(L("Voir la sortie"), "calendar", Modifier.weight(1f)) { onOpenRelease(item.release) }
+                                HeroButton(L("Voir la sortie"), "calendar") { onOpenRelease(item.release) }
                                 // Seen, the eye on white; not seen, the eye slashed on glass. Pressed
                                 // again, the release comes back. It leaves the line once the reader
                                 // leaves the page, as a discovery turned down does.
@@ -443,6 +447,8 @@ fun HomeHeroCarousel(
                                         onUnseeRelease(item.release)
                                     }
                                 }
+                                // The row keeps to the left edge, as the discovery's does.
+                                Spacer(Modifier.weight(1f))
                             }
                             is HomeHeroItem.Discovery -> {
                                 // "Découvrir" at its own width, white, the row to the left as on a friend's
@@ -453,10 +459,12 @@ fun HomeHeroCarousel(
                                 ActionButton({ onOpen(item.suggestion) }, size = ActionSize.LARGE) { ActionLabel(L("Découvrir"), "sparkles", ActionSize.LARGE.side) }
                                 DiscoveryButtons(item.suggestion, choices, onChoice, look = if (roomy) DiscoveryAddLook.HERO else DiscoveryAddLook.ROUND)
                             }
-                            is HomeHeroItem.NeedsRatings ->
-                                HeroButton(L("Noter mes lectures"), "star.fill", Modifier.weight(1f), onClick = onRate)
+                            is HomeHeroItem.NeedsRatings -> {
+                                HeroButton(L("Noter mes lectures"), "star.fill", onClick = onRate)
+                                Spacer(Modifier.weight(1f))
+                            }
                             is HomeHeroItem.Prompt -> {
-                                HeroButton(item.prompt.action, null, Modifier.weight(1f)) { onPrompt(item.prompt) }
+                                HeroButton(item.prompt.action, null) { onPrompt(item.prompt) }
                                 // Turned down, the eye fills white; pressed again, the prompt comes
                                 // back. It leaves the line once the reader leaves the page.
                                 ActionToggle(
@@ -475,6 +483,7 @@ fun HomeHeroCarousel(
                                         onUndismissPrompt(item.prompt)
                                     }
                                 }
+                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -482,23 +491,30 @@ fun HomeHeroCarousel(
             }
         }
         if (items.size > 1) {
-            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                items.indices.forEach { page ->
-                    val on = page == pager.currentPage
-                    val width by animateDpAsState(if (on) 22.dp else 7.dp, Motion.snappy(), label = "dot")
-                    Box(Modifier.size(width, dotsHeight).background(Color.White.copy(alpha = if (on) 0.95f else 0.4f), CircleShape))
-                }
-            }
+            HeroPagerDots(items.size, pager, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding))
         }
     }
 
 }
 }
 
+/** Own recompose scope so the dots' spring animation never recomposes the carousel above. */
+@Composable
+private fun HeroPagerDots(count: Int, pager: PagerState, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        repeat(count) { page ->
+            val on = page == pager.currentPage
+            val width by animateDpAsState(if (on) 22.dp else 7.dp, Motion.snappy(), label = "dot")
+            Box(Modifier.size(width, dotsHeight).background(Color.White.copy(alpha = if (on) 0.95f else 0.4f), CircleShape))
+        }
+    }
+}
+
 /** A hero page's first action: white, 50 high, as wide as the room beside the round buttons. */
 @Composable
+// At its own width, as "Découvrir": a full-width button weighed on the page.
 private fun HeroButton(title: String, symbol: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    ActionButton(onClick, modifier, size = ActionSize.LARGE, spansWidth = true) { ActionLabel(title, symbol, ActionSize.LARGE.side) }
+    ActionButton(onClick, modifier, size = ActionSize.LARGE) { ActionLabel(title, symbol, ActionSize.LARGE.side) }
 }
 
 @Composable
@@ -531,9 +547,9 @@ private fun ReleaseTop(release: HomeRelease) {
  */
 @Composable
 private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismissed: Boolean, onOpen: () -> Unit) {
-    val saturation by animateFloatAsState(if (isDismissed) 0f else 1f, tween(600), label = "recommendationDismissed")
+    val saturation = animateFloatAsState(if (isDismissed) 0f else 1f, tween(600), label = "recommendationDismissed")
     Row(Modifier.plainClickable(onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        BookCover(recommendation.cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation(saturation), showsFormatBadge = false, isBound = true)
+        BookCover(recommendation.cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsFormatBadge = false, isBound = true)
         Column(Modifier.weight(1f)) {
             Row(
                 Modifier
@@ -593,9 +609,9 @@ private fun PageTop(
     whyChosen: Suggestion? = null,
 ) {
     // Turned down from the eye: black and white, as on its page.
-    val saturation by animateFloatAsState(if (isTurnedDown) 0f else 1f, tween(600), label = "coverTurnedDown")
+    val saturation = animateFloatAsState(if (isTurnedDown) 0f else 1f, tween(600), label = "coverTurnedDown")
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        BookCover(cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation(saturation), showsFormatBadge = false, isBound = true)
+        BookCover(cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsFormatBadge = false, isBound = true)
         Column(Modifier.weight(1f).padding(end = if (leavesRoom) 58.dp else 0.dp)) {
             Badge(badge)
             Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))

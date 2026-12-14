@@ -2,6 +2,7 @@ package com.polyforms.shiori.shared.components.molecules
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -227,14 +228,33 @@ fun TagList(tags: List<String>, symbol: String? = null) {
 /** One choice of a pill row. */
 data class FilterPill(val id: String, val label: String)
 
-/** A scrolling row of pills, "Tout" first; the chosen one drawn in ink. */
+/** An on/off pill right after "Tout" in a [FilterPills] row. */
+data class FilterSwitch(val label: String, val isOn: Boolean)
+
+/**
+ * A scrolling row of pills, "Tout" first; the chosen one drawn in ink. [toggle] is an on/off pill
+ * right after "Tout", set apart by a hairline: it combines with whichever pill is picked, and
+ * "Tout" turns it off too.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun FilterPills(pills: List<FilterPill>, selected: String?, onSelect: (String?) -> Unit, allLabel: String? = L("Tout")) {
+fun FilterPills(
+    pills: List<FilterPill>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    allLabel: String? = L("Tout"),
+    toggle: FilterSwitch? = null,
+    onToggle: (Boolean) -> Unit = {},
+) {
     val colors = Shiori.colors
     @Composable
     fun pill(label: String, on: Boolean, action: () -> Unit) {
+        // A page opened on a pill far down the row brings it into view.
+        val requester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        androidx.compose.runtime.LaunchedEffect(Unit) { if (on && selected != null) requester.bringIntoView() }
         Box(
             Modifier
+                .bringIntoViewRequester(requester)
                 .height(34.dp)
                 .clip(CircleShape)
                 .background(if (on) colors.label else colors.secondaryGroupedBackground)
@@ -254,7 +274,19 @@ fun FilterPills(pills: List<FilterPill>, selected: String?, onSelect: (String?) 
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (allLabel != null) pill(allLabel, selected == null) { onSelect(null) }
+        if (allLabel != null) {
+            pill(allLabel, selected == null && toggle?.isOn != true) {
+                if (toggle?.isOn == true) onToggle(false)
+                onSelect(null)
+            }
+        }
+        if (toggle != null) {
+            pill(toggle.label, toggle.isOn) { onToggle(!toggle.isOn) }
+            Box(
+                Modifier.align(Alignment.CenterVertically).padding(horizontal = 2.dp).width(1.dp).height(20.dp)
+                    .background(colors.secondaryLabel.copy(alpha = 0.5f)),
+            )
+        }
         pills.forEach { item -> pill(item.label, selected == item.id) { onSelect(item.id) } }
     }
 }

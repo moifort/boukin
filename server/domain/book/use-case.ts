@@ -62,7 +62,7 @@ const COVER_ON_OPENING_MS = 4000
 
 /** A book ticked on a shelf photo, as the checklist left it: what its spine
  *  printed, with the title and authors the reader may have corrected. */
-export type ShelfPick = {
+type ShelfPick = {
   title: BookTitle
   authors: AuthorName[]
   publisher?: Publisher
@@ -169,7 +169,8 @@ const withCatalogueFacts = async (userId: UserId, book: NewBook): Promise<NewBoo
 
 export namespace BookUseCase {
   /** A book as its page opens: one that still draws the stand-in has its cover
-   *  sought then, from the free sources alone (Amazon, Open Library, ePagine),
+   *  sought then, from the free sources alone (Amazon — by the Kindle title's ASIN
+   *  first, then by ISBN — Open Library, ePagine),
    *  whatever brought it — a Goodreads or Kindle import, a scan that found none.
    *  A search that comes back empty is remembered (`coverSoughtAt`), so the
    *  next openings ask nothing until `COVER_RETRY_DAYS` have passed. Never a
@@ -181,6 +182,19 @@ export namespace BookUseCase {
   ): Promise<Book> => {
     if (!coverWorthSeeking(book, now)) return book
     const search = (async () => {
+      // A Kindle title's own cover first: its edition has no ISBN to find one by.
+      const kindleCoverUrl = book.kindleAsin
+        ? await BookQuery.kindleCoverOf(book.kindleAsin)
+        : undefined
+      if (book.kindleAsin && kindleCoverUrl) {
+        const linked = await BookCommand.linkToKindle(
+          userId,
+          book.id,
+          { asin: book.kindleAsin, coverUrl: kindleCoverUrl },
+          now,
+        )
+        return typeof linked === 'string' ? book : linked
+      }
       const cover = await BookQuery.coverOfBook({
         isbn13: book.isbn13,
         title: book.title,

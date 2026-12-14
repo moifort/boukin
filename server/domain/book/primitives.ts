@@ -4,7 +4,6 @@ import type {
   BookFormat,
   BookId as BookIdType,
   BookLanguage,
-  BookMedium,
   CoverUrl as CoverUrlType,
   Genre,
   Isbn13 as Isbn13Type,
@@ -14,23 +13,17 @@ import type {
   PageCount as PageCountType,
   Publisher as PublisherType,
   ReadingNote as ReadingNoteType,
-  ReadingStatus,
   RecommendationComment as RecommendationCommentType,
   Subgenre as SubgenreType,
   Synopsis as SynopsisType,
 } from '~/domain/book/types'
-import {
-  BOOK_FORMATS,
-  BOOK_LANGUAGES,
-  BOOK_MEDIA,
-  GENRES,
-  READING_STATUSES,
-} from '~/domain/book/types'
+import { BOOK_FORMATS, BOOK_LANGUAGES, GENRES } from '~/domain/book/types'
+import { documentIdPart } from '~/domain/shared/primitives'
 
-export { AuthorName, BookTitle, StarRating, Year } from '~/domain/shared/primitives'
+export { BookTitle, StarRating, Year } from '~/domain/shared/primitives'
 
 export const BookId = (value: unknown) => {
-  const v = z.string().min(1).max(200).parse(value)
+  const v = documentIdPart(200).parse(value)
   return make<BookIdType>()(v)
 }
 
@@ -194,14 +187,9 @@ export const RecommendationComment = (value: unknown) => {
   return make<RecommendationCommentType>()(v)
 }
 
-export const ReadingStatusValue = (value: unknown): ReadingStatus =>
-  z.enum(READING_STATUSES).parse(value)
-
 export const GenreValue = (value: unknown): Genre => z.enum(GENRES).parse(value)
 
 export const BookFormatValue = (value: unknown): BookFormat => z.enum(BOOK_FORMATS).parse(value)
-
-export const BookMediumValue = (value: unknown): BookMedium => z.enum(BOOK_MEDIA).parse(value)
 
 export const BookLanguageValue = (value: unknown): BookLanguage =>
   z.enum(BOOK_LANGUAGES).parse(value)

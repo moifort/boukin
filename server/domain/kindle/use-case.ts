@@ -34,19 +34,16 @@ import {
   titlesWorthMatching,
 } from '~/domain/kindle/business-rules'
 import { KindleCommand } from '~/domain/kindle/command'
-import { bookFrom as exportedBookFrom, importablesFrom } from '~/domain/kindle/export-rules'
 import { openReadableCredentials } from '~/domain/kindle/infrastructure/credentials-vault'
 import * as api from '~/domain/kindle/infrastructure/kindle-api'
 import { readTitles, TITLES_PER_CALL } from '~/domain/kindle/infrastructure/title-reader'
 import { KindleQuery } from '~/domain/kindle/query'
 import type {
-  ExportedKindleBook,
   ImportableKindleBook,
   KindleAsin,
   KindleLibrarySync,
   KindleSyncRun,
   ReadKindleTitle,
-  UnreadableExport,
 } from '~/domain/kindle/types'
 import { SeriesUseCase } from '~/domain/series/use-case'
 import type { UserId } from '~/domain/shared/types'
@@ -111,9 +108,13 @@ export namespace KindleUseCase {
     // A title the reader already holds on paper was shown "already there": it
     // joins that record here, as the nightly pass would join it.
     const links = kindleLinksFor(owned, titles, reads, store)
-    if (links.length > 0)
-      await AnalyticsUseCase.whileStale(userId, () => linkAll(userId, links, now))
-    const imported = await catalogue(userId, chosen, now)
+    const runWrites = async () => {
+      if (links.length > 0)
+        await AnalyticsUseCase.whileStale(userId, () => linkAll(userId, links, now))
+      return catalogue(userId, chosen, now)
+    }
+    const imported =
+      links.length + chosen.length > 0 ? await BookCommand.withLibraryWrites(userId, runWrites) : []
     // Ticked by hand: the reader takes their deletion back.
     await BookCommand.forgetSyncRemovals(
       userId,
@@ -209,7 +210,7 @@ export namespace KindleUseCase {
     }
     // A night with nothing new leaves the dashboard as it was.
     if (links.length + moves.length + acquired.length + positions.length + drawn.length > 0) {
-      await AnalyticsUseCase.whileStale(userId, write)
+      await AnalyticsUseCase.whileStale(userId, () => BookCommand.withLibraryWrites(userId, write))
     }
     await BookCommand.forgetSyncRemovals(userId, 'kindle', returning)
 
@@ -245,40 +246,6 @@ export namespace KindleUseCase {
         startedAt,
       },
     )
-
-  /** What an Amazon data export holds, ticked against the library it would join.
-   *  Saves nothing. Kept for the deprecated export import. */
-  export const readExport = async (
-    userId: UserId,
-    csv: string,
-  ): Promise<ExportedKindleBook[] | UnreadableExport> =>
-    importablesFrom(csv, await BookQuery.shelf(userId))
-
-  /** Catalogue the export rows the reader ticked, from a second read of the same
-   *  file. Kept for the deprecated export import. */
-  export const importExport = async (
-    userId: UserId,
-    csv: string,
-    keys: readonly string[],
-  ): Promise<Book[] | UnreadableExport> => {
-    const found = await readExport(userId, csv)
-    if (found === 'no-title-column') return found
-
-    const wanted = new Set(keys)
-    const chosen = found.filter(
-      (importable) => wanted.has(importable.key) && !importable.alreadyInLibrary,
-    )
-    const imported: Book[] = []
-    if (chosen.length > 0) {
-      const named = await SeriesUseCase.filedAfterCatalogues(chosen.map(exportedBookFrom))
-      await AnalyticsUseCase.whileStale(userId, () =>
-        bulkSave(named, async (book) => {
-          imported.push(await BookCommand.add(userId, book))
-        }),
-      )
-    }
-    return imported
-  }
 }
 
 /** The books the pass links to their Kindle title, the library as it reads once
@@ -312,14 +279,18 @@ const linksOf = async (
 }
 
 const linkAll = (userId: UserId, links: KindleLink[], now: Date) =>
-  bulkSave(links, async (link) =>
-    BookCommand.linkToKindle(
-      userId,
-      link.bookId,
-      { asin: link.kindleAsin, coverUrl: link.coverUrl },
-      now,
-    ),
-  )
+  links.length === 0
+    ? Promise.resolve()
+    : BookCommand.withLibraryWrites(userId, () =>
+        bulkSave(links, async (link) =>
+          BookCommand.linkToKindle(
+            userId,
+            link.bookId,
+            { asin: link.kindleAsin, coverUrl: link.coverUrl },
+            now,
+          ),
+        ),
+      )
 
 /** Write the chosen books, each saga named as its catalogue names it. */
 const catalogue = async (
@@ -331,9 +302,11 @@ const catalogue = async (
   if (chosen.length === 0) return imported
   const named = await SeriesUseCase.filedAfterCatalogues(chosen.map(bookFrom))
   await AnalyticsUseCase.whileStale(userId, () =>
-    bulkSave(named, async (book) => {
-      imported.push(await BookCommand.add(userId, book, now))
-    }),
+    BookCommand.withLibraryWrites(userId, () =>
+      bulkSave(named, async (book) => {
+        imported.push(await BookCommand.add(userId, book, now))
+      }),
+    ),
   )
   return imported
 }
@@ -458,7 +431,7 @@ const readingsOf = async (
           })),
         )
         if (usage)
-          await AdminCommand.recordKindleTitlesUsage(usage).catch((error) =>
+          await AdminCommand.recordEnrichmentUsage(usage).catch((error) =>
             logger.warn('Kindle title reading usage could not be recorded', { error }),
           )
         return value.books ?? []

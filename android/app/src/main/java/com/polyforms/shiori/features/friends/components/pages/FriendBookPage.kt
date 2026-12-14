@@ -84,6 +84,8 @@ import com.polyforms.shiori.PreviewSurface
 /** Everything a friend's book page can ask for. */
 sealed interface FriendBookAction {
     data object OpenSeries : FriendBookAction
+    /** Another volume of the saga, as the friend holds it. */
+    data class OpenVolume(val volume: Book) : FriendBookAction
     data class OpenAuthor(val author: PersonDestination) : FriendBookAction
     data class OpenNarrator(val narrator: PersonDestination) : FriendBookAction
     data class OpenAwaited(val edition: AwaitedEdition) : FriendBookAction
@@ -117,6 +119,8 @@ fun FriendBookPage(
     friendId: String? = null,
     /** What the friends said of the story, this friend among them, and the reader's own note when they keep it too. */
     opinions: FriendOpinions = FriendOpinions(),
+    /** The volumes the friend shares of the book's saga, in reading order, this one among them. Empty while they load: the row holds the book alone. */
+    sagaVolumes: List<Book> = emptyList(),
     onAction: suspend (FriendBookAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -199,9 +203,15 @@ fun FriendBookPage(
                     }
                 }
             }
-            // The saga under its own name, this volume alone: the others are one tap away.
+            // The saga under its own name, with every volume of it the friend shares, this one
+            // ringed; the book alone until they come.
             book.series?.let { membership ->
-                SeriesVolumesRow(membership.name, listOf(SeriesStripItem.Owned(book)), book.id, { act(FriendBookAction.OpenSeries) }, {})
+                val volumes = if (sagaVolumes.any { it.id == book.id }) {
+                    sagaVolumes.map { SeriesStripItem.Owned(if (it.id == book.id) book else it) }
+                } else {
+                    listOf(SeriesStripItem.Owned(book))
+                }
+                SeriesVolumesRow(membership.name, volumes, book.id, { act(FriendBookAction.OpenSeries) }, { act(FriendBookAction.OpenVolume(it)) })
             }
             // What was said of the story, as the reader's own page draws it: the recommendation first, then a
             // conversation in Messages — each friend who keeps it, this one among them — and the reader's own note.

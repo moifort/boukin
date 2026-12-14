@@ -338,6 +338,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "person.add" -> Icons.Outlined.PersonAdd
     "arrow.down" -> Icons.Outlined.ArrowDownward
     "bookmark.slash" -> SymbolDrawings.bookmarkSlash
+    "book-slash" -> SymbolDrawings.bookSlash
     "calendar.badge.exclamationmark" -> Icons.Outlined.EventBusy
     "checklist" -> Icons.Outlined.Checklist
     "chevron.down" -> Icons.Outlined.ExpandMore

@@ -1,9 +1,9 @@
 import Foundation
 
 /// The line a poster carries inside its foot, and the marks beside it, as the
-/// Library tab draws them: always in white. A paper book being read wears the
-/// bookmark ribbon and says since when, never a page or a percentage the app
-/// does not track; a recording adds a short bar and how far it got. A book read
+/// Library tab draws them: always in white. A book being read wears the
+/// bookmark ribbon and says how far it got, "60%", where its pages or its
+/// player tell, else since the day it was started; a recording adds a short bar. A book read
 /// shows its five stars — a white heart for a favourite — or the day it was
 /// finished. A one-letter unit sticks to its figure, "6j", "68%"; a longer
 /// one stands apart, "3 sem.".
@@ -23,10 +23,6 @@ struct PosterLabel: Hashable, Sendable {
     /// An outlined word in the top corner in place of "Audio": a release's
     /// date, its own line then free for the person it is announced for.
     var cornerTag: String?
-    /// A symbol drawn before the line, in its own size and colour: the
-    /// calendar before an edition's release day on the wishlist, so it never
-    /// reads as the day it was added.
-    var captionSymbol: String?
     /// What VoiceOver says after the line that the cover's look says
     /// without words: "Indisponible" for a greyed edition of the wishlist.
     var spokenState: String?
@@ -36,14 +32,15 @@ struct PosterLabel: Hashable, Sendable {
 
     /// Where the poster is shown, which decides what its line says.
     enum Context: Sendable {
-        /// What moved last, under rails: "Ajouté", "Ajouté hier", "Il y a 3j",
+        /// What moved last, under rails: "Aujourd'hui", "Ajouté hier", "Il y a 3j",
         /// "depuis 6j", the stars.
         case recent
         /// The pile: how long the book has waited, "Aujourd'hui", "10 jours".
         case pile
         /// The books read: the stars, or "Lu le 3 oct.".
         case read
-        /// The favourites on the entry screen: the year they were read.
+        /// The favourites on the entry screen: the month they were read,
+        /// "Janv. 2025".
         case lovedByYear
         /// A rail whose title already says the heart, as a friend's
         /// "Derniers coups de cœur": the book's genre, short enough for the
@@ -59,7 +56,7 @@ struct PosterLabel: Hashable, Sendable {
             return PosterLabel(caption: since.map { waited($0, now: now, calendar: calendar) } ?? "")
         case .lovedByYear:
             if let date = since, book.status == .read {
-                return PosterLabel(caption: String(localized: "Lu en \(String(calendar.component(.year, from: date)))"))
+                return PosterLabel(caption: monthRead(date, calendar: calendar))
             }
             return PosterLabel(caption: book.authorLine)
         case .read:
@@ -79,11 +76,15 @@ struct PosterLabel: Hashable, Sendable {
             guard let since else { return PosterLabel(caption: String(localized: "Ajouté")) }
             return PosterLabel(caption: added(since, now: now, calendar: calendar))
         case .reading:
-            if let progress = book.listeningProgress {
-                return PosterLabel(caption: "\(progress)%", marksReading: true, progress: progress)
+            if let progress = book.progressUnderWay {
+                return PosterLabel(caption: "\(progress)%", marksReading: true, progress: book.listeningProgress)
             }
-            guard let since else { return PosterLabel(caption: String(localized: "Commencé"), marksReading: true) }
-            return PosterLabel(caption: open(since, now: now, calendar: calendar), marksReading: true)
+            // "depuis…" counts from the day the book was opened, not from its
+            // last page: `shelvedAt` moves with every page turned.
+            guard let opened = book.startedAt ?? since else {
+                return PosterLabel(caption: String(localized: "Commencé"), marksReading: true)
+            }
+            return PosterLabel(caption: open(opened, now: now, calendar: calendar), marksReading: true)
         case .read:
             return readLabel(book, now: now, calendar: calendar)
         case .dropped:
@@ -103,6 +104,16 @@ struct PosterLabel: Hashable, Sendable {
         if calendar.isDate(date, inSameDayAs: now) { return PosterLabel(caption: String(localized: "Lu aujourd'hui")) }
         if calendar.isDateInYesterday(date, relativeTo: now) { return PosterLabel(caption: String(localized: "Lu hier")) }
         return PosterLabel(caption: String(localized: "Lu le \(date.formatted(.dateTime.day().month(.abbreviated)))"))
+    }
+
+    /// The month a book was read, abbreviated, with its year: "Janv. 2025".
+    static func monthRead(_ date: Date, calendar: Calendar = .current) -> String {
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).year()
+        style.calendar = calendar
+        style.locale = calendar.locale ?? .current
+        style.timeZone = calendar.timeZone
+        let month = date.formatted(style)
+        return month.prefix(1).uppercased() + month.dropFirst()
     }
 
     /// Whole stars, and a half where the rating has one: "★★★★", "★★★½".
@@ -127,16 +138,26 @@ struct PosterLabel: Hashable, Sendable {
         }
     }
 
-    /// When a book was added: "Ajouté", "Ajouté hier", "Il y a 3j",
+    /// When a book was added: "Aujourd'hui", "Ajouté hier", "Il y a 3j",
     /// "Il y a 2 sem.", "Il y a 4 mois", "Il y a 1 an".
     static func added(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         switch Span(from: date, to: now, calendar: calendar) {
-        case .today: String(localized: "Ajouté")
+        case .today: String(localized: "Aujourd'hui")
         case .yesterday: String(localized: "Ajouté hier")
         case let .days(days): String(localized: "Il y a \(days)j")
         case let .weeks(weeks): String(localized: "Il y a \(weeks) sem.")
         case let .months(months): String(localized: "Il y a \(months) mois")
         case let .years(years): years == 1 ? String(localized: "Il y a 1 an") : String(localized: "Il y a \(years) ans")
+        }
+    }
+
+    /// How long ago something happened, said bare: "Aujourd'hui", "Hier",
+    /// "Il y a 3j", "Il y a 2 sem.", "Il y a 4 mois", "Il y a 1 an".
+    static func since(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        switch Span(from: date, to: now, calendar: calendar) {
+        case .today: String(localized: "Aujourd'hui")
+        case .yesterday: String(localized: "Hier")
+        default: added(date, now: now, calendar: calendar)
         }
     }
 

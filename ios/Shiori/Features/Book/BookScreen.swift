@@ -64,11 +64,44 @@ struct BookScreen: View {
         onDeleted: @escaping (String) -> Void = { _ in },
         client: BookClient = .live
     ) {
+        self.init(bookId: bookId, seed: nil, card: nil, onChanged: onChanged, onDeleted: onDeleted, client: client)
+    }
+
+    /// Opened from a list: the page draws the row that was tapped on its
+    /// first frame — cover, title, author, status — and completes itself.
+    init(
+        book: Book,
+        onChanged: @escaping (Book) -> Void = { _ in },
+        onDeleted: @escaping (String) -> Void = { _ in },
+        client: BookClient = .live
+    ) {
+        self.init(bookId: book.id, seed: book, card: nil, onChanged: onChanged, onDeleted: onDeleted, client: client)
+    }
+
+    /// Opened from a Home card, which holds the book's hero — cover, title,
+    /// author, saga, progress — and nothing of what the reader set on it.
+    init(
+        card: Book,
+        onChanged: @escaping (Book) -> Void = { _ in },
+        onDeleted: @escaping (String) -> Void = { _ in },
+        client: BookClient = .live
+    ) {
+        self.init(bookId: card.id, seed: nil, card: card, onChanged: onChanged, onDeleted: onDeleted, client: client)
+    }
+
+    private init(
+        bookId: String,
+        seed: Book?,
+        card: Book?,
+        onChanged: @escaping (Book) -> Void,
+        onDeleted: @escaping (String) -> Void,
+        client: BookClient
+    ) {
         self.bookId = bookId
         self.onChanged = onChanged
         self.onDeleted = onDeleted
         self.client = client
-        _viewModel = State(wrappedValue: BookViewModel(bookId: bookId, client: client))
+        _viewModel = State(wrappedValue: BookViewModel(bookId: bookId, seed: seed, card: card, client: client))
     }
 
     var body: some View {
@@ -81,7 +114,7 @@ struct BookScreen: View {
                     onRate: { showRatingPrompt = true },
                     onOpenSeries: {
                         openSeries = book.series.map {
-                            SeriesDestination(seriesId: $0.id)
+                            SeriesDestination(seriesId: $0.id, opening: SeriesOpening(of: book))
                         }
                     },
                     onEdit: { showEditor = true },
@@ -122,7 +155,8 @@ struct BookScreen: View {
                     isDownloaded: ListeningTitle(book: book).map { player?.downloads.isDownloaded($0.asin) == true } ?? false,
                     onRecommendToFriend: canRecommend(book) ? { openRecommendToFriend() } : nil,
                     hasRecommended: hasRecommended,
-                    friendOpinions: viewModel.friendOpinions
+                    friendOpinions: viewModel.friendOpinions,
+                    completion: viewModel.completion
                 )
                 .safeAreaInset(edge: .bottom) {
                     if isComposingNote {
@@ -303,13 +337,14 @@ struct BookScreen: View {
         .onShowcaseDemo("recommend-open") { _ in openRecommendToFriend() }
         #endif
         .pushesDetail(item: $openSeries) { destination in
-            SeriesScreen(seriesId: destination.seriesId)
+            SeriesScreen(seriesId: destination.seriesId, opening: destination.opening)
         }
-        .pushesDetail(item: $openLacking) { lacking in
+        // The row takes back the cover its page may have found.
+        .pushesDetail(item: $openLacking, onClose: { _ in Task { await viewModel.loadSagaVolumes() } }) { lacking in
             AnnouncedVolumeScreen(saga: lacking.saga, volume: lacking.volume)
         }
         .pushesDetail(item: $openVolume) { volume in
-            BookScreen(bookId: volume.id, client: client)
+            BookScreen(book: volume, client: client)
         }
         .pushesDetail(item: $openAuthor) { author in
             AuthorScreen(key: author.key, name: author.name)
@@ -332,9 +367,10 @@ struct BookScreen: View {
             // What the search offers first, before a word is typed.
             RecentlyViewed().remember(bookId)
             await viewModel.load()
-            await viewModel.loadSagaVolumes()
+            // The description first: it is what names a shelf book's saga.
             // The row behind the page follows: a shelf book's cover may change.
             if await viewModel.describeIfAwaiting(), let book = viewModel.book { onChanged(book) }
+            await viewModel.loadSagaVolumes()
         }
         .task { await viewModel.loadOffer() }
         .task { await viewModel.loadFriendOpinions() }
@@ -384,7 +420,8 @@ struct BookScreen: View {
             // The heart gets the corner to itself rather than a line in the menu:
             // it is the one action a reader takes over and over, and burying a
             // one-tap gesture two taps deep is what the menu is for avoiding.
-            ToolbarItem(placement: .primaryAction) {
+            if !viewModel.awaitsFavorite {
+              ToolbarItem(placement: .primaryAction) {
                 ToolbarIconButton(
                     title: book.favorite ? "Retirer des favoris" : "Ajouter aux favoris",
                     systemImage: book.favorite ? "heart.fill" : "heart"
@@ -392,9 +429,12 @@ struct BookScreen: View {
                     run { await viewModel.setFavorite(!book.favorite) }
                 }
                 .accessibilityIdentifier("book-favorite")
+              }
             }
             ToolbarItem(placement: .primaryAction) {
-                menu(for: book)
+                // The menu edits, shares and deletes the whole record: not
+                // over the row's worth the page opened on.
+                menu(for: book).disabled(viewModel.isPartial)
             }
         }
     }

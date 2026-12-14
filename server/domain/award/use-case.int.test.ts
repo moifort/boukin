@@ -67,8 +67,7 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 const { AwardUseCase } = await import('~/domain/award/use-case')
 const { AwaitedEditionUseCase } = await import('~/domain/awaited-edition/use-case')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
-const { watchKeyOf } = await import('~/domain/award/business-rules')
-const { releaseShownOf } = await import('~/domain/award/business-rules')
+const { releaseShownOf, watchKeyOf } = await import('~/domain/award/business-rules')
 const { releaseViewOf } = await import('~/domain/release/business-rules')
 
 const reader = 'reader' as UserId
@@ -135,161 +134,6 @@ beforeEach(() => {
   wikidataAsked.length = 0
   wikidata = {}
   shelved = 0
-})
-
-describe('the award shelf', () => {
-  test('is the latest ceremony of each award of the genre the reader reads most', async () => {
-    sfReader()
-    const shelf = await AwardUseCase.shelf(reader, 'book', 'fr', undefined, now)
-
-    expect(shelf?.genre).toBe('science-fiction')
-    expect(shelf?.awards.map((list) => list.award)).toEqual([
-      'hugo',
-      'nebula',
-      'locus-sf',
-      'clarke',
-    ])
-    expect(shelf?.recent.map((view) => view.work.title)).toEqual([
-      BookTitle('The Everlasting'),
-      BookTitle('The Buffalo Hunter Hunter'),
-      BookTitle('Death of the Author'),
-      BookTitle('Annie Bot'),
-    ])
-    expect(asked).toEqual([])
-  })
-
-  test('draws a winner with no cover found with the one its page described', async () => {
-    sfReader()
-    const key = 'everlasting--alix-e-harrow--book--fr'
-    fake.seed('releases', key, {
-      key,
-      title: 'The Everlasting',
-      author: 'Alix E. Harrow',
-      originalLanguage: 'en',
-      format: 'book',
-      language: 'fr',
-      descriptions: {
-        fr: {
-          description: {
-            book: { title: 'The Everlasting', coverUrl: 'https://covers.example/everlasting.jpg' },
-            narrators: [],
-          },
-          describedAt: now,
-          describedFrom: 'everlasting~en',
-        },
-      },
-    })
-
-    const shelf = await AwardUseCase.shelf(reader, 'book', 'fr', undefined, now)
-    const [described, bare] = (shelf?.recent ?? []).map((view) =>
-      releaseViewOf(
-        releaseShownOf(view),
-        fake.snapshot('releases').get(view.watchKey) as never,
-        'fr',
-        now,
-      ),
-    )
-
-    expect(described?.describedCoverUrl).toBe('https://covers.example/everlasting.jpg' as never)
-    expect(described?.described).toBe(true)
-    expect(bare?.describedCoverUrl).toBeUndefined()
-  })
-
-  test('is absent for a reader of no genre with awards', async () => {
-    shelve('Le Mystère de la chambre jaune', 'Gaston Leroux', 'crime')
-    expect(await AwardUseCase.shelf(reader, 'book', 'fr', undefined, now)).toBeUndefined()
-  })
-
-  test('leaves out what the reader holds in the format, by the edition found', async () => {
-    sfReader()
-    shelve('La Mort de l’auteur', 'Nnedi Okorafor', 'science-fiction')
-    deathOfTheAuthorFound()
-    const shelf = await AwardUseCase.shelf(reader, 'book', 'fr', undefined, now)
-    const locus = shelf?.awards.find((list) => list.award === 'locus-sf')
-
-    expect(locus?.winners).toEqual([])
-    expect(locus?.readCount).toBe(1)
-    expect(locus?.total).toBe(1)
-  })
-
-  test('offers to await what is not out, and not what is awaited already', async () => {
-    sfReader()
-    const awaited = await AwaitedEditionUseCase.awaitScannedBook(
-      reader,
-      { ...deathOfTheAuthor, language: 'en', format: 'book' },
-      'book',
-      'fr',
-      now,
-    )
-    if (typeof awaited === 'string') throw new Error(awaited)
-    startFakeRequest()
-
-    const shelf = await AwardUseCase.shelf(reader, 'book', 'fr', undefined, now)
-    const views = shelf?.recent ?? []
-    const death = views.find((view) => view.work.title === 'Death of the Author')
-    const annie = views.find((view) => view.work.title === 'Annie Bot')
-
-    expect(death?.awaitedId).toBe(awaited.id)
-    expect(death?.awaitable).toBe(false)
-    expect(annie?.awaitable).toBe(true)
-    expect(annie?.state).toBe('unannounced')
-  })
-
-  test('offers every format left: the recording of a translation awaited or out', async () => {
-    sfReader()
-    const awaited = await AwaitedEditionUseCase.awaitScannedBook(
-      reader,
-      { ...deathOfTheAuthor, language: 'en', format: 'book' },
-      'book',
-      'fr',
-      now,
-    )
-    if (typeof awaited === 'string') throw new Error(awaited)
-    startFakeRequest()
-
-    const shelf = await AwardUseCase.shelf(reader, 'book', 'fr', undefined, now)
-    const views = shelf?.recent ?? []
-    const death = views.find((view) => view.work.title === 'Death of the Author')
-    const annie = views.find((view) => view.work.title === 'Annie Bot')
-
-    expect(death?.awaitableFormats).toEqual(['audiobook'])
-    expect(annie?.awaitableFormats).toEqual(['book', 'audiobook'])
-  })
-
-  test('offers the recording of a translation out, listed in audio', async () => {
-    shelve('Le Sorceleur', 'Andrzej Sapkowski', 'science-fiction', 'read', 'audiobook')
-    shelve('Fondation', 'Isaac Asimov', 'science-fiction', 'read', 'audiobook')
-    shelve('La Stratégie Ender', 'Orson Scott Card', 'science-fiction', 'read', 'audiobook')
-    deathOfTheAuthorFound()
-
-    const shelf = await AwardUseCase.shelf(reader, 'audiobook', 'fr', undefined, now)
-    const death = shelf?.recent.find((view) => view.work.title === 'Death of the Author')
-
-    expect(death?.state).toBe('unannounced')
-    expect(death?.awaitable).toBe(true)
-    expect(death?.awaitableFormats).toEqual(['audiobook'])
-  })
-
-  test('in English, a printed winner cannot be awaited: it is in English already', async () => {
-    sfReader()
-    const shelf = await AwardUseCase.shelf(reader, 'book', 'en', undefined, now)
-    expect(shelf?.recent.every((view) => !view.awaitable)).toBe(true)
-    expect(shelf?.recent.every((view) => view.awaitableFormats.length === 1)).toBe(true)
-    expect(shelf?.recent[0]?.awaitableFormats).toEqual(['audiobook'])
-  })
-
-  test('reads the library, the awaited editions, the years found and two getAlls', async () => {
-    sfReader()
-    startFakeRequest()
-    const [docReads, queryReads] = [fake.docReads, fake.queryReads]
-
-    const shelf = await AwardUseCase.shelf(reader, 'book', 'fr', undefined, now)
-
-    expect(fake.queryReads - queryReads).toBe(4)
-    // Two documents per winner, one watch per format, and one description per
-    // winner with no cover found.
-    expect(fake.docReads - docReads).toBeLessThanOrEqual(3 * (shelf?.recent.length ?? 0))
-  })
 })
 
 describe('the award sections', () => {
@@ -395,6 +239,67 @@ describe('the award sections', () => {
     expect(winners.length).toBeGreaterThan(0)
     expect(winners.every((view) => view.inLibrary)).toBe(true)
   })
+
+  test('draws a winner with no cover found with the one its page described', async () => {
+    sfReader()
+    const key = 'everlasting--alix-e-harrow--book--fr'
+    fake.seed('releases', key, {
+      key,
+      title: 'The Everlasting',
+      author: 'Alix E. Harrow',
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      descriptions: {
+        fr: {
+          description: {
+            book: { title: 'The Everlasting', coverUrl: 'https://covers.example/everlasting.jpg' },
+            narrators: [],
+          },
+          describedAt: now,
+          describedFrom: 'everlasting~en',
+        },
+      },
+    })
+
+    const [section] = await AwardUseCase.sections(reader, 'book', 'fr', now)
+    const [described, bare] = (section?.winners ?? []).map((view) =>
+      releaseViewOf(
+        releaseShownOf(view),
+        fake.snapshot('releases').get(view.watchKey) as never,
+        'fr',
+        now,
+      ),
+    )
+
+    expect(described?.describedCoverUrl).toBe('https://covers.example/everlasting.jpg' as never)
+    expect(described?.described).toBe(true)
+    expect(bare?.describedCoverUrl).toBeUndefined()
+  })
+
+  test('offers to await what is not out, and not what is awaited already', async () => {
+    sfReader()
+    const awaited = await AwaitedEditionUseCase.awaitScannedBook(
+      reader,
+      { ...deathOfTheAuthor, language: 'en', format: 'book' },
+      'book',
+      'fr',
+      now,
+    )
+    if (typeof awaited === 'string') throw new Error(awaited)
+    startFakeRequest()
+
+    const [section] = await AwardUseCase.sections(reader, 'book', 'fr', now)
+    const views = section?.winners ?? []
+    const death = views.find((view) => view.work.title === 'Death of the Author')
+    const annie = views.find((view) => view.work.title === 'Annie Bot')
+
+    expect(death?.awaitedId).toBe(awaited.id)
+    expect(death?.awaitableFormats).toEqual(['audiobook'])
+    expect(annie?.awaitedId).toBeUndefined()
+    expect(annie?.awaitableFormats).toEqual(['book', 'audiobook'])
+    expect(annie?.state).toBe('unannounced')
+  })
 })
 
 describe('the daily winners pass', () => {
@@ -445,10 +350,9 @@ describe('the daily winners pass', () => {
 
 describe('Découvrir opening', () => {
   /** The sections the app asks for at once, each as its own request. Each
-   *  reads the whole library; the awaited editions are read by all three. */
+   *  reads the whole library; the awaited editions are read by both. */
   const opening = [
     () => AwardUseCase.sections(reader, 'book', 'fr', now),
-    () => AwardUseCase.shelf(reader, 'book', 'fr', undefined, now),
     () => AwaitedEditionUseCase.awaited(reader, 'book', now),
   ]
   const library = 3
@@ -468,16 +372,17 @@ describe('Découvrir opening', () => {
     if (typeof awaited === 'string') throw new Error(awaited)
   }
 
-  test('one after the other, each section scans the library', async () => {
+  test('one after the other, the cross-request cache scans the library once', async () => {
     await awaitingTheTranslation()
     const before = { queries: fake.queryReads, docs: fake.queriedDocs }
 
     for (const section of opening) await inConcurrentFakeRequests<unknown>([section])
 
-    // The library, the awaited editions and the award winners, three times,
-    // and the winners turned down, twice.
-    expect(fake.queryReads - before.queries).toBe(10)
-    expect(fake.queriedDocs - before.docs).toBe(3 * library + 3 * awaitedEditions)
+    // The library once (served from the cross-request cache to the next
+    // section), the awaited editions twice, and the award winners and winners
+    // turned down, once.
+    expect(fake.queryReads - before.queries).toBe(5)
+    expect(fake.queriedDocs - before.docs).toBe(library + 2 * awaitedEditions)
   })
 
   test('sent together, the sections scan the library once between them', async () => {
@@ -488,10 +393,10 @@ describe('Découvrir opening', () => {
 
     await inConcurrentFakeRequests<unknown>(opening)
 
-    // The awaited editions answer fast, so the sections reaching them after the
-    // first read answered read them again; the library, never. The winners
-    // turned down are read by each award section.
-    expect(fake.queryReads - before.queries).toBe(7)
+    // The awaited editions answer fast, so the section reaching them after the
+    // first read answered reads them again; the library, never. The winners
+    // turned down are read by the award section.
+    expect(fake.queryReads - before.queries).toBe(5)
     expect(fake.queriedDocs - before.docs).toBe(library + 2 * awaitedEditions)
   })
 })

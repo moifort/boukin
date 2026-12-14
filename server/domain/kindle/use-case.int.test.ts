@@ -195,35 +195,6 @@ describe('proposing from the library read without its synopses', () => {
     ])
     expect(await holdsWholeLibrary(fake, reader)).toBe(false)
   })
-
-  test('an export, and its import writes only the new rows', async () => {
-    await described('Fearless')
-    const csv = 'Title,Author\nFearless,Lauren Roberts\nReckless,Lauren Roberts'
-    startFakeRequest()
-
-    const found = await KindleUseCase.readExport(reader, csv)
-
-    if (!Array.isArray(found)) throw new Error('unreachable')
-    expect(found.map((row) => [String(row.title), row.alreadyInLibrary])).toEqual([
-      ['Fearless', true],
-      ['Reckless', false],
-    ])
-    expect(await holdsWholeLibrary(fake, reader)).toBe(false)
-
-    // Read without the synopses, then written: only a new record is saved, so
-    // the one already held keeps its synopsis.
-    startFakeRequest()
-    const imported = await KindleUseCase.importExport(
-      reader,
-      csv,
-      found.map((row) => row.key),
-    )
-
-    if (!Array.isArray(imported)) throw new Error('unreachable')
-    expect(imported.map((book) => String(book.title))).toEqual(['Reckless'])
-    const held = (await BookQuery.all(reader)).find((book) => book.title === 'Fearless')
-    expect(held?.synopsis).toBe(Synopsis('Une histoire.'))
-  })
 })
 
 describe('importing the ticked titles', () => {
@@ -578,8 +549,10 @@ describe('a nightly pass', () => {
 
     await KindleUseCase.syncLibrary(reader, NIGHT)
 
+    // The shelf and its deletions; the connection plus the reader's
+    // `users/{reader}` library-version read on a cold cache.
     expect(fake.queryReads - before.queries).toBe(2)
-    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.docReads - before.docs).toBe(2)
   })
 })
 
@@ -750,5 +723,80 @@ describe('a book the reader deleted', () => {
     await KindleUseCase.importBooks(reader, [KindleAsin('B0TESTAAA1')], NIGHT)
     expect(await BookQuery.all(reader)).toHaveLength(1)
     expect(await BookQuery.syncRemovals(reader, 'kindle')).toHaveLength(0)
+  })
+})
+
+describe('bulk library version writes', () => {
+  test('syncing many Kindle books writes users/{userId} at most twice and re-enables caching after', async () => {
+    await connect()
+    await KindleCommand.recordPass(reader, [], NOW)
+
+    // Pre-existing unlinked books to link + linked books to move/update positions,
+    // plus dozens of newly acquired titles to catalogue in the same sync.
+    const existingCount = 15
+    const newlyAcquiredCount = 50
+    const allTitles: KindleTitle[] = []
+
+    for (let i = 0; i < existingCount; i += 1) {
+      const asin = `B0LINK${String(i).padStart(4, '0')}`
+      await BookCommand.add(
+        reader,
+        {
+          title: BookTitle(`Linked Book ${i}`),
+          authors: [AuthorName(`Author ${i}`)],
+          media: ['print'],
+          status: 'reading',
+        },
+        NOW,
+      )
+      allTitles.push(
+        aTitle({
+          asin,
+          title: `Linked Book ${i}`,
+          authors: [`Author ${i}`],
+          readStatus: i % 2 === 0 ? 'READ' : 'UNKNOWN',
+          acquiredAt: new Date('2026-09-01T10:00:00.000Z'),
+        }),
+      )
+      if (i % 2 === 1) positions[asin] = 42
+    }
+
+    for (let i = 0; i < newlyAcquiredCount; i += 1) {
+      const asin = `B0NEWW${String(i).padStart(4, '0')}`
+      allTitles.push(
+        aTitle({
+          asin,
+          title: `Fresh Kindle Book ${i}`,
+          authors: [`Fresh Author ${i}`],
+          readStatus: 'UNKNOWN',
+          acquiredAt: new Date('2026-10-01T12:00:00.000Z'),
+        }),
+      )
+    }
+    titles = allTitles
+
+    startFakeRequest()
+    const userWritesBefore = fake.writesTo('users', reader)
+    const outcome = await KindleUseCase.syncLibrary(reader, NIGHT)
+
+    expect(outcome).toEqual({
+      linked: existingCount,
+      moved: Math.ceil(existingCount / 2),
+      imported: newlyAcquiredCount,
+    })
+    expect(fake.writesTo('users', reader) - userWritesBefore).toBeLessThanOrEqual(2)
+    expect(String(fake.data('users', reader)?.libraryVersion)).not.toStartWith('writing:')
+
+    // Next request sees all 65 books.
+    startFakeRequest()
+    const reloaded = await BookQuery.all(reader)
+    expect(reloaded).toHaveLength(existingCount + newlyAcquiredCount)
+
+    // The request after hits cache with 0 book reads.
+    startFakeRequest()
+    const beforeHit = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+    expect(await BookQuery.all(reader)).toHaveLength(existingCount + newlyAcquiredCount)
+    expect(fake.queryReads - beforeHit.queries).toBe(0)
+    expect(fake.queriedDocs - beforeHit.queriedDocs).toBe(0)
   })
 })

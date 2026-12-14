@@ -9,7 +9,12 @@ import type {
 } from 'firebase-admin/firestore'
 import { chunk } from 'lodash-es'
 import { db } from '~/system/firebase'
-import { memoizedManyPerRequest } from '~/system/request-cache'
+import {
+  evictFromRequestCache,
+  memoizedManyPerRequest,
+  memoizedPerRequest,
+} from '~/system/request-cache'
+import { isPresent } from '~/utils/input'
 
 // Generic Firestore converter that preserves type information when reading
 // documents and recursively turns Timestamp instances back into JS Date.
@@ -137,14 +142,12 @@ export const readDocuments = async <T extends DocumentData>(
   return snapshots.map((snapshot) => snapshot.data() as T | undefined)
 }
 
-const isStored = <T>(document: T | undefined): document is T => document !== undefined
-
 /** The documents stored under `ids`, each asked once, in the order asked,
  *  those that do not exist left out. */
 export const findDocuments = async <T extends DocumentData>(
   collection: CollectionReference<T>,
   ids: readonly string[],
-): Promise<T[]> => (await readDocuments(collection, [...new Set(ids)])).filter(isStored)
+): Promise<T[]> => (await readDocuments(collection, [...new Set(ids)])).filter(isPresent)
 
 /** `findDocuments`, each document memoized for the request under
  *  `cacheKeyOf(id)` from the moment it is asked: a document read here, or by
@@ -156,7 +159,7 @@ export const findDocumentsPerRequest = async <T extends DocumentData>(
 ): Promise<T[]> =>
   (
     await memoizedManyPerRequest(ids, cacheKeyOf, (missing) => readDocuments(collection, missing))
-  ).filter(isStored)
+  ).filter(isPresent)
 
 // Runs `enlist` against a fresh WriteBatch and commits it once: either every
 // enlisted write lands or none does. Reads inside `enlist` see pre-batch state —
@@ -176,3 +179,36 @@ export const atomically = async <T>(enlist: (batch: WriteBatch) => Promise<T>): 
 // beyond its own reads and writes.
 export const transactionally = <T>(run: (tx: Transaction) => Promise<T>): Promise<T> =>
   db().runTransaction(run)
+
+/** A global document keyed by a domain key — an author, a narrator — memoized
+ *  per request, batched on multi-key reads, and revised in a read-modify-write
+ *  transaction that evicts the memo. */
+export const oneDocumentByKey = <Key extends string, T extends DocumentData>({
+  collection,
+  cacheKeyOf,
+}: {
+  collection: () => CollectionReference<T>
+  cacheKeyOf: (key: string) => string
+}) => ({
+  findByKey: (key: Key): Promise<T | undefined> =>
+    memoizedPerRequest(cacheKeyOf(key), async () => (await collection().doc(key).get()).data()),
+
+  findManyByKeys: (keys: readonly Key[]): Promise<T[]> =>
+    findDocumentsPerRequest(collection(), keys, cacheKeyOf),
+
+  revise: async (
+    key: Key,
+    revise: (current: T | undefined) => T | undefined,
+  ): Promise<T | undefined> => {
+    const result = await transactionally(async (tx) => {
+      const ref = collection().doc(key)
+      const current = (await tx.get(ref)).data()
+      const revised = revise(current)
+      if (!revised) return current
+      tx.set(ref, withoutAbsentFields(revised))
+      return revised
+    })
+    evictFromRequestCache(cacheKeyOf(key))
+    return result
+  },
+})

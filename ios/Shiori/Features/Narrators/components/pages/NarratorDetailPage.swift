@@ -28,10 +28,12 @@ struct NarratorDetailPage: View {
     var body: some View {
         Group {
             if isLoading && page == nil {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Opened by name: the hero is there on the first frame.
+                PersonLoadingHero(name: name, portraitSize: Self.portraitSize)
+                    .transition(.opacity)
             } else if let page {
                 content(page)
+                    .transition(.opacity)
             } else {
                 EmptyState.failure(
                     "Fiche indisponible",
@@ -61,7 +63,7 @@ struct NarratorDetailPage: View {
                 if page.bookCount == 0 {
                     Text("Aucun de vos livres audio n'est lu par \(page.name).")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.heroSecondary)
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
@@ -88,7 +90,7 @@ struct NarratorDetailPage: View {
                     .copyable(page.name)
                 Text(origin(page) ?? String(localized: "Narrateur"))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.heroSecondary)
             }
             .padding(.horizontal, 20)
             if let biography = page.biography {
@@ -151,7 +153,7 @@ struct NarratorDetailPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 RowHeader(title: "Séries", style: .inline).padding(.horizontal, 20)
                 SeriesCardRail(series: page.sagas) { saga in
-                    send(.openSeries(SeriesDestination(seriesId: saga.seriesId)))
+                    send(.openSeries(SeriesDestination(seriesId: saga.seriesId, opening: SeriesOpening(saga))))
                 }
             }
         }
@@ -183,5 +185,11 @@ struct NarratorDetailPage: View {
 #Preview("Holds nothing of them") {
     NavigationStack {
         NarratorDetailPage(name: "Bernard Gabay", page: nil, isLoading: false, errorMessage: nil) { _ in }
+    }
+}
+
+#Preview("Loading") {
+    NavigationStack {
+        NarratorDetailPage(name: "Robin Hobb", page: nil, isLoading: true, errorMessage: nil) { _ in }
     }
 }

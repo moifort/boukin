@@ -125,8 +125,9 @@ or `user_asked` with the same brief when nothing could be proposed), then answer
 It never asks for a keyword.
 
 **One standby on `main`, the others in worktrees** (CLAUDE.md, Workflow rule 12). When a
-standby is handed code work while another already changes code, its brief tells it to work in
-its own worktree; the board stays shared, and a refused publish is merged with the live version.
+standby is handed code work while another already changes code, its brief names the free
+permanent build slot it works in (`build/wt-1` to `build/wt-4`, kept between tickets so builds
+stay incremental); the board stays shared, and a refused publish is merged with the live version.
 
 **Only the board session listens to the board.** A standby keeps no board watch with
 automatic replies: a publish arms one, so it turns it off after each publish (`ArtifactComments`
@@ -160,6 +161,15 @@ really thinks: it objects when the request or the child's choice looks wrong (a 
 better approach, a cost, an inconsistency with what was validated), proposes an alternative and
 recommends one option. A child's question is never relayed bare, and nothing is agreed by
 default: the user decides with the parent's view in hand.
+
+**On features as much as on technique, and against the user when it must** (user's word,
+2026-12-11). The opinion is owed on every message of the user, whether it asks for a screen, a
+behaviour, a product idea or a technical choice. The parent does not answer « yes » by reflex:
+when it thinks the idea is weak, the screen will confuse, or the approach costs or breaks
+something, it says so plainly, before the ticket leaves, and says what it would do instead. A
+reply that only agrees and dispatches is a fault. The user decides; once they have, the parent
+carries the decision out without reopening it, and notes its reservation once, not at every
+turn. Children hold the same line in their own questions.
 
 The brief then carries, in this order:
 
@@ -219,6 +229,25 @@ A resolved thread is not proof on its own: the board must have been republished,
 must exist. A ticket with no trace goes back to its child, and the user hears of it in one line.
 A child that sends "Réserve libérée" with a ticket untouched is not cleared until that ticket is
 handled.
+
+**The parent checks that no session is stuck** (CLAUDE.md, Workflow rule 6; user's word,
+2026-12-12). An idle session is not a finished one, and a child's « j'attends » is a claim to
+check, never progress to relay. After each child turn, on each of the user's messages and
+whenever a child says it waits, the parent goes over every open ticket:
+
+- **what the child waits on is alive**: the process exists (`ps` on the Mac; `ssh pi6` and
+  `docker exec` for a run there) and its log or report was written in the last minutes. A
+  process gone, or a log that stopped, is told to the child at once, which relaunches it;
+- **nothing waits on the child**: pull requests open and green on its theme (`gh pr list`), a
+  routine's `state.md` that reads « awaiting BN », a run finished with no report, a question
+  from the user left in its session. An idle child with work waiting is woken with what waits,
+  in a message that names it (the pull requests, the file, the run);
+- **the listing itself**: `list_sessions` (`linked: true`) for a child `failed`, or
+  `needs_input` on a ticket the user has not seen.
+
+The user hears of each wake-up in one line. On 2026-12-12 Neon's seven iOS pull requests were
+green and its `state.md` read « awaiting B9 » while B9 sat idle: the session on pi6 that drives
+Neon cannot wake a standby on the Mac, so only the parent's check does.
 
 **The parent answers for the board matching production** (CLAUDE.md, Workflow rule 6; user's
 word, 2026-12-07).

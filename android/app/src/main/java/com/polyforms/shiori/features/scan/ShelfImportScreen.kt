@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.shared.components.atoms.WholeWordsText
 import com.polyforms.shiori.features.scan.components.organisms.SpineCrop
 import com.polyforms.shiori.features.scan.components.organisms.CameraBarTitle
 import android.graphics.Bitmap
@@ -288,7 +289,8 @@ private fun ShelfChecklistPage(viewModel: ShelfImportViewModel, onAddTicked: () 
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (book.isNamed) {
-                                Text(book.title ?: "", style = Shiori.type.body, color = colors.label, maxLines = 2)
+                                // A title in capitals beside "Déjà chez vous" split its one word in two: it is set smaller instead.
+                                WholeWordsText(book.title ?: "", style = Shiori.type.body.copy(color = colors.label))
                                 val details = listOfNotNull(book.byline, book.volume?.let { L("Tome %lld", it) })
                                 if (details.isNotEmpty()) Text(details.joinToString(" · "), style = Shiori.type.subheadline, color = colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             } else {

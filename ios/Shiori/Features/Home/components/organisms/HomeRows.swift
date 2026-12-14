@@ -128,6 +128,7 @@ struct ReadingLeadCard: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { textHeight = $0 }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Dark in both schemes: a card drawn over its cover.
         .environment(\.colorScheme, .dark)
         .background {
             CoverBackdrop(url: book.coverURL, ground: .clear, tint: book.coverGround)
@@ -189,12 +190,10 @@ struct PosterRow: View {
 
         /// `greyed` draws it in black and white and dimmed, as a volume a
         /// series still lacks: on the wishlist, an edition not to be had yet.
-        /// `captionSymbol` is drawn before the line, `spokenState` read out
-        /// after it.
+        /// `spokenState` is read out after the line.
         init(
             book: Book,
             caption: String,
-            captionSymbol: String? = nil,
             greyed: Bool = false,
             spokenState: String? = nil,
             open: (() -> Void)? = nil,
@@ -204,7 +203,6 @@ struct PosterRow: View {
             var label = greyed
                 ? PosterLabel(caption: caption, dimming: PosterLabel.setAsideDimming, isGreyed: true)
                 : PosterLabel(caption: caption)
-            label.captionSymbol = captionSymbol
             label.spokenState = spokenState
             self.label = label
             self.open = open
@@ -340,6 +338,7 @@ struct NewsTile: View {
             }
             .padding(6)
             .padding(.trailing, 4)
+            // Dark in both schemes: a card drawn over its cover.
             .environment(\.colorScheme, .dark)
             .background { CoverBackdrop(url: book.coverURL, ground: .clear, tint: book.coverGround) }
             .clipShape(.rect(cornerRadius: 12))
@@ -436,6 +435,7 @@ struct SeriesShowCard: View {
                     .strokeBorder(.white.opacity(0.22), lineWidth: 1)
             }
             .contentShape(.rect(cornerRadius: 18))
+            // Dark in both schemes: a card drawn over its cover.
             .environment(\.colorScheme, .dark)
         }
         .buttonStyle(.plain)

@@ -9,8 +9,21 @@ import SwiftUI
 @Observable
 final class BookViewModel {
     private(set) var book: Book? {
-        didSet { keepSnapshot() }
+        didSet {
+            // Whatever the server answers is the whole record.
+            isPartial = false
+            awaitsFavorite = false
+            keepSnapshot()
+        }
     }
+    /// The page opened on the row that was tapped — its cover, title, author
+    /// and status — while the rest of the record is on its way: what the row
+    /// does not carry is drawn as placeholders, and nothing that would write
+    /// a partial record back is offered.
+    private(set) var isPartial = false
+    /// The page opened on a card that does not say whether the book is a
+    /// favourite: until the record comes, the heart would be a guess.
+    private(set) var awaitsFavorite = false
     private(set) var isLoading = true
     private(set) var errorMessage: String?
     /// Set while a mutation is in flight, so the screen can disable its controls
@@ -23,6 +36,17 @@ final class BookViewModel {
     /// Set while a book added from a shelf photo is described, on its first
     /// opening: the page stays readable and usable, and says so in its bar.
     private(set) var isDescribing = false
+    /// The description was asked for and refused: the page stops announcing
+    /// it, and the next opening asks again.
+    private(set) var describeFailed = false
+
+    /// What of the book the page still waits for: the record behind the row
+    /// it opened on, or the AI's description of a shelf book.
+    var completion: BookCompletion? {
+        if isPartial { return .loading }
+        if isDescribing || (book?.awaitingDescription == true && !describeFailed) { return .describing }
+        return nil
+    }
 
     /// What the page offers to await in the app's language, and what it awaits.
     private(set) var offer = EditionOffer()
@@ -57,19 +81,32 @@ final class BookViewModel {
 
     /// - Parameter caching: off in tests, which must neither read nor leave a
     ///   snapshot on disk.
-    init(bookId: String, client: BookClient, caching: Bool = true) {
+    ///   - seed: the book as the list that opened the page holds it. With no
+    ///   snapshot of an earlier visit, the page opens on it rather than on a
+    ///   loader.
+    ///   - card: the book as a Home card holds it: its hero and nothing of
+    ///   what the reader set on it, so the heart waits for the record.
+    init(bookId: String, seed: Book? = nil, card: Book? = nil, client: BookClient, caching: Bool = true) {
         self.bookId = bookId
         self.client = client
         cache = caching ? SnapshotCache("book-\(bookId)", version: 1) : nil
         if let snapshot = cache?.read() {
             book = snapshot.book
             sagaVolumes = snapshot.sagaVolumes
+        } else if let seed, seed.id == bookId, seed.isWholeRow {
+            book = seed
+            isPartial = true
+        } else if let card, card.id == bookId, !card.authors.isEmpty {
+            book = card
+            isPartial = true
+            awaitsFavorite = true
         }
     }
 
     /// Whatever the page now shows goes to disk, for its next opening.
     private func keepSnapshot() {
-        guard let cache, let book else { return }
+        // A row's worth of a book is not what the page showed: never kept.
+        guard let cache, let book, !isPartial else { return }
         let snapshot = Snapshot(book: book, sagaVolumes: sagaVolumes)
         Task.detached { cache.write(snapshot) }
     }
@@ -87,7 +124,9 @@ final class BookViewModel {
             // A book gone from the library leaves no page to open on.
             if fetched == nil { cache?.forget() }
         } catch {
-            if book == nil { errorMessage = reportError(error) } else { _ = reportError(error) }
+            // Over a row's worth of the book the failure is said: half a page
+            // with nothing coming would read as a book with no facts.
+            if book == nil || isPartial { errorMessage = reportError(error) } else { _ = reportError(error) }
         }
         isLoading = false
     }
@@ -144,6 +183,7 @@ final class BookViewModel {
             return true
         } catch {
             _ = reportError(error)
+            withAnimation(.smooth) { describeFailed = true }
             return false
         }
     }

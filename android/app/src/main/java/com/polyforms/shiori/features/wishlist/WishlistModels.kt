@@ -84,12 +84,19 @@ data class Wish(
 data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<AwaitedEdition> = emptyList()) {
     val isEmpty: Boolean get() = wishes.isEmpty() && awaited.isEmpty()
 
-    /** What came onto the list in the last month, wished for or awaited, the latest first. */
-    fun recentlyAdded(now: Instant = Instant.now()): List<WishlistEntry> {
-        val since = now.minusSeconds(RECENT_DAYS * 86_400L)
-        val entries = wishes.map { WishlistEntry.OfWish(it) } + awaited.map { WishlistEntry.OfEdition(it) }
-        return entries.filter { (it.addedAt ?: Instant.MIN) >= since }.sortedByDescending { it.addedAt ?: Instant.MIN }
-    }
+    /**
+     * The last books that came onto the list, whatever they are: wished for or awaited, out or not,
+     * however long ago, the latest first. An edition out may sit here and in "Récemment
+     * disponibles" both: the reader asked for this rail unfiltered.
+     */
+    val recentlyAdded: List<WishlistEntry> get() = entries.take(RECENTLY_ADDED_LIMIT)
+
+    /**
+     * The editions awaited that are out, the one the reader could have last first, whenever that
+     * was: a book wished for was always to be had, and is not among them.
+     */
+    val recentlyAvailable: List<AwaitedEdition>
+        get() = released.sortedByDescending { it.availableSince ?: Instant.MIN }.take(RECENTLY_AVAILABLE_LIMIT)
 
     /** The editions awaited that are out. */
     val released: List<AwaitedEdition> get() = awaited.filter { it.state == AwaitedState.AVAILABLE }
@@ -122,11 +129,14 @@ data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<Awai
     fun edition(book: Book): AwaitedEdition? = awaited.firstOrNull { it.cover.id == book.id }
 
     companion object {
-        /** How far back "Récemment ajoutés" reaches. */
-        const val RECENT_DAYS = 30
+        /** How many covers "Récemment ajoutés" holds at most. */
+        const val RECENTLY_ADDED_LIMIT = 10
+
+        /** How many covers "Récemment disponibles" holds at most. */
+        const val RECENTLY_AVAILABLE_LIMIT = 10
 
         /** Bump the version whenever `Wishlist` changes shape. */
-        val cache get() = SnapshotCache("wishlist", 2, serializer())
+        val cache get() = SnapshotCache("wishlist", 3, serializer())
     }
 }
 
@@ -148,16 +158,8 @@ sealed interface WishlistEntry {
         }
 }
 
-/**
- * When it came onto the list, as "Récemment ajoutés" files it: the day it was awaited, or later,
- * the last time the watch saw something new of it — announced, dated, out.
- */
-val AwaitedEdition.addedAt: Instant?
-    get() {
-        val seen = seenAt ?: return awaitedAt
-        val awaited = awaitedAt ?: return seen
-        return maxOf(seen, awaited)
-    }
+/** When it came onto the list, as "Récemment ajoutés" files it: the day it was awaited. */
+val AwaitedEdition.addedAt: Instant? get() = awaitedAt
 
 /** Its genre, the source book's or its description's: what the pills narrow the list by. */
 val AwaitedEdition.genre: BookGenre? get() = release.genre

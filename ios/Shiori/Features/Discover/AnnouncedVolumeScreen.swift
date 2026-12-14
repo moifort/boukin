@@ -78,7 +78,7 @@ struct AnnouncedVolumeScreen: View {
         .task { await viewModel.loadOffer() }
         .reloadsOnWideChange { await viewModel.loadSaga() }
         .navigationDestination(item: $openedVolume) { book in
-            BookScreen(bookId: book.id)
+            BookScreen(book: book)
                 .closesAsPushed()
         }
         .navigationDestination(item: $openedLacking) { volume in
@@ -86,7 +86,7 @@ struct AnnouncedVolumeScreen: View {
                 .closesAsPushed()
         }
         .navigationDestination(isPresented: $showsSaga) {
-            SeriesScreen(seriesId: viewModel.opened.saga.series.seriesId)
+            SeriesScreen(seriesId: viewModel.opened.saga.series.seriesId, opening: SeriesOpening(viewModel.opened.saga.series))
                 .closesAsPushed()
         }
         .alert(

@@ -48,10 +48,10 @@ struct PileBooksPage: View {
                         .transition(.opacity)
                     LazyVGrid(columns: columns, spacing: 2) {
                         ForEach(month.entries) { entry in
-                            Button { onAction(.openBook(entry.book)) } label: { cell(entry.book, entry.originCaption) }
+                            Button { onAction(.openBook(entry.book)) } label: { cell(entry.book, entry.footCaption) }
                                 .buttonStyle(.plain)
                                 .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text([entry.book.title, entry.originCaption].filter { !$0.isEmpty }.joined(separator: ", ")))
+                                .accessibilityLabel(Text([entry.book.title, entry.footCaption].filter { !$0.isEmpty }.joined(separator: ", ")))
                                 .accessibilityAddTraits(.isButton)
                                 .accessibilityIdentifier("pile-book")
                                 .bookContextMenu(entry.book) { onAction(.menu(entry.book, $0)) }
@@ -66,12 +66,18 @@ struct PileBooksPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(BookShelf.all.title)
-        .toolbar { reasonMenu }
-        .refreshable { onAction(.refresh) }
+        .toolbar {
+            // "Partager" beside the filter, as the library's "Livres".
+            ToolbarItem(placement: .primaryAction) { ShareListsButton() }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            reasonMenu
+        }
+        .refreshable(until: isLoading) { onAction(.refresh) }
         .overlay { emptyState }
     }
 
-    /// One cover, as the library's mosaic draws it, where it came from at its foot.
+    /// One cover, as the library's mosaic draws it, its progress or where it
+    /// came from at its foot.
     private func cell(_ book: Book, _ caption: String) -> some View {
         GeometryReader { proxy in
             BookCover(book: book, width: proxy.size.width, showsFormatBadge: false, cornerRadius: 0)
@@ -144,6 +150,7 @@ private struct PileMosaicFoot: View {
             .padding(.top, 10)
             .padding(.bottom, 4)
             .background(alignment: .bottom) {
+                // Dark in both schemes: the line is white, over the cover.
                 Rectangle()
                     .fill(.ultraThinMaterial)
                     .environment(\.colorScheme, .dark)

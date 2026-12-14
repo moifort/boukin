@@ -25,7 +25,7 @@ struct AuthorWorkPage: View {
                         .multilineTextAlignment(.center)
                     Text(subtitle)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.heroSecondary)
                 }
                 .padding(.horizontal, 24)
                 AsyncButton(action: onAdd) {
@@ -43,11 +43,12 @@ struct AuthorWorkPage: View {
             // White over the cover's colours, as a book page's hero: the
             // backdrop runs under the button, whose white would vanish on a
             // light page.
-            .environment(\.colorScheme, .dark)
+            
             .background {
                 CoverBackdrop(url: work.coverURL)
             }
         }
+        .heroBarEdge()
         .ignoresSafeArea(edges: .top)
         .background(Color(.systemGroupedBackground))
         .navigationTitle(work.title)

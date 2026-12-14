@@ -157,9 +157,10 @@ final class ScreenshotTest: XCTestCase {
         try tap(app.navigationBars[label("Vérifier")].buttons["xmark"])
         _ = app.buttons["review-add"].waitForNonExistence(timeout: 5)
 
-        // The paywall, for App Review: behind the settings, as the review notes say.
+        // The paywall, for App Review: behind the settings' profile, as the review notes say.
         try open("Accueil")
         try tap(app.descendants(matching: .any)["home-settings"])
+        try tap(app.descendants(matching: .any)["settings-profile"])
         try tap(app.descendants(matching: .any)["settings-premium"])
         try wait(app.staticTexts[label("Premium annuel")])
         settle()

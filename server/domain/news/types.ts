@@ -45,7 +45,7 @@ export type FeedPage = {
 }
 
 /** Where an upcoming release comes from among the things the reader follows. */
-export type ReleaseSource = 'saga' | 'author' | 'awaited' | 'narrator'
+type ReleaseSource = 'saga' | 'author' | 'awaited' | 'narrator'
 
 /** One book announced, as the calendar and the feed's author card draw it.
  *  Merged from what the existing release watches already hold: a saga's next
@@ -65,6 +65,11 @@ export type UpcomingRelease = {
   series?: { name: SeriesName; volume?: VolumeNumber }
   /** The author it comes from, for a work of an author the reader follows. */
   author?: { key: AuthorKey; name: AuthorName; favorite: boolean; portraitUrl?: PortraitUrl }
+  /** Whether the reader hearted one of its authors, whatever brought it in —
+   *  their saga, their own watch, the reader's wait for an edition. Set per
+   *  request from the reader's hearts, never stored: every list that shows
+   *  "the favourite authors' news" filters on it. */
+  favoriteAuthor?: boolean
   /** The reader's stars for the saga, when it is a saga's volume. */
   sagaRating?: StarRating
   sagaFavorite: boolean

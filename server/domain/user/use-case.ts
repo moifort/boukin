@@ -39,18 +39,25 @@ import { ContentType } from '~/system/object-store/primitives'
 export namespace UserUseCase {
   // What the home hero asks the reader to set up: their Audible and Kindle
   // libraries until each is connected, a first friend until they have one,
-  // less what they turned down. Three reads: both connections and the
-  // friendships.
+  // less what they turned down. Reads only what is not dismissed: each
+  // connection and the friendships when their prompt is still active.
   export const homePrompts = async (me: MeView): Promise<HomePrompt[]> => {
-    const [audible, kindle, friends] = await Promise.all([
-      AudibleQuery.accountOf(me.userId),
-      KindleQuery.accountOf(me.userId),
-      FriendshipQuery.friendsOf(me.userId),
+    const dismissed = new Set(me.dismissedPrompts)
+    const [audibleConnected, kindleConnected, hasFriend] = await Promise.all([
+      dismissed.has('audible')
+        ? true
+        : AudibleQuery.accountOf(me.userId).then((account) => account !== undefined),
+      dismissed.has('kindle')
+        ? true
+        : KindleQuery.accountOf(me.userId).then((account) => account !== undefined),
+      dismissed.has('friends')
+        ? true
+        : FriendshipQuery.friendsOf(me.userId).then((friends) => friends.length > 0),
     ])
     return promptsToShow({
-      audibleConnected: audible !== undefined,
-      kindleConnected: kindle !== undefined,
-      hasFriend: friends.length > 0,
+      audibleConnected,
+      kindleConnected,
+      hasFriend,
       dismissed: me.dismissedPrompts,
     })
   }

@@ -1,16 +1,15 @@
+import { AuthorQuery } from '~/domain/author/query'
 import type { AuthorKey, ShelvedAuthor } from '~/domain/author/types'
 import { AuthorUseCase } from '~/domain/author/use-case'
 import { awaitedByAuthorOf, viewOf } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
 import { BookQuery } from '~/domain/book/query'
-import type { Book, BookLanguage } from '~/domain/book/types'
+import type { Book, BookLanguage, CoverUrl } from '~/domain/book/types'
 import {
   type Announcement,
   AUTHOR_WATCH_EVERY_MS,
   alertOf,
-  announcedEditionOf,
-  announcedPreviewOf,
   authorReleasesOf,
   authorWatchKeyOf,
   catalogueVolumeOf,
@@ -51,6 +50,7 @@ import {
   sagasToListOnAudible,
   shownVolumeOf,
   todayOf,
+  volumeCoverFoundOf,
   volumeIdentityOf,
   volumeShownOf,
   WATCH_EVERY_MS,
@@ -66,11 +66,9 @@ import { DiscoveryCommand } from '~/domain/discovery/command'
 import {
   audibleEditionOf,
   audibleProductTitled,
-  audibleRecordingOf,
 } from '~/domain/discovery/infrastructure/audible-catalogue'
 import { DiscoveryQuery } from '~/domain/discovery/query'
 import type {
-  AnnouncedVolumePreview,
   AudibleRecording,
   AuthorDiscovery,
   AuthorReleases,
@@ -87,6 +85,7 @@ import type {
   SagaDiscovery,
   SagaReleases,
   SagaWatch,
+  ShownVolume,
   WatchedAuthor,
   WatchedNarrator,
   WatchedSaga,
@@ -112,7 +111,7 @@ import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { ScanResult } from '~/domain/scan/types'
-import { type ScanOutcome, ScanUseCase } from '~/domain/scan/use-case'
+import type { ScanOutcome } from '~/domain/scan/use-case'
 import { SeriesCommand } from '~/domain/series/command'
 import { SeriesQuery } from '~/domain/series/query'
 import type { SagaKey, VolumeNumber } from '~/domain/series/types'
@@ -197,15 +196,16 @@ export namespace DiscoveryUseCase {
     format: ReleaseFormat,
     now = new Date(),
   ): Promise<Discovery> => {
-    const [projection, change] = await Promise.all([
+    const [projection, change, hearted] = await Promise.all([
       DiscoveryQuery.projection(userId, format),
       DiscoveryQuery.libraryChange(userId),
+      AuthorQuery.favoriteKeys(userId),
     ])
     if (projection && isProjectionFresh(projection, change, language, todayOf(now))) {
       await recordOpening(projection, now)
-      return projection.discovery
+      return withHeartsOf(projection.discovery, hearted)
     }
-    return projectDiscovery(userId, language, format, now, now)
+    return withHeartsOf(await projectDiscovery(userId, language, format, now, now), hearted)
   }
 
   /** What came out since the start of the year for the reader: the volumes of
@@ -434,35 +434,6 @@ export namespace DiscoveryUseCase {
     return { ...releases, awaited }
   }
 
-  /** A volume announced, described for its page before the reader adds it.
-   *  A printed one is described by the model from the title and author the
-   *  watch found; a recording Audible confirmed is read off Audible's own
-   *  catalogue first — cover, narrators, running time, blurb — and the model
-   *  adds what Audible does not say: summary, genre, first publication.
-   *
-   *  Spends one scan, as a typed title does, and is never kept. `not-found`
-   *  for a volume no watch announced in that edition, so it is never a free
-   *  lookup of any title. */
-  export const previewAnnouncedVolume = async (
-    userId: UserId,
-    { saga, language, number }: { saga: SagaKey; language: BookLanguage; number: VolumeNumber },
-    appLanguage: Language,
-  ): Promise<AnnouncedVolumePreview | 'not-found' | Exclude<ScanOutcome, ScanResult>> => {
-    const key = watchKeyOf({ seriesId: saga, language })
-    const watch = (await DiscoveryQuery.watches([key])).get(key)
-    const volume = watch?.volumes.find((found) => found.number === number)
-    if (!watch || !volume) return 'not-found'
-    const heard = volume.asin ? await audibleRecordingOf(volume.asin, language) : undefined
-    const recording = typeof heard === 'object' ? heard : undefined
-    const described = await ScanUseCase.lookUpEdition(
-      userId,
-      announcedEditionOf(watch, volume, recording),
-      appLanguage,
-    )
-    if (typeof described === 'string' || 'failed' in described) return described
-    return announcedPreviewOf(watch, volume, recording, described)
-  }
-
   /** Describe one volume of a saga for its page, as its release: the volume as
    *  its saga's watch announced it, or else as the saga's catalogue lists it in
    *  that edition — what a scan's review offers for a volume the reader lacks,
@@ -483,13 +454,59 @@ export namespace DiscoveryUseCase {
         ? shownVolumeOf(watch, volume)
         : catalogue && catalogueVolumeOf(catalogue, language, number)
     if (!shown) return 'not-found'
-    return ReleaseUseCase.describeShown(
+    const view = await ReleaseUseCase.describeShown(
       userId,
       volumeIdentityOf(shown),
       volumeShownOf(shown, todayOf(now)),
       appLanguage,
       now,
     )
+    if (typeof view === 'string' || 'failed' in view) return view
+    await recordVolumeCover(shown, view, catalogue === undefined)
+    return view
+  }
+
+  /** Write the cover a volume's page draws into its saga's catalogue, when the
+   *  catalogue draws another or none: the series screen and every saga strip
+   *  read the catalogue, not the release, and would keep the stand-in the page
+   *  just replaced (2026-12-12, Mona Lisa disjoncte). Shared, as the catalogue
+   *  is: one reader's opening draws it for every reader of that edition. Costs
+   *  no lookup — the cover was found by the description — and nothing once the
+   *  catalogue holds it. A failed write leaves the page as it was answered.
+   *
+   *  When `shown` came from the watch (`fromWatch`), the catalogue was not read:
+   *  it is read only when a described cover would be written, so a cover the
+   *  catalogue already holds is kept (audit, 2026-12-13). */
+  const recordVolumeCover = async (
+    shown: ShownVolume,
+    view: ReleaseView,
+    fromWatch: boolean,
+  ): Promise<void> => {
+    const candidate = volumeCoverFoundOf(shown, view)
+    if (!candidate) return
+    try {
+      const catalogueCoverUrl =
+        fromWatch && !view.chosenCoverUrl
+          ? await catalogueCoverOf(shown.saga.seriesId, shown.saga.language, shown.number)
+          : undefined
+      const coverUrl = volumeCoverFoundOf(shown, view, catalogueCoverUrl)
+      if (!coverUrl) return
+      await SeriesCommand.recordReleases(shown.saga.seriesId, shown.saga.language, [
+        { volume: shown.number, title: shown.title, coverUrl },
+      ])
+    } catch (error) {
+      logger.warn('volume cover not recorded', { error, saga: shown.saga.seriesId })
+    }
+  }
+
+  /** The cover a saga's catalogue draws for one volume in one edition. */
+  const catalogueCoverOf = async (
+    saga: SagaKey,
+    language: BookLanguage,
+    number: VolumeNumber,
+  ): Promise<CoverUrl | undefined> => {
+    const catalogue = await SeriesQuery.byId({ saga, language })
+    return catalogue ? catalogueVolumeOf(catalogue, language, number)?.coverUrl : undefined
   }
 
   /** Describe a book Découvrir shows — a saga's volume, an edition awaited,
@@ -935,6 +952,18 @@ const keepProjection = async (projection: DiscoveryProjection) => {
     logger.warn('discovery projection not kept', { error, userId: projection.userId })
   }
 }
+
+/** The authors' rows with the reader's hearts as they stand now: a heart is
+ *  given or taken back without touching the library, so a projection never
+ *  holds it — every reader of the tab, Actualités' favourite authors among
+ *  them, takes it from here. */
+const withHeartsOf = (discovery: Discovery, hearted: ReadonlySet<AuthorKey>): Discovery => ({
+  ...discovery,
+  authors: discovery.authors.map((row) => ({
+    ...row,
+    author: { ...row.author, favorite: hearted.has(row.author.key) },
+  })),
+})
 
 /** The reader's sagas and authors, and what the passes know of them. The
  *  library is read once, shared by the sagas and the authors. */

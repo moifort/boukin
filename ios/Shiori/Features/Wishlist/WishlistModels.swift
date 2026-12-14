@@ -83,7 +83,7 @@ extension SnapshotCache where Value == Wishlist {
     /// The one wishlist snapshot, shared by the wishlist screen and the pile's
     /// rail: whichever loaded last leaves it for the other to open on. Bump
     /// the version whenever `Wishlist` changes shape.
-    static var wishlist: SnapshotCache<Wishlist> { SnapshotCache("wishlist", version: 2) }
+    static var wishlist: SnapshotCache<Wishlist> { SnapshotCache("wishlist", version: 3) }
 }
 
 /// Everything the reader would like and does not hold: the books wished for
@@ -95,17 +95,26 @@ struct Wishlist: Codable, Sendable, Equatable {
 
     var isEmpty: Bool { wishes.isEmpty && awaited.isEmpty }
 
-    /// How far back "Récemment ajoutés" reaches.
-    static let recentDays = 30
+    /// How many covers "Récemment ajoutés" holds at most.
+    static let recentlyAddedLimit = 10
 
-    /// What came onto the list in the last month, wished for or awaited, the
-    /// latest first.
-    func recentlyAdded(now: Date = .now, calendar: Calendar = .current) -> [WishlistEntry] {
-        guard let since = calendar.date(byAdding: .day, value: -Self.recentDays, to: now) else { return [] }
-        let entries = wishes.map(WishlistEntry.wish) + awaited.map(WishlistEntry.edition)
-        return entries
-            .filter { ($0.addedAt ?? .distantPast) >= since }
-            .sorted { ($0.addedAt ?? .distantPast) > ($1.addedAt ?? .distantPast) }
+    /// The last books that came onto the list, whatever they are: wished for
+    /// or awaited, out or not, however long ago, the latest first. An edition
+    /// out may sit here and in "Récemment disponibles" both: the reader asked
+    /// for this rail unfiltered.
+    var recentlyAdded: [WishlistEntry] { Array(entries.prefix(Self.recentlyAddedLimit)) }
+
+    /// How many covers "Récemment disponibles" holds at most.
+    static let recentlyAvailableLimit = 10
+
+    /// The editions awaited that are out, the one the reader could have last
+    /// first, whenever that was: a book wished for was always to be had, and
+    /// is not among them.
+    var recentlyAvailable: [AwaitedEdition] {
+        released
+            .sorted { ($0.availableSince ?? .distantPast) > ($1.availableSince ?? .distantPast) }
+            .prefix(Self.recentlyAvailableLimit)
+            .map(\.self)
     }
 
     /// The editions awaited that are out.
@@ -167,13 +176,8 @@ enum WishlistEntry: Identifiable, Hashable {
 
 extension AwaitedEdition {
     /// When it came onto the list, as "Récemment ajoutés" files it: the day
-    /// it was awaited, or later, the last time the watch saw something new of
-    /// it — announced, dated, out.
-    var addedAt: Date? {
-        guard let seenAt else { return awaitedAt }
-        guard let awaitedAt else { return seenAt }
-        return max(seenAt, awaitedAt)
-    }
+    /// it was awaited.
+    var addedAt: Date? { awaitedAt }
 
     /// Its genre, the source book's or its description's: what the pills
     /// narrow the list by.

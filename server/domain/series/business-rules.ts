@@ -15,6 +15,7 @@ import type {
 import { SERIES_CORRECTABLE_FIELDS } from '~/domain/series/types'
 import { Year } from '~/domain/shared/primitives'
 import { lovedFirst, lovedRankOf } from '~/domain/shared/rating'
+import { isUpcoming, lastDayOf } from '~/domain/shared/release-date'
 import { bareTitleOf } from '~/domain/shared/saga-title'
 import type { AuthorName, BookTitle, StarRating, Year as YearValue } from '~/domain/shared/types'
 import { optionally } from '~/utils/input'
@@ -24,11 +25,11 @@ import { slugify } from '~/utils/slug'
  *  language, the earliest announcement of any edition stands in; without a
  *  day, today. `datedUpTo` is the highest volume that edition has a date for,
  *  as `editionOf` reads it off the catalogue. */
-export type Edition = { language?: BookLanguage; today?: string; datedUpTo?: number }
+type Edition = { language?: BookLanguage; today?: string; datedUpTo?: number }
 
 /** When the catalogues began listing only the volumes out in their edition's
  *  language: the deploy of one catalogue per edition. */
-export const EDITION_CATALOGUES_SINCE = new Date('2026-10-01T11:00:00Z')
+const EDITION_CATALOGUES_SINCE = new Date('2026-10-01T11:00:00Z')
 
 /** The edition as the saga's catalogue knows it: how far its release watch
  *  dated it. A translation comes out in order, so a volume past that point is
@@ -51,11 +52,6 @@ export const editionOf = (series: Series, edition: Edition = {}): Edition => {
 }
 
 const todayOf = (edition: Edition) => edition.today ?? new Date().toISOString().slice(0, 10)
-
-/** The last day a date can mean: a book announced for "2027" may come out on
- *  December 31st, and is not out before then. */
-const lastDayOf = (date: ReleaseDate): string =>
-  date.length === 10 ? date : date.length === 7 ? `${date}-31` : `${date}-12-31`
 
 /** When the volume comes out in that edition, as the release watch found it.
  *  Without a language, the earliest date announced to the day in any. */
@@ -88,10 +84,7 @@ export const isForthcoming = (
     Number(volume.number) > edition.datedUpTo
   if (untranslated) return true
   const date = own ?? earliestRelease(volume)
-  if (date) {
-    const today = todayOf(edition)
-    return date.length === 10 ? date > today : lastDayOf(date) >= today
-  }
+  if (date) return isUpcoming(date, todayOf(edition))
   return volume.publishedIn !== undefined && volume.publishedIn > currentYear
 }
 
@@ -479,7 +472,7 @@ export const withoutDuplicateVolumes = (volumes: readonly Volume[]): Volume[] =>
 
 /** Catalogue order for a whole saga. */
 export const inCatalogueOrder = (volumes: readonly Volume[]): Volume[] =>
-  [...volumes].sort(compareVolumes)
+  [...volumes].sort(compareWithinSeries)
 
 const KIND_RANK: Record<VolumeKind, number> = {
   main: 0,
@@ -507,8 +500,6 @@ export const compareWithinSeries = (
   if (right.number !== undefined) return 1
   return left.title.localeCompare(right.title)
 }
-
-const compareVolumes = (left: Volume, right: Volume): number => compareWithinSeries(left, right)
 
 /** Main volumes and everything else, which is how the series screen lays them out:
  *  the spine in order, then a "Related works" block underneath. */

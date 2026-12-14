@@ -180,7 +180,8 @@ struct HomeScreen: View {
     /// The dashboard, its toolbar and its first load: the root of the stack
     /// on a phone, the leading column beside a detail on an unfolded Duo.
     private var dashboard: some View {
-        content
+        let opensOnHero = self.opensOnHero
+        return content
             // The hero names the page, with the day: the bar keeps the title
             // for VoiceOver and the Back button, and draws none of its own.
             .navigationTitle("Accueil")
@@ -212,7 +213,12 @@ struct HomeScreen: View {
                         .sharedBackgroundVisibility(.hidden)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        ScrollBarItem(bar: bar) { avatarButton }
+                        ScrollBarItem(bar: bar) {
+                            HStack(spacing: 10) {
+                                ShareListsButton(look: .glass)
+                                avatarButton
+                            }
+                        }
                     }
                     .sharedBackgroundVisibility(.hidden)
                 } else {
@@ -249,6 +255,8 @@ struct HomeScreen: View {
                 .accessibilityIdentifier("home-admin")
             }
         }
+        ToolbarItem(placement: .topBarTrailing) { ShareListsButton() }
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) { avatarButton }
             .sharedBackgroundVisibility(.hidden)
     }
@@ -301,15 +309,17 @@ struct HomeScreen: View {
         case let .book(book):
             // The book's own writes post the change notice this screen
             // reloads on: reloading here as well asked the server twice.
-            BookScreen(bookId: book.id)
-        case let .series(id):
-            SeriesScreen(seriesId: id)
+            BookScreen(card: book)
+        case let .series(id, opening):
+            SeriesScreen(seriesId: id, opening: opening)
         case let .release(volume):
             AnnouncedVolumeScreen(saga: volume.saga, volume: volume.volume)
         case let .awaited(edition):
             AwaitedEditionScreen(edition: edition) {
                 Task { await viewModel.stopAwaiting(edition) }
             }
+        case let .upcoming(release):
+            UpcomingReleaseScreen(release: release)
         case let .discovery(suggestion):
             SuggestionScreen(
                 suggestion: suggestion,
@@ -317,11 +327,13 @@ struct HomeScreen: View {
                 onChoice: viewModel.choose
             )
         case let .recommendation(recommendation):
+            // Adding the book posts `.shioriDataDidChange`, which already
+            // reloads this screen (and closing reloads again), so `onAdded`
+            // does not need to trigger a duplicate full refresh.
             FriendBookScreen(
                 friendId: recommendation.friendId,
                 bookId: recommendation.bookId,
                 friendName: recommendation.friendName,
-                onAdded: { Task { await viewModel.load() } },
                 isRecommended: true
             )
         case .genres:
@@ -345,7 +357,7 @@ struct HomeScreen: View {
         case .discovery: Task { await viewModel.loadDiscoveries() }
         // Added or wished from the friend's page: the hero lets it go.
         case .recommendation: Task { await viewModel.load() }
-        case .book, .release, .awaited, .genres, .statistics: break
+        case .book, .release, .awaited, .upcoming, .genres, .statistics: break
         }
     }
 
@@ -377,7 +389,7 @@ struct HomeScreen: View {
                     switch action {
                     case let .showLibrary(request): onShowLibrary(request)
                     case let .showSeries(request): onShowSeries(request)
-                    case let .openSeries(id): detail = .series(id)
+                    case let .openSeries(id, opening): detail = .series(id, opening)
                     case let .openBook(book): detail = .book(book)
                     case .openGenres: detail = .genres
                     case .showStatistics: detail = .statistics
@@ -394,6 +406,7 @@ struct HomeScreen: View {
                     case .importGoodreads: importingGoodreads = true
                     case let .openRelease(.volume(volume)): detail = .release(volume)
                     case let .openRelease(.awaited(edition)): detail = .awaited(edition)
+                    case let .openRelease(.announced(release)): detail = .upcoming(release)
                     case let .openDiscovery(suggestion): detail = .discovery(suggestion)
                     case let .seeRelease(release): viewModel.see(release)
                     case let .unseeRelease(release): viewModel.unsee(release)
@@ -448,9 +461,11 @@ struct HomeScreen: View {
 /// What the dashboard opens, pushed over it or beside it.
 private enum HomeDetail: Identifiable {
     case book(Book)
-    case series(String)
+    case series(String, SeriesOpening?)
     case release(DiscoveryVolume)
     case awaited(AwaitedEdition)
+    /// A favourite author's news, opened as Actualités opens it.
+    case upcoming(UpcomingRelease)
     case discovery(Suggestion)
     /// A friend's recommendation: their copy's page.
     case recommendation(ReceivedRecommendation)
@@ -460,9 +475,10 @@ private enum HomeDetail: Identifiable {
     var id: String {
         switch self {
         case let .book(book): "book-\(book.id)"
-        case let .series(id): "series-\(id)"
+        case let .series(id, _): "series-\(id)"
         case let .release(volume): "release-\(volume.id)"
         case let .awaited(edition): "awaited-\(edition.id)"
+        case let .upcoming(release): "upcoming-\(release.id)"
         case let .discovery(suggestion): "discovery-\(suggestion.id)"
         case let .recommendation(recommendation): "recommendation-\(recommendation.id)"
         case .genres: "genres"
@@ -514,7 +530,7 @@ private struct HomeStatisticsScreen: View {
             GenreInsightsScreen(model: model)
         }
         .pushesDetail(item: $openedBook) { book in
-            BookScreen(bookId: book.id)
+            BookScreen(card: book)
         }
         .refreshable { await model.loadYears() }
         .task { await model.loadYears() }

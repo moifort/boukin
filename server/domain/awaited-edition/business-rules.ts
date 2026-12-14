@@ -13,7 +13,7 @@ import type {
 } from '~/domain/awaited-edition/types'
 import { isbn10Of, shelfKeyOf } from '~/domain/book/business-rules'
 import type { Book, BookFormat, BookLanguage } from '~/domain/book/types'
-import { lastDayOf, releaseFormatOf } from '~/domain/discovery/business-rules'
+import { releaseFormatOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import { monthOf, renewsOn } from '~/domain/quota/business-rules'
 import { releaseKeyOf } from '~/domain/release/business-rules'
@@ -25,6 +25,7 @@ import type {
 } from '~/domain/release/types'
 import { AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import type { Language } from '~/domain/shared/language'
+import { dayMinus, lastDayOf } from '~/domain/shared/release-date'
 import type { BookTitle, UserId } from '~/domain/shared/types'
 import { slugify } from '~/utils/slug'
 
@@ -154,13 +155,31 @@ export const viewOf = (
   const found = release?.checkedAt ? release.found : undefined
   const state = stateOf(found, awaited.format, today)
   const seenAt = seenAtOf(found, release?.checkedAt ? release.foundAt : undefined, state)
+  const availableSince = availableSinceOf(state, awaited, seenAt)
   return {
     ...awaited,
     state,
     ...(found ? { found } : {}),
     watched: release?.checkedAt !== undefined,
     ...(seenAt ? { seenAt } : {}),
+    ...(availableSince ? { availableSince } : {}),
   }
+}
+
+/** When an edition out became one the reader could have: the latest of the day
+ *  they awaited it, the last time something new was seen of it — its day of
+ *  release — and the alert that told them. An edition already out when it was
+ *  awaited is theirs from that day; one that came out while awaited, from its
+ *  release or the alert that followed it. Nothing for one not out. */
+export const availableSinceOf = (
+  state: AwaitedState,
+  awaited: Pick<AwaitedEdition, 'awaitedAt' | 'notifiedAt'>,
+  seenAt: Date | undefined,
+): Date | undefined => {
+  if (state !== 'available') return undefined
+  return [awaited.awaitedAt, seenAt, awaited.notifiedAt]
+    .filter((moment): moment is Date => moment !== undefined)
+    .reduce((latest, moment) => (moment > latest ? moment : latest))
 }
 
 /** When a look last found something new of an edition: now when it is found
@@ -313,7 +332,7 @@ export const isNoLongerAwaited = (
 export const lookupDeferredUntilOf = (now: Date): Date => renewsOn(monthOf(now))
 
 /** Whether an edition's first search still waits for the reader's allowance. */
-export const isLookupDeferred = (
+const isLookupDeferred = (
   edition: Pick<AwaitedEdition, 'lookupDeferredUntil'>,
   now: Date,
 ): boolean =>
@@ -453,7 +472,7 @@ export const alertOf = (
 /** How long an edition just awaited leads the strip, whatever it stands at:
  *  the reader who just asked sees it where they look first, rather than at
  *  the far end behind every dated one. */
-export const JUST_AWAITED_MS = 48 * 3_600_000
+const JUST_AWAITED_MS = 48 * 3_600_000
 
 /** The order the shelf draws them in: with `now`, the editions awaited in the
  *  last two days first, the latest awaited first; then the editions out, the
@@ -543,9 +562,4 @@ export const storeUrlOf = (
   }
   const isbn10 = isbn10Of(found.isbn13)
   return isbn10 ? `https://www.${store}/dp/${isbn10}` : `https://www.${store}/s?k=${found.isbn13}`
-}
-
-const dayMinus = (today: string, days: number): string => {
-  const [year, month, day] = today.split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, day) - days * 86_400_000).toISOString().slice(0, 10)
 }

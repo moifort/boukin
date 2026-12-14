@@ -53,8 +53,13 @@ import { goodreadsCoverChainsStarted } from '~/system/migration/migrations/055-g
 import { incompleteBooksCompleted } from '~/system/migration/migrations/056-incomplete-books-completed'
 import { olderBooksCaughtUp } from '~/system/migration/migrations/057-older-books-caught-up'
 import { moreBooksCaughtUp } from '~/system/migration/migrations/058-more-books-caught-up'
-import type { Migration } from '~/system/migration/types'
-
+import { foreignEditionsRetagged } from '~/system/migration/migrations/059-foreign-editions-retagged'
+import { watchedReleasesWrittenIn } from '~/system/migration/migrations/060-watched-releases-written-in'
+import { serbianEditionsFromLaguna } from '~/system/migration/migrations/061-serbian-editions-from-laguna'
+import { coversFoundOnAmazon } from '~/system/migration/migrations/062-covers-found-on-amazon'
+import { serbianShelfCaughtUp } from '~/system/migration/migrations/063-serbian-shelf-caught-up'
+import { goodreadsShelfCaughtUp } from '~/system/migration/migrations/064-goodreads-shelf-caught-up'
+import { cataloguesCorrected } from '~/system/migration/migrations/065-catalogues-corrected'
 // Forward-only, sequential, no rollback. Adding a new optional field or a new
 // collection needs no migration — only renaming, restructuring, or removing
 // stale data does.
@@ -62,6 +67,9 @@ import type { Migration } from '~/system/migration/types'
 // Numbering resumed at 4 after the database was reset: `migration-meta` in
 // production records version 2, or 3, left by the migrations this list held
 // before, and the runner skips any version at or below the one recorded.
+import { kindleCoversByAsin } from '~/system/migration/migrations/066-kindle-covers-by-asin'
+import { coversFoundByHand } from '~/system/migration/migrations/067-covers-found-by-hand'
+import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
   booksCarryTheirShelfDate,
@@ -118,4 +126,13 @@ export const migrations: Migration[] = [
   incompleteBooksCompleted,
   olderBooksCaughtUp,
   moreBooksCaughtUp,
+  foreignEditionsRetagged,
+  watchedReleasesWrittenIn,
+  serbianEditionsFromLaguna,
+  coversFoundOnAmazon,
+  serbianShelfCaughtUp,
+  goodreadsShelfCaughtUp,
+  cataloguesCorrected,
+  kindleCoversByAsin,
+  coversFoundByHand,
 ]

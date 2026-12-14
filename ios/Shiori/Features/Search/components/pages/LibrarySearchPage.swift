@@ -111,7 +111,8 @@ struct LibrarySearchPage: View {
 
     @ViewBuilder
     private var content: some View {
-        let typed = !SearchText.normalized(query).isEmpty
+        let queryWords = SearchText.words(query)
+        let typed = !queryWords.isEmpty
         if !typed, !filter.isActive, !recentlyViewed.isEmpty {
             viewed
         }
@@ -122,7 +123,7 @@ struct LibrarySearchPage: View {
             help
         }
         if isSearching {
-            found
+            found(queryWords: queryWords)
         }
     }
 
@@ -192,7 +193,7 @@ struct LibrarySearchPage: View {
     }
 
     @ViewBuilder
-    private var found: some View {
+    private func found(queryWords: [SearchWord]) -> some View {
         if !results.series.isEmpty {
             Section("Séries") {
                 ForEach(results.series) { hit in
@@ -214,7 +215,7 @@ struct LibrarySearchPage: View {
                     } label: {
                         BookRow(
                             title: book.title,
-                            highlightedTitle: highlighted(book.title),
+                            highlightedTitle: highlighted(book.title, for: queryWords),
                             authorLine: book.authorLine,
                             cover: withCover(book),
                             status: book.status,
@@ -269,12 +270,12 @@ struct LibrarySearchPage: View {
     }
 
     /// The title, its words that the query matched marked.
-    private func highlighted(_ title: String) -> AttributedString? {
-        guard !SearchText.normalized(query).isEmpty else { return nil }
+    private func highlighted(_ title: String, for queryWords: [SearchWord]) -> AttributedString? {
+        guard !queryWords.isEmpty else { return nil }
         var marked = AttributedString(title)
         var found = false
         for match in title.matches(of: /\S+/) {
-            guard LibrarySearchMatcher.highlights(String(match.output), for: query),
+            guard LibrarySearchMatcher.highlights(String(match.output), for: queryWords),
                   let range = Range(match.range, in: marked)
             else { continue }
             marked[range].backgroundColor = .yellow.opacity(0.35)
@@ -340,7 +341,8 @@ private struct SeriesHitRow: View {
 }
 
 #if DEBUG
-private struct PagePreview: View {
+/// The search page on its fixtures, for the previews and the showcase.
+struct LibrarySearchPreview: View {
     @State var query: String
     var filter = SearchFilter()
     var isPreparing = false
@@ -367,10 +369,10 @@ private struct PagePreview: View {
     }
 }
 
-#Preview("Vide") { PagePreview(query: "", recents: ["sanderson", "frieren"], viewed: Array(SearchFixtures.library.prefix(8))) }
-#Preview("Première ouverture") { PagePreview(query: "") }
-#Preview("Préparation") { PagePreview(query: "", isPreparing: true) }
-#Preview("Favoris") { PagePreview(query: "", filter: SearchFilter(favorites: true), recents: ["sanderson", "frieren"]) }
-#Preview("Résultats") { PagePreview(query: "dungeon crawler card") }
-#Preview("Aucun résultat") { PagePreview(query: "dungeon", filter: SearchFilter(favorites: true)) }
+#Preview("Vide") { LibrarySearchPreview(query: "", recents: ["sanderson", "frieren"], viewed: Array(SearchFixtures.library.prefix(8))) }
+#Preview("Première ouverture") { LibrarySearchPreview(query: "") }
+#Preview("Préparation") { LibrarySearchPreview(query: "", isPreparing: true) }
+#Preview("Favoris") { LibrarySearchPreview(query: "", filter: SearchFilter(favorites: true), recents: ["sanderson", "frieren"]) }
+#Preview("Résultats") { LibrarySearchPreview(query: "dungeon crawler card") }
+#Preview("Aucun résultat") { LibrarySearchPreview(query: "dungeon", filter: SearchFilter(favorites: true)) }
 #endif

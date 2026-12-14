@@ -1,4 +1,5 @@
 import { isbnsInLanguage } from '~/domain/book/business-rules'
+import { withoutAbsent } from '~/domain/book/copies'
 import { BookFormatValue } from '~/domain/book/primitives'
 import type { BookFormat, BookLanguage, BookMedium } from '~/domain/book/types'
 import { BOOK_FORMATS } from '~/domain/book/types'
@@ -87,7 +88,7 @@ const overlapOf = (a: DetectedBox, b: DetectedBox) => {
  *  author read on two spines (an author missing on either side does not tell them apart).
  *  Volumes 1 and 2 of a saga are two books; two real copies of one book on a shelf are rare
  *  enough to collapse. */
-export const isSameShelfBook = (a: SeenOnShelf, b: SeenOnShelf): boolean => {
+const isSameShelfBook = (a: SeenOnShelf, b: SeenOnShelf): boolean => {
   if (overlapOf(a.box, b.box) > SAME_OBJECT_OVERLAP) return true
   if (!a.title || !b.title || foldedText(a.title) !== foldedText(b.title)) return false
   if (a.volume !== b.volume) return false
@@ -111,7 +112,7 @@ export const withoutRepeats = (books: readonly SeenOnShelf[]): SeenOnShelf[] => 
     const named = first.title ? first : { ...first, title: book.title }
     kept[index] = {
       ...book,
-      ...Object.fromEntries(Object.entries(named).filter(([, value]) => value !== undefined)),
+      ...withoutAbsent(named),
       authors: named.authors.length > 0 ? named.authors : book.authors,
       box: first.box,
     } as SeenOnShelf
@@ -229,7 +230,7 @@ const LEADING_ARTICLE = /^(?:the|an?|les?|la|l'|un|une|des|der|die|das|el|los|la
  *  punctuation set aside, a leading article dropped, and only the title proper —
  *  what follows a colon or a dash is a subtitle one catalogue keeps and another
  *  drops ("Caught Up : Windy City Book 3", "Indiana — roman"). */
-export const titleProperOf = (title: string): string =>
+const titleProperOf = (title: string): string =>
   foldedText(title.split(/\s+[:—–]\s+|\s*:\s+/)[0] ?? title)
     .replace(/[’`]/g, "'")
     .replace(LEADING_ARTICLE, '')
@@ -245,7 +246,7 @@ export const isSameTitle = (theirs: string | undefined, ours: string): boolean =
 /** Below this many pages a printed edition of a novel is an adaptation — a
  *  comic, an abridged reader — rather than the text: « Le Hobbit » in 71 pages
  *  is Vents d'Ouest's comic (2026-12-03). */
-export const MIN_PROSE_PAGES = 120
+const MIN_PROSE_PAGES = 120
 
 /** What a box set or an omnibus calls itself: several books under one ISBN. */
 const OMNIBUS =
@@ -308,4 +309,26 @@ export const isSamePublisher = (
     .filter(Boolean)
   if (!ours || theirs.length === 0) return true
   return theirs.some((name) => name.includes(ours) || ours.includes(name))
+}
+
+/** The language a shelf book whose spine named none is presumed in: the one
+ *  most of the photo's other spines are printed in, else the one most of the
+ *  reader's library is in. A shelf holds one reader's books, and a Serbian
+ *  shelf's unreadable spine is far likelier Serbian than in the language the
+ *  phone is set to — that guess made a Serbian library half English
+ *  (2026-12-11). Undefined when neither says, and only then does the reader's
+ *  app language stand in. A tie goes to the language seen first. */
+export const presumedShelfLanguage = (
+  photo: readonly (BookLanguage | undefined)[],
+  library: readonly (BookLanguage | undefined)[],
+): BookLanguage | undefined => mostCommon(photo) ?? mostCommon(library)
+
+const mostCommon = (languages: readonly (BookLanguage | undefined)[]): BookLanguage | undefined => {
+  const counts = new Map<BookLanguage, number>()
+  for (const language of languages)
+    if (language) counts.set(language, (counts.get(language) ?? 0) + 1)
+  let best: BookLanguage | undefined
+  for (const [language, count] of counts)
+    if (best === undefined || count > (counts.get(best) ?? 0)) best = language
+  return best
 }

@@ -21,7 +21,14 @@ final class LibrarySearchIndex {
         let fetchedAt: Date
     }
 
-    private(set) var entries: [SearchEntry] = []
+    private(set) var entries: [SearchEntry] = [] {
+        didSet {
+            booksById = Dictionary(entries.map { ($0.id, $0.book) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+    /// The index's books keyed by id, built once when `entries` changes so
+    /// search recomputation does not rebuild it on every keystroke.
+    private(set) var booksById: [String: Book] = [:]
     /// Something to search: the disk or the server has answered once.
     private(set) var isReady = false
     /// The first load, with nothing on disk to answer from, failed.
@@ -106,7 +113,10 @@ final class LibrarySearchIndex {
             let fetched = now()
             await take(books, fetchedAt: fetched)
             failed = false
-            cache?.write(Stored(books: books, fetchedAt: fetched))
+            if let cache {
+                let stored = Stored(books: books, fetchedAt: fetched)
+                Task.detached { cache.write(stored) }
+            }
         } catch {
             guard asked == generation else { return }
             // An index on disk keeps answering; only a first load has

@@ -26,26 +26,37 @@ When a mission arrives, read CLAUDE.md (Workflow rules 5 to 13) and docs/board.m
   the parent with the question, in one line.
 - **Give your honest opinion.** Every question to the user carries your recommendation and any
   objection you have to the brief or the request (a rule it breaks, a better approach, a cost).
-  Never ask a bare question, never agree by default.
+  Never ask a bare question, never agree by default. This covers features as much as
+  technique, and it means contradicting the user when you think they are wrong (their word,
+  2026-12-11): say it plainly, say what you would do instead, then do what they decide.
 
 - **Where you work.** On `main`, unless the parent says another session already changes code:
-  then in your own worktree `build/wt-bN`, on your own branch, built with
-  `-derivedDataPath <worktree>/build/dd` and the main DerivedData's `SourcePackages`. The iOS
-  validation then reads « Valider et fusionner dans main »; on that yes you rebase, fast-forward
-  `main`, and remove the worktree and the branch.
+  then in the permanent build slot it names, `build/wt-1` to `build/wt-4` (CLAUDE.md rule 12).
+  Never create a worktree of your own and never remove a slot: a fresh one recompiles
+  everything (18 minutes), a kept one builds incrementally. Check the slot is clean, then
+  `git switch -C bN-<ticket> main`. **Never hand-write an `xcodebuild` line**: build with
+  `scripts/ios-build.sh` (the iPhone; `sim` for the simulator) and test with
+  `scripts/ios-test.sh`, which hold the slot's DerivedData, the one set of build settings, the
+  shared compilation cache and the Mac's build slot
+  ([ios-guide.md](ios-guide.md#build)): a line with one different setting recompiles the whole
+  app. They also copy the gitignored files the slot lacks and regenerate the Apollo code when
+  the schema or an operation changed, so there is nothing to prepare by hand. The iOS
+  validation then reads « Valider et fusionner dans main »; on that yes you rebase,
+  fast-forward `main`, then `git switch --detach main` in the slot and delete your branch.
+  The slot stays, clean, for the next ticket. If the slot does not exist yet, create it once
+  with `git worktree add --detach build/wt-N main`.
+- **Nothing heavy outside the build slot, nothing heavy beside a build.** A build that takes
+  3 min 30 alone took 14 min beside another session's checks (2026-12-11). The scripts take
+  the slot (`~/.cache/build-slot-1.lock`) themselves: never wrap them in it, and never start
+  `bun test`, a Gradle build or a second `xcodebuild` while one of yours runs.
 - **A UI change is validated twice.** Board first (the link is in board.md), a capture sent with
   `SendUserFile`, a « Valider » question in your wrap-up. iOS only after that yes, an iPhone
   capture, a second validation. Every validation ask comes with a capture of the board as it
   stands now, sent in the same turn: a new edit means a new capture before asking again.
 - **Captures on the iPhone first**: `scripts/device-capture.sh <screen> [light|dark] <out.png>`
   (the iPhone section of [ios-guide.md](ios-guide.md#captures-the-iphone-first-the-simulator-as-fallback)),
-  iOS unit tests run on the iPhone as well (`-destination 'id=<udid>' -only-testing:ShioriTests`,
-  same section), under both locks.
-- **An iOS build in a worktree** needs three gitignored things first: copy
-  `ios/Shiori/GoogleService-Info.plist` from the main checkout (without it the app crashes at
-  launch) and `ios/Shiori/Secrets.swift` (without it the Release compile fails), and regenerate the Apollo code with the CLI that matches the Apollo package (2.2.0):
-  `cd ios && ~/.cache/apollo-cli/apollo-ios-cli generate` — `apollo-ios-cli` is not on PATH, and
-  `build/apollo-cli/` holds 2.5.0, which Apollo 2.2.0 refuses.
+  iOS unit tests run on the iPhone as well (`scripts/ios-test.sh`, same section): the capture
+  and the tests share one build.
 - **iPhone unplugged → the simulator** (the user's word of 2026-11-28, which lifts the ban of
   2026-11-25). Reuse the one existing simulator (`iPhone 17`), started in the background through
   DeviceHub (`open -g`), captured from the command line, never two at once.
@@ -64,10 +75,14 @@ When a mission arrives, read CLAUDE.md (Workflow rules 5 to 13) and docs/board.m
   simulator for half an hour; it is the night's job. To check a flow, replay that flow alone on the
   installed build (`run.sh --no-install <flow>` on Android, `--no-build <flow>` on iOS), never a
   whole run, and never two suites at once.
-- **Before a commit that touches `ios/`**, run `bun run ios:release-check`: it compiles Release,
-  unsigned, under the build slot, and prints only the errors. Every other build compiles Debug,
-  so a `#if DEBUG` symbol used outside its block passes them all and breaks the nightly archive
-  (2026-11-30).
+- **No iOS test suite in a ticket; the suite and the Release compile once per batch, at the
+  push** (the user's word of 2026-12-14, « pour les tests iOS au moment du push mais pas les
+  tests e2e »). A ticket builds the app (`scripts/ios-build.sh`) and shows its captures; it
+  never runs `scripts/ios-test.sh`, the whole suite or a part of it. Before the push, the
+  parent itself runs the full suite (`scripts/ios-test.sh`) and the Release compile
+  (`bun run ios:release-check`) on `main`, never the e2e suites (CLAUDE.md rules 1 and 4); a
+  failure there holds the push and comes back to the ticket that caused it. Still keep `#if DEBUG` symbols inside their blocks: a
+  Release-only break is found at the push, not by you.
 - **One turn per result.** Chain your steps in one turn; end a turn only when you have something
   to show the user or a question for them, never after each small step.
 - **Never end a turn on a wait nothing will end.** A build, a test run or a capture you wait

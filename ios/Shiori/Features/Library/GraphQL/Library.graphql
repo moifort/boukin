@@ -47,12 +47,16 @@ fragment BookSummary on Book {
   coverUrl
   status
   listeningProgress
+  # How far a book in progress is into its pages, for its cover's foot.
+  readingProgress
   rating
   seriesRating
   favorite
   shelvedAt
   # How long a book given up on has been set down.
   statusChangedAt
+  # The day a book in progress was opened: its cover's "depuis…".
+  startedAt
   series {
     id
     name
@@ -64,7 +68,7 @@ fragment BookSummary on Book {
 
 # The Library tab's entry screen, in one request and one scan of the library:
 # the format pills, the rails of books, the genre tiles, and the series and
-# authors rails. Under a genre page, its subgenre pills too.
+# authors rails.
 query LibraryShelves($format: BookFormat, $genre: Genre, $subgenre: Subgenre) {
   libraryShelves(format: $format, genre: $genre, subgenre: $subgenre) {
     formats
@@ -88,7 +92,6 @@ query LibraryShelves($format: BookFormat, $genre: Genre, $subgenre: Subgenre) {
         coverUrl
       }
     }
-    subgenres
     series {
       ...FollowedSeriesRow
       volumes {

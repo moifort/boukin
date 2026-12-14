@@ -91,22 +91,29 @@ extension WishlistEntry {
     /// At its foot in one rail of the list, and in the "Livres" mosaic under
     /// its own way in: what that way in wants to know of it — the friend, the
     /// award, the author, else the genre —, the header saying the rest. An edition announced says its release
-    /// day everywhere, after the calendar, so it never reads as a day added;
+    /// day everywhere, in plain white like every foot;
     /// one not to be had yet says what its neighbours say, the grey telling
     /// the rest.
     func foot(in rail: WishlistRail, now: Date = .now, calendar: Calendar = .current) -> WishlistFoot {
         if case let .edition(edition) = self, let date = edition.announcedDate {
-            return WishlistFoot(text: ReleaseDateText.short(date), isReleaseDay: true)
+            return WishlistFoot(text: ReleaseDateText.short(date))
         }
         let listedDay = listedAt.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? ""
         let text: String = switch rail {
         case .recent: addedAt.map { PosterLabel.added($0, now: now, calendar: calendar) } ?? listedDay
+        case .available: availableSince.map { PosterLabel.since($0, now: now, calendar: calendar) } ?? listedDay
         case .source(.friend): friendName.map(PileSection.firstName) ?? listedDay
         case .source(.award): awardName ?? listedDay
         case .source(.author): authors.first.map { NewsPersonTile.shortName($0) } ?? listedDay
         case .source(.library), .source(.discovery), .source(.scan), .source(.goodreads): genre?.shortLabel ?? listedDay
         }
         return WishlistFoot(text: text)
+    }
+
+    /// Once out, when the reader could have it: an edition's alone.
+    private var availableSince: Date? {
+        if case let .edition(edition) = self { return edition.availableSince }
+        return nil
     }
 
     /// The day it went on the list: wished for, or awaited.
@@ -150,6 +157,9 @@ extension WishlistEntry {
         if case let .edition(edition) = self { return edition.isUnavailable }
         return false
     }
+
+    /// To be had now: a wish, or an edition out. What "Disponibles" keeps.
+    var isAvailable: Bool { availabilityRank == 0 }
 
     /// Where it falls in a rail: to be had now — a wish, an edition out —,
     /// then announced for a day, then not to be had yet.
@@ -198,6 +208,8 @@ extension AwaitedEdition {
 enum WishlistRail: Hashable, Sendable {
     /// "Récemment ajoutés".
     case recent
+    /// "Récemment disponibles".
+    case available
     /// One way in's rail.
     case source(WishlistSource)
 }
@@ -205,8 +217,6 @@ enum WishlistRail: Hashable, Sendable {
 /// What a cover of the wishlist says at its foot.
 struct WishlistFoot: Hashable, Sendable {
     let text: String
-    /// A release day: drawn after the calendar.
-    var isReleaseDay = false
 }
 
 /// A saga of the wishlist: the books wished for or awaited in it.
@@ -265,10 +275,11 @@ extension Wishlist {
         )
     }
 
-    /// The list narrowed to the editions not to be had yet; false keeps it whole.
-    func narrowed(unavailable: Bool) -> Wishlist {
-        guard unavailable else { return self }
-        return Wishlist(wishes: [], awaited: awaited.filter(\.isUnavailable))
+    /// The list narrowed to what can be had now — every wish, the editions
+    /// out —, as the "Disponibles" pill asks; false keeps it whole.
+    func narrowed(available: Bool) -> Wishlist {
+        guard available else { return self }
+        return Wishlist(wishes: wishes, awaited: awaited.filter { $0.state == .available })
     }
 
     /// The list narrowed to one saga.
@@ -289,21 +300,22 @@ extension Wishlist {
     /// The covers by month added, the latest first; those with no date last.
     /// Within a month, what can be had comes first, as in a rail.
     func months(calendar: Calendar = .current) -> [WishlistMonth] {
-        cutByMonth().map { WishlistMonth(title: $0.title, entries: $0.entries.availableFirst) }
+        cutByMonth(calendar: calendar).map { WishlistMonth(title: $0.title, entries: $0.entries.availableFirst) }
     }
 
-    private func cutByMonth() -> [WishlistMonth] {
-        var months: [WishlistMonth] = []
+    private func cutByMonth(calendar: Calendar) -> [WishlistMonth] {
+        var months: [(month: ShelfMonth?, title: String, entries: [WishlistEntry])] = []
         for entry in entries {
-            let title = entry.addedAt.map {
-                $0.formatted(.dateTime.month(.wide).year()).capitalized(with: .current)
-            } ?? String(localized: "Plus ancien")
-            if let last = months.last, last.title == title {
-                months[months.count - 1] = WishlistMonth(title: title, entries: last.entries + [entry])
+            let month = entry.addedAt.map { ShelfMonth($0, calendar: calendar) }
+            if let last = months.indices.last, months[last].month == month {
+                months[last].entries.append(entry)
             } else {
-                months.append(WishlistMonth(title: title, entries: [entry]))
+                let title = entry.addedAt.map {
+                    $0.formatted(.dateTime.month(.wide).year()).capitalized(with: .current)
+                } ?? String(localized: "Plus ancien")
+                months.append((month, title, [entry]))
             }
         }
-        return months
+        return months.map { WishlistMonth(title: $0.title, entries: $0.entries) }
     }
 }

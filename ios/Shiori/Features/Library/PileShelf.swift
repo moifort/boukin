@@ -14,6 +14,10 @@ struct PileShelfEntry: Identifiable, Hashable, Sendable {
     /// "Chez Léa" —, whatever the menu picked. Never a date, the months give
     /// it. Nothing on a book added before origins were kept.
     var originCaption: String { book.origin?.label ?? "" }
+
+    /// What its cover says at its foot: how far a book under way has got,
+    /// "60%", as the library's mosaic says it; else where it came from.
+    var footCaption: String { book.progressUnderWayLabel ?? originCaption }
 }
 
 /// A month of the pile's "Livres", the books added in it.
@@ -82,18 +86,20 @@ extension [PileShelfEntry] {
     /// The books under the month each was added in, the latest first; a book
     /// with no date under "Plus ancien", last.
     func months() -> [PileShelfMonth] {
-        var months: [PileShelfMonth] = []
+        let calendar = Calendar.current
+        var months: [(month: ShelfMonth?, title: String, entries: [PileShelfEntry])] = []
         for entry in self {
-            let title = entry.book.shelvedAt.map {
-                $0.formatted(.dateTime.month(.wide).year()).capitalized(with: .current)
-            } ?? String(localized: "Plus ancien")
-            if let last = months.last, last.title == title {
-                months[months.count - 1] = PileShelfMonth(title: title, entries: last.entries + [entry])
+            let month = entry.book.shelvedAt.map { ShelfMonth($0, calendar: calendar) }
+            if let last = months.indices.last, months[last].month == month {
+                months[last].entries.append(entry)
             } else {
-                months.append(PileShelfMonth(title: title, entries: [entry]))
+                let title = entry.book.shelvedAt.map {
+                    $0.formatted(.dateTime.month(.wide).year()).capitalized(with: .current)
+                } ?? String(localized: "Plus ancien")
+                months.append((month, title, [entry]))
             }
         }
-        return months
+        return months.map { PileShelfMonth(title: $0.title, entries: $0.entries) }
     }
 }
 

@@ -1017,25 +1017,14 @@ describe('the genre insights', () => {
     ])
   })
 
-  test('places on the taste map only the genres with three rated books', () => {
+  test('averages the ratings across the rated books read, leaving unrated ones out', () => {
     const insights = genreInsightsOf([
       ...rated('fantasy', [4, 4, 5]),
       book({ genre: 'fantasy' }),
       ...rated('crime', [5, 5]),
     ])
 
-    expect(insights.tastes).toEqual([{ genre: 'fantasy', readCount: 4, averageRating: 4.3 }])
     expect(insights.averageRating).toBe(4.6)
-  })
-
-  test('points out a genre read little and liked well above the average', () => {
-    const insights = genreInsightsOf([
-      ...rated('fantasy', [4, 4, 4, 4, 4, 4, 4, 4]),
-      ...rated('crime', [3, 4, 3, 4, 3, 4]),
-      ...rated('historical-fiction', [5, 5, 5]),
-    ])
-
-    expect(insights.hiddenGem).toBe('historical-fiction')
   })
 
   test('points out no gem rated too close to the average, or among too few genres', () => {
@@ -1110,8 +1099,6 @@ describe('the genre insights', () => {
     expect(insights.longest).toBeUndefined()
     expect(insights.fastest).toBeUndefined()
     expect(insights.mostDropped).toBeUndefined()
-    expect(insights.tastes).toEqual([])
-    expect(insights.hiddenGem).toBeUndefined()
   })
 
   test('finds the genre given up most often, out of the books of it opened', () => {
@@ -1175,9 +1162,6 @@ describe('the genre insights', () => {
       { genre: 'fantasy', subgenre: undefined, readCount: 3, averageRating: 3.3 },
       { genre: 'fantasy', subgenre: Subgenre('Dark fantasy'), readCount: 3, averageRating: 4.7 },
     ])
-    expect(insights.tastes).toEqual([
-      { genre: 'fantasy', subgenre: undefined, readCount: 6, averageRating: 4 },
-    ])
   })
 
   test('meets two spellings of one subgenre, case and hyphens aside', () => {
@@ -1214,7 +1198,6 @@ describe('the genre insights', () => {
       readCount: 3,
       averageRating: 5,
     })
-    expect(insights.hiddenGem).toBe('historical-fiction')
   })
 
   test('places apart only the most read subgenres, folding the others into their genre', () => {

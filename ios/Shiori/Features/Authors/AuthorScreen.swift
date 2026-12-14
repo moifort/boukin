@@ -59,7 +59,7 @@ struct AuthorScreen: View {
         .reloadsOnWideChange { await viewModel.load() }
         .pushesDetail(item: $selectedBook) { book in
             BookScreen(
-                bookId: book.id,
+                book: book,
                 onChanged: { _ in Task { await viewModel.load() } },
                 onDeleted: { _ in Task { await viewModel.load() } }
             )
@@ -84,7 +84,7 @@ struct AuthorScreen: View {
             Task { await viewModel.load() }
         }
         .navigationDestination(item: $openSeries) {
-            SeriesScreen(seriesId: $0.seriesId, proposal: $0.proposal)
+            SeriesScreen(seriesId: $0.seriesId, proposal: $0.proposal, opening: $0.opening)
                 .closesAsPushed()
         }
         // Back from a saga, read again: a volume added there moves the saga

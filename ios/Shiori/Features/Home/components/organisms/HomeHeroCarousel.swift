@@ -74,6 +74,9 @@ enum HomeHeroItem: Identifiable {
         var thisMonth: [HomeRelease] = []
         var coming: [(HomeRelease, Int)] = []
         for release in releases where !seen.contains(release.id) {
+            // A favourite author's news stays in "Prochaines sorties": the
+            // hero tells the sagas' volumes and the editions awaited.
+            if case .announced = release { continue }
             guard let date = release.date else { continue }
             if date.count == 7 {
                 if date == month { thisMonth.append(release) }
@@ -330,9 +333,12 @@ struct HomeHeroCarousel: View {
             GlassEffectContainer(spacing: 12) {
                 HStack(spacing: 12) {
                     Button { onOpenRelease(release) } label: {
+                        // At its own width, as "Découvrir": a full-width
+                        // button weighed on the page.
                         Label("Voir la sortie", systemImage: "calendar")
                             .font(.headline)
-                            .frame(maxWidth: .infinity)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                     .buttonStyle(.actionPrimary)
                     // Seen, the eye on white; not seen, the eye slashed on
@@ -358,6 +364,8 @@ struct HomeHeroCarousel: View {
                 }
                 .controlSize(.large)
             }
+            // The row keeps to the left edge, as the discovery's does.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -395,14 +403,14 @@ struct HomeHeroCarousel: View {
                         .padding(.top, 10)
                     Text(recommendation.authors.joined(separator: ", "))
                         .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(Color.primary.opacity(0.85))
                         .lineLimit(2)
                         .padding(.top, 5)
                     Text("Je te le conseille.")
                         .font(.subheadline)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
-                        .background(.white.opacity(0.16), in: BubbleShape(tailOnTrailingEdge: false))
+                        .background(Color.primary.opacity(0.16), in: BubbleShape(tailOnTrailingEdge: false))
                         .padding(.leading, 6)
                         .padding(.top, 10)
                 }
@@ -562,7 +570,7 @@ struct HomeHeroCarousel: View {
                 .padding(.top, 10)
             Text("Donnez des étoiles ou un cœur à vos lectures pour recevoir vos livres du mois")
                 .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.75))
+                .foregroundStyle(Color.primary.opacity(0.75))
                 // Always in full: the carousel grows to the page's height.
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -570,11 +578,14 @@ struct HomeHeroCarousel: View {
             Button(action: onRate) {
                 Label("Noter mes lectures", systemImage: "star.fill")
                     .font(.headline)
-                    .frame(maxWidth: .infinity)
+                    .lineLimit(1)
+                    .fixedSize()
             }
             .buttonStyle(.actionPrimary)
             .controlSize(.large)
             .accessibilityIdentifier("home-needs-ratings-rate")
+            // The row keeps to the left edge, as the discovery's does.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background { pageBackdrop(backdropCover) }
         .accessibilityElement(children: .contain)
@@ -602,7 +613,7 @@ struct HomeHeroCarousel: View {
                 .padding(.top, 10)
             Text(prompt.pitch)
                 .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.75))
+                .foregroundStyle(Color.primary.opacity(0.75))
                 // Always in full: the carousel grows to the page's height.
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -612,7 +623,8 @@ struct HomeHeroCarousel: View {
                     Button { onPrompt(prompt) } label: {
                         Text(prompt.action)
                             .font(.headline)
-                            .frame(maxWidth: .infinity)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                     .buttonStyle(.actionPrimary)
                     .accessibilityIdentifier("home-prompt-action")
@@ -639,6 +651,8 @@ struct HomeHeroCarousel: View {
                 }
                 .controlSize(.large)
             }
+            // The row keeps to the left edge, as the discovery's does.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background { pageBackdrop(backdropCover) }
         .accessibilityElement(children: .contain)
@@ -687,7 +701,7 @@ struct HomeHeroCarousel: View {
                     if !meta.isEmpty {
                         Text(meta)
                             .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(Color.primary.opacity(0.85))
                             .lineLimit(2)
                             .padding(.top, 5)
                     }
@@ -695,7 +709,7 @@ struct HomeHeroCarousel: View {
                     if let reason, !reason.isEmpty {
                         Text(reason)
                             .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(Color.primary.opacity(0.7))
                             .lineSpacing(2)
                             .padding(.top, 8)
                     }
@@ -772,7 +786,7 @@ struct HomeHeroCarousel: View {
                     ReleaseDateBadge(date: leafDate, onGlass: true)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.primary)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { topHeights[id] = $0 }
             Spacer(minLength: Self.buttonsGap)
             buttons()
@@ -783,7 +797,6 @@ struct HomeHeroCarousel: View {
         .padding(.bottom, Self.dotsGap + Self.dotsHeight + Self.bottomPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .modifier(PinnedWhilePulled(pull: pull))
-        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -860,7 +873,7 @@ private struct DoneStack: View {
                                 .frame(width: 60, height: 60)
                         }
                     }
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Color.primary.opacity(0.92))
                 }
                 .shadow(color: .black.opacity(0.45), radius: 18, y: 12)
         }
@@ -872,14 +885,14 @@ private struct DoneStack: View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(
                 LinearGradient(
-                    colors: [.white.opacity(0.2), .white.opacity(0.06)],
+                    colors: [Color.primary.opacity(0.2), Color.primary.opacity(0.06)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(.white.opacity(0.24), lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(0.24), lineWidth: 1)
             }
             .frame(width: 130, height: 192)
     }
@@ -895,7 +908,7 @@ private struct PageDots: View {
         HStack(spacing: 7) {
             ForEach(0..<count, id: \.self) { page in
                 Capsule()
-                    .fill(.white.opacity(page == index ? 0.95 : 0.4))
+                    .fill(Color.primary.opacity(page == index ? 0.95 : 0.4))
                     .frame(width: page == index ? 22 : 7, height: 7)
             }
         }

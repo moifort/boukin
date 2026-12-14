@@ -42,13 +42,20 @@ struct AwaitedEdition: Identifiable, Hashable, Codable, Sendable {
     /// Nil for one awaited from the reader's own shelf or a scan.
     var recommendedBy: String? = nil
     /// The last time something new was seen of it: found announced or dated,
-    /// or out on its day. What "Récemment ajoutés" files it at when later than
-    /// `awaitedAt`.
+    /// or out on its day. Read by Android until its port; iOS files it by
+    /// `awaitedAt` and `availableSince`.
     var seenAt: Date? = nil
+    /// Once out, when it became one the reader could have — the latest of the
+    /// day it was awaited, its release and the alert that told them — as the
+    /// server decides it: what "Récemment disponibles" orders it by.
+    var availableSince: Date? = nil
     /// Where it was awaited from, as a wish names it: a friend's shelf,
     /// Découvrir, an award, an author, a scan. Nil for one awaited from the
     /// reader's own shelf, or from no shelf before the server kept it.
     var origin: Wish.Origin? = nil
+    /// Whether the reader hearted one of its authors, as the server says:
+    /// the edition is then a favourite author's news too.
+    var favoriteAuthor: Bool? = nil
 
     var state: AwaitedState { release.state }
     /// Its title in the language awaited once found, else the original's.
@@ -240,7 +247,7 @@ extension AwaitedEdition {
 extension ReleaseFormat {
     /// The action that awaits a book's edition in this format, in a menu
     /// with no format sections — a book the reader holds. In a "+ Ajouter"
-    /// section it is `sectionAwaitLabel`.
+    /// section it reads "Ajouter aux envies".
     var awaitLabel: String {
         switch self {
         case .book: String(localized: "Guetter la traduction")
@@ -503,6 +510,7 @@ extension AwaitedEdition {
             ownerId: fields.ownerId,
             recommendedBy: fields.recommendedBy,
             seenAt: fields.seenAt.flatMap(GraphQLHelpers.parseISO8601),
+            availableSince: fields.availableSince.flatMap(GraphQLHelpers.parseISO8601),
             origin: fields.origin.flatMap { origin -> Wish.Origin? in
                 switch origin.value {
                 case .friend: .friend
@@ -513,7 +521,8 @@ extension AwaitedEdition {
                 case .goodreads: .goodreads
                 case nil: nil
                 }
-            }
+            },
+            favoriteAuthor: fields.favoriteAuthor
         )
     }
 }

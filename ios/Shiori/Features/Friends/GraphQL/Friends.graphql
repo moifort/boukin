@@ -165,6 +165,17 @@ query FriendSeriesScreen($userId: UserId!, $id: SeriesId!) {
   }
 }
 
+# The volumes a friend shares of the saga a book of theirs belongs to, in
+# reading order: the series row of that book's page.
+query FriendSagaVolumes($userId: UserId!, $id: SeriesId!) {
+  friendSaga(userId: $userId, seriesId: $id) {
+    id
+    volumes {
+      ...FriendBookRow
+    }
+  }
+}
+
 fragment FriendBookRow on FriendBook {
   id
   title

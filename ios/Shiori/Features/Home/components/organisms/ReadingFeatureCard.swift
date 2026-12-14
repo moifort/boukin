@@ -85,6 +85,7 @@ struct ReadingFeatureCard: View {
         // Sized to its tallest side, so the text column can fill the cover's height.
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Dark in both schemes: a card drawn over its cover.
         .environment(\.colorScheme, .dark)
         .background {
             CoverBackdrop(url: book.coverURL, ground: .clear, tint: book.coverGround)
@@ -108,16 +109,39 @@ struct ReadingFeatureCard: View {
         // book without one, so every card of the row stands as tall.
         ZStack(alignment: .leading) {
             CoverTags(language: nil, isAudio: true).hidden()
-            HStack(spacing: 6) {
-                Text([caption, length].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.75))
-                    .lineLimit(1)
-                CoverTags(book: book)
-                if isDownloaded {
-                    DownloadedTag()
+            // The tags keep their width and the figures used to be cut in the
+            // room left ("since 17d · 512 pa…", an audiobook in English at the
+            // default size already): where the line does not fit, the time
+            // since it was opened goes first, then the tags drop under it.
+            ViewThatFits(in: .horizontal) {
+                detailRow(figures: [caption, length])
+                detailRow(figures: [length ?? caption])
+                VStack(alignment: .leading, spacing: 4) {
+                    detailFigures([caption, length])
+                    HStack(spacing: 6) { detailTags }
                 }
             }
+        }
+    }
+
+    private func detailRow(figures: [String?]) -> some View {
+        HStack(spacing: 6) {
+            detailFigures(figures)
+            detailTags
+        }
+    }
+
+    private func detailFigures(_ figures: [String?]) -> some View {
+        Text(figures.compactMap { $0 }.joined(separator: " · "))
+            .font(.caption)
+            .foregroundStyle(.white.opacity(0.75))
+            .lineLimit(1)
+    }
+
+    @ViewBuilder private var detailTags: some View {
+        CoverTags(book: book)
+        if isDownloaded {
+            DownloadedTag()
         }
     }
 
@@ -138,44 +162,61 @@ struct ReadingFeatureCard: View {
         return book.pageCount.map { String(localized: "\($0) pages") }
     }
 
-    /// The next step white, the saga on glass.
+    /// The next step white, the saga a round glass button, its symbol alone.
+    /// Held to the column the card leaves them: a row wider than it pushed
+    /// the card past its slot in the row, over the next one (an iPhone 12 in
+    /// English, or a larger text size). Where even that does not fit, the
+    /// next step's words are cut last.
     private var actions: some View {
+        ViewThatFits(in: .horizontal) {
+            actionRow(fitsWords: true)
+            actionRow(fitsWords: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func actionRow(fitsWords: Bool) -> some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
-                Button(action: listening != nil ? onListen : book.tracksPages ? onProgress : onFinish) {
-                    Group {
-                        if let listening {
-                            Label {
-                                Text(listening.title)
-                            } icon: {
-                                Image(systemName: listening.systemImage)
-                            }
-                        } else {
-                            Label(
-                                book.tracksPages ? "Progression" : "Marquer lu",
-                                systemImage: book.tracksPages ? "bookmark.fill" : "checkmark"
-                            )
-                        }
-                    }
-                        .labelStyle(.caption)
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                .buttonStyle(.actionPrimary)
+                nextStepButton(fitsWords: fitsWords)
                 if let onOpenSeries {
                     Button(action: onOpenSeries) {
-                        Text("Voir la série")
+                        Image(systemName: "square.stack")
                             .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
                     }
-                    .buttonStyle(.actionGlass)
+                    .buttonStyle(.actionRound())
+                    .accessibilityLabel(Text("Voir la série"))
                 }
             }
             .controlSize(.small)
         }
-        .fixedSize()
+        .fixedSize(horizontal: fitsWords, vertical: false)
+    }
+
+    /// Play, the page sheet or "Marquer lu", white. `fitsWords` keeps its
+    /// words whole; off, they are cut to the room left.
+    private func nextStepButton(fitsWords: Bool) -> some View {
+        Button(action: listening != nil ? onListen : book.tracksPages ? onProgress : onFinish) {
+            Group {
+                if let listening {
+                    Label {
+                        Text(listening.title)
+                    } icon: {
+                        Image(systemName: listening.systemImage)
+                    }
+                } else {
+                    Label(
+                        book.tracksPages ? "Progression" : "Marquer lu",
+                        systemImage: book.tracksPages ? "bookmark.fill" : "checkmark"
+                    )
+                }
+            }
+            .labelStyle(.caption)
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize(horizontal: fitsWords, vertical: false)
+        }
+        .buttonStyle(.actionPrimary)
     }
 }
 

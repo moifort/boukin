@@ -7,6 +7,7 @@ import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.EditionOffer
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.wishlist.WishlistApi
+import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SeriesState
@@ -42,6 +43,9 @@ interface FriendsClient {
     /** What the friends said of a friend's book, and the reader's own note. */
     suspend fun opinions(friendId: String, bookId: String): FriendOpinions = FriendOpinions()
 
+    /** The volumes a friend shares of a saga, in reading order: the series row of one of their books. */
+    suspend fun sagaVolumes(friendId: String, seriesId: String): List<Book> = emptyList()
+
     companion object {
         val live: FriendsClient = object : FriendsClient {
             override suspend fun friends() = FriendsApi.friends()
@@ -70,6 +74,7 @@ interface FriendsClient {
             override suspend fun friendsShelf(friendIds: List<String>) = FriendsApi.friendsShelf(friendIds)
             override suspend fun statistics(friendId: String) = FriendsApi.statistics(friendId)
             override suspend fun opinions(friendId: String, bookId: String) = BookApi.friendBookOpinions(friendId, bookId)
+            override suspend fun sagaVolumes(friendId: String, seriesId: String) = FriendsApi.sagaVolumes(friendId, seriesId)
         }
     }
 }

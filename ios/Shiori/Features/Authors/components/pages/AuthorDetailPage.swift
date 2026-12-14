@@ -33,10 +33,12 @@ struct AuthorDetailPage: View {
     var body: some View {
         Group {
             if isLoading && page == nil {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Opened by name: the hero is there on the first frame.
+                PersonLoadingHero(name: name, portraitSize: Self.portraitSize)
+                    .transition(.opacity)
             } else if let page {
                 content(page)
+                    .transition(.opacity)
             } else {
                 EmptyState.failure(
                     "Fiche indisponible",
@@ -87,7 +89,7 @@ struct AuthorDetailPage: View {
                 if let origin = origin(page) {
                     Text(origin)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.heroSecondary)
                 }
             }
             .padding(.horizontal, 20)
@@ -149,7 +151,7 @@ struct AuthorDetailPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 RowHeader(title: "Séries", style: .inline).padding(.horizontal, 20)
                 SeriesCardRail(series: page.sagas) { saga in
-                    send(.openSeries(SeriesDestination(seriesId: saga.seriesId)))
+                    send(.openSeries(SeriesDestination(seriesId: saga.seriesId, opening: SeriesOpening(saga))))
                 }
             }
         }
@@ -190,7 +192,7 @@ struct AuthorDetailPage: View {
     /// opens its book; one with no number to be filed at opens its saga.
     private static func open(_ release: FollowedSeries.Release, of saga: FollowedSeries) -> AuthorAction {
         guard let number = release.number else {
-            return .openSeries(SeriesDestination(seriesId: saga.seriesId))
+            return .openSeries(SeriesDestination(seriesId: saga.seriesId, opening: SeriesOpening(saga)))
         }
         let volume = saga.announced.flatMap { $0.number == number ? $0 : nil }
             ?? DiscoveredVolume(number: number, title: release.title, date: release.date, isbn13: nil, coverURL: release.coverURL)
@@ -230,7 +232,13 @@ struct AuthorDetailPage: View {
             return PosterRow.Item(
                 book: book,
                 label: PosterLabel(caption: String(localized: "Série"), dimming: PosterLabel.setAsideDimming),
-                open: { send(.openSeries(SeriesDestination(seriesId: saga.id, proposal: saga.proposal))) }
+                open: {
+                    send(.openSeries(SeriesDestination(
+                        seriesId: saga.id,
+                        proposal: saga.proposal,
+                        opening: SeriesOpening(name: saga.name, author: author, covers: saga.coverURL == nil ? [] : [book])
+                    )))
+                }
             )
         }
         let works: [PosterRow.Item] = page.booksNotHeld.map { work in
@@ -257,5 +265,11 @@ struct AuthorDetailPage: View {
 #Preview("Holds nothing of them") {
     NavigationStack {
         AuthorDetailPage(name: "Robin Hobb", page: nil, isLoading: false, errorMessage: nil) { _ in }
+    }
+}
+
+#Preview("Loading") {
+    NavigationStack {
+        AuthorDetailPage(name: "Robin Hobb", page: nil, isLoading: true, errorMessage: nil) { _ in }
     }
 }

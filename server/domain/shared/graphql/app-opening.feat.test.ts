@@ -18,8 +18,10 @@ import {
   resetFakeFirestore,
   startFakeRequest,
 } from '~/test/fake-firestore'
+import { offlineCatalogues } from '~/test/offline-catalogues'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
+offlineCatalogues()
 /** Stands in for Open Library: a cover for every book but the ones it misses. */
 const catalogueAsked: string[] = []
 mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({

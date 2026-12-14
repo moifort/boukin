@@ -41,7 +41,7 @@ struct NewsLargeCardTests {
         let day = calendar.date(from: DateComponents(year: 2026, month: 10, day: 3))!
         let card = item(.released(.release(release("author~piranesi"), day: day)))
 
-        #expect(card.word == String(localized: "Sorti"))
+        #expect(card.word == String(localized: "Disponible"))
         #expect(NewsShelfItem.isoDay(day, calendar: calendar) == "2026-10-03")
     }
 
@@ -56,5 +56,15 @@ struct NewsLargeCardTests {
 
     @Test func aPrizeHasNoDay() {
         #expect(item(.award(.preview)).day == nil)
+    }
+
+    @Test func aReleaseOfWhatTheReaderKeepsBearsNoAddButton() {
+        let day = Date(timeIntervalSince1970: 0)
+        #expect(NewsCard.upcoming(release("saga~berserk~43")).isKeptRelease)
+        #expect(NewsCard.upcoming(release("awaited~seul-sur-mars")).isKeptRelease)
+        #expect(NewsCard.released(.release(release("saga~berserk~43"), day: day)).isKeptRelease)
+        #expect(!NewsCard.upcoming(release("author~piranesi")).isKeptRelease)
+        #expect(!NewsCard.released(.release(release("author~piranesi"), day: day)).isKeptRelease)
+        #expect(!NewsCard.award(.preview).isKeptRelease)
     }
 }

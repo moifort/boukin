@@ -100,7 +100,7 @@ fun PileBooksPage(
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
         ) {
             if (genres.size > 1) {
-                fullWidth("pills") {
+                fullWidth("pills", contentType = "pills") {
                     Box(Modifier.padding(bottom = 8.dp)) {
                         FilterPills(genres.map { FilterPill(it.name, it.label) }, selectedGenre?.name, { id ->
                             send(PileBooksAction.SelectGenre(id?.let { BookGenre.valueOf(it) }))
@@ -109,7 +109,7 @@ fun PileBooksPage(
                 }
             }
             months.forEach { month ->
-                item(key = "month-${month.id}", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "month-${month.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "monthHeader") {
                     Text(
                         month.title,
                         style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold),
@@ -117,13 +117,13 @@ fun PileBooksPage(
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp).semantics { heading() },
                     )
                 }
-                items(month.entries, key = { "${month.id}-${it.id}" }) { entry ->
+                items(month.entries, key = { "${month.id}-${it.id}" }, contentType = { "cover" }) { entry ->
                     BookContextMenuBox(
                         entry.book,
                         onOpen = { send(PileBooksAction.OpenBook(entry.book)) },
                         onAction = { send(PileBooksAction.Menu(entry.book, it)) },
                         modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = listOf(entry.book.title, entry.originCaption).filter { it.isNotEmpty() }.joinToString(", ")
+                            contentDescription = listOf(entry.book.title, entry.footCaption).filter { it.isNotEmpty() }.joinToString(", ")
                         },
                     ) { PileMosaicCell(entry) }
                 }
@@ -163,7 +163,7 @@ private fun PileMosaicCell(entry: PileShelfEntry) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clipToBounds().onSizeChanged { width = with(density) { it.width.toDp() } }) {
         if (width > 0.dp) BookCover(entry.book, width, showsFormatBadge = false, cornerRadius = 0.dp)
-        val caption = entry.originCaption
+        val caption = entry.footCaption
         if (caption.isNotEmpty()) {
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()

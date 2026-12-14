@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.polyforms.shiori.features.library.BookShelf
 import com.polyforms.shiori.features.library.shelfLabel
 import com.polyforms.shiori.shared.Book
@@ -74,11 +75,11 @@ sealed interface BookShelfAction {
     data class SelectStatus(val status: ReadingStatus?) : BookShelfAction
     data class SelectFavorite(val favorite: Boolean) : BookShelfAction
     data class SelectFormat(val format: BookFormat?) : BookShelfAction
+    data class SelectGenre(val genre: com.polyforms.shiori.shared.BookGenre?) : BookShelfAction
     data class Menu(val book: Book, val action: BookQuickAction) : BookShelfAction
     data class Reached(val id: String) : BookShelfAction
     data object LoadMore : BookShelfAction
     data object Refresh : BookShelfAction
-    data object Share : BookShelfAction
 }
 
 /** A grid page under a large title, pulled to refresh. */
@@ -106,7 +107,8 @@ fun ShelfGrid(columns: Int, spacing: Dp, onRefresh: suspend () -> Unit, inset: D
 }
 
 /** A row across the whole grid, drawn edge to edge past the grid's inset. */
-fun LazyGridScope.fullWidth(key: Any, inset: Dp = 0.dp, content: @Composable () -> Unit) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
+fun LazyGridScope.fullWidth(key: Any, inset: Dp = 0.dp, contentType: Any? = null, content: @Composable () -> Unit) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = contentType) {
     Box(
         Modifier.layout { measurable, constraints ->
             val extra = (inset * 2).roundToPx()
@@ -121,7 +123,8 @@ fun LazyGridScope.fullWidth(key: Any, inset: Dp = 0.dp, content: @Composable () 
  * "Livres": every book, five covers to a row, month by month, narrowed from the bar
  * ([MosaicStatusMenu]) to one reading status and to the favourites — then titled "Coups de cœur",
  * under their year, with the share at the menu's foot. Every shelf of the reader's books opens
- * here: the rails' headers, the pile's, the statistics. A friend's "Livres" is this same page over
+ * here: the rails' headers, the pile's, the statistics. Its pills narrow it to a genre, as the
+ * pile's do: a genre tile of the Library opens it on its own. A friend's "Livres" is this same page over
  * their books, with the friend's long press, which leaves their record alone.
  *
  * [ownedByReader]: on a friend's shelf, whether the reader holds a book already; the long press
@@ -141,6 +144,9 @@ fun BookMosaicPage(
     title: String = BookShelf.ALL.title,
     /** Whether the favourites alone are kept; null where the menu offers no such choice, on a friend's shelf. */
     favorite: Boolean? = null,
+    /** The genre pills, which take the place of the formats' on the reader's own shelf, and the one chosen. */
+    genres: List<com.polyforms.shiori.shared.BookGenre> = emptyList(),
+    selectedGenre: com.polyforms.shiori.shared.BookGenre? = null,
     onAction: suspend (BookShelfAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -149,9 +155,17 @@ fun BookMosaicPage(
     }
     val isShowingDropped = selectedStatus == ReadingStatus.DROPPED
     ShelfGrid(5, 2.dp, { onAction(BookShelfAction.Refresh) }) {
-        fullWidth("title") { LargeTitle(title) }
-        if (formats.size > 1) {
-            fullWidth("pills") {
+        fullWidth("title", contentType = "title") { LargeTitle(title) }
+        if (genres.size > 1) {
+            fullWidth("pills", contentType = "pills") {
+                Box(Modifier.padding(bottom = 8.dp)) {
+                    FilterPills(genres.map { FilterPill(it.name, it.label) }, selectedGenre?.name, { id ->
+                        send(BookShelfAction.SelectGenre(id?.let { com.polyforms.shiori.shared.BookGenre.valueOf(it) }))
+                    })
+                }
+            }
+        } else if (formats.size > 1) {
+            fullWidth("pills", contentType = "pills") {
                 Box(Modifier.padding(bottom = 8.dp)) {
                     FilterPills(formats.map { FilterPill(it.name, it.shelfLabel) }, selectedFormat?.name, { id ->
                         send(BookShelfAction.SelectFormat(id?.let { BookFormat.valueOf(it) }))
@@ -160,7 +174,7 @@ fun BookMosaicPage(
             }
         }
         if (isShowingDropped) {
-            fullWidth("explanation") {
+            fullWidth("explanation", contentType = "explanation") {
                 Text(
                     L("Les livres arrêtés en cours de route. Ils ne comptent pas comme lus et n'apparaissent nulle part ailleurs dans la bibliothèque."),
                     style = Shiori.type.subheadline,
@@ -170,19 +184,21 @@ fun BookMosaicPage(
             }
         }
         if (sections.isEmpty()) {
-            fullWidth("empty") {
+            fullWidth("empty", contentType = "empty") {
                 Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) {
                     when {
                         isLoading -> CircularProgressIndicator()
                         errorMessage != null -> FailureState(L("Bibliothèque indisponible"), errorMessage) { onAction(BookShelfAction.Refresh) }
                         favorite == true -> EmptyState("heart", L("Aucun coup de cœur"), L("Les livres que vous aimez s'afficheront ici."))
+                        // A genre with no book under the status chosen.
+                        selectedGenre != null -> EmptyState("book-slash", L("Aucun livre"), "")
                         selectedStatus != null -> EmptyState(selectedStatus.symbol, L("Aucun livre"), L("Aucun livre de la bibliothèque n'a ce statut."))
                     }
                 }
             }
         }
         sections.forEach { section ->
-            fullWidth("header-${section.id}") {
+            fullWidth("header-${section.id}", contentType = "monthHeader") {
                 Text(
                     section.title,
                     style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold),
@@ -190,13 +206,13 @@ fun BookMosaicPage(
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp),
                 )
             }
-            items(section.rows, key = { "${section.id}-${it.id}" }) { book ->
+            items(section.rows, key = { "${section.id}-${it.id}" }, contentType = { "cover" }) { book ->
                 LaunchedEffect(book.id) { onAction(BookShelfAction.Reached(book.id)) }
                 MosaicCover(book, isShowingDropped, ownedByReader, { send(BookShelfAction.OpenBook(book)) }) { send(BookShelfAction.Menu(book, it)) }
             }
         }
         if (hasMore) {
-            fullWidth("more") {
+            fullWidth("more", contentType = "more") {
                 Box(Modifier.padding(top = 20.dp)) { LoadMoreRow(loadMoreFailed, L("Chargement de la suite")) { onAction(BookShelfAction.LoadMore) } }
             }
         }
@@ -257,13 +273,29 @@ private fun MosaicCover(book: Book, isDimmed: Boolean, ownedByReader: ((Book) ->
 }
 
 /**
- * A cover's rating at its foot, in white on a blur of the cover: always five stars, the ones not
- * given as outlines, or a single heart for a favourite. Nothing on a book not rated yet.
+ * What a cover's foot says in the mosaic: how far a book under way has got, "60%", even one read
+ * before and rated; else a white heart for a favourite, else its stars. Nothing on a book not rated
+ * yet, nor on one under way whose progress nobody knows: never a "0%" that is not true.
  */
+sealed interface LibraryMosaicFoot {
+    data class Progress(val label: String) : LibraryMosaicFoot
+    data object Favorite : LibraryMosaicFoot
+    data class Stars(val rating: Double) : LibraryMosaicFoot
+
+    companion object {
+        fun of(book: Book): LibraryMosaicFoot? {
+            book.progressUnderWayLabel?.let { return Progress(it) }
+            if (book.status == com.polyforms.shiori.shared.ReadingStatus.READING) return null
+            if (book.favorite) return Favorite
+            return book.shownRating?.let { Stars(it) }
+        }
+    }
+}
+
+/** A cover's foot, in white on a blur of the cover. */
 @Composable
 private fun MosaicRating(book: Book, modifier: Modifier = Modifier) {
-    val rating = book.shownRating
-    if (!book.favorite && rating == null) return
+    val foot = LibraryMosaicFoot.of(book) ?: return
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val url = book.coverURL
         if (url != null) {
@@ -276,10 +308,18 @@ private fun MosaicRating(book: Book, modifier: Modifier = Modifier) {
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)))))
         }
         Box(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
-            if (book.favorite) {
-                Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(10.dp), tint = Color.White)
-            } else if (rating != null) {
-                RatingStars(rating, size = 8.dp, monochrome = true, tint = Color.White)
+            when (foot) {
+                is LibraryMosaicFoot.Progress -> Text(
+                    foot.label,
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                )
+                LibraryMosaicFoot.Favorite ->
+                    Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(10.dp), tint = Color.White)
+                is LibraryMosaicFoot.Stars ->
+                    RatingStars(foot.rating, size = 8.dp, monochrome = true, tint = Color.White)
             }
         }
     }

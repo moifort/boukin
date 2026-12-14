@@ -90,6 +90,8 @@ fun FriendLibraryScreen(
                 }
                 is BookShelfAction.SelectStatus -> status = action.status
                 is BookShelfAction.SelectFormat -> format = action.format
+                // A friend's shelf offers no genre pill.
+                is BookShelfAction.SelectGenre -> Unit
                 is BookShelfAction.Menu -> when (val quick = action.action) {
                     BookQuickAction.Take -> scope.launch {
                         model.take(action.book.id) { client.addBook(friendId, action.book.id, CopiedStatus.TO_READ, action.book.format) }
@@ -111,7 +113,7 @@ fun FriendLibraryScreen(
                     noteFormats()
                 }
                 BookShelfAction.Refresh -> model.load(query, fetch)
-                is BookShelfAction.SelectFavorite, BookShelfAction.Share -> Unit
+                is BookShelfAction.SelectFavorite -> Unit
             }
         }
         // A status chosen draws its own empty state; a library with no book at all says so here, as the friend's "Séries" does.

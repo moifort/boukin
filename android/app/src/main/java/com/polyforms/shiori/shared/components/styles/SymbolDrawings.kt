@@ -62,6 +62,14 @@ internal object SymbolDrawings {
         }
     }
 
+    /** A closed book struck through, as the asset catalogue's `book-slash`: a genre with no book. */
+    val bookSlash: ImageVector by lazy {
+        icon("book-slash") {
+            stroke("M6,4 L18,4 L18,17 L7.5,17 A1.5,1.5 0 0 0 7.5,20 L18,20 M6,4 L6,18.5")
+            stroke("M3.5,3.5 L20.5,20.5")
+        }
+    }
+
     /** A tray holding two sheets, as `tray.full`. */
     val trayFull: ImageVector by lazy {
         icon("tray.full") {

@@ -6,6 +6,7 @@ import com.polyforms.shiori.graphql.AcceptFriendInvitationMutation
 import com.polyforms.shiori.graphql.AddFriendBookMutation
 import com.polyforms.shiori.graphql.FriendBookAudioQuery
 import com.polyforms.shiori.graphql.FriendBookQuery
+import com.polyforms.shiori.graphql.FriendSagaVolumesQuery
 import com.polyforms.shiori.graphql.FriendLibraryPageQuery
 import com.polyforms.shiori.graphql.FriendRecommendationsQuery
 import com.polyforms.shiori.graphql.FriendSagaPageQuery
@@ -144,6 +145,10 @@ object FriendsApi {
             GAudio.UNAVAILABLE -> AudioAvailability.UNAVAILABLE
             else -> AudioAvailability.UNKNOWN
         }
+
+    /** The volumes a friend shares of a saga, in reading order, for the series row of one of their books. Empty when they share none of it. */
+    suspend fun sagaVolumes(friendId: String, seriesId: String): List<Book> =
+        GraphQLClient.fetch(FriendSagaVolumesQuery(friendId, seriesId)).friendSaga?.volumes?.map { it.friendBookRow.asBook }.orEmpty()
 
     suspend fun book(friendId: String, bookId: String): FriendBook? {
         val row = GraphQLClient.fetch(FriendBookQuery(friendId, bookId)).friendBook ?: return null

@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Subgenre } from '~/domain/book/primitives'
 import {
-  favoritesOutsideSagas,
   friendPicksOf,
   friendSagaStateOf,
   inReadingOrder,
@@ -49,33 +48,6 @@ describe('newestFavoritesFirst', () => {
       'dated',
       'undated',
       'older undated',
-    ])
-  })
-})
-
-describe('favoritesOutsideSagas', () => {
-  const dune = SagaKey('dune--frank-herbert')
-  const inSaga = (title: string, id: typeof dune) => ({
-    title,
-    series: {
-      id: seriesIdOf(id),
-      saga: id,
-      name: SeriesName('Saga'),
-      volume: VolumeNumber(1),
-      kind: 'main' as const,
-    },
-  })
-
-  test('drops a volume already standing for through its hearted saga', () => {
-    const favorites = [
-      inSaga('Dune', dune),
-      inSaga('Hypérion', SagaKey('hyperion--dan-simmons')),
-      { title: 'Piranesi', series: undefined },
-    ]
-
-    expect(favoritesOutsideSagas(favorites, new Set([dune])).map((book) => book.title)).toEqual([
-      'Hypérion',
-      'Piranesi',
     ])
   })
 })
@@ -504,5 +476,45 @@ describe('mostRecentOf', () => {
 
   test('keeps nothing of an empty list', () => {
     expect(mostRecentOf([], railDates.reading)).toEqual([])
+  })
+})
+
+describe('railDates.reading', () => {
+  test('orders books in progress by the day they were started, not last read', () => {
+    const rail = mergedRail(
+      [
+        {
+          friendId: 'lamia' as UserId,
+          books: [
+            {
+              title: 'Started long ago, read today',
+              status: 'reading' as const,
+              addedAt: day(0),
+              startedAt: day(1),
+              currentPageAt: day(20),
+            },
+          ],
+        },
+        {
+          friendId: 'guillaume' as UserId,
+          books: [
+            {
+              title: 'Started recently',
+              status: 'reading' as const,
+              addedAt: day(0),
+              startedAt: day(10),
+              currentPageAt: day(11),
+            },
+          ],
+        },
+      ],
+      railDates.reading,
+      10,
+    )
+
+    expect(rail.map(({ book }) => book.title)).toEqual([
+      'Started recently',
+      'Started long ago, read today',
+    ])
   })
 })

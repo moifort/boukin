@@ -53,7 +53,7 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(title)
-        .refreshable { onAction(.refresh) }
+        .refreshable(until: isLoading) { onAction(.refresh) }
         .overlay {
             if people.isEmpty {
                 if isLoading {
@@ -271,7 +271,7 @@ extension AuthorListOrder {
             errorMessage: nil,
             hasMore: false,
             loadMoreFailed: false,
-            releases: FavoriteAuthorReleases.of(UpcomingRelease.previews, favorites: ["Pierce Brown", "Kentaro Miura"]),
+            releases: FavoriteAuthorReleases.of(UpcomingRelease.previews),
             allTitle: "Tous les auteurs"
         ) { _ in }
     }

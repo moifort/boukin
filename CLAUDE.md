@@ -39,7 +39,7 @@ cut, from the commits since the previous one, under that release's version and d
 | GraphQL schema | `bun run generate:graphql` (then `cd ios && apollo-ios-cli generate`) |
 | Schema compatibility | `bun run schema:check` (breaking changes against `origin/main`) |
 | Deprecations | `bun run deprecations` (what can be removed, and the build floor) |
-| iOS Release compile | `bun run ios:release-check` (before a commit that touches `ios/`) |
+| iOS Release compile | `bun run ios:release-check` (once per batch, before the push) |
 | iOS strings | `bun scripts/check-strings.ts <derived-data> --write` after a build (French entry filled, English listed if missing) |
 | Android strings | `bun scripts/android-strings.ts` (the iOS catalogue → `android/…/assets/strings.json`) |
 | Android build | `cd android && ./gradlew :app:assembleDebug` (JDK 21: `JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home`) |
@@ -54,8 +54,13 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
 
 1. Verify the build before committing: `bunx nitro prepare && bunx tsc --noEmit`, `bun test`,
    `bunx biome check`, and `bun run schema:check` when the schema changed; when `ios/` changed,
-   `bun run ios:release-check` (a Release compile: every other build is Debug, and a `#if DEBUG`
-   symbol used outside its block broke the nightly archive on 2026-11-29); when `android/`
+   a build of the app (`scripts/ios-build.sh`). **A ticket runs no iOS test**: the full iOS
+   suite (`scripts/ios-test.sh`) and the Release compile (`bun run ios:release-check`: every
+   other build is Debug, and a `#if DEBUG` symbol used outside its block broke the nightly
+   archive on 2026-11-29) run **once per batch, before the push** (rule 4), and nothing runs them
+   at night (the user's word of 2026-12-14, « pour les tests iOS au moment du push mais pas les
+   tests e2e »; before it, 2026-12-11, « on va pas attendre 28 minutes à chaque fois »). The e2e
+   suites never run at the push: they stay the night's job; when `android/`
    changed, `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` and
    `bun scripts/check-android-components.ts`. CI is not a linter — a lint error must never be discovered from a red
    pipeline. A red that reaches `main` anyway is still fixed by the session that pushed it; one left
@@ -80,9 +85,13 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    none awaiting the user's validation or a merge: one push per batch of tickets, user's word of
    2026-12-09, never a deploy per ticket while others are still open), the tree is
    clean and every commit on it was validated (a merge into `main` is that validation), and at
-   the latest at the end of a day of work. Before the push a standby reruns the checks of rule 1
-   on `main`; after it, a standby follows CI to the end by `headSha`, checks the migrations in
-   the Deploy log, installs the build on the user's iPhone and the parent reports in one line.
+   the latest at the end of a day of work. Before the push the parent itself reruns the checks of rule 1
+   on `main`, with the Release compile and the full iOS suite that tickets no longer run
+   (skipped only when they already passed on that exact tree; never the e2e suites); after it,
+   the parent follows CI to the end by `headSha`, checks the migrations in the Deploy log,
+   installs the build on the user's iPhone and reports in one line. These push-time checks,
+   the push and the install are the parent's own work, never handed to a standby (the user's
+   word of 2026-12-14).
    A red check, a dirty tree or work still awaiting validation holds the push, and the parent
    says why. This standing word covers `git push origin main` only: never a tag or a release,
    never a force push, never the lib (`polyforms-stack` still waits for « push lib »). A child
@@ -134,6 +143,15 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    parent checks every open ticket against the child's transcript, the thread and the commits.
    A resolved thread alone proves nothing. An untouched ticket goes back to its child, and the
    parent tells the user in one line ([docs/board.md](docs/board.md)).
+   **The parent checks that no session is stuck** (user's word, 2026-12-12). An idle session is
+   not a finished one. After each child turn, on each of the user's messages and whenever a
+   child says it waits, the parent looks behind every open ticket for two things: a live
+   process for what the child waits on (`ps` on the Mac, `ssh pi6` for a run there, a log still
+   being written), and work waiting on a child nobody woke (pull requests open and green, a
+   `state.md` that reads « awaiting BN », a run finished with no report). A child idle with
+   nothing running, or with work waiting, is woken at once with what waits, and the user hears
+   of it in one line. On 2026-12-12 Neon's seven iOS pull requests were green and
+   « awaiting B9 » while B9 sat idle, untold.
 7. **Every child session ends with the user's validation, asked in the child.** A child session
    that finishes its work asks the user to validate it in its own wrap-up (a question with a
    "Valider" button), never leaving that to the parent. Each comment it handles, its own thread
@@ -183,20 +201,27 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    wishlist cover fixed alone left the same gap in the suggestions and announced volumes, whose
    pages merge a second source in the app.
 12. **One session on `main`, the others in worktrees.** As soon as more than one session changes
-   code, only the first stays in `/Users/thibaut/Code/shiori`. The parent tells every other one,
-   in its brief, to work in `build/wt-<session>` on its own branch. A session that already
-   edited `main` moves only its own files there (`git diff -- <its files>` applied in the
-   worktree, then `git checkout -- <its files>` on `main`). It builds with
-   `-derivedDataPath <worktree>/build/dd` and the main DerivedData's `SourcePackages`. Its iOS
-   validation reads « Valider et fusionner dans main ». On that yes it rebases, fast-forwards
-   `main`, removes its worktree, and never pushes. On 2026-11-16 three reserves shared `main`,
-   and one build broke on another's half-edited `NewsShelves.swift`.
-   **The parent keeps it clean.** Once a child is done, the parent checks that its worktree and
-   branch are gone and `main` is clean (`git worktree list`, `git branch`, `git status`), and
-   cleans up whatever the child left. On each of the user's messages it sweeps every worktree,
-   and removes any with no live session **without asking**: the user gave that standing OK on
-   2026-11-16. Uncommitted or unmerged work is first saved as a patch under
-   `build/stale-worktrees/`, and the user hears of it in one line.
+   code, only the first stays in `/Users/thibaut/Code/shiori`. The others work in one of **four
+   permanent build slots**, `build/wt-1` to `build/wt-4`, named in their brief by the parent. A
+   slot is never removed: a fresh worktree recompiles everything (18 minutes before the first
+   test on 2026-12-11), a kept one builds incrementally. Each slot keeps its own
+   `-derivedDataPath build/wt-N/build/dd` (about 6 GB, hence four slots and not one per
+   standby) and the main DerivedData's `SourcePackages`. On a new ticket the session checks the
+   slot is clean, then `git switch -C bN-<ticket> main` in it. A session that already edited
+   `main` moves only its own files there (`git diff -- <its files>` applied in the slot, then
+   `git checkout -- <its files>` on `main`). Its iOS validation reads « Valider et fusionner
+   dans main ». On that yes it rebases, fast-forwards `main`, then `git switch --detach main` in
+   the slot and deletes its branch: the slot stays, clean, at rest. It never pushes. On
+   2026-11-16 three reserves shared `main`, and one build broke on another's half-edited
+   `NewsShelves.swift`.
+   **The parent keeps it clean.** Once a child is done, the parent checks that its branch is
+   gone, its slot is clean and detached, and `main` is clean (`git worktree list`,
+   `git branch`, `git status`), and cleans up whatever the child left. On each of the user's
+   messages it sweeps every worktree: the four slots are never removed (an abandoned one is
+   reset to a clean detached `main`), any other worktree with no live session is removed
+   **without asking**: the user gave that standing OK on 2026-11-16. Uncommitted or unmerged
+   work is first saved as a patch under `build/stale-worktrees/`, and the user hears of it in
+   one line.
 13. **The parent orchestrates on Fable and never codes; the standbys code on Opus.** The parent
    session runs on the most capable model (Fable 5.2), because its mistakes are the expensive
    ones: a ticket forgotten, two sessions on `main`, a worktree left behind. It hands out
@@ -212,8 +237,16 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    prepared ([docs/board.md](docs/board.md)). **It gives its honest opinion on every session**: on each ticket
    and each child report, question or capture, it says what it really thinks, objects when a
    request or a child's choice looks wrong, proposes an alternative and recommends one option;
-   it never relays a child's question bare nor agrees by default (user's request, 2026-12-01). It edits no app
-   code, builds nothing and opens no simulator; the only files it writes are the rules and docs
+   it never relays a child's question bare nor agrees by default (user's request, 2026-12-01).
+   **This holds for every message of the user, on features as much as on technique, and it
+   means contradicting them** (user's word, 2026-12-11: « n'hésite pas à aller à l'encontre de
+   ce que je dis […] il ne faut pas que tu valides oui, oui, oui »): a product idea it finds
+   weak, a screen that will confuse, a technical choice that costs or breaks something, it says
+   so plainly before the ticket leaves, with what it would do instead; a reply that only
+   agrees and dispatches is a fault. The user still decides, and once they have, the parent
+   carries it out without reopening it. It edits no app
+   code and opens no simulator; the only builds it runs are the push-time checks and the
+   iPhone install of rule 4; the only files it writes are the rules and docs
    of this workflow. The standbys run on Opus 5.5 (`set_session_model`), **never on Sonnet**:
    tried on 2026-11-18, its first screen was not acceptable to the user. The parent raises one
    standby to Fable only for a hard ticket (a performance hunt, a bug that crosses features, a
@@ -268,7 +301,9 @@ Domains live in `server/domain/{domain}/` with `types.ts`, `primitives.ts`, `com
   is reported to Sentry, so a caught-and-recovered failure is logged, never swallowed. Keep the
   message constant and pass the rest apart — `logger.warn('cover lookup failed', { error,
   isbn13 })` — so Sentry groups one problem into one issue and keeps the stack. Sentry
-  activates only in a built bundle with `NITRO_SENTRY_DSN` set.
+  activates only in a built bundle with `NITRO_SENTRY_DSN` set. The apps report production only:
+  the App Store's copies on iOS (never Debug or TestFlight), Play's release copies on Android
+  (never debug, e2e, benchmark or adb); see the Stack sections of the iOS and Android guides.
 - **The reader's language** — lives on the profile (`users/{userId}.language`): written once,
   at onboarding, from `Accept-Language`, and kept whatever the phone says later (a profile older
   than the field takes it at its next launch, through `me`). A resolver

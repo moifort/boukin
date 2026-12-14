@@ -9,14 +9,13 @@ enum SettingsDestination: Hashable {
 
 /// Everything the settings page can ask for, besides the rows it pushes.
 enum SettingsHomeAction {
-    case showPremium
     case showFeedback
     case openSource(ImportSource)
     case openGoodreads
 }
 
-/// The settings, reached from the dashboard: the account, the subscription,
-/// the app itself, and the connected sources. The Audible connection lives
+/// The settings, reached from the dashboard: the account (the subscription
+/// lives on its page), the app itself, and the connected sources. The Audible connection lives
 /// here rather than in an imports menu of its own — managing a linked account
 /// is a setting, and the next source will sit beside it.
 struct SettingsHomePage: View {
@@ -40,18 +39,6 @@ struct SettingsHomePage: View {
                     profileRow
                 }
                 .accessibilityIdentifier("settings-profile")
-
-                Button {
-                    onAction(.showPremium)
-                } label: {
-                    SettingsRow(
-                        icon: "sparkles",
-                        title: isPremium == true ? "Boukin Premium" : "Découvrir Premium",
-                        subtitle: subscriptionSubtitle
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("settings-premium")
 
                 NavigationLink(value: SettingsDestination.notifications) {
                     SettingsRow(
@@ -148,16 +135,6 @@ struct SettingsHomePage: View {
         .animation(.smooth, value: isPremium)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
-    }
-
-    /// What the subscription gives today. The scan allowance is on the paywall
-    /// itself, argued from the account's own numbers.
-    private var subscriptionSubtitle: String? {
-        switch isPremium {
-        case true: String(localized: "Import IA illimité")
-        case false: String(localized: "Un mois offert")
-        case nil: nil
-        }
     }
 }
 

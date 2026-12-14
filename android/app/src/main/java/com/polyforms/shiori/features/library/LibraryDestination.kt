@@ -22,7 +22,14 @@ import com.polyforms.shiori.shared.ReadingStatus
 /** Every page the Library opens. */
 sealed interface LibraryDestination {
     data class BookPage(val book: Book) : LibraryDestination
-    data class Shelf(val shelf: BookShelf, val view: ShelvesView = ShelvesView(), val status: ReadingStatus? = null, val formats: List<BookFormat> = emptyList()) : LibraryDestination
+    /** The formats and genres are the opener's, offered again over the shelf: the genres as its pills, the genre tiles opening it on theirs. */
+    data class Shelf(
+        val shelf: BookShelf,
+        val view: ShelvesView = ShelvesView(),
+        val status: ReadingStatus? = null,
+        val formats: List<BookFormat> = emptyList(),
+        val genres: List<BookGenre> = emptyList(),
+    ) : LibraryDestination
     data class SeriesShelf(val filter: SeriesShelfFilter = SeriesShelfFilter.ALL) : LibraryDestination
     data object SetAsideSeries : LibraryDestination
     data class Series(val id: String) : LibraryDestination
@@ -31,7 +38,6 @@ sealed interface LibraryDestination {
     data class Author(val author: AuthorDestination) : LibraryDestination
     data class Narrators(val order: AuthorListOrder = AuthorListOrder.RECENT) : LibraryDestination
     data class Narrator(val narrator: NarratorDestination) : LibraryDestination
-    data class Genre(val genre: BookGenre) : LibraryDestination
     data object Wishlist : LibraryDestination
 
     companion object {
@@ -56,7 +62,7 @@ fun LibraryDestinationScreen(destination: LibraryDestination, client: LibraryCli
         is LibraryDestination.Shelf -> if (destination.shelf == BookShelf.TO_READ && destination.status == null) {
             PileScreen(destination.view, client)
         } else {
-            BookShelfScreen(destination.shelf, destination.view, destination.status, destination.formats, client)
+            BookShelfScreen(destination.shelf, destination.view, destination.status, destination.formats, destination.genres, client)
         }
         is LibraryDestination.SeriesShelf -> SeriesShelfScreen(destination.filter)
         LibraryDestination.SetAsideSeries -> SetAsideSeriesScreen()
@@ -65,7 +71,6 @@ fun LibraryDestinationScreen(destination: LibraryDestination, client: LibraryCli
         is LibraryDestination.Author -> AuthorScreen(destination.author.key, destination.author.name)
         is LibraryDestination.Narrators -> NarratorShelfScreen(destination.order, library = client)
         is LibraryDestination.Narrator -> NarratorScreen(destination.narrator.key, destination.narrator.name)
-        is LibraryDestination.Genre -> LibraryShelvesScreen(destination.genre, client)
         LibraryDestination.Wishlist -> WishlistScreen()
     }
 }

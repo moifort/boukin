@@ -119,7 +119,6 @@ mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
   audibleProductTitled: async () => 'unknown',
   audibleEditionOf: async () => 'unknown',
   audibleProductOf: async () => 'unknown',
-  audibleRecordingOf: async () => 'unknown',
   audibleSeriesOf: async (asin: string) => {
     seriesAsked.push(asin)
     return audibleSeries
@@ -1227,5 +1226,29 @@ describe('a book the reader deleted', () => {
 
     expect(await BookQuery.syncRemovals(reader, 'audible')).toHaveLength(0)
     expect(await BookQuery.syncRemovals(reader, 'kindle')).toHaveLength(0)
+  })
+})
+
+describe('bulk library version writes', () => {
+  test('syncing many Audible books writes users/{userId} at most twice', async () => {
+    const syncAt = new Date('2026-09-25T10:00:00.000Z')
+    await connect()
+    await AudibleCommand.recordImport(reader, NOW)
+
+    items = Array.from({ length: 40 }, (_, i) =>
+      anItem({
+        asin: `B0AUD${String(i).padStart(5, '0')}`,
+        title: `Audible Book ${i}`,
+        authors: [`Narrator Author ${i}`],
+        purchaseDate: new Date('2026-09-20T10:00:00.000Z'),
+      }),
+    )
+
+    startFakeRequest()
+    const userWritesBefore = fake.writesTo('users', reader)
+    const outcome = await AudibleUseCase.syncLibrary(reader, syncAt)
+
+    expect(outcome).toMatchObject({ imported: 40 })
+    expect(fake.writesTo('users', reader) - userWritesBefore).toBeLessThanOrEqual(2)
   })
 })

@@ -114,6 +114,7 @@ LibraryShelvesType.implement({
     }),
     subgenres: t.field({
       type: ['Subgenre'],
+      deprecationReason: 'The genre page is gone: a genre tile opens "Livres" on its genre pill.',
       description:
         'Under a `genre`, its subgenres the reader used, the most used first, in the ' +
         'reader’s language: the pills of the genre page. Empty otherwise.',

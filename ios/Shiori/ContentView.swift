@@ -121,6 +121,7 @@ struct ContentView: View {
 
     var body: some View {
         root
+            .modifier(LightBarEdge())
             .sheet(isPresented: $showAddSheet, onDismiss: actOnPendingSource) {
                 AddBookSheet(
                     searchTitle: ScanClient.live.searchTitle,
@@ -267,6 +268,9 @@ struct ContentView: View {
             // A release alert tapped: its book is in the Actu tab.
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenNews)) { _ in
                 selectedTab = .news
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shioriOpenLibrary)) { _ in
+                selectedTab = .library
             }
             .onChange(of: selectedTab) { _, tab in
                 // The scan tab is a button, not a destination: it opens the add
@@ -496,11 +500,7 @@ struct ContentView: View {
         }
         // The shelf books the AI is bringing in, counted over the tab bar
         // whatever tab is open; raised further when a title plays in its pill.
-        .generatingPill(
-            AIImport.shared.isRunning,
-            label: AIImport.shared.label,
-            bottomPadding: player.title == nil ? 64 : 120
-        )
+        .modifier(AIImportPill(bottomPadding: player.title == nil ? 64 : 120))
         .environment(\.playerBookRoute, playerBookRoute)
         // A book page starts a title from here.
         .environment(player)
@@ -591,5 +591,35 @@ struct ContentView: View {
         case .library: showPhotoPicker = true
         case let .title(title): scanStart = ScanStart(start: .title(title))
         }
+    }
+}
+
+/// In light, a page scrolled under the bar fades into a hard edge: the soft
+/// one left the text readable under the time and the back button, two lines
+/// over each other (a tester's recording, 2026-12-11). In dark the covers'
+/// colours run up under the bar, and the soft edge stays. A page that sets
+/// its own edge (the bars that scroll away) keeps it.
+private struct LightBarEdge: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        // One view either way: a switch of appearance must not rebuild the
+        // tabs and lose where the reader stands.
+        content.scrollEdgeEffectStyle(colorScheme == .light ? .hard : .automatic, for: .top)
+    }
+}
+
+/// Reads `AIImport.shared` in its own modifier so each book the AI prepares
+/// only updates the pill instead of invalidating `ContentView.body` and every
+/// tab screen.
+private struct AIImportPill: ViewModifier {
+    let bottomPadding: CGFloat
+
+    func body(content: Content) -> some View {
+        content.generatingPill(
+            AIImport.shared.isRunning,
+            label: AIImport.shared.label,
+            bottomPadding: bottomPadding
+        )
     }
 }

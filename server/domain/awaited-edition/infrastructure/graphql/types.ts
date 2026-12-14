@@ -1,4 +1,6 @@
 import { AudibleQuery } from '~/domain/audible/query'
+import { authorKeyOf } from '~/domain/author/primitives'
+import { AuthorQuery } from '~/domain/author/query'
 import { releaseShownOf, storeUrlOf } from '~/domain/awaited-edition/business-rules'
 import type { AwaitedEditionView, EditionOffer } from '~/domain/awaited-edition/types'
 import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
@@ -79,6 +81,15 @@ export const AwaitedEditionType = builder
         deprecationReason: READ_RELEASE,
         resolve: (view) => view.source.authors,
       }),
+      favoriteAuthor: t.boolean({
+        description:
+          'Whether the reader hearted one of its authors: the edition is then a favourite ' +
+          'author’s news too. Their hearts are read once a request.',
+        resolve: async (view, _args, context) => {
+          const hearted = await AuthorQuery.favoriteKeys(context.userId)
+          return view.source.authors.some((name) => hearted.has(authorKeyOf(name)))
+        },
+      }),
       date: t.string({
         nullable: true,
         deprecationReason: READ_RELEASE,
@@ -135,6 +146,15 @@ export const AwaitedEditionType = builder
           'ever found. A list of what came lately files it at this moment when it is ' +
           'later than `awaitedAt`.',
         resolve: (view) => view.seenAt ?? null,
+      }),
+      availableSince: t.field({
+        type: 'DateTime',
+        nullable: true,
+        description:
+          'Once out, when it became one the reader could have: the latest of the day it ' +
+          'was awaited, its day of release and the alert that announced it. What the ' +
+          'wishlist’s « Récemment disponibles » orders it by. Null while it is not out.',
+        resolve: (view) => view.availableSince ?? null,
       }),
       sourceBookId: t.field({
         type: 'BookId',

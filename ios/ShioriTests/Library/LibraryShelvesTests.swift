@@ -43,10 +43,49 @@ struct PosterLabelTests {
         #expect(PosterLabel.readOn(daysAgo(20), now: now, calendar: calendar) == String(localized: "lu le \(day)"))
     }
 
+    @Test func aFavouriteOnTheEntryScreenSaysTheMonthItWasRead() {
+        var loved = Book(id: "loved", title: "loved", authors: ["Auteur"], status: .read)
+        loved.shelvedAt = calendar.date(from: DateComponents(year: 2025, month: 1, day: 14, hour: 12))
+        #expect(PosterLabel.of(loved, in: .lovedByYear, now: now, calendar: calendar).caption == "Janv. 2025")
+    }
+
     @Test func aPaperBookBeingReadWearsTheBookmarkAndNoPercentage() {
         let label = PosterLabel.of(book("p", .reading, shelved: 6), in: .recent, now: now, calendar: calendar)
 
         #expect(label.caption == String(localized: "depuis \(6)j"))
+        #expect(label.marksReading)
+        #expect(label.progress == nil)
+    }
+
+    @Test func aBookBeingReadCountsFromTheDayItWasStartedNotItsLastPage() {
+        var started = book("s", .reading, shelved: 0)
+        started.startedAt = daysAgo(10)
+        let label = PosterLabel.of(started, in: .recent, now: now, calendar: calendar)
+
+        #expect(label.caption == String(localized: "depuis \(10)j"))
+        #expect(label.marksReading)
+    }
+
+    @Test func aBookStartedTodaySaysStartedWhateverItsShelfDay() {
+        var started = book("t", .reading, shelved: 0)
+        started.startedAt = daysAgo(0)
+
+        #expect(PosterLabel.of(started, in: .recent, now: now, calendar: calendar).caption == String(localized: "Commencé"))
+    }
+
+    @Test func aBookBeingReadWithoutAStartFallsBackToItsShelfDay() {
+        let undated = book("u", .reading, shelved: 3)
+
+        #expect(PosterLabel.of(undated, in: .recent, now: now, calendar: calendar).caption == String(localized: "depuis \(3)j"))
+    }
+
+    @Test func aPaperBookWithItsPagesKnownSaysHowFarWithoutABar() {
+        var open = book("p", .reading, shelved: 6)
+        open.pageProgress = 42
+
+        let label = PosterLabel.of(open, in: .recent, now: now, calendar: calendar)
+
+        #expect(label.caption == "42%")
         #expect(label.marksReading)
         #expect(label.progress == nil)
     }
@@ -210,6 +249,7 @@ struct BookShelfViewModelTests {
                 (query.status == nil || $0.status == query.status)
                     && (!query.favorite || $0.favorite)
                     && (query.view.format == nil || $0.format == query.view.format)
+                    && (query.view.genre == nil || $0.genre == query.view.genre)
             }
             let start = after.flatMap { id in kept.firstIndex { $0.id == id }.map { $0 + 1 } } ?? 0
             let page = Array(kept.dropFirst(start).prefix(limit))
@@ -304,5 +344,83 @@ struct BookShelfViewModelTests {
 
         #expect(viewModel.shownFormats == [.book, .manga])
         #expect(viewModel.query.view.format == .manga)
+    }
+
+    @Test func aGenreTileOpensTheBooksOnItsPill() async {
+        var novel = book("n", .read, shelved: 1)
+        novel.genre = .scienceFiction
+        var fantasy = book("f", .read, shelved: 0)
+        fantasy.genre = .fantasy
+        let viewModel = BookShelfViewModel(
+            client: serving([novel, fantasy]),
+            view: ShelvesView(genre: .scienceFiction),
+            genres: [.scienceFiction, .fantasy],
+            caching: false
+        )
+
+        await viewModel.load()
+        #expect(viewModel.books.map(\.id) == ["n"])
+        #expect(viewModel.shownGenres == [.scienceFiction, .fantasy])
+        #expect(viewModel.query.view.genre == .scienceFiction)
+
+        // "Tout": the pill's own reload brings every book back.
+        viewModel.select(genre: nil)
+        for _ in 0 ..< 100 where viewModel.books.count < 2 {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(viewModel.books.map(\.id) == ["n", "f"])
+        #expect(viewModel.shownGenres == [.scienceFiction, .fantasy])
+    }
+
+    @Test func aShelfOpenedWithoutPillsAsksTheLibraryForItsGenres() async {
+        var client = serving([book("a", .read, shelved: 0)])
+        client.shelves = { _ in
+            LibraryShelves(genres: [GenreShelf(genre: .thriller, count: 3), GenreShelf(genre: .crime, count: 1)])
+        }
+        let viewModel = BookShelfViewModel(client: client, caching: false)
+
+        await viewModel.loadOnAppear()
+
+        #expect(viewModel.shownGenres == [.thriller, .crime])
+    }
+}
+
+private func shelfRow(_ id: String) -> Book {
+    Book(id: id, title: id, authors: ["A"], status: .read)
+}
+
+@MainActor
+struct LibraryShelvesViewModelTests {
+    @Test func theRailsFollowThePillOnceItsViewAnswers() async {
+        var client = LibraryClient()
+        client.shelves = { view in
+            LibraryShelves(formats: [.book, .manga], recent: [shelfRow(view.format?.rawValue ?? "all")])
+        }
+        let viewModel = LibraryShelvesViewModel(client: client, caching: false)
+        await viewModel.load()
+        #expect(viewModel.isSwitching == false)
+
+        await viewModel.select(format: .manga)
+
+        #expect(viewModel.shownView.format == .manga)
+        #expect(viewModel.isSwitching == false)
+        #expect(viewModel.shelves.recent.first?.id == BookFormat.manga.rawValue)
+    }
+
+    @Test func aViewThatFailsGivesThePillBack() async {
+        var client = LibraryClient()
+        client.shelves = { view in
+            if view.format != nil { throw Boom() }
+            return LibraryShelves(formats: [.book, .manga], recent: [shelfRow("all")])
+        }
+        let viewModel = LibraryShelvesViewModel(client: client, caching: false)
+        await viewModel.load()
+
+        await viewModel.select(format: .manga)
+
+        #expect(viewModel.view.format == nil)
+        #expect(viewModel.isSwitching == false)
+        #expect(viewModel.shelves.recent.first?.id == "all")
+        #expect(viewModel.errorMessage == nil)
     }
 }

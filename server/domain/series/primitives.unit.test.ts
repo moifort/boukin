@@ -3,10 +3,29 @@ import {
   isAudioSeries,
   keyWithAuthorReversed,
   SagaKey,
+  SeriesId,
   sagaKeyFor,
   seriesKeyOf,
   VolumeNumber,
 } from '~/domain/series/primitives'
+
+describe('SagaKey and SeriesId', () => {
+  test('accept a normal series id or saga key', () => {
+    expect(String(SagaKey('abc'))).toBe('abc')
+    expect(String(SagaKey('saga--author~fr'))).toBe('saga--author~fr')
+    expect(String(SeriesId('abc'))).toBe('abc')
+    expect(String(SeriesId('saga--author~fr'))).toBe('saga--author~fr')
+  })
+
+  test('refuse Firestore path separators and dot segments', () => {
+    expect(() => SagaKey('a/b')).toThrow()
+    expect(() => SagaKey('.')).toThrow()
+    expect(() => SagaKey('..')).toThrow()
+    expect(() => SeriesId('a/b')).toThrow()
+    expect(() => SeriesId('.')).toThrow()
+    expect(() => SeriesId('..')).toThrow()
+  })
+})
 
 describe('seriesKeyOf', () => {
   // The catalogue is global and paid for once. Two readers scanning volumes of

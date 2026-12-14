@@ -87,9 +87,9 @@ struct ShelfChecklistPage: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 if book.isNamed, let title = book.title {
-                    Text(title)
-                        .font(.body)
-                        .lineLimit(2)
+                    // A title in capitals beside "Déjà chez vous" split its
+                    // one word in two: it is set smaller instead.
+                    WholeWordsText(text: title)
                     let details = [book.byline, book.volume.map { String(localized: "Tome \($0)") }]
                         .compactMap(\.self)
                     if !details.isEmpty {
@@ -121,7 +121,7 @@ struct ShelfChecklistPage: View {
                 Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(isTicked ? Color.black : .secondary, isTicked ? Color.white : .clear)
+                    .foregroundStyle(isTicked ? Color(.systemBackground) : .secondary, isTicked ? Color.primary : .clear)
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)

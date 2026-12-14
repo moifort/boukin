@@ -79,25 +79,14 @@ extension ShioriGraphQL.Genre {
 }
 
 extension ShioriGraphQL.BookLanguage {
+    /// The same code in lower case. Both lists are the server's `BOOK_LANGUAGES`,
+    /// generated into this build together, so every case has its domain twin
+    /// (`BookLanguageTests` holds it).
     var asDomain: BookLanguage {
-        switch self {
-        case .fr: .fr
-        case .en: .en
-        case .es: .es
-        case .de: .de
-        case .it: .it
-        case .pt: .pt
-        case .nl: .nl
-        case .sv: .sv
-        case .pl: .pl
-        case .ru: .ru
-        case .uk: .uk
-        case .tr: .tr
-        case .ar: .ar
-        case .ja: .ja
-        case .zh: .zh
-        case .ko: .ko
+        guard let language = BookLanguage(rawValue: rawValue.lowercased()) else {
+            preconditionFailure("BookLanguage has no case for \(rawValue)")
         }
+        return language
     }
 }
 
@@ -188,6 +177,7 @@ extension ShioriGraphQL.BookSummary {
             media: media.asDomain,
             genre: genre?.asDomain,
             subgenres: subgenres,
+            pageProgress: readingProgress.map { Int($0) },
             listeningProgress: listeningProgress.map { Int($0) },
             language: language?.asDomain,
             series: series?.asMembership,
@@ -196,6 +186,7 @@ extension ShioriGraphQL.BookSummary {
             rating: rating,
             seriesRating: seriesRating,
             favorite: favorite,
+            startedAt: startedAt.flatMap(GraphQLHelpers.parseISO8601),
             shelvedAt: GraphQLHelpers.parseISO8601(shelvedAt),
             statusChangedAt: GraphQLHelpers.parseISO8601(statusChangedAt)
         )

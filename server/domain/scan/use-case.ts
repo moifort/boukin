@@ -6,6 +6,7 @@ import { DiscoveryQuery } from '~/domain/discovery/query'
 import { refusalOf, type WebLookup, webLookupFor } from '~/domain/quota/business-rules'
 import { QuotaCommand } from '~/domain/quota/command'
 import { QuotaQuery } from '~/domain/quota/query'
+import { presumedShelfLanguage } from '~/domain/scan/business-rules'
 import { ScanCommand } from '~/domain/scan/command'
 import { pageTitleOf } from '~/domain/scan/infrastructure/page-title'
 import type {
@@ -38,7 +39,7 @@ const SHELF_COVERS_IN_FLIGHT = 3
 /** Why the model gave no answer: out of credit — our bill, nothing the reader
  *  can act on but wait —, refused because the caller holds no Premium (a path the
  *  allowance gate does not stand in front of), or any other failure, named. */
-export type ModelFailure = 'ai-unavailable' | 'premium-required' | { failed: string }
+type ModelFailure = 'ai-unavailable' | 'premium-required' | { failed: string }
 
 /** What a metered scan answers: the record to review, or why there is none. */
 export type ScanOutcome = ScanResult | 'quota-exhausted' | ModelFailure
@@ -229,7 +230,7 @@ export namespace ScanUseCase {
     try {
       const { candidates, usage } = await ScanCommand.findCandidates(title, language)
       if (usage)
-        await AdminCommand.recordTitleSearchUsage(usage).catch((error) =>
+        await AdminCommand.recordEnrichmentUsage(usage).catch((error) =>
           logger.warn('AI usage not recorded', { error }),
         )
       return candidates
@@ -265,7 +266,13 @@ export namespace ScanUseCase {
       // show covers rather than spines: Open Library and the cover sources, nothing billed. A
       // cover not found is a placeholder there, never a failure. A few books at a time: a
       // shelf asked all at once is a burst Open Library answers with 429 (SHIORI-NODE-1W).
-      return mapWithAtMostInFlight(books, SHELF_COVERS_IN_FLIGHT, async (book) => {
+      // A spine that named no language is presumed in the photo's, else the library's.
+      const presumed = presumedShelfLanguage(
+        books.map((book) => book.language),
+        owned.map((book) => book.language),
+      )
+      return mapWithAtMostInFlight(books, SHELF_COVERS_IN_FLIGHT, async (seen) => {
+        const book = { ...seen, language: seen.language ?? presumed }
         const author = book.authors[0]
         const coverUrl =
           book.title && author
@@ -377,7 +384,7 @@ const reportFailure = (message: string, error: unknown, userId: UserId) => {
 
 /** What a reader is told of a model call that threw. Still logged by the
  *  caller: an empty credit is ours to top up, and Sentry is where we hear it. */
-export const failureOf = (error: unknown, fallback: string): ModelFailure =>
+const failureOf = (error: unknown, fallback: string): ModelFailure =>
   isSpendCapReached(error)
     ? 'ai-unavailable'
     : isSubscriptionRequired(error)

@@ -7,7 +7,6 @@ import {
   inLibraryView,
   inSagaOrder,
   languageOfIsbn as isbnLanguage,
-  isbnsInLanguage,
   isLovedBook,
   lovedRankOfBook,
   outsideHeartedSagas,
@@ -22,12 +21,12 @@ import {
   subgenresOf,
   vocabularyOf,
 } from '~/domain/book/business-rules'
+import { kindleCoverOf as kindleCover } from '~/domain/book/infrastructure/amazon-cover'
 import {
   type OpenLibraryEdition,
   type OpenLibraryWork,
   openLibraryCoverByTitle,
   openLibraryEditionOf,
-  openLibraryIsbnsOf,
   openLibraryWorksOf,
 } from '~/domain/book/infrastructure/open-library'
 import {
@@ -52,6 +51,7 @@ import type {
   SyncedBookRemoval,
   SyncSource,
 } from '~/domain/book/types'
+import type { KindleAsin } from '~/domain/kindle/types'
 import type { SagaKey } from '~/domain/series/types'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { lovedFirst } from '~/domain/shared/rating'
@@ -202,6 +202,11 @@ export namespace BookQuery {
   export const publishedCoverOf = (isbn13: Isbn13): Promise<CoverUrl | undefined> =>
     publishedCover(isbn13)
 
+  /** The cover Amazon shows for a Kindle title, by its ASIN. Free; never
+   *  throws. */
+  export const kindleCoverOf = (kindleAsin: KindleAsin): Promise<CoverUrl | undefined> =>
+    kindleCover(kindleAsin)
+
   /** A cover for a book, however little is known of it: the published cover of
    *  its ISBN when it has one, else one found by its title and first author in
    *  its language (`shelfCoverOf`). Keyed on the ISBN alone, a scan the
@@ -231,16 +236,6 @@ export namespace BookQuery {
     const { coverPath, publishedCoverUrl } = coverSourcesOf(book)
     return coverPath ? objectStore().downloadUrl(coverPath) : publishedCoverUrl
   }
-
-  /** The ISBNs Open Library files under a work's title and author, in its
-   *  edition's language: for a book no other lookup found an ISBN for. Never
-   *  throws. */
-  export const isbnsOfWork = async (book: {
-    title: string
-    author: string
-    volume?: number
-    language: BookLanguage
-  }): Promise<Isbn13[]> => isbnsInLanguage(await openLibraryIsbnsOf(book), book.language)
 
   /** The works Open Library files under a title and an author, each with its
    *  authors and its ISBNs: for a match the caller confirms. Never throws. */

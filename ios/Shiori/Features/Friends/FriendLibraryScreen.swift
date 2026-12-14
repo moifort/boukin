@@ -36,9 +36,10 @@ struct FriendLibraryScreen: View {
     }
 
     var body: some View {
+        let ownedIds = Set(model.rows.lazy.compactMap { $0.inLibrary ? $0.id : nil })
         BookMosaicPage(
             sections: model.loadedQuery == query ? ListSection.byMonth(books, on: \.shelvedAt) : [],
-            ownedByReader: { book in model.rows.first { $0.id == book.id }?.inLibrary == true },
+            ownedByReader: { ownedIds.contains($0.id) },
             formats: formats,
             selectedFormat: format,
             selectedStatus: status,
@@ -72,7 +73,8 @@ struct FriendLibraryScreen: View {
                 friendId: friendId,
                 bookId: book.id,
                 friendName: friendName,
-                onAdded: { model.markOwned(book.id) }
+                onAdded: { model.markOwned(book.id) },
+                seed: book.book
             )
         }
         // The saga as a friend's saga opens: where the friend stands on it.
@@ -103,6 +105,8 @@ struct FriendLibraryScreen: View {
         case let .openBook(book): openBook = model.rows.first { $0.id == book.id }
         case let .selectStatus(status): self.status = status
         case let .selectFormat(format): self.format = format
+        // A friend's shelf offers no genre pill.
+        case .selectGenre: break
         case let .menu(book, .take):
             Task {
                 await model.take(book.id) {
@@ -124,7 +128,7 @@ struct FriendLibraryScreen: View {
                 noteFormats()
             }
         case .refresh: Task { await model.load(query: query, fetch: fetch) }
-        case .menu, .selectFavorite, .share: break
+        case .menu, .selectFavorite: break
         }
     }
 
