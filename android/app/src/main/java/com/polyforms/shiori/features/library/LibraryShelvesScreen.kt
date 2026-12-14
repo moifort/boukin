@@ -60,6 +60,8 @@ fun LibraryShelvesScreen(
             viewModel.view.format,
             viewModel.isLoading,
             viewModel.errorMessage,
+            shownFilter = viewModel.shownView.cacheKey,
+            isSwitching = viewModel.isSwitching,
         ) { action ->
             when (action) {
                 is LibraryShelvesAction.OpenBook -> open(LibraryDestination.BookPage(action.book))

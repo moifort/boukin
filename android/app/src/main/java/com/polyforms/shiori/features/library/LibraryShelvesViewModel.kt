@@ -21,6 +21,13 @@ class LibraryShelvesViewModel(
         private set
     var shelves by mutableStateOf(LibraryShelves())
         private set
+
+    /** The view the rails drawn are those of: it follows the pill once that pill's rails are there, from its snapshot or from the server. */
+    var shownView by mutableStateOf(ShelvesView())
+        private set
+
+    /** A pill is chosen whose rails have not arrived: those drawn are still the pill's before. */
+    val isSwitching: Boolean get() = shownView != view
     var isLoading by mutableStateOf(false)
         private set
     var errorMessage by mutableStateOf<String?>(null)
@@ -47,7 +54,10 @@ class LibraryShelvesViewModel(
     }
 
     private suspend fun switchView() {
-        cache(view)?.read()?.let { shelves = it }
+        cache(view)?.read()?.let {
+            shelves = it
+            shownView = view
+        }
         load()
     }
 
@@ -66,12 +76,20 @@ class LibraryShelvesViewModel(
             val fetched = client.shelves(asked)
             if (requested != generation) return
             shelves = fetched
+            shownView = asked
             if (asked.format == null || formats.isEmpty()) formats = fetched.formats
             loaded = true
             cache(asked)?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
         } catch (error: Exception) {
-            if (requested != generation) return
-            if (!isCancellation(error)) errorMessage = reportError(error)
+            if (requested != generation || isCancellation(error)) return
+            if (isSwitching) {
+                // Nothing came for the pill: it goes back to the rails drawn, which are whole, rather
+                // than leave them dimmed under it.
+                reportError(error)
+                view = shownView
+                return
+            }
+            errorMessage = reportError(error)
         } finally {
             if (requested == generation) isLoading = false
         }

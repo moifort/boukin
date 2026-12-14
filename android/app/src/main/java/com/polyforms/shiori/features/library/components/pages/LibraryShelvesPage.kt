@@ -46,6 +46,7 @@ import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.molecules.FilterPill
 import com.polyforms.shiori.shared.components.molecules.FilterPills
+import com.polyforms.shiori.shared.components.molecules.ReplacedOnSwitch
 import com.polyforms.shiori.shared.components.molecules.RowHeader
 import com.polyforms.shiori.shared.components.molecules.RowHeaderStyle
 import kotlinx.coroutines.launch
@@ -79,6 +80,9 @@ fun LibraryShelvesPage(
     selectedFormat: BookFormat?,
     isLoading: Boolean,
     errorMessage: String?,
+    /** The pill the rails drawn are those of, which trails the pill chosen while a view never shown is on its way. */
+    shownFilter: String = "",
+    isSwitching: Boolean = false,
     onAction: suspend (LibraryShelvesAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -117,27 +121,30 @@ fun LibraryShelvesPage(
                     })
                 }
             }
-            when {
-                shelves.isEmpty -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) {
-                    when {
-                        isLoading -> CircularProgressIndicator()
-                        errorMessage != null -> FailureState(L("Bibliothèque indisponible"), errorMessage) { onAction(LibraryShelvesAction.Refresh) }
-                        else -> EmptyState(
-                            "book.pages",
-                            L("Votre bibliothèque est vide"),
-                            L("Scannez la couverture d'un livre pour commencer."),
-                        )
+            // Another pill is another set of rails: they dim while it loads, then give way in one beat.
+            ReplacedOnSwitch(shownFilter, isSwitching, spacing = 30.dp) {
+                when {
+                    shelves.isEmpty -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            isLoading -> CircularProgressIndicator()
+                            errorMessage != null -> FailureState(L("Bibliothèque indisponible"), errorMessage) { onAction(LibraryShelvesAction.Refresh) }
+                            else -> EmptyState(
+                                "book.pages",
+                                L("Votre bibliothèque est vide"),
+                                L("Scannez la couverture d'un livre pour commencer."),
+                            )
+                        }
                     }
-                }
-                else -> {
-                    // "Récemment" is the head of "Livres", both newest shelved first: its header opens the whole list, as the wish list's do.
-                    BookRail(BookShelf.RECENT, shelves.recent, PosterLabel.Context.RECENT, ::send, opens = BookShelf.ALL)
-                    // The pile is a row at the top, not a rail.
-                    BookRail(BookShelf.LOVED, shelves.favorites, PosterLabel.Context.LOVED_BY_YEAR, ::send)
-                    if (shelves.genres.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            RowHeader(L("Par genre"), Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE)
-                            GenreTileGrid(shelves.genres) { send(LibraryShelvesAction.OpenGenre(it)) }
+                    else -> {
+                        // "Récemment" is the head of "Livres", both newest shelved first: its header opens the whole list, as the wish list's do.
+                        BookRail(BookShelf.RECENT, shelves.recent, PosterLabel.Context.RECENT, ::send, opens = BookShelf.ALL)
+                        // The pile is a row at the top, not a rail.
+                        BookRail(BookShelf.LOVED, shelves.favorites, PosterLabel.Context.LOVED_BY_YEAR, ::send)
+                        if (shelves.genres.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                RowHeader(L("Par genre"), Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE)
+                                GenreTileGrid(shelves.genres) { send(LibraryShelvesAction.OpenGenre(it)) }
+                            }
                         }
                     }
                 }
