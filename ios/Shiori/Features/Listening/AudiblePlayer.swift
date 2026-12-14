@@ -118,9 +118,10 @@ final class AudiblePlayer {
     private var libraryNotice = ListeningLibraryNotice()
     private var lastSaveAt = Date.distantPast
     private var sleepTask: Task<Void, Never>?
-    /// The timer's last choice and when it paused the player: a headset press
-    /// or a shake soon after takes the listening up for as long again.
-    private var lastSleepMinutes: Int?
+    /// The timer last set and when it paused the player: a headset press or a
+    /// shake soon after takes the listening up for as long again, from where
+    /// the fade began.
+    private var lastSleepTimer: SleepTimer?
     private var sleptAt: Date?
     /// How long after the timer paused that a press or a shake still restarts it.
     static let sleepRestartWindow: TimeInterval = 30 * 60
@@ -444,7 +445,7 @@ final class AudiblePlayer {
         sleepTask?.cancel()
         if sleepTimer?.minutes == minutes {
             sleepTimer = nil
-            lastSleepMinutes = nil
+            lastSleepTimer = nil
             player.volume = 1
             return
         }
@@ -459,10 +460,10 @@ final class AudiblePlayer {
     private func startSleepTimer(minutes: Int) {
         sleepTask?.cancel()
         player.volume = 1
-        lastSleepMinutes = minutes
         sleptAt = nil
         let timer = SleepTimer(minutes: minutes, from: .now)
         sleepTimer = timer
+        lastSleepTimer = timer
         sleepTask = Task { [weak self] in
             // Full volume until the fade, then down to silence in small steps,
             // and the pause once it is reached. It runs with the screen locked
@@ -491,20 +492,33 @@ final class AudiblePlayer {
 
     /// A headset press or a shake: the timer starts over for as long as it
     /// was set, at full volume again, and a listening it just paused plays
-    /// again. Answers whether it did anything.
+    /// again. Pressed once the fade has begun, the listening first goes back
+    /// over what played while the volume fell (`SleepTimer.rewind(at:)`).
+    /// Answers whether it did anything.
     @discardableResult
     func restartSleepTimer() -> Bool {
+        let now = Date.now
         if let sleepTimer {
+            rewindForRestart(by: sleepTimer.rewind(at: now))
             startSleepTimer(minutes: sleepTimer.minutes)
             return true
         }
-        if let minutes = lastSleepMinutes, let sleptAt,
-           Date.now.timeIntervalSince(sleptAt) < Self.sleepRestartWindow {
-            startSleepTimer(minutes: minutes)
+        if let timer = lastSleepTimer, let sleptAt,
+           now.timeIntervalSince(sleptAt) < Self.sleepRestartWindow {
+            rewindForRestart(by: timer.rewind(at: now))
+            startSleepTimer(minutes: timer.minutes)
             resume()
             return true
         }
         return false
+    }
+
+    /// Back by `seconds`, through the same seek as the skip buttons, so the
+    /// saved position and Audible follow; never before the chapter's start.
+    private func rewindForRestart(by seconds: TimeInterval) {
+        guard seconds > 0 else { return }
+        let floor = progress.chapter?.start ?? 0
+        seek(to: max(floor, elapsed - seconds))
     }
 
     /// Stop listening: the position is saved and the accessory goes.

@@ -22,7 +22,7 @@ struct SleepTimerTests {
 
     @Test("plays at full volume until the fade, which takes the last seconds")
     func fullVolumeBeforeTheFade() {
-        #expect(SleepTimer.fadeDuration == 5)
+        #expect(SleepTimer.fadeDuration == 10)
         let timer = timer()
         #expect(timer.fadeStartsAt == at(900 - SleepTimer.fadeDuration))
         #expect(timer.volume(at: at(0)) == 1)
@@ -47,6 +47,34 @@ struct SleepTimerTests {
         #expect(timer.volume(at: at(900)) == 0)
     }
 
+    @Test("restarted before the fade, the listening does not go back")
+    func noRewindBeforeTheFade() {
+        let timer = timer()
+        #expect(timer.rewind(at: at(0)) == 0)
+        #expect(timer.rewind(at: at(600)) == 0)
+        #expect(timer.rewind(at: at(890)) == 0)
+    }
+
+    @Test("restarted during the fade, it goes back over what played in it")
+    func rewindDuringTheFade() {
+        let timer = timer()
+        #expect(timer.rewind(at: at(893)) == 3)
+        #expect(timer.rewind(at: at(899.5)) == 9.5)
+    }
+
+    @Test("restarted after the pause, it goes back over the whole fade")
+    func rewindAfterThePause() {
+        let timer = timer()
+        #expect(timer.rewind(at: at(900)) == 10)
+        #expect(timer.rewind(at: at(1500)) == 10)
+    }
+
+    @Test("a timer shorter than the fade goes back no further than it ran")
+    func rewindOfAShortTimer() {
+        let short = SleepTimer(minutes: 0, from: start)
+        #expect(short.rewind(at: at(60)) == 0)
+    }
+
     @Test("is over once it ends: no more fade, the player pauses")
     func overAtTheEnd() {
         let timer = timer()
@@ -58,10 +86,10 @@ struct SleepTimerTests {
 
     @Test("set again during the fade, it starts over at full volume")
     func restartedDuringTheFade() {
-        let restarted = SleepTimer(minutes: 15, from: at(897))
-        #expect(restarted.endsAt == at(1797))
-        #expect(restarted.volume(at: at(897)) == 1)
-        #expect(!restarted.isFading(at: at(897)))
+        let restarted = SleepTimer(minutes: 15, from: at(895))
+        #expect(restarted.endsAt == at(1795))
+        #expect(restarted.volume(at: at(895)) == 1)
+        #expect(!restarted.isFading(at: at(895)))
     }
 }
 

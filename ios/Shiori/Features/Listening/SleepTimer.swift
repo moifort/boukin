@@ -4,8 +4,12 @@ import Foundation
 /// its last seconds, fades out to silence, which warns a listener half asleep
 /// that it is about to stop, and pauses once the silence is reached.
 ///
-/// Pure: the player asks it the volume at a given time and whether the fade
-/// has begun, and does the rest.
+/// Restarted by a headset press or a shake once the fade has begun, the
+/// listening goes back over what played while the volume fell, so nothing
+/// heard faintly, or missed asleep, is lost.
+///
+/// Pure: the player asks it the volume at a given time, whether the fade
+/// has begun and how far to go back, and does the rest.
 struct SleepTimer: Equatable {
     /// What the timer was set to, in minutes.
     let minutes: Int
@@ -13,7 +17,7 @@ struct SleepTimer: Equatable {
     let endsAt: Date
 
     /// How long the volume takes to fall to silence before the pause.
-    static let fadeDuration: TimeInterval = 5
+    static let fadeDuration: TimeInterval = 10
 
     init(minutes: Int, from start: Date) {
         self.minutes = minutes
@@ -25,6 +29,14 @@ struct SleepTimer: Equatable {
     var fadeStartsAt: Date {
         let fade = min(Self.fadeDuration, TimeInterval(minutes * 60))
         return endsAt.addingTimeInterval(-fade)
+    }
+
+    /// How far back a restart at `now` takes the listening: what played since
+    /// the fade began, the whole fade once the timer has paused, and nothing
+    /// before the fade, when every second was heard at full volume.
+    func rewind(at now: Date) -> TimeInterval {
+        let fade = endsAt.timeIntervalSince(fadeStartsAt)
+        return min(max(now.timeIntervalSince(fadeStartsAt), 0), fade)
     }
 
     /// Whether the volume is falling at `now`.
