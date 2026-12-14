@@ -198,7 +198,7 @@ struct SeriesPage: View {
         ) {
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 10) {
-                    ProgressCapsule(read: standing.read, total: standing.published)
+                    ProgressCapsule(read: standing.read, total: standing.published, isAudio: series.isAudio)
                     // Set aside, "Suivre" takes the stars' room, as the board
                     // draws it: the saga is rated again once followed.
                     if !isSetAside { ratingButton }
@@ -303,7 +303,7 @@ struct SeriesPage: View {
         let announced = series.spine.count { $0.isForthcoming(asOf: currentYear, in: language, datedUpTo: datedUpTo) }
         var items = [
             FiguresLine.Item(value: standing.read.formatted(), label: series.isAudio ? String(localized: "écoutés") : String(localized: "lus")),
-            FiguresLine.Item(value: main.count { $0.status == .toRead }.formatted(), label: String(localized: "à lire")),
+            FiguresLine.Item(value: main.count { $0.status == .toRead }.formatted(), label: series.isAudio ? String(localized: "à écouter") : String(localized: "à lire")),
             FiguresLine.Item(value: standing.published.formatted(), label: String(localized: "tomes")),
         ]
         if announced > 0 {
@@ -697,6 +697,8 @@ private struct BlankPoster: View {
 private struct ProgressCapsule: View {
     let read: Int
     let total: Int
+    /// An audio saga is listened to: VoiceOver says so.
+    var isAudio = false
 
     static let height: CGFloat = 50
 
@@ -735,7 +737,7 @@ private struct ProgressCapsule: View {
         .background(Color.primary, in: .capsule)
         .shadow(color: .black.opacity(0.45), radius: 11, y: 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(read) tomes lus sur \(total)"))
+        .accessibilityLabel(isAudio ? Text("\(read) tomes écoutés sur \(total)") : Text("\(read) tomes lus sur \(total)"))
         .accessibilityIdentifier("series-progress")
     }
 }

@@ -31,6 +31,7 @@ struct SeriesShelfScreen: View {
             case let .openVolume(volume): openVolume = volume
             case let .selectFilter(filter): withAnimation(.smooth) { viewModel.filter = filter }
             case let .follow(saga): Task { await viewModel.follow(saga) }
+            case let .unfollow(saga): Task { await viewModel.unfollow(saga) }
             case .refresh: Task { await viewModel.load() }
             case .selectFormat, .selectStatus: break
             }

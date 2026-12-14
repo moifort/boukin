@@ -99,9 +99,16 @@ struct ShelfChecklistPage: View {
                             .lineLimit(1)
                     }
                 } else {
-                    Text("Tranche illisible")
-                        .font(.body)
-                        .foregroundStyle(.orange)
+                    // The warning sign alone in orange, so the row is seen;
+                    // the title stays in the list's ink.
+                    Label {
+                        Text("Tranche illisible")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .font(.body)
                     Text("Touchez pour saisir le titre")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

@@ -21,6 +21,6 @@ struct ShelfFilterLabel: View {
 }
 
 #Preview {
-    ShelfFilterLabel(symbol: "tray.full", title: "Tous")
+    ShelfFilterLabel(symbol: "line.3.horizontal.decrease", title: "Tout")
         .padding()
 }

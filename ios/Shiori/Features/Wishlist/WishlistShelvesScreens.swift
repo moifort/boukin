@@ -60,7 +60,8 @@ struct WishlistBooksScreen: View {
             // Offered while something cannot be had yet, or it is on.
             available: series == nil && (available || base.entries.contains { !$0.isAvailable })
                 ? available : nil,
-            sharesLists: series == nil
+            sharesLists: series == nil,
+            isLoading: viewModel.isLoading
         ) { action in
             switch action {
             case let .open(.wish(wish)): openedWish = wish
@@ -70,6 +71,7 @@ struct WishlistBooksScreen: View {
             case let .selectGenre(genre): withAnimation(.smooth) { self.genre = genre }
             case let .selectSource(source): withAnimation(.smooth) { self.source = source; dropGenreLeftOut() }
             case let .selectAvailable(on): withAnimation(.smooth) { available = on; dropGenreLeftOut() }
+            case .refresh: Task { await viewModel.load() }
             }
         }
         .pushesDetail(item: $openedWish) { WishScreen(wish: $0) }
@@ -110,7 +112,8 @@ struct WishlistSeriesScreen: View {
             genres: genres,
             selectedGenre: genre,
             formats: viewModel.wishlist.formats,
-            selectedFormat: format
+            selectedFormat: format,
+            isLoading: viewModel.isLoading
         ) { action in
             switch action {
             case let .open(saga): opened = saga
@@ -120,6 +123,7 @@ struct WishlistSeriesScreen: View {
                     self.format = format
                     if let genre, !genres.contains(genre) { self.genre = nil }
                 }
+            case .refresh: Task { await viewModel.load() }
             }
         }
         .pushesDetail(item: $opened) { saga in

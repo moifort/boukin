@@ -54,7 +54,7 @@ struct BookPage: View {
     var onListen: () -> Void = {}
     /// The audiobook is kept on the iPhone: a tag in the hero says so.
     var isDownloaded = false
-    /// "Conseiller à un ami": a round paper plane at the end of the hero, on
+    /// "Partager avec un ami": a round paper plane at the end of the hero, on
     /// a book read and shared, for a reader with a friend. Nil draws none.
     var onRecommendToFriend: (() -> Void)? = nil
     /// The book went to a friend from here: the plane fills, white.
@@ -355,7 +355,7 @@ struct BookPage: View {
                 Image(systemName: hasRecommended ? "paperplane.fill" : "paperplane")
                     .font(.title3.weight(.medium))
                     .contentTransition(.symbolEffect(.replace))
-                    .accessibilityLabel("Conseiller à un ami")
+                    .accessibilityLabel("Partager avec un ami")
             }
             .buttonStyle(.actionRound(isOn: hasRecommended))
             .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -498,8 +498,12 @@ struct BookPage: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            Button("Ne plus suivre", systemImage: "bell.slash", role: .destructive) {
+                            // The binoculars of « Guetter », barred: a bell said
+                            // series following, not an edition watched.
+                            Button(role: .destructive) {
                                 onStopAwaiting(edition)
+                            } label: {
+                                Label("Ne plus guetter", image: "binoculars-slash")
                             }
                         }
                         .accessibilityIdentifier("book-awaited-\(edition.format.rawValue)")

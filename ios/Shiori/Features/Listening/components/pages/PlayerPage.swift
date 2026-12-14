@@ -8,7 +8,7 @@ enum PlayerAction {
     case nextChapter
     case seek(TimeInterval)
     case sleep(minutes: Int)
-    /// The three dots: the player gives way to the book's page.
+    /// The book button or the title: the player gives way to the book's page.
     case openBook
     /// A book of the queue, played in place of this one.
     case play(ListeningTitle)
@@ -207,9 +207,9 @@ struct PlayerPage: View {
     private var heading: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
+                titleButton(Text(item.title)
                     .font(.title2.bold())
-                    .lineLimit(2)
+                    .lineLimit(2))
                 if let subtitle = item.subtitle {
                     Text(subtitle)
                         .font(.body)
@@ -228,9 +228,9 @@ struct PlayerPage: View {
     private var banner: some View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
+                titleButton(Text(item.title)
                     .font(.title3.bold())
-                    .lineLimit(1)
+                    .lineLimit(1))
                 if let subtitle = item.subtitle {
                     Text(subtitle)
                         .font(.subheadline)
@@ -259,9 +259,19 @@ struct PlayerPage: View {
         }
     }
 
+    /// The title opens the book's page too, as the book beside it.
+    private func titleButton(_ title: some View) -> some View {
+        Button { onAction(.openBook) } label: { title }
+            .buttonStyle(.plain)
+            // Not disabled, which would dim the title: only untouchable.
+            .allowsHitTesting(item.hasBook)
+            .accessibilityHint(item.hasBook ? Text("Ouvre la fiche du livre") : Text(verbatim: ""))
+    }
+
+    /// An open book: it says where it leads, where three dots promised a menu.
     private var bookButton: some View {
         Button { onAction(.openBook) } label: {
-            Image(systemName: "ellipsis")
+            Image(systemName: "book")
                 .font(.system(size: 16, weight: .semibold))
                 .frame(width: 36, height: 36)
                 .glassEffect(.regular.interactive(), in: .circle)

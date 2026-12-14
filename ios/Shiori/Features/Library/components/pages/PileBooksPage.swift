@@ -66,6 +66,8 @@ struct PileBooksPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(BookShelf.all.title)
+        // Three pages are titled « Livres »: the list they belong to, under it.
+        .navigationSubtitle(Text("Pile à lire"))
         .toolbar {
             // "Partager" beside the filter, as the library's "Livres".
             ToolbarItem(placement: .primaryAction) { ShareListsButton() }
@@ -84,7 +86,7 @@ struct PileBooksPage: View {
         }
         .aspectRatio(2 / 3, contentMode: .fit)
         .overlay(alignment: .bottom) {
-            if !caption.isEmpty { PileMosaicFoot(text: caption) }
+            if !caption.isEmpty { CoverFoot(text: caption) }
         }
         .clipped()
         .contentShape(.rect)
@@ -130,32 +132,6 @@ struct PileBooksPage: View {
                 EmptyState(systemImage: "books.vertical", title: "Aucun livre", message: "Aucun livre ne correspond à ces filtres.")
             }
         }
-    }
-}
-
-/// A line at a cover's foot, in white on a blur of the cover, as the wish
-/// list's mosaic draws its own.
-private struct PileMosaicFoot: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 10, weight: .semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.45), radius: 2)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 2)
-            .padding(.top, 10)
-            .padding(.bottom, 4)
-            .background(alignment: .bottom) {
-                // Dark in both schemes: the line is white, over the cover.
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .environment(\.colorScheme, .dark)
-                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .center))
-            }
     }
 }
 

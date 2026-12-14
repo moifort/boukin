@@ -260,8 +260,10 @@ struct FriendBookPage: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            Button("Ne plus suivre", systemImage: "bell.slash", role: .destructive) {
+                            Button(role: .destructive) {
                                 Task { await onAction(.stopAwaiting(edition)) }
+                            } label: {
+                                Label("Ne plus guetter", image: "binoculars-slash")
                             }
                         }
                         .accessibilityIdentifier("friend-book-awaited-\(edition.format.rawValue)")

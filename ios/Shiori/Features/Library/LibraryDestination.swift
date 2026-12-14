@@ -161,7 +161,7 @@ private struct BookQuickActions: ViewModifier {
                     write { try await client.delete(book.id) }
                 }
             } message: { _ in
-                Text("Sa note et ses commentaires partent avec lui.")
+                Text("Sa note et ses commentaires seront perdus. Cette action est définitive.")
             }
     }
 

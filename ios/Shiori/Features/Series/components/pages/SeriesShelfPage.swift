@@ -11,6 +11,8 @@ enum SeriesShelfAction {
     case selectFormat(BookFormat?)
     case selectStatus(SeriesStatusFilter)
     case follow(FollowedSeries)
+    /// From a card's long press: set aside, under "Non suivies".
+    case unfollow(FollowedSeries)
     case refresh
 }
 
@@ -72,6 +74,14 @@ struct SeriesShelfPage: View {
                     ProgressView()
                 } else if let errorMessage {
                     EmptyState.failure("Séries indisponibles", message: errorMessage) { onAction(.refresh) }
+                } else if statuses.isEmpty, filter == .all {
+                    // The reader's own shelf, no saga yet: never a blank page.
+                    EmptyState(
+                        systemImage: "square.stack",
+                        title: "Aucune série",
+                        message: "Les séries de vos livres apparaîtront ici."
+                    )
+                    .transition(.opacity)
                 }
             }
         }
@@ -121,6 +131,17 @@ struct SeriesShelfPage: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 20)
                 }
+                if series.isEmpty, statuses.isEmpty, filter != .all, !isLoading {
+                    // A pill that keeps nothing: said, with the way back.
+                    EmptyState(
+                        systemImage: "square.stack",
+                        title: "Aucune série",
+                        message: "Aucune série ne correspond à ce filtre.",
+                        primary: .init("Tout afficher") { onAction(.selectFilter(.all)) }
+                    )
+                    .padding(.top, 40)
+                    .transition(.opacity)
+                }
                 LazyVGrid(columns: columns, spacing: 13) {
                     ForEach(series) { saga in
                         SeriesShowCard(
@@ -136,6 +157,11 @@ struct SeriesShelfPage: View {
                         .contextMenu {
                             if saga.isSetAside {
                                 Button("Suivre à nouveau", systemImage: "bell") { onAction(.follow(saga)) }
+                            } else if statuses.isEmpty {
+                                // Its page is no longer the only way to set it aside.
+                                Button("Ne plus suivre", systemImage: "bell", role: .destructive) {
+                                    onAction(.unfollow(saga))
+                                }
                             }
                         }
                         .transition(.homeCard)

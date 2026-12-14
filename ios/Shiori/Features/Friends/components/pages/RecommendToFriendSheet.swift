@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Conseiller à un ami", from a book read: the book, the friends as avatars
+/// "Partager avec un ami", from a book read: the book, the friends as avatars
 /// to pick — one or several, those it went to already greyed and checked —
 /// and the words they will read with it, in the reader's own bubble. The
 /// paper plane sends; the sheet then says to whom, the friend's avatar
@@ -39,7 +39,7 @@ struct RecommendToFriendSheet: View {
                 }
             }
             .animation(.smooth(duration: 0.45), value: sent?.map(\.id))
-            .navigationTitle((sent ?? shownSent) == nil ? Text("Conseiller à un ami") : Text(verbatim: ""))
+            .navigationTitle((sent ?? shownSent) == nil ? Text("Partager avec un ami") : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if (sent ?? shownSent) == nil {

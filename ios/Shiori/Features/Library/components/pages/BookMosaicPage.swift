@@ -60,10 +60,16 @@ struct BookMosaicPage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if genres.count > 1 {
+                    // The formats sit in the menu then; one chosen leads the
+                    // genres, with its cross.
                     FilterPills(
                         pills: genres.map { FilterPills.Pill(id: $0.rawValue, label: $0.label) },
-                        selected: selectedGenre?.rawValue
-                    ) { onAction(.selectGenre($0.flatMap(BookGenre.init(rawValue:)))) }
+                        selected: selectedGenre?.rawValue,
+                        onSelect: { onAction(.selectGenre($0.flatMap(BookGenre.init(rawValue:)))) },
+                        chip: selectedFormat?.shelfLabel,
+                        onClearChip: { onAction(.selectFormat(nil)) }
+                    )
+                    .animation(.smooth, value: selectedFormat)
                     .padding(.bottom, 8)
                 } else if formats.count > 1 {
                     FilterPills(
@@ -166,7 +172,7 @@ struct BookMosaicPage: View {
                         get: { selectedStatus },
                         set: { onAction(.selectStatus($0)) }
                     )) {
-                        Label("Tous", systemImage: "tray.full").tag(ReadingStatus?.none)
+                        Label("Tout", systemImage: "line.3.horizontal.decrease").tag(ReadingStatus?.none)
                         // In the order a book lives through them, as a friend's library.
                         ForEach([ReadingStatus.reading, .toRead, .read, .dropped]) { status in
                             Label(status.shelfTitle, systemImage: status.symbol)
@@ -179,13 +185,25 @@ struct BookMosaicPage: View {
                             Label("Coups de cœur", systemImage: "heart.fill")
                         }
                     }
+                    // The genres take the pills: the formats come here.
+                    if genres.count > 1, formats.count > 1 {
+                        Divider()
+                        Picker("Format", selection: Binding(
+                            get: { selectedFormat },
+                            set: { onAction(.selectFormat($0)) }
+                        )) {
+                            ForEach(formats, id: \.self) { format in
+                                Text(format.shelfLabel).tag(BookFormat?.some(format))
+                            }
+                        }
+                    }
                 } label: {
                     // The favourites wear the heart beside the status: the
                     // title already says "Coups de cœur", and a longer label
                     // pushed the menu into the bar's overflow.
                     ShelfFilterLabel(
-                        symbol: favorite == true ? "heart.fill" : selectedStatus?.symbol ?? "tray.full",
-                        title: selectedStatus?.shelfTitle ?? String(localized: "Tous")
+                        symbol: favorite == true ? "heart.fill" : selectedStatus?.symbol ?? "line.3.horizontal.decrease",
+                        title: selectedStatus?.shelfTitle ?? String(localized: "Tout")
                     )
                 }
                 .accessibilityIdentifier("all-books-status-filter")
@@ -227,37 +245,27 @@ enum LibraryMosaicFoot: Equatable {
     }
 }
 
-/// A cover's foot, in white on a blur of the cover.
+/// A cover's foot: its progress, heart or stars, in white on a blur of the cover.
 private struct MosaicRating: View {
     let book: Book
 
+    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 10
+
     var body: some View {
         if let foot = LibraryMosaicFoot(book) {
-            Group {
+            CoverFoot {
                 switch foot {
                 case let .progress(label):
                     Text(label)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: size, weight: .semibold))
                         .monospacedDigit()
                 case .favorite:
                     Image(systemName: "heart.fill")
-                        .font(.system(size: 10))
+                        .font(.system(size: size))
                         .accessibilityLabel(Text("Coup de cœur"))
                 case let .stars(rating):
-                    RatingStars(rating: rating, font: .system(size: 8), monochrome: true)
+                    RatingStars(rating: rating, font: .system(size: size * 0.8), monochrome: true)
                 }
-            }
-            .foregroundStyle(.white)
-            // Dark in both schemes: white stars on a cover.
-            .environment(\.colorScheme, .dark)
-            .shadow(color: .black.opacity(0.45), radius: 2)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 10)
-            .padding(.bottom, 4)
-            .background(alignment: .bottom) {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .center))
             }
         }
     }

@@ -1669,6 +1669,22 @@
         }
       }
     },
+    "%lld tomes écoutés sur %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld volumes listened to"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld tomes écoutés sur %2$lld"
+          }
+        }
+      }
+    },
     "%lld à lire" : {
       "localizations" : {
         "en" : {
@@ -2419,16 +2435,16 @@
     },
     "Afficher à nouveau" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher à nouveau"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show again"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher à nouveau"
           }
         }
       }
@@ -3825,6 +3841,22 @@
         }
       }
     },
+    "Aucune série ne correspond à ce filtre." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No series matches this filter."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune série ne correspond à ce filtre."
+          }
+        }
+      }
+    },
     "Aucune série ne correspond à ces filtres." : {
       "localizations" : {
         "en" : {
@@ -4115,16 +4147,16 @@
     },
     "Autre livre" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autre livre"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Another book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autre livre"
           }
         }
       }
@@ -6061,22 +6093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connexion, import et synchronisation"
-          }
-        }
-      }
-    },
-    "Conseiller à un ami" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recommend to a friend"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conseiller à un ami"
           }
         }
       }
@@ -10753,6 +10769,22 @@
         }
       }
     },
+    "Les séries de vos livres apparaîtront ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The series of your books will appear here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les séries de vos livres apparaîtront ici."
+          }
+        }
+      }
+    },
     "Les étoiles que vous avez données." : {
       "localizations" : {
         "en" : {
@@ -11571,16 +11603,16 @@
     },
     "Masquée" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masquée"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hidden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquée"
           }
         }
       }
@@ -12035,16 +12067,16 @@
     },
     "Ne plus afficher" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne plus afficher"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Don't show again"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus afficher"
           }
         }
       }
@@ -12929,6 +12961,22 @@
         }
       }
     },
+    "Ouvre la fiche du livre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the book's page"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre la fiche du livre"
+          }
+        }
+      }
+    },
     "Ouvre la fiche du narrateur" : {
       "localizations" : {
         "en" : {
@@ -13293,6 +13341,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partager"
+          }
+        }
+      }
+    },
+    "Partager avec un ami" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share with a friend"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager avec un ami"
           }
         }
       }
@@ -15265,6 +15329,22 @@
         }
       }
     },
+    "Retirer le filtre %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the %@ filter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le filtre %@"
+          }
+        }
+      }
+    },
     "Revenir à « À lire » efface les dates de lecture et la progression à l'enregistrement." : {
       "localizations" : {
         "en" : {
@@ -15729,18 +15809,18 @@
         }
       }
     },
-    "Sa note et ses commentaires partent avec lui." : {
+    "Sa note et ses commentaires seront perdus. Cette action est définitive." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its rating and comments go with it."
+            "value" : "Its rating and notes will be lost. This cannot be undone."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sa note et ses commentaires partent avec lui."
+            "value" : "Sa note et ses commentaires seront perdus. Cette action est définitive."
           }
         }
       }
@@ -17777,6 +17857,22 @@
         }
       }
     },
+    "Tout afficher" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout afficher"
+          }
+        }
+      }
+    },
     "Tout désactiver" : {
       "localizations" : {
         "en" : {
@@ -19117,22 +19213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre mot de passe reste chez Amazon"
-          }
-        }
-      }
-    },
-    "Votre note sera perdue. Cette action est définitive." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your rating will be lost. This can’t be undone."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre note sera perdue. Cette action est définitive."
           }
         }
       }

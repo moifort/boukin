@@ -57,7 +57,7 @@ struct FriendSeriesListScreen: View {
             case let .selectStatus(status): withAnimation(.smooth) { self.status = status }
             case let .selectFormat(format): withAnimation(.smooth) { self.format = format }
             case .refresh: Task { await load() }
-            case .openBook, .openVolume, .follow, .selectFilter: break
+            case .openBook, .openVolume, .follow, .unfollow, .selectFilter: break
             }
         }
         .overlay {

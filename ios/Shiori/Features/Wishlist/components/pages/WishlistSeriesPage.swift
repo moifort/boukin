@@ -5,6 +5,8 @@ enum WishlistSeriesAction {
     case open(WishlistSeries)
     case selectGenre(BookGenre?)
     case selectFormat(BookFormat?)
+    /// Pulled down: the wishlist asked again, as every other list.
+    case refresh
 }
 
 /// The wishlist's "Séries": a card per saga, two by row, as a friend's
@@ -16,6 +18,8 @@ struct WishlistSeriesPage: View {
     var selectedGenre: BookGenre?
     var formats: [BookFormat] = []
     var selectedFormat: BookFormat?
+    /// While the wishlist loads: the pull to refresh holds until it is in.
+    var isLoading = false
     let onAction: (WishlistSeriesAction) -> Void
 
     private let columns = [GridItem(.flexible(), spacing: 13), GridItem(.flexible(), spacing: 13)]
@@ -48,6 +52,7 @@ struct WishlistSeriesPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Séries")
+        .refreshable(until: isLoading) { onAction(.refresh) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { formatMenu }
         .overlay {

@@ -107,9 +107,14 @@ final class SeriesShelfViewModel {
 
     /// Follows a saga set aside again: it goes back to "Séries à continuer" and the
     /// releases.
-    func follow(_ saga: FollowedSeries) async {
+    func follow(_ saga: FollowedSeries) async { await setFollowed(saga, true) }
+
+    /// Sets it aside from the shelf's long press: it moves under "Non suivies".
+    func unfollow(_ saga: FollowedSeries) async { await setFollowed(saga, false) }
+
+    private func setFollowed(_ saga: FollowedSeries, _ followed: Bool) async {
         do {
-            _ = try await client.setFollowed(saga.seriesId, true)
+            _ = try await client.setFollowed(saga.seriesId, followed)
             await load()
         } catch {
             guard !isCancellation(error) else { return }

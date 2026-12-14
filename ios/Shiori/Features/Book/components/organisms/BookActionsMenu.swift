@@ -7,7 +7,7 @@ enum BookMenuAction {
     case chooseCover
     case joinSeries
     case recommend
-    /// Pressed on a friend: "Conseiller à un ami".
+    /// Pressed on a friend: "Partager avec un ami".
     case recommendToFriend
     case awaitEdition(ReleaseFormat)
     case stopAwaiting(AwaitedEdition)
@@ -57,7 +57,7 @@ struct BookActionsMenu: View {
 
             // The other way round: the reader presses the book on a friend.
             if canRecommend {
-                Button("Conseiller à un ami", systemImage: "paperplane") {
+                Button("Partager avec un ami", systemImage: "paperplane") {
                     onAction(.recommendToFriend)
                 }
                 .accessibilityIdentifier("book-recommend-friend-menu")
@@ -78,8 +78,10 @@ struct BookActionsMenu: View {
                 .accessibilityIdentifier("book-await-\(format.rawValue)")
             }
             ForEach(offer.awaited) { edition in
-                Button(edition.format.stopAwaitLabel, systemImage: "bell.slash") {
+                Button {
                     onAction(.stopAwaiting(edition))
+                } label: {
+                    Label(edition.format.stopAwaitLabel, image: "binoculars-slash")
                 }
             }
 
@@ -125,7 +127,7 @@ struct BookActionsMenu: View {
             .accessibilityIdentifier("choice-delete")
             Button("Annuler", role: .cancel) {}
         } message: {
-            Text("Votre note sera perdue. Cette action est définitive.")
+            Text("Sa note et ses commentaires seront perdus. Cette action est définitive.")
         }
     }
 }

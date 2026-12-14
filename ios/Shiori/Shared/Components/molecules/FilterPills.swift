@@ -25,10 +25,28 @@ struct FilterPills: View {
         let isOn: Bool
     }
 
+    /// A choice made elsewhere (the toolbar's menu) that narrows the row too:
+    /// it leads it, chosen, with a cross that takes it off.
+    var chip: String?
+    var onClearChip: () -> Void = {}
+
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
+                if let chip {
+                    Button(action: onClearChip) {
+                        HStack(spacing: 6) {
+                            Text(chip)
+                            Image(systemName: "xmark")
+                                .font(.caption.weight(.bold))
+                        }
+                        .modifier(PillLook(isOn: true))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Retirer le filtre \(chip)"))
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                }
                 if let allLabel {
                     pill(allLabel, isOn: selected == nil && toggle?.isOn != true) {
                         if toggle?.isOn == true { onToggle(false) }
@@ -58,17 +76,27 @@ struct FilterPills: View {
 
     private func pill(_ label: String, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .padding(.horizontal, 15)
-                .frame(height: 34)
-                .foregroundStyle(isOn ? Color(.systemBackground) : .primary)
-                .background(isOn ? Color.primary : Color(.secondarySystemGroupedBackground), in: .capsule)
-                .contentShape(.capsule)
+            Text(label).modifier(PillLook(isOn: isOn))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// A pill's face: the label on a capsule, in the label's colour once chosen.
+/// Drawn 34 points high, touched on 44.
+private struct PillLook: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 15)
+            .frame(height: 34)
+            .foregroundStyle(isOn ? Color(.systemBackground) : .primary)
+            .background(isOn ? Color.primary : Color(.secondarySystemGroupedBackground), in: .capsule)
+            .contentShape(.rect.inset(by: -5))
     }
 }
 

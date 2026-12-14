@@ -1,4 +1,5 @@
-// Generates the custom SF-style symbols of the app (rocket, ghost, feather, book-search, book-slash) as
+// Generates the custom SF-style symbols of the app (rocket, ghost, feather, book-search, book-slash,
+// binoculars-slash) as
 // SF Symbols templates, one .symbolset per symbol, into a target directory.
 // Shapes are drawn as centerlines at 100 pt, stroked with CoreGraphics at the
 // Ultralight / Regular / Black widths measured on Apple's own "circle" symbol,
@@ -164,6 +165,34 @@ func bookSlash(_ w: Weight) -> CGPath {
     return union([book, stroked(slash, s)])
 }
 
+func binocularsSlash(_ w: Weight) -> CGPath {
+    let s = w.stroke
+    func rounded(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ r: CGFloat) -> CGPath {
+        CGPath(roundedRect: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), cornerWidth: r, cornerHeight: r, transform: nil)
+    }
+    // the silhouette: two barrels with their eyepieces, joined by a bridge, drawn as one outline
+    var body = rounded(-48, -30, -5, 24, 20)
+    body = body.union(rounded(5, -30, 48, 24, 20))
+    body = body.union(rounded(-39, 19, -14, 38, 4.7))
+    body = body.union(rounded(14, 19, 39, 38, 4.7))
+    body = body.union(rounded(-10, 2, 10, 13, 2.5))
+    // the lenses, inside the barrels' feet; at Black the stroke leaves them no room
+    let lenses = CGMutablePath()
+    if s < 10 {
+        lenses.addEllipse(in: CGRect(x: -26.5 - 9.5, y: -9 - 9.5, width: 19, height: 19))
+        lenses.addEllipse(in: CGRect(x: 26.5 - 9.5, y: -9 - 9.5, width: 19, height: 19))
+    }
+    let slash = CGMutablePath()
+    slash.move(to: P(-42, 44))
+    slash.addLine(to: P(44, -50))
+    // the slash cuts the binoculars with a gap on its upper side, as Apple's ".slash" symbols do
+    let band = stroked(slash, s * 3.2)
+    var lift = CGAffineTransform(translationX: -s * 0.55, y: s * 0.55)
+    let gap = band.copy(using: &lift)!
+    let glass = union([stroked(body, s), stroked(lenses, s)]).subtracting(gap)
+    return union([glass, stroked(slash, s)])
+}
+
 func fmt(_ v: CGFloat) -> String { String(format: "%.2f", v) }
 func svgPathData(_ path: CGPath) -> (String, CGRect) {
     var d = ""
@@ -223,7 +252,7 @@ func template(name: String, make: (Weight) -> CGPath) -> String {
 }
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/shiori-symbols"
-let symbols: [(String, (Weight) -> CGPath)] = [("rocket", rocket), ("ghost", ghost), ("feather", feather), ("book-search", bookSearch), ("book-slash", bookSlash)]
+let symbols: [(String, (Weight) -> CGPath)] = [("rocket", rocket), ("ghost", ghost), ("feather", feather), ("book-search", bookSearch), ("book-slash", bookSlash), ("binoculars-slash", binocularsSlash)]
 for (name, make) in symbols {
     let dir = "\(out)/\(name).symbolset"
     try! FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)

@@ -94,8 +94,10 @@ struct AuthorReleasesSection: View {
                             openURL(url)
                         }
                     }
-                    Button("Ne plus suivre", systemImage: "bell.slash", role: .destructive) {
+                    Button(role: .destructive) {
                         onStopAwaiting(edition)
+                    } label: {
+                        Label("Ne plus guetter", image: "binoculars-slash")
                     }
                 }
                 .edgeToEdgeSeparator()

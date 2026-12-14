@@ -9,6 +9,8 @@ enum WishlistBooksAction {
     case selectSource(WishlistSource?)
     /// "Disponibles", the pill after "Tout": what can be had now alone.
     case selectAvailable(Bool)
+    /// Pulled down: the wishlist asked again, as every other list.
+    case refresh
 }
 
 /// The wishlist's "Livres", as the library's: the covers alone, five by row,
@@ -29,6 +31,8 @@ struct WishlistBooksPage: View {
     var available: Bool?
     /// "Partager" beside the filter; a saga's page offers none.
     var sharesLists = true
+    /// While the wishlist loads: the pull to refresh holds until it is in.
+    var isLoading = false
     let onAction: (WishlistBooksAction) -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 5)
@@ -77,6 +81,9 @@ struct WishlistBooksPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(title)
+        // Three pages are titled « Livres »: the list they belong to, under it.
+        .navigationSubtitle(Text("Liste d'envies"))
+        .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
             if sharesLists {
                 ToolbarItem(placement: .primaryAction) { ShareListsButton() }
@@ -102,7 +109,7 @@ struct WishlistBooksPage: View {
         }
         .aspectRatio(2 / 3, contentMode: .fit)
         .overlay(alignment: .bottom) {
-            MosaicFoot(foot: foot)
+            CoverFoot(text: foot.text)
         }
         .clipped()
         .contentShape(.rect)
@@ -146,33 +153,6 @@ struct WishlistBooksPage: View {
         Button(action: action) {
             if isOn { Label(title, systemImage: "checkmark") } else { Text(title) }
         }
-    }
-}
-
-/// A line at a cover's foot, in white on a blur of the cover, as the library's
-/// mosaic draws its stars: what the book's way in says of it, or the day an
-/// edition comes.
-private struct MosaicFoot: View {
-    let foot: WishlistFoot
-
-    var body: some View {
-        Text(foot.text)
-            .font(.system(size: 10, weight: .semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.45), radius: 2)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 2)
-            .padding(.top, 10)
-            .padding(.bottom, 4)
-            .background(alignment: .bottom) {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    // Dark in both schemes: the line is white, over the cover.
-                    .environment(\.colorScheme, .dark)
-                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .center))
-            }
     }
 }
 

@@ -632,7 +632,7 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack { SeriesScreen(seriesId: "dungeon-crawler-carl") } }
         case "book":
             NavigationStack { BookPage(previewing: Showcase.book(id: "dungeon-crawler-carl-1") ?? .preview) }
-        // "Conseiller à un ami": the paper plane on a book read, the picker,
+        // "Partager avec un ami": the paper plane on a book read, the picker,
         // the send said, and the friends under the stars of a reading done.
         case "recommend-book", "recommend-book-sent":
             inTab(.library) { NavigationStack {

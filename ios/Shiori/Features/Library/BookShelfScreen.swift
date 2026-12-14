@@ -35,6 +35,8 @@ struct BookShelfScreen: View {
         BookMosaicPage(
             title: viewModel.title,
             sections: viewModel.sections,
+            formats: viewModel.shownFormats,
+            selectedFormat: viewModel.query.view.format,
             genres: viewModel.shownGenres,
             selectedGenre: viewModel.query.view.genre,
             selectedStatus: viewModel.query.status,
