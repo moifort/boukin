@@ -272,6 +272,12 @@ its own line:
 - « ✅ Amélioration : … » — a clear gain (e.g. cold start 4.3 s → 2.2 s, books without a genre
   114 → 12).
 
+**Emojis in the tables** (user, 2026-12-14: « j'aime bien »): a cell or a row that shows a problem
+carries one, so the eye finds it without reading: 🔴 broken or over a threshold (a 5xx, a red
+run, p95 > 2 s), 🟠 to watch (a rise, a partial day, a regression under the threshold), 🟢 a
+clear gain, ✅ a job or a check that is fine, ⏸️ a paused job, 🤖 automated traffic (E2E,
+captures). Plain cells stay plain: an emoji marks what deserves a look, not every figure.
+
 A section with nothing unusual gets no callout; « RAS » is said once, in the verdict.
 
 Then « Corrigé » (commit hashes, CI result per workflow) and « À décider » (proposals that need
