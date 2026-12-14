@@ -242,20 +242,40 @@ For each real problem with a clear cause in the code:
 
 ## 5. Report (in French, short)
 
-Start with the verdict in one line (RAS / problèmes corrigés / action requise de votre part).
-Then four sections, each with findings in plain words:
+The user's format (2026-12-14: « des tableaux, c'est plus facile que du texte »): **tables, not
+prose**, and every unusual figure called out on its own line.
 
-- **Coûts** — yesterday's total and per service, vs the 7-day average.
-- **Performances** — p50 / p95, 5xx rate, instances, cold starts.
-- **Activité** — users and new users since the previous report, premium, sessions, requests,
-  devices, builds, books added, trend.
-- **Monitoring** — CI, Deploy, and a table of every scheduler job: schedule, state, last run,
-  status, runs over 8 days, latencies, and **Firestore writes** (creates / sets / updates /
-  deletes over 24 h and 8 days, runs with no write) with a verdict per job: adds data, only
-  maintains, or runs for nothing.
+Start with the verdict in one line (RAS / problèmes corrigés / action requise de votre part).
+Then five sections, each a table followed by its callouts:
+
+- **Coûts** — one row per day over 8 days, one column per service plus the total, a last row
+  with the 7-day average. Mark yesterday partial when the export lags.
+- **Performances** — one row per day over 8 days: requests (E2E left out), p50, p95, p99, 5xx.
+  Then a small table, previous 24 h against the last 24 h: cold starts, startup p50, max active
+  instances, max memory.
+- **Activité** — one row per day over 8 days: App Store requests, App Store devices, development
+  requests (`Shiori/1`), GA4 sessions, books added. Then a table of users: total, new since the
+  previous report, new this month, premium. Close with the trend in one line.
+- **Données** — one row per check: today, yesterday, of which in the last 48 h; then the cause
+  of any rise.
+- **Monitoring** — CI, Deploy, `/app-config`, and a table of every scheduler job: schedule,
+  state, last run, status, runs over 8 days against what the schedule implies, latencies (mean /
+  max), books added, and **Firestore writes** (creates / sets / updates / deletes over 24 h and
+  8 days, runs with no write) with a verdict per job: adds data, only maintains, or runs for
+  nothing.
+
+**Callouts.** Under each table, every figure that is unusual or exceptional, good or bad, gets
+its own line:
+
+- « ⚠️ Pas normal : … » — a regression, a threshold crossed, a drop or a spike, with what it
+  comes from when known (e.g. p95 1.69 s → 2.62 s, 97 % from a Debug build);
+- « ✅ Amélioration : … » — a clear gain (e.g. cold start 4.3 s → 2.2 s, books without a genre
+  114 → 12).
+
+A section with nothing unusual gets no callout; « RAS » is said once, in the verdict.
 
 Then « Corrigé » (commit hashes, CI result per workflow) and « À décider » (proposals that need
-the user). If nothing is wrong, say so in a few lines.
+the user). Keep every line short.
 
 ## Machine notes
 
