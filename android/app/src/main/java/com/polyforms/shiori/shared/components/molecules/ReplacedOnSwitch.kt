@@ -1,16 +1,18 @@
 package com.polyforms.shiori.shared.components.molecules
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
@@ -37,13 +39,19 @@ fun <T> ReplacedOnSwitch(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dimming by animateFloatAsState(if (isSwitching) 0.35f else 1f, label = "switching")
-    AnimatedContent(
-        id,
-        modifier.graphicsLayer { alpha = dimming }.blocksTouches(isSwitching),
-        transitionSpec = { fadeIn() togetherWith ExitTransition.None },
-        label = "replaced-on-switch",
-    ) { _ ->
-        Column(verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+    // The first content is there at once; each one after fades in where the old one stood.
+    var replaced by remember { mutableStateOf(false) }
+    key(id) {
+        val appearing = remember { Animatable(if (replaced) 0f else 1f) }
+        LaunchedEffect(Unit) {
+            replaced = true
+            appearing.animateTo(1f)
+        }
+        Column(
+            modifier.graphicsLayer { alpha = dimming * appearing.value }.blocksTouches(isSwitching),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content,
+        )
     }
 }
 
