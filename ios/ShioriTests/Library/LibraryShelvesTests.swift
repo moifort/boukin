@@ -54,7 +54,6 @@ struct PosterLabelTests {
 
         #expect(label.caption == String(localized: "depuis \(6)j"))
         #expect(label.marksReading)
-        #expect(label.progress == nil)
     }
 
     @Test func aBookBeingReadCountsFromTheDayItWasStartedNotItsLastPage() {
@@ -79,7 +78,7 @@ struct PosterLabelTests {
         #expect(PosterLabel.of(undated, in: .recent, now: now, calendar: calendar).caption == String(localized: "depuis \(3)j"))
     }
 
-    @Test func aPaperBookWithItsPagesKnownSaysHowFarWithoutABar() {
+    @Test func aPaperBookWithItsPagesKnownSaysHowFar() {
         var open = book("p", .reading, shelved: 6)
         open.pageProgress = 42
 
@@ -87,17 +86,15 @@ struct PosterLabelTests {
 
         #expect(label.caption == "42%")
         #expect(label.marksReading)
-        #expect(label.progress == nil)
     }
 
-    @Test func aRecordingBeingHeardShowsItsBarAndPercentage() {
+    @Test func aRecordingBeingHeardShowsItsPercentage() {
         var heard = book("a", .reading, shelved: 2)
         heard.listeningProgress = 68
 
         let label = PosterLabel.of(heard, in: .recent, now: now, calendar: calendar)
 
         #expect(label.caption == "68%")
-        #expect(label.progress == 68)
         #expect(label.marksReading)
     }
 

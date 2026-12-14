@@ -3,7 +3,7 @@ import Foundation
 /// The line a poster carries inside its foot, and the marks beside it, as the
 /// Library tab draws them: always in white. A book being read wears the
 /// bookmark ribbon and says how far it got, "60%", where its pages or its
-/// player tell, else since the day it was started; a recording adds a short bar. A book read
+/// player tell, else since the day it was started. A book read
 /// shows its five stars — a white heart for a favourite — or the day it was
 /// finished. A one-letter unit sticks to its figure, "6j", "68%"; a longer
 /// one stands apart, "3 sem.".
@@ -11,8 +11,6 @@ struct PosterLabel: Hashable, Sendable {
     var caption: String
     /// The white bookmark hanging from the top edge: the book is open.
     var marksReading = false
-    /// How far a recording got, in percent, drawn as a short bar before the line.
-    var progress: Int?
     /// The stars drawn in place of the line, half a star included: the
     /// caption then only names them for VoiceOver.
     var rating: Double?
@@ -77,7 +75,7 @@ struct PosterLabel: Hashable, Sendable {
             return PosterLabel(caption: added(since, now: now, calendar: calendar))
         case .reading:
             if let progress = book.progressUnderWay {
-                return PosterLabel(caption: "\(progress)%", marksReading: true, progress: book.listeningProgress)
+                return PosterLabel(caption: "\(progress)%", marksReading: true)
             }
             // "depuis…" counts from the day the book was opened, not from its
             // last page: `shelvedAt` moves with every page turned.
@@ -90,7 +88,6 @@ struct PosterLabel: Hashable, Sendable {
         case .dropped:
             return PosterLabel(
                 caption: String(localized: "Abandonné"),
-                progress: book.listeningProgress,
                 dimming: setAsideDimming,
                 isGreyed: true
             )

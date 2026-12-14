@@ -63,7 +63,7 @@ extension PileSection {
         switch kind {
         case .toFinish:
             if let progress = book.progressUnderWay {
-                return PosterLabel(caption: "\(progress)%", marksReading: true, progress: book.listeningProgress)
+                return PosterLabel(caption: "\(progress)%", marksReading: true)
             }
             let since = book.startedAt ?? book.statusChangedAt ?? book.shelvedAt
             return PosterLabel(

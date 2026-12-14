@@ -63,7 +63,7 @@ struct PileLabelTests {
         #expect(paper.caption == String(localized: "depuis \(6)j"))
         #expect(paper.marksReading)
         #expect(audio.caption == "74%")
-        #expect(audio.progress == 74)
+        #expect(audio.marksReading)
     }
 
     @Test func aPaperBookToFinishSaysHowFarWhereItsPagesTell() {

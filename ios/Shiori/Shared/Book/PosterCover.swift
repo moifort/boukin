@@ -21,8 +21,6 @@ struct PosterCover: View {
     var dimming: Double = 0.12
     /// The white bookmark hanging from the top edge: a book being read.
     var marksReading = false
-    /// How far a recording got, in percent: a short bar before the line.
-    var progress: Int?
     /// Stars drawn in place of the line, a half one cut down the middle.
     var rating: Double?
     /// The cover in black and white: a book given up on.
@@ -57,8 +55,8 @@ struct PosterCover: View {
     /// what sits there, as the statistics' genres set a figure.
     var meltsFoot = false
 
-    /// A line, stars or a bar sits in the foot.
-    private var hasFoot: Bool { !caption.isEmpty || rating != nil || progress != nil || meltsFoot }
+    /// A line or stars sit in the foot.
+    private var hasFoot: Bool { !caption.isEmpty || rating != nil || meltsFoot }
 
     var body: some View {
         cover
@@ -87,10 +85,7 @@ struct PosterCover: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                HStack(spacing: 6) {
-                    if let progress {
-                        ProgressBar(fraction: Double(progress) / 100, width: width < 110 ? 30 : 40)
-                    }
+                Group {
                     if let rating {
                         PosterStars(rating: rating)
                             .foregroundStyle(captionColor)
@@ -136,7 +131,6 @@ struct PosterCover: View {
         self.showsEditionTags = showsEditionTags
         dimming = label.dimming
         marksReading = label.marksReading
-        progress = label.progress
         rating = label.rating
         isGreyed = label.isGreyed
         cornerTag = label.cornerTag
@@ -274,7 +268,7 @@ private struct PosterStars: View {
         PosterCover(book: .preview, label: PosterLabel(caption: "★★★½", rating: 3.5))
         PosterCover(book: .preview, label: PosterLabel(caption: "★★★★★", rating: 5))
         PosterCover(book: .preview, label: PosterLabel(caption: "depuis 6j", marksReading: true))
-        PosterCover(book: .previewFromShelf, label: PosterLabel(caption: "68%", marksReading: true, progress: 68))
+        PosterCover(book: .previewFromShelf, label: PosterLabel(caption: "68%", marksReading: true))
         PosterCover(book: .preview, label: PosterLabel(caption: "Abandonné", dimming: PosterLabel.setAsideDimming, isGreyed: true))
     }
     .padding()
