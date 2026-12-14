@@ -1,12 +1,8 @@
 # Android Guide
 
 The Android app is a mirror of the iOS app. iOS is where features are designed, built and
-validated; Android follows, and catches up with every iOS change every night and before each
-release (CLAUDE.md, Workflow rule 10). `android/` is never edited during feature or fix work: the
-nightly catch-up on pi6 ports the iOS commits of `main` in one pull request merged once CI is
-green, the rest of the port happens at release time, the build is tested by the user on their
-Pixel 8, and the tag is cut only after their validation. The design is
-[superpowers/specs/2026-11-06-android-mirror-design.md](superpowers/specs/2026-11-06-android-mirror-design.md).
+validated; `android/` is never edited during feature or fix work (CLAUDE.md, Workflow rule
+10). Android catches up through the nightly catch-up on pi6, and once more at each release.
 
 ## Stack
 
@@ -56,9 +52,31 @@ theme, a navigator, the grouped background) from `DebugFixtures`, never from the
 `bun scripts/check-android-components.ts` enforces both rules, and the Build Android workflow
 runs it.
 
+## The catch-up
+
+**Every night.** `shiori-android-catch-up` (pi6, 4:00) ports the iOS commits of `main` to the
+Kotlin file of the same name in one `claude/android-<date>` pull request, merged once CI is
+green.
+
+**At each release.** Before the tag, Android must hold every iOS commit: list the iOS commits
+since the previous release (`git log <previous tag>..HEAD -- ios shared`) and port each one the
+nightly catch-up has not, regenerate the strings (`bun scripts/android-strings.ts`), then run
+the checks of [Lint](#lint).
+
+### What the nightly catch-up may touch
+
+The nightly catch-up (`shiori-android-catch-up`) changes `android/` and nothing else: never
+`ios/`, `server/`, `shared/` (schema included), `scripts/` or the docs. Its pull request must
+not start the iOS check, which takes about an hour. When an iOS commit asks for something
+outside `android/` once Android is ported (an operation field to drop, a field to deprecate,
+a fixture to remove), Android only stops reading it in Kotlin; the cleanup itself is listed
+in the night's report and left to an iOS or server session. A field Android no longer reads
+but the shared operation still selects is harmless: the server keeps answering it.
+
 ## Lint
 
-Android Lint runs before every commit that touches `android/`, with the unit tests and the debug
+Android Lint runs before every commit that touches `android/` (the catch-up's; a ticket never
+does), with the unit tests and the debug
 build, and in the Build Android and Release Android workflows; an error fails them.
 
 ```bash
@@ -88,8 +106,7 @@ system bars, the share sheet, permissions, date pickers.
 
 A fade that changes — disabled, in progress, set aside — is `graphicsLayer { alpha = … }`, never
 `Modifier.alpha(…)`: the latter drops its layer at 1, and in a sheet the reshaped node stopped
-drawing (the portrait picker's confirm button vanished once a face was picked, 2026-11-25).
-`scripts/check-android-components.ts` refuses it in components.
+drawing. `scripts/check-android-components.ts` refuses it in components.
 
 The design conventions of [ios-guide.md](ios-guide.md#design-conventions) hold on Android
 word for word — large cards at one fixed height, a card never growing past its frame, the date
@@ -109,16 +126,20 @@ and the App Store fixtures with `--ez showcase true`. The app's language is set 
 
 ## Releasing on Google Play
 
-**The account is an organisation** (decided 2026-11-25), owned by `thibaut@polyforms.co`, for
+**The account is an organisation**, owned by `thibaut@polyforms.co`, for
 the user's sole proprietorship (entreprise individuelle, SIREN registered since 2017) through its
 free D-U-N-S number. An organisation account has no closed-test requirement: production opens
 once the listing and declarations are complete. A personal account would have needed 12 testers
 opted in to a closed test for 14 days in a row first.
 
 
-One tag ships both apps: `v<version>` starts `release-ios.yml` and `release-android.yml` with the
-same version. `android-v<version>` (or a manual run of Release Android, which picks the track)
-reruns Android alone. The Android workflow:
+**While Google Play is not open, a release is iOS alone**: the tag is `ios-v<version>`, after
+the release catch-up above. Once the listing and declarations are accepted, every release
+ships both apps: the catch-up, the changed screens captured on the emulator, the build
+installed on the user's Pixel 8 and their validation, then one tag `v<version>`, which starts
+`release-ios.yml` and `release-android.yml` with the same version. `android-v<version>` (or a
+manual run of Release Android, which picks the track) reruns Android alone. The Android
+workflow:
 
 - refuses a tag whose version is not the first heading of `CHANGELOG.md`, and sends the first
   section of `CHANGELOG.md` / `CHANGELOG.fr.md` as Play's "What's new" (500 characters each);
@@ -131,8 +152,7 @@ Play accepts only drafts until the app's first release has been rolled out by ha
 Console. After that rollout, set the repository variable `PLAY_RELEASE_STATUS` to `completed`
 so the internal track goes live on its own. Production stays a draft.
 
-**Signing.** Play App Signing holds the app signing key. The upload key was generated on
-2026-11-25 and lives outside git, in `~/Code/.shiori-android/` (`upload.jks`, `upload.env`,
+**Signing.** Play App Signing holds the app signing key. The upload key lives outside git, in `~/Code/.shiori-android/` (`upload.jks`, `upload.env`,
 mode 600, alias `upload`). CI reads it from the secrets `ANDROID_UPLOAD_KEYSTORE` (base64),
 `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`.
 A lost upload key is reset through Play Console support, never by changing the app signing key.

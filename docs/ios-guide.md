@@ -130,8 +130,7 @@ struct DiscoverScreen: View {
 
 - **One `onAction` per page, over an `enum`.** The screen's `switch` is exhaustive: an action
   added to the page and forgotten in the screen does not compile. A page with a dozen
-  `var onX: () -> Void = {}` closures compiles with one left unwired and silently does nothing
-  — `HomePage`'s sixteen closures are the case this rule exists for.
+  `var onX: () -> Void = {}` closures compiles with one left unwired and silently does nothing.
 - An organism with one or two actions takes plain closures; the enum is for pages.
 - **An action the page waits on is `async`**, awaited through `AsyncButton` /
   `AsyncToolbarButton`, which draw the progress and disable the control while it runs. A page
@@ -247,8 +246,7 @@ final class DiscoverViewModel {
 - The launch shows `LaunchCurtain`, held until `AuthRoot` has something settled behind it.
 - **A tap navigates at once.** Tapping a cover, a row or a link pushes the page in the same
   frame, with what the list already knows (cover, title) and a loader for the rest; the page
-  loads itself, nothing is awaited before the push. A tap that seems to do nothing is a bug: on
-  2026-11-16 a cover in Actualités waited for its book before opening.
+  loads itself, nothing is awaited before the push. A tap that seems to do nothing is a bug.
 
 ### Failures
 
@@ -379,7 +377,7 @@ English; the copy inside is French like the app's.
 A capture for a validation is taken on the reader's iPhone ("TiPhone junior", plugged in by
 USB): it costs the Mac no simulator, no gigabytes of RAM and no CPU, and shows the real
 device. The simulator is the fallback, when the iPhone is not plugged in or another session
-holds it for too long.
+holds it.
 
 ```bash
 scripts/device-capture.sh home build/captures/home.png
@@ -387,6 +385,15 @@ scripts/device-capture.sh library dark build/captures/library-dark.png
 scripts/device-capture.sh home light out.png -- -showcase-prompts audible,kindle
 SKIP_BUILD=1 scripts/device-capture.sh news out.png   # the build already on the phone
 ```
+
+Several screens in one run: `scripts/device-capture.sh --batch build/captures home library:dark
+news@bottom book:dark`. The app launches once. Each later screen comes from a showcase link,
+`shiori://showcase?screen=<name>&appearance=light|dark&anchor=center|bottom|<0-1>`
+(`ShowcaseSwitch`, Debug-only), which replaces the per-screen launch arguments and redraws the
+signed-in root from the start. A capture is kept once two in a row agree. Files are named
+`<dir>/<screen>[-<appearance>][-<anchor>].png`, and the arguments after `--` apply to the whole
+run. `premium-member` and `premium-member-store` keep a launch of their own, since their
+Premium state is read at launch.
 
 The script builds with `scripts/ios-build.sh device` (Debug, `generic/platform=iOS`, in Xcode's
 own DerivedData from the main checkout, at `<slot>/build/dd` with the main checkout's
@@ -400,22 +407,8 @@ The build itself also takes the Mac's single heavy-build slot, `~/.cache/build-s
 (shared with every `xcodebuild` of every project on the Mac), and releases it the moment it
 ends.
 
-Measured on 2026-11-25 (iPhone 15 Pro, iOS 27.2.1):
-
-| Step | Time |
-|---|---|
-| First build into a fresh `build/dd` | ~6 min (plus any wait on the shared package cache) |
-| Rebuild after a Swift edit | 40–50 s |
-| Install over the existing app | 4–11 s |
-| Covers copied (once) | 2 s |
-| Launch, settle and capture | 6–7 s |
-| A capture with no rebuild (`SKIP_BUILD=1`) | 7.5 s end to end |
-| UI test route (`DeviceScreenTest`, built) | ~56 s |
-
-What it costs the Mac (8 cores, sampled every 1–2 s over the build tools and `devicectl`): a
-capture after a one-file edit took 54 s and about 37 CPU-seconds, 69 % of one core on average,
-221 % at its peak; a capture with no rebuild took 8 s and under 1 CPU-second. No simulator
-stays up between captures, so nothing is spent while idle.
+A capture with no rebuild (`SKIP_BUILD=1`) takes a few seconds; no simulator stays up between
+captures, so nothing is spent while idle.
 
 **The iPhone is signed in to the reader's real account.** A capture must leave it as it found
 it, which the showcase guarantees in Debug builds (`ShowcaseDevice.swift`):
@@ -448,15 +441,15 @@ What the iPhone cannot do, and the way round:
   cannot wait uses the simulator.
 - **A locked phone.** Installing works locked, launching does not: the script stops and says
   to unlock it. Auto-Lock set to Never keeps it ready while plugged in.
-- **Unit tests** run on the iPhone too, with no simulator: `scripts/ios-test.sh` (every unit
-  test), `scripts/ios-test.sh HomeViewModelTests` (one suite), `--rerun` to run again without
-  compiling. It compiles once for `generic/platform=iOS` (`build-for-testing`, under the build
-  slot), then runs on the phone without building (`test-without-building`, under
-  `build/ios-device.lock`), and prints the count and the failures. The host app
-  stays an empty screen while XCTest drives it (`ShioriApp.hostsUnitTests`), so it neither
-  reads the account nor registers the phone; the tests write only to throwaway defaults
-  suites. The tests and `device-capture.sh` share one build: after the tests, the capture's
-  build takes 22 s. With no iPhone the same command runs on the simulator.
+- **Unit tests** run on the iPhone too, with no simulator, once per batch at the push
+  (`scripts/pre-push.sh`): no ticket runs them. `scripts/ios-test.sh` runs every unit test,
+  `scripts/ios-test.sh HomeViewModelTests` one suite, `--rerun` again without compiling. It
+  compiles once for `generic/platform=iOS` (`build-for-testing`, under the build slot), then
+  runs on the phone without building (`test-without-building`, under `build/ios-device.lock`),
+  and prints the count and the failures. The host app stays an empty screen while XCTest
+  drives it (`ShioriApp.hostsUnitTests`), so it neither reads the account nor registers the
+  phone; the tests write only to throwaway defaults suites. With no iPhone the same command
+  runs on the simulator.
 - **The status bar** shows the phone's real time and battery, not Apple's 9:41: the App Store
   captures stay on the simulator (`scripts/screenshots.sh`).
 
@@ -474,7 +467,8 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   data comes from the fixtures. A cached ViewModel takes `caching: false` (Discover's
   `snapshots: .none`), so a test neither reads nor leaves a snapshot on disk.
 - The doubles every test shares — `Boom`, `Flag`, `Calls` — are in `ShioriTests/Support/`.
-- The Build workflow runs `ShioriTests` at release: the iOS release workflow calls it first, and a failure blocks the upload and the submission. A push to main does not build the app; run the workflow by hand to check it sooner.
+- The suite runs once per batch, at the push (`scripts/pre-push.sh`), on every pull request
+  that touches the app, and at release, where a failure blocks the upload and the submission.
 - `ShioriUITests` keeps the end-to-end screenshots; it is not where logic is tested.
 
 ## Design conventions
@@ -486,7 +480,7 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   green. A destructive button's icon is red too — with `.labelStyle(.row)` it stays accent
   blue unless coloured.
 - **Gold means Premium, and only Premium.** Pills and labels stay white on glass, with one
-  exception chosen by the user on 2026-12-02: the reader's Premium status is drawn in gold
+  exception: the reader's Premium status is drawn in gold
   (`PremiumGold`), as the ring of `PremiumAvatar` and the `PremiumBadge` beside their name on
   the settings' profile row. Gold is never used for anything else.
 - **A rail holding one card draws it full width**: the screen's width less its 20 pt margins,
@@ -533,15 +527,15 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   once refused. A two-state button is an `ActionToggle`: it shows the state, not the action —
   on, its symbol on white; off, the same symbol slashed, on glass — turns over at once, and
   shakes back if the server refuses. VoiceOver says the action.
-- **A button that needs no answer acts at once** (user's word, 2026-12-08). Adding to a list,
+- **A button that needs no answer acts at once**. Adding to a list,
   watching (« Guetter »), marking read, a favourite, a recommendation taken: the done state is
   drawn on the tap (after the menu folds, ≈450 ms), the request leaves behind it, and a refusal
   puts the old state back with a shake. No ring, never a wait. A bar button of that kind is an
   `AsyncToolbarButton(showsRing: false)`.
 - **The ring is only for a button whose next step waits on the server**: it verifies something
   (a save in a sheet, a sign-in, a connection, a payment) or opens a page with what comes back
-  (a scan, an import). There, one working state for every button (board « Bouton en cours »,
-  validated 2026-12-07), as the App Store's « Obtenir »: `.actionWorking(isWorking)` on the button and its label in
+  (a scan, an import). There, one working state for every button (board « Bouton en cours »),
+  as the App Store's « Obtenir »: `.actionWorking(isWorking)` on the button and its label in
   `WorkingLabel`. Never greyed and never `.disabled` while it works: taps are ignored, the look
   stays. Nothing shows for a call shorter than 300 ms; once shown, the ring stays 0.5 s at
   least. Then a capsule in the action style contracts into a circle of its own height holding
@@ -570,7 +564,7 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   (https://icon-sets.iconify.design/arcticons/kindle/). The board uses the same files, under
   `project/logos/`. Amazon keeps `amazon-logo`.
 
-- **Light mode is designed, not inherited** (user's decision, 2026-12-11: most readers use it).
+- **Light mode is designed, not inherited** (most readers use it).
   A page's hero follows the scheme: `CoverBackdrop` is a pale wash of the cover in light (the
   page's ground under the blurred cover, then 62 % of `systemBackground` over it) and a darkened
   ground in dark; its text uses `Color.primary`, never `.white`. A card's backdrop
@@ -585,7 +579,7 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   - **A hero's lesser lines** (author, date, origin, chevrons) over the wash take
     `.heroSecondary` or `.heroInk(x)` (`HeroInk`), never `.secondary` or a bare
     `Color.primary.opacity(x)` under 0.7: in light they hold 70 % of the page's ink, 4.5:1
-    over any cover (user's decision, 2026-12-11); in dark they keep their own ink.
+    over any cover; in dark they keep their own ink.
   Never force `.environment(\.colorScheme, .dark)` on a section that lies on the page; only on
   what lies on a cover. A forcing the app ships says why just above it,
   `// Dark in both schemes: <why>` (on a cover, the camera on black, an immersive wall, a
@@ -625,6 +619,7 @@ scripts/ios-build.sh sim             # Debug for the shared simulator
 scripts/ios-build.sh release         # Release, unsigned: bun run ios:release-check
 scripts/ios-test.sh [Suite…]         # the unit tests, on the iPhone, else on the simulator
 scripts/ios-test.sh --rerun Suite    # again, without compiling
+scripts/pre-push.sh                  # every push-time check, the suite and Release included
 ```
 
 Each one copies the gitignored files a slot lacks from the main checkout
@@ -638,69 +633,34 @@ the errors alone on failure and writes the full log under `build/`. Why one plac
 - **The compilation cache is shared by every checkout**
   (`COMPILATION_CACHE_ENABLE_CACHING=YES`, the store beside Xcode's DerivedData, prefix
   mappings that take the checkout's path out of the keys). A slot that reaches a tree another
-  checkout already compiled replays it. It needs explicit modules: the old
-  `SWIFT_ENABLE_EXPLICIT_MODULES=NO` is gone, and the CoreTelephony error it worked around did
-  not come back in six builds from nothing on Xcode 27.2.
+  checkout already compiled replays it. It needs explicit modules: never pass
+  `SWIFT_ENABLE_EXPLICIT_MODULES=NO`.
 - **One build at a time on the Mac, every project included.** The slot is
   `~/.cache/build-slot-1.lock`; each wait is written to `~/.cache/build-slot.log`.
 - **The Apollo code keeps its time.** `apollo-ios-cli` rewrites every file it generates;
   the scripts regenerate only when an input changed and stamp the files by content
   (`scripts/stable-mtimes.py --by-content`).
 
-### Build times
+### What makes a build long
 
-Measured on 2026-12-11 and 12 (MacBook Pro M1 Pro, 8 cores, 16 GB, Xcode 27.2; 1,382 Swift
-files in the app target). "Quiet" is the Mac with nothing else compiling; "busy" is the same
-command while another session ran its checks or the other app (Palier) built, the swap full
-(13 to 16 GB used).
-
-| Build (Debug, simulator, in a slot) | Quiet | Busy |
-|---|---|---|
-| From nothing, old settings | 3 min 27 | 14 min 15 |
-| From nothing, cache on, nothing in it | 2 min 37 | 12 min 44 |
-| From nothing, the tree already in the cache (same slot or another) | 53 s | 1 min 39 to 4 min 55 |
-| Nothing changed | 16 to 38 s | 1 min 35 |
-| 5 files edited (bodies) | not measured | 11 min 34 (beside `install-device.sh`, which took no slot) |
-| 50 files edited | 1 min 28 | |
-| 105 files differ (`git switch` across 20 commits) | 2 min 27 to 3 min 37 | |
-| Apollo regenerated, nothing changed (391 files' times moved) | 50 s | |
-| The same, times stamped by content | 16 s | |
-
-| Other | Time |
-|---|---|
-| Unit tests on the iPhone: compile from nothing for the device (busy) | 5 min 50 |
-| The run itself, 509 tests | 52 s |
-| One suite (19 tests): compile 16 s, run | 55 s |
-| One suite again, `--rerun` | 36 s |
-| `ios-build.sh device` after the tests (same products) | 22 s |
-| Release from nothing (busy) | 6 min 01 |
-| Release, the tree already in the cache | 23 s |
-| Unit tests on the simulator after a simulator build: compile 41 s, run | 66 s |
-
-What they say:
-
-- **The Mac, not the code, makes a build long.** The same build takes four times longer
-  beside another one. Whatever compiles or tests heavily takes the slot; nothing heavy runs
-  outside it (`install-device.sh` did until 2026-12-12).
+- **The Mac, not the code.** The same build takes four times longer beside another one.
+  Whatever compiles or tests heavily takes the slot; nothing heavy runs outside it.
 - **A slot kept warm costs one to four minutes a ticket**, a fresh worktree a whole build:
   never create one.
 - **A targeted test run saves nothing.** Compiling is the cost, and the run has a floor of
-  about 35 s (install, launch): one suite takes as long as the 509 tests. No ticket runs them: the whole suite runs once
-  per batch, before the push (the user's word of 2026-12-14).
-- **One destination per ticket: the iPhone.** Captures and tests share its build. The
-  simulator is the fallback, and costs a second build (41 s to several minutes).
+  install and launch: one suite takes as long as the whole suite. No ticket runs them.
+- **One destination per ticket: the iPhone.** The simulator is the fallback, and costs a second
+  build.
 - **Disk.** A slot's `build/dd` holds 1.4 GB per destination and configuration (3.5 GB with
-  simulator, iPhone and Release); the shared cache grew to 3.7 GB over this study and is
-  purged with Xcode's DerivedData by the weekly cleaning.
-- **Not done: splitting the app target into one package per feature.** Every build pays the
-  module's interface again (25 to 50 s) and an interface change recompiles across features
-  (105 files changed, about 900 recompiled). Packages would bring a one-feature ticket from
-  1 to 3 min 30 down to under a minute, for weeks of work on 950 files (access control on
-  every shared type). Not worth it while the Mac's load is the larger cost.
+  simulator, iPhone and Release); the shared cache is purged with Xcode's DerivedData by the
+  weekly cleaning.
+- **The app target is not split into one package per feature.** Packages would shorten a
+  one-feature build, for weeks of work on access control across every shared type. Not worth it
+  while the Mac's load is the larger cost.
 
 ## Known divergences
 
-What is left, as of 2026-10-15, once every domain and the leftovers were brought in line:
+What is left out of line:
 
 - **App-level services** still read their APIs directly — `OnboardingGate`,
   `SubscriptionStore`, `PushRegistrar`, the Audible and Kindle background syncs. They are not
