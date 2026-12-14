@@ -26,8 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.authors.FollowedAuthor
-import com.polyforms.shiori.features.authors.components.organisms.PersonPortraitRail
-import com.polyforms.shiori.features.authors.components.organisms.PortraitPerson
 import com.polyforms.shiori.features.home.components.organisms.PosterRow
 import com.polyforms.shiori.features.home.components.organisms.PosterRowItem
 import com.polyforms.shiori.features.library.BookShelf
@@ -37,7 +35,6 @@ import com.polyforms.shiori.features.library.components.organisms.LibraryLink
 import com.polyforms.shiori.features.library.components.organisms.LibraryLinkRows
 import com.polyforms.shiori.features.library.shelfLabel
 import com.polyforms.shiori.features.narrators.NarratorRow
-import com.polyforms.shiori.features.series.components.organisms.SeriesCardRail
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
@@ -51,7 +48,6 @@ import com.polyforms.shiori.shared.components.molecules.FilterPill
 import com.polyforms.shiori.shared.components.molecules.FilterPills
 import com.polyforms.shiori.shared.components.molecules.RowHeader
 import com.polyforms.shiori.shared.components.molecules.RowHeaderStyle
-import com.polyforms.shiori.shared.platform.LargeTitle
 import kotlinx.coroutines.launch
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.layout.Row
@@ -70,21 +66,17 @@ sealed interface LibraryShelvesAction {
     data object OpenWishlist : LibraryShelvesAction
     data class OpenGenre(val genre: BookGenre) : LibraryShelvesAction
     data class SelectFormat(val format: BookFormat?) : LibraryShelvesAction
-    data class SelectSubgenre(val subgenre: String?) : LibraryShelvesAction
     data class Menu(val book: Book, val action: BookQuickAction) : LibraryShelvesAction
     data object Refresh : LibraryShelvesAction
 }
 
-/** The Library's first page, or a genre's: rails of covers, sagas and people under pills. */
+/** The Library's first page: rails of covers under pills. A genre tile opens "Livres" on its genre. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryShelvesPage(
     shelves: LibraryShelves,
     formats: List<BookFormat>,
     selectedFormat: BookFormat?,
-    genre: BookGenre?,
-    subgenres: List<String>,
-    selectedSubgenre: String?,
     isLoading: Boolean,
     errorMessage: String?,
     onAction: suspend (LibraryShelvesAction) -> Unit,
@@ -103,10 +95,9 @@ fun LibraryShelvesPage(
     }, Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom()), verticalArrangement = Arrangement.spacedBy(30.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                // The tab's root draws its name in the bar that scrolls away, with the avatar; a
-                // genre page, pushed, keeps its own large title.
-                if (genre != null) LargeTitle(genre.label) else Spacer(Modifier.statusBarsPadding().height(64.dp))
-                if (genre == null && !shelves.isEmpty) {
+                // The tab's root draws its name in the bar that scrolls away, with the avatar.
+                Spacer(Modifier.statusBarsPadding().height(64.dp))
+                if (!shelves.isEmpty) {
                     LibraryLinkRows(shelves.series.isNotEmpty(), shelves.authors.isNotEmpty(), shelves.narrators.isNotEmpty(), shelves.offersPile) { link ->
                         send(
                             when (link) {
@@ -120,9 +111,7 @@ fun LibraryShelvesPage(
                         )
                     }
                 }
-                if (genre != null && subgenres.isNotEmpty()) {
-                    FilterPills(subgenres.map { FilterPill(it, it) }, selectedSubgenre, { send(LibraryShelvesAction.SelectSubgenre(it)) })
-                } else if (formats.size > 1) {
+                if (formats.size > 1) {
                     FilterPills(formats.map { FilterPill(it.name, it.shelfLabel) }, selectedFormat?.name, { id ->
                         send(LibraryShelvesAction.SelectFormat(id?.let { BookFormat.valueOf(it) }))
                     })
@@ -135,12 +124,12 @@ fun LibraryShelvesPage(
                         errorMessage != null -> FailureState(L("Bibliothèque indisponible"), errorMessage) { onAction(LibraryShelvesAction.Refresh) }
                         else -> EmptyState(
                             "book.pages",
-                            if (genre == null) L("Votre bibliothèque est vide") else L("Aucun livre de ce genre"),
+                            L("Votre bibliothèque est vide"),
                             L("Scannez la couverture d'un livre pour commencer."),
                         )
                     }
                 }
-                genre == null -> {
+                else -> {
                     // "Récemment" is the head of "Livres", both newest shelved first: its header opens the whole list, as the wish list's do.
                     BookRail(BookShelf.RECENT, shelves.recent, PosterLabel.Context.RECENT, ::send, opens = BookShelf.ALL)
                     // The pile is a row at the top, not a rail.
@@ -149,29 +138,6 @@ fun LibraryShelvesPage(
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             RowHeader(L("Par genre"), Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE)
                             GenreTileGrid(shelves.genres) { send(LibraryShelvesAction.OpenGenre(it)) }
-                        }
-                    }
-                }
-                else -> {
-                    BookRail(BookShelf.TO_READ, shelves.toRead, PosterLabel.Context.PILE, ::send)
-                    BookRail(BookShelf.READ, shelves.readRecently, PosterLabel.Context.READ, ::send, title = L("Lus"))
-                    if (shelves.series.isNotEmpty()) {
-                        Rail(L("Séries"), { send(LibraryShelvesAction.OpenSeriesShelf) }) {
-                            SeriesCardRail(shelves.series) { send(LibraryShelvesAction.OpenSeries(it)) }
-                        }
-                    }
-                    if (shelves.authors.isNotEmpty()) {
-                        Rail(L("Auteurs"), { send(LibraryShelvesAction.OpenAuthors) }) {
-                            PersonPortraitRail(shelves.authors, { PortraitPerson(it.key, it.name, it.initials, it.portraitURL) }) {
-                                send(LibraryShelvesAction.OpenAuthor(it))
-                            }
-                        }
-                    }
-                    if (shelves.narrators.isNotEmpty()) {
-                        Rail(L("Narrateurs"), { send(LibraryShelvesAction.OpenNarrators) }) {
-                            PersonPortraitRail(shelves.narrators, { PortraitPerson(it.key, it.name, it.initials, it.portraitURL) }) {
-                                send(LibraryShelvesAction.OpenNarrator(it))
-                            }
                         }
                     }
                 }
@@ -212,9 +178,6 @@ private fun LibraryShelvesPagePreview() = PreviewSurface {
         ),
         formats = listOf(com.polyforms.shiori.shared.BookFormat.BOOK, com.polyforms.shiori.shared.BookFormat.MANGA),
         selectedFormat = null,
-        genre = null,
-        subgenres = emptyList(),
-        selectedSubgenre = null,
         isLoading = false,
         errorMessage = null,
     ) {}

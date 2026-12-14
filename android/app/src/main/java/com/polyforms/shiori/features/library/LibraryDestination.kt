@@ -38,7 +38,6 @@ sealed interface LibraryDestination {
     data class Author(val author: AuthorDestination) : LibraryDestination
     data class Narrators(val order: AuthorListOrder = AuthorListOrder.RECENT) : LibraryDestination
     data class Narrator(val narrator: NarratorDestination) : LibraryDestination
-    data class Genre(val genre: BookGenre) : LibraryDestination
     data object Wishlist : LibraryDestination
 
     companion object {
@@ -72,7 +71,6 @@ fun LibraryDestinationScreen(destination: LibraryDestination, client: LibraryCli
         is LibraryDestination.Author -> AuthorScreen(destination.author.key, destination.author.name)
         is LibraryDestination.Narrators -> NarratorShelfScreen(destination.order, library = client)
         is LibraryDestination.Narrator -> NarratorScreen(destination.narrator.key, destination.narrator.name)
-        is LibraryDestination.Genre -> LibraryShelvesScreen(destination.genre, client)
         LibraryDestination.Wishlist -> WishlistScreen()
     }
 }

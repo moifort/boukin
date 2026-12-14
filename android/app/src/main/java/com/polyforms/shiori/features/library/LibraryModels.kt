@@ -32,7 +32,6 @@ data class LibraryShelves(
     val readRecently: List<Book> = emptyList(),
     val favorites: List<Book> = emptyList(),
     val genres: List<GenreShelf> = emptyList(),
-    val subgenres: List<String> = emptyList(),
     val series: List<FollowedSeries> = emptyList(),
     val authors: List<FollowedAuthor> = emptyList(),
     val narrators: List<NarratorRow> = emptyList(),
