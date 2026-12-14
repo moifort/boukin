@@ -166,7 +166,7 @@ fun WishlistPage(
                 FilterPills(genres.map { FilterPill(it.name, it.label) }, selectedGenre?.name, { id -> send(WishlistAction.SelectGenre(id?.let { BookGenre.valueOf(it) })) })
             }
             // Each header opens "Livres", the latest added first: the whole list from the newest rail, else its own way in.
-            Rail(L("Récemment ajoutés"), wishlist.recentlyAdded(now).map { item(it, WishlistRail.Recent) }, opens = WishlistAction.OpenBooks(null))
+            Rail(L("Récemment ajoutés"), wishlist.recentlyAdded.map { item(it, WishlistRail.Recent) }, opens = WishlistAction.OpenBooks(null))
             Rail(L("Récemment disponibles"), wishlist.recentlyAvailable.map { item(WishlistEntry.OfEdition(it), WishlistRail.Available) }, opens = WishlistAction.OpenAvailableBooks)
             Rail(L("De votre bibliothèque"), items(WishlistSource.LIBRARY), opens = WishlistAction.OpenBooks(WishlistSource.LIBRARY))
             Rail(L("Conseillés par vos amis"), items(WishlistSource.FRIEND), opens = WishlistAction.OpenBooks(WishlistSource.FRIEND))
