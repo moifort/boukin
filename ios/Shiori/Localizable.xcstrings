@@ -12945,22 +12945,6 @@
         }
       }
     },
-    "Ouvre la page du narrateur" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the narrator's page"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre la page du narrateur"
-          }
-        }
-      }
-    },
     "Ouvre le lecteur" : {
       "localizations" : {
         "en" : {

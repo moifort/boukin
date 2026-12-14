@@ -710,9 +710,9 @@ struct ShowcaseScreen: View {
                     annex: AnnexVolume(
                         volume: Volume(number: nil, title: "Le Fils de l'aube", publishedIn: 2023, kind: .prequel),
                         title: "Le Fils de l'aube", coverURL: nil, author: "Pierce Brown",
-                        formats: BookFormat.book.takenAs
+                        format: .book
                     )
-                ) { _, _ in }
+                ) { _ in }
             }
         case "narrated-recording":
             NavigationStack {

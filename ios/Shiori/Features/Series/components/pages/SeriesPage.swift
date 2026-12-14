@@ -481,7 +481,7 @@ struct SeriesPage: View {
             } else {
                 // An annex, filed at no number, opens a page of its own, as a
                 // main volume does; the long press adds it at once on both.
-                let annex = AnnexVolume(volume: volume, title: title, coverURL: coverURL, author: author, formats: takenFormat.takenAs)
+                let annex = AnnexVolume(volume: volume, title: title, coverURL: coverURL, author: author, format: takenFormat)
                 Button { Task { await onAction(.openAnnex(annex)) } } label: { cover }
                     .buttonStyle(.plain)
                     .allowsHitTesting(addingTitle == nil)
