@@ -18,6 +18,7 @@ export const offlineCatalogues = () => {
   }))
   mock.module('~/domain/book/infrastructure/amazon-cover', () => ({
     amazonCoverOf: async () => undefined,
+    kindleCoverOf: async () => undefined,
   }))
   mock.module('~/domain/book/infrastructure/epagine-cover', () => ({
     epagineCoverOf: async () => undefined,
