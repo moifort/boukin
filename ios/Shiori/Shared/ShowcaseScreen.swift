@@ -15,7 +15,7 @@ struct ShowcaseScreen: View {
         "premium", "libraries", "libraries-all", "goodreads-same-book", "goodreads-progress",
         "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
-        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "profile", "profile-free", "premium-spent",
+        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
@@ -504,6 +504,11 @@ struct ShowcaseScreen: View {
                     notificationsBlocked: name == "settings-blocked",
                     appVersion: "1.4", buildNumber: "212"
                 ) { _ in }
+            }
+        case "changelog":
+            // Réglages → Version et nouveautés, from the preview notes.
+            NavigationStack {
+                ChangelogPage(entries: ChangelogEntry.previews, isLoading: false, errorMessage: nil) {}
             }
         case "profile", "profile-free":
             // The account page, its subscription row a subscriber's or, for

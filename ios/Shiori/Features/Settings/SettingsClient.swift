@@ -51,11 +51,32 @@ extension SettingsClient {
 
 extension ChangelogEntry {
     static let previews = [
-        ChangelogEntry(version: "1.4", date: nil, notes: ["Les découvertes du mois arrivent sur l'accueil."]),
+        ChangelogEntry(version: "1.4", date: nil, notes: [
+            "Les découvertes du mois arrivent sur l’accueil.",
+            "Des notes de version plus **compactes**.",
+        ]),
         ChangelogEntry(
             version: "1.3",
-            date: .now.addingTimeInterval(-86400 * 12),
-            notes: ["Les prix littéraires dans Découvrir.", "Le défi lecture entre amis."]
+            date: .now.addingTimeInterval(-86400 * 2),
+            notes: [
+                "Un mode clair entièrement redessiné.",
+                "Vos livres dans toutes les langues : chaque édition garde la langue et le titre imprimés sur sa couverture.",
+                "Photographiez une étagère : chaque livre arrive avec sa couverture, sans entamer votre quota de scans.",
+                "La pile à lire a sa propre page, avec ses livres et ses séries.",
+                "Les statistiques de lecture de vos amis.",
+                "Un livre audio téléchargé se lance immédiatement.",
+            ]
+        ),
+        ChangelogEntry(
+            version: "1.2",
+            date: .now.addingTimeInterval(-86400 * 13),
+            notes: [
+                "Une alerte à chaque nouveau tome de vos séries : à l’annonce, puis le jour de la sortie.",
+                "Importez votre bibliothèque Goodreads. Kindle suit aussi votre progression, chaque nuit.",
+                "Conseillez un livre à un ami, avec un petit mot.",
+                "Écoutez vos livres Audible directement depuis l’app, avec une minuterie pour vous endormir.",
+                "Une nouvelle icône.",
+            ]
         ),
     ]
 }
