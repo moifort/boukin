@@ -4,6 +4,7 @@ import com.polyforms.shiori.features.library.components.organisms.LibraryLinkRow
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import com.polyforms.shiori.features.discover.DiscoveryVolume
 import com.polyforms.shiori.features.series.UpNextTarget
+import com.polyforms.shiori.shared.components.molecules.ReplacedOnSwitch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,6 +92,11 @@ fun PilePage(
     selectedGenre: BookGenre?,
     isLoading: Boolean,
     errorMessage: String?,
+    /**
+     * The genre the rails on screen were cut for, which trails the pill while a genre never shown is
+     * on its way: they dim until it arrives, then give way in one beat.
+     */
+    shownGenre: BookGenre? = selectedGenre,
     onAction: suspend (PileAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -133,10 +139,18 @@ fun PilePage(
                     }
                 }
             } else {
-                if (sections.firstOrNull()?.kind != PileSectionKind.TO_FINISH) FollowOn()
-                sections.forEach { section ->
-                    Rail(section, ::send)
-                    if (section.kind == PileSectionKind.TO_FINISH) FollowOn()
+                // Another genre is another set of rails, not the same ones retouched: the old ones
+                // leave at once and the new ones fade in where they stand.
+                ReplacedOnSwitch(shownGenre, shownGenre != selectedGenre, spacing = 28.dp) {
+                        if (sections.firstOrNull()?.kind != PileSectionKind.TO_FINISH) FollowOn()
+                        sections.forEach { section ->
+                            Rail(section, ::send)
+                            if (section.kind == PileSectionKind.TO_FINISH) FollowOn()
+                        }
+                        // The sagas to continue came first, from their own snapshot: the books' rails are still on their way.
+                        if (sections.isEmpty() && isLoading) {
+                            Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        }
                 }
             }
         }

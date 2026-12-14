@@ -48,11 +48,12 @@ fun PileScreen(view: ShelvesView = ShelvesView(), client: LibraryClient = Librar
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         PilePage(
             viewModel.pile,
-            series.upNext.filter { viewModel.view.keeps(it) },
+            series.upNext.filter { viewModel.shownView.keeps(it) },
             viewModel.shownGenres,
             viewModel.view.genre,
             viewModel.isLoading,
             viewModel.errorMessage,
+            shownGenre = viewModel.shownGenre,
         ) { action ->
             when (action) {
                 is PileAction.OpenBook -> open(LibraryDestination.BookPage(action.book))

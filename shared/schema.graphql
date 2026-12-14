@@ -3341,7 +3341,7 @@ type LibraryShelves {
   """
   Under a `genre`, its subgenres the reader used, the most used first, in the reader’s language: the pills of the genre page. Empty otherwise.
   """
-  subgenres: [Subgenre!]!
+  subgenres: [Subgenre!]! @deprecated(reason: "The genre page is gone: a genre tile opens \"Livres\" on its genre pill.")
 
   """
   "Pile à lire": the pile, the book added last first. Twenty books at most, covers signed for those alone.

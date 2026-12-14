@@ -85,16 +85,11 @@ data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<Awai
     val isEmpty: Boolean get() = wishes.isEmpty() && awaited.isEmpty()
 
     /**
-     * What came onto the list in the last month, wished for or awaited, the latest first, each at
-     * the day it was added. An edition out is left to "Récemment disponibles": one cover in one of
-     * the two rails.
+     * The last books that came onto the list, whatever they are: wished for or awaited, out or not,
+     * however long ago, the latest first. An edition out may sit here and in "Récemment
+     * disponibles" both: the reader asked for this rail unfiltered.
      */
-    fun recentlyAdded(now: Instant = Instant.now()): List<WishlistEntry> {
-        val since = now.minusSeconds(RECENT_DAYS * 86_400L)
-        val entries = wishes.map { WishlistEntry.OfWish(it) } +
-            awaited.filter { it.state != AwaitedState.AVAILABLE }.map { WishlistEntry.OfEdition(it) }
-        return entries.filter { (it.addedAt ?: Instant.MIN) >= since }.sortedByDescending { it.addedAt ?: Instant.MIN }
-    }
+    val recentlyAdded: List<WishlistEntry> get() = entries.take(RECENTLY_ADDED_LIMIT)
 
     /**
      * The editions awaited that are out, the one the reader could have last first, whenever that
@@ -134,8 +129,8 @@ data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<Awai
     fun edition(book: Book): AwaitedEdition? = awaited.firstOrNull { it.cover.id == book.id }
 
     companion object {
-        /** How far back "Récemment ajoutés" reaches. */
-        const val RECENT_DAYS = 30
+        /** How many covers "Récemment ajoutés" holds at most. */
+        const val RECENTLY_ADDED_LIMIT = 10
 
         /** How many covers "Récemment disponibles" holds at most. */
         const val RECENTLY_AVAILABLE_LIMIT = 10

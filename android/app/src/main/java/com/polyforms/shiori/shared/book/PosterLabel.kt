@@ -82,10 +82,13 @@ data class PosterLabel(
                 if (since == null) PosterLabel(L("Ajouté")) else PosterLabel(added(since, now))
             ReadingStatus.READING -> {
                 val progress = book.progressUnderWay
+                // "depuis…" counts from the day the book was opened, not from its last page:
+                // `shelvedAt` moves with every page turned.
+                val opened = book.startedAt ?: since
                 when {
                     progress != null -> PosterLabel("$progress%", marksReading = true, progress = book.listeningProgress)
-                    since == null -> PosterLabel(L("Commencé"), marksReading = true)
-                    else -> PosterLabel(open(since, now), marksReading = true)
+                    opened == null -> PosterLabel(L("Commencé"), marksReading = true)
+                    else -> PosterLabel(open(opened, now), marksReading = true)
                 }
             }
             ReadingStatus.READ -> readLabel(book, now)

@@ -2,6 +2,7 @@ package com.polyforms.shiori.shared.components.molecules
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -235,6 +236,7 @@ data class FilterSwitch(val label: String, val isOn: Boolean)
  * right after "Tout", set apart by a hairline: it combines with whichever pill is picked, and
  * "Tout" turns it off too.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FilterPills(
     pills: List<FilterPill>,
@@ -247,8 +249,12 @@ fun FilterPills(
     val colors = Shiori.colors
     @Composable
     fun pill(label: String, on: Boolean, action: () -> Unit) {
+        // A page opened on a pill far down the row brings it into view.
+        val requester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        androidx.compose.runtime.LaunchedEffect(Unit) { if (on && selected != null) requester.bringIntoView() }
         Box(
             Modifier
+                .bringIntoViewRequester(requester)
                 .height(34.dp)
                 .clip(CircleShape)
                 .background(if (on) colors.label else colors.secondaryGroupedBackground)
