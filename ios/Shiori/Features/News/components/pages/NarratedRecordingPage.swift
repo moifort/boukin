@@ -28,7 +28,7 @@ struct NarratedRecordingPage: View {
                 }
                 .padding(.horizontal, 24)
                 narratorPill
-                NewsCardButtons(card: card, isWished: isWished, wishes: wishes, onAction: onAction)
+                NewsCardButtons(card: card, isWished: isWished, wishes: wishes, size: .page, onAction: onAction)
                     .padding(.top, 8)
             }
             .padding(.bottom, 32)

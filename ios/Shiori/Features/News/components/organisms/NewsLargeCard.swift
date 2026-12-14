@@ -194,6 +194,8 @@ struct NewsCardButtons: View {
     let card: NewsCard
     var isWished = false
     var wishes: NewsWishes = []
+    /// `.page` on a page of its own, as a book page's hero.
+    var size: AddMenuButton<EmptyView>.Size = .card
     let onAction: (NewsAction) async -> Void
 
     private var isTurnedDown: Bool { wishes.isTurnedDown(card) }
@@ -206,6 +208,8 @@ struct NewsCardButtons: View {
     private var buttons: some View {
         HStack(spacing: 8) {
             AddMenuButton(
+                // The size is spelled per instance of the generic button.
+                size: size == .page ? .page : .card,
                 done: done,
                 isTurnedDown: isTurnedDown,
                 onReconsider: { act(.reconsider(card)) },
@@ -222,7 +226,7 @@ struct NewsCardButtons: View {
                 )
             }
             if card.isDismissable {
-                NotInterestedToggle(isOn: isTurnedDown) { turnDown in
+                NotInterestedToggle(isOn: isTurnedDown, size: size) { turnDown in
                     await onAction(turnDown ? .dismiss(card) : .reconsider(card))
                 }
                 .disabled(done != nil && !isTurnedDown)

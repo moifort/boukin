@@ -17,7 +17,7 @@ struct ShowcaseScreen: View {
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
         "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "premium-spent",
         "premium-member", "premium-member-store",
-        "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "reading-progress", "reading-progress-saving",
+        "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "pile", "pile-books", "pile-series",
@@ -703,6 +703,20 @@ struct ShowcaseScreen: View {
                     work: AuthorWork(title: "Le Prince bâtard", publishedIn: 2013, coverURL: nil),
                     author: "Robin Hobb", isAdding: false
                 ) {}
+            }
+        case "annex-volume":
+            NavigationStack {
+                AnnexVolumePage(
+                    annex: AnnexVolume(
+                        volume: Volume(number: nil, title: "Le Fils de l'aube", publishedIn: 2023, kind: .prequel),
+                        title: "Le Fils de l'aube", coverURL: nil, author: "Pierce Brown",
+                        formats: BookFormat.book.takenAs
+                    )
+                ) { _, _ in }
+            }
+        case "narrated-recording":
+            NavigationStack {
+                NarratedRecordingPage(card: .released(.narrator(.preview, day: .now)), news: .preview) { _ in }
             }
         case "reading-progress":
             Color.clear.sheet(isPresented: .constant(true)) {
