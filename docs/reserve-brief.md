@@ -79,7 +79,7 @@ When a mission arrives, read CLAUDE.md (Workflow rules 5 to 13) and docs/board.m
   push** (the user's word of 2026-12-14, « pour les tests iOS au moment du push mais pas les
   tests e2e »). A ticket builds the app (`scripts/ios-build.sh`) and shows its captures; it
   never runs `scripts/ios-test.sh`, the whole suite or a part of it. Before the push, the
-  standby the parent asks runs the full suite (`scripts/ios-test.sh`) and the Release compile
+  parent itself runs the full suite (`scripts/ios-test.sh`) and the Release compile
   (`bun run ios:release-check`) on `main`, never the e2e suites (CLAUDE.md rules 1 and 4); a
   failure there holds the push and comes back to the ticket that caused it. Still keep `#if DEBUG` symbols inside their blocks: a
   Release-only break is found at the push, not by you.

@@ -85,10 +85,13 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    none awaiting the user's validation or a merge: one push per batch of tickets, user's word of
    2026-12-09, never a deploy per ticket while others are still open), the tree is
    clean and every commit on it was validated (a merge into `main` is that validation), and at
-   the latest at the end of a day of work. Before the push a standby reruns the checks of rule 1
+   the latest at the end of a day of work. Before the push the parent itself reruns the checks of rule 1
    on `main`, with the Release compile and the full iOS suite that tickets no longer run
-   (skipped only when they already passed on that exact tree; never the e2e suites); after it, a standby follows CI to the end by `headSha`, checks the migrations in
-   the Deploy log, installs the build on the user's iPhone and the parent reports in one line.
+   (skipped only when they already passed on that exact tree; never the e2e suites); after it,
+   the parent follows CI to the end by `headSha`, checks the migrations in the Deploy log,
+   installs the build on the user's iPhone and reports in one line. These push-time checks,
+   the push and the install are the parent's own work, never handed to a standby (the user's
+   word of 2026-12-14).
    A red check, a dirty tree or work still awaiting validation holds the push, and the parent
    says why. This standing word covers `git push origin main` only: never a tag or a release,
    never a force push, never the lib (`polyforms-stack` still waits for « push lib »). A child
@@ -242,7 +245,8 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    so plainly before the ticket leaves, with what it would do instead; a reply that only
    agrees and dispatches is a fault. The user still decides, and once they have, the parent
    carries it out without reopening it. It edits no app
-   code, builds nothing and opens no simulator; the only files it writes are the rules and docs
+   code and opens no simulator; the only builds it runs are the push-time checks and the
+   iPhone install of rule 4; the only files it writes are the rules and docs
    of this workflow. The standbys run on Opus 5.5 (`set_session_model`), **never on Sonnet**:
    tried on 2026-11-18, its first screen was not acceptable to the user. The parent raises one
    standby to Fable only for a hard ticket (a performance hunt, a bug that crosses features, a
