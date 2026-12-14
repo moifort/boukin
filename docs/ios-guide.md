@@ -685,7 +685,8 @@ What they say:
 - **A slot kept warm costs one to four minutes a ticket**, a fresh worktree a whole build:
   never create one.
 - **A targeted test run saves nothing.** Compiling is the cost, and the run has a floor of
-  about 35 s (install, launch): one suite takes as long as the 509 tests. Run them all.
+  about 35 s (install, launch): one suite takes as long as the 509 tests. No ticket runs them: the nightly scheduled task
+  runs the whole suite (the user's word of 2026-12-14).
 - **One destination per ticket: the iPhone.** Captures and tests share its build. The
   simulator is the fallback, and costs a second build (41 s to several minutes).
 - **Disk.** A slot's `build/dd` holds 1.4 GB per destination and configuration (3.5 GB with

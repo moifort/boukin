@@ -75,13 +75,13 @@ When a mission arrives, read CLAUDE.md (Workflow rules 5 to 13) and docs/board.m
   simulator for half an hour; it is the night's job. To check a flow, replay that flow alone on the
   installed build (`run.sh --no-install <flow>` on Android, `--no-build <flow>` on iOS), never a
   whole run, and never two suites at once.
-- **The whole iOS suite, once per ticket; the Release compile once per batch** (the user's
-  word of 2026-12-11, « on va pas attendre 28 minutes à chaque fois »). `scripts/ios-test.sh`
-  runs the 509 unit tests in under a minute once the slot is compiled, and one suite takes as
-  long as all of them (the run has a floor of 35 s; compiling is the cost and is the same):
-  never pick tests, run them all, before asking for the iOS validation. The Release compile
-  (`bun run ios:release-check`) runs once per batch, before the push, by the standby the
-  parent asks (CLAUDE.md rules 1 and 4). Still keep `#if DEBUG` symbols inside their blocks: a
+- **No iOS test suite in a ticket; the Release compile once per batch** (the user's word of
+  2026-12-14, « on le fait pas, c'est juste la tâche planifiée de nuit qui le fait »). A ticket
+  builds the app (`scripts/ios-build.sh`) and shows its captures; it never runs
+  `scripts/ios-test.sh`, the whole suite or a part of it: the nightly scheduled task runs the
+  full suite, and a failure it finds comes back as its own ticket. The Release compile
+  (`bun run ios:release-check`) runs once per batch, before the push, by the standby the parent
+  asks (CLAUDE.md rules 1 and 4). Still keep `#if DEBUG` symbols inside their blocks: a
   Release-only break is found at the push, not by you.
 - **One turn per result.** Chain your steps in one turn; end a turn only when you have something
   to show the user or a question for them, never after each small step.

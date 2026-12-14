@@ -54,12 +54,12 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
 
 1. Verify the build before committing: `bunx nitro prepare && bunx tsc --noEmit`, `bun test`,
    `bunx biome check`, and `bun run schema:check` when the schema changed; when `ios/` changed,
-   the iOS tests of what changed: the **full** iOS suite only when logic changed (a view model, a
-   rule, a data flow), the tests of the touched screen for a colour, text or layout change. The
-   Release compile (`bun run ios:release-check`: every other build is Debug, and a `#if DEBUG`
-   symbol used outside its block broke the nightly archive on 2026-11-29) and the full iOS suite
-   run **once per batch, before the push** (rule 4), not per ticket: the user's word of
-   2026-12-11, « on va pas attendre 28 minutes à chaque fois »; when `android/`
+   a build of the app (`scripts/ios-build.sh`). **No session runs the full iOS suite**: the
+   nightly scheduled task does (the user's word of 2026-12-14, « on le fait pas, c'est juste la
+   tâche planifiée de nuit qui le fait »; before it, 2026-12-11, « on va pas attendre 28 minutes
+   à chaque fois »). The Release compile (`bun run ios:release-check`: every other build is
+   Debug, and a `#if DEBUG` symbol used outside its block broke the nightly archive on
+   2026-11-29) runs **once per batch, before the push** (rule 4), not per ticket; when `android/`
    changed, `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` and
    `bun scripts/check-android-components.ts`. CI is not a linter — a lint error must never be discovered from a red
    pipeline. A red that reaches `main` anyway is still fixed by the session that pushed it; one left
@@ -85,8 +85,8 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    2026-12-09, never a deploy per ticket while others are still open), the tree is
    clean and every commit on it was validated (a merge into `main` is that validation), and at
    the latest at the end of a day of work. Before the push a standby reruns the checks of rule 1
-   on `main`, with the Release compile and the full iOS suite that tickets no longer run (skipped
-   only when they already passed on that exact tree); after it, a standby follows CI to the end by `headSha`, checks the migrations in
+   on `main`, with the Release compile that tickets no longer run (skipped only when it already
+   passed on that exact tree; the full iOS suite is left to the nightly task); after it, a standby follows CI to the end by `headSha`, checks the migrations in
    the Deploy log, installs the build on the user's iPhone and the parent reports in one line.
    A red check, a dirty tree or work still awaiting validation holds the push, and the parent
    says why. This standing word covers `git push origin main` only: never a tag or a release,
