@@ -60,8 +60,6 @@ import { coversFoundOnAmazon } from '~/system/migration/migrations/062-covers-fo
 import { serbianShelfCaughtUp } from '~/system/migration/migrations/063-serbian-shelf-caught-up'
 import { goodreadsShelfCaughtUp } from '~/system/migration/migrations/064-goodreads-shelf-caught-up'
 import { cataloguesCorrected } from '~/system/migration/migrations/065-catalogues-corrected'
-import type { Migration } from '~/system/migration/types'
-
 // Forward-only, sequential, no rollback. Adding a new optional field or a new
 // collection needs no migration — only renaming, restructuring, or removing
 // stale data does.
@@ -69,6 +67,8 @@ import type { Migration } from '~/system/migration/types'
 // Numbering resumed at 4 after the database was reset: `migration-meta` in
 // production records version 2, or 3, left by the migrations this list held
 // before, and the runner skips any version at or below the one recorded.
+import { kindleCoversByAsin } from '~/system/migration/migrations/066-kindle-covers-by-asin'
+import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
   booksCarryTheirShelfDate,
@@ -132,4 +132,5 @@ export const migrations: Migration[] = [
   serbianShelfCaughtUp,
   goodreadsShelfCaughtUp,
   cataloguesCorrected,
+  kindleCoversByAsin,
 ]
