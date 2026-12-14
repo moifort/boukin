@@ -255,6 +255,7 @@ export const createFakeFirestore = () => {
     if (op === '>=') return held !== undefined && sortValue(held) >= sortValue(value)
     if (op === '>') return held !== undefined && sortValue(held) > sortValue(value)
     if (op === '<') return held !== undefined && sortValue(held) < sortValue(value)
+    if (op === '<=') return held !== undefined && sortValue(held) <= sortValue(value)
     if (op === 'in') return Array.isArray(value) && value.includes(held)
     if (op === 'array-contains') return Array.isArray(held) && held.includes(value)
     if (op === 'array-contains-any')
@@ -262,7 +263,7 @@ export const createFakeFirestore = () => {
         Array.isArray(held) && Array.isArray(value) && value.some((wanted) => held.includes(wanted))
       )
     throw new Error(
-      `fake-firestore only supports '==', '!=', '>=', '>', '<', 'in', 'array-contains' and ` +
+      `fake-firestore only supports '==', '!=', '>=', '>', '<', '<=', 'in', 'array-contains' and ` +
         `'array-contains-any' queries, got '${op}'`,
     )
   }

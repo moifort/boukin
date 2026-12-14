@@ -3,6 +3,7 @@ import {
   alertIsDue,
   alertMayStillBeDue,
   alertOf,
+  alertSinceOf,
   audibleTitlesOf,
   awaitableFormatsOf,
   awaitedIdOf,
@@ -432,18 +433,20 @@ export namespace AwaitedEditionUseCase {
    *  that Audible has not confirmed yet is left unmarked while its grace lasts,
    *  so the look that confirms it still brings its alert. */
   export const sendAlerts = async (now = new Date()): Promise<{ readers: number }> => {
+    const today = todayOf(now)
+    // Only the releases out in the grace: no other edition's alert can be
+    // due. One out earlier is left as it stands rather than marked, where the
+    // pass once read every edition awaited every morning to mark it.
+    const watches = await AwaitedEditionQuery.watchesOutBetween(alertSinceOf(today), today)
+    if (watches.size === 0) return { readers: 0 }
     const subscribers = await EntitlementQuery.subscribers(now)
     // Told to subscribers only: there is no free plan.
-    const all = (await AwaitedEditionQuery.all()).filter((awaited) =>
+    const all = (await AwaitedEditionQuery.byWatchKeys([...watches.keys()])).filter((awaited) =>
       subscribers.has(awaited.userId),
     )
-    const [watches, languages] = await Promise.all([
-      AwaitedEditionQuery.watches(all.map((awaited) => awaited.watchKey)),
-      // The alert is written in the reader's language of today, not the one
-      // the edition was awaited in: one getAll for the pass.
-      UserQuery.languagesOf(all.map((awaited) => awaited.userId)),
-    ])
-    const today = todayOf(now)
+    // The alert is written in the reader's language of today, not the one
+    // the edition was awaited in: one getAll for the pass.
+    const languages = await UserQuery.languagesOf(all.map((awaited) => awaited.userId))
     const reached = new Set<UserId>()
     for (const awaited of all) {
       const view = viewOf(awaited, watches.get(awaited.watchKey), today)

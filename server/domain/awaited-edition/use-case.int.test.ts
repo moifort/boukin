@@ -480,6 +480,8 @@ describe('a recording Audible confirms late', () => {
     expect(pushed).toEqual(['« Vent et vérité » de Brandon Sanderson est sorti en livre audio.'])
   })
 
+  // Out of its grace, it is no longer read by the morning pass at all: left
+  // unmarked, its alert is never due again.
   test('is passed over silently once its grace is gone unconfirmed', async () => {
     await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
     await AwaitedEditionUseCase.awaitOwnBook(
@@ -494,10 +496,11 @@ describe('a recording Audible confirms late', () => {
     await AwaitedEditionUseCase.watchDue(late)
 
     await AwaitedEditionUseCase.sendAlerts(late)
+    await AwaitedEditionUseCase.sendAlerts(new Date('2026-10-21T08:00:00Z'))
 
     expect(pushed).toEqual([])
     const [stored] = [...fake.snapshot('awaited-editions').values()]
-    expect(stored?.notifiedAt).toBeDefined()
+    expect(stored?.notifiedAt).toBeUndefined()
   })
 })
 
@@ -1164,5 +1167,66 @@ describe('the formats a scanned book may be wished for in', () => {
       'audiobook',
     ])
     expect(fake.docReads - before).toBe(1)
+  })
+})
+
+// The morning pass used to read every edition awaited, and every release
+// behind them, each morning: some 230 documents in production on 2026-12-14.
+describe("the morning edition alerts' reads", () => {
+  const awaitedOf = (index: number, date: string) => {
+    const watchKey = `book-${index}--book--fr`
+    fake.seed('awaited-editions', `${reader}--${watchKey}`, {
+      id: `${reader}--${watchKey}`,
+      userId: reader,
+      format: 'book',
+      language: 'fr',
+      source: {
+        bookId: `book-${index}`,
+        ownerId: reader,
+        title: `Book ${index}`,
+        authors: ['Brandon Sanderson'],
+        language: 'en',
+      },
+      watchKey,
+      awaitedAt: new Date('2026-01-01T08:00:00Z'),
+    })
+    fake.seed('releases', watchKey, {
+      key: watchKey,
+      title: `Book ${index}`,
+      author: 'Brandon Sanderson',
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      checkedAt: new Date('2026-09-01T08:00:00Z'),
+      found: { title: `Livre ${index}`, date },
+    })
+  }
+
+  test('reads only the editions out in the grace', async () => {
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    // Eighty announced for later, forty out long ago, one out yesterday.
+    for (let index = 0; index < 80; index++) awaitedOf(index, '2027-03-01')
+    for (let index = 80; index < 120; index++) awaitedOf(index, '2025-05-02')
+    awaitedOf(120, '2026-09-25')
+    startFakeRequest()
+    const before = { docs: fake.docReads, queried: fake.queriedDocs }
+
+    await AwaitedEditionUseCase.sendAlerts(now)
+
+    expect(pushed).toEqual(['« Livre 120 » de Brandon Sanderson est sorti.'])
+    // The release out, its edition awaited, the profile and the devices.
+    expect(fake.queriedDocs - before.queried).toBeLessThanOrEqual(4)
+    expect(fake.docReads - before.docs).toBeLessThanOrEqual(4)
+  })
+
+  test('reads nothing but one empty query on a morning nothing came out', async () => {
+    awaitedOf(0, '2027-03-01')
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads, queried: fake.queriedDocs }
+
+    await AwaitedEditionUseCase.sendAlerts(now)
+
+    expect(fake.queryReads - before.queries).toBe(1)
+    expect(fake.queriedDocs - before.queried + fake.docReads - before.docs).toBe(0)
   })
 })

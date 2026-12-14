@@ -36,6 +36,18 @@ export namespace AwaitedEditionQuery {
   /** What the last hourly pass left for this one, if it left anything. */
   export const passState = (): Promise<EditionPassState | undefined> => repository.findPassState()
 
+  /** The releases the web was searched for that came out between `since`
+   *  and `until`, keyed by theirs: the only ones an alert can be due for. */
+  export const watchesOutBetween = async (
+    since: string,
+    until: string,
+  ): Promise<Map<string, EditionWatch>> =>
+    new Map(
+      (await ReleaseQuery.outBetween(since, until)).flatMap((release) =>
+        release.checkedAt ? [[release.key, release as EditionWatch] as const] : [],
+      ),
+    )
+
   /** The releases under these keys the web was searched for, in one getAll,
    *  keyed by theirs: a release only described is not watched. */
   export const watches = async (keys: readonly string[]): Promise<Map<string, EditionWatch>> =>

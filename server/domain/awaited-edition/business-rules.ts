@@ -434,6 +434,10 @@ export const passCandidatesOf = (
 /** Whether the alert for an edition out is due: never sent, confirmed by its
  *  store, and out on a known day in the last three weeks. An edition out
  *  earlier is passed over. */
+/** The first day an edition can be out on for its alert to be due `today`:
+ *  the morning pass reads only the releases out since. */
+export const alertSinceOf = (today: string): string => dayMinus(today, ALERT_GRACE_DAYS)
+
 export const alertIsDue = (view: AwaitedEditionView, today: string): boolean =>
   isInGrace(view, today) && isConfirmed(view.found, view.format)
 

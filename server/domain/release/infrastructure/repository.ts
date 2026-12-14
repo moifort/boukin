@@ -29,6 +29,15 @@ const cacheKeyOf = (key: string) => `releases:${key}`
 export const findReleases = (keys: readonly string[]): Promise<Release[]> =>
   findDocumentsPerRequest(releases(), keys, cacheKeyOf)
 
+/** The releases found out on a day between `since` and `until`, both
+ *  included: one range query on `found.date`, which its automatic
+ *  single-field index serves. A month or a year in the range comes too and is
+ *  the caller's to tell apart. */
+export const findOutBetween = async (since: string, until: string): Promise<Release[]> =>
+  (
+    await releases().where('found.date', '>=', since).where('found.date', '<=', until).get()
+  ).docs.map((doc) => doc.data())
+
 /** What the web was found to say of an edition, written over what the last
  *  look said and beside its descriptions and the cover picked for it, which
  *  stay: one transaction, so nothing kept meanwhile is lost. */
