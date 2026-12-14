@@ -38,6 +38,10 @@ struct AuthRoot: View {
                 UpdateRequiredView(appStoreURL: appStoreURL)
             } else if isShowcase {
                 signedIn
+                    #if DEBUG
+                    // A showcase link draws the next screen from the start.
+                    .id(ShowcaseSwitch.shared.generation)
+                    #endif
             } else if session.user == nil {
                 LoginScreen()
             } else {
@@ -82,6 +86,10 @@ struct AuthRoot: View {
         .onOpenURL { url in
             #if DEBUG && E2E
             if UITestEnvironment.signInTestReader(from: url) { return }
+            #endif
+            #if DEBUG
+            // `device-capture.sh --batch`: the next screen, without another launch.
+            if ShowcaseSwitch.shared.open(url) { return }
             #endif
             if let code = InvitationLink.code(from: url) {
                 invitationRequest = InvitationRequest(code: code)

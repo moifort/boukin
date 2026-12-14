@@ -1,6 +1,7 @@
 #if DEBUG
 import Apollo
 import Foundation
+import os
 import SwiftUI
 
 /// The showcase on the reader's own iPhone, where `scripts/device-capture.sh`
@@ -44,7 +45,16 @@ enum ShowcaseDevice {
         }
     }
 
-    private static func value(after flag: String) -> String? {
+    /// Where a long page opens, after `-showcase-anchor top|center|bottom` or a
+    /// number between 0 and 1.
+    static var anchor: String? { value(after: "-showcase-anchor") }
+
+    /// The value after a launch argument, or what the last showcase link put in
+    /// its place (`ShowcaseSwitch`): an empty value reads as absent.
+    static func value(after flag: String) -> String? {
+        if let replaced = ShowcaseSwitch.replaced(flag) {
+            return replaced.isEmpty ? nil : replaced
+        }
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else {
             return nil
@@ -88,6 +98,50 @@ enum ShowcaseDevice {
             defaults.setPersistentDomain(saved, forName: domain)
             try? FileManager.default.removeItem(at: backup)
         }
+    }
+}
+
+/// Another screen without another launch, for `device-capture.sh --batch`: the
+/// script launches the showcase once, then opens
+/// `shiori://showcase?screen=<name>&appearance=light|dark&anchor=top|center|bottom`
+/// for each capture. The link stands in for the per-screen launch arguments
+/// (`-showcase-tab` or `-showcase-screen`, `-showcase-appearance`,
+/// `-showcase-anchor`), and the signed-in root is drawn afresh on it, so the
+/// page opens exactly as a launch with those arguments would. What a launch
+/// reads once and keeps (the Premium state of `premium-member`, the other
+/// `-showcase-*` switches) stays a launch argument.
+@MainActor @Observable
+final class ShowcaseSwitch {
+    static let shared = ShowcaseSwitch()
+
+    /// Bumped by every link: the root takes it as its identity, so it starts over.
+    private(set) var generation = 0
+
+    /// The launch arguments the last link replaced, flag → value; read from any
+    /// thread, as the arguments themselves are.
+    private nonisolated static let overrides = OSAllocatedUnfairLock(initialState: [String: String]())
+
+    nonisolated static func replaced(_ flag: String) -> String? {
+        overrides.withLock { $0[flag] }
+    }
+
+    /// Takes a showcase link, or leaves the URL to the app if it is not one.
+    func open(_ url: URL) -> Bool {
+        guard Showcase.isOn, url.scheme == "shiori", url.host == "showcase",
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+            let screen = items.first(where: { $0.name == "screen" })?.value
+        else { return false }
+        let query = { (name: String) in items.first { $0.name == name }?.value ?? "" }
+        let isTab = ["home", "library", "news", "friends"].contains(screen)
+        let replaced = [
+            "-showcase-tab": isTab ? screen : "",
+            "-showcase-screen": isTab ? "" : screen,
+            "-showcase-appearance": query("appearance"),
+            "-showcase-anchor": query("anchor"),
+        ]
+        Self.overrides.withLock { $0 = replaced }
+        generation += 1
+        return true
     }
 }
 

@@ -6,6 +6,15 @@
 # the PNG, and closes the app again.
 #
 #   scripts/device-capture.sh <screen> [light|dark] <out.png> [-- <app arguments>…]
+#   scripts/device-capture.sh --batch <dir> <screen>[:light|:dark][@center|@bottom|@<0-1>]… [-- <app arguments>…]
+#
+#   --batch    several screens for one launch: the app opens once, then each
+#              screen comes from a showcase link (shiori://showcase?screen=…,
+#              ShowcaseSwitch) and lands in <dir>/<screen>[-<appearance>][-<anchor>].png
+#              once two captures in a row agree. The appearance and the anchor
+#              ride in the link; the arguments after -- apply to the whole run.
+#              premium-member and premium-member-store, whose Premium state the
+#              app reads at launch, get a launch of their own within the run.
 #
 #   <screen>   home | library | news | friends — the tab the app opens on;
 #              or a page drawn alone from its fixtures, named as Android's
@@ -45,50 +54,86 @@
 #
 # Environment:
 #   SHIORI_DEVICE   device name or id (default: TiPhone junior)
-#   SETTLE          seconds between launch and capture (default: 5)
+#   SETTLE          seconds between launch and capture (default: 5; --batch waits
+#                   instead for two captures in a row to agree)
+#   SETTLE_NEXT     --batch: seconds between a link and its first capture (default: 1)
 #   SKIP_BUILD=1    capture the build already installed
 set -euo pipefail
 
 usage() {
-  sed -n '8,31p' "$0" >&2
+  sed -n '8,41p' "$0" >&2
   exit 2
 }
 
-SCREEN="${1:-}"
-[ -n "$SCREEN" ] || usage
-shift
-APPEARANCE=""
-case "${1:-}" in
-  light | dark) APPEARANCE="$1"; shift ;;
-esac
-OUT="${1:-}"
-[ -n "$OUT" ] || usage
-shift
-[ "${1:-}" = "--" ] && shift
-EXTRA_ARGS=("$@")
+# The launch argument that names a screen: -showcase-tab or -showcase-screen.
+screen_flag() {
+  case "$1" in
+    home | library | news | friends) echo -showcase-tab ;;
+    goodreads | goodreads-explain | goodreads-reading | goodreads-books | goodreads-done | goodreads-source \
+      | subscription-trial | subscription-lapsed | premium | libraries | libraries-all \
+      | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep \
+      | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
+      | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free | profile | profile-free \
+      | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | reading-progress | reading-progress-saving \
+      | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
+      | onboarding-audible-failed | onboarding-amazon \
+      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
+      | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | friend-statistics | friends-one | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
+      | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
+      | friend-book-recommended | book-friend-comments | friend-book-comments | books | books-pile | books-genre | books-genre-empty \
+      | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard)
+      echo -showcase-screen ;;
+    *) echo "error: unknown screen '$1' (home, library, news, friends, goodreads…)" >&2; exit 2 ;;
+  esac
+}
 
-case "$SCREEN" in
-  home | library | news | friends) SCREEN_FLAG=-showcase-tab ;;
-  goodreads | goodreads-explain | goodreads-reading | goodreads-books | goodreads-done | goodreads-source \
-    | subscription-trial | subscription-lapsed | premium | libraries | libraries-all \
-    | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep \
-    | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
-    | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free | profile | profile-free \
-    | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | reading-progress | reading-progress-saving \
-    | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
-    | onboarding-audible-failed | onboarding-amazon \
-    | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
-    | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | friend-statistics | friends-one | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
-    | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
-    | friend-book-recommended | book-friend-comments | friend-book-comments | books | books-pile | books-genre | books-genre-empty \
-    | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard)
-    SCREEN_FLAG=-showcase-screen ;;
-  *) echo "error: unknown screen '$SCREEN' (home, library, news, friends, goodreads…)" >&2; exit 2 ;;
-esac
-case "$OUT" in
-  /*) ;;
-  *) OUT="$PWD/$OUT" ;;
-esac
+# What a launch reads once and a link cannot change.
+needs_own_launch() {
+  case "$1" in premium-member | premium-member-store) return 0 ;; *) return 1 ;; esac
+}
+
+BATCH_DIR=""
+SPECS=()
+if [ "${1:-}" = "--batch" ]; then
+  shift
+  BATCH_DIR="${1:-}"
+  [ -n "$BATCH_DIR" ] || usage
+  shift
+  while [ $# -gt 0 ] && [ "$1" != "--" ]; do
+    SPECS+=("$1")
+    shift
+  done
+  [ ${#SPECS[@]} -gt 0 ] || usage
+  [ "${1:-}" = "--" ] && shift
+  EXTRA_ARGS=("$@")
+  for spec in "${SPECS[@]}"; do
+    name="${spec%%[:@]*}"
+    screen_flag "$name" >/dev/null || exit 2
+  done
+  case "$BATCH_DIR" in
+    /*) ;;
+    *) BATCH_DIR="$PWD/$BATCH_DIR" ;;
+  esac
+  SCREEN="batch of ${#SPECS[@]}"
+else
+  SCREEN="${1:-}"
+  [ -n "$SCREEN" ] || usage
+  shift
+  APPEARANCE=""
+  case "${1:-}" in
+    light | dark) APPEARANCE="$1"; shift ;;
+  esac
+  OUT="${1:-}"
+  [ -n "$OUT" ] || usage
+  shift
+  [ "${1:-}" = "--" ] && shift
+  EXTRA_ARGS=("$@")
+  SCREEN_FLAG=$(screen_flag "$SCREEN") || exit 2
+  case "$OUT" in
+    /*) ;;
+    *) OUT="$PWD/$OUT" ;;
+  esac
+fi
 
 cd "$(dirname "$0")/.."
 # Where the build goes, its settings and the Mac's build slot: the same for every script.
@@ -239,25 +284,85 @@ if [ "$locked" = yes ]; then
   exit 1
 fi
 
-step "Opening $SCREEN${APPEARANCE:+ ($APPEARANCE)} from the showcase"
-t=$(date +%s)
-launch_json=$(mktemp)
-args=(-showcase "$SCREEN_FLAG" "$SCREEN")
-[ -n "$APPEARANCE" ] && args+=(-showcase-appearance "$APPEARANCE")
-xcrun devicectl device process launch -q --device "$DEVICE_ID" --terminate-existing \
-  -j "$launch_json" "$BUNDLE_ID" -- "${args[@]}" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} >/dev/null
-pid=$(bun -e '
-  const { result } = JSON.parse(await Bun.file(process.argv[1]).text())
-  console.log(result.process?.processIdentifier ?? "")
-' "$launch_json")
-rm -f "$launch_json"
-sleep "$SETTLE"
+# Launches the showcase afresh (the reader's app, if open, is closed first) and
+# remembers its pid, to close it again at the end.
+pid=""
+launch() {
+  local launch_json
+  launch_json=$(mktemp)
+  xcrun devicectl device process launch -q --device "$DEVICE_ID" --terminate-existing \
+    -j "$launch_json" "$BUNDLE_ID" -- -showcase "$@" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} >/dev/null
+  pid=$(bun -e '
+    const { result } = JSON.parse(await Bun.file(process.argv[1]).text())
+    console.log(result.process?.processIdentifier ?? "")
+  ' "$launch_json")
+  rm -f "$launch_json"
+}
 
-mkdir -p "$(dirname "$OUT")"
-xcrun devicectl device capture screenshot -q --device "$DEVICE_ID" --destination "$OUT" >/dev/null
-elapsed "$t"
+capture() {
+  xcrun devicectl device capture screenshot -q --device "$DEVICE_ID" --destination "$1" >/dev/null
+}
 
 # The showcase leaves the screen; the reader's own app is back on the next opening.
-[ -n "$pid" ] && xcrun devicectl device process terminate -q --device "$DEVICE_ID" --pid "$pid" >/dev/null 2>&1 || true
+close_showcase() {
+  [ -n "$pid" ] && xcrun devicectl device process terminate -q --device "$DEVICE_ID" --pid "$pid" >/dev/null 2>&1 || true
+}
 
-echo "$OUT"
+if [ -z "$BATCH_DIR" ]; then
+  step "Opening $SCREEN${APPEARANCE:+ ($APPEARANCE)} from the showcase"
+  t=$(date +%s)
+  args=("$SCREEN_FLAG" "$SCREEN")
+  [ -n "$APPEARANCE" ] && args+=(-showcase-appearance "$APPEARANCE")
+  launch "${args[@]}"
+  sleep "$SETTLE"
+  mkdir -p "$(dirname "$OUT")"
+  capture "$OUT"
+  elapsed "$t"
+  close_showcase
+  echo "$OUT"
+  exit 0
+fi
+
+# --- Batch: one launch, a link per screen -------------------------------------
+
+mkdir -p "$BATCH_DIR"
+SETTLE_NEXT="${SETTLE_NEXT:-1}"
+scratch=$(mktemp -d)
+trap 'rm -rf "$LOCK" "$scratch"' EXIT
+t_all=$(date +%s)
+launched=""
+for spec in "${SPECS[@]}"; do
+  name="${spec%%[:@]*}"
+  appearance=""
+  anchor=""
+  case "$spec" in *:*) appearance="${spec#*:}"; appearance="${appearance%%@*}" ;; esac
+  case "$spec" in *@*) anchor="${spec#*@}"; anchor="${anchor%%:*}" ;; esac
+  out="$BATCH_DIR/$name${appearance:+-$appearance}${anchor:+-$anchor}.png"
+  step "$name${appearance:+ ($appearance)}${anchor:+ @$anchor}"
+  t=$(date +%s)
+  if [ -z "$launched" ] || needs_own_launch "$name" || [ "$launched" = own ]; then
+    args=("$(screen_flag "$name")" "$name")
+    [ -n "$appearance" ] && args+=(-showcase-appearance "$appearance")
+    [ -n "$anchor" ] && args+=(-showcase-anchor "$anchor")
+    launch "${args[@]}"
+    if needs_own_launch "$name"; then launched=own; else launched=yes; fi
+    sleep 2
+  else
+    xcrun devicectl device process launch -q --device "$DEVICE_ID" \
+      --payload-url "shiori://showcase?screen=$name&appearance=$appearance&anchor=$anchor" \
+      "$BUNDLE_ID" >/dev/null
+    sleep "$SETTLE_NEXT"
+  fi
+  # Settled once two captures in a row agree: covers and transitions are in.
+  capture "$scratch/a.png"
+  for _ in 1 2 3 4 5 6 7 8; do
+    capture "$scratch/b.png"
+    cmp -s "$scratch/a.png" "$scratch/b.png" && break
+    mv "$scratch/b.png" "$scratch/a.png"
+  done
+  mv "$scratch/b.png" "$out" 2>/dev/null || mv "$scratch/a.png" "$out"
+  elapsed "$t"
+  echo "$out"
+done
+close_showcase
+printf '==> %s screens in %ss\n' "${#SPECS[@]}" "$(($(date +%s) - t_all))" >&2
