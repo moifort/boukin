@@ -186,7 +186,11 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
         generation += 1
         val token = generation
         isLoading = !hasLoaded
-        val opening = fetchOpening()
+        // The bell's state is asked alongside the opening rather than after it.
+        val (opening, silenced) = coroutineScope {
+            val silenced = async { client.alertsSilenced() }
+            fetchOpening() to silenced.await()
+        }
         if (token != generation) return
         opening.feed.onSuccess {
             events = it.items
@@ -212,7 +216,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
         hasLoaded = true
         isLoading = false
         if (opening.feed.isSuccess) saveSnapshot()
-        loadAlerts()
+        alertsSilenced = silenced
     }
 
     suspend fun loadMore() {
