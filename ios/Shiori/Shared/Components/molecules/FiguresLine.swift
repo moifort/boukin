@@ -9,6 +9,10 @@ struct FiguresLine: View {
     struct Item {
         let value: String
         let label: String
+        /// Opens a group of its own: the hairline before it stands taller and
+        /// firmer, with more room around it, so two kinds of figure read
+        /// apart (the year's, then the library's).
+        var startsGroup = false
     }
 
     let items: [Item]
@@ -34,9 +38,16 @@ struct FiguresLine: View {
             if spread { Spacer(minLength: 0) }
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 if index > 0 {
-                    if spread { Spacer(minLength: 6) }
-                    Divider().frame(height: 30)
-                    if spread { Spacer(minLength: 6) }
+                    if spread { Spacer(minLength: item.startsGroup ? 12 : 6) }
+                    if item.startsGroup {
+                        Rectangle()
+                            .fill(.primary.opacity(0.35))
+                            .frame(width: 1, height: 38)
+                            .padding(.horizontal, spread ? 0 : 6)
+                    } else {
+                        Divider().frame(height: 30)
+                    }
+                    if spread { Spacer(minLength: item.startsGroup ? 12 : 6) }
                 }
                 column(item).padding(.horizontal, spread ? 0 : 16)
             }

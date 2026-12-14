@@ -2417,6 +2417,22 @@
         }
       }
     },
+    "Afficher à nouveau" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher à nouveau"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show again"
+          }
+        }
+      }
+    },
     "Ajout impossible" : {
       "localizations" : {
         "en" : {
@@ -4093,6 +4109,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autre"
+          }
+        }
+      }
+    },
+    "Autre livre" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autre livre"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another book"
           }
         }
       }
@@ -11537,6 +11569,22 @@
         }
       }
     },
+    "Masquée" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquée"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden"
+          }
+        }
+      }
+    },
     "Me prévenir" : {
       "localizations" : {
         "en" : {
@@ -11981,6 +12029,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ne pas partager"
+          }
+        }
+      }
+    },
+    "Ne plus afficher" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus afficher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't show again"
           }
         }
       }

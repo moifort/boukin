@@ -445,7 +445,12 @@ extension Showcase {
             reading: books.filter { $0.status == .reading }
                 .sorted { ($0.startedAt ?? .distantPast) > ($1.startedAt ?? .distantPast) },
             toRead: Array(pile.sorted { ($0.addedAt ?? .distantPast) > ($1.addedAt ?? .distantPast) }.prefix(12)),
-            lastFinished: read.max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) },
+            lastFinished: read.max { ($0.finishedAt ?? .distantPast) < ($1.finishedAt ?? .distantPast) }.map {
+                // Nothing rated (`-showcase-unrated`): nor is the last one read.
+                var book = $0
+                if Showcase.isUnrated { book.rating = nil }
+                return book
+            },
             toReadCount: pile.count,
             readCount: read.count,
             pagesRead: read.compactMap(\.pageCount).reduce(0, +),

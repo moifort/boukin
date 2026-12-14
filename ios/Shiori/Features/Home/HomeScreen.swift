@@ -398,6 +398,7 @@ struct HomeScreen: View {
                         pendingFinish = nil
                         finishedBook = book
                     case let .rateBook(book): ratedBook = book
+                    case let .rateLastFinished(book, stars): Task { await viewModel.rate(book, stars: stars) }
                     case let .listen(book, state): player?.press(state, on: book)
                     case let .recordProgress(book): progressBook = book
                     case .scan: onScan()

@@ -53,7 +53,7 @@ struct ReadingFeatureCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: onOpen) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(overline)
+                        overlineView
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.8))
                             .lineLimit(1)
@@ -99,6 +99,25 @@ struct ReadingFeatureCard: View {
         guard let series = book.series else { return book.authorLine }
         guard let volume = series.volume else { return series.name }
         return "\(series.name) · \(String(localized: "Tome \(volume)"))"
+    }
+
+    /// The overline as drawn: a long saga name closes on an ellipsis, the
+    /// volume never does, since it is what tells two cards of one saga apart.
+    @ViewBuilder private var overlineView: some View {
+        if let series = book.series, let volume = series.volume {
+            HStack(spacing: 0) {
+                Text(series.name)
+                    .truncationMode(.tail)
+                Text(verbatim: "\u{00A0}· ")
+                    .fixedSize()
+                Text("Tome \(volume)")
+                    .fixedSize()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(overline))
+        } else {
+            Text(overline)
+        }
     }
 
     /// How long it has been open and how long it runs, then outlined tags for
@@ -182,9 +201,9 @@ struct ReadingFeatureCard: View {
                 if let onOpenSeries {
                     Button(action: onOpenSeries) {
                         Image(systemName: "square.stack")
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                     }
-                    .buttonStyle(.actionRound())
+                    .buttonStyle(ActionButtonStyle(fill: .glass, shape: .circle, height: Self.actionHeight))
                     .accessibilityLabel(Text("Voir la série"))
                 }
             }
@@ -212,12 +231,16 @@ struct ReadingFeatureCard: View {
                 }
             }
             .labelStyle(.caption)
-            .font(.caption.weight(.semibold))
+            .font(.footnote.weight(.semibold))
             .lineLimit(1)
             .fixedSize(horizontal: fitsWords, vertical: false)
         }
-        .buttonStyle(.actionPrimary)
+        .buttonStyle(.action(.white, height: Self.actionHeight))
     }
+
+    /// Taller than a small control's 28 pt: the card is used daily, often
+    /// with one hand, and its buttons were the easiest to miss.
+    static let actionHeight: CGFloat = 34
 }
 
 #Preview {

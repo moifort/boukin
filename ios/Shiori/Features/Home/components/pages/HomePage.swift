@@ -20,6 +20,8 @@ enum HomeAction {
     case recordProgress(Book)
     /// The book read now, rated from its card.
     case rateBook(Book)
+    /// Stars given to the last book finished, from the hero's rating page.
+    case rateLastFinished(Book, Double)
     /// The play button of an Audible audiobook's card, in the state it showed.
     case listen(Book, ListeningButtonState)
     /// The prompt that leads an empty library.
@@ -149,6 +151,8 @@ struct HomePage: View {
                         onSeeRelease: { onAction(.seeRelease($0)) },
                         onUnseeRelease: { onAction(.unseeRelease($0)) },
                         onRate: { onAction(.showLibrary(LibraryRequest(filter: .status(.read)))) },
+                        lastFinished: dashboard.lastFinished,
+                        onRateBook: { onAction(.rateLastFinished($0, $1)) },
                         onPrompt: { onAction(.openPrompt($0)) },
                         onDismissPrompt: { onAction(.dismissPrompt($0)) },
                         onUndismissPrompt: { onAction(.undismissPrompt($0)) },

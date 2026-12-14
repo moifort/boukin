@@ -153,7 +153,7 @@ enum HomeHeroItem: Identifiable {
 /// sets the cover beside what it is — the badge, the title, who wrote it and
 /// why, always in full — as the book page does, the way to it on Liquid Glass
 /// under both and, for a discovery, the "+" that adds or awaits it and the
-/// closed eye that turns it down; for a release, the eye that says it was seen.
+/// closed eye that turns it down; for a release, "Ne plus afficher".
 /// The dots under it say where the reader stands. Its colours run up under the
 /// bars, and it stops short enough for the books open now to show under it.
 struct HomeHeroCarousel: View {
@@ -171,8 +171,14 @@ struct HomeHeroCarousel: View {
     var onSeeRelease: (HomeRelease) -> Void = { _ in }
     /// The eye pressed again: the release comes back.
     var onUnseeRelease: (HomeRelease) -> Void = { _ in }
-    /// The books read, to rate them, from the page that asks for a rating.
+    /// The books read, to rate them, from the page that asks for a rating:
+    /// "Autre livre" once the last one finished is offered there.
     var onRate: () -> Void = {}
+    /// The book finished last, rated straight from the page that asks for a
+    /// rating: a tap on a star, not a trip to the shelf.
+    var lastFinished: Book? = nil
+    /// A star tapped on that page, through the same call as the book page's.
+    var onRateBook: (Book, Double) -> Void = { _, _ in }
     /// A prompt's button: the connection or the invitation it asks for.
     var onPrompt: (HomePrompt) -> Void = { _ in }
     /// A prompt turned down from its closed eye.
@@ -197,6 +203,8 @@ struct HomeHeroCarousel: View {
     var pull = HeroPull()
 
     @State private var current: HomeHeroItem.ID?
+    /// The stars just given on the rating page, drawn at once.
+    @State private var givenRating: Double?
     /// The releases just marked seen, whose eye fills to say so: they leave
     /// the line once the reader leaves the page.
     @State private var seen: Set<HomeRelease.ID> = []
@@ -259,7 +267,12 @@ struct HomeHeroCarousel: View {
                         case let .recommendation(recommendation): recommendationPage(recommendation, id: item.id)
                         case let .release(release): releasePage(release, id: item.id)
                         case let .discovery(suggestion): discoveryPage(suggestion, id: item.id)
-                        case let .needsRatings(month): needsRatingsPage(month, id: item.id)
+                        case let .needsRatings(month):
+                            if let book = lastFinished, book.rating == nil {
+                                rateLastPage(book, month: month, id: item.id)
+                            } else {
+                                needsRatingsPage(month, id: item.id)
+                            }
                         case let .prompt(prompt): promptPage(prompt, id: item.id)
                         }
                     }
@@ -325,7 +338,9 @@ struct HomeHeroCarousel: View {
                 .compactMap { $0 }
                 .filter { !$0.isEmpty }
                 .joined(separator: " · "),
-            reason: tile.series?.name,
+            // The series named again under a title that already carries it
+            // ("Frieren, tome 15") says nothing.
+            reason: tile.series.flatMap { tile.title.localizedCaseInsensitiveContains($0.name) ? nil : $0.name },
             countdown: Self.countdown(release),
             leafDate: release.date.flatMap { $0.count == 10 && ReleaseDateText.isUpcoming($0) ? $0 : nil },
             onOpen: { onOpenRelease(release) }
@@ -341,25 +356,29 @@ struct HomeHeroCarousel: View {
                             .fixedSize()
                     }
                     .buttonStyle(.actionPrimary)
-                    // Seen, the eye on white; not seen, the eye slashed on
-                    // glass. Pressed again, the release
-                    // comes back. It leaves the line once the reader leaves
-                    // the page, as a discovery turned down does.
-                    ActionToggle(
-                        isOn: isSeen,
-                        symbol: "eye",
-                        turnOnLabel: "Marquer comme vu",
-                        turnOffLabel: "Marquer comme non vu",
-                        gesture: .blink
-                    ) { seen in
-                        if seen {
-                            withAnimation(.snappy) { _ = self.seen.insert(release.id) }
-                            onSeeRelease(release)
-                        } else {
+                    // A release the reader wants out of the line says so in
+                    // words: the barred eye alone read as "not interested"
+                    // on a discovery. Pressed, it turns white and stays until
+                    // the reader leaves the page; pressed again, it comes back.
+                    Button {
+                        if isSeen {
                             withAnimation(.snappy) { _ = self.seen.remove(release.id) }
                             onUnseeRelease(release)
+                        } else {
+                            withAnimation(.snappy) { _ = self.seen.insert(release.id) }
+                            onSeeRelease(release)
                         }
+                    } label: {
+                        Label(isSeen ? "Masquée" : "Ne plus afficher", systemImage: "eye.slash")
+                            .font(.headline)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .contentTransition(.interpolate)
                     }
+                    .buttonStyle(isSeen ? .actionPrimary : .actionGlass)
+                    .animation(.snappy, value: isSeen)
+                    .sensoryFeedback(trigger: isSeen) { _, on in on ? .success : .impact(weight: .light) }
+                    .accessibilityLabel(Text(isSeen ? "Afficher à nouveau" : "Ne plus afficher"))
                     .accessibilityIdentifier("home-release-seen")
                 }
                 .controlSize(.large)
@@ -548,6 +567,87 @@ struct HomeHeroCarousel: View {
             .buttonStyle(.heroProminent)
             DiscoveryButtons(item: suggestion, choices: choices, onChoice: onChoice, look: look)
         }
+    }
+
+    /// Nothing on the shelf rated, and a book finished: the page asks for its
+    /// stars there and then, five outlined stars a tap fills, the book's
+    /// cover and title in place of a blank one. "Autre livre" opens the books
+    /// read, to rate another.
+    private func rateLastPage(_ book: Book, month: String, id: HomeHeroItem.ID) -> some View {
+        let meta = [book.authorLine, book.finishedAt.map { PosterLabel.readOn($0, now: .now) }]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+        return layout(id: id) {
+            BookCover(book: book, width: Self.coverWidth, showsFormatBadge: false, isBound: true)
+                .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
+        } side: {
+            Text(MonthlyDiscoveries.title(month: month))
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .glassEffect(.clear, in: .capsule)
+            Text(book.title)
+                .font(.title2.weight(.bold))
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
+                .padding(.top, 10)
+            if !meta.isEmpty {
+                Text(meta)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.primary.opacity(0.85))
+                    .lineLimit(2)
+                    .padding(.top, 5)
+            }
+            Text("Qu'en avez-vous pensé ?")
+                .font(.subheadline)
+                .foregroundStyle(Color.primary.opacity(0.7))
+                .padding(.top, 8)
+            rateRow(book)
+                .padding(.top, 6)
+                .padding(.leading, -8)
+        } buttons: {
+            Button(action: onRate) {
+                Label("Autre livre", systemImage: "text.alignleft")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .buttonStyle(.actionGlass)
+            .controlSize(.large)
+            .accessibilityIdentifier("home-needs-ratings-other")
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background { pageBackdrop(book.coverURL) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-needs-ratings")
+    }
+
+    /// Five stars, each its own 40 pt button: tapped, the stars up to it fill
+    /// and the rating leaves for the server.
+    private func rateRow(_ book: Book) -> some View {
+        HStack(spacing: 2) {
+            ForEach(1...5, id: \.self) { star in
+                let isOn = Double(star) <= (givenRating ?? 0)
+                Button {
+                    withAnimation(.snappy) { givenRating = Double(star) }
+                    onRateBook(book, Double(star))
+                } label: {
+                    Image(systemName: isOn ? "star.fill" : "star")
+                        .font(.system(size: 26, weight: .regular))
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 40, height: 40)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(star == 1 ? "1 étoile" : "\(star) étoiles"))
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.success, trigger: givenRating)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-needs-ratings-stars")
     }
 
     /// Nothing on the shelf rated, so the month's selection has nothing to go
