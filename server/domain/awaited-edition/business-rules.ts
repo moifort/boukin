@@ -179,7 +179,7 @@ export const availableSinceOf = (
   if (state !== 'available') return undefined
   return [awaited.awaitedAt, seenAt, awaited.notifiedAt]
     .filter((moment): moment is Date => moment !== undefined)
-    .reduce((latest, moment) => (moment > latest ? moment : latest))
+    .reduce((latest, moment) => (moment.getTime() > latest.getTime() ? moment : latest))
 }
 
 /** When a look last found something new of an edition: now when it is found
