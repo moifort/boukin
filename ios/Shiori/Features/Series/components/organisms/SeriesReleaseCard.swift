@@ -111,8 +111,7 @@ struct SeriesReleaseCard: View {
         // One height for every card of a rail, whatever its title.
         .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
-        .onTapGesture(perform: onOpen)
+        .cardTapTarget(Text(volume.title), action: onOpen)
         .overlay(alignment: .topTrailing) {
             if let date = volume.date {
                 ReleaseDateBadge(date: date, onGlass: true)

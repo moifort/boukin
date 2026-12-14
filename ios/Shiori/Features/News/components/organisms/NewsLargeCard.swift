@@ -156,8 +156,7 @@ struct NewsLargeCard: View {
                     .padding(10)
             }
         }
-        .contentShape(.rect)
-        .onTapGesture { Task { await onAction(.open(card)) } }
+        .cardTapTarget(Text(card.cover.title)) { Task { await onAction(.open(card)) } }
         // Dark in both schemes: over a cover.
         .environment(\.colorScheme, .dark)
         .background { CoverBackdrop(url: card.cover.coverURL, ground: .clear, tint: card.cover.coverGround) }

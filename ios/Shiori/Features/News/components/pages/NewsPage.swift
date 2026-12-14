@@ -472,15 +472,13 @@ private struct NewsAgendaCard: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
-            .onTapGesture { Task { await onAction(.open(card)) } }
+            .cardTapTarget(Text(card.cover.title)) { Task { await onAction(.open(card)) } }
             // Dark in both schemes: a card drawn over its cover.
             .environment(\.colorScheme, .dark)
             .background { CoverBackdrop(url: card.cover.coverURL, ground: .clear, tint: card.cover.coverGround) }
             .clipShape(.rect(cornerRadius: 18))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(card.cover.title))
-            .accessibilityAddTraits(.isButton)
     }
 }
 

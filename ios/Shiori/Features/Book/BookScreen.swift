@@ -110,6 +110,7 @@ struct BookScreen: View {
                 BookPage(
                     book: book,
                     isSaving: viewModel.isSaving,
+                    refusals: viewModel.refusals,
                     onSetStatus: { status in run { await viewModel.setStatus(status) } },
                     onRate: { showRatingPrompt = true },
                     onOpenSeries: {
@@ -195,16 +196,6 @@ struct BookScreen: View {
         // said by a pill floating over the page, so the page under it stays
         // readable and every action stays at hand.
         .generatingPill(viewModel.isDescribing)
-        // Toolbar actions close their menu before the mutation leaves, so the
-        // call is made visible by a scrim rather than by the control itself.
-        .overlay {
-            if viewModel.isSaving {
-                ZStack {
-                    Color.black.opacity(0.1).ignoresSafeArea()
-                    ProgressView()
-                }
-            }
-        }
         .pushesDetail(item: $openAwaited) { edition in
             AwaitedEditionScreen(edition: edition) {
                 Task { await viewModel.stopAwaiting(edition) }

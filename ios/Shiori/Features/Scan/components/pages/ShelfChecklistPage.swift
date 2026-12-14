@@ -138,8 +138,7 @@ struct ShelfChecklistPage: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
-        .contentShape(.rect)
-        .onTapGesture {
+        .cardTapTarget(Text("Corriger le titre")) {
             highlighted = book.id
             correcting = book
         }

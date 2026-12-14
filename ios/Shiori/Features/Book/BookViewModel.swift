@@ -29,6 +29,9 @@ final class BookViewModel {
     /// Set while a mutation is in flight, so the screen can disable its controls
     /// without blanking the content underneath.
     private(set) var isSaving = false
+    /// Counts the writes the server refused after the page showed them: the
+    /// hero shakes on each, back to what it showed before.
+    private(set) var refusals = 0
     /// The covers the picker offers: nil while they are sought.
     private(set) var coverChoices: [CoverChoice]?
     /// Why the covers could not be sought, said in the picker.
@@ -189,7 +192,7 @@ final class BookViewModel {
     }
 
     func setStatus(_ status: ReadingStatus) async {
-        await mutate { [client, bookId] in try await client.setStatus(bookId, status) }
+        await mutate(showing: { $0.status = status }) { [client, bookId] in try await client.setStatus(bookId, status) }
     }
 
     /// Records the page reached, then moves the book on when the reader said
@@ -203,7 +206,7 @@ final class BookViewModel {
     }
 
     func rate(_ stars: Double) async {
-        await mutate { [client, bookId] in try await client.rate(bookId, stars) }
+        await mutate(showing: { $0.rating = stars }) { [client, bookId] in try await client.rate(bookId, stars) }
     }
 
     /// Saves the edit form: the status when it moved, the corrected facts,
@@ -264,7 +267,7 @@ final class BookViewModel {
     }
 
     func setFavorite(_ favorite: Bool) async {
-        await mutate { [client, bookId] in try await client.setFavorite(bookId, favorite) }
+        await mutate(showing: { $0.favorite = favorite }) { [client, bookId] in try await client.setFavorite(bookId, favorite) }
     }
 
     /// Returns false when the call failed, so the sheet stays open with what
@@ -299,7 +302,7 @@ final class BookViewModel {
     }
 
     func setHidden(_ hidden: Bool) async {
-        await mutate { [client, bookId] in try await client.setHidden(bookId, hidden) }
+        await mutate(showing: { $0.hidden = hidden }) { [client, bookId] in try await client.setHidden(bookId, hidden) }
     }
 
     func delete() async -> Bool {
@@ -315,8 +318,21 @@ final class BookViewModel {
         }
     }
 
-    private func mutate(_ operation: @escaping @Sendable () async throws -> Book) async {
-        isSaving = true
+    /// One write of the page. With `showing`, it needs no answer to be
+    /// drawn: the change shows at once, the page stays usable, and a refusal
+    /// puts the book back as it was with a shake. Without it (the page reached,
+    /// from its sheet) the page waits for the record.
+    private func mutate(
+        showing change: ((inout Book) -> Void)? = nil,
+        _ operation: @escaping @Sendable () async throws -> Book
+    ) async {
+        let before = book
+        if let change, var shown = book {
+            change(&shown)
+            withAnimation(.snappy) { book = shown }
+        } else {
+            isSaving = true
+        }
         defer { isSaving = false }
         do {
             let answer = try await operation()
@@ -327,6 +343,10 @@ final class BookViewModel {
                 ? (try? await client.book(bookId)) ?? answer
                 : answer
         } catch {
+            if change != nil {
+                withAnimation(.snappy) { book = before }
+                refusals += 1
+            }
             errorMessage = reportError(error)
         }
     }

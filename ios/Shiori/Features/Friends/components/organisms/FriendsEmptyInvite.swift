@@ -36,18 +36,16 @@ struct FriendsEmptyInvite: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 10)
                     .padding(.horizontal, 16)
+                // The app's white action: its press, and while the link is
+                // made the shared ring, never greyed.
                 AsyncButton {
                     await onAction(.invite)
                 } label: {
                     Label("Inviter un ami", systemImage: "person.badge.plus")
                         .font(.headline)
-                        .padding(.horizontal, 10)
-                        .frame(height: 36)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(Color.primary)
-                .foregroundStyle(Color(.systemBackground))
-                .disabled(isInviting)
+                .buttonStyle(.actionPrimary)
+                .actionWorking(isInviting)
                 .padding(.top, 24)
             }
             .padding(.horizontal, 20)

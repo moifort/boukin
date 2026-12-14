@@ -250,7 +250,7 @@ final class SeriesViewModel {
 
     /// Zero stars takes the rating back.
     func rate(_ stars: Double) async {
-        await changeOpinion { [client, seriesId] in
+        await changeOpinion(showing: { $0.rating = stars == 0 ? nil : stars }) { [client, seriesId] in
             stars == 0 ? try await client.removeRating(seriesId) : try await client.rate(seriesId, stars)
         }
     }
@@ -285,12 +285,21 @@ final class SeriesViewModel {
         }
     }
 
-    private func changeOpinion(_ change: @escaping @Sendable () async throws -> SeriesOpinion) async {
-        isSaving = true
-        defer { isSaving = false }
+    /// The stars as tapped, drawn at once with no scrim over the page; a
+    /// refusal puts them back as they were.
+    private func changeOpinion(
+        showing shown: (inout SeriesOpinion) -> Void,
+        _ change: @escaping @Sendable () async throws -> SeriesOpinion
+    ) async {
+        let before = opinion
+        if var ahead = opinion {
+            shown(&ahead)
+            withAnimation(.snappy) { opinion = ahead }
+        }
         do {
             opinion = try await change()
         } catch {
+            withAnimation(.snappy) { opinion = before }
             errorMessage = reportError(error)
         }
     }

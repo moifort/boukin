@@ -44,6 +44,9 @@ struct FriendsPage: View {
     var welcomed: String? = nil
     let onAction: (FriendsAction) async -> Void
 
+    /// The friend whose removal the bar's menu asked to confirm.
+    @State private var removing: Friend?
+
     var body: some View {
         Group {
             if let loadFailed {
@@ -59,6 +62,11 @@ struct FriendsPage: View {
         .background(Color(.systemBackground))
         .navigationTitle("Amis")
         .scrollAwayBar(String(localized: "Amis")) {
+            // One friend picked: what can be done to them, in the bar, where
+            // a long press on the avatar was the only way.
+            if let soleFriend, !hasNoFriend {
+                friendMenu(soleFriend)
+            }
             if !hasNoFriend {
                 ScrollBarButton(title: "Inviter", systemImage: "person.badge.plus") {
                     Task { await onAction(.invite) }
@@ -69,6 +77,37 @@ struct FriendsPage: View {
         .overlay(alignment: .top) {
             if isWaiting { ProgressView().padding(.top, 120) }
         }
+        .confirmationDialog(
+            "Retirer \(removing?.displayName ?? "") de vos amis ?",
+            isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible,
+            presenting: removing
+        ) { friend in
+            Button("Retirer", role: .destructive) { Task { await onAction(.remove(friend.userId)) } }
+            Button("Annuler", role: .cancel) {}
+        } message: { _ in
+            Text("Vos bibliothèques ne seront plus partagées.")
+        }
+    }
+
+    /// The « … » of the friend picked: « Retirer Léa », then the same
+    /// confirmation as the avatar's long press.
+    private func friendMenu(_ friend: Friend) -> some View {
+        Menu {
+            Button(role: .destructive) {
+                removing = friend
+            } label: {
+                Label("Retirer \(friend.displayName)", systemImage: "person.badge.minus")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.medium))
+                .frame(width: 44, height: 44)
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Plus"))
+        .accessibilityIdentifier("friends-more")
     }
 
     private var content: some View {

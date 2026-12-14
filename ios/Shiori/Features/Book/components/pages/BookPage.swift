@@ -15,6 +15,8 @@ import SwiftUI
 struct BookPage: View {
     let book: Book
     let isSaving: Bool
+    /// Bumped when the server refused a change the page already showed.
+    var refusals = 0
     let onSetStatus: (ReadingStatus) -> Void
     let onRate: () -> Void
     let onOpenSeries: () -> Void
@@ -193,6 +195,7 @@ struct BookPage: View {
             // label cut or an icon dropped.
             ScrollView(.horizontal) {
                 heroButtons
+                    .refusalShake(trigger: refusals)
                     .padding(.horizontal, 20)
             }
             .scrollIndicators(.hidden)
