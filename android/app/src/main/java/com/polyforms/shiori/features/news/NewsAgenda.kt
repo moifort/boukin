@@ -74,6 +74,21 @@ sealed interface NewsCard {
             else -> false
         }
 
+    /**
+     * A release of what the reader keeps already: a volume of a followed saga, an edition awaited on
+     * the wish list. Its card bears no "+ Ajouter": the book is the library's by its saga or its wish,
+     * and its page, a tap away, still adds it. An author's or a narrator's release keeps its own.
+     */
+    val isKeptRelease: Boolean
+        get() {
+            val release = when (this) {
+                is Upcoming -> release
+                is Released -> (item as? ReleasedItem.Release)?.release ?: return false
+                else -> return false
+            }
+            return release.source == ReleaseSource.SAGA || release.source == ReleaseSource.AWAITED
+        }
+
     /** A "Pas intéressé" the server keeps: the month's discovery and a prize. */
     val isDismissable: Boolean get() = this is Discovery || this is Award
 }

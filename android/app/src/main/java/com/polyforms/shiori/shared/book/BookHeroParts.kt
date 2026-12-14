@@ -277,6 +277,7 @@ fun PosterCover(
                 cornerRadius = corner,
                 showsPlaceholderAuthor = placeholderBand != null,
                 placeholderBand = placeholderBand,
+                placeholderFootInset = if (placeholderBand == null && hasFoot) drawnHeight * 0.42f else 0.dp,
             )
         }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimming.toFloat())))

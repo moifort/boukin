@@ -68,6 +68,7 @@ import { cataloguesCorrected } from '~/system/migration/migrations/065-catalogue
 // production records version 2, or 3, left by the migrations this list held
 // before, and the runner skips any version at or below the one recorded.
 import { kindleCoversByAsin } from '~/system/migration/migrations/066-kindle-covers-by-asin'
+import { coversFoundByHand } from '~/system/migration/migrations/067-covers-found-by-hand'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -133,4 +134,5 @@ export const migrations: Migration[] = [
   goodreadsShelfCaughtUp,
   cataloguesCorrected,
   kindleCoversByAsin,
+  coversFoundByHand,
 ]

@@ -35,7 +35,6 @@ object LibraryApi {
             readRecently = s.readRecently.map { it.bookSummary.asBook },
             favorites = s.favorites.map { it.bookSummary.asBook },
             genres = s.genres.map { GenreShelf(it.genre.asDomain, it.count, it.cover?.coverUrl) },
-            subgenres = s.subgenres,
             series = s.series.map { SeriesApi.followedRow(it.followedSeriesRow, it.volumes.map { v -> v.followedVolume }, it.catalogue?.catalogueSpine) },
             authors = s.authors.map {
                 FollowedAuthor(it.key, it.name, it.indexLetter, it.portraitUrl, it.bookCount, it.seriesCount, it.favoriteCount, it.averageRating, parseISO8601(it.shelvedAt), emptyList(), it.favorite)

@@ -92,10 +92,6 @@ query LibraryShelves($format: BookFormat, $genre: Genre, $subgenre: Subgenre) {
         coverUrl
       }
     }
-    # The genre page's pills: iOS no longer has that page, Android still reads
-    # them until its catch-up ports the genre tiles opening "Livres". Drop it,
-    # and deprecate `LibraryShelves.subgenres`, in the commit that does.
-    subgenres
     series {
       ...FollowedSeriesRow
       volumes {

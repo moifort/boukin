@@ -25,6 +25,18 @@ class PileViewModel(private val client: LibraryClient, private val scope: Corout
         private set
     var genres by mutableStateOf(pile.genres)
         private set
+
+    /**
+     * The genre the sections on screen were cut for. It trails the pill by the time the server takes
+     * when that pill was never shown before: the page then dims the sections it still holds rather
+     * than pass them off as the new genre's, and replaces them in one beat when the answer comes.
+     */
+    var shownGenre by mutableStateOf(view.genre)
+        private set
+    val isSwitching: Boolean get() = shownGenre != view.genre
+
+    /** The view the sections on screen answer, for what the screen narrows beside them — "Séries à continuer" — to change in the same beat. */
+    val shownView: ShelvesView get() = view.copy(genre = shownGenre)
     private var loaded = false
     private var generation = 0
 
@@ -35,7 +47,10 @@ class PileViewModel(private val client: LibraryClient, private val scope: Corout
     suspend fun select(genre: BookGenre?) {
         if (view.genre == genre) return
         view = view.copy(genre = genre)
-        cache(view)?.read()?.let { pile = it }
+        cache(view)?.read()?.let {
+            pile = it
+            shownGenre = genre
+        }
         load()
     }
 
@@ -54,11 +69,20 @@ class PileViewModel(private val client: LibraryClient, private val scope: Corout
             val fetched = client.pile(asked)
             if (requested != generation) return
             pile = fetched
+            shownGenre = asked.genre
             if (asked.genre == openedGenre || genres.isEmpty()) genres = fetched.genres
             loaded = true
             cache(asked)?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
         } catch (error: Exception) {
-            if (requested == generation && !isCancellation(error)) errorMessage = reportError(error)
+            if (requested != generation || isCancellation(error)) return
+            // The pill goes back to the genre still on screen: its sections must not stay dimmed
+            // under a pill nothing answered.
+            if (isSwitching) {
+                view = view.copy(genre = shownGenre)
+                reportError(error)
+                return
+            }
+            errorMessage = reportError(error)
         } finally {
             if (requested == generation) isLoading = false
         }

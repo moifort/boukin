@@ -101,9 +101,10 @@ interface NewsClient {
             override suspend fun wishReleased(draft: BookDraft) = WishlistApi.wish(draft, Wish.Origin.DISCOVERY).id
             override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = AwaitedApi.awaitScanned(draft, format, origin).id
             override suspend fun alertsSilenced(): Boolean {
-                val denied = PushRegistrar.authorization() == NotificationAuthorization.DENIED
+                // The system already blocks every alert: no need to ask the server.
+                if (PushRegistrar.authorization() == NotificationAuthorization.DENIED) return true
                 val settings = runCatching { NotificationsApi.settings() }.getOrNull()
-                return denied || settings?.enabled?.isEmpty() == true
+                return settings?.enabled?.isEmpty() == true
             }
             override suspend fun awards() = AwardsApi.sections(ReleaseFormat.BOOK)
             override suspend fun discoveries() = SuggestionsApi.monthly(ReleaseFormat.BOOK, lookUp = false).suggestions

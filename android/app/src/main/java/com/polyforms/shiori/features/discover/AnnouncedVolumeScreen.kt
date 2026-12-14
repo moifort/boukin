@@ -80,7 +80,17 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
     /** The cover picked for it, drawn at once. */
     fun drawCover(url: String) = describer.drawCover(url)
 
-    suspend fun describe() = describer.describe()
+    /**
+     * Its description. A cover found for a volume its lists drew without one is written by the
+     * server into the saga's catalogue, which every saga strip reads: the lists left open behind the
+     * page are told, so the stand-in does not wait for a relaunch.
+     */
+    suspend fun describe() {
+        val drewCover = describer.release.coverURL != null
+        describer.describe()
+        if (drewCover || describer.release.coverURL == null) return
+        com.polyforms.shiori.shared.DataChanges.post(com.polyforms.shiori.shared.DataChange.SeriesChange(opened.saga.series.seriesId))
+    }
 
     /**
      * The saga's row: the stored catalogue at once, then the catalogue built when none lists a volume

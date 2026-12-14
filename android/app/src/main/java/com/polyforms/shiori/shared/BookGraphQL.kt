@@ -75,6 +75,7 @@ val BookSummary.asBook: Book
         favorite = favorite,
         shelvedAt = parseISO8601(shelvedAt),
         statusChangedAt = parseISO8601(statusChangedAt),
+        startedAt = parseISO8601(startedAt),
     )
 
 val BookDetail.asBook: Book

@@ -223,6 +223,8 @@ fun NewsLargeCard(
  */
 @Composable
 fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishes = NewsWishes(), onAction: (NewsAction) -> Unit) {
+    // Nothing for a release the reader keeps already: its page, a tap away, still adds it.
+    if (card.isKeptRelease) return
     val isTurnedDown = wishes.isTurnedDown(card)
     val done = wishes.state(card, isWished)
     // The formats the book may be taken in: none for a book not out yet, which the wish list holds.

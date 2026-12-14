@@ -143,7 +143,15 @@ fun BookScreen(
         scope.launch { runCatching { client.recommendedTo(bookId) }.getOrNull()?.let { recommendedTo = it.toSet() } }
     }
     LaunchedEffect(bookId) { AwaitedApi.didChange.collect { viewModel.loadOffer() } }
-    LaunchedEffect(bookId) { DataChanges.notices.collect { if (it == null) viewModel.refresh() } }
+    LaunchedEffect(bookId) {
+        DataChanges.notices.collect { change ->
+            when {
+                change == null -> viewModel.refresh()
+                // A lacking volume's page found a cover: the saga row takes it back.
+                change is com.polyforms.shiori.shared.DataChange.SeriesChange && change.id == viewModel.book?.series?.id -> viewModel.loadSagaVolumes()
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
         val book = viewModel.book

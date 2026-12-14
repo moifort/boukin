@@ -166,15 +166,37 @@ class WishlistShelvesTest {
         assertEquals(Instant.ofEpochSecond(1_000), edition("never", AwaitedState.UNANNOUNCED).addedAt)
     }
 
+    private fun wished(id: String, at: Instant) = Wish(
+        id, id, listOf("Author"), BookFormat.BOOK, null, null, null, null, null, Wish.Origin.DISCOVERY, null, null, at,
+    )
+
     @Test
-    fun `an edition out leaves recently added for recently available`() {
+    fun `recently added keeps an edition already out`() {
         val now = Instant.ofEpochSecond(10_000)
         val list = Wishlist(awaited = listOf(
-            edition("waiting", AwaitedState.UNANNOUNCED, awaitedAt = now),
+            edition("waiting", AwaitedState.UNANNOUNCED, awaitedAt = now.minusSeconds(1)),
             edition("out", AwaitedState.AVAILABLE, awaitedAt = now, availableSince = now),
         ))
-        assertEquals(listOf("waiting"), list.recentlyAdded(now).map { (it as WishlistEntry.OfEdition).edition.id })
+        assertEquals(listOf("edition-out", "edition-waiting"), list.recentlyAdded.map { it.id })
         assertEquals(listOf("out"), list.recentlyAvailable.map { it.id })
+    }
+
+    @Test
+    fun `recently added reaches back as far as the list goes`() {
+        val now = Instant.ofEpochSecond(10_000_000)
+        val list = Wishlist(wishes = listOf(wished("old", now.minusSeconds(40 * 86_400L))))
+        assertEquals(listOf("wish-old"), list.recentlyAdded.map { it.id })
+    }
+
+    @Test
+    fun `recently added keeps the ten latest newest first`() {
+        val wishes = (0 until 6).map { wished("w$it", Instant.ofEpochSecond(it * 2 * 1_000L)) }
+        val editions = (0 until 6).map { edition("e$it", AwaitedState.ANNOUNCED, awaitedAt = Instant.ofEpochSecond((it * 2 + 1) * 1_000L)) }
+        val list = Wishlist(wishes = wishes, awaited = editions)
+        assertEquals(
+            listOf("edition-e5", "wish-w5", "edition-e4", "wish-w4", "edition-e3", "wish-w3", "edition-e2", "wish-w2", "edition-e1", "wish-w1"),
+            list.recentlyAdded.map { it.id },
+        )
     }
 
     @Test
