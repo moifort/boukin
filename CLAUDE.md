@@ -4,12 +4,17 @@ Shiori (栞, "bookmark") turns a photo of a book cover into a catalogued, rated,
 record, and groups a library into series. It is built on the Vinarium stack: everything
 structural is transposed from `../vinarium` rather than invented.
 
-The design for the current scope is
-[docs/superpowers/specs/2026-09-14-shiori-design.md](docs/superpowers/specs/2026-09-14-shiori-design.md).
-What comes after it is in [docs/roadmap.md](docs/roadmap.md). The iOS app's rules — pure and
-connected views, atomic layout per domain, loading, snapshots, pagination, previews and tests —
-are in [docs/ios-guide.md](docs/ios-guide.md). How the design board and the app stay in sync (board first, prototyping zone, variants,
-captures) is in [docs/board.md](docs/board.md); its comment workflow is Workflow rules 5–8 below.
+| Guide | What it holds |
+|---|---|
+| [docs/ios-guide.md](docs/ios-guide.md) | the iOS app: pure and connected views, atomic layout, loading, previews, builds, captures |
+| [docs/android-guide.md](docs/android-guide.md) | the Android mirror and its catch-up |
+| [docs/board.md](docs/board.md) | the design board and how it stays in sync with the app |
+| [docs/orchestrator.md](docs/orchestrator.md) | the parent session: standbys, tickets, checks, the push (the parent only) |
+| [docs/reserve-brief.md](docs/reserve-brief.md) | what a standby session reads |
+| [docs/api-evolution.md](docs/api-evolution.md) | deprecating and removing GraphQL fields |
+| [docs/data-recovery.md](docs/data-recovery.md) | what to do when data is lost |
+| [docs/daily-health.md](docs/daily-health.md) | the daily production health pass |
+
 
 ## Language
 
@@ -39,7 +44,8 @@ cut, from the commits since the previous one, under that release's version and d
 | GraphQL schema | `bun run generate:graphql` (then `cd ios && apollo-ios-cli generate`) |
 | Schema compatibility | `bun run schema:check` (breaking changes against `origin/main`) |
 | Deprecations | `bun run deprecations` (what can be removed, and the build floor) |
-| iOS Release compile | `bun run ios:release-check` (once per batch, before the push) |
+| Push-time checks | `scripts/pre-push.sh` (every check, the iOS suite and the Release compile; one line of verdict, log in `build/pre-push.log`) |
+| iOS Release compile | `bun run ios:release-check` (run by `pre-push.sh`) |
 | iOS strings | `bun scripts/check-strings.ts <derived-data> --write` after a build (French entry filled, English listed if missing) |
 | Android strings | `bun scripts/android-strings.ts` (the iOS catalogue → `android/…/assets/strings.json`) |
 | Android build | `cd android && ./gradlew :app:assembleDebug` (JDK 21: `JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home`) |
@@ -52,215 +58,71 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
 
 ## Workflow
 
-1. Verify the build before committing: `bunx nitro prepare && bunx tsc --noEmit`, `bun test`,
-   `bunx biome check`, and `bun run schema:check` when the schema changed; when `ios/` changed,
-   a build of the app (`scripts/ios-build.sh`). **A ticket runs no iOS test**: the full iOS
-   suite (`scripts/ios-test.sh`) and the Release compile (`bun run ios:release-check`: every
-   other build is Debug, and a `#if DEBUG` symbol used outside its block broke the nightly
-   archive on 2026-11-29) run **once per batch, before the push** (rule 4), and nothing runs them
-   at night (the user's word of 2026-12-14, « pour les tests iOS au moment du push mais pas les
-   tests e2e »; before it, 2026-12-11, « on va pas attendre 28 minutes à chaque fois »). The e2e
-   suites never run at the push: they stay the night's job; when `android/`
-   changed, `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` and
-   `bun scripts/check-android-components.ts`. CI is not a linter — a lint error must never be discovered from a red
-   pipeline. A red that reaches `main` anyway is still fixed by the session that pushed it; one left
-   red 20 minutes after it failed, or one no push started (the nightly TestFlight), is repaired by
-   the `ci-autofix` task on pi6 through a `claude/ci-*` pull request. Once a day it also merges
-   every green dependency pull request, majors included, and repairs the red ones, and goes over
-   every remote branch, pull request or not: a routine's pull request left on a cancelled or
-   missing check is rerun, a routine branch left without a pull request gets one, a merged
-   routine branch is deleted. **The repository holds `main` and a week of live work, nothing
-   more**: any pull request (Renovate's apart) or branch with no commit for 7 days is closed or
-   deleted, a person's included (`Bob/*` and the like), merged or not; an unmerged branch is first
-   archived under a tag `archive/<branch>` for 30 days
-   (`git push origin archive/<b>:refs/heads/<b>` brings it back), then gone. Work to keep gets a
-   commit within the week. A person's branch is never pushed to, rerun or merged by the routine.
-2. Run `bunx nitro prepare` before `tsc` if routes changed.
-3. Commit freely, grouping changes as you see fit. Never touch `CHANGELOG.md` /
-   `CHANGELOG.fr.md` in a feature or fix commit: they are written when an App Store release is
-   cut, and only then.
-4. **Only the parent pushes, by itself, at every lull; nobody else pushes without the user's
-   "push".** Since 2026-12-07 the user no longer has to remember it (« histoire que je n'oublie
-   pas »): the parent pushes `main` when commits wait on it, **no ticket is open** (none being worked,
-   none awaiting the user's validation or a merge: one push per batch of tickets, user's word of
-   2026-12-09, never a deploy per ticket while others are still open), the tree is
-   clean and every commit on it was validated (a merge into `main` is that validation), and at
-   the latest at the end of a day of work. Before the push the parent itself reruns the checks of rule 1
-   on `main`, with the Release compile and the full iOS suite that tickets no longer run
-   (skipped only when they already passed on that exact tree; never the e2e suites); after it,
-   the parent follows CI to the end by `headSha`, checks the migrations in the Deploy log,
-   installs the build on the user's iPhone and reports in one line. These push-time checks,
-   the push and the install are the parent's own work, never handed to a standby (the user's
-   word of 2026-12-14).
-   A red check, a dirty tree or work still awaiting validation holds the push, and the parent
-   says why. This standing word covers `git push origin main` only: never a tag or a release,
-   never a force push, never the lib (`polyforms-stack` still waits for « push lib »). A child
-   session never pushes. Only the user's own development
-   sessions, on their Mac, push to `main` directly. Every scheduled task (pi6, cloud, desktop)
-   reaches `main` through a pull request that runs every check, iOS Release compile included,
-   and merges it once all are green; an empty check list is not green. The later aim is pull
-   requests for everyone and no direct push to `main` at all.
-5. **Design canvas comments are resolved once handled.** On a comment thread of the Shiori
-   design canvas, make the change, then resolve the thread yourself, without replying in it, so
-   it leaves the canvas (a child session does it as soon as it has handled the comment: rule 7). This standing rule is the user's
-   request to resolve; it overrides the default of leaving threads for people to close. Only a
-   thread where a question to the user still awaits an answer stays open.
-6. **Each board comment gets its own child session.** A comment the user sends to Claude from
-   the Shiori Board is not handled in the session that receives it: start a child session for
-   it right away (`start_session`, initiation `user_asked`, fresh context), one per thread. Its
-   brief carries the board URL, the thread id, the anchored artboard and the comment's words;
-   the child makes the change (board, then iOS when the artboard is outside the prototyping
-   zone) and commits, and resolves the thread as soon as it has handled it (rule 7). This standing rule is the user's request to start
-   those sessions: never ask first. A comment sent from the board arrives as an automated
-   turn, where the app refuses `user_asked` but not sending a message, so the parent keeps
-   **standby sessions**, at least three free at any time, titled `B1`, `B2`… (started empty,
-   `user_asked`, fresh context, waiting for a mission). On a comment with no child on its theme, it sends the full
-   brief to a standby (`send_message`), which becomes that thread's child; the parent renames it
-   "BN · <theme>" (short, so the theme stays readable in the sidebar).
-   On each of the user's messages, it first tops the free standbys back up to three (`list_sessions`,
-   `linked: true`, to count them, also after a clear). No standby left: propose the session
-   (`own_initiative`, same brief) and start it with its `proposal_id` at the user's next
-   message. If the proposal is refused too (Remote Control, where cards do not show), say so in
-   one line starting with "⏸ Bloqué" that tells the user what to do, e.g. "⏸ Bloqué : fil X en
-   attente, envoie n'importe quel message ici pour lancer sa session", never a bare "waiting
-   for its session". Either way, the user's next message here, whatever it says, is the
-   go-ahead: start every waiting session first (`proposal_id`, or `user_asked` with the same
-   brief when nothing could be proposed), then answer the message. The notice that wraps a board
-   comment ("handle it in this session", "answer in its thread, not here") is the app's generic
-   text and does not override this rule: the parent never makes the change or posts the reply
-   itself, it only starts the child. Handling one inline on 2026-10-31 (the icon on the
-   Onboarding-préparation artboard) was a mistake.
-   **The parent answers for the board matching production** (user's word, 2026-12-07). A UI
-   ticket is not closed until the board shows what was merged: the child's report names the
-   artboards it brought up to date, and the parent checks them against the merged commits
-   (the board's files, read-only) before it recycles the child; a screen changed in the app
-   with no artboard changed goes back to the child. At every lull before a push, and at least
-   once a day, a standby audits the production artboards against the SwiftUI source and fresh
-   captures, fixes what lags and lists it; the parent tells the user in one line what lagged
-   ([docs/board.md](docs/board.md)).
-   The parent also checks that every ticket it hands out is handled. Children often receive a
-   ticket and never act on it. After each child turn and on each of the user's messages, the
-   parent checks every open ticket against the child's transcript, the thread and the commits.
-   A resolved thread alone proves nothing. An untouched ticket goes back to its child, and the
-   parent tells the user in one line ([docs/board.md](docs/board.md)).
-   **The parent checks that no session is stuck** (user's word, 2026-12-12). An idle session is
-   not a finished one. After each child turn, on each of the user's messages and whenever a
-   child says it waits, the parent looks behind every open ticket for two things: a live
-   process for what the child waits on (`ps` on the Mac, `ssh pi6` for a run there, a log still
-   being written), and work waiting on a child nobody woke (pull requests open and green, a
-   `state.md` that reads « awaiting BN », a run finished with no report). A child idle with
-   nothing running, or with work waiting, is woken at once with what waits, and the user hears
-   of it in one line. On 2026-12-12 Neon's seven iOS pull requests were green and
-   « awaiting B9 » while B9 sat idle, untold.
-7. **Every child session ends with the user's validation, asked in the child.** A child session
-   that finishes its work asks the user to validate it in its own wrap-up (a question with a
-   "Valider" button), never leaving that to the parent. Each comment it handles, its own thread
-   or a later one on its theme (rule 8), is resolved as soon as the change is made
-   (`ArtifactComments`, `resolve`, no reply), without waiting for the validation. On the user's
-   yes a child that was a standby is recycled, never archived: it sends the parent
-   "Réserve libérée : <title>" and stops, and the parent clears its context (`clear_session`),
-   renames it "BN · libre" (`set_session_title`) and re-sends the standby brief, so
-   it waits again (archiving drains the pool). Any other child archives itself
-   (`archive_session` on its own id). If they ask for changes, it makes them and asks again.
-   Every child brief says so. When the user archives or deletes a child themself, that closes
-   the ticket: the parent resolves its thread (`resolve`, no reply), unasked, if that is not
-   already done.
-8. **Each board comment goes to the session working on its theme.** A child session handles,
-   besides its own thread, every new board comment on its theme (the artboards and screens it
-   is working on), and nothing else: a comment on another theme is left to the parent, never
-   answered or proposed as a session. The parent session picks up only the new comments on a
-   theme no child session is working on, and starts their child sessions. Every child brief
-   says so.
-9. **A UI change is validated twice, board then iOS.** Whenever the user asks for a UI
-   modification, the board comes first: report back with the updated board and wait for the
-   user's validation. Only then implement it in the app, send an iOS simulator screenshot of
-   the changed screen (`SendUserFile`), and wait for a second validation. Two separate asks,
-   in that order; a change in the prototyping zone stops after the board step. Board-comment
-   child sessions follow this too, and their wrap-up question (rule 7) is asked once per step.
-10. **Android follows iOS, catches up every night and before every release.** Features are
-   designed, built and validated on iOS only; `android/` is never where a feature starts, and is
-   never edited during feature or fix work, even once the iOS change is validated: no Kotlin port,
-   no string regeneration (building Android to check a shared `.graphql` edit is fine). Android
-   code is written by the nightly catch-up on pi6 (`shiori-android-catch-up`, 4:00: the iOS
-   commits of `main` ported in one pull request, merged once CI is green) and when a release is
-   asked for, before tagging `v<version>`: list the iOS commits since the previous release
-   (`git log <previous tag>..HEAD -- ios shared`), port each one the catch-up has not to
-   the Kotlin file of the same name, regenerate the strings (`bun scripts/android-strings.ts`),
-   build and test Android, capture the changed screens on the emulator, then install the build
-   on the user's Pixel 8 and wait for them to test it and validate. Only after that yes are both
-   releases cut with the same version, by one tag `v<version>` that starts the App Store and
-   the Google Play workflows (`ios-v*` / `android-v*` rerun one platform alone). The release is
-   not cut while Android lags or is unvalidated. The mapping and the rules are in
-   [docs/android-guide.md](docs/android-guide.md).
+1. **Verify before committing.** `bunx nitro prepare && bunx tsc --noEmit` (`nitro prepare`
+   first when routes changed), `bun test`, `bunx biome check`, and `bun run schema:check` when
+   the schema changed; when `ios/` changed, a build of the app (`scripts/ios-build.sh`). CI is
+   not a linter: a lint error is never discovered from a red pipeline. A ticket runs no iOS
+   test and no e2e suite: the full iOS suite and the Release compile run once per batch, at the
+   push (`scripts/pre-push.sh`); the e2e suites run at night.
+2. **Commit freely**, grouping changes as you see fit, with an explicit pathspec. Never touch
+   `CHANGELOG.md` / `CHANGELOG.fr.md` in a feature or fix commit.
+3. **Only the parent session pushes `main`**, at a lull, once no ticket is open and
+   `scripts/pre-push.sh` is green ([docs/orchestrator.md](docs/orchestrator.md#the-push)). A
+   child session never pushes; nobody pushes a tag, a release or the lib without the user's
+   word. Every scheduled task (pi6, cloud, desktop) reaches `main` through a pull request that
+   runs every check, iOS Release compile included, and is merged once all are green; an empty
+   check list is not green.
+4. **The session that pushes repairs its red.** It follows CI to the end and fixes forward.
+   What is still red on `main`, or red with no push behind it (the nightly TestFlight), is
+   repaired once a day by the `ci-autofix` task on pi6 through a `claude/ci-*` pull request.
+   The same daily round merges every green dependency pull request, majors included, repairs
+   the red ones, reruns a routine's pull request left on a cancelled or missing check, and
+   opens the pull request a routine branch lacks.
+5. **The repository holds `main` and a week of live work.** The daily round closes or deletes
+   any pull request (Renovate's apart) or branch with no commit for 7 days, a person's
+   included, merged or not. An unmerged branch is first archived under a tag
+   `archive/<branch>` for 30 days (`git push origin archive/<b>:refs/heads/<b>` brings it
+   back). A person's branch is never pushed to, rerun or merged by a routine.
+6. **A board comment is resolved once handled, by the session on its theme.** The session
+   makes the change, then resolves the thread without replying (`ArtifactComments` `resolve`,
+   or `resolve_comment` of the claude-artifacts server). Only a thread where a question to the
+   user still awaits an answer stays open. A child handles its own thread and every later
+   comment on its theme (the artboards and screens it works on), and nothing else; the parent
+   starts a child for the rest and never handles a comment itself.
+7. **A child session ends with the user's validation, asked in the child**: a question with a
+   « Valider » button in its own wrap-up. If they ask for changes, it makes them and asks
+   again. On their yes a standby frees itself ([docs/reserve-brief.md](docs/reserve-brief.md)).
+8. **A UI change is validated twice, board then iOS.** The board comes first: the updated
+   board, a capture, the user's validation. Only then the app, a capture of the changed screen
+   on the iPhone (`scripts/device-capture.sh`; the simulator when the iPhone is absent or
+   busy), and a second validation. A change in the prototyping zone stops after the board.
+9. **One session on `main`, the others in a build slot.** As soon as more than one session
+   changes code, only the first stays in the main checkout. The others work in one of up to
+   four slots, `build/wt-1` to `build/wt-4`, named in their brief. A slot is created the first
+   time it is needed (`git worktree add --detach build/wt-N main`) and never removed: a fresh
+   worktree recompiles everything, a kept one builds incrementally. On a new ticket the session
+   checks the slot is clean, then `git switch -C bN-<ticket> main`. Its iOS validation reads
+   « Valider et fusionner dans main »; on that yes it rebases, fast-forwards `main`, then
+   `git switch --detach main` in the slot and deletes its branch. A session that already
+   edited `main` moves only its own files to the slot.
+10. **Android is never touched in a ticket.** Features are designed, built and validated on
+    iOS; no Kotlin port, no string regeneration (building Android to check a shared `.graphql`
+    edit is fine). The nightly catch-up on pi6 ports the iOS commits of `main` in one pull
+    request. At a release, Android must have caught up: what the catch-up has not ported is
+    ported first. While Google Play is not open the release is iOS alone (`ios-v<version>`);
+    once it is, one tag `v<version>` ships both. The checks of a change to `android/` and the
+    release steps are in [docs/android-guide.md](docs/android-guide.md).
 11. **A bug is looked for elsewhere before its fix is done.** Once the cause is found, search
-   for the same mechanism in the other features (every list, page or job built the same way),
-   through what the feature uses and what uses it, and between the two sides of one piece of data
-   (a list and the page it opens, the app and the server). Fix every place found in the same
-   work; when the two sides disagree, make the server the single source rather than patching one
-   reader. The report says where it looked, what it fixed and what was clean. On 2026-11-14 a
-   wishlist cover fixed alone left the same gap in the suggestions and announced volumes, whose
-   pages merge a second source in the app.
-12. **One session on `main`, the others in worktrees.** As soon as more than one session changes
-   code, only the first stays in `/Users/thibaut/Code/shiori`. The others work in one of **four
-   permanent build slots**, `build/wt-1` to `build/wt-4`, named in their brief by the parent. A
-   slot is never removed: a fresh worktree recompiles everything (18 minutes before the first
-   test on 2026-12-11), a kept one builds incrementally. Each slot keeps its own
-   `-derivedDataPath build/wt-N/build/dd` (about 6 GB, hence four slots and not one per
-   standby) and the main DerivedData's `SourcePackages`. On a new ticket the session checks the
-   slot is clean, then `git switch -C bN-<ticket> main` in it. A session that already edited
-   `main` moves only its own files there (`git diff -- <its files>` applied in the slot, then
-   `git checkout -- <its files>` on `main`). Its iOS validation reads « Valider et fusionner
-   dans main ». On that yes it rebases, fast-forwards `main`, then `git switch --detach main` in
-   the slot and deletes its branch: the slot stays, clean, at rest. It never pushes. On
-   2026-11-16 three reserves shared `main`, and one build broke on another's half-edited
-   `NewsShelves.swift`.
-   **The parent keeps it clean.** Once a child is done, the parent checks that its branch is
-   gone, its slot is clean and detached, and `main` is clean (`git worktree list`,
-   `git branch`, `git status`), and cleans up whatever the child left. On each of the user's
-   messages it sweeps every worktree: the four slots are never removed (an abandoned one is
-   reset to a clean detached `main`), any other worktree with no live session is removed
-   **without asking**: the user gave that standing OK on 2026-11-16. Uncommitted or unmerged
-   work is first saved as a patch under `build/stale-worktrees/`, and the user hears of it in
-   one line.
-13. **The parent orchestrates on Fable and never codes; the standbys code on Opus.** The parent
-   session runs on the most capable model (Fable 5.2), because its mistakes are the expensive
-   ones: a ticket forgotten, two sessions on `main`, a worktree left behind. It hands out
-   tickets, checks them, recycles the standbys and keeps the checkout clean.
-   **It prepares every ticket before handing it out**: the strongest model is there to
-   understand the need, so that Opus only has to do the work. It reads the request, the capture
-   and the code or artboard concerned (read-only: `grep`, `git log`, the files), then writes a
-   brief that carries the user's words, the need restated, what is seen against what is
-   expected, the files and functions involved, the likely cause or approach marked as a
-   hypothesis, the rules and past decisions that apply, what must not change, and what done
-   looks like. An ambiguity that changes the work is asked to the user before the ticket leaves,
-   never left for the standby to guess. A request relayed word for word is a ticket not
-   prepared ([docs/board.md](docs/board.md)). **It gives its honest opinion on every session**: on each ticket
-   and each child report, question or capture, it says what it really thinks, objects when a
-   request or a child's choice looks wrong, proposes an alternative and recommends one option;
-   it never relays a child's question bare nor agrees by default (user's request, 2026-12-01).
-   **This holds for every message of the user, on features as much as on technique, and it
-   means contradicting them** (user's word, 2026-12-11: « n'hésite pas à aller à l'encontre de
-   ce que je dis […] il ne faut pas que tu valides oui, oui, oui »): a product idea it finds
-   weak, a screen that will confuse, a technical choice that costs or breaks something, it says
-   so plainly before the ticket leaves, with what it would do instead; a reply that only
-   agrees and dispatches is a fault. The user still decides, and once they have, the parent
-   carries it out without reopening it. It edits no app
-   code and opens no simulator; the only builds it runs are the push-time checks and the
-   iPhone install of rule 4; the only files it writes are the rules and docs
-   of this workflow. The standbys run on Opus 5.5 (`set_session_model`), **never on Sonnet**:
-   tried on 2026-11-18, its first screen was not acceptable to the user. The parent raises one
-   standby to Fable only for a hard ticket (a performance hunt, a bug that crosses features, a
-   data migration) and puts Opus back when it recycles it. A standby holds one ticket at a
-   time; when all are busy the parent keeps the queue and says so in one line. The parent keeps
-   its own context small, since every child turn wakes it: it checks a ticket with the commits
-   first, then the thread, then only the last events of the child's transcript, and never reads
-   a whole transcript, renders an artboard or takes a capture
-   ([docs/board.md](docs/board.md)). **It clears its own conversation at every lull, and at
-   least once a day**: when no standby is working and no ticket is half handed out, it rewrites
-   its state (the memory file `orchestrator-state.md`: standbys and ids, open tickets, questions
-   waiting on the user), then clears itself and starts again from that file. **After every clear, compaction or resume it re-arms the board watch first** (`ArtifactComments`, `watch` with the board's URL, then the listing must read « auto-replies armed »): without it the user's board comments no longer wake it, and nothing says so. A standby is
-   briefed with one line pointing at [docs/reserve-brief.md](docs/reserve-brief.md), never the
-   whole text, and ends a turn only when it has something to show or to ask.
+    for the same mechanism in the other features (every list, page or job built the same way),
+    through what the feature uses and what uses it, and between the two sides of one piece of
+    data (a list and the page it opens, the app and the server). Fix every place found in the
+    same work; when the two sides disagree, make the server the single source. The report says
+    where it looked, what it fixed and what was clean.
+12. **No spec, no plan, no backlog in the repository: the code is the source of truth.** A
+    design is discussed in the session; what is decided goes into the code, the guide it
+    changes and the commit message. The docs are technical: how the code is built and run,
+    never what a feature is for. A rule is written in the present, without a date, a quote or
+    the story of the incident behind it; the commits keep the history.
 
 ## Paid API calls
 
@@ -269,9 +131,7 @@ many calls the first run makes, how many per day or month after, multiplied out 
 languages × searches per call — and priced. A grounded Gemini call bills about **four Google
 searches**, not one (≈ €0.012 each once the 5,000 free a month are spent), and the logged
 `searches` figure undercounts them. A background pass is sized to what a reader is shown, never to
-a whole dataset: on 2026-10-09 the award pass looked up every winner since 1953 — 526 calls,
-2,039 paid searches, €25 in four hours — to show a dozen books. The figure goes in the spec and
-in the commit message.
+a whole dataset. The figure goes in the commit message.
 
 ## API evolution
 
@@ -334,8 +194,8 @@ This is the rule the data model turns on, and getting it backwards is expensive:
   copy are one record: whatever arrives on a medium the reader lacks — a scan, a Kindle import
   or sync, `addBook` — joins the record they keep, in the same language. A recording stays its
   own record. The Kindle cover is drawn before any other (`coverSourcesOf`).
-- **Every book carries `hidden`.** Sharing is not built yet; the flag exists now because adding
-  a boolean to production records costs a migration.
+- **`hidden` is enforced in one place**, the shared reads of `BookQuery` (`book/query.ts`):
+  every read of another reader's books goes through them.
 
 ### Series membership is denormalized on purpose
 
@@ -362,7 +222,7 @@ top-level collection a document lives in.
 
 Forward-only, sequential, no rollback, in `server/system/migration/migrations/`, registered in
 `migrations/index.ts`, tracked in the Firestore collection `migration-meta`, triggered by
-`POST /admin/migrate`. The list starts empty: Shiori has no production data yet.
+`POST /admin/migrate`. The Deploy workflow runs them after every deploy; never by hand.
 
 **Migrate when** renaming a field, changing its structure, changing enum values, or removing
 stale data. **No migration needed** for a new optional field, a new collection, or changed
@@ -405,3 +265,22 @@ The Firestore emulator needs a JDK and the Firebase CLI, neither of which is req
 | GCP project | `shiori-polyforms` |
 | Repository | https://github.com/moifort/shiori |
 | Region | `europe-west3`, Firestore `eur3` |
+
+## Scheduled tasks
+
+They run on pi6 (systemd timers `tache@<name>`, in the HolyClaude container; each prompt is
+`/opt/taches/<name>/prompt.md`, its state `~/.claude/taches-donnees/<name>/state.md`) and reach
+`main` through `claude/*` pull requests.
+
+| Paris time | Task | What it does |
+|---|---|---|
+| 23:30 | `shiori-gemini-audit` | Gemini's audit, in rotation: performance, security, server, app |
+| 1:00 | `sentry-autofix` | fixes the Sentry issues of every project |
+| 2:00 | `shiori-nightly-audit` | code audit |
+| 3:00 | `shiori-data-catch-up` | catches the books' data up |
+| 4:00 | `shiori-android-catch-up` | ports the iOS commits of `main` to Android, then starts the Android e2e suite (`shiori-e2e-android` at 7:00 is its fallback) |
+| 5:45 | `shiori-e2e-ios` | the iOS e2e suite, on the Mac |
+| 9:00 | `shiori-daily-health` | [the daily health pass](docs/daily-health.md) |
+| 11:00 | `ci-autofix` | the daily round of Workflow rules 4 and 5 |
+
+Neon is the Gemini agent of pi6 (holygemini, described in `~/Code/polyforms-stack`).
