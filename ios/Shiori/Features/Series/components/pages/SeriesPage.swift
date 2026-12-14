@@ -10,6 +10,8 @@ enum SeriesAction {
     case openAuthor(AuthorDestination)
     /// A volume the reader lacks, announced or out, on its own page.
     case openAnnounced(DiscoveredVolume)
+    /// A volume filed at no number the reader lacks, opened on its own page.
+    case openAnnex(AnnexVolume)
     /// A volume the reader does not hold, added in the format and status asked.
     case add(Volume, author: String, format: BookFormat, status: ReadingStatus)
     case retry
@@ -477,13 +479,17 @@ struct SeriesPage: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("series-volume-open")
             } else {
-                // An annex has no page: a tap offers to add it.
-                Menu { addActions(volume, author: author) } label: { cover }
-                    .menuStyle(.button)
+                // An annex, filed at no number, opens a page of its own, as a
+                // main volume does; the long press adds it at once on both.
+                let annex = AnnexVolume(volume: volume, title: title, coverURL: coverURL, author: author, formats: takenFormat.takenAs)
+                Button { Task { await onAction(.openAnnex(annex)) } } label: { cover }
                     .buttonStyle(.plain)
                     .allowsHitTesting(addingTitle == nil)
-                    .accessibilityLabel(Text("Ajouter « \(title) » à ma bibliothèque"))
-                    .accessibilityIdentifier("series-volume-add")
+                    .contextMenu { addActions(volume, author: author) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(label)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("series-volume-open-annex")
             }
         }
     }

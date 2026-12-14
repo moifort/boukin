@@ -2545,22 +2545,6 @@
         }
       }
     },
-    "Ajouter « %@ » à ma bibliothèque" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add “%@” to my library"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter « %@ » à ma bibliothèque"
-          }
-        }
-      }
-    },
     "Ajouter à ma pile" : {
       "localizations" : {
         "en" : {
@@ -12957,6 +12941,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvre la fiche du narrateur"
+          }
+        }
+      }
+    },
+    "Ouvre la page du narrateur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the narrator's page"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre la page du narrateur"
           }
         }
       }

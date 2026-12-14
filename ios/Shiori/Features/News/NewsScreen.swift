@@ -66,6 +66,14 @@ struct NewsScreen: View {
             SuggestionScreen(suggestion: suggestion)
         case let .award(winner):
             AwardWinnerScreen(winner: winner)
+        case let .recording(card, news):
+            NarratedRecordingPage(
+                card: card,
+                news: news,
+                isWished: viewModel.wished.contains(card.key),
+                wishes: viewModel.wished,
+                onAction: handle
+            )
         }
     }
 
@@ -90,14 +98,16 @@ struct NewsScreen: View {
 
     /// A card's book on the page the rest of the app opens it on: a friend's
     /// on its read-only page, a release on the volume, edition, author or
-    /// narrator it came from, a discovery or a prize on its own. Pushed in
+    /// narrator it came from, a narrator's recording, a discovery or a prize
+    /// on its own. Pushed in
     /// the frame of the tap: a release looks itself up behind its loader.
     private func openCard(_ card: NewsCard) {
         switch card {
         case let .friend(move): open(.friendBook(move.lead))
         case let .released(.release(release, _)), let .upcoming(release):
             open(.release(release))
-        case let .released(.narrator(news, _)): open(.narrator(.init(key: news.narratorKey, name: news.narrator)))
+        // The recording itself; its narrator pill opens the narrator.
+        case let .released(.narrator(news, _)): open(.recording(card, news))
         case let .suggestion(suggestion): open(.suggestion(suggestion))
         case let .award(winner): open(.award(winner))
         }
@@ -116,6 +126,8 @@ private enum NewsDetail: Identifiable {
     case release(UpcomingRelease)
     case suggestion(Suggestion)
     case award(AwardWinner)
+    /// A narrator's recording, out lately.
+    case recording(NewsCard, NarratorNews)
 
     var id: String {
         switch self {
@@ -126,6 +138,7 @@ private enum NewsDetail: Identifiable {
         case let .narrator(narrator): "narrator-\(narrator.id)"
         case let .suggestion(suggestion): "suggestion-\(suggestion.id)"
         case let .award(winner): "award-\(winner.id)"
+        case let .recording(_, news): "recording-\(news.id)"
         }
     }
 }

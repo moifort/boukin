@@ -28,6 +28,8 @@ struct SeriesScreen: View {
     @State private var isDeclaringVolumeCount = false
     /// The announced volume whose page is open, as Découvrir opens it.
     @State private var announced: DiscoveredVolume?
+    /// The volume filed at no number whose page is open.
+    @State private var annex: AnnexVolume?
     /// The author whose page the hero's author line opened.
     @State private var openAuthor: AuthorDestination?
     /// Whether the saga is laid out as two pages, on an unfolded iPhone Duo:
@@ -168,6 +170,14 @@ struct SeriesScreen: View {
                 AnnouncedVolumeScreen(saga: saga, volume: volume, linksToSaga: false)
             }
         }
+        // Nothing to wait for once a choice is made: the page closes at once
+        // and the volume takes its place among the reader's behind it.
+        .pushesDetail(item: $annex) { annex in
+            AnnexVolumePage(annex: annex) { format, status in
+                self.annex = nil
+                await viewModel.add(annex.volume, author: annex.author, as: format, status: status)
+            }
+        }
         .task {
             await viewModel.load()
             await viewModel.buildCatalogueIfAwaiting()
@@ -258,6 +268,9 @@ struct SeriesScreen: View {
             case let .openAnnounced(volume):
                 selectedBook = nil
                 announced = volume
+            case let .openAnnex(volume):
+                selectedBook = nil
+                annex = volume
             case let .add(volume, author, format, status):
                 await viewModel.add(volume, author: author, as: format, status: status)
             case .retry: await viewModel.load()
