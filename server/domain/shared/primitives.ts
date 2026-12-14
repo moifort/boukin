@@ -14,6 +14,7 @@ import type {
   UserId as UserIdType,
   Year as YearType,
 } from '~/domain/shared/types'
+import { slugify } from '~/utils/slug'
 
 /** A Firestore document id (or one part of a composite id): Firestore treats
  *  `/` as a path separator and refuses `.` and `..` outright. */
@@ -26,6 +27,18 @@ export const documentIdPart = (max: number) =>
       (id) => !id.includes('/') && id !== '.' && id !== '..',
       'a document id cannot contain / or be . or ..',
     )
+
+/** The key a person's name folds to when it becomes a Firestore document id:
+ *  its slug, or — when the script keeps nothing of it (such as Japanese) — its
+ *  trimmed lowercase self with `/` and dot segments (`.` / `..`) folded to `-`
+ *  so `documentIdPart` accepts every non-empty name while leaving already-valid
+ *  keys byte-for-byte unchanged. */
+export const personKeyOf = (name: string): string => {
+  const slug = slugify(name)
+  if (slug) return slug
+  const fallback = name.trim().toLowerCase().replaceAll('/', '-')
+  return fallback === '.' || fallback === '..' ? fallback.replaceAll('.', '-') : fallback
+}
 
 // Firebase Auth uids are at most 128 characters.
 export const UserId = (value: unknown) => {

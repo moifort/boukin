@@ -1,5 +1,6 @@
 import { editionWatchKeyOf, stateOf } from '~/domain/awaited-edition/business-rules'
 import type { AwaitedState, FoundEdition } from '~/domain/awaited-edition/types'
+import { AwardWorkKey } from '~/domain/award/primitives'
 import {
   AWARDS,
   type Award,
@@ -7,6 +8,7 @@ import {
   type AwardedWork,
   type AwardedWorkView,
   type AwardMention,
+  type AwardWorkKey as AwardWorkKeyType,
   type FoundWinners,
 } from '~/domain/award/types'
 import { WINNERS, type WinnerEntry } from '~/domain/award/winners'
@@ -91,11 +93,11 @@ export const worksOf = (
   awards: readonly Award[],
   rowsOf: (award: Award) => readonly WinnerEntry[] = (award) => WINNERS[award],
 ): AwardedWork[] => {
-  const works = new Map<string, AwardedWork>()
+  const works = new Map<AwardWorkKeyType, AwardedWork>()
   for (const award of awards)
     for (const [year, title, authors] of rowsOf(award)) {
       const names = authors.split(AUTHORS_SEPARATOR)
-      const key = shelfKeyOf(title, names[0])
+      const key = AwardWorkKey(shelfKeyOf(title, names[0]))
       const known = works.get(key)
       const mention: AwardMention = { award, year }
       if (known) known.mentions.push(mention)

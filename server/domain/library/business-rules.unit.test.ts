@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { AwardWorkKey } from '~/domain/award/primitives'
 import type { AwardedWork } from '~/domain/award/types'
 import { BookId, NarratorName, StarRating } from '~/domain/book/primitives'
 import type { Book, BookFormat, Genre, ReadingStatus } from '~/domain/book/types'
@@ -61,7 +62,7 @@ const book = (spec: Spec): Book => ({
 })
 
 const work = (title: string, author: string, year: number): AwardedWork => ({
-  key: `${title}--${author}`,
+  key: AwardWorkKey(`${title}--${author}`),
   title: BookTitle(title),
   authors: [AuthorName(author)],
   language: 'en',

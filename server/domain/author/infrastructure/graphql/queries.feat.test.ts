@@ -212,6 +212,13 @@ describe('the Authors tab', () => {
 
     expect(second).toMatchObject({ hasMore: false, items: whole.items.slice(2) })
   })
+
+  test('refuses an author key Firestore would read as a path', async () => {
+    const result = await execute('mutation { setAuthorFavorite(key: "a/b", favorite: true) }')
+
+    expect(result.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(fake.docWrites).toBe(0)
+  })
 })
 
 describe('an author’s page', () => {

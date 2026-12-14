@@ -50,8 +50,9 @@ mock.module('~/domain/author/infrastructure/wikipedia', () => ({
 const { schema } = await import('~/domain/shared/graphql/schema')
 
 const userId = 'reader-1' as UserId
+let fake: ReturnType<typeof resetFakeFirestore>
 beforeEach(() => {
-  resetFakeFirestore()
+  fake = resetFakeFirestore()
   portraitSearches.length = 0
   wikipediaHasFace = true
   modelCalls.length = 0
@@ -436,5 +437,14 @@ describe('the narrators list', () => {
     const next = await narratorsPage('order: NAME, limit: 1, after: "bernard-gabay"')
     expect(next.items.map((narrator) => narrator.key)).toEqual(['frederic-kneip'])
     expect(next.hasMore).toBe(false)
+  })
+})
+
+describe('a narrator favourite', () => {
+  test('refuses a narrator key Firestore would read as a path', async () => {
+    const result = await execute('mutation { setNarratorFavorite(key: "a/b", favorite: true) }')
+
+    expect(result.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(fake.docWrites).toBe(0)
   })
 })
