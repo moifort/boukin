@@ -21,6 +21,7 @@ import {
   subgenresOf,
   vocabularyOf,
 } from '~/domain/book/business-rules'
+import { kindleCoverOf as kindleCover } from '~/domain/book/infrastructure/amazon-cover'
 import {
   type OpenLibraryEdition,
   type OpenLibraryWork,
@@ -50,6 +51,7 @@ import type {
   SyncedBookRemoval,
   SyncSource,
 } from '~/domain/book/types'
+import type { KindleAsin } from '~/domain/kindle/types'
 import type { SagaKey } from '~/domain/series/types'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { lovedFirst } from '~/domain/shared/rating'
@@ -199,6 +201,11 @@ export namespace BookQuery {
    *  for any domain that names a book by its ISBN. Never throws. */
   export const publishedCoverOf = (isbn13: Isbn13): Promise<CoverUrl | undefined> =>
     publishedCover(isbn13)
+
+  /** The cover Amazon shows for a Kindle title, by its ASIN. Free; never
+   *  throws. */
+  export const kindleCoverOf = (kindleAsin: KindleAsin): Promise<CoverUrl | undefined> =>
+    kindleCover(kindleAsin)
 
   /** A cover for a book, however little is known of it: the published cover of
    *  its ISBN when it has one, else one found by its title and first author in

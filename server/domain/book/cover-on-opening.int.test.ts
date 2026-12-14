@@ -14,6 +14,7 @@ const { BookUseCase } = await import('~/domain/book/use-case')
 const { BookCommand } = await import('~/domain/book/command')
 const { BookQuery } = await import('~/domain/book/query')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
+const { KindleAsin } = await import('~/domain/kindle/primitives')
 
 const reader = 'reader-1' as UserId
 const now = new Date('2026-12-09T10:00:00Z')
@@ -41,6 +42,46 @@ describe("a book's page opening", () => {
     expect(opened.publishedCoverUrl).toBe(cover)
     expect((await BookQuery.byId(reader, book.id))?.publishedCoverUrl).toBe(cover)
     lookup.mockRestore()
+  })
+
+  // An old Kindle import holds an ASIN and no ISBN: its cover is only found by the ASIN.
+  test("draws a Kindle title's own cover, found by its ASIN, before any other source", async () => {
+    const kindleCover = 'https://m.media-amazon.com/images/P/B01GGOEM7K.01.jpg' as CoverUrl
+    const byAsin = spyOn(BookQuery, 'kindleCoverOf').mockImplementation(async () => kindleCover)
+    const byBook = spyOn(BookQuery, 'coverOfBook').mockImplementation(async () => cover)
+    const asin = KindleAsin('B01GGOEM7K')
+    const added = await coverless()
+    const book = await BookCommand.linkToKindle(reader, added.id, { asin }, now)
+    if (typeof book === 'string') throw new Error(book)
+
+    const opened = await BookUseCase.withCoverOnOpening(reader, book, now)
+
+    expect(byAsin).toHaveBeenCalledWith(asin)
+    expect(byBook).not.toHaveBeenCalled()
+    expect(opened.kindleCoverUrl).toBe(kindleCover)
+    expect((await BookQuery.byId(reader, book.id))?.kindleCoverUrl).toBe(kindleCover)
+    byAsin.mockRestore()
+    byBook.mockRestore()
+  })
+
+  test('falls back on the other sources when Amazon has no cover for the ASIN', async () => {
+    const byAsin = spyOn(BookQuery, 'kindleCoverOf').mockImplementation(async () => undefined)
+    const byBook = spyOn(BookQuery, 'coverOfBook').mockImplementation(async () => cover)
+    const added = await coverless()
+    const book = await BookCommand.linkToKindle(
+      reader,
+      added.id,
+      { asin: KindleAsin('B01GGOEM7K') },
+      now,
+    )
+    if (typeof book === 'string') throw new Error(book)
+
+    const opened = await BookUseCase.withCoverOnOpening(reader, book, now)
+
+    expect(opened.kindleCoverUrl).toBeUndefined()
+    expect(opened.publishedCoverUrl).toBe(cover)
+    byAsin.mockRestore()
+    byBook.mockRestore()
   })
 
   test('remembers a search no source answered, and asks nothing for a month', async () => {
