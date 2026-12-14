@@ -61,7 +61,8 @@ const REVIEW_NOTES = [
   'On the subscription screen, without subscribing: the price and period of each plan, the ' +
     'auto-renewal terms, the Terms of Use (Apple standard EULA) and Privacy Policy links, ' +
     '"Restaurer mes achats" (Restore Purchases), and "Supprimer mon compte", which opens the ' +
-    'account page with Sign Out and Delete Account. Subscribed, the same page is in Settings.',
+    'account page with Sign Out and Delete Account. Subscribed, the same page is in Settings, ' +
+    'on the profile page.',
   'Main feature: photograph a book cover (camera required) to create its record.',
 ].join('\n\n')
 

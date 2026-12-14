@@ -15,7 +15,7 @@ struct ShowcaseScreen: View {
         "premium", "libraries", "libraries-all", "goodreads-same-book", "goodreads-progress",
         "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
-        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "premium-spent",
+        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "profile", "profile-free", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
@@ -505,6 +505,16 @@ struct ShowcaseScreen: View {
                     profileSubtitle: "lecteur@example.com", isPremium: name != "settings-free",
                     notificationsBlocked: name == "settings-blocked",
                     appVersion: "1.4", buildNumber: "212"
+                ) { _ in }
+            }
+        case "profile", "profile-free":
+            // The account page, its subscription row a subscriber's or, for
+            // `profile-free`, a lapsed reader's.
+            NavigationStack {
+                ProfileSettingsPage(
+                    firstName: "Thibaut", avatar: .hero(.carl), isSavingAvatar: false,
+                    isPremium: name != "profile-free", displayName: "Thibaut Mottet",
+                    shortUid: "a1b2c3d4", isDeletingAccount: false, errorMessage: nil
                 ) { _ in }
             }
         case "notifications-blocked":

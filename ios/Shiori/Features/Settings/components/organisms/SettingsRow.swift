@@ -9,6 +9,9 @@ struct SettingsRow: View {
     private var logo: String?
     let title: LocalizedStringKey
     let subtitle: String?
+    /// The subscription's row: the badge in Premium gold, the glyph in its ink,
+    /// the same pair as `PremiumBadge`, the one coloured mark of the app.
+    private var isGold = false
 
     /// The badge box scales with Dynamic Type; the glyph is sized to a fixed
     /// fraction of it, so its inset stays constant at every text size.
@@ -19,6 +22,12 @@ struct SettingsRow: View {
         self.icon = icon
         self.title = title
         self.subtitle = subtitle
+    }
+
+    /// The subscription's row, its badge in Premium gold.
+    init(goldIcon icon: String, title: LocalizedStringKey, subtitle: String? = nil) {
+        self.init(icon: icon, title: title, subtitle: subtitle)
+        isGold = true
     }
 
     /// A row for a service, its logo in the badge.
@@ -40,11 +49,12 @@ struct SettingsRow: View {
         } icon: {
             glyph
                 .font(.system(size: glyphSize))
-                // Monochrome like every icon: the glyph in the text's colour.
-                .foregroundStyle(.primary)
+                // Monochrome like every icon, the glyph in the text's colour,
+                // but for the subscription's gold.
+                .foregroundStyle(isGold ? AnyShapeStyle(PremiumGold.ink) : AnyShapeStyle(.primary))
                 .frame(width: iconBadgeSize, height: iconBadgeSize)
                 .background(
-                    Color(.tertiarySystemFill),
+                    isGold ? AnyShapeStyle(PremiumGold.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)),
                     in: RoundedRectangle(cornerRadius: iconBadgeSize * 6 / 28, style: .continuous)
                 )
         }
@@ -69,6 +79,6 @@ struct SettingsRow: View {
 #Preview {
     List {
         SettingsRow(icon: "person.crop.circle.fill", title: "Profil", subtitle: "thibaut@example.com")
-        SettingsRow(icon: "sparkles", title: "Découvrir Premium")
+        SettingsRow(goldIcon: "sparkles", title: "Boukin Premium", subtitle: "Import IA illimité")
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The settings, connected: the account from the auth session, the
-/// subscription from the store, the notification permission read on opening
+/// Premium mark from the store, the notification permission read on opening
 /// and each time the app comes back, and every sheet and push of
 /// `SettingsHomePage`.
 struct SettingsHomeScreen: View {
@@ -13,7 +13,6 @@ struct SettingsHomeScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accountFirstName) private var firstName
     @Environment(\.accountAvatar) private var avatar
-    @State private var premiumShown = false
     @State private var feedbackShown = false
     @State private var openSource: ImportSource?
     @State private var goodreadsShown = false
@@ -31,7 +30,6 @@ struct SettingsHomeScreen: View {
                 buildNumber: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
             ) { action in
                 switch action {
-                case .showPremium: premiumShown = true
                 case .showFeedback: feedbackShown = true
                 case let .openSource(source): openSource = source
                 case .openGoodreads: goodreadsShown = true
@@ -43,9 +41,6 @@ struct SettingsHomeScreen: View {
                 case .notifications: NotificationSettingsScreen(client: client)
                 case .changelog: ChangelogScreen(client: client)
                 }
-            }
-            .sheet(isPresented: $premiumShown) {
-                PremiumSheet(trigger: .discover)
             }
             .sheet(isPresented: $feedbackShown) {
                 FeedbackSheet(onSend: sendFeedback)

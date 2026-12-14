@@ -2161,6 +2161,22 @@
         }
       }
     },
+    "Abonnement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement"
+          }
+        }
+      }
+    },
     "Accueil" : {
       "localizations" : {
         "en" : {
@@ -18077,22 +18093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un livre que vous avez aussi en papier garde une seule fiche."
-          }
-        }
-      }
-    },
-    "Un mois offert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One month free"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un mois offert"
           }
         }
       }

@@ -17,7 +17,7 @@
 #              | goodreads-empty | player-sleep | settings | preparation | kindle | audible
 #              | kindle-library | audible-library | kindle-source | audible-source
 #              | review | add-sheet | scan-no-result | scan-failed | shelf-checklist
-#              | settings-blocked | notifications-blocked | settings-free | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | reading-progress
+#              | settings-blocked | notifications-blocked | settings-free | profile | profile-free | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | reading-progress
 #              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
 #              | onboarding-audible-connected | onboarding-audible-failed | onboarding-amazon
 #              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books
@@ -73,7 +73,7 @@ case "$SCREEN" in
     | subscription-trial | subscription-lapsed | premium | libraries | libraries-all \
     | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep \
     | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
-    | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free \
+    | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free | profile | profile-free \
     | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | reading-progress | reading-progress-saving \
     | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
     | onboarding-audible-failed | onboarding-amazon \
