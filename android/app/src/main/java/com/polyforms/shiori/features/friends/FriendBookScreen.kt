@@ -25,6 +25,7 @@ import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.series.SeriesFriend
 import com.polyforms.shiori.features.series.SeriesScreen
 import com.polyforms.shiori.features.series.components.pages.takenAs
+import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.SnapshotCache
@@ -48,6 +49,16 @@ import kotlinx.coroutines.launch
  * A friend's book: the book itself, whether Audible sells it, what may be awaited of it in the
  * app's language, and what the reader took of it.
  */
+/**
+ * The volumes a book's series row holds: the friend's, heard or read as the book is, since a saga
+ * held both ways is two sagas; empty when the book is not among them, and the row then holds it alone.
+ */
+internal fun railVolumes(book: Book, volumes: List<Book>): List<Book> {
+    val heard = book.format == BookFormat.AUDIOBOOK
+    val kept = volumes.filter { (it.format == BookFormat.AUDIOBOOK) == heard }
+    return if (kept.any { it.id == book.id }) kept else emptyList()
+}
+
 class FriendBookViewModel(val friendId: String, val bookId: String, private val client: FriendsClient, private val scope: CoroutineScope) {
     private val cache = SnapshotCache("friend-book-$friendId-$bookId", 1, FriendBook.serializer())
 
@@ -108,6 +119,22 @@ class FriendBookViewModel(val friendId: String, val bookId: String, private val 
     /** After the book: the page draws without them, and a failure leaves the friend's own words, which the book carries. */
     suspend fun loadOpinions() {
         opinions = runCatching { client.opinions(friendId, bookId) }.getOrNull() ?: return
+    }
+
+    /** The volumes the friend shares of the book's saga, in reading order, for its series row: empty until they come, and the row then holds the book alone. */
+    var sagaVolumes by mutableStateOf<List<Book>>(emptyList())
+        private set
+
+    /** After the book, never blocking it: the friend's other volumes of its saga, heard or read as this one is. A failure leaves the book alone on its row. */
+    suspend fun loadSagaVolumes() {
+        val book = entry?.book ?: return
+        val series = book.series ?: return
+        try {
+            val fetched = railVolumes(book, client.sagaVolumes(friendId, series.id))
+            if (fetched.map { it.id } != sagaVolumes.map { it.id }) sagaVolumes = fetched
+        } catch (error: Throwable) {
+            if (!isCancellation(error)) reportError(error)
+        }
     }
 
     suspend fun loadOffer() {
@@ -202,6 +229,8 @@ fun FriendBookScreen(
     LaunchedEffect(Unit) { viewModel.loadAudio() }
     LaunchedEffect(Unit) { viewModel.loadOffer() }
     LaunchedEffect(Unit) { viewModel.loadOpinions() }
+    // Once the book names its saga, the cache's or the server's.
+    LaunchedEffect(viewModel.entry?.book?.series?.id) { viewModel.loadSagaVolumes() }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
         val entry = viewModel.entry
@@ -220,12 +249,14 @@ fun FriendBookScreen(
                 isRecommended = isRecommended,
                 friendId = viewModel.friendId,
                 opinions = viewModel.opinions,
+                sagaVolumes = viewModel.sagaVolumes,
             ) { action ->
                 when (action) {
                     FriendBookAction.OpenSeries -> entry.book.series?.let { series ->
                         navigator.push { SeriesScreen(series.id, friend = SeriesFriend(friendId, friendName)) }
                     }
                     // Offered as Découvrir offers a friend's loved author.
+                    is FriendBookAction.OpenVolume -> navigator.push { FriendBookScreen(friendId, action.volume.id, friendName, client = client) }
                     is FriendBookAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name, isOffered = true) }
                     is FriendBookAction.OpenNarrator -> navigator.push { NarratorScreen(action.narrator.key, action.narrator.name) }
                     is FriendBookAction.OpenAwaited -> navigator.push {
