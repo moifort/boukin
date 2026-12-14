@@ -116,7 +116,7 @@ struct ChangelogViewModelTests {
 
         await viewModel.load()
 
-        #expect(viewModel.entries.map(\.version) == ["1.4", "1.3"])
+        #expect(viewModel.entries.map(\.version) == ["1.4", "1.3", "1.2"])
         #expect(viewModel.isLoading == false)
     }
 
