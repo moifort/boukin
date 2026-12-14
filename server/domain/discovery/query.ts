@@ -26,6 +26,22 @@ export namespace DiscoveryQuery {
   export const authorWatches = async (keys: readonly string[]): Promise<Map<string, AuthorWatch>> =>
     new Map((await repository.findAuthorWatches(keys)).map((watch) => [watch.key, watch]))
 
+  /** Every watch, saga, author and narrator, with a volume or a work out on
+   *  one of these days, keyed by theirs: what the morning alerts read rather
+   *  than every watch the readers follow. */
+  export const watchesReleasedOn = async (
+    days: readonly string[],
+  ): Promise<[Map<string, SagaWatch>, Map<string, AuthorWatch>, Map<string, NarratorWatch>]> => {
+    const [sagas, authors, narrators] = await Promise.all([
+      repository.findWatchesReleasedOn(days),
+      repository.findAuthorWatchesReleasedOn(days),
+      repository.findNarratorWatchesReleasedOn(days),
+    ])
+    const byKey = <T extends { key: string }>(watches: T[]) =>
+      new Map(watches.map((watch) => [watch.key, watch]))
+    return [byKey(sagas), byKey(authors), byKey(narrators)]
+  }
+
   /** The saga watches looked up before `before` or after `after`: the stale
    *  ones and the ones looked up lately, without the rest. */
   export const watchesCheckedOutside = (before: Date, after: Date): Promise<SagaWatch[]> =>

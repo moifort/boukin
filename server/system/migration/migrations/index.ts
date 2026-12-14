@@ -69,6 +69,7 @@ import { cataloguesCorrected } from '~/system/migration/migrations/065-catalogue
 // before, and the runner skips any version at or below the one recorded.
 import { kindleCoversByAsin } from '~/system/migration/migrations/066-kindle-covers-by-asin'
 import { coversFoundByHand } from '~/system/migration/migrations/067-covers-found-by-hand'
+import { watchesDatedForAlerts } from '~/system/migration/migrations/068-watches-dated-for-alerts'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -135,4 +136,5 @@ export const migrations: Migration[] = [
   cataloguesCorrected,
   kindleCoversByAsin,
   coversFoundByHand,
+  watchesDatedForAlerts,
 ]

@@ -9,6 +9,7 @@ import * as repository from '~/domain/entitlement/infrastructure/repository'
 import type { AppAccountToken, Entitlement, PremiumGrant } from '~/domain/entitlement/types'
 import type { Plan, UserId } from '~/domain/shared/types'
 import { config } from '~/system/config/index'
+import { memoizedPerRequest } from '~/system/request-cache'
 
 export namespace EntitlementQuery {
   // Every entitlement this account holds, one per store at most. Empty is the normal
@@ -50,8 +51,15 @@ export namespace EntitlementQuery {
 
   // Who is Premium right now: every active entitlement, every active grant, and the
   // comped accounts. The scheduled passes read it once to serve subscribers only, since
-  // there is no free plan.
-  export const subscribers = async (now = new Date()): Promise<Set<UserId>> => {
+  // there is no free plan; memoized for the request, by the hour, so a job that runs two
+  // passes (the saga alerts and the edition alerts, Découvrir's and the editions' hourly
+  // look) reads both collections once.
+  export const subscribers = (now = new Date()): Promise<Set<UserId>> =>
+    memoizedPerRequest(`entitlement-subscribers:${now.toISOString().slice(0, 13)}`, () =>
+      subscribersAt(now),
+    )
+
+  const subscribersAt = async (now: Date): Promise<Set<UserId>> => {
     const [entitlements, grants] = await Promise.all([
       repository.findAll(),
       repository.findAllGrants(),

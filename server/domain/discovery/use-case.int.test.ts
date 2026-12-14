@@ -1197,3 +1197,110 @@ describe("the hourly pass's reads", () => {
     expect(next.reads).toBeGreaterThanOrEqual(62)
   })
 })
+
+// The morning pass used to read every watch the readers follow and every
+// entitlement twice: some 950 documents in production on 2026-12-14, for two
+// alerts in eight mornings.
+describe("the morning alerts' reads", () => {
+  const sagaKeyOf = (index: number) =>
+    `${seriesKeyOf(`Saga ${index}`, 'Matt Dinniman', 'book')}--fr`
+  const authorKey = `${authorKeyOf(AuthorName('Matt Dinniman'))}--book--fr`
+
+  /** Two subscribers following 150 sagas each, all quiet but one with a volume
+   *  out today, an author whose new work belongs to a saga the reader holds,
+   *  and a shelf of 250 books. */
+  const stocked = () => {
+    for (const userId of [reader, other]) {
+      fake.seed('users', userId, { userId, firstName: 'Bob', language: 'fr' })
+      fake.seed('discovery-readers', userId, {
+        userId,
+        language: 'fr',
+        sagas: Array.from({ length: 150 }, (_, index) => ({
+          seriesId: seriesKeyOf(`Saga ${index}`, 'Matt Dinniman', 'book'),
+          language: 'fr',
+          name: `Saga ${index}`,
+        })),
+        authors: [
+          {
+            authorKey: authorKeyOf(AuthorName('Matt Dinniman')),
+            name: 'Matt Dinniman',
+            format: 'book',
+            language: 'fr',
+          },
+        ],
+        syncedAt: now,
+        notified: [],
+      })
+    }
+    for (let index = 0; index < 150; index++) {
+      const date = index === 0 ? '2026-09-26' : '2024-05-02'
+      fake.seed('saga-watches', sagaKeyOf(index), {
+        key: sagaKeyOf(index),
+        seriesId: seriesKeyOf(`Saga ${index}`, 'Matt Dinniman', 'book'),
+        name: `Saga ${index}`,
+        language: 'fr',
+        checkedAt: now,
+        volumes: [{ number: 1, title: `Saga ${index} 1`, date }],
+        releaseDays: [date],
+      })
+    }
+    fake.seed('author-watches', authorKey, {
+      key: authorKey,
+      name: 'Matt Dinniman',
+      format: 'book',
+      language: 'fr',
+      checkedAt: now,
+      works: [{ title: 'Held 2', date: '2026-09-25', seriesName: 'Held' }],
+      releaseDays: ['2026-09-25'],
+    })
+    for (let index = 0; index < 250; index++)
+      fake.seed('books', `book-${index}`, {
+        id: `book-${index}`,
+        userId: reader,
+        title: `Held ${index}`,
+        authors: ['Matt Dinniman'],
+        status: 'read',
+        format: 'book',
+        language: 'fr',
+        series: { name: 'Held', volume: index + 1 },
+        hidden: false,
+        createdAt: now,
+        updatedAt: now,
+      })
+  }
+
+  const morning = async (at: Date) => {
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads, queried: fake.queriedDocs }
+    await DiscoveryUseCase.sendAlertsToEveryReader(at)
+    return {
+      docReads: fake.docReads - before.docs,
+      queryReads: fake.queryReads - before.queries,
+      queriedDocs: fake.queriedDocs - before.queried,
+    }
+  }
+
+  test('reads only the watches with something out, and a shelf once', async () => {
+    stocked()
+
+    const first = await morning(now)
+    // The two watches with a release in the grace, the two readers and
+    // their two profiles, the reader whose author has a work out: its shelf,
+    // read to find the work belongs to a saga it holds.
+    expect(first.queriedDocs).toBeLessThanOrEqual(2 + 2 + 250)
+    expect(first.docReads).toBeLessThanOrEqual(10)
+
+    const next = await morning(new Date(now.getTime() + 86_400_000))
+    // The work left out is settled: the shelf is not read again.
+    expect(next.queriedDocs).toBeLessThanOrEqual(6)
+    expect(next.docReads).toBeLessThanOrEqual(10)
+  })
+
+  test('reads nothing but three empty queries on a morning nothing came out', async () => {
+    stocked()
+
+    const quiet = await morning(new Date('2027-08-01T08:00:00Z'))
+
+    expect(quiet).toEqual({ docReads: 0, queryReads: 3, queriedDocs: 0 })
+  })
+})

@@ -9,6 +9,7 @@ import type { Book, BookLanguage, CoverUrl } from '~/domain/book/types'
 import {
   type Announcement,
   AUTHOR_WATCH_EVERY_MS,
+  alertDaysOf,
   alertOf,
   authorReleasesOf,
   authorWatchKeyOf,
@@ -720,9 +721,15 @@ export namespace DiscoveryUseCase {
    *  knows the dates. A reader's books are read only when one of their
    *  authors or narrators has something out. */
   export const sendAlertsToEveryReader = async (now = new Date()): Promise<{ readers: number }> => {
-    const readers = await subscribingReaders(now)
-    const [watches, authorWatches, narratorWatches] = await everyWatchOf(readers)
     const today = todayOf(now)
+    // Only the watches with something out in the two weeks of grace: an
+    // alert can be due for no other. Read before the readers, at no cost
+    // when nothing came out.
+    const [watches, authorWatches, narratorWatches] = await DiscoveryQuery.watchesReleasedOn(
+      alertDaysOf(today),
+    )
+    if (watches.size + authorWatches.size + narratorWatches.size === 0) return { readers: 0 }
+    const readers = await subscribingReaders(now)
     let reached = 0
     for (const reader of readers) {
       try {
@@ -746,6 +753,11 @@ export namespace DiscoveryUseCase {
                 await withRequestCacheScope(() => workContextOf(reader.userId, now)),
                 today,
               )
+        // A work left out by what the reader holds or awaits is settled
+        // unheard: left due, it read their whole shelf again every morning of
+        // its two weeks of grace.
+        const kept = new Set(works.map((release) => release.key))
+        const passedOver = unread.flatMap(({ key }) => (kept.has(key) ? [] : [key]))
         const due = [
           ...volumes.map((alert) => ({ key: alert.key, ...alertOf(alert, reader.language) })),
           ...works.map((release) => ({
@@ -753,10 +765,13 @@ export namespace DiscoveryUseCase {
             ...workAlertOf(release, reader.language),
           })),
         ]
-        if (due.length === 0) continue
+        if (due.length === 0) {
+          if (passedOver.length > 0) await DiscoveryCommand.markNotified(reader.userId, passedOver)
+          continue
+        }
         // A release no device heard stays due: the reader may register one
         // before its two weeks are up.
-        const settled: string[] = []
+        const settled: string[] = [...passedOver]
         for (const { key, title, body } of due) {
           const delivery = await NotificationUseCase.notify(reader.userId, {
             kind: 'translation',
@@ -768,7 +783,7 @@ export namespace DiscoveryUseCase {
         }
         if (settled.length === 0) continue
         await DiscoveryCommand.markNotified(reader.userId, settled)
-        reached += 1
+        if (settled.length > passedOver.length) reached += 1
       } catch (error) {
         logger.warn('release alerts failed', { error, userId: reader.userId })
       }

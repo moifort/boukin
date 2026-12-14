@@ -857,6 +857,20 @@ export const authorReleasesOf = (
 
 // MARK: - Alerts
 
+/** The full days among these dates, each once, sorted: what a watch is
+ *  stored with for the morning alerts to find it by. A month or a year alone
+ *  never brings an alert. */
+export const releaseDaysOf = (dates: readonly (string | undefined)[]): string[] =>
+  [...new Set(dates.filter((date): date is string => date?.length === 10))].sort()
+
+/** The days an alert can be due for on `today`: today and the two weeks of
+ *  grace before it, the oldest first. The morning pass reads only the watches
+ *  with a release on one of them. */
+export const alertDaysOf = (today: string): string[] =>
+  Array.from({ length: ALERT_GRACE_DAYS + 1 }, (_, index) =>
+    dayMinus(today, ALERT_GRACE_DAYS - index),
+  )
+
 type DueAlert = { key: string; watch: SagaWatch; volume: FoundVolume }
 
 /** The volumes whose alert is due for a reader: out on a known day, today or

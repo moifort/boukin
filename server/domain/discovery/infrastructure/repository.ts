@@ -5,6 +5,7 @@ import type {
   QueryDocumentSnapshot,
   Timestamp,
 } from 'firebase-admin/firestore'
+import { releaseDaysOf } from '~/domain/discovery/business-rules'
 import type {
   AuthorWatch,
   Discovery,
@@ -66,48 +67,91 @@ const readers = () =>
 // The watches looked up before `before` or after `after` are found by two range
 // queries on `checkedAt`, which its automatic single-field index serves: the
 // stale ones and the ones looked up today, without reading the rest.
+//
+// Each watch is stored with `releaseDays`, the full days its volumes or works
+// came or come out on, kept off the domain type: the morning alerts ask for the
+// watches with a release in their two weeks of grace with one
+// `array-contains-any` query, which the automatic single-field index serves,
+// instead of reading every watch followed. Migration 066 wrote it on the
+// watches stored before it.
 const watchesIn = <T extends { key: string; checkedAt: Date }>(
   collection: () => CollectionReference<T>,
   cacheTag: string,
+  datesOf: (watch: T) => readonly (string | undefined)[],
 ) => {
   const cacheKeyOf = (key: string) => `${cacheTag}:${key}`
   return {
-    find: (keys: readonly string[]): Promise<T[]> =>
-      findDocumentsPerRequest(collection(), keys, cacheKeyOf),
+    find: async (keys: readonly string[]): Promise<T[]> =>
+      (await findDocumentsPerRequest(collection(), keys, cacheKeyOf)).map(withoutReleaseDays),
     save: async (watch: T): Promise<void> => {
-      await collection().doc(watch.key).set(withoutAbsentFields(watch))
+      const stored = { ...withoutReleaseDays(watch), releaseDays: releaseDaysOf(datesOf(watch)) }
+      await collection().doc(watch.key).set(withoutAbsentFields(stored))
       evictFromRequestCache(cacheKeyOf(watch.key))
+    },
+    findReleasedOn: async (days: readonly string[]): Promise<T[]> => {
+      if (days.length === 0) return []
+      const answers = await Promise.all(
+        chunksOf(days, ARRAY_CONTAINS_ANY_LIMIT).map((chunk) =>
+          collection().where('releaseDays', 'array-contains-any', chunk).get(),
+        ),
+      )
+      const found = new Map(
+        answers.flatMap((answer) => answer.docs.map((doc) => [doc.id, doc.data()] as const)),
+      )
+      return [...found.values()].map(withoutReleaseDays)
     },
     findCheckedOutside: async (before: Date, after: Date): Promise<T[]> => {
       const [stale, recent] = await Promise.all([
         collection().where('checkedAt', '<', before).get(),
         collection().where('checkedAt', '>', after).get(),
       ])
-      return [...stale.docs, ...recent.docs].map((doc) => doc.data())
+      return [...stale.docs, ...recent.docs].map((doc) => withoutReleaseDays(doc.data()))
     },
   }
 }
 
-const sagaWatches = watchesIn(watches, 'saga-watches')
-const authorWatchesOf = watchesIn(authorWatches, 'author-watches')
-const narratorWatchesOf = watchesIn(narratorWatches, 'narrator-watches')
+const withoutReleaseDays = <T>(watch: T): T => {
+  const { releaseDays: _, ...rest } = watch as T & { releaseDays?: unknown }
+  return rest as T
+}
+
+/** How many values one `array-contains-any` may name. */
+const ARRAY_CONTAINS_ANY_LIMIT = 30
+
+const chunksOf = <T>(items: readonly T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  )
+
+const sagaWatches = watchesIn(watches, 'saga-watches', (watch) =>
+  watch.volumes.map((volume) => volume.date),
+)
+const authorWatchesOf = watchesIn(authorWatches, 'author-watches', (watch) =>
+  watch.works.map((work) => work.date),
+)
+const narratorWatchesOf = watchesIn(narratorWatches, 'narrator-watches', (watch) =>
+  watch.works.map((work) => work.date),
+)
 
 export const {
   find: findWatches,
   save: saveWatch,
   findCheckedOutside: findWatchesCheckedOutside,
+  findReleasedOn: findWatchesReleasedOn,
 } = sagaWatches
 
 export const {
   find: findAuthorWatches,
   save: saveAuthorWatch,
   findCheckedOutside: findAuthorWatchesCheckedOutside,
+  findReleasedOn: findAuthorWatchesReleasedOn,
 } = authorWatchesOf
 
 export const {
   find: findNarratorWatches,
   save: saveNarratorWatch,
   findCheckedOutside: findNarratorWatchesCheckedOutside,
+  findReleasedOn: findNarratorWatchesReleasedOn,
 } = narratorWatchesOf
 
 // One document, written by the hourly pass for the next one. A migration that
