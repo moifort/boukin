@@ -33,7 +33,6 @@ doc/
 # stays local (it is served from the gh-pages branch).
 docs/*
 !docs/*.md
-!docs/superpowers/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log

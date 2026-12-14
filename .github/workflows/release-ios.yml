@@ -96,8 +96,7 @@ jobs:
   # a manual workflow_dispatch stops after upload so it can be submitted by hand.
   #
   # The App Store panels are uploaded from the Mac before the tag
-  # (bun scripts/upload-appstore-panels.ts, see docs/superpowers/specs/
-  # 2026-10-02-app-store-listing-design.md): a version without them is refused, so this
+  # (bun scripts/upload-appstore-panels.ts): a version without them is refused, so this
   # job checks they are there before submitting rather than learn it from App Review.
   submit:
     name: 🍎 iOS submit

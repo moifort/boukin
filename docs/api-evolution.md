@@ -5,8 +5,6 @@ release, so the schema only ever grows, and what the app stops using leaves it i
 first deprecated, then removed once a build without it has been on the App Store for two
 weeks — and in that same commit, the builds that still ask for it are sent to update.
 
-The design is [the deprecation routine spec](superpowers/specs/2026-09-27-deprecation-routine-design.md).
-
 ## Moving parts
 
 | Piece | File |
@@ -14,7 +12,7 @@ The design is [the deprecation routine spec](superpowers/specs/2026-09-27-deprec
 | Build floor and App Store URL | `server/system/app-support.ts` (`MINIMUM_SUPPORTED_IOS_BUILD`) |
 | Public config route (`GET /app-config`) | `server/routes/app-config.get.ts`, whitelisted in `server/middleware/auth.ts` |
 | Launch and foreground check, fail-open, skipped in Debug | `ios/Shiori/Shared/Services/AppSupportGate.swift` |
-| Blocking screen | `ios/Shiori/Shared/Components/UpdateRequiredView.swift`, wired in `AuthRoot.swift` |
+| Blocking screen | `ios/Shiori/Shared/Shell/UpdateRequiredView.swift`, wired in `AuthRoot.swift` |
 | What can go, and the floor to set | `scripts/deprecations.ts` (`bun run deprecations`) |
 | No breaking change without deprecation | `bun run schema:check`, the Schema workflow |
 | The floor never outruns the App Store | `bun scripts/deprecations.ts check-floor`, in the Deploy workflow |
