@@ -1,6 +1,6 @@
 /**
- * Downloads the covers the showcase library draws, into `screenshots/covers/`, and
- * those of its English editions into `screenshots/covers/en/`.
+ * Downloads the covers the showcase library draws, into `docs/screenshots/covers/`, and
+ * those of its English editions into `docs/screenshots/covers/en/`.
  *
  * The App Store captures show a reader's library (`ios/Shiori/Shared/Showcase.swift`),
  * and a library of grey initials sells nothing. Each cover is the French edition's,
@@ -439,7 +439,7 @@ const english =
   process.argv[process.argv.indexOf('--language') + 1] === 'en'
 
 const force = process.argv.includes('--force')
-const target = join(import.meta.dir, '../screenshots/covers', english ? 'en' : '')
+const target = join(import.meta.dir, '../docs/screenshots/covers', english ? 'en' : '')
 await mkdir(target, { recursive: true })
 
 /** Lower case, no accents, no punctuation: what a reader would call the same title. */

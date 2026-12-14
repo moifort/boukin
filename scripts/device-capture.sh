@@ -259,13 +259,13 @@ on_device=$(bun -e '
   } catch { console.log(0) }
 ' "$files_json")
 rm -f "$files_json"
-on_mac=$(find screenshots/covers -name '*.jpg' | wc -l | tr -d ' ')
+on_mac=$(find docs/screenshots/covers -name '*.jpg' | wc -l | tr -d ' ')
 if [ "$on_device" -lt "$on_mac" ]; then
   step "Copying the showcase covers ($on_mac files)"
   t=$(date +%s)
   xcrun devicectl device copy to -q --device "$DEVICE_ID" \
     --domain-type appDataContainer --domain-identifier "$BUNDLE_ID" \
-    --source screenshots/covers/. --destination "$COVERS_ON_DEVICE" >/dev/null
+    --source docs/screenshots/covers/. --destination "$COVERS_ON_DEVICE" >/dev/null
   elapsed "$t"
 fi
 

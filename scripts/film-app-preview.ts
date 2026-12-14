@@ -28,7 +28,7 @@ const DEVICE = process.env.SHIORI_DEVICE_ID ?? '00008130-000A2068029A001C'
 const BUNDLE = 'com.polyforms.shiori.app'
 
 const repoRoot = join(import.meta.dir, '..')
-const shotsDir = join(repoRoot, 'screenshots/preview', LANGUAGE, 'shots')
+const shotsDir = join(repoRoot, 'docs/screenshots/preview', LANGUAGE, 'shots')
 process.env.DEVELOPER_DIR ??= '/Applications/Xcode.app/Contents/Developer'
 
 type Step = {

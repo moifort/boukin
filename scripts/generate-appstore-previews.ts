@@ -17,7 +17,7 @@
  * an iPhone drawn to its exact proportions (device-panel.swift), on the grey —
  * hands added nothing there.
  *
- * Scenes are cached in screenshots/appstore/scenes/ and committed: changing a
+ * Scenes are cached in docs/screenshots/appstore/scenes/ and committed: changing a
  * caption or a capture asks nothing of the model. Look at a new scene before
  * keeping it — the model sometimes lays a grey patch on the green, which the key
  * takes as screen, and sometimes draws the phone smaller than asked.
@@ -27,7 +27,7 @@
  *
  * Beside the panels, the product page's header: the 16:9 universal creative
  * asset the App Store crops for the header (21:9) and the search results (3:2),
- * three drawn phones and no text. It lands in screenshots/appstore/header/, out
+ * three drawn phones and no text. It lands in docs/screenshots/appstore/header/, out
  * of the panels' directory, whose every PNG the upload sends as a screenshot.
  *
  * Usage:
@@ -52,8 +52,8 @@ if (LANGUAGE !== 'fr' && LANGUAGE !== 'en') throw new Error(`No panels in ${LANG
 const say = (french: string, english: string) => (LANGUAGE === 'en' ? english : french)
 
 const repoRoot = join(import.meta.dir, '..')
-const captures = join(repoRoot, 'screenshots/captures', LANGUAGE)
-const appstoreDir = join(repoRoot, 'screenshots/appstore')
+const captures = join(repoRoot, 'docs/screenshots/captures', LANGUAGE)
+const appstoreDir = join(repoRoot, 'docs/screenshots/appstore')
 const sceneDir = join(appstoreDir, 'scenes')
 const outputDir = join(appstoreDir, LANGUAGE)
 const headerDir = join(appstoreDir, 'header')

@@ -398,7 +398,7 @@ Premium state is read at launch.
 The script builds with `scripts/ios-build.sh device` (Debug, `generic/platform=iOS`, in Xcode's
 own DerivedData from the main checkout, at `<slot>/build/dd` with the main checkout's
 `SourcePackages` from a build slot; see [Build](#build)), installs only when the binary changed, copies
-`screenshots/covers/` once into the app's caches (the iPhone cannot read the Mac's disk as a
+`docs/screenshots/covers/` once into the app's caches (the iPhone cannot read the Mac's disk as a
 simulator does), opens the screen with `-showcase -showcase-tab <screen>
 [-showcase-appearance light|dark]`, captures with `devicectl device capture screenshot`, and
 closes the app. One session at a time: the lock is `build/ios-device.lock` in the main

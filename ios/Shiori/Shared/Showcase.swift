@@ -13,7 +13,7 @@ import Foundation
 /// sagas and their strips, the friends' shelves are all derived from it, so no
 /// screen can contradict another. The books are real, with the covers of their
 /// French editions, fetched once by `scripts/showcase-covers.ts` into
-/// `screenshots/covers/` and read off the Mac's disk, which the simulator sees.
+/// `docs/screenshots/covers/` and read off the Mac's disk, which the simulator sees.
 ///
 /// The English captures show the same shelf in its American editions: every
 /// text a book carries is written twice, and the few French books with no
@@ -65,7 +65,7 @@ enum Showcase {
         .deletingLastPathComponent() // Shiori/
         .deletingLastPathComponent() // ios/
         .deletingLastPathComponent() // repository root
-        .appending(path: "screenshots/covers", directoryHint: .isDirectory)
+        .appending(path: "docs/screenshots/covers", directoryHint: .isDirectory)
 
     /// A cover by the name `showcase-covers.ts` saved it under: the American
     /// edition's in English, else the French one's. Nil when no file is on

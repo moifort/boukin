@@ -279,7 +279,7 @@ final class ScreenshotTest: XCTestCase {
         let screenshot = XCUIScreen.main.screenshot()
         let directory = ProcessInfo.processInfo.environment["SHIORI_CAPTURE_DIR"]
             .map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? repositoryRoot.appending(path: "screenshots/captures/\(language)")
+            ?? repositoryRoot.appending(path: "docs/screenshots/captures/\(language)")
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try screenshot.pngRepresentation.write(to: directory.appending(path: "\(name).png"))

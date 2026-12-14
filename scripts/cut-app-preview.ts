@@ -10,7 +10,7 @@
  * The result follows Apple's App Preview specification for iPhone (6.9"):
  * 886x1920 portrait, 30 fps, H.264, a stereo AAC track (silent), 15 to 30 s.
  *
- *   bun scripts/cut-app-preview.ts              # screenshots/preview/fr/preview-<n>.mp4
+ *   bun scripts/cut-app-preview.ts              # docs/screenshots/preview/fr/preview-<n>.mp4
  *   bun scripts/cut-app-preview.ts --language en
  *   bun scripts/cut-app-preview.ts --smooth     # simulator films: interpolate stalls
  */
@@ -26,7 +26,7 @@ const SMOOTH = argv.includes('--smooth')
 const say = (french: string, english: string) => (LANGUAGE === 'en' ? english : french)
 
 const repoRoot = join(import.meta.dir, '..')
-const filmDir = join(repoRoot, 'screenshots/preview', LANGUAGE)
+const filmDir = join(repoRoot, 'docs/screenshots/preview', LANGUAGE)
 const shotsDir = join(filmDir, 'shots')
 const compose = join(import.meta.dir, 'compose-app-preview.swift')
 const icon = join(repoRoot, 'ios/Shiori/Assets.xcassets/AppIcon.appiconset/AppIcon.png')

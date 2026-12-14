@@ -34,7 +34,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 for lang in fr en; do
-  from="screenshots/captures/$lang"
+  from="docs/screenshots/captures/$lang"
   for shot in $SCREENS; do
     sips -Z 1434 -s format jpeg -s formatOptions 60 "$from/$shot.png" \
       --out "site/screens/$lang-$shot.jpg" >/dev/null

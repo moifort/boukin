@@ -231,7 +231,7 @@ extension Showcase {
                 key: name.lowercased(),
                 name: name,
                 indexLetter: String(surname.prefix(1)).uppercased(),
-                // As Wikipedia shows them, where `screenshots/covers` holds one.
+                // As Wikipedia shows them, where `docs/screenshots/covers` holds one.
                 portraitURL: cover("portrait-" + name.lowercased().replacingOccurrences(of: " ", with: "-")),
                 bookCount: theirs.count,
                 seriesCount: Set(theirs.compactMap(\.series?.id)).count,

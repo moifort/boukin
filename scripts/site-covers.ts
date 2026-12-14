@@ -57,7 +57,7 @@ const CLASSICS: { slug: string; coverId: number }[] = [
   { slug: 'sf-wool', coverId: 14369537 },
 ]
 
-/** The French novels the showcase library holds, under `screenshots/covers/`. */
+/** The French novels the showcase library holds, under `docs/screenshots/covers/`. */
 const FRENCH_NOVELS = [
   'miserables',
   'madame-bovary',
@@ -81,7 +81,7 @@ const FRENCH_NOVELS = [
 /** The wall draws a cover up to 136 pt wide, 204 pt high: 400 px covers a 2× screen. */
 const HEIGHT_PX = 400
 const target = join(import.meta.dir, '../site/covers')
-const showcase = join(import.meta.dir, '../screenshots/covers')
+const showcase = join(import.meta.dir, '../docs/screenshots/covers')
 
 /** `sips` ships with macOS and re-encodes whatever it is given as a small JPEG. */
 const shrink = (source: string, file: string) =>

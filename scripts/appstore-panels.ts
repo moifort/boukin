@@ -16,7 +16,7 @@
  * panel is laid out in HTML and rendered by headless Chrome, which sets the
  * text in the system font. No image model: nothing to pay, nothing garbled.
  *
- *   bun scripts/appstore-panels.ts                   # screenshots/appstore/fr/
+ *   bun scripts/appstore-panels.ts                   # docs/screenshots/appstore/fr/
  *   bun scripts/appstore-panels.ts --language en
  *   bun scripts/appstore-panels.ts --compose-only    # lay out the last captures again
  *
@@ -34,9 +34,9 @@ const COMPOSE_ONLY = argv.includes('--compose-only')
 const say = (french: string, english: string) => (LANGUAGE === 'en' ? english : french)
 
 const repoRoot = join(import.meta.dir, '..')
-const captures = join(repoRoot, 'screenshots/captures', LANGUAGE, 'panels')
-const outputDir = join(repoRoot, 'screenshots/appstore', LANGUAGE)
-const headerDir = join(repoRoot, 'screenshots/appstore/header')
+const captures = join(repoRoot, 'docs/screenshots/captures', LANGUAGE, 'panels')
+const outputDir = join(repoRoot, 'docs/screenshots/appstore', LANGUAGE)
+const headerDir = join(repoRoot, 'docs/screenshots/appstore/header')
 const capture = join(import.meta.dir, 'device-capture.sh')
 const logos = join(repoRoot, 'ios/Shiori/Assets.xcassets')
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'

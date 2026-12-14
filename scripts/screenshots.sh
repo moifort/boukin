@@ -4,8 +4,8 @@
 # carries (ios/Shiori/Shared/Showcase.swift). No server, no account: the app is
 # launched with -showcase and every read answers from that library.
 #
-#   scripts/screenshots.sh        # into screenshots/captures/fr/
-#   scripts/screenshots.sh en     # into screenshots/captures/en/, the American editions
+#   scripts/screenshots.sh        # into docs/screenshots/captures/fr/
+#   scripts/screenshots.sh en     # into docs/screenshots/captures/en/, the American editions
 #
 # Runs on the Mac, never in CI: the captures change when a screen does, not on
 # every release. Then: bun scripts/appstore-panels.ts.
@@ -22,11 +22,11 @@ DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
 BUNDLE_ID="com.polyforms.shiori.app"
 LANGUAGE="${1:-fr}"
 case "$LANGUAGE" in
-  fr) COVER="screenshots/covers/hyperion.jpg" ;;
-  en) COVER="screenshots/covers/en/hyperion.jpg" ;;
+  fr) COVER="docs/screenshots/covers/hyperion.jpg" ;;
+  en) COVER="docs/screenshots/covers/en/hyperion.jpg" ;;
   *) echo "error: no captures in '$LANGUAGE', only fr and en." >&2; exit 1 ;;
 esac
-DESTINATION_DIR="screenshots/captures/$LANGUAGE"
+DESTINATION_DIR="docs/screenshots/captures/$LANGUAGE"
 EXPECTED=15
 
 udid=$(xcrun simctl list devices available -j | bun -e '

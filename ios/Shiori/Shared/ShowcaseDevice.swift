@@ -64,7 +64,7 @@ enum ShowcaseDevice {
 
     // MARK: - Covers
 
-    /// Where `device-capture.sh` copies `screenshots/covers/` on the iPhone,
+    /// Where `device-capture.sh` copies `docs/screenshots/covers/` on the iPhone,
     /// which cannot read the Mac's disk as a simulator does.
     static let covers = URL.cachesDirectory.appending(path: "showcase-covers", directoryHint: .isDirectory)
 

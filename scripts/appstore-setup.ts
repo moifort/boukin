@@ -45,7 +45,7 @@ const VINARIUM_APP_ID = '6789688303'
 // AI-generated content service and a security assessment with the Chinese authorities,
 // which Shiori, built on Gemini and Claude, cannot obtain. Decided 2026-12-01.
 const MAINLAND_CHINA = 'CHN'
-const paywall = join(import.meta.dir, '../screenshots/captures/fr/paywall.png')
+const paywall = join(import.meta.dir, '../docs/screenshots/captures/fr/paywall.png')
 
 // In English: App Review reads it. It walks a reviewer to the subscription, which stands at
 // the door since Shiori has no free plan, and to everything Guideline 3.1.2 and 5.1.1(v) ask

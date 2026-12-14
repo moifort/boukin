@@ -71,7 +71,7 @@ struct LaunchCurtain: View {
     }
 
     #if DEBUG
-    /// The showcase's covers (`screenshots/covers/`, its `en/` editions in
+    /// The showcase's covers (`docs/screenshots/covers/`, its `en/` editions in
     /// English): one per series, its first volume, so the wall reads as a
     /// varied library. Nil outside the showcase or with no cover on disk.
     nonisolated private static func showcaseCovers() -> [CGImage]? {
@@ -83,7 +83,7 @@ struct LaunchCurtain: View {
             .deletingLastPathComponent() // Shiori/
             .deletingLastPathComponent() // ios/
             .deletingLastPathComponent() // repository root
-            .appending(path: "screenshots/covers", directoryHint: .isDirectory)
+            .appending(path: "docs/screenshots/covers", directoryHint: .isDirectory)
         let device = URL.cachesDirectory.appending(path: "showcase-covers", directoryHint: .isDirectory)
         let manager = FileManager.default
         for root in [repository, device] {

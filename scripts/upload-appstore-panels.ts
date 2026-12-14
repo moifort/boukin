@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Uploads the App Store panels of screenshots/appstore/<lang>/ to the editable
+ * Uploads the App Store panels of docs/screenshots/appstore/<lang>/ to the editable
  * version of the app, one language at a time. Run from the Mac, before the
  * release tag: a version in review refuses new screenshots.
  *
@@ -36,13 +36,13 @@ const LOCALES: Record<string, string> = { fr: 'fr-FR', en: 'en-US' }
 type Screenshot = { fileName: string }
 
 const panelsOf = async (language: string) => {
-  const directory = join(import.meta.dir, '..', 'screenshots', 'appstore', language)
+  const directory = join(import.meta.dir, '..', 'docs', 'screenshots', 'appstore', language)
   const panels = (await readdir(directory).catch(() => []))
     .filter((file) => file.endsWith('.png'))
     .sort()
   if (panels.length === 0)
     throw new Error(
-      `No panels in screenshots/appstore/${language} — run \`bun scripts/appstore-panels.ts\` first`,
+      `No panels in docs/screenshots/appstore/${language} — run \`bun scripts/appstore-panels.ts\` first`,
     )
   return panels.map((panel) => join(directory, panel))
 }

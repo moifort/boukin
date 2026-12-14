@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Uploads the App Previews of screenshots/preview/<lang>/preview-<n>.mp4 to the
+ * Uploads the App Previews of docs/screenshots/preview/<lang>/preview-<n>.mp4 to the
  * editable version, one language at a time. Run from the Mac, before the release
  * tag: a version in review refuses new previews. The films are made by
  * scripts/film-app-preview.ts and are not in git (tens of megabytes each).
@@ -35,12 +35,14 @@ const POSTER_FRAME = '00:00:03:00'
 type Preview = { fileName: string; assetDeliveryState?: { state: string } }
 
 const filmsOf = async (language: string) => {
-  const directory = join(import.meta.dir, '..', 'screenshots', 'preview', language)
+  const directory = join(import.meta.dir, '..', 'docs', 'screenshots', 'preview', language)
   const films = (await readdir(directory).catch(() => []))
     .filter((file) => /^preview-\d+\.mp4$/.test(file))
     .sort()
   if (films.length === 0)
-    throw new Error(`No films in screenshots/preview/${language}: run scripts/film-app-preview.ts`)
+    throw new Error(
+      `No films in docs/screenshots/preview/${language}: run scripts/film-app-preview.ts`,
+    )
   return films.map((film) => join(directory, film))
 }
 

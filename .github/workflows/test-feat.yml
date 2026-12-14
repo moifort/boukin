@@ -8,7 +8,6 @@ on:
     paths-ignore:
       - 'site/**'
       - 'docs/**'
-      - 'screenshots/**'
       - 'README.md'
       - 'CLAUDE.md'
 

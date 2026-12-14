@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/appstore/header/en.png" alt="Boukin on three iPhones: the home screen, the library and Discover" width="100%">
+  <img src="docs/screenshots/appstore/header/en.png" alt="Boukin on three iPhones: the home screen, the library and Discover" width="100%">
 </p>
 
 <h1 align="center">Boukin: Track, Share, Discover</h1>
@@ -21,7 +21,7 @@ graphic novels, manga, comics or audiobooks: everything has its place.
 ## Snap a cover. Boukin does the rest.
 
 <p align="center">
-  <img src="screenshots/appstore/en/03-scan.png" alt="One scan: the record of The Eye of the Bedlam Bride, filled in from its cover" width="300">
+  <img src="docs/screenshots/appstore/en/03-scan.png" alt="One scan: the record of The Eye of the Bedlam Bride, filled in from its cover" width="300">
 </p>
 
 No barcode to find, no ISBN to type. Point the camera at a cover — an old edition, a library
@@ -37,7 +37,7 @@ to read, being read or already read, and it joins your shelves.
 ## Every book, in one place
 
 <p align="center">
-  <img src="screenshots/appstore/en/02-import.png" alt="The library filling itself from Audible, Kindle and Goodreads" width="300">
+  <img src="docs/screenshots/appstore/en/02-import.png" alt="The library filling itself from Audible, Kindle and Goodreads" width="300">
 </p>
 
 Your library is a wall of covers, sorted by when you added them. Switch to your series or
@@ -52,7 +52,7 @@ your authors, show only your favorites, or only what you listen to.
 ## Follow your favorite series
 
 <p align="center">
-  <img src="screenshots/appstore/en/01-serie.png" alt="Dungeon Crawler Carl: the next volume announced, with its release date" width="260"><img src="screenshots/appstore/en/04-sorties.png" alt="Every release in one place: featured books and the release agenda" width="260">
+  <img src="docs/screenshots/appstore/en/01-serie.png" alt="Dungeon Crawler Carl: the next volume announced, with its release date" width="260"><img src="docs/screenshots/appstore/en/04-sorties.png" alt="Every release in one place: featured books and the release agenda" width="260">
 </p>
 
 Your books group themselves under the series they belong to, volume by volume. Open one and
@@ -67,7 +67,7 @@ announced, with its release date.
 ## Know your reading
 
 <p align="center">
-  <img src="screenshots/appstore/en/05-statistiques.png" alt="57 books read in 2026, and books read year by year" width="300">
+  <img src="docs/screenshots/appstore/en/05-statistiques.png" alt="57 books read in 2026, and books read year by year" width="300">
 </p>
 
 The home screen keeps score: books read per year, pages read, hours listened, what you are
@@ -77,7 +77,7 @@ your reading signature, the formats you prefer, and the pile still waiting for y
 ## Discover your next favorites
 
 <p align="center">
-  <img src="screenshots/appstore/en/06-decouvertes.png" alt="A discovery picked from your favorites: Children of Time" width="300">
+  <img src="docs/screenshots/appstore/en/06-decouvertes.png" alt="A discovery picked from your favorites: Children of Time" width="300">
 </p>
 
 Discover is where the next book comes from:
@@ -90,7 +90,7 @@ Discover is where the next book comes from:
 ## Share your library with friends
 
 <p align="center">
-  <img src="screenshots/appstore/en/07-amis.png" alt="Recommending Project Hail Mary to a friend" width="300">
+  <img src="docs/screenshots/appstore/en/07-amis.png" alt="Recommending Project Hail Mary to a friend" width="300">
 </p>
 
 Invite your friends: you each see the other's library, favorites and current reads. Pick up an
