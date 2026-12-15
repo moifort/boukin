@@ -32,6 +32,11 @@ android {
             "SERVER_URL",
             "\"https://shiori-server-hvrhl6ox5q-ey.a.run.app\"",
         )
+        // The first token of every request's user agent (`ClientIdentity`), which the server's
+        // operation lines read to tell a reader's build from a test run.
+        buildConfigField("String", "USER_AGENT_PRODUCT", "\"Shiori\"")
+        // A build that only tests the app: it reports no analytics, whatever its build type.
+        buildConfigField("boolean", "TEST_BUILD", "false")
         buildConfigField("String", "SENTRY_DSN", "\"${System.getenv("SHIORI_SENTRY_DSN") ?: ""}\"")
         buildConfigField(
             "String",
@@ -67,6 +72,8 @@ android {
         create("e2e") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".e2e"
+            buildConfigField("String", "USER_AGENT_PRODUCT", "\"Shiori-E2E\"")
+            buildConfigField("boolean", "TEST_BUILD", "true")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "debug"
         }
@@ -75,6 +82,7 @@ android {
         create("benchmark") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "TEST_BUILD", "true")
             matchingFallbacks += "release"
         }
     }
