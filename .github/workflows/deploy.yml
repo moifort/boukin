@@ -47,15 +47,13 @@ jobs:
           fetch-depth: 0   # sentry-cli reads the commit history to attach it to the release
 
       # A missing secret reaches Terraform as an empty string, not as null: an unset
-      # ADMIN_TOKEN would replace the generated admin token with "" and leave /admin/*
-      # unguarded, an unset billing account would detach the project from billing.
+      # billing account would detach the project from billing.
       # Fail before anything is applied.
       - name: Check the deploy secrets are set
         env:
           GCP_WIF_PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
           GCP_DEPLOY_SA: ${{ secrets.GCP_DEPLOY_SA }}
           GCP_BILLING_ACCOUNT: ${{ secrets.GCP_BILLING_ACCOUNT }}
-          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_SERVICES_ID: ${{ secrets.APPLE_SERVICES_ID }}
@@ -66,7 +64,7 @@ jobs:
           IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
         run: |
           missing=0
-          for name in GCP_WIF_PROVIDER GCP_DEPLOY_SA GCP_BILLING_ACCOUNT ADMIN_TOKEN GEMINI_API_KEY \
+          for name in GCP_WIF_PROVIDER GCP_DEPLOY_SA GCP_BILLING_ACCOUNT GEMINI_API_KEY \
             APPLE_TEAM_ID APPLE_SERVICES_ID APPLE_KEY_ID APPLE_PRIVATE_KEY_P8 \
             GCP_PROJECT_ID GCP_ORG_ID IOS_BUNDLE_ID; do
             if [ -z "${!name}" ]; then
@@ -174,7 +172,6 @@ jobs:
           google_api_key         = "${{ secrets.GEMINI_API_KEY }}"
           anthropic_api_key      = "${{ secrets.ANTHROPIC_API_KEY }}"
           sentry_dsn             = "${{ secrets.SENTRY_DSN }}"
-          admin_token            = "${{ secrets.ADMIN_TOKEN }}"
           premium_user_ids       = "${{ vars.PREMIUM_USER_IDS }}"
           premium_user_emails    = "${{ vars.PREMIUM_USER_EMAILS }}"
           test_user_emails       = "${{ vars.TEST_USER_EMAILS }}"
@@ -198,10 +195,32 @@ jobs:
           terraform init -input=false
           terraform apply -auto-approve -input=false
 
+      # /admin/* admits a Google ID token minted for the deploy account, for the
+      # function's own URL (infra/admin-callers.tf): the account mints one for
+      # itself through the IAM Credentials API. The first tries wait out the
+      # propagation of that grant on a deploy that has just made it.
       - name: Run Firestore migrations
         working-directory: infra
         run: |
           URL=$(terraform output -raw function_url)
+          AUDIENCE=$(terraform output -raw admin_audience)
+          SA=$(terraform output -raw deploy_sa_email)
+          TOKEN=""
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            TOKEN=$(curl -fsS -X POST \
+              -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+              -H 'Content-Type: application/json' \
+              -d "{\"audience\":\"${AUDIENCE}\",\"includeEmail\":true}" \
+              "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${SA}:generateIdToken" \
+              | jq -r '.token // empty') && [ -n "$TOKEN" ] && break
+            echo "ID token not minted yet (attempt ${attempt}), retrying in 30 s"
+            sleep 30
+          done
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Could not mint an ID token for ${SA}"
+            exit 1
+          fi
+          echo "::add-mask::${TOKEN}"
           curl -fsS -X POST \
-            -H "Authorization: Bearer ${{ secrets.ADMIN_TOKEN }}" \
+            -H "Authorization: Bearer ${TOKEN}" \
             "${URL}/admin/migrate"

@@ -8,9 +8,7 @@ const audience = 'https://shiori-server-1.europe-west3.run.app'
 const scheduler = 'shiori-scheduler@shiori-polyforms.iam.gserviceaccount.com'
 const deploy = 'shiori-deploy@shiori-polyforms.iam.gserviceaccount.com'
 
-let settings: { adminToken?: string; adminCallers: string[]; selfUrl?: string } = {
-  adminCallers: [],
-}
+let settings: { adminCallers: string[]; selfUrl?: string } = { adminCallers: [] }
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 mock.module('~/system/config/index', () => ({ config: () => settings }))
 
@@ -83,9 +81,7 @@ describe('the /admin/* gate', () => {
     expect((await call('/admin/migrate', `Bearer ${anIdToken(google)}`)).status).toBe(401)
   })
 
-  test('still takes the static admin token while the callers move over', async () => {
-    settings = { ...settings, adminToken: 'static-admin-token' }
-    expect((await call('/admin/migrate', 'Bearer static-admin-token')).status).toBe(200)
-    expect((await call('/admin/migrate', 'Bearer wrong-token')).status).toBe(401)
+  test('refuses what was the static admin token', async () => {
+    expect((await call('/admin/migrate', 'Bearer static-admin-token')).status).toBe(401)
   })
 })

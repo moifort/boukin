@@ -15,12 +15,10 @@ export default defineEventHandler(async (event) => {
 
   // Admin endpoints: a Google ID token minted for one of the allowed service
   // accounts (Cloud Scheduler, Cloud Tasks, the Deploy workflow), never a
-  // Firebase user. The static admin token is still accepted while the callers
-  // move over, and goes once none sends it.
+  // Firebase user, and no shared secret.
   if (path.startsWith('/admin/')) {
     const authorization = getHeader(event, 'authorization')
-    const { adminToken, adminCallers, selfUrl } = config()
-    if (adminToken && authorization === `Bearer ${adminToken}`) return
+    const { adminCallers, selfUrl } = config()
     const verdict = await admitAdminCaller({
       authorization,
       audience: selfUrl,

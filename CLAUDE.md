@@ -244,6 +244,11 @@ never restore the whole database over live writes.
 token, and `NITRO_SCAN_STUB=1` to answer scans with a fixed book instead of calling Gemini.
 Both are `import.meta.dev` gated and tree-shaken out of a production bundle.
 
+`/admin/*` admits only a Google ID token minted for one of `NITRO_ADMIN_CALLERS` (the
+scheduler's invoker account and the deploy account, set by Terraform in
+`infra/admin-callers.tf`) with `NITRO_SELF_URL` as audience; no admin secret exists anywhere.
+A dev server sets neither, so its admin routes refuse everybody.
+
 `NITRO_AUDIBLE_KEY` (`openssl rand -base64 32`) seals the Audible device credentials at rest.
 Without it the Audible mutations fail with a clear error and nothing else breaks; changing it
 makes every stored connection unreadable, so readers would have to connect again.

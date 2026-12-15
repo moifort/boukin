@@ -8,10 +8,9 @@ output "function_url" {
   description = "HTTPS URL of the Cloud Function (Gen 2)"
 }
 
-output "admin_token" {
-  value       = local.admin_token_value
-  sensitive   = true
-  description = "Bearer token for /admin/* routes (used by the post-deploy migration step)"
+output "admin_audience" {
+  value       = local.self_url
+  description = "Audience of the Google ID tokens /admin/* admits (used by the post-deploy migration step)"
 }
 
 output "ios_app_id" {

@@ -2,7 +2,7 @@ import { AudibleUseCase } from '~/domain/audible/use-case'
 
 /** The nightly Audible pass, called by Cloud Scheduler.
  *
- *  Admin-token gated like every `/admin/` route, and deliberately idempotent: a
+ *  Gated like every `/admin/` route (a Google ID token), and deliberately idempotent: a
  *  retried run re-reads Amazon and finds nothing new to do, because what makes a
  *  title new is a purchase date the last run already moved past.
  *

@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { UserId } from '~/domain/shared/primitives'
 import type { UserId as UserIdType } from '~/domain/shared/types'
 import type {
-  AdminToken as AdminTokenType,
   AnthropicApiKey as AnthropicApiKeyType,
   ApnsKeyId as ApnsKeyIdType,
   ApnsPrivateKey as ApnsPrivateKeyType,
@@ -38,8 +37,6 @@ const base64Key32 =
         .refine((key) => Buffer.from(key, 'base64').length === 32, message)
         .parse(value),
     )
-
-export const AdminToken = nonEmpty<AdminTokenType>()
 
 export const AnthropicApiKey = nonEmpty<AnthropicApiKeyType>()
 

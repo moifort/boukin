@@ -109,13 +109,6 @@ variable "sentry_dsn" {
   default     = ""
 }
 
-variable "admin_token" {
-  description = "Bearer token guarding /admin/* routes. Auto-generated if null."
-  type        = string
-  sensitive   = true
-  default     = null
-}
-
 # Admin metrics — all optional: any of them blank simply leaves the matching
 # figure unavailable in the admin screen, nothing crashes.
 variable "asc_issuer_id" {

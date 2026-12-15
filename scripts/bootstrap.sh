@@ -96,10 +96,15 @@ fi
 step "Running Firestore migrations against the freshly deployed function"
 
 FN_URL=$("$TF" output -raw function_url)
-ADMIN_TOKEN=$("$TF" output -raw admin_token)
+# /admin/* admits a Google ID token of the deploy account for the function's own
+# URL: minted here by impersonating it (needs Service Account OpenID Token
+# Creator on that account for the gcloud user).
+ADMIN_ID_TOKEN=$(gcloud auth print-identity-token \
+  --impersonate-service-account="$("$TF" output -raw deploy_sa_email)" \
+  --audiences="$("$TF" output -raw admin_audience)" --include-email)
 
 curl -fsS -X POST \
-  -H "Authorization: Bearer ${ADMIN_TOKEN}" \
+  -H "Authorization: Bearer ${ADMIN_ID_TOKEN}" \
   "${FN_URL}/admin/migrate" \
   | bunx node-jq .
 ok "Migrations applied"
@@ -116,8 +121,6 @@ cat <<EOF
   Cloud Function URL   : ${FN_URL}
   iOS GoogleService    : ${IOS_PLIST}
   Terraform state      : gs://${TFSTATE_BUCKET}/shiori
-  Admin token (sensitive, store in GitHub secret ADMIN_TOKEN):
-                         ${ADMIN_TOKEN}
 
   Next steps
   ----------
@@ -127,7 +130,7 @@ cat <<EOF
        Secrets : GCP_BILLING_ACCOUNT, GCP_WIF_PROVIDER, GCP_DEPLOY_SA,
                  APPLE_TEAM_ID, APPLE_SERVICES_ID, APPLE_KEY_ID,
                  APPLE_PRIVATE_KEY_P8, GEMINI_API_KEY,
-                 FIXME_DSN, ADMIN_TOKEN
+                 FIXME_DSN
        Vars    : GCP_PROJECT_ID (= ${PROJECT_ID}), GCP_ORG_ID
   3. In Xcode, follow ios/FIREBASE_SETUP.md to add the SPM packages
      (Apollo iOS, Firebase iOS), enable the Sign in with Apple capability,
