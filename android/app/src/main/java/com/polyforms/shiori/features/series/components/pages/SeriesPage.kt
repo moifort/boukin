@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
@@ -233,7 +235,7 @@ private fun Catalogue(
             isSetAside = isSetAside,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ProgressCapsule(read, published.size, Modifier.weight(1f))
+                ProgressCapsule(read, published.size, Modifier.weight(1f), isAudio = series.isAudio)
                 // Set aside, "Suivre" takes the stars' room: the saga is rated again once followed.
                 if (!isSetAside) RatingCapsule(opinion, friend != null) { act(SeriesAction.Rate) }
                 if (followsHere) {
@@ -420,11 +422,13 @@ private fun BlankPoster(caption: String) {
 }
 
 @Composable
-private fun ProgressCapsule(read: Int, total: Int, modifier: Modifier = Modifier) {
+private fun ProgressCapsule(read: Int, total: Int, modifier: Modifier = Modifier, /** An audio saga is listened to: TalkBack says so. */ isAudio: Boolean = false) {
     val fraction = if (total > 0) minOf(read, total).toFloat() / total else 0f
     val number = NumberFormat.getIntegerInstance()
     Row(
-        modifier.height(50.dp).shadow(11.dp, CircleShape).clip(CircleShape).background(Color.White).padding(start = 20.dp, end = 18.dp),
+        modifier
+            .clearAndSetSemantics { contentDescription = if (isAudio) L("%lld tomes écoutés sur %lld", read, total) else L("%lld tomes lus sur %lld", read, total) }
+            .height(50.dp).shadow(11.dp, CircleShape).clip(CircleShape).background(Color.White).padding(start = 20.dp, end = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -469,7 +473,7 @@ private fun SeriesFigures(series: BookSeries, owned: List<Book>, read: Int, publ
     val announced = series.spine.count { it.isForthcoming(currentYear, language, datedUpTo) }
     val items = mutableListOf(
         Figure(number.format(read), if (series.isAudio) L("écoutés") else L("lus")),
-        Figure(number.format(main.count { it.status == ReadingStatus.TO_READ }), L("à lire")),
+        Figure(number.format(main.count { it.status == ReadingStatus.TO_READ }), if (series.isAudio) L("à écouter") else L("à lire")),
         Figure(number.format(published), L("tomes")),
     )
     if (announced > 0) items += Figure(number.format(announced), if (announced == 1) L("annoncé") else L("annoncés"))

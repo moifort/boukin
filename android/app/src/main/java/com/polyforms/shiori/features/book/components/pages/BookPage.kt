@@ -182,7 +182,7 @@ fun BookPage(
     onListen: () -> Unit = {},
     /** The audiobook is kept on the phone: a tag in the hero says so. */
     isDownloaded: Boolean = false,
-    /** "Conseiller à un ami": a round paper plane at the end of the hero, on a book read and shared, for a reader with a friend. Null draws none. */
+    /** "Partager avec un ami": a round paper plane at the end of the hero, on a book read and shared, for a reader with a friend. Null draws none. */
     onRecommendToFriend: (() -> Unit)? = null,
     /** The book went to a friend from here: the plane fills, white. */
     hasRecommended: Boolean = false,
@@ -262,7 +262,7 @@ fun BookPage(
                         prominent = hasRecommended,
                         height = HERO_BUTTON_HEIGHT,
                         isRound = true,
-                        contentDescription = L("Conseiller à un ami"),
+                        contentDescription = L("Partager avec un ami"),
                     ) { onRecommendToFriend?.invoke() }
                 }
             }
@@ -314,7 +314,8 @@ fun BookPage(
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) { AwaitedEditionReleaseRow(edition) }
                                 MenuEntries(
-                                    listOf(MenuEntry.Item(L("Ne plus suivre"), "bell.slash", destructive = true) { onStopAwaiting(edition) }),
+                                    // The binoculars of « Guetter », barred: a bell said series following, not an edition watched.
+                                    listOf(MenuEntry.Item(L("Ne plus guetter"), "binoculars-slash", destructive = true) { onStopAwaiting(edition) }),
                                     menu,
                                 ) { menu = false }
                             }

@@ -73,7 +73,7 @@ private val AVATAR_SIZE = 62.dp
 private const val CONFIRMATION_DELAY_MS = 1400L
 
 /**
- * "Conseiller à un ami", from a book read: the book, the friends as avatars to pick — one or
+ * "Partager avec un ami", from a book read: the book, the friends as avatars to pick — one or
  * several, those it went to already greyed and checked — and the words they will read with it, in
  * the reader's own bubble. The paper plane sends; the sheet then says to whom, the friend's avatar
  * settling on the tilted cover, and closes itself.
@@ -130,7 +130,7 @@ fun RecommendToFriendContent(
     Column(Modifier.fillMaxWidth().height(560.dp)) {
         if (sent == null) {
             SheetBar(
-                L("Conseiller à un ami"),
+                L("Partager avec un ami"),
                 leading = { ToolbarIconButton(L("Annuler"), "xmark") { onClose() } },
                 trailing = { ToolbarIconButton(L("Envoyer"), "paperplane.fill", prominent = true, enabled = picked.isNotEmpty() && !sending) { send() } },
             )

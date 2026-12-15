@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.CoverFoot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -164,23 +165,7 @@ private fun PileMosaicCell(entry: PileShelfEntry) {
     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clipToBounds().onSizeChanged { width = with(density) { it.width.toDp() } }) {
         if (width > 0.dp) BookCover(entry.book, width, showsFormatBadge = false, cornerRadius = 0.dp)
         val caption = entry.footCaption
-        if (caption.isNotEmpty()) {
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    caption,
-                    style = Shiori.type.caption2.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, shadow = Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 4f)),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 4.dp),
-                )
-            }
-        }
+        if (caption.isNotEmpty()) CoverFoot(entry.book.coverURL, caption, Modifier.align(Alignment.BottomCenter))
     }
 }
 

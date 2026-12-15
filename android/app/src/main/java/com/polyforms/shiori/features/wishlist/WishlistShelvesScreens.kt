@@ -82,6 +82,7 @@ fun WishlistBooksScreen(
                 available = action.on
                 dropGenreLeftOut()
             }
+            WishlistBooksAction.Refresh -> viewModel.load()
         }
     }
     // Offered while something cannot be had yet, or it is on.
@@ -93,6 +94,8 @@ fun WishlistBooksScreen(
             bar,
             showsAccount = false,
             onBack = { navigator.pop() },
+            // Three pages are titled « Livres »: the list they belong to, under it.
+            subtitle = if (series == null) L("Liste d'envies") else null,
             pinned = {
                 if (series == null) {
                     // "Partager" beside the filter; a saga's page offers none.
@@ -129,6 +132,7 @@ fun WishlistSeriesScreen(
             when (action) {
                 is WishlistSeriesAction.Open -> navigator.push { WishlistBooksScreen(viewModel, series = action.series.name) }
                 is WishlistSeriesAction.SelectGenre -> genre = action.genre
+                WishlistSeriesAction.Refresh -> viewModel.load()
             }
         }
         ScrollAwayBar(

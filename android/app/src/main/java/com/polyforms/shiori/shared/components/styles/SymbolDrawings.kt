@@ -54,6 +54,14 @@ internal object SymbolDrawings {
     val binoculars: ImageVector by lazy { icon("binoculars", binocularsPaths(filled = false)) }
     val binocularsFill: ImageVector by lazy { icon("binoculars.fill", binocularsPaths(filled = true)) }
 
+    /** The binoculars struck through, as the asset catalogue's `binoculars-slash`: an edition no longer watched. */
+    val binocularsSlash: ImageVector by lazy {
+        icon("binoculars-slash") {
+            binocularsPaths(filled = false)()
+            stroke("M2.5,2.5 L21.5,21.5")
+        }
+    }
+
     /** The bookmark crossed out, as `bookmark.slash`. */
     val bookmarkSlash: ImageVector by lazy {
         icon("bookmark.slash") {

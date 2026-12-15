@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.EmptyStateAction
+import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +83,8 @@ sealed interface SeriesShelfAction {
     data class SelectFormat(val format: BookFormat?) : SeriesShelfAction
     data class SelectStatus(val status: SeriesStatusFilter) : SeriesShelfAction
     data class Follow(val series: FollowedSeries) : SeriesShelfAction
+    /** From a card's long press: set aside, under "Non suivies". */
+    data class Unfollow(val series: FollowedSeries) : SeriesShelfAction
     data object Refresh : SeriesShelfAction
 
     companion object
@@ -159,7 +163,23 @@ fun SeriesShelfPage(
                         }, allLabel = null)
                     }
                     if (filter == SeriesShelfFilter.NOT_FOLLOWED) SetAsideExplanation()
-                    SeriesGrid(series, { saga -> if (filter == SeriesShelfFilter.INCOMPLETE) missingTag(saga) else saga.releaseTag }, onOpen = { send(SeriesShelfAction.OpenSeries(it)) }) {
+                    if (series.isEmpty() && statuses.isEmpty() && filter != SeriesShelfFilter.ALL && !isLoading) {
+                        // A pill that keeps nothing: said, with the way back.
+                        EmptyState(
+                            "square.stack",
+                            L("Aucune série"),
+                            L("Aucune série ne correspond à ce filtre."),
+                            Modifier.padding(top = 40.dp),
+                            primary = EmptyStateAction(L("Tout afficher")) { onAction(SeriesShelfAction.SelectFilter(SeriesShelfFilter.ALL)) },
+                        )
+                    }
+                    SeriesGrid(
+                        series,
+                        { saga -> if (filter == SeriesShelfFilter.INCOMPLETE) missingTag(saga) else saga.releaseTag },
+                        onOpen = { send(SeriesShelfAction.OpenSeries(it)) },
+                        // Its page is no longer the only way to set it aside.
+                        onUnfollow = if (statuses.isEmpty()) ({ send(SeriesShelfAction.Unfollow(it)) }) else null,
+                    ) {
                         send(SeriesShelfAction.Follow(it))
                     }
                 }
@@ -170,6 +190,9 @@ fun SeriesShelfPage(
                 when {
                     isLoading -> CircularProgressIndicator()
                     errorMessage != null -> FailureState(L("Séries indisponibles"), errorMessage) { onAction(SeriesShelfAction.Refresh) }
+                    // The reader's own shelf, no saga yet: never a blank page.
+                    statuses.isEmpty() && filter == SeriesShelfFilter.ALL ->
+                        EmptyState("square.stack", L("Aucune série"), L("Les séries de vos livres apparaîtront ici."))
                 }
             }
         }
@@ -201,9 +224,18 @@ fun SetAsideExplanation() {
     )
 }
 
-/** Saga cards two to a row; a long press on a set-aside one offers to follow it again. */
+/**
+ * Saga cards two to a row; a long press on a set-aside one offers to follow it again, on a followed
+ * one to set it aside where [onUnfollow] is given.
+ */
 @Composable
-fun SeriesGrid(series: List<FollowedSeries>, tag: (FollowedSeries) -> String?, onOpen: (FollowedSeries) -> Unit, onFollow: (FollowedSeries) -> Unit) {
+fun SeriesGrid(
+    series: List<FollowedSeries>,
+    tag: (FollowedSeries) -> String?,
+    onOpen: (FollowedSeries) -> Unit,
+    onUnfollow: ((FollowedSeries) -> Unit)? = null,
+    onFollow: (FollowedSeries) -> Unit,
+) {
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         series.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -216,9 +248,14 @@ fun SeriesGrid(series: List<FollowedSeries>, tag: (FollowedSeries) -> String?, o
                             tag = tag(saga),
                             isCompact = true,
                             isSetAside = saga.isSetAside,
-                            onLongPress = if (saga.isSetAside) ({ menu = true }) else null,
+                            onLongPress = if (saga.isSetAside || onUnfollow != null) ({ menu = true }) else null,
                         ) { onOpen(saga) }
-                        MenuEntries(listOf(MenuEntry.Item(L("Suivre à nouveau"), "bell") { onFollow(saga) }), menu) { menu = false }
+                        val entry = if (saga.isSetAside) {
+                            MenuEntry.Item(L("Suivre à nouveau"), "bell") { onFollow(saga) }
+                        } else {
+                            MenuEntry.Item(L("Ne plus suivre"), "bell", destructive = true) { onUnfollow?.invoke(saga) }
+                        }
+                        MenuEntries(listOf(entry), menu) { menu = false }
                     }
                 }
                 if (pair.size == 1) Box(Modifier.weight(1f))

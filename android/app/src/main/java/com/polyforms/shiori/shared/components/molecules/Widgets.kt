@@ -1,5 +1,11 @@
 package com.polyforms.shiori.shared.components.molecules
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -256,6 +262,9 @@ fun FilterPills(
     allLabel: String? = L("Tout"),
     toggle: FilterSwitch? = null,
     onToggle: (Boolean) -> Unit = {},
+    /** A choice made elsewhere (the bar's menu) that narrows the row too: it leads it, chosen, with a cross that takes it off. */
+    chip: String? = null,
+    onClearChip: () -> Unit = {},
 ) {
     val colors = Shiori.colors
     @Composable
@@ -284,7 +293,25 @@ fun FilterPills(
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        androidx.compose.animation.AnimatedVisibility(chip != null, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+            val label = chip ?: ""
+            Row(
+                Modifier
+                    .height(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.label)
+                    .semantics(mergeDescendants = true) { contentDescription = L("Retirer le filtre %@", label) }
+                    .plainClickable(onClick = onClearChip)
+                    .padding(horizontal = 15.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = colors.background, maxLines = 1)
+                Icon(Symbol("xmark"), null, Modifier.size(11.dp), tint = colors.background)
+            }
+        }
         if (allLabel != null) {
             pill(allLabel, selected == null && toggle?.isOn != true) {
                 if (toggle?.isOn == true) onToggle(false)

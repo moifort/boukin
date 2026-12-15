@@ -236,6 +236,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "calendar.badge.clock" -> Icons.Outlined.EventRepeat
     "binoculars" -> SymbolDrawings.binoculars
     "binoculars.fill" -> SymbolDrawings.binocularsFill
+    "binoculars-slash" -> SymbolDrawings.binocularsSlash
     "tag" -> Icons.Outlined.Sell
     "tag.fill" -> Icons.Filled.LocalOffer
     "square.and.arrow.up" -> Icons.Outlined.IosShare

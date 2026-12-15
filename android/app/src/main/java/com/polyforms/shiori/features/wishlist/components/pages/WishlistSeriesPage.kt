@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist.components.pages
 
+import com.polyforms.shiori.shared.platform.PullToRefreshSurface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +35,9 @@ import kotlinx.coroutines.launch
 sealed interface WishlistSeriesAction {
     data class Open(val series: WishlistSeries) : WishlistSeriesAction
     data class SelectGenre(val genre: BookGenre?) : WishlistSeriesAction
+
+    /** Pulled down: the wishlist asked again, as every other list. */
+    data object Refresh : WishlistSeriesAction
 }
 
 /**
@@ -52,7 +56,7 @@ fun WishlistSeriesPage(
     fun send(action: WishlistSeriesAction) {
         scope.launch { onAction(action) }
     }
-    Box(Modifier.fillMaxSize()) {
+    PullToRefreshSurface({ onAction(WishlistSeriesAction.Refresh) }) {
         LazyVerticalGrid(
             GridCells.Fixed(2),
             Modifier.fillMaxSize().statusBarsPadding(),
