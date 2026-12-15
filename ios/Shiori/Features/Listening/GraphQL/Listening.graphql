@@ -28,3 +28,16 @@ mutation SaveAudiblePosition($asin: AudibleAsin!, $contentReference: String!, $p
 mutation OrderListening($ids: [BookId!]!) {
   orderListening(ids: $ids)
 }
+
+# What the player plays once a title ends: "En cours" in the order the reader
+# listens in, then the pile.
+query ListeningQueue($timeZone: TimeZone!) {
+  dashboard(timeZone: $timeZone) {
+    listening {
+      ...DashboardBookCard
+    }
+    toRead {
+      ...DashboardBookCard
+    }
+  }
+}

@@ -254,7 +254,11 @@ const withCovers = async (dashboard: Dashboard<BookCard, SeriesProgress>): Promi
     dashboard.lastFinished ? withCover(dashboard.lastFinished) : undefined,
     Promise.all(dashboard.series.map(withCover)),
   ])
-  return { ...dashboard, reading, toRead, lastFinished, series }
+  const signed = new Map(reading.map((card) => [card.id, card]))
+  const listening = await Promise.all(
+    dashboard.listening.map((card) => signed.get(card.id) ?? withCover(card)),
+  )
+  return { ...dashboard, reading, listening, toRead, lastFinished, series }
 }
 
 // The reader's own photo wins over the publisher's cover, as on the book itself.

@@ -1610,6 +1610,11 @@ type Dashboard {
   """True when the reader has not catalogued a single book yet."""
   libraryIsEmpty: Boolean!
 
+  """
+  The books under way in the order the reader listens in, ten at most: the ones never ordered first, the last read first, then the ones ordered by hand.
+  """
+  listening: [DashboardBook!]!
+
   """At the pace of the last twelve months. Null with no pile or no pace."""
   monthsToClearPile: Int @deprecated(reason: "The home screen shows the pile as a bare `toReadCount`.")
 
@@ -1623,7 +1628,7 @@ type Dashboard {
   """Every book finished since the first, whatever the year."""
   readCount: Int!
 
-  """Most recently started first, ten at most."""
+  """The book last read or listened to first, ten at most."""
   reading: [DashboardBook!]!
 
   """
@@ -3898,7 +3903,7 @@ type Mutation {
   ): Int!
 
   """
-  Order "En cours" as the reader dragged it in the player: the books named first, in that order (a book not under way among them keeps its status and is left out), then the others under way (read on paper) as they stood. The home's "En cours" and the player's queue follow this order until a book is taken up another way, which comes in first.
+  Order "En cours" as the reader dragged it in the player: the books named first, in that order (a book not under way among them keeps its status and is left out), then the others under way (read on paper) as they stood. The player's queue (Dashboard.listening) follows this order until a book is taken up another way, which comes in first.
   """
   orderListening(ids: [BookId!]!): Boolean!
 
@@ -3913,7 +3918,7 @@ type Mutation {
   ): GoodreadsPreview!
 
   """
-  Put a book first in the reader's listening order: it plays next in the player. Its status never moves: a book under way (READING) leads "En cours", every other book under way keeping its place behind it; any other book is answered unchanged.
+  Put a book first in the reader's listening order: it plays next in the player. Its status never moves: a book under way (READING) leads the listening order, every other book under way keeping its place behind it; any other book is answered unchanged.
   """
   queueListeningNext(id: BookId!): Book!
 

@@ -265,8 +265,15 @@ export const DashboardType = builder.objectRef<Dashboard>('Dashboard').implement
     }),
     reading: t.field({
       type: [DashboardBookType],
-      description: 'Most recently started first, ten at most.',
+      description: 'The book last read or listened to first, ten at most.',
       resolve: (dashboard) => dashboard.reading,
+    }),
+    listening: t.field({
+      type: [DashboardBookType],
+      description:
+        'The books under way in the order the reader listens in, ten at most: the ones never ' +
+        'ordered first, the last read first, then the ones ordered by hand.',
+      resolve: (dashboard) => dashboard.listening,
     }),
     toRead: t.field({
       type: [DashboardBookType],
