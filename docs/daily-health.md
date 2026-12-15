@@ -89,7 +89,7 @@ export lags several hours: yesterday may be partial, say so.
 - From the `/graphql` request logs of the last 24 h: p50 / p95 / p99 of `httpRequest.latency`,
   5xx rate, slowest hours, compared with the previous 24 h.
 - The `[graphql] operation served` lines (`jsonPayload`: `operation`, `type`, `durationMs`,
-  `reads`, `debugBuild`) give the slowest and most expensive operations.
+  `reads`, `debugBuild`, `e2eBuild`) give the slowest and most expensive operations.
 - Cloud Monitoring with the observer token: `run.googleapis.com/request_latencies`,
   `container/instance_count` (per `state`), `container/startup_latencies` (`ALIGN_DELTA` gives the
   number of cold starts and their mean), `container/memory/utilizations`, filtered on
@@ -108,8 +108,9 @@ export lags several hours: yesterday may be partial, say so.
   session every day) and say how many users arrived since; on a first run, give the month's count.
 - **Per day over 8 days**: GraphQL requests, mutations (from `operation served`), distinct devices
   (approximated by distinct `remoteIp`), app builds seen (first token of `httpRequest.userAgent`),
-  5xx count. `Shiori/1` with `debugBuild: true` is a build run from Xcode: development, not
-  readers — give the figures without it as well.
+  5xx count. `debugBuild: true` is a development build (`Shiori/1`, from Xcode or an Android debug
+  build) and `e2eBuild: true` the Android end-to-end build (`Shiori-E2E/1`): not readers — give
+  the figures without them as well.
 - **Content added** in the last 24 h and 7 days: count aggregation on `books`, field `addedAt`.
 - Say plainly whether activity is rising, stable or falling, and whether a drop looks like an
   outage (5xx, failed jobs) or just usage. Bursts of hundreds of requests a minute apart from one
