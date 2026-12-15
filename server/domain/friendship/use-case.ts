@@ -392,14 +392,6 @@ export namespace FriendshipUseCase {
     return book ? { ...book, inLibrary: ownsStory(owned, book) } : undefined
   }
 
-  /** One page of a friend's library — or of the reader's own, previewed —
-   *  as their own Library tab draws it: newest first on the day each book was
-   *  shelved, the dropped books left out unless asked for, the ones marked "do
-   *  not share" never. `loved` is the favourites view: the books they hearted
-   *  or rated, hearts first and then five stars down to one, each rank newest
-   *  on the shelf first — on their own verdict alone, as a friend's row draws
-   *  it, never their saga's stars. `format` keeps one format alone, as the
-   *  pills over the reader's own "Livres" do. Null for a stranger. */
   /** A friend's wishlist — or the reader's own, previewed — the latest wished
    *  first, each wish without whom or what it came from. Undefined for a
    *  stranger. One friendship read, then one read per wish (500 at most). */
@@ -408,6 +400,14 @@ export namespace FriendshipUseCase {
     return newestFirst(await WishQuery.byUser(ownerId)).map(sharedWishOf)
   }
 
+  /** One page of a friend's library — or of the reader's own, previewed —
+   *  as their own Library tab draws it: newest first on the day each book was
+   *  shelved, the dropped books left out unless asked for, the ones marked "do
+   *  not share" never. `loved` is the favourites view: the books they hearted
+   *  or rated, hearts first and then five stars down to one, each rank newest
+   *  on the shelf first — on their own verdict alone, as a friend's row draws
+   *  it, never their saga's stars. `format` keeps one format alone, as the
+   *  pills over the reader's own "Livres" do. Null for a stranger. */
   export const libraryPage = async (
     viewerId: UserId,
     ownerId: UserId,
