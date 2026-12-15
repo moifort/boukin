@@ -107,6 +107,8 @@ sealed interface SeriesAction {
     data class OpenAuthor(val author: AuthorDestination) : SeriesAction
     /** A volume the reader lacks, announced or out, on its own page. */
     data class OpenAnnounced(val volume: DiscoveredVolume) : SeriesAction
+    /** A volume filed at no number the reader lacks, opened on its own page. */
+    data class OpenAnnex(val annex: AnnexVolume) : SeriesAction
     data class Add(val volume: Volume, val author: String, val format: BookFormat, val status: ReadingStatus) : SeriesAction
     data object Retry : SeriesAction
     data object DeclareVolumeCount : SeriesAction
@@ -360,8 +362,9 @@ private fun PosterView(
         ?: releases?.next?.takeIf { it.number == volume.number && volume.kind == VolumeKind.MAIN }?.coverURL
     var menu by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
-    // Out, a tap opens the volume's page and a long press offers to add it; an annex has no page,
-    // a tap offers to add it. Announced, a tap opens its page once the release watch found one.
+    // Out, a tap opens the volume's page and a long press offers to add it; an annex, filed at no
+    // number, opens a page of its own, the long press adding it at once on both. Announced, a tap
+    // opens its page once the release watch found one.
     val page = if (forthcoming) announcedVolume(volume) else unownedVolume(volume)
     val adds = !forthcoming && friend == null
     Box(
@@ -376,7 +379,15 @@ private fun PosterView(
                         menu = true
                     }) else null,
                 ) { act(SeriesAction.OpenAnnounced(page)) }
-                adds -> Modifier.plainClickable(enabled = addingTitle == null) { menu = true }
+                adds -> Modifier.combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = addingTitle == null,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menu = true
+                    },
+                ) { act(SeriesAction.OpenAnnex(AnnexVolume(volume, title, coverURL, series.author, takenFormat))) }
                 else -> Modifier
             },
         ),

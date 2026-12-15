@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.news
 
+import com.polyforms.shiori.features.news.components.pages.NarratedRecordingPage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -63,9 +64,13 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
     LaunchedEffect(Unit) { DataChanges.notices.collect { viewModel.load() } }
     // Laid out again only when what it is made of changes, not on each recomposition of the screen.
     val agenda by remember { derivedStateOf { viewModel.agenda() } }
-    NewsPage(agenda, viewModel.wished, viewModel.isLoading, viewModel.errorMessage, viewModel.alertsSilenced) { action ->
+    lateinit var handle: suspend (NewsAction) -> Unit
+    handle = { action ->
         when (action) {
-            is NewsAction.Open -> navigator.open(action.card)
+            is NewsAction.Open -> navigator.open(action.card) { card, news ->
+                // The recording itself, the card's own choices with it.
+                NarratedRecordingPage(card, news, card.key in viewModel.wished, viewModel.wished, handle)
+            }
             is NewsAction.Wish -> viewModel.wish(action.card, action.format)
             is NewsAction.Unwish -> viewModel.unwish(action.card)
             is NewsAction.Dismiss -> viewModel.dismiss(action.card)
@@ -83,6 +88,7 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
             NewsAction.Refresh -> viewModel.load()
         }
     }
+    NewsPage(agenda, viewModel.wished, viewModel.isLoading, viewModel.errorMessage, viewModel.alertsSilenced, handle)
     if (showsAlerts) {
         val close = {
             showsAlerts = false
@@ -102,15 +108,15 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
 
 /**
  * A card's book on the page the rest of the app opens it on: a friend's on its read-only page, a
- * release on the volume, edition, author or narrator it came from, a discovery or a prize on its
- * own. A release looks itself up behind its loader.
+ * release on the volume, edition or author it came from, a narrator's recording on its own page
+ * ([recording]), a discovery or a prize on its own. A release looks itself up behind its loader.
  */
-private fun Navigator.open(card: NewsCard) = push {
+private fun Navigator.open(card: NewsCard, recording: @Composable (NewsCard, NarratorNews) -> Unit) = push {
     when (card) {
         is NewsCard.Friend -> card.move.lead.let { FriendBookScreen(it.friendId, it.bookId, it.friendName, isRecommended = it.kind == FeedEventKind.RECOMMENDED) }
         is NewsCard.Released -> when (val item = card.item) {
             is ReleasedItem.Release -> UpcomingReleaseScreen(item.release)
-            is ReleasedItem.Narrator -> NarratorScreen(item.news.narratorKey, item.news.narrator)
+            is ReleasedItem.Narrator -> recording(card, item.news)
         }
         is NewsCard.Upcoming -> UpcomingReleaseScreen(card.release)
         // As on iOS, the page answers through its own writes; the card catches up on the next load.

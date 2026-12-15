@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.series
 
+import com.polyforms.shiori.features.series.components.pages.AnnexVolumePage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,6 +99,14 @@ fun SeriesScreen(seriesId: String, proposal: SeriesProposal? = null, friend: Ser
                 is SeriesAction.SetFollowed -> viewModel.setFollowed(action.followed)
                 is SeriesAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name) }
                 is SeriesAction.OpenAnnounced -> viewModel.announcedSaga?.let { saga -> navigator.push { AnnouncedVolumeScreen(saga, action.volume, linksToSaga = false) } }
+                // Nothing to wait for once a choice is made: the page closes at once and the
+                // volume takes its place among the reader's behind it.
+                is SeriesAction.OpenAnnex -> navigator.push {
+                    AnnexVolumePage(action.annex) { status ->
+                        navigator.pop()
+                        viewModel.add(action.annex.volume, action.annex.author, action.annex.format, status)
+                    }
+                }
                 is SeriesAction.Add -> viewModel.add(action.volume, action.author, action.format, action.status)
                 SeriesAction.Retry -> viewModel.load()
                 SeriesAction.DeclareVolumeCount -> sheet = SeriesSheet.VOLUME_COUNT
