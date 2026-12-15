@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.settings.components.pages
 
+import com.polyforms.shiori.shared.markdown
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -322,18 +326,25 @@ fun ChangelogPage(entries: List<ChangelogEntry>, isLoading: Boolean, errorMessag
         errorMessage != null && entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             FailureState(L("Notes de version indisponibles"), errorMessage, retry = onRefresh)
         }
+        // Laid out as a rendered markdown document: a heading per version, its date beside it, its
+        // notes a tight bulleted list.
         else -> SettingsColumn {
             entries.forEach { entry ->
-                Column {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 6.dp)) {
-                        Text(entry.version.uppercase(), style = Shiori.type.footnote, color = colors.secondaryLabel, modifier = Modifier.weight(1f))
-                        Text(entry.date?.let { DateText.dayMonthShortYear(DateText.local(it)) } ?: L("À venir"), style = Shiori.type.footnote, color = colors.secondaryLabel)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.semantics(mergeDescendants = true) { heading() },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Text(entry.version, style = Shiori.type.title3.copy(fontWeight = FontWeight.SemiBold), color = colors.label, modifier = Modifier.alignByBaseline())
+                        Text(entry.date?.let { DateText.dayMonthShortYear(DateText.local(it)) } ?: L("À venir"), style = Shiori.type.subheadline, color = colors.secondaryLabel, modifier = Modifier.alignByBaseline())
                     }
-                    FormSection {
-                        entry.notes.forEachIndexed { index, note ->
-                            FormRow(divider = index < entry.notes.lastIndex) {
-                                Box(Modifier.padding(top = 2.dp).size(5.dp).background(colors.secondaryLabel, RoundedCornerShape(50)))
-                                Text(note, style = Shiori.type.callout, color = colors.label, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        entry.notes.forEach { note ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("•", style = Shiori.type.subheadline, color = colors.secondaryLabel, modifier = Modifier.alignByBaseline().clearAndSetSemantics {})
+                                // A note's inline markdown (bold) rendered.
+                                Text(markdown(note), style = Shiori.type.subheadline, color = colors.label, modifier = Modifier.alignByBaseline())
                             }
                         }
                     }
