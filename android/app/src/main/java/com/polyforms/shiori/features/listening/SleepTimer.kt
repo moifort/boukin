@@ -2,6 +2,7 @@ package com.polyforms.shiori.features.listening
 
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -9,8 +10,11 @@ import kotlin.math.min
  * fades out to silence, which warns a listener half asleep that it is about to stop, and pauses
  * once the silence is reached.
  *
- * Pure: the player asks it the volume at a given time and whether the fade has begun, and does
- * the rest.
+ * Restarted by a headset press or a shake once the fade has begun, the listening goes back over
+ * what played while the volume fell, so nothing heard faintly, or missed asleep, is lost.
+ *
+ * Pure: the player asks it the volume at a given time, whether the fade has begun and how far to
+ * go back, and does the rest.
  */
 data class SleepTimer(
     /** What the timer was set to, in minutes. */
@@ -21,6 +25,17 @@ data class SleepTimer(
     /** When the volume starts to fall: never before the timer was set, for a timer shorter than the fade. */
     val fadeStartsAt: Instant
         get() = endsAt.minusMillis((min(FADE_DURATION, minutes * 60.0) * 1000).toLong())
+
+    /**
+     * How far back a restart at `now` takes the listening, in seconds: what played since the fade
+     * began, the whole fade once the timer has paused, and nothing before the fade, when every
+     * second was heard at full volume.
+     */
+    fun rewind(now: Instant): Double {
+        val fade = Duration.between(fadeStartsAt, endsAt).toMillis() / 1000.0
+        val since = Duration.between(fadeStartsAt, now).toMillis() / 1000.0
+        return min(max(since, 0.0), fade)
+    }
 
     /** Whether the volume is falling at `now`. */
     fun isFading(now: Instant): Boolean = !now.isBefore(fadeStartsAt) && now.isBefore(endsAt)
@@ -45,6 +60,6 @@ data class SleepTimer(
         fun starting(minutes: Int, start: Instant) = SleepTimer(minutes, start.plusSeconds(minutes * 60L))
 
         /** How long the volume takes to fall to silence before the pause, in seconds. */
-        const val FADE_DURATION = 5.0
+        const val FADE_DURATION = 10.0
     }
 }
