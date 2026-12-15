@@ -450,12 +450,15 @@ final class AudiblePlayer {
     }
 
     /// The queue as the reader dragged it: kept on the iPhone at once, so it
-    /// holds offline and across launches, and "En cours" on the server, down
-    /// to its last title under way — a title of the pile dragged among them
+    /// holds offline and across launches, and "En cours" on the server, the
+    /// title playing first, then the queue down to its last title under way — a title of the pile dragged among them
     /// is taken up. Sent again at the next look at the queue if it fails.
     func reorder(_ entries: [ListeningQueueEntry]) async {
         queueOrder.save(entries)
-        let bookIDs = ListeningQueueOrder.readingPart(of: entries).compactMap(\.title.bookID)
+        // The title playing leads "En cours": the queue is what comes after it,
+        // and a book the order leaves out falls to the end.
+        let queued = ListeningQueueOrder.readingPart(of: entries).compactMap(\.title.bookID)
+        let bookIDs = (title?.bookID).map { playing in [playing] + queued.filter { $0 != playing } } ?? queued
         queueOrder.setPending(bookIDs)
         do {
             try await client.order(bookIDs)

@@ -70,7 +70,21 @@ struct PlayerPage: View {
     @State private var dragOffset: CGFloat = 0
     /// Where the title stood when the finger took it.
     @State private var dragStartIndex = 0
+    /// The queue's scroll, which a title held near an edge of the list moves.
+    @State private var listScroll = ScrollPosition()
+    @State private var listGeometry: ScrollGeometry?
+    /// The list on screen, to know when the finger nears one of its edges.
+    @State private var listFrame: CGRect = .zero
+    /// Where the list was scrolled when the finger took the title.
+    @State private var dragStartScroll: CGFloat = 0
+    /// Where the finger holding a title is, on screen.
+    @State private var fingerY: CGFloat = 0
     private static let queueRowHeight: CGFloat = 76
+    /// The player's side margin, which the queue's rows keep and the lifted
+    /// row's glass spans, from one edge of the screen to the other.
+    private static let sideMargin: CGFloat = 32
+    /// How close to an edge of the list the finger scrolls it.
+    private static let autoScrollZone: CGFloat = 70
 
     init(item: Item, isQueueOpen: Bool = false, onAction: @escaping (PlayerAction) -> Void) {
         self.init(item: item, queueProgress: isQueueOpen ? 1 : 0, onAction: onAction)
@@ -148,7 +162,7 @@ struct PlayerPage: View {
                     Color.clear
                 }
             }
-            .padding(.horizontal, 32)
+            .padding(.horizontal, Self.sideMargin)
             .frame(width: proxy.size.width)
         }
         .foregroundStyle(.white)
@@ -351,6 +365,8 @@ struct PlayerPage: View {
                 )
                 .frame(maxHeight: .infinity, alignment: .top)
             } else {
+                // Across the whole sheet, the rows kept in the player's margins:
+                // the lifted row's glass runs from edge to edge, unclipped.
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(dragged == nil ? queue : arranged) { entry in
@@ -360,12 +376,19 @@ struct PlayerPage: View {
                     .sensoryFeedback(.selection, trigger: arranged.map(\.id)) { _, _ in dragged != nil }
                     .sensoryFeedback(.impact(weight: .light), trigger: dragged) { old, new in old == nil && new != nil }
                 }
+                .scrollPosition($listScroll)
+                .contentMargins(.horizontal, Self.sideMargin, for: .scrollContent)
                 .scrollIndicators(.hidden)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.contentOffset.y <= -geometry.contentInsets.top + 1
                 } action: { _, atTop in
                     isListAtTop = atTop
                 }
+                .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
+                    listGeometry = geometry
+                }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { listFrame = $0 }
+                .padding(.horizontal, -Self.sideMargin)
             }
         } else {
             ProgressView()
@@ -422,18 +445,18 @@ struct PlayerPage: View {
                 .frame(height: 0.5)
                 .padding(.leading, 70)
         }
-        .padding(.horizontal, isDragged ? 12 : 0)
         .background {
             if isDragged {
-                RoundedRectangle(cornerRadius: 14)
+                // Edge to edge: the glass lifts the whole line of the sheet.
+                Rectangle()
                     .fill(.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 14))
+                    .glassEffect(.regular, in: .rect)
                     .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
+                    .padding(.horizontal, -Self.sideMargin)
             }
         }
-        .padding(.horizontal, isDragged ? -12 : 0)
         .scaleEffect(isDragged ? 1.03 : 1)
-        .offset(y: isDragged ? dragOffset - CGFloat(index - dragStartIndex) * Self.queueRowHeight : 0)
+        .offset(y: isDragged ? heldOffset - CGFloat(index - dragStartIndex) * Self.queueRowHeight : 0)
         .zIndex(isDragged ? 1 : 0)
         .animation(.snappy, value: isDragged)
         .accessibilityActions {
@@ -460,18 +483,13 @@ struct PlayerPage: View {
                         if dragged == nil {
                             arranged = queue
                             dragStartIndex = queue.firstIndex { $0.id == entry.id } ?? 0
+                            dragStartScroll = listGeometry?.contentOffset.y ?? 0
                             dragged = entry.id
+                            scrollNearEdges(holding: entry.id)
                         }
                         dragOffset = value.translation.height
-                        let target = min(
-                            arranged.count - 1,
-                            max(0, dragStartIndex + Int((dragOffset / Self.queueRowHeight).rounded()))
-                        )
-                        if let current = arranged.firstIndex(where: { $0.id == entry.id }), current != target {
-                            withAnimation(.snappy) {
-                                arranged.move(fromOffsets: [current], toOffset: target > current ? target + 1 : target)
-                            }
-                        }
+                        fingerY = value.location.y
+                        rearrange(around: entry.id)
                     }
                     .onEnded { _ in
                         let moved = arranged.map(\.id) != queue.map(\.id)
@@ -483,6 +501,49 @@ struct PlayerPage: View {
                     }
             )
             .accessibilityHidden(true)
+    }
+
+    /// How far the held title has come in the list: the finger's way plus
+    /// the way the list scrolled under it.
+    private var heldOffset: CGFloat {
+        dragOffset + (listGeometry?.contentOffset.y ?? dragStartScroll) - dragStartScroll
+    }
+
+    /// The others make room where the held title now stands.
+    private func rearrange(around id: String) {
+        let target = min(
+            arranged.count - 1,
+            max(0, dragStartIndex + Int((heldOffset / Self.queueRowHeight).rounded()))
+        )
+        if let current = arranged.firstIndex(where: { $0.id == id }), current != target {
+            withAnimation(.snappy) {
+                arranged.move(fromOffsets: [current], toOffset: target > current ? target + 1 : target)
+            }
+        }
+    }
+
+    /// While a title is held, a finger near the top or the foot of the list
+    /// scrolls it that way, the faster the closer, and the title rides along.
+    private func scrollNearEdges(holding id: String) {
+        Task { @MainActor in
+            while dragged == id {
+                try? await Task.sleep(for: .milliseconds(16))
+                guard dragged == id, let geometry = listGeometry, listFrame.height > 0 else { continue }
+                let zone = min(Self.autoScrollZone, listFrame.height / 3)
+                let intoTop = listFrame.minY + zone - fingerY
+                let intoFoot = fingerY - (listFrame.maxY - zone)
+                let speed: CGFloat = intoTop > 0
+                    ? -12 * min(1, intoTop / zone)
+                    : intoFoot > 0 ? 12 * min(1, intoFoot / zone) : 0
+                guard speed != 0 else { continue }
+                let top = -geometry.contentInsets.top
+                let bottom = max(top, geometry.contentSize.height - geometry.containerSize.height + geometry.contentInsets.bottom)
+                let next = min(bottom, max(top, geometry.contentOffset.y + speed))
+                guard next != geometry.contentOffset.y else { continue }
+                listScroll.scrollTo(y: next)
+                rearrange(around: id)
+            }
+        }
     }
 
     /// One step up or down, for VoiceOver.
