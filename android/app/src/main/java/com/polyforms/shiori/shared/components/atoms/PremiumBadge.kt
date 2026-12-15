@@ -62,6 +62,23 @@ fun PremiumBadge(modifier: Modifier = Modifier) {
 }
 
 /**
+ * The sparkles alone on a gold disc, pinned to a large avatar's rim to say the reader is Premium
+ * where a ring would be too heavy. A border of the grouped page's background cuts it from the
+ * picture behind.
+ */
+@Composable
+fun PremiumMark(modifier: Modifier = Modifier, size: Dp = 28.dp) {
+    Box(
+        modifier.background(Shiori.colors.groupedBackground, CircleShape).padding(size / 10),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(size).background(PremiumGold.gradient, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Symbol("sparkles"), L("Premium"), Modifier.size(size * 0.5f), tint = PremiumGold.ink)
+        }
+    }
+}
+
+/**
  * The reader's avatar, ringed in gold when they are Premium. The frame is the same in both
  * states, so the row does not move when the ring comes or goes.
  */
@@ -90,6 +107,7 @@ fun PremiumAvatar(avatar: AccountAvatar, firstName: String?, isPremium: Boolean,
 private fun PremiumBadgePreview() = PreviewSurface {
     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         PremiumBadge()
+        PremiumMark()
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             PremiumAvatar(AccountAvatar.Hero(AvatarHero.HOLMES), "Thibaut", isPremium = true)
             PremiumAvatar(AccountAvatar.Hero(AvatarHero.HOLMES), "Thibaut", isPremium = false)

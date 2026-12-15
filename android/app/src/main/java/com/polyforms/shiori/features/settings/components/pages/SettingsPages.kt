@@ -46,6 +46,9 @@ import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
 import com.polyforms.shiori.shared.components.atoms.PremiumAvatar
 import com.polyforms.shiori.shared.components.atoms.PremiumBadge
+import com.polyforms.shiori.shared.components.atoms.PremiumGold
+import com.polyforms.shiori.shared.components.atoms.PremiumMark
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -77,17 +80,22 @@ private fun SettingsColumn(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(top = 64.dp, bottom = pageEndRoom()), verticalArrangement = Arrangement.spacedBy(24.dp)) { content() }
 }
 
-/** A settings line: a grey badge holding a glyph (or a service's logo) in the text's colour, a title and a line under it. */
+/**
+ * A settings line: a grey badge holding a glyph (or a service's logo) in the text's colour, a title
+ * and a line under it. The subscription's row ([isGold]) wears the badge in Premium gold and the
+ * glyph in its ink, the same pair as `PremiumBadge`, the one coloured mark of the app.
+ */
 @Composable
-fun SettingsRow(icon: String, title: String, subtitle: String?, divider: Boolean = true, logo: Int? = null, onClick: () -> Unit) {
+fun SettingsRow(icon: String, title: String, subtitle: String?, divider: Boolean = true, logo: Int? = null, isGold: Boolean = false, onClick: () -> Unit) {
     val colors = Shiori.colors
     FormRow(divider = divider, onClick = onClick) {
-        Box(Modifier.size(28.dp).background(colors.tertiaryFill, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-            // Monochrome like every icon: the glyph in the text's colour.
+        val badge = if (isGold) Modifier.background(PremiumGold.gradient, RoundedCornerShape(6.dp)) else Modifier.background(colors.tertiaryFill, RoundedCornerShape(6.dp))
+        Box(Modifier.size(28.dp).then(badge), contentAlignment = Alignment.Center) {
+            // Monochrome like every icon, the glyph in the text's colour, but for the subscription's gold.
             if (logo != null) {
                 Icon(painterResource(logo), null, Modifier.size(17.dp), tint = colors.label)
             } else {
-                Icon(Symbol(icon), null, Modifier.size(14.dp), tint = colors.label)
+                Icon(Symbol(icon), null, Modifier.size(14.dp), tint = if (isGold) PremiumGold.ink else colors.label)
             }
         }
         Column(Modifier.weight(1f).padding(start = 14.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -124,27 +132,17 @@ enum class SettingsDestination { PROFILE, NOTIFICATIONS, CHANGELOG }
 
 sealed interface SettingsHomeAction {
     data class Open(val destination: SettingsDestination) : SettingsHomeAction
-    data object ShowPremium : SettingsHomeAction
     data object ShowFeedback : SettingsHomeAction
     data class OpenSource(val source: ImportSource) : SettingsHomeAction
     data object OpenGoodreads : SettingsHomeAction
 }
 
-/** The settings: profile, Premium, notifications, the sources, the version, a word to us. */
+/** The settings: profile (the subscription lives on its page), notifications, the sources, the version, a word to us. */
 @Composable
 fun SettingsHomePage(firstName: String?, avatar: AccountAvatar, profileSubtitle: String?, isPremium: Boolean?, notificationsBlocked: Boolean, appVersion: String, buildNumber: String, onAction: (SettingsHomeAction) -> Unit) {
     SettingsColumn {
         FormSection {
             ProfileRow(firstName, avatar, profileSubtitle, isPremium == true) { onAction(SettingsHomeAction.Open(SettingsDestination.PROFILE)) }
-            SettingsRow(
-                "sparkles",
-                if (isPremium == true) L("Boukin Premium") else L("Découvrir Premium"),
-                when (isPremium) {
-                    true -> L("Import IA illimité")
-                    false -> L("Un mois offert")
-                    null -> null
-                },
-            ) { onAction(SettingsHomeAction.ShowPremium) }
             SettingsRow(
                 if (notificationsBlocked) "bell.slash.fill" else "bell.badge.fill",
                 L("Notifications"),
@@ -168,16 +166,19 @@ fun SettingsHomePage(firstName: String?, avatar: AccountAvatar, profileSubtitle:
 
 sealed interface ProfileSettingsAction {
     data class ChangeAvatar(val avatar: AccountAvatar) : ProfileSettingsAction
+    data object ShowPremium : ProfileSettingsAction
     data object SignOut : ProfileSettingsAction
     data object DeleteAccount : ProfileSettingsAction
 }
 
-/** The account: the face, the name, the identifier, signing out and deleting it. */
+/** The account: the face, the subscription, the name, the identifier, signing out and deleting it. */
 @Composable
 fun ProfileSettingsPage(
     firstName: String?,
     avatar: AccountAvatar,
     isSavingAvatar: Boolean,
+    /** Null until the store answered. */
+    isPremium: Boolean?,
     displayName: String?,
     shortUid: String,
     isDeletingAccount: Boolean,
@@ -196,10 +197,30 @@ fun ProfileSettingsPage(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                AccountAvatarView(avatar, firstName, 96.dp)
+                AccountAvatarView(avatar, firstName, 96.dp, Modifier.graphicsLayer { alpha = if (isSavingAvatar) 0.5f else 1f })
                 if (isSavingAvatar) WorkingRing(size = 28.dp)
+                // Premium, said on the face as the settings row says it.
+                AnimatedVisibility(
+                    isPremium == true,
+                    Modifier.align(Alignment.BottomEnd).offset(2.dp, 2.dp),
+                    enter = fadeIn() + scaleIn(initialScale = 0.6f),
+                    exit = fadeOut() + scaleOut(targetScale = 0.6f),
+                ) {
+                    PremiumMark()
+                }
             }
             Text(L("Modifier"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = colors.accent)
+        }
+        FormSection(L("Abonnement")) {
+            // What Premium brings, whatever the state: no trial to promise, the subscription is
+            // required to get past the wall.
+            SettingsRow(
+                "sparkles",
+                if (isPremium == true) L("Boukin Premium") else L("Découvrir Premium"),
+                L("Import IA illimité"),
+                divider = false,
+                isGold = true,
+            ) { onAction(ProfileSettingsAction.ShowPremium) }
         }
         FormSection(L("Compte")) {
             name?.let { LabeledInfoRow(L("Nom"), it, "person.fill") }
