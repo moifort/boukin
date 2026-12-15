@@ -1,4 +1,5 @@
 import {
+  AdminCallers,
   AdminToken,
   AnthropicApiKey,
   ApnsKeyId,
@@ -27,6 +28,7 @@ export const config = () => {
   const runtimeConfig = useRuntimeConfig()
   return {
     adminToken: runtimeConfig.adminToken ? AdminToken(runtimeConfig.adminToken) : undefined,
+    adminCallers: AdminCallers(runtimeConfig.adminCallers),
     googleApiKey: GoogleApiKey(runtimeConfig.googleApiKey),
     sentryDsn: runtimeConfig.sentryDsn ? SentryDsn(runtimeConfig.sentryDsn) : undefined,
     sentryRelease: runtimeConfig.sentryRelease

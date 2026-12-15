@@ -19,7 +19,8 @@ export const taskNameOf = (...parts: string[]): string =>
 /** Queue a POST of `body` to `path` on this server, after `delaySeconds`.
  *
  *  The queue itself (infra/tasks.tf) routes every task to the function's own
- *  URI and adds the admin bearer, so no secret is written into a task; the URL
+ *  URI and signs it with a Google ID token for the invoker account, so no
+ *  credential is written into a task; the URL
  *  given here is only what a task would fall back to without that routing. A
  *  task runs for up to the function's 180 s, and the queue retries it with
  *  backoff when the route answers an error. */
