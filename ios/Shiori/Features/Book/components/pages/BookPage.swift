@@ -30,6 +30,8 @@ struct BookPage: View {
     /// The volumes of its saga the reader holds, this one among them. Empty
     /// while they are on their way: the row then holds this volume alone.
     var seriesVolumes: [SeriesStripItem] = []
+    /// The saga's catalogue is being built: covers wait in the row.
+    var isCataloguingSaga = false
     var onOpenVolume: (Book) -> Void = { _ in }
     /// The page of a volume of the saga the reader lacks.
     var onOpenLacking: ((DiscoveredVolume) -> Void)? = nil
@@ -530,7 +532,8 @@ struct BookPage: View {
                 currentId: book.id,
                 onOpenSeries: onOpenSeries,
                 onOpenVolume: onOpenVolume,
-                onOpenLacking: onOpenLacking
+                onOpenLacking: onOpenLacking,
+                isCataloguing: isCataloguingSaga
             )
         }
     }

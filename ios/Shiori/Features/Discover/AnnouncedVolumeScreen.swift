@@ -51,6 +51,7 @@ struct AnnouncedVolumeScreen: View {
             refusals: viewModel.refusals,
             awaitable: viewModel.awaitable,
             sagaVolumes: viewModel.sagaVolumes,
+            isCataloguingSaga: viewModel.isCataloguingSaga,
             showsClose: closing.showsCloseButton
         ) { action in
             switch action {

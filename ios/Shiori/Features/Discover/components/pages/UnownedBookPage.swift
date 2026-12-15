@@ -59,6 +59,8 @@ struct UnownedBookPage: View {
     /// The saga's volumes, held or lacking; empty draws no row.
     var sagaName: String? = nil
     var sagaVolumes: [SeriesStripItem] = []
+    /// The saga's catalogue is being built: covers wait in the row.
+    var isCataloguingSaga = false
     /// The volume of the row the page is about, ringed: the reader's copy
     /// an edition is awaited of. Nil for this book itself, which takes the
     /// place of its number in the row.
@@ -442,14 +444,15 @@ struct UnownedBookPage: View {
     }
 
     @ViewBuilder private var saga: some View {
-        if let sagaName, !sagaVolumes.isEmpty {
+        if let sagaName, !sagaVolumes.isEmpty || isCataloguingSaga {
             SeriesVolumesRow(
                 name: sagaName,
                 volumes: rowVolumes,
                 currentId: currentVolumeId ?? book.id,
                 onOpenSeries: onOpenSaga,
                 onOpenVolume: onOpenVolume,
-                onOpenLacking: onOpenLacking
+                onOpenLacking: onOpenLacking,
+                isCataloguing: isCataloguingSaga
             )
         }
     }

@@ -129,6 +129,7 @@ struct BookScreen: View {
                     seriesVolumes: viewModel.sagaVolumes.map { item in
                         if case let .owned(volume) = item, volume.id == book.id { .owned(book) } else { item }
                     },
+                    isCataloguingSaga: viewModel.isCataloguingSaga,
                     onOpenVolume: { openVolume = $0 },
                     onOpenLacking: { volume in
                         openLacking = book.series.map { series in

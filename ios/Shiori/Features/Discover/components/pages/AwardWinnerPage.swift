@@ -30,6 +30,8 @@ struct AwardWinnerPage: View {
     let isDescribing: Bool
     /// Its saga's volumes, this book in its place; empty draws no row.
     var sagaVolumes: [SeriesStripItem] = []
+    /// The saga's catalogue is being built: covers wait in the row.
+    var isCataloguingSaga = false
     /// The cover ringed in the saga's row.
     var sagaCurrentId = ""
     /// False when the page is pushed: Back closes it, not a Close button.
@@ -118,14 +120,15 @@ struct AwardWinnerPage: View {
     /// Its saga, as a book's page draws its own: this book ringed in its
     /// place, the volumes opening their pages, the name the saga's screen.
     @ViewBuilder private var saga: some View {
-        if let name = shown.series?.name, !sagaVolumes.isEmpty {
+        if let name = shown.series?.name, !sagaVolumes.isEmpty || isCataloguingSaga {
             SeriesVolumesRow(
                 name: name,
                 volumes: sagaVolumes,
                 currentId: sagaCurrentId,
                 onOpenSeries: { act(.openSaga) },
                 onOpenVolume: { act(.openSagaVolume($0)) },
-                onOpenLacking: { act(.openSagaLacking($0)) }
+                onOpenLacking: { act(.openSagaLacking($0)) },
+                isCataloguing: isCataloguingSaga
             )
         }
     }

@@ -604,8 +604,9 @@ struct ShowcaseScreen: View {
                         )
                         : nil,
                     isSaving: false, awaitable: [.audiobook],
-                    // While the catalogue is built, the scanned book alone.
-                    sagaVolumes: Self.reviewState == "cataloguing" ? [] : ReviewShowcase.volumes
+                    // While the catalogue is built, the scanned book and covers waiting.
+                    sagaVolumes: Self.reviewState == "cataloguing" ? [] : ReviewShowcase.volumes,
+                    isCataloguingSaga: Self.reviewState == "cataloguing"
                 ) { action in
                     await ReviewShowcase.perform(action) { reviewVolume = $0 }
                 }

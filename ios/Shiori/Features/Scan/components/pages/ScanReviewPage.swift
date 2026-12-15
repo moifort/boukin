@@ -55,6 +55,8 @@ struct ScanReviewPage: View {
     let wishable: [ReleaseFormat]
     /// The saga's volumes, held or lacking, as the book's page will list them.
     let sagaVolumes: [SeriesStripItem]
+    /// The saga's catalogue is being built: covers wait in the row.
+    let isCataloguingSaga: Bool
     /// The proposals under the genre and saga sheets.
     let loadSubgenres: () async -> [String]
     let loadVocabulary: () async -> BookVocabulary?
@@ -84,6 +86,7 @@ struct ScanReviewPage: View {
         awaitable: [ReleaseFormat] = [],
         wishable: [ReleaseFormat] = [],
         sagaVolumes: [SeriesStripItem] = [],
+        isCataloguingSaga: Bool = false,
         loadSubgenres: @escaping () async -> [String] = { [] },
         loadVocabulary: @escaping () async -> BookVocabulary? = { nil },
         isPushed: Bool = false,
@@ -95,6 +98,7 @@ struct ScanReviewPage: View {
         self.awaitable = awaitable
         self.wishable = wishable
         self.sagaVolumes = sagaVolumes
+        self.isCataloguingSaga = isCataloguingSaga
         self.loadSubgenres = loadSubgenres
         self.loadVocabulary = loadVocabulary
         self.isPushed = isPushed
@@ -303,7 +307,8 @@ struct ScanReviewPage: View {
                             onOpenVolume: { _ in },
                             onOpenLacking: renamedSeries == nil ? { volume in
                                 openLacking(volume, in: membership)
-                            } : nil
+                            } : nil,
+                            isCataloguing: renamedSeries == nil && isCataloguingSaga
                         )
                     }
                     facts

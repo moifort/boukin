@@ -40,6 +40,8 @@ final class AnnouncedVolumeViewModel {
     private(set) var isFollowed = true
     /// The saga's volumes, held or lacking, for the row on the page.
     private(set) var sagaVolumes: [SeriesStripItem] = []
+    /// The saga's catalogue is being built: the row says more volumes come.
+    private(set) var isCataloguingSaga = false
     /// Why the addition failed, for the alert; nil once read.
     var addFailed: String?
 
@@ -75,8 +77,10 @@ final class AnnouncedVolumeViewModel {
         guard let volumes = try? await client.sagaVolumes(series.seriesId, series.language) else { return }
         withAnimation(.snappy) { sagaVolumes = volumes }
         let proposal = series.author.map { SeriesProposal(name: series.name, author: $0) }
-        guard !volumes.listsLackingVolume,
-              let built = try? await client.cataloguedSagaVolumes(series.seriesId, series.language, proposal),
+        guard !volumes.listsLackingVolume else { return }
+        withAnimation(.smooth) { isCataloguingSaga = true }
+        defer { withAnimation(.smooth) { isCataloguingSaga = false } }
+        guard let built = try? await client.cataloguedSagaVolumes(series.seriesId, series.language, proposal),
               built.listsLackingVolume
         else { return }
         withAnimation(.snappy) { sagaVolumes = built }

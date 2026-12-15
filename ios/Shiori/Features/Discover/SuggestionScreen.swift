@@ -40,6 +40,7 @@ struct SuggestionScreen: View {
             shown: viewModel.shown,
             isDescribing: viewModel.isDescribing,
             sagaVolumes: viewModel.saga.volumes,
+            isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
             choices: choices,

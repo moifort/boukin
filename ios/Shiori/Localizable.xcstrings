@@ -17633,6 +17633,22 @@
         }
       }
     },
+    "Tomes de la série en chargement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series volumes loading"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomes de la série en chargement"
+          }
+        }
+      }
+    },
     "Touchez l'étoile sélectionnée pour retirer la note." : {
       "localizations" : {
         "en" : {
