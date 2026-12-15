@@ -35,7 +35,7 @@ onFlowComplete:
     visible: "Plus d'actions"
     timeout: 15000
 - tapOn: "Plus d'actions"
-- tapOn: "Conseiller à un ami"
+- tapOn: "Partager avec un ami"
 - extendedWaitUntil:
     visible: "E2E-A"
     timeout: 15000

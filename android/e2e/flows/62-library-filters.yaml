@@ -58,10 +58,10 @@ name: Pile et filtres de la bibliothèque
 - tapOn:
     text: "Livres"
     above: "Séries"
-- tapOn: "Livres audio"
-- extendedWaitUntil:
-    visible: "\\S+ 20\\d\\d"
-    timeout: 15000
+- runFlow:
+    file: common/books-format.yaml
+    env:
+      FORMAT: "Livres audio"
 - takeScreenshot: screens/livres-audio-filtre
 - runFlow: common/open-first-cover.yaml
 - extendedWaitUntil:

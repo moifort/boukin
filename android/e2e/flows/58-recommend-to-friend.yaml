@@ -2,8 +2,8 @@
 # un ami"): the sheet lists the friends, B is picked, sent, and the sheet says so. A's deletion at
 # the end of the night removes what it sent, so B's permanent account keeps nothing of it.
 #
-# Android has no "Conseiller à un ami" yet (the nightly catch-up ports it): until the menu offers
-# it, the flow stops after opening the menu and passes. Its steps follow the iOS sheet.
+# The menu's entry reads « Partager avec un ami » since 09b7119c. Where the menu does not offer it
+# (a book not read, or not shared), the flow stops after opening the menu and passes.
 appId: ${APP_ID}
 name: Livre conseillé à l'ami B
 ---
@@ -18,14 +18,14 @@ name: Livre conseillé à l'ami B
 - tapOn: "Plus d'actions"
 - runFlow:
     when:
-      notVisible: "Conseiller à un ami"
+      notVisible: "Partager avec un ami"
     commands:
       - back
 - runFlow:
     when:
-      visible: "Conseiller à un ami"
+      visible: "Partager avec un ami"
     commands:
-      - tapOn: "Conseiller à un ami"
+      - tapOn: "Partager avec un ami"
       - extendedWaitUntil:
           visible: "E2E-B"
           timeout: 15000
