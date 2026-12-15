@@ -357,6 +357,10 @@
  "%lld tomes à ajouter": {
   "en": "%lld volumes to add"
  },
+ "%lld tomes écoutés sur %lld": {
+  "fr": "%1$lld tomes écoutés sur %2$lld",
+  "en": "%lld of %lld volumes listened to"
+ },
  "%lld à lire": {
   "en": "%lld to read"
  },
@@ -452,6 +456,9 @@
  "Abandonnés": {
   "en": "Dropped"
  },
+ "Abonnement": {
+  "en": "Subscription"
+ },
  "Accueil": {
   "en": "Home"
  },
@@ -497,6 +504,9 @@
  "Afficher l'identifiant": {
   "en": "Show account ID"
  },
+ "Afficher à nouveau": {
+  "en": "Show again"
+ },
  "Ajout impossible": {
   "en": "Couldn’t add"
  },
@@ -514,9 +524,6 @@
  },
  "Ajouter un livre": {
   "en": "Add a book"
- },
- "Ajouter « %@ » à ma bibliothèque": {
-  "en": "Add “%@” to my library"
  },
  "Ajouter à ma pile": {
   "en": "Add to my pile"
@@ -580,6 +587,9 @@
  },
  "Amis": {
   "en": "Friends"
+ },
+ "Amis indisponibles": {
+  "en": "Friends unavailable"
  },
  "Analyse de l'étagère": {
   "en": "Reading the shelf"
@@ -758,6 +768,9 @@
  "Aucune série n'a été ajoutée à cette bibliothèque.": {
   "en": "No series have been added to this library."
  },
+ "Aucune série ne correspond à ce filtre.": {
+  "en": "No series matches this filter."
+ },
  "Aucune série ne correspond à ces filtres.": {
   "en": "No series matches these filters."
  },
@@ -811,6 +824,9 @@
  },
  "Autre": {
   "en": "Other"
+ },
+ "Autre livre": {
+  "en": "Another book"
  },
  "Autre édition": {
   "en": "Other edition"
@@ -1178,9 +1194,6 @@
  "Connexion, import et synchronisation": {
   "en": "Connection, import and sync"
  },
- "Conseiller à un ami": {
-  "en": "Recommend to a friend"
- },
  "Conseillé": {
   "en": "Recommended"
  },
@@ -1239,6 +1252,9 @@
  },
  "Corriger": {
   "en": "Correct"
+ },
+ "Corriger le titre": {
+  "en": "Correct the title"
  },
  "Coup de cœur": {
   "en": "Favorite"
@@ -1770,12 +1786,6 @@
  "Impossible d'enregistrer": {
   "en": "Couldn’t save"
  },
- "Impossible de charger ses statistiques": {
-  "en": "Couldn't load their statistics"
- },
- "Impossible de charger vos amis": {
-  "en": "Couldn't load your friends"
- },
  "Impossible de préparer l’achat. Réessayez dans un instant.": {
   "en": "Couldn’t prepare the purchase. Try again in a moment."
  },
@@ -2065,6 +2075,9 @@
  "Les prochaines sorties de vos séries, de vos auteurs et de vos livres guettés s'afficheront ici.": {
   "en": "Upcoming releases from your series, authors and awaited books will show up here."
  },
+ "Les séries de vos livres apparaîtront ici.": {
+  "en": "The series of your books will appear here."
+ },
  "Les étoiles que vous avez données.": {
   "en": "The stars you gave."
  },
@@ -2155,9 +2168,6 @@
  "Lu aujourd'hui": {
   "en": "Read today"
  },
- "Lu en %@": {
-  "en": "Read in %@"
- },
  "Lu hier": {
   "en": "Yesterday"
  },
@@ -2209,17 +2219,14 @@
  "Mark Watney": {
   "en": "Mark Watney"
  },
- "Marquer comme non vu": {
-  "en": "Mark as unseen"
- },
- "Marquer comme vu": {
-  "en": "Mark as seen"
- },
  "Marquer lu": {
   "en": "Mark read"
  },
  "Marvin": {
   "en": "Marvin"
+ },
+ "Masquée": {
+  "en": "Hidden"
  },
  "Me prévenir": {
   "en": "Notify me"
@@ -2304,6 +2311,9 @@
  },
  "Ne pas partager": {
   "en": "Don’t share"
+ },
+ "Ne plus afficher": {
+  "en": "Don't show again"
  },
  "Ne plus guetter": {
   "en": "Stop watching"
@@ -2473,6 +2483,9 @@
  "Ouvre la fiche de l'auteur": {
   "en": "Opens the author's page"
  },
+ "Ouvre la fiche du livre": {
+  "en": "Opens the book's page"
+ },
  "Ouvre la fiche du narrateur": {
   "en": "Opens the narrator's page"
  },
@@ -2542,6 +2555,9 @@
  },
  "Partager": {
   "en": "Share"
+ },
+ "Partager avec un ami": {
+  "en": "Share with a friend"
  },
  "Parution": {
   "en": "Published"
@@ -2873,6 +2889,9 @@
  "Retirer": {
   "en": "Remove"
  },
+ "Retirer %@": {
+  "en": "Remove %@"
+ },
  "Retirer %@ de vos amis ?": {
   "en": "Remove %@ from your friends?"
  },
@@ -2911,6 +2930,9 @@
  },
  "Retirer le filtre": {
   "en": "Remove the filter"
+ },
+ "Retirer le filtre %@": {
+  "en": "Remove the %@ filter"
  },
  "Revenir à « À lire » efface les dates de lecture et la progression à l'enregistrement.": {
   "en": "Going back to “To read” clears the reading dates and the progress when you save."
@@ -2999,8 +3021,8 @@
  "SF": {
   "en": "Sci-fi"
  },
- "Sa note et ses commentaires partent avec lui.": {
-  "en": "Its rating and comments go with it."
+ "Sa note et ses commentaires seront perdus. Cette action est définitive.": {
+  "en": "Its rating and notes will be lost. This cannot be undone."
  },
  "Saisie": {
   "en": "Typed in"
@@ -3145,6 +3167,9 @@
  },
  "Statistiques de %@": {
   "en": "%@'s statistics"
+ },
+ "Statistiques indisponibles": {
+  "en": "Statistics unavailable"
  },
  "Statut": {
   "en": "Status"
@@ -3384,6 +3409,9 @@
  "Tout": {
   "en": "All"
  },
+ "Tout afficher": {
+  "en": "Show all"
+ },
  "Tout désactiver": {
   "en": "Turn all off"
  },
@@ -3456,17 +3484,11 @@
  "Un livre que vous avez aussi en papier garde une seule fiche.": {
   "en": "A book you also own in print keeps one record."
  },
- "Un mois offert": {
-  "en": "One month free"
- },
  "Un titre, l'IA cherche le reste": {
   "en": "A title, AI finds the rest"
  },
  "Une couverture ou une étagère en photo, autant que vous voulez : résumé, série et couverture.": {
   "en": "A cover or a shelf in a photo, as much as you like: summary, series and cover."
- },
- "Une erreur est survenue": {
-  "en": "Something went wrong"
  },
  "Une invitation vous attend": {
   "en": "An invitation is waiting for you"
@@ -3638,9 +3660,6 @@
  },
  "Votre mot de passe reste chez Amazon": {
   "en": "Your password stays with Amazon"
- },
- "Votre note sera perdue. Cette action est définitive.": {
-  "en": "Your rating will be lost. This can’t be undone."
  },
  "Votre photo": {
   "en": "Your photo"
