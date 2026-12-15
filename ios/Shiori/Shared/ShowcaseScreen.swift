@@ -13,7 +13,7 @@ struct ShowcaseScreen: View {
         "goodreads", "goodreads-explain", "goodreads-reading", "goodreads-books",
         "goodreads-done", "goodreads-source", "subscription-trial", "subscription-lapsed",
         "premium", "libraries", "libraries-all", "goodreads-same-book", "goodreads-progress",
-        "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "settings", "preparation", "kindle", "audible",
+        "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
         "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "premium-spent",
         "premium-member", "premium-member-store",
@@ -490,6 +490,9 @@ struct ShowcaseScreen: View {
                     // Dark in both schemes: the showcase draws what the app draws dark.
                     .environment(\.colorScheme, .dark)
                 }
+        case "player-queue":
+            // The queue pulled up, as the reader orders it by its grips.
+            ShowcasePlayer(queue: ListeningQueueEntry.previews)
         case "player-sleep":
             PlayerPage(item: .preview.withSleep(20)) { _ in }
                 // Dark in both schemes: the showcase draws what the app draws dark.
@@ -1098,9 +1101,25 @@ private struct ShowcasePlayer: View {
         progress: .preview, isPlaying: true,
         isLoading: false, failure: nil, sleepMinutes: nil
     )
+    private var isQueueOpen = false
+
+    init(queue: [ListeningQueueEntry]? = nil) {
+        if let queue {
+            _item = State(initialValue: Self.opening.with(queue: queue))
+            isQueueOpen = true
+        }
+    }
+
+    private static let opening = PlayerPage.Item(
+        title: Showcase.local("Hypérion", "The Three-Body Problem"),
+        subtitle: Showcase.local("Les Cantos d'Hypérion · Tome 1", "Remembrance of Earth’s Past · Book 1"),
+        coverURL: Showcase.cover(Showcase.local("hyperion-audio-01", "three-body-audio")),
+        progress: .preview, isPlaying: true,
+        isLoading: false, failure: nil, sleepMinutes: nil
+    )
 
     var body: some View {
-        PlayerPage(item: item) { action in
+        PlayerPage(item: item, isQueueOpen: isQueueOpen) { action in
             perform(action)
         }
         .onShowcaseDemo("sleep") { step in perform(.sleep(minutes: Int(step.value ?? 15))) }
@@ -1119,6 +1138,8 @@ private struct ShowcasePlayer: View {
                 progress: item.progress, isPlaying: !item.isPlaying, isLoading: false,
                 failure: nil, sleepMinutes: item.sleepMinutes, sleepEndsAt: item.sleepEndsAt
             )
+        case let .reorder(entries):
+            item.queue = entries
         default: break
         }
     }

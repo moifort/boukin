@@ -65,6 +65,8 @@ final class AudiblePlayer {
     static let sleepChoices = [15, 20, 30]
 
     private let client: ListeningClient
+    /// The order the reader gave "À suivre", kept on the iPhone.
+    private let queueOrder: ListeningQueueOrder
     private let positions: ListeningPositions
     private let pathMonitor = NWPathMonitor()
     private var isOnline = true
@@ -157,6 +159,7 @@ final class AudiblePlayer {
         self.downloads = downloads ?? AudibleDownloads()
         lastTitle = LastListenedTitle(defaults: defaults)
         positions = ListeningPositions(defaults: defaults)
+        queueOrder = ListeningQueueOrder(defaults: defaults)
         player.automaticallyWaitsToMinimizeStalling = true
         observeNetwork()
         observePlayer()
@@ -434,7 +437,37 @@ final class AudiblePlayer {
     /// the queue the full-screen player lists.
     func upNext() async throws -> [ListeningQueueEntry] {
         guard let asin = title?.asin else { return [] }
-        return try await client.queue(asin)
+        return try await queue(after: asin)
+    }
+
+    /// The queue the server answers, in the order the reader gave it on this
+    /// iPhone; an order the server has not taken yet is sent again first.
+    private func queue(after asin: String) async throws -> [ListeningQueueEntry] {
+        if let pending = queueOrder.pending, (try? await client.order(pending)) != nil {
+            queueOrder.setPending(nil)
+        }
+        return queueOrder.applied(to: try await client.queue(asin))
+    }
+
+    /// The queue as the reader dragged it: kept on the iPhone at once, so it
+    /// holds offline and across launches, and "En cours" on the server, down
+    /// to its last title under way — a title of the pile dragged among them
+    /// is taken up. Sent again at the next look at the queue if it fails.
+    func reorder(_ entries: [ListeningQueueEntry]) async {
+        queueOrder.save(entries)
+        let bookIDs = ListeningQueueOrder.readingPart(of: entries).compactMap(\.title.bookID)
+        queueOrder.setPending(bookIDs)
+        do {
+            try await client.order(bookIDs)
+            queueOrder.setPending(nil)
+        } catch {
+            trace.mark("queue order not sent")
+        }
+    }
+
+    /// A title played next, from its book's page: first in the queue here too.
+    func queuedNext(_ asin: String) {
+        queueOrder.putFirst(asin)
     }
 
     /// Pause in `minutes`, or turn the timer off when that choice is the one
@@ -717,8 +750,8 @@ final class AudiblePlayer {
         saveNow()
         // Listened to the end: the download has done its work.
         downloads.remove(playback.asin)
-        Task { [weak self, client] in
-            let next = try? await client.queue(playback.asin).first?.title
+        Task { [weak self] in
+            let next = try? await self?.queue(after: playback.asin).first?.title
             guard let self, self.playback?.asin == playback.asin else { return }
             if let next { self.play(next) }
         }

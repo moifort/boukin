@@ -12,6 +12,9 @@ struct ListeningClient: Sendable {
     /// shelved first, this one aside. The player plays the first; the queue
     /// shows them all, so what it lists is what follows.
     var queue: @Sendable (_ after: String) async throws -> [ListeningQueueEntry]
+    /// "En cours" as the reader dragged it, by book: a book of the pile named
+    /// among them is taken up.
+    var order: @Sendable (_ bookIDs: [String]) async throws -> Void = { _ in }
 }
 
 extension ListeningClient {
@@ -27,7 +30,8 @@ extension ListeningClient {
             return (dashboard.reading + dashboard.toRead)
                 .compactMap(ListeningQueueEntry.init(book:))
                 .filter { seen.insert($0.id).inserted }
-        }
+        },
+        order: { try await ListeningAPI.order(bookIDs: $0) }
     )
 
     /// Answers a licence with no stream behind it: enough for previews, where

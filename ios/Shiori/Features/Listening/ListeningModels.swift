@@ -68,6 +68,9 @@ struct ListeningQueueEntry: Hashable, Sendable, Identifiable {
     let title: ListeningTitle
     /// Whole percent heard, on a recording under way; nil on the pile.
     let heard: Int?
+    /// In "En cours", heard yet or not: what the reader's order ranks on the
+    /// server. A title of the pile is not.
+    var isUnderWay = false
 
     var id: String { title.asin }
 }
@@ -75,6 +78,10 @@ struct ListeningQueueEntry: Hashable, Sendable, Identifiable {
 extension ListeningQueueEntry {
     init?(book: Book) {
         guard let title = ListeningTitle(book: book) else { return nil }
-        self.init(title: title, heard: book.status == .reading ? book.listeningProgress : nil)
+        self.init(
+            title: title,
+            heard: book.status == .reading ? book.listeningProgress : nil,
+            isUnderWay: book.status == .reading
+        )
     }
 }

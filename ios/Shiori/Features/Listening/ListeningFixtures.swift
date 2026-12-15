@@ -46,7 +46,7 @@ extension ListeningQueueEntry {
         entry("projet-derniere-chance", "Projet Dernière Chance", "Andy Weir", isbn: "9780593135204"),
         entry("nom-du-vent", "Le Nom du vent", "Chronique du tueur de roi · Tome 1", isbn: "9780756404741"),
         entry("assasynth", "Journal d'un AssaSynth", "Martha Wells", isbn: "9780765397539"),
-        entry("trois-corps", "Le Problème à trois corps", "Le Problème à trois corps · Tome 1", isbn: "9780765382030"),
+        entry("trois-corps", "Le Problème à trois corps", "Le Problème à trois corps · Tome 1", isbn: "9780765382030", heard: 8),
     ]
 
     private static func entry(
@@ -59,7 +59,8 @@ extension ListeningQueueEntry {
                 subtitle: subtitle,
                 coverURL: URL(string: "https://covers.openlibrary.org/b/isbn/\(isbn)-L.jpg")
             ),
-            heard: heard
+            heard: heard,
+            isUnderWay: heard != nil
         )
     }
 }

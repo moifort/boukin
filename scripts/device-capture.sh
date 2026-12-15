@@ -23,7 +23,7 @@
 #              | subscription-trial | subscription-lapsed | premium
 #              | libraries | libraries-all (the onboarding's libraries step)
 #              | goodreads-same-book | goodreads-progress | goodreads-not-goodreads
-#              | goodreads-empty | player-sleep | settings | preparation | kindle | audible
+#              | goodreads-empty | player-sleep | player-queue | settings | preparation | kindle | audible
 #              | kindle-library | audible-library | kindle-source | audible-source
 #              | review | add-sheet | scan-no-result | scan-failed | shelf-checklist
 #              | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | annex-volume | narrated-recording | reading-progress
@@ -71,7 +71,7 @@ screen_flag() {
     home | library | news | friends) echo -showcase-tab ;;
     goodreads | goodreads-explain | goodreads-reading | goodreads-books | goodreads-done | goodreads-source \
       | subscription-trial | subscription-lapsed | premium | libraries | libraries-all \
-      | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep \
+      | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep | player-queue \
       | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
       | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free \
       | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | annex-volume | narrated-recording | reading-progress | reading-progress-saving \

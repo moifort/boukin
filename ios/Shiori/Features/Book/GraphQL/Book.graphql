@@ -209,3 +209,10 @@ query BookSagaCatalogue($seriesId: SeriesId!, $proposed: ProposedSagaInput) {
     ...CatalogueSpine
   }
 }
+
+# An audiobook first in the listening order: it plays next and leads "En cours".
+mutation QueueListeningNext($id: BookId!) {
+  queueListeningNext(id: $id) {
+    ...BookDetail
+  }
+}

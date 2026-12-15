@@ -56,6 +56,11 @@ struct BookPage: View {
     /// into round buttons beside it. Nil draws the hero as for any book.
     var listening: ListeningButtonState? = nil
     var onListen: () -> Void = {}
+    /// Plays the audiobook next, first in the player's "À suivre": on a long
+    /// press of the play button, for a book not playing nor finished.
+    var onQueueNext: (() -> Void)? = nil
+    /// Taps on « À la suite », for its haptic.
+    @State private var queuedNext = 0
     /// The audiobook is kept on the iPhone: a tag in the hero says so.
     var isDownloaded = false
     /// "Partager avec un ami": a round paper plane at the end of the hero, on
@@ -247,13 +252,33 @@ struct BookPage: View {
 
     /// Listen, take up, pause or hear again an Audible audiobook, white at
     /// the head of the hero.
+    /// A tap plays; a long press offers « À la suite » on a book that is
+    /// neither playing nor finished, as the progress button offers its states.
+    @ViewBuilder
     private func listenButton(_ state: ListeningButtonState) -> some View {
-        Button(action: onListen) {
-            HeroButtonLabel(title: LocalizedStringKey(String(localized: state.title)), systemImage: state.systemImage)
-                .contentTransition(.symbolEffect(.replace))
+        let label = HeroButtonLabel(title: LocalizedStringKey(String(localized: state.title)), systemImage: state.systemImage)
+            .contentTransition(.symbolEffect(.replace))
+        if let onQueueNext, state == .listen || state == .resume {
+            Menu {
+                Button("À la suite", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                    queuedNext += 1
+                    onQueueNext()
+                }
+                    .accessibilityIdentifier("book-queue-next")
+            } label: {
+                label
+            } primaryAction: {
+                onListen()
+            }
+            .menuStyle(.button)
+            .buttonStyle(.actionPrimary)
+            .sensoryFeedback(.success, trigger: queuedNext)
+            .accessibilityIdentifier("book-listen")
+        } else {
+            Button(action: onListen) { label }
+                .buttonStyle(.actionPrimary)
+                .accessibilityIdentifier("book-listen")
         }
-        .buttonStyle(.actionPrimary)
-        .accessibilityIdentifier("book-listen")
     }
 
     /// The next step the book is waiting for on a tap, and every state it

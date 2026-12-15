@@ -199,6 +199,11 @@ final class BookViewModel {
         await mutate(showing: { $0.status = status }) { [client, bookId] in try await client.setStatus(bookId, status) }
     }
 
+    /// Plays it next: first in the listening order, at the head of "En cours".
+    func queueNext() async {
+        await mutate(showing: { $0.status = .reading }) { [client, bookId] in try await client.queueNext(bookId) }
+    }
+
     /// Records the page reached, then moves the book on when the reader said
     /// so in the same sheet: a book given up keeps where they stopped. False
     /// when a call failed, so the sheet stays open.

@@ -154,6 +154,12 @@ struct BookScreen: View {
                             player?.press(state, on: book)
                         }
                     },
+                    onQueueNext: ListeningTitle(book: book).map { title in
+                        {
+                            player?.queuedNext(title.asin)
+                            run { await viewModel.queueNext() }
+                        }
+                    },
                     isDownloaded: ListeningTitle(book: book).map { player?.downloads.isDownloaded($0.asin) == true } ?? false,
                     onRecommendToFriend: canRecommend(book) ? { openRecommendToFriend() } : nil,
                     hasRecommended: hasRecommended,

@@ -24,3 +24,7 @@ mutation AudibleFairPlayKey($asin: AudibleAsin!, $spc: String!, $offline: Boolea
 mutation SaveAudiblePosition($asin: AudibleAsin!, $contentReference: String!, $positionMs: Int!) {
   saveAudiblePosition(asin: $asin, contentReference: $contentReference, positionMs: $positionMs)
 }
+
+mutation OrderListening($ids: [BookId!]!) {
+  orderListening(ids: $ids)
+}

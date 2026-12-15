@@ -185,6 +185,16 @@ enum BookAPI {
         return data.setReadingStatus.fragments.bookDetail.asBook
     }
 
+    /// First in the listening order: it plays next, at the head of "En cours".
+    static func queueNext(id: String) async throws -> Book {
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            concerning: .book(id: id),
+            mutation: ShioriGraphQL.QueueListeningNextMutation(id: id)
+        )
+        return data.queueListeningNext.fragments.bookDetail.asBook
+    }
+
     static func recordPage(id: String, page: Int) async throws -> Book {
         #if DEBUG
         // The showcase keeps no server: the page moves on the book it shows.
