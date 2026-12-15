@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.library.ShareListsButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -79,7 +80,8 @@ fun WishlistScreen(client: WishlistClient = WishlistClient.live) {
                 WishlistAction.Refresh -> viewModel.load()
             }
         }
-        PushedScrollAwayBar(L("Liste d'envies"), bar, onBack = { navigator.pop() })
+        // The same "Partager" as the library's: its lists, the wish list's "Idées cadeaux" among them.
+        PushedScrollAwayBar(L("Liste d'envies"), bar, onBack = { navigator.pop() }, trailing = { ShareListsButton() })
     }
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }
