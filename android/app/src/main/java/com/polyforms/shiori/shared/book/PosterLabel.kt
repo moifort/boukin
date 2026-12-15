@@ -67,7 +67,7 @@ data class PosterLabel(
                 Context.PILE -> PosterLabel(since?.let { waited(it, now) } ?: "")
                 Context.LOVED_BY_YEAR ->
                     if (since != null && book.status == ReadingStatus.READ) {
-                        PosterLabel(L("Lu en %@", DateText.local(since).year.toString()))
+                        PosterLabel(monthRead(since))
                     } else {
                         PosterLabel(book.authorLine)
                     }
@@ -154,6 +154,10 @@ data class PosterLabel(
             is Span.Months -> L("à lire depuis %lld mois", span.n)
             is Span.Years -> if (span.n == 1) L("à lire depuis 1 an") else L("à lire depuis %lld ans", span.n)
         }
+
+        /** The month a book was read, abbreviated, with its year: "Janv. 2025". */
+        fun monthRead(date: Instant): String =
+            DateText.monthShortYear(DateText.local(date)).replaceFirstChar { it.uppercase() }
 
         fun readOn(date: Instant, now: Instant): String {
             if (Span.of(date, now) is Span.Years) return L("lu en %@", DateText.local(date).year.toString())
