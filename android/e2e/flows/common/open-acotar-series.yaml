@@ -7,6 +7,11 @@ appId: ${APP_ID}
     file: tab.yaml
     env:
       TAB: "Bibliothèque"
+# The Library's rows can reach the accessibility tree after the tab bar: waited for, or the tap
+# finds only the tab bar (2026-12-15, right after the Goodreads import).
+- extendedWaitUntil:
+    visible: "Auteurs"
+    timeout: 20000
 - tapOn: "Auteurs"
 - tapOn: "A–Z"
 - scrollUntilVisible:
