@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.shared.platform.ConfirmationChoice
+import com.polyforms.shiori.shared.platform.ConfirmationSheet
+import com.polyforms.shiori.shared.platform.MenuEntry
+import com.polyforms.shiori.shared.platform.ToolbarMenuButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -46,6 +50,8 @@ fun FriendsScreen(friendRequest: String?, welcomedFriend: String?, client: Frien
     val viewModel = remember { FriendsViewModel(client, scope) }
     val navigator = currentNavigator
     val bar = rememberScrollAwayState()
+    /** The friend whose removal the bar's menu asked to confirm. */
+    var removing by remember { mutableStateOf<Friend?>(null) }
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
     // A friend added or a book taken changes what the rails say: asked again on the next look.
@@ -94,11 +100,29 @@ fun FriendsScreen(friendRequest: String?, welcomedFriend: String?, client: Frien
             }
         }
         ScrollAwayBar(L("Amis"), bar) {
+            // One friend picked: what can be done to them, in the bar, where a long press on the
+            // avatar was the only way.
+            val sole = viewModel.soleFriend
+            if (sole != null && !viewModel.hasNoFriend) {
+                ToolbarMenuButton(
+                    L("Plus"),
+                    "ellipsis",
+                    listOf(MenuEntry.Item(L("Retirer %@", sole.displayName), "person.badge.minus", destructive = true) { removing = sole }),
+                )
+            }
             if (!viewModel.hasNoFriend) AsyncToolbarButton(L("Inviter"), "person.badge.plus") { viewModel.invite() }
         }
     }
+    // « Retirer <name> » from the bar's menu, then the same confirmation as the avatar's long press.
+    removing?.let { friend ->
+        ConfirmationSheet(
+            L("Retirer %@ de vos amis ?", friend.displayName),
+            listOf(ConfirmationChoice(L("Retirer"), destructive = true) { scope.launch { viewModel.remove(friend.userId) } }),
+            message = L("Vos bibliothèques ne seront plus partagées."),
+        ) { removing = null }
+    }
     SharesInvitation(viewModel.invitation) { viewModel.invitation = null }
-    viewModel.errorMessage?.let { ShioriAlert(L("Une erreur est survenue"), it, onDismiss = { viewModel.errorMessage = null }) }
+    viewModel.errorMessage?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.errorMessage = null }) }
 }
 
 /**

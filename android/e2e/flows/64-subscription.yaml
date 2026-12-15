@@ -13,15 +13,20 @@ name: Abonnement Premium
 ---
 - runFlow: common/home.yaml
 - tapOn: "Réglages"
-- extendedWaitUntil:
-    visible: "Boukin Premium"
-    timeout: 15000
-# The row's subtitle for a Premium reader (2e272662).
-- assertVisible: "Import IA illimité"
 # The profile row's gold badge beside the first name (iOS 8dde55e9, ported by efe855d3).
+- extendedWaitUntil:
+    visible: "E2E-A"
+    timeout: 15000
 - assertVisible:
     text: "Premium"
     rightOf: "E2E-A"
+# The subscription row lives on the profile page, in « Abonnement » (iOS af68e693).
+- tapOn: "Shiori Test .*"
+- extendedWaitUntil:
+    visible: "Boukin Premium"
+    timeout: 15000
+- assertVisible: "Abonnement"
+- assertVisible: "Import IA illimité"
 - tapOn: "Boukin Premium"
 - extendedWaitUntil:
     visible: "Vous êtes Premium"

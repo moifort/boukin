@@ -193,7 +193,10 @@ class SeriesViewModel(
         }
     }
 
-    suspend fun rate(stars: Double) = changeOpinion { if (stars == 0.0) client.removeRating(seriesId) else client.rate(seriesId, stars) }
+    /** Zero stars takes the rating back. */
+    suspend fun rate(stars: Double) = changeOpinion({ it.copy(rating = if (stars == 0.0) null else stars) }) {
+        if (stars == 0.0) client.removeRating(seriesId) else client.rate(seriesId, stars)
+    }
 
     suspend fun setFollowed(followed: Boolean) {
         followedAhead = followed
@@ -221,15 +224,16 @@ class SeriesViewModel(
         }
     }
 
-    private suspend fun changeOpinion(change: suspend () -> SeriesOpinion) {
-        isSaving = true
+    /** The stars as tapped, drawn at once with no scrim over the page; a refusal puts them back as they were. */
+    private suspend fun changeOpinion(shown: (SeriesOpinion) -> SeriesOpinion, change: suspend () -> SeriesOpinion) {
+        val before = opinion
+        before?.let { opinion = shown(it) }
         try {
             opinion = change()
             keepSnapshot()
         } catch (error: Exception) {
+            opinion = before
             errorMessage = reportError(error)
-        } finally {
-            isSaving = false
         }
     }
 

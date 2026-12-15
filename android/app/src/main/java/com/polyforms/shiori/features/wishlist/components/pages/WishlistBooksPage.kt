@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.wishlist.components.pages
 
+import com.polyforms.shiori.shared.platform.PullToRefreshSurface
+import com.polyforms.shiori.shared.components.molecules.CoverFoot
 import com.polyforms.shiori.shared.components.styles.Symbol
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
@@ -84,6 +86,9 @@ sealed interface WishlistBooksAction {
 
     /** "Disponibles", the pill after "Tout": what can be had now alone. */
     data class SelectAvailable(val on: Boolean) : WishlistBooksAction
+
+    /** Pulled down: the wishlist asked again, as every other list. */
+    data object Refresh : WishlistBooksAction
 }
 
 /**
@@ -106,7 +111,7 @@ fun WishlistBooksPage(
     fun send(action: WishlistBooksAction) {
         scope.launch { onAction(action) }
     }
-    Box(Modifier.fillMaxSize()) {
+    PullToRefreshSurface({ onAction(WishlistBooksAction.Refresh) }) {
         LazyVerticalGrid(
             GridCells.Fixed(5),
             Modifier.fillMaxSize().statusBarsPadding(),
@@ -171,30 +176,7 @@ private fun MosaicCell(entry: WishlistEntry, foot: WishlistFoot) {
             if (width > 0.dp) BookCover(entry.cover, width, showsFormatBadge = false, cornerRadius = 0.dp)
         }
         if (entry.isUnavailable) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PosterLabel.SET_ASIDE_DIMMING.toFloat())))
-        MosaicFoot(foot, Modifier.align(Alignment.BottomCenter))
-    }
-}
-
-/**
- * A line at a cover's foot, in white on a darkened fade, as the library's mosaic draws its stars:
- * what the book's way in says of it, or the day an edition comes.
- */
-@Composable
-private fun MosaicFoot(foot: WishlistFoot, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))))
-            .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            foot.text,
-            style = Shiori.type.caption2.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, shadow = Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 4f)),
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
+        CoverFoot(entry.cover.coverURL, foot.text, Modifier.align(Alignment.BottomCenter))
     }
 }
 

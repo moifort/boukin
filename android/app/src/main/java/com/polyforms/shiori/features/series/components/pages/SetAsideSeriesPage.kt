@@ -28,7 +28,7 @@ fun SetAsideSeriesPage(series: List<FollowedSeries>, isLoading: Boolean, onOpen:
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LargeTitle(L("Non suivies"))
             SetAsideExplanation()
-            SeriesGrid(series, { null }, onOpen, onFollow)
+            SeriesGrid(series, { null }, onOpen, onFollow = onFollow)
         }
         if (series.isEmpty() && isLoading) CircularProgressIndicator(Modifier.align(Alignment.Center))
     }

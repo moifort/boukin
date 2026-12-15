@@ -152,7 +152,7 @@ fun CoverPickerSheet(
             }
         }
     }
-    error?.let { ShioriAlert(L("Une erreur est survenue"), it, onDismiss = { error = null }) }
+    error?.let { ShioriAlert(L("Enregistrement impossible"), it, onDismiss = { error = null }) }
 }
 
 @Preview(showBackground = true)

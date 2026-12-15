@@ -317,7 +317,8 @@ private fun Modifier.tappable(enabled: Boolean, onClick: () -> Unit): Modifier =
 private fun Heading(item: PlayerPageItem, enabled: Boolean, onAction: (PlayerAction) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.title, style = Shiori.type.title2, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // The title opens the book's page too, as the book beside it.
+            Text(item.title, style = Shiori.type.title2, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.tappable(enabled && item.hasBook) { onAction(PlayerAction.OpenBook) })
             item.subtitle?.let { Text(it, style = Shiori.type.body, color = White70, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             BookLeft(item, Modifier.padding(top = 2.dp))
         }
@@ -330,7 +331,7 @@ private fun Heading(item: PlayerPageItem, enabled: Boolean, onAction: (PlayerAct
 private fun Banner(item: PlayerPageItem, enabled: Boolean, onAction: (PlayerAction) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.title, style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.tappable(enabled && item.hasBook) { onAction(PlayerAction.OpenBook) })
             item.subtitle?.let { Text(it, style = Shiori.type.subheadline, color = White70, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             BookLeft(item)
         }
@@ -358,19 +359,27 @@ private fun BookLeftText(item: PlayerPageItem, modifier: Modifier) {
     )
 }
 
+/** An open book: it says where it leads, where three dots promised a menu. */
 @Composable
 private fun BookButton(item: PlayerPageItem, enabled: Boolean, onAction: (PlayerAction) -> Unit) {
+    // Touched on 44, drawn on 36.
     Box(
         Modifier
-            .size(36.dp)
-            .graphicsLayer { alpha = if (item.hasBook) 1f else 0.45f }
-            .clip(CircleShape)
-            .glassOnDark(CircleShape)
+            .size(44.dp)
             .tappable(enabled && item.hasBook) { onAction(PlayerAction.OpenBook) }
             .semantics { contentDescription = L("Fiche du livre") },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Symbol("ellipsis"), null, Modifier.size(20.dp), tint = Color.White)
+        Box(
+            Modifier
+                .size(36.dp)
+                .graphicsLayer { alpha = if (item.hasBook) 1f else 0.45f }
+                .clip(CircleShape)
+                .glassOnDark(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Symbol("book"), null, Modifier.size(20.dp), tint = Color.White)
+        }
     }
 }
 

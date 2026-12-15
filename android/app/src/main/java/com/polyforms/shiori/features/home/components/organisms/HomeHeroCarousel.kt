@@ -1,5 +1,13 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import java.time.Instant
+import com.polyforms.shiori.shared.components.styles.ActionFill
+import com.polyforms.shiori.shared.book.PosterLabel
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.polyforms.shiori.features.friends.ReceivedRecommendation
 import androidx.compose.ui.graphics.graphicsLayer
@@ -271,7 +279,12 @@ fun HomeHeroCarousel(
     choices: DiscoveryChoices,
     onSeeRelease: (HomeRelease) -> Unit,
     onUnseeRelease: (HomeRelease) -> Unit,
+    /** The books read, to rate them, from the page that asks for a rating: "Autre livre" once the last one finished is offered there. */
     onRate: () -> Unit,
+    /** The book finished last, rated straight from the page that asks for a rating: a tap on a star, not a trip to the shelf. */
+    lastFinished: Book? = null,
+    /** A star tapped on that page, through the same call as the book page's. */
+    onRateBook: (Book, Double) -> Unit = { _, _ -> },
     /** A prompt's button: the connection or the invitation it asks for. */
     onPrompt: (HomePrompt) -> Unit = {},
     /** A prompt turned down from its closed eye. */
@@ -295,6 +308,10 @@ fun HomeHeroCarousel(
     val pager = rememberPagerState { items.size }
     val topHeights = remember { mutableStateMapOf<String, Dp>() }
     val seen = remember { mutableStateMapOf<String, Boolean>() }
+    // The stars just given on the rating page, drawn at once.
+    var givenRating by remember { mutableStateOf<Double?>(null) }
+    // The last book finished, rated there and then while nothing on the shelf is rated.
+    val rateLast = lastFinished?.takeIf { it.rating == null }
     val dismissedPrompts = remember { mutableStateMapOf<HomePrompt, Boolean>() }
     // What the reader just took of each recommendation, and the ones just turned down: their
     // buttons say so until they leave the line. A choice taken back is kept as null, so the
@@ -353,6 +370,7 @@ fun HomeHeroCarousel(
         is HomeHeroItem.Release -> releaseTile(item.release).coverURL
         is HomeHeroItem.Discovery -> item.suggestion.tile.coverURL
         is HomeHeroItem.Recommendation -> item.recommendation.coverURL
+        is HomeHeroItem.NeedsRatings -> rateLast?.coverURL ?: backdropCover
         else -> backdropCover
     }
     val shown = items.getOrNull(pager.currentPage)
@@ -382,12 +400,19 @@ fun HomeHeroCarousel(
                                 discoveryMonth,
                                 isTurnedDown = choices.isTurnedDown(item.suggestion),
                             )
-                            is HomeHeroItem.NeedsRatings -> ClosingTop(
-                                StackMark.Symbol("star.fill"),
-                                MonthlyDiscoveries.title(item.month),
-                                L("Notez vos lectures"),
-                                L("Donnez des étoiles ou un cœur à vos lectures pour recevoir vos livres du mois"),
-                            )
+                            is HomeHeroItem.NeedsRatings -> if (rateLast != null) {
+                                RateLastTop(rateLast, item.month, givenRating) { stars ->
+                                    givenRating = stars
+                                    onRateBook(rateLast, stars)
+                                }
+                            } else {
+                                ClosingTop(
+                                    StackMark.Symbol("star.fill"),
+                                    MonthlyDiscoveries.title(item.month),
+                                    L("Notez vos lectures"),
+                                    L("Donnez des étoiles ou un cœur à vos lectures pour recevoir vos livres du mois"),
+                                )
+                            }
                             is HomeHeroItem.Prompt -> ClosingTop(item.prompt.mark, item.prompt.badge, item.prompt.title, item.prompt.pitch)
                         }
                     }
@@ -429,24 +454,25 @@ fun HomeHeroCarousel(
                             }
                             is HomeHeroItem.Release -> {
                                 HeroButton(L("Voir la sortie"), "calendar") { onOpenRelease(item.release) }
-                                // Seen, the eye on white; not seen, the eye slashed on glass. Pressed
-                                // again, the release comes back. It leaves the line once the reader
-                                // leaves the page, as a discovery turned down does.
-                                ActionToggle(
-                                    isOn = seen[item.release.id] == true,
-                                    symbol = "eye",
-                                    turnOnLabel = L("Marquer comme vu"),
-                                    turnOffLabel = L("Marquer comme non vu"),
-                                    gesture = IconGesture.BLINK,
-                                ) { isSeen ->
-                                    if (isSeen) {
-                                        seen[item.release.id] = true
-                                        onSeeRelease(item.release)
-                                    } else {
-                                        seen.remove(item.release.id)
-                                        onUnseeRelease(item.release)
-                                    }
-                                }
+                                // A release the reader wants out of the line says so in words: the
+                                // barred eye alone read as "not interested" on a discovery. Pressed, it
+                                // turns white and stays until the reader leaves the page; pressed
+                                // again, it comes back.
+                                val isSeen = seen[item.release.id] == true
+                                ActionButton(
+                                    {
+                                        if (isSeen) {
+                                            seen.remove(item.release.id)
+                                            onUnseeRelease(item.release)
+                                        } else {
+                                            seen[item.release.id] = true
+                                            onSeeRelease(item.release)
+                                        }
+                                    },
+                                    fill = if (isSeen) ActionFill.WHITE else ActionFill.GLASS,
+                                    size = ActionSize.LARGE,
+                                    contentDescription = if (isSeen) L("Afficher à nouveau") else L("Ne plus afficher"),
+                                ) { ActionLabel(if (isSeen) L("Masquée") else L("Ne plus afficher"), "eye.slash", ActionSize.LARGE.side) }
                                 // The row keeps to the left edge, as the discovery's does.
                                 Spacer(Modifier.weight(1f))
                             }
@@ -460,7 +486,11 @@ fun HomeHeroCarousel(
                                 DiscoveryButtons(item.suggestion, choices, onChoice, look = if (roomy) DiscoveryAddLook.HERO else DiscoveryAddLook.ROUND)
                             }
                             is HomeHeroItem.NeedsRatings -> {
-                                HeroButton(L("Noter mes lectures"), "star.fill", onClick = onRate)
+                                if (rateLast != null) {
+                                    ActionButton(onRate, fill = ActionFill.GLASS, size = ActionSize.LARGE) { ActionLabel(L("Autre livre"), "text.alignleft", ActionSize.LARGE.side) }
+                                } else {
+                                    HeroButton(L("Noter mes lectures"), "star.fill", onClick = onRate)
+                                }
                                 Spacer(Modifier.weight(1f))
                             }
                             is HomeHeroItem.Prompt -> {
@@ -470,7 +500,6 @@ fun HomeHeroCarousel(
                                 ActionToggle(
                                     isOn = dismissedPrompts[item.prompt] == true,
                                     symbol = "eye.slash",
-                                    offSymbol = "eye",
                                     turnOnLabel = L("Pas intéressé"),
                                     turnOffLabel = L("Plus intéressé"),
                                     gesture = IconGesture.BLINK,
@@ -536,7 +565,9 @@ private fun ReleaseTop(release: HomeRelease) {
     val meta = listOfNotNull(tile.authorLine, tile.series?.volume?.let { L("Tome %lld", it) }).filter { it.isNotEmpty() }.joinToString(" · ")
     val leafDate = date?.takeIf { it.length == 10 && ReleaseDateText.isUpcoming(it) }
     Box {
-        PageTop(tile, date?.let { HomeHeroItem.releaseBadge(it) } ?: L("Bientôt"), tile.title, meta, tile.series?.name, countdown, leafDate != null)
+        // The series named again under a title that already carries it ("Frieren, tome 15") says nothing.
+        val reason = tile.series?.name?.takeUnless { tile.title.contains(it, ignoreCase = true) }
+        PageTop(tile, date?.let { HomeHeroItem.releaseBadge(it) } ?: L("Bientôt"), tile.title, meta, reason, countdown, leafDate != null)
         if (leafDate != null) Box(Modifier.align(Alignment.TopEnd)) { ReleaseDateBadge(leafDate, onGlass = true) }
     }
 }
@@ -627,6 +658,44 @@ private fun PageTop(
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     CoverTags(cover, isFrosted = false)
                     if (countdown != null) OutlinedTag(countdown, isFrosted = false)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Nothing on the shelf rated, and a book finished: the page asks for its stars there and then, five
+ * outlined stars a tap fills, the book's cover and title in place of a blank one.
+ */
+@Composable
+private fun RateLastTop(book: Book, month: String, given: Double?, onRate: (Double) -> Unit) {
+    val meta = listOfNotNull(book.authorLine, book.finishedAt?.let { PosterLabel.readOn(it, Instant.now()) }).filter { it.isNotEmpty() }.joinToString(" · ")
+    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
+        BookCover(book, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)), showsFormatBadge = false, isBound = true)
+        Column(Modifier.weight(1f)) {
+            Badge(MonthlyDiscoveries.title(month))
+            Text(book.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+            if (meta.isNotEmpty()) {
+                Text(meta, style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+            }
+            Text(L("Qu'en avez-vous pensé ?"), style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
+            // Five stars, each its own 40 dp target: tapped, the stars up to it fill and the rating
+            // leaves for the server.
+            Row(Modifier.padding(top = 6.dp).offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (star in 1..5) {
+                    val isOn = star <= (given ?: 0.0)
+                    Box(
+                        Modifier.size(40.dp)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = if (star == 1) L("1 étoile") else L("%lld étoiles", star)
+                                selected = isOn
+                            }
+                            .plainClickable { onRate(star.toDouble()) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Symbol(if (isOn) "star.fill" else "star"), null, Modifier.size(26.dp), tint = Color.White)
+                    }
                 }
             }
         }

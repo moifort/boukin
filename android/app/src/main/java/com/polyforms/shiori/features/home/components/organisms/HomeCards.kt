@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -79,7 +81,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 
-/** The year's figures under the Home's hero: read, loved, to read, pages, hours. */
+/** The year's figures under the Home's hero: read, pages, hours; then the library's: loved, to read. */
 @Composable
 fun HomeFiguresLine(
     year: Int,
@@ -94,11 +96,13 @@ fun HomeFiguresLine(
 ) {
     val number = NumberFormat.getIntegerInstance()
     val items = buildList {
+        // The year's figures first, then the library's after a firmer hairline: read, pages and
+        // hours belong to the year, favourites and the pile to the shelf.
         add(Figure(number.format(readCount), L("lus en %@", year.toString())))
-        add(Figure(number.format(favoriteCount), L("favoris")))
-        add(Figure(number.format(toReadCount), L("à lire")))
         if (pagesRead > 0 || showsPagesAtZero) add(Figure(Figures.compact(pagesRead), L("pages")))
         if (hoursListened > 0) add(Figure("${number.format(hoursListened)}h", L("écoutées")))
+        add(Figure(number.format(favoriteCount), L("favoris"), startsGroup = true))
+        add(Figure(number.format(toReadCount), L("à lire")))
     }
     Box(modifier.plainClickable(onClick = onTap)) { FiguresLine(items) }
 }
@@ -142,7 +146,16 @@ fun ReadingFeatureCard(
             }
             Column(Modifier.weight(1f).padding(top = 14.dp, bottom = 14.dp, end = 14.dp)) {
                 Column(Modifier.fillMaxWidth().plainClickable(onClick = onOpen)) {
-                    Text(overline, style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // A long saga name closes on an ellipsis, the volume never does, since it is what
+                    // tells two cards of one saga apart.
+                    if (series?.volume != null) {
+                        Row(Modifier.semantics(mergeDescendants = true) { contentDescription = overline }) {
+                            Text(series.name, style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Text("\u00A0· ${L("Tome %lld", series.volume)}", style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.8f), maxLines = 1, softWrap = false)
+                        }
+                    } else {
+                        Text(overline, style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Text(book.title, style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -170,16 +183,21 @@ fun ReadingFeatureCard(
                 // The next step white, the saga a round glass button, its symbol alone, so the next
                 // step keeps the room and the card reads the same at every width.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Taller than a small control's 28: the card is used daily, often with one hand,
+                    // and its buttons were the easiest to miss.
+                    @Composable
+                    fun Next(title: String, symbol: String, onClick: () -> Unit) =
+                        ActionButton(onClick, size = ActionSize.SMALL, height = READING_CARD_ACTION_HEIGHT) { ActionLabel(title, symbol, READING_CARD_ACTION_HEIGHT) }
                     if (listening != null) {
-                        CardProminentButton(listening.title, listening.symbol, onListen)
+                        Next(listening.title, listening.symbol, onListen)
                     } else if (book.tracksPages) {
-                        CardProminentButton(L("Progression"), "bookmark.fill", onProgress)
+                        Next(L("Progression"), "bookmark.fill", onProgress)
                     } else {
-                        CardProminentButton(L("Marquer lu"), "checkmark", onFinish)
+                        Next(L("Marquer lu"), "checkmark", onFinish)
                     }
                     if (onOpenSeries != null) {
-                        ActionButton(onOpenSeries, fill = ActionFill.GLASS, shape = ActionShape.CIRCLE, size = ActionSize.SMALL) {
-                            ActionLabel(L("Voir la série"), "square.stack", ActionSize.SMALL.side, iconOnly = true)
+                        ActionButton(onOpenSeries, fill = ActionFill.GLASS, shape = ActionShape.CIRCLE, size = ActionSize.SMALL, height = READING_CARD_ACTION_HEIGHT) {
+                            ActionLabel(L("Voir la série"), "square.stack", READING_CARD_ACTION_HEIGHT, iconOnly = true)
                         }
                     }
                 }
@@ -188,6 +206,9 @@ fun ReadingFeatureCard(
     }
 }
 }
+
+/** The reading card's buttons: taller than a small control, for a card used daily with one hand. */
+private val READING_CARD_ACTION_HEIGHT = 34.dp
 
 /** As tall as its parent plus `rise`, drawn from `rise` above it: a hero's wash up under the bar and the figures. */
 internal fun Modifier.risingAbove(rise: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->

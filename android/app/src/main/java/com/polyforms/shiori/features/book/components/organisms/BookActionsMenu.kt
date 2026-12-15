@@ -29,7 +29,7 @@ sealed interface BookMenuAction {
     data object ChooseCover : BookMenuAction
     data object JoinSeries : BookMenuAction
     data object Recommend : BookMenuAction
-    /** Pressed on a friend: "Conseiller à un ami". */
+    /** Pressed on a friend: "Partager avec un ami". */
     data object RecommendToFriend : BookMenuAction
     data class AwaitEdition(val format: ReleaseFormat) : BookMenuAction
     data class StopAwaiting(val edition: AwaitedEdition) : BookMenuAction
@@ -53,7 +53,7 @@ fun BookActionsMenu(
         add(MenuEntry.Item(L("Couverture"), "photo") { onAction(BookMenuAction.ChooseCover) })
         if (book.series == null) add(MenuEntry.Item(L("Ajouter à une série"), "square.stack") { onAction(BookMenuAction.JoinSeries) })
         // The other way round: the reader presses the book on a friend.
-        if (canRecommend) add(MenuEntry.Item(L("Conseiller à un ami"), "paperplane") { onAction(BookMenuAction.RecommendToFriend) })
+        if (canRecommend) add(MenuEntry.Item(L("Partager avec un ami"), "paperplane") { onAction(BookMenuAction.RecommendToFriend) })
         add(MenuEntry.Item(L("Conseillé par"), "person.badge.plus") { onAction(BookMenuAction.Recommend) })
         offer.awaitable.forEach { format ->
             add(MenuEntry.Item(format.awaitLabel, "binoculars") {
@@ -61,7 +61,7 @@ fun BookActionsMenu(
             })
         }
         offer.awaited.forEach { edition ->
-            add(MenuEntry.Item(edition.format.stopAwaitLabel, "bell.slash") { onAction(BookMenuAction.StopAwaiting(edition)) })
+            add(MenuEntry.Item(edition.format.stopAwaitLabel, "binoculars-slash") { onAction(BookMenuAction.StopAwaiting(edition)) })
         }
         add(MenuEntry.Item(L("Ne pas partager"), "lock", checked = book.hidden) { onAction(BookMenuAction.ToggleHidden) })
         if (book.status == ReadingStatus.DROPPED) {
@@ -75,7 +75,7 @@ fun BookActionsMenu(
     if (confirmDelete) {
         ShioriAlert(
             L("Supprimer ce livre ?"),
-            L("Votre note sera perdue. Cette action est définitive."),
+            L("Sa note et ses commentaires seront perdus. Cette action est définitive."),
             onDismiss = { confirmDelete = false },
             confirm = L("Supprimer"),
             dismissLabel = L("Annuler"),

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.CoverFoot
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -159,9 +160,14 @@ fun BookMosaicPage(
         if (genres.size > 1) {
             fullWidth("pills", contentType = "pills") {
                 Box(Modifier.padding(bottom = 8.dp)) {
-                    FilterPills(genres.map { FilterPill(it.name, it.label) }, selectedGenre?.name, { id ->
-                        send(BookShelfAction.SelectGenre(id?.let { com.polyforms.shiori.shared.BookGenre.valueOf(it) }))
-                    })
+                    // The formats sit in the menu then; one chosen leads the genres, with its cross.
+                    FilterPills(
+                        genres.map { FilterPill(it.name, it.label) },
+                        selectedGenre?.name,
+                        { id -> send(BookShelfAction.SelectGenre(id?.let { com.polyforms.shiori.shared.BookGenre.valueOf(it) })) },
+                        chip = selectedFormat?.shelfLabel,
+                        onClearChip = { send(BookShelfAction.SelectFormat(null)) },
+                    )
                 }
             }
         } else if (formats.size > 1) {
@@ -219,6 +225,16 @@ fun BookMosaicPage(
     }
 }
 
+/** The formats in the status menu, after a divider, when the genres take the pills. */
+private fun formatEntries(formats: List<BookFormat>, selected: BookFormat?, onFormat: (BookFormat?) -> Unit): List<MenuEntry> =
+    if (formats.size < 2) {
+        emptyList()
+    } else {
+        listOf(MenuEntry.Divider) + formats.map { format ->
+            MenuEntry.Item(format.shelfLabel, checked = selected == format) { onFormat(if (selected == format) null else format) }
+        }
+    }
+
 /**
  * The status menu over "Livres", in the bar's corner: every book, or one reading status, in the
  * order a book lives through them, then the "Coups de cœur" toggle. A friend's "Livres" carries the
@@ -229,6 +245,10 @@ fun MosaicStatusMenu(
     selected: ReadingStatus?,
     favorite: Boolean? = null,
     onFavorite: (Boolean) -> Unit = {},
+    /** The formats, when the genres take the pills: they come here, after a divider. */
+    formats: List<BookFormat> = emptyList(),
+    selectedFormat: BookFormat? = null,
+    onFormat: (BookFormat?) -> Unit = {},
     onSelect: (ReadingStatus?) -> Unit,
 ) {
     val favorites = if (favorite == null) {
@@ -238,12 +258,12 @@ fun MosaicStatusMenu(
     }
     // The favourites wear the heart beside the status: the title already says "Coups de cœur".
     ToolbarFilterMenu(
-        if (favorite == true) "heart.fill" else selected?.symbol ?: "tray.full",
-        selected?.shelfTitle ?: L("Tous"),
-        listOf(MenuEntry.Item(L("Tous"), "tray.full", checked = selected == null) { onSelect(null) }) +
+        if (favorite == true) "heart.fill" else selected?.symbol ?: "line.3.horizontal.decrease",
+        selected?.shelfTitle ?: L("Tout"),
+        listOf(MenuEntry.Item(L("Tout"), "line.3.horizontal.decrease", checked = selected == null) { onSelect(null) }) +
             listOf(ReadingStatus.READING, ReadingStatus.TO_READ, ReadingStatus.READ, ReadingStatus.DROPPED).map { status ->
                 MenuEntry.Item(status.shelfTitle, status.symbol, checked = selected == status) { onSelect(status) }
-            } + favorites,
+            } + favorites + formatEntries(formats, selectedFormat, onFormat),
     )
 }
 
@@ -292,35 +312,25 @@ sealed interface LibraryMosaicFoot {
     }
 }
 
-/** A cover's foot, in white on a blur of the cover. */
+/** A cover's foot: its progress, heart or stars, in white on a blur of the cover. */
 @Composable
 private fun MosaicRating(book: Book, modifier: Modifier = Modifier) {
     val foot = LibraryMosaicFoot.of(book) ?: return
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val url = book.coverURL
-        if (url != null) {
-            CoverEffectImage(
-                url,
-                CoverEffect.Melt(blur = 12, fadeStart = 0.0, fadeEnd = 0.5, dimming = 0.0),
-                Modifier.matchParentSize(),
+    // Grown with the reader's text size, as the line of the pile and the wishlist.
+    val size = with(LocalDensity.current) { 10.sp.toDp() }
+    CoverFoot(book.coverURL, modifier) {
+        when (foot) {
+            is LibraryMosaicFoot.Progress -> Text(
+                foot.label,
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
             )
-        } else {
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)))))
-        }
-        Box(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
-            when (foot) {
-                is LibraryMosaicFoot.Progress -> Text(
-                    foot.label,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                )
-                LibraryMosaicFoot.Favorite ->
-                    Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(10.dp), tint = Color.White)
-                is LibraryMosaicFoot.Stars ->
-                    RatingStars(foot.rating, size = 8.dp, monochrome = true, tint = Color.White)
-            }
+            LibraryMosaicFoot.Favorite ->
+                Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(size), tint = Color.White)
+            is LibraryMosaicFoot.Stars ->
+                RatingStars(foot.rating, size = size * 0.8f, monochrome = true, tint = Color.White)
         }
     }
 }

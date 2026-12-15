@@ -96,6 +96,8 @@ fun PileBooksScreen(view: ShelvesView, initialGenre: BookGenre? = null, initialR
             bar,
             showsAccount = false,
             onBack = { navigator.pop() },
+            // Three pages are titled « Livres »: the list they belong to, under it.
+            subtitle = L("Pile à lire"),
             pinned = {
                 // "Partager" beside the filter, as the library's "Livres".
                 ShareListsButton()

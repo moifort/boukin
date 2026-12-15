@@ -51,14 +51,13 @@ import com.polyforms.shiori.shared.reportError
 import com.polyforms.shiori.shared.sendFeedback
 import kotlinx.coroutines.launch
 
-/** The settings, connected: each page they open, the offer, a word to us. */
+/** The settings, connected: each page they open, a word to us. */
 @Composable
 fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
     val navigator = currentNavigator
     val store = LocalSubscriptionStore.current
     val session = LocalAuthSession.current
     val account = LocalAccount.current
-    var premium by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(PushRegistrar.authorization() == NotificationAuthorization.DENIED) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { blocked = PushRegistrar.authorization() == NotificationAuthorization.DENIED }
@@ -72,7 +71,6 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
                         SettingsDestination.CHANGELOG -> ChangelogScreen()
                     }
                 }
-                SettingsHomeAction.ShowPremium -> premium = true
                 SettingsHomeAction.ShowFeedback -> feedback = true
                 is SettingsHomeAction.OpenSource -> navigator.push {
                     when (action.source) {
@@ -87,16 +85,17 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
         }
         ScreenBar(title = L("Réglages"), onClose = onClose)
     }
-    if (premium) PremiumSheet(PremiumTrigger.DISCOVER) { premium = false }
     if (feedback) FeedbackSheet({ feedback = false }, ::sendFeedback)
 }
 
-/** The account page, connected. */
+/** The account page, connected: the subscription from the store and its sheet. */
 @Composable
 fun ProfileSettingsScreen() {
     val scope = rememberCoroutineScope()
     val session = LocalAuthSession.current
     val account = LocalAccount.current
+    val store = LocalSubscriptionStore.current
+    var premium by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf<AccountAvatar?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -105,6 +104,7 @@ fun ProfileSettingsScreen() {
             account.firstName,
             saving ?: account.avatar,
             saving != null,
+            store.isPremium,
             session.user?.displayName,
             (session.user?.uid ?: "").take(8),
             deleting,
@@ -123,6 +123,7 @@ fun ProfileSettingsScreen() {
                             saving = null
                         }
                     }
+                    ProfileSettingsAction.ShowPremium -> premium = true
                     ProfileSettingsAction.SignOut -> {
                         error = null
                         PushRegistrar.forgetDevice()
@@ -146,6 +147,7 @@ fun ProfileSettingsScreen() {
         }
         ScreenBar(title = L("Profil"))
     }
+    if (premium) PremiumSheet(PremiumTrigger.DISCOVER) { premium = false }
 }
 
 /** The alerts page, connected: the server's switches and the phone's permission. */

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.news.components.pages
 
+import androidx.compose.runtime.derivedStateOf
 import com.polyforms.shiori.shared.platform.pageEndRoom
 
 import com.polyforms.shiori.features.authors.AuthorListOrder
@@ -318,13 +319,15 @@ fun NewsAgendaSection(
             days.indexOfFirst { it.day == first }.takeIf { it >= 0 }?.let { strip.animateScrollToItem(it) }
         }
     }
+    // The first leaf on screen: the strip scrolled, its month stays said over it.
+    val firstLeaf by remember { derivedStateOf { strip.firstVisibleItemIndex } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(L("L'agenda"), Modifier.padding(horizontal = 20.dp), style = Shiori.type.title2, color = Color.White)
         LazyRow(state = strip, contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             itemsIndexed(days, key = { _, it -> it.day.toString() }) { index, day ->
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        if (opensMonth(index, days)) month(day.day) else " ",
+                        if (opensMonth(index, days) || index == firstLeaf) month(day.day) else " ",
                         Modifier.width(45.dp),
                         style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
                         color = Color.White.copy(alpha = 0.6f),

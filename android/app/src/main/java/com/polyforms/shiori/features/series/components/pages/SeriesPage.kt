@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
@@ -105,6 +107,8 @@ sealed interface SeriesAction {
     data class OpenAuthor(val author: AuthorDestination) : SeriesAction
     /** A volume the reader lacks, announced or out, on its own page. */
     data class OpenAnnounced(val volume: DiscoveredVolume) : SeriesAction
+    /** A volume filed at no number the reader lacks, opened on its own page. */
+    data class OpenAnnex(val annex: AnnexVolume) : SeriesAction
     data class Add(val volume: Volume, val author: String, val format: BookFormat, val status: ReadingStatus) : SeriesAction
     data object Retry : SeriesAction
     data object DeclareVolumeCount : SeriesAction
@@ -233,18 +237,17 @@ private fun Catalogue(
             isSetAside = isSetAside,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ProgressCapsule(read, published.size, Modifier.weight(1f))
+                ProgressCapsule(read, published.size, Modifier.weight(1f), isAudio = series.isAudio)
                 // Set aside, "Suivre" takes the stars' room: the saga is rated again once followed.
                 if (!isSetAside) RatingCapsule(opinion, friend != null) { act(SeriesAction.Rate) }
                 if (followsHere) {
-                    // The bell on white while followed, slashed on glass once set aside. Setting it
+                    // The bell on white while followed, on glass once set aside. Setting it
                     // aside asks first, as "Supprimer" does; following it again does not.
                     ActionToggle(
                         isOn = isFollowed,
                         symbol = "bell",
                         turnOnLabel = L("Suivre"),
                         turnOffLabel = L("Ne plus suivre"),
-                        offSymbol = SeriesState.UNFOLLOWED.symbol,
                         size = 50.dp,
                         gesture = IconGesture.SWING,
                         turnOffConfirmation = L("Ne plus suivre la série ?"),
@@ -359,8 +362,9 @@ private fun PosterView(
         ?: releases?.next?.takeIf { it.number == volume.number && volume.kind == VolumeKind.MAIN }?.coverURL
     var menu by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
-    // Out, a tap opens the volume's page and a long press offers to add it; an annex has no page,
-    // a tap offers to add it. Announced, a tap opens its page once the release watch found one.
+    // Out, a tap opens the volume's page and a long press offers to add it; an annex, filed at no
+    // number, opens a page of its own, the long press adding it at once on both. Announced, a tap
+    // opens its page once the release watch found one.
     val page = if (forthcoming) announcedVolume(volume) else unownedVolume(volume)
     val adds = !forthcoming && friend == null
     Box(
@@ -375,7 +379,15 @@ private fun PosterView(
                         menu = true
                     }) else null,
                 ) { act(SeriesAction.OpenAnnounced(page)) }
-                adds -> Modifier.plainClickable(enabled = addingTitle == null) { menu = true }
+                adds -> Modifier.combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = addingTitle == null,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menu = true
+                    },
+                ) { act(SeriesAction.OpenAnnex(AnnexVolume(volume, title, coverURL, series.author, takenFormat))) }
                 else -> Modifier
             },
         ),
@@ -420,11 +432,13 @@ private fun BlankPoster(caption: String) {
 }
 
 @Composable
-private fun ProgressCapsule(read: Int, total: Int, modifier: Modifier = Modifier) {
+private fun ProgressCapsule(read: Int, total: Int, modifier: Modifier = Modifier, /** An audio saga is listened to: TalkBack says so. */ isAudio: Boolean = false) {
     val fraction = if (total > 0) minOf(read, total).toFloat() / total else 0f
     val number = NumberFormat.getIntegerInstance()
     Row(
-        modifier.height(50.dp).shadow(11.dp, CircleShape).clip(CircleShape).background(Color.White).padding(start = 20.dp, end = 18.dp),
+        modifier
+            .clearAndSetSemantics { contentDescription = if (isAudio) L("%lld tomes écoutés sur %lld", read, total) else L("%lld tomes lus sur %lld", read, total) }
+            .height(50.dp).shadow(11.dp, CircleShape).clip(CircleShape).background(Color.White).padding(start = 20.dp, end = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -469,7 +483,7 @@ private fun SeriesFigures(series: BookSeries, owned: List<Book>, read: Int, publ
     val announced = series.spine.count { it.isForthcoming(currentYear, language, datedUpTo) }
     val items = mutableListOf(
         Figure(number.format(read), if (series.isAudio) L("écoutés") else L("lus")),
-        Figure(number.format(main.count { it.status == ReadingStatus.TO_READ }), L("à lire")),
+        Figure(number.format(main.count { it.status == ReadingStatus.TO_READ }), if (series.isAudio) L("à écouter") else L("à lire")),
         Figure(number.format(published), L("tomes")),
     )
     if (announced > 0) items += Figure(number.format(announced), if (announced == 1) L("annoncé") else L("annoncés"))

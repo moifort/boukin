@@ -42,6 +42,9 @@ class BookViewModel(
         private set
     var isSaving by mutableStateOf(false)
         private set
+    /** Counts the writes the server refused after the page showed them: the hero shakes on each, back to what it showed before. */
+    var refusals by mutableStateOf(0)
+        private set
     var coverChoices by mutableStateOf<List<CoverChoice>?>(null)
         private set
     var coverChoicesFailed by mutableStateOf<String?>(null)
@@ -141,7 +144,7 @@ class BookViewModel(
         }
     }
 
-    suspend fun setStatus(status: ReadingStatus) = mutate { client.setStatus(bookId, status) }
+    suspend fun setStatus(status: ReadingStatus) = mutate(showing = { it.copy(status = status) }) { client.setStatus(bookId, status) }
 
     suspend fun recordPage(page: Int?, then: ReadingStatus? = null): Boolean {
         errorMessage = null
@@ -150,7 +153,7 @@ class BookViewModel(
         return errorMessage == null
     }
 
-    suspend fun rate(stars: Double) = mutate { client.rate(bookId, stars) }
+    suspend fun rate(stars: Double) = mutate(showing = { it.copy(rating = stars) }) { client.rate(bookId, stars) }
 
     /**
      * Saves the edit form: the status when it moved, the corrected facts, then the rating when it
@@ -208,7 +211,7 @@ class BookViewModel(
         }
     }
 
-    suspend fun setFavorite(favorite: Boolean) = mutate { client.setFavorite(bookId, favorite) }
+    suspend fun setFavorite(favorite: Boolean) = mutate(showing = { it.copy(favorite = favorite) }) { client.setFavorite(bookId, favorite) }
 
     suspend fun setRecommendation(recommendation: BookRecommendation?): Boolean = guarded { client.setRecommendation(bookId, recommendation) }
 
@@ -220,7 +223,7 @@ class BookViewModel(
         return saved
     }
 
-    suspend fun setHidden(hidden: Boolean) = mutate { client.setHidden(bookId, hidden) }
+    suspend fun setHidden(hidden: Boolean) = mutate(showing = { it.copy(hidden = hidden) }) { client.setHidden(bookId, hidden) }
 
     suspend fun delete(): Boolean {
         isSaving = true
@@ -249,9 +252,16 @@ class BookViewModel(
         }
     }
 
-    /** A write that answers the book: a book turned back into one awaiting its description reads again. */
-    private suspend fun mutate(operation: suspend () -> Book) {
-        isSaving = true
+    /**
+     * A write that answers the book: a book turned back into one awaiting its description reads
+     * again. With [showing], it needs no answer to be drawn: the change shows at once, the page
+     * stays usable, and a refusal puts the book back as it was with a shake. Without it (the page
+     * reached, from its sheet) the page waits for the record.
+     */
+    private suspend fun mutate(showing: ((Book) -> Book)? = null, operation: suspend () -> Book) {
+        val before = book
+        val shown = before?.let { showing?.invoke(it) }
+        if (shown != null) book = shown else isSaving = true
         try {
             val answer = operation()
             show(
@@ -262,6 +272,10 @@ class BookViewModel(
                 },
             )
         } catch (error: Exception) {
+            if (shown != null) {
+                book = before
+                refusals += 1
+            }
             errorMessage = reportError(error)
         } finally {
             isSaving = false

@@ -47,6 +47,7 @@ fun SeriesShelfScreen(filter: SeriesShelfFilter = SeriesShelfFilter.ALL, client:
                 is SeriesShelfAction.SelectFormat, is SeriesShelfAction.SelectStatus -> Unit
                 is SeriesShelfAction.SelectFilter -> viewModel.filter = action.filter
                 is SeriesShelfAction.Follow -> viewModel.follow(action.series)
+                is SeriesShelfAction.Unfollow -> viewModel.unfollow(action.series)
                 SeriesShelfAction.Refresh -> viewModel.load()
             }
         }

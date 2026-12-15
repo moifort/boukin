@@ -82,6 +82,10 @@ fun BookShelfScreen(
                 viewModel.query.status,
                 favorite = viewModel.query.favorite,
                 onFavorite = { viewModel.select(it) },
+                // The genres take the pills: the formats come here.
+                formats = if (viewModel.shownGenres.size > 1) viewModel.shownFormats else emptyList(),
+                selectedFormat = viewModel.query.view.format,
+                onFormat = { viewModel.select(it) },
             ) { viewModel.select(it) }
         }
     }

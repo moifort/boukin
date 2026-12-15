@@ -12,8 +12,8 @@ name: Pas intéressé et série plus suivie
 - takeScreenshot: screens/accueil-carte
 # The hero's first card depends on the day: a discovery or a service to connect ("Pas
 # intéressé", whose eye then reads "Ça m'intéresse finalement" on a discovery, "Plus intéressé"
-# on a service, gone at the next opening), or a release out this month ("Marquer comme vu",
-# greyed). Whichever it is, it is turned down.
+# on a service, gone at the next opening), or a release out this month ("Ne plus afficher", then
+# "Masquée", iOS 36ee0989). Whichever it is, it is turned down.
 - runFlow:
     when:
       visible: "Pas intéressé"
@@ -30,11 +30,11 @@ name: Pas intéressé et série plus suivie
       - assertNotVisible: "Plus intéressé|Ça m'intéresse finalement"
 - runFlow:
     when:
-      visible: "Marquer comme vu"
+      visible: "Ne plus afficher"
     commands:
-      - tapOn: "Marquer comme vu"
+      - tapOn: "Ne plus afficher"
       - extendedWaitUntil:
-          visible: "Marquer comme non vu"
+          visible: "Masquée"
           timeout: 10000
       - takeScreenshot: screens/accueil-carte-vue
 - runFlow: common/open-acotar-series.yaml

@@ -73,10 +73,13 @@ name: Pile et filtres de la bibliothèque
 - tapOn:
     text: "Livres"
     above: "Séries"
-- tapOn: "Tous"
+# The status menu reads « Tout » (iOS f2986d3c); a genre pill may say « Tout » too, under it.
+- tapOn:
+    text: "Tout"
+    index: 0
 - tapOn:
     text: "En cours"
-    below: "Tous"
+    below: "Tout"
 # The menu's button now names the status; the books shown carry real covers, drawn without a
 # title (reported), so only the shelf's not being empty is checked.
 - extendedWaitUntil:

@@ -171,10 +171,10 @@ class AudiblePlayer(
     private var sleepJob: Job? = null
 
     /**
-     * The timer's last choice and when it paused the player: a headset press or a shake soon
-     * after takes the listening up for as long again.
+     * The timer last set and when it paused the player: a headset press or a shake soon after
+     * takes the listening up for as long again, from where the fade began.
      */
-    private var lastSleepMinutes: Int? = null
+    private var lastSleepTimer: SleepTimer? = null
     private var sleptAt: Instant? = null
     private var startJob: Job? = null
     private var seekSaveJob: Job? = null
@@ -332,7 +332,7 @@ class AudiblePlayer(
         sleepJob?.cancel()
         if (sleepTimer?.minutes == minutes) {
             sleepTimer = null
-            lastSleepMinutes = null
+            lastSleepTimer = null
             setVolume(1f)
             stopListeningForShakes()
             return
@@ -344,10 +344,10 @@ class AudiblePlayer(
     private fun startSleepTimer(minutes: Int) {
         sleepJob?.cancel()
         setVolume(1f)
-        lastSleepMinutes = minutes
         sleptAt = null
         val timer = SleepTimer.starting(minutes, Instant.now())
         sleepTimer = timer
+        lastSleepTimer = timer
         listenForShakes()
         sleepJob = scope.launch {
             // Full volume until the fade, then down to silence in small steps, and the pause
@@ -374,21 +374,36 @@ class AudiblePlayer(
 
     /**
      * A headset press or a shake: the timer starts over for as long as it was set, at full
-     * volume again, and a listening it just paused plays again. Answers whether it did anything.
+     * volume again, and a listening it just paused plays again. Pressed once the fade has begun,
+     * the listening first goes back over what played while the volume fell
+     * ([SleepTimer.rewind]). Answers whether it did anything.
      */
     fun restartSleepTimer(): Boolean {
+        val now = Instant.now()
         sleepTimer?.let {
+            rewindForRestart(it.rewind(now))
             startSleepTimer(it.minutes)
             return true
         }
-        val minutes = lastSleepMinutes
+        val timer = lastSleepTimer
         val sleptAt = sleptAt
-        if (minutes != null && sleptAt != null && Duration.between(sleptAt, Instant.now()).seconds < SLEEP_RESTART_WINDOW) {
-            startSleepTimer(minutes)
+        if (timer != null && sleptAt != null && Duration.between(sleptAt, now).seconds < SLEEP_RESTART_WINDOW) {
+            rewindForRestart(timer.rewind(now))
+            startSleepTimer(timer.minutes)
             resume()
             return true
         }
         return false
+    }
+
+    /**
+     * Back by `seconds`, through the same seek as the skip buttons, so the saved position and
+     * Audible follow; never before the chapter's start.
+     */
+    private fun rewindForRestart(seconds: Double) {
+        if (seconds <= 0) return
+        val floor = progress.chapter?.start ?: 0.0
+        seek(max(floor, elapsed - seconds))
     }
 
     /** Stop listening: the position is saved and the accessory goes. */

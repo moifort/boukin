@@ -14,7 +14,6 @@ import java.time.temporal.ChronoUnit
 data class PosterLabel(
     val caption: String,
     val marksReading: Boolean = false,
-    val progress: Int? = null,
     val rating: Double? = null,
     val dimming: Double = 0.12,
     val isGreyed: Boolean = false,
@@ -22,6 +21,8 @@ data class PosterLabel(
     val cornerTag: String? = null,
     /** What TalkBack says after the line that the cover's look says without words: "Indisponible" for a greyed edition of the wishlist. */
     val spokenState: String? = null,
+    /** How many lines the caption may take: a discovery's reason is a whole title, on two. */
+    val captionLines: Int = 1,
 ) {
     /**
      * The rail a cover is drawn in. GENRE: a rail whose title already says the heart, as a friend's
@@ -67,7 +68,7 @@ data class PosterLabel(
                 Context.PILE -> PosterLabel(since?.let { waited(it, now) } ?: "")
                 Context.LOVED_BY_YEAR ->
                     if (since != null && book.status == ReadingStatus.READ) {
-                        PosterLabel(L("Lu en %@", DateText.local(since).year.toString()))
+                        PosterLabel(monthRead(since))
                     } else {
                         PosterLabel(book.authorLine)
                     }
@@ -86,13 +87,13 @@ data class PosterLabel(
                 // `shelvedAt` moves with every page turned.
                 val opened = book.startedAt ?: since
                 when {
-                    progress != null -> PosterLabel("$progress%", marksReading = true, progress = book.listeningProgress)
+                    progress != null -> PosterLabel("$progress%", marksReading = true)
                     opened == null -> PosterLabel(L("Commencé"), marksReading = true)
                     else -> PosterLabel(open(opened, now), marksReading = true)
                 }
             }
             ReadingStatus.READ -> readLabel(book, now)
-            ReadingStatus.DROPPED -> PosterLabel(L("Abandonné"), progress = book.listeningProgress, dimming = SET_ASIDE_DIMMING, isGreyed = true)
+            ReadingStatus.DROPPED -> PosterLabel(L("Abandonné"), dimming = SET_ASIDE_DIMMING, isGreyed = true)
         }
 
         private fun readLabel(book: Book, now: Instant): PosterLabel {
@@ -122,7 +123,7 @@ data class PosterLabel(
         }
 
         fun added(date: Instant, now: Instant): String = when (val span = Span.of(date, now)) {
-            Span.Today -> L("Ajouté")
+            Span.Today -> L("Aujourd'hui")
             Span.Yesterday -> L("Ajouté hier")
             is Span.Days -> L("Il y a %lldj", span.n)
             is Span.Weeks -> L("Il y a %lld sem.", span.n)
@@ -154,6 +155,10 @@ data class PosterLabel(
             is Span.Months -> L("à lire depuis %lld mois", span.n)
             is Span.Years -> if (span.n == 1) L("à lire depuis 1 an") else L("à lire depuis %lld ans", span.n)
         }
+
+        /** The month a book was read, abbreviated, with its year: "Janv. 2025". */
+        fun monthRead(date: Instant): String =
+            DateText.monthShortYear(DateText.local(date)).replaceFirstChar { it.uppercase() }
 
         fun readOn(date: Instant, now: Instant): String {
             if (Span.of(date, now) is Span.Years) return L("lu en %@", DateText.local(date).year.toString())

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.platform
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -184,6 +185,8 @@ fun BoxScope.ScrollAwayBar(
     onBack: (() -> Unit)? = null,
     /** Buttons that stay, as a toolbar item outside the bar that scrolls away. */
     pinned: @Composable RowScope.() -> Unit = {},
+    /** A line under the title, as a navigation subtitle: the list a page titled « Livres » belongs to. */
+    subtitle: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val alpha by animateFloatAsState(if (state.isCalled) 1f else 0f, tween(250), label = "scrollAway")
@@ -223,13 +226,15 @@ fun BoxScope.ScrollAwayBar(
             ToolbarIconButton(L("Retour"), "chevron.left", onClick = onBack)
             Spacer(Modifier.width(12.dp))
         }
-        Text(
-            title,
-            style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold),
-            color = Shiori.colors.label,
-            maxLines = 1,
-            modifier = Modifier.weight(1f).graphicsLayer { this.alpha = alpha },
-        )
+        Column(Modifier.weight(1f).graphicsLayer { this.alpha = alpha }) {
+            Text(
+                title,
+                style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold),
+                color = Shiori.colors.label,
+                maxLines = 1,
+            )
+            if (subtitle != null) Text(subtitle, style = Shiori.type.footnote, color = Shiori.colors.secondaryLabel, maxLines = 1)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state.isCalled) {
                 Row(

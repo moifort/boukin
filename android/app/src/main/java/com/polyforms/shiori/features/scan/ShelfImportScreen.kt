@@ -294,7 +294,11 @@ private fun ShelfChecklistPage(viewModel: ShelfImportViewModel, onAddTicked: () 
                                 val details = listOfNotNull(book.byline, book.volume?.let { L("Tome %lld", it) })
                                 if (details.isNotEmpty()) Text(details.joinToString(" · "), style = Shiori.type.subheadline, color = colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             } else {
-                                Text(L("Tranche illisible"), style = Shiori.type.body, color = colors.orange)
+                                // The warning sign alone in orange, so the row is seen; the title stays in the list's ink.
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Symbol("exclamationmark.triangle.fill"), null, Modifier.size(16.dp), tint = colors.orange)
+                                    Text(L("Tranche illisible"), style = Shiori.type.body, color = colors.label)
+                                }
                                 Text(L("Touchez pour saisir le titre"), style = Shiori.type.subheadline, color = colors.secondaryLabel)
                             }
                         }

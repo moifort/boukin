@@ -92,6 +92,8 @@ sealed interface HomeAction {
     data object ShowStatistics : HomeAction
     data class FinishBook(val book: Book) : HomeAction
     data class RecordProgress(val book: Book) : HomeAction
+    /** Stars given to the last book finished, from the hero's rating page. */
+    data class RateLastFinished(val book: Book, val stars: Double) : HomeAction
     /** The play button of an Audible audiobook's card, in the state it showed. */
     data class Listen(val book: Book, val state: ListeningButtonState) : HomeAction
     data object Scan : HomeAction
@@ -265,6 +267,8 @@ fun HomePage(
                         onSeeRelease = { onAction(HomeAction.SeeRelease(it)) },
                         onUnseeRelease = { onAction(HomeAction.UnseeRelease(it)) },
                         onRate = { onAction(HomeAction.ShowLibrary(LibraryRequest(filter = LibraryFilter.Status(ReadingStatus.READ)))) },
+                        lastFinished = dashboard.lastFinished,
+                        onRateBook = { book, stars -> onAction(HomeAction.RateLastFinished(book, stars)) },
                         onPrompt = { onAction(HomeAction.OpenPrompt(it)) },
                         onDismissPrompt = { onAction(HomeAction.DismissPrompt(it)) },
                         onUndismissPrompt = { onAction(HomeAction.UndismissPrompt(it)) },

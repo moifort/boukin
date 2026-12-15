@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import com.polyforms.shiori.shared.components.styles.refusalShake
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.key
@@ -154,6 +155,8 @@ data class HeroListening(val title: String, val symbol: String)
 fun BookPage(
     book: Book,
     isSaving: Boolean,
+    /** Bumped when the server refused a change the page already showed. */
+    refusals: Int = 0,
     onSetStatus: (ReadingStatus) -> Unit,
     onRate: () -> Unit,
     onOpenSeries: () -> Unit,
@@ -182,7 +185,7 @@ fun BookPage(
     onListen: () -> Unit = {},
     /** The audiobook is kept on the phone: a tag in the hero says so. */
     isDownloaded: Boolean = false,
-    /** "Conseiller à un ami": a round paper plane at the end of the hero, on a book read and shared, for a reader with a friend. Null draws none. */
+    /** "Partager avec un ami": a round paper plane at the end of the hero, on a book read and shared, for a reader with a friend. Null draws none. */
     onRecommendToFriend: (() -> Unit)? = null,
     /** The book went to a friend from here: the plane fills, white. */
     hasRecommended: Boolean = false,
@@ -227,7 +230,7 @@ fun BookPage(
             // from edge to edge, rather than a label cut or an icon dropped.
             val buttons = rememberScrollState()
             Box {
-            Row(Modifier.horizontalScroll(buttons), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.horizontalScroll(buttons).refusalShake(refusals), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val statusEntries = (ReadingStatus.progression + ReadingStatus.DROPPED).map { status ->
                     MenuEntry.Item(status.label, status.symbol, checked = status == book.status) { onSetStatus(status) }
                 }
@@ -262,7 +265,7 @@ fun BookPage(
                         prominent = hasRecommended,
                         height = HERO_BUTTON_HEIGHT,
                         isRound = true,
-                        contentDescription = L("Conseiller à un ami"),
+                        contentDescription = L("Partager avec un ami"),
                     ) { onRecommendToFriend?.invoke() }
                 }
             }
@@ -314,7 +317,8 @@ fun BookPage(
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) { AwaitedEditionReleaseRow(edition) }
                                 MenuEntries(
-                                    listOf(MenuEntry.Item(L("Ne plus suivre"), "bell.slash", destructive = true) { onStopAwaiting(edition) }),
+                                    // The binoculars of « Guetter », barred: a bell said series following, not an edition watched.
+                                    listOf(MenuEntry.Item(L("Ne plus guetter"), "binoculars-slash", destructive = true) { onStopAwaiting(edition) }),
                                     menu,
                                 ) { menu = false }
                             }

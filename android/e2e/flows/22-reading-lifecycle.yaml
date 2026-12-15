@@ -123,11 +123,14 @@ name: Lecture suivie, terminée, abandonnée
     env:
       TAB: "Bibliothèque"
 - tapOn: "Livres"
-- tapOn: "Tous"
+# The status menu reads « Tout » (iOS f2986d3c); a genre pill may say « Tout » too, under it.
+- tapOn:
+    text: "Tout"
+    index: 0
 - takeScreenshot: screens/livres-statuts
 - tapOn:
     text: "Lu"
-    below: "Tous"
+    below: "Tout"
 - extendedWaitUntil:
     visible: "\\S+ 20\\d\\d"
     timeout: 15000
@@ -175,10 +178,13 @@ name: Lecture suivie, terminée, abandonnée
     env:
       TAB: "Bibliothèque"
 - tapOn: "Livres"
-- tapOn: "Tous"
+# The status menu reads « Tout » (iOS f2986d3c); a genre pill may say « Tout » too, under it.
+- tapOn:
+    text: "Tout"
+    index: 0
 - tapOn:
     text: "Abandonné"
-    below: "Tous"
+    below: "Tout"
 - extendedWaitUntil:
     visible: "Les livres arrêtés en cours de route.*"
     timeout: 15000

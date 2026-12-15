@@ -7,6 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Locale
 
 /** A book being read says since when it was started, not since its last page. */
 class PosterLabelTest {
@@ -40,5 +43,23 @@ class PosterLabelTest {
     fun aBookBeingReadWithoutAStartFallsBackToItsShelfDay() {
         val label = PosterLabel.of(reading(shelved = 3), PosterLabel.Context.RECENT, now)
         assertEquals(PosterLabel.open(daysAgo(3), now), label.caption)
+    }
+
+    @Test
+    fun aFavouriteOnTheEntryScreenSaysTheMonthItWasRead() {
+        val previous = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val loved = Book(
+                id = "loved",
+                title = "loved",
+                authors = listOf("Auteur"),
+                status = ReadingStatus.READ,
+                shelvedAt = LocalDateTime.of(2025, 1, 14, 12, 0).atZone(ZoneId.systemDefault()).toInstant(),
+            )
+            assertEquals("Janv. 2025", PosterLabel.of(loved, PosterLabel.Context.LOVED_BY_YEAR, now).caption)
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 }

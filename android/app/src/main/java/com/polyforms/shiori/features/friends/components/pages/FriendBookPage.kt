@@ -194,7 +194,7 @@ fun FriendBookPage(
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) { AwaitedEditionReleaseRow(edition) }
                                 MenuEntries(
-                                    listOf(MenuEntry.Item(L("Ne plus suivre"), "bell.slash", destructive = true) { act(FriendBookAction.StopAwaiting(edition)) }),
+                                    listOf(MenuEntry.Item(L("Ne plus guetter"), "binoculars-slash", destructive = true) { act(FriendBookAction.StopAwaiting(edition)) }),
                                     menu,
                                 ) { menu = false }
                             }

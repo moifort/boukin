@@ -59,7 +59,7 @@ fun rememberBookQuickActions(client: LibraryClient, open: (LibraryDestination) -
     state.removing?.let { book ->
         ShioriAlert(
             L("Supprimer ce livre ?"),
-            L("Sa note et ses commentaires partent avec lui."),
+            L("Sa note et ses commentaires seront perdus. Cette action est définitive."),
             onDismiss = { state.removing = null },
             confirm = L("Supprimer"),
             dismissLabel = L("Annuler"),

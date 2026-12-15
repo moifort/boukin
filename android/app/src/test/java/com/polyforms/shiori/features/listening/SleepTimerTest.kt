@@ -37,7 +37,7 @@ class SleepTimerTest {
 
     @Test
     fun `plays at full volume until the fade, which takes the last seconds`() {
-        assertEquals(5.0, SleepTimer.FADE_DURATION, 0.0)
+        assertEquals(10.0, SleepTimer.FADE_DURATION, 0.0)
         val timer = timer()
         assertEquals(at(900 - SleepTimer.FADE_DURATION), timer.fadeStartsAt)
         assertEquals(1f, timer.volume(at(0.0)))
@@ -53,7 +53,7 @@ class SleepTimerTest {
         assertEquals(1f, timer.volume(at(fadeStart)))
         assertEquals(0.25f, timer.volume(at(fadeStart + SleepTimer.FADE_DURATION / 2)))
         var previous = 1f
-        (0..5).forEach { step ->
+        (0..10).forEach { step ->
             val volume = timer.volume(at(fadeStart + step))
             assertTrue(volume <= previous)
             previous = volume
@@ -72,10 +72,38 @@ class SleepTimerTest {
 
     @Test
     fun `set again during the fade, it starts over at full volume`() {
-        val restarted = SleepTimer.starting(15, at(897.0))
-        assertEquals(at(1797.0), restarted.endsAt)
-        assertEquals(1f, restarted.volume(at(897.0)))
-        assertFalse(restarted.isFading(at(897.0)))
+        val restarted = SleepTimer.starting(15, at(895.0))
+        assertEquals(at(1795.0), restarted.endsAt)
+        assertEquals(1f, restarted.volume(at(895.0)))
+        assertFalse(restarted.isFading(at(895.0)))
+    }
+
+    @Test
+    fun `restarted before the fade, the listening does not go back`() {
+        val timer = timer()
+        assertEquals(0.0, timer.rewind(at(0.0)), 0.0)
+        assertEquals(0.0, timer.rewind(at(600.0)), 0.0)
+        assertEquals(0.0, timer.rewind(at(890.0)), 0.0)
+    }
+
+    @Test
+    fun `restarted during the fade, it goes back over what played in it`() {
+        val timer = timer()
+        assertEquals(3.0, timer.rewind(at(893.0)), 0.001)
+        assertEquals(9.5, timer.rewind(at(899.5)), 0.001)
+    }
+
+    @Test
+    fun `restarted after the pause, it goes back over the whole fade`() {
+        val timer = timer()
+        assertEquals(10.0, timer.rewind(at(900.0)), 0.001)
+        assertEquals(10.0, timer.rewind(at(1500.0)), 0.001)
+    }
+
+    @Test
+    fun `a timer shorter than the fade goes back no further than it ran`() {
+        val short = SleepTimer.starting(0, start)
+        assertEquals(0.0, short.rewind(at(60.0)), 0.0)
     }
 
     @Test

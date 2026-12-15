@@ -72,9 +72,14 @@ class SeriesShelfViewModel(
         }
     }
 
-    suspend fun follow(saga: FollowedSeries) {
+    suspend fun follow(saga: FollowedSeries) = setFollowed(saga, true)
+
+    /** Sets it aside from the shelf's long press: it moves under "Non suivies". */
+    suspend fun unfollow(saga: FollowedSeries) = setFollowed(saga, false)
+
+    private suspend fun setFollowed(saga: FollowedSeries, followed: Boolean) {
         try {
-            client.setFollowed(saga.seriesId, true)
+            client.setFollowed(saga.seriesId, followed)
             load()
         } catch (error: Exception) {
             if (!isCancellation(error)) errorMessage = reportError(error)
