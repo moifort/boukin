@@ -254,12 +254,12 @@ struct ShowcaseScreen: View {
         func awaited(
             _ slug: String, _ title: String, _ author: String, _ format: ReleaseFormat,
             _ state: AwaitedState, _ date: String?, seen: Double? = nil, scanned: Bool = false,
-            friend: String? = nil, origin: Wish.Origin? = nil
+            friend: String? = nil, origin: Wish.Origin? = nil, added: Double = 40
         ) -> AwaitedEdition {
             var edition = AwaitedEdition(
                 id: slug, format: format, state: state, title: title, originalTitle: title,
                 originalLanguage: .en, authors: [author], date: date, coverURL: Showcase.cover(slug),
-                storeURL: nil, awaitedAt: Showcase.daysAgo(40), bookId: scanned ? nil : slug, ownerId: "me"
+                storeURL: nil, awaitedAt: Showcase.daysAgo(added), bookId: scanned ? nil : slug, ownerId: "me"
             )
             edition.recommendedBy = friend
             edition.seenAt = seen.map(Showcase.daysAgo)
@@ -289,8 +289,8 @@ struct ShowcaseScreen: View {
                 awaited("frieren-15", local("Frieren, tome 15", "Frieren, Vol. 15"), "Kanehito Yamada", .book, .announced, dayFromNow(23)),
                 awaited("golden-son", "Golden Son", "Pierce Brown", .audiobook, .available, dayFromNow(-6), seen: 0.5),
                 awaited("morning-star", "Morning Star", "Pierce Brown", .audiobook, .available, dayFromNow(-20), seen: 20),
-                awaited("mort-immortelle", local("La Mort immortelle", "Death's End"), "Liu Cixin", .audiobook, .unannounced, nil, scanned: true, origin: .discovery),
-                awaited("dcc-06", local("Dungeon Crawler Carl, tome 6", "The Butcher's Masquerade"), "Matt Dinniman", .audiobook, .unannounced, nil),
+                awaited("mort-immortelle", local("La Mort immortelle", "Death's End"), "Liu Cixin", .audiobook, .unannounced, nil, scanned: true, origin: .discovery, added: 0.1),
+                awaited("dcc-06", local("Dungeon Crawler Carl, tome 6", "The Butcher's Masquerade"), "Matt Dinniman", .audiobook, .unannounced, nil, added: 3.5),
                 awaited("projet-derniere-chance", local("Projet Dernière Chance", "Project Hail Mary"), "Andy Weir", .audiobook, .unannounced, nil, scanned: true),
                 awaited("station-eleven", "Station Eleven", "Emily St. John Mandel", .audiobook, .unannounced, nil, friend: local("Camille", "Chloe")),
             ]

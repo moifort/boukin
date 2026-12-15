@@ -151,7 +151,7 @@ struct WishlistShelvesTests {
         #expect(WishlistEntry.edition(byAuthor).mosaicFoot.text == "Author")
     }
 
-    @Test func aRailHoldsEverythingWhatCanBeHadFirst() {
+    @Test func aRailAndItsBooksListEverythingLatestFirst() {
         func at(_ seconds: TimeInterval) -> Date { Date(timeIntervalSince1970: seconds) }
         let wish = Wish(
             id: "wish", title: "Dune", authors: ["Frank Herbert"], format: .book, language: nil,
@@ -164,9 +164,10 @@ struct WishlistShelvesTests {
             edition("out", state: .available, awaitedAt: at(3_000), recommendedBy: "Léa"),
             edition("none-old", state: .unannounced, awaitedAt: at(2_000), recommendedBy: "Léa"),
         ])
-        let rail = list.narrowed(source: .friend).entries.availableFirst.map(\.id)
-        #expect(rail == ["edition-out", "wish-wish", "edition-dated", "edition-none-new", "edition-none-old"])
-        // "Livres", opened from that rail, keeps the same order within a month.
+        let rail = list.narrowed(source: .friend).entries.map(\.id)
+        // What is not to be had yet keeps its place: the latest added first.
+        #expect(rail == ["edition-none-new", "edition-dated", "edition-out", "edition-none-old", "wish-wish"])
+        // "Livres", opened from that rail, lists them in the same order.
         #expect(list.narrowed(source: .friend).months().flatMap { $0.entries.map(\.id) } == rail)
     }
 
@@ -176,7 +177,7 @@ struct WishlistShelvesTests {
             edition("scan-b", state: .unannounced, bookId: nil),
         ])
         #expect(list.sources == [.scan])
-        #expect(list.narrowed(source: .scan).entries.availableFirst.count == 2)
+        #expect(list.narrowed(source: .scan).entries.count == 2)
     }
 
     @Test func theAvailableFilterKeepsOnlyWhatCanBeHadNow() {

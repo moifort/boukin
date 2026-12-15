@@ -95,11 +95,11 @@ struct WishlistPage: View {
         .overlay { emptyState }
     }
 
-    /// One way in's rail: all its books and editions, what can be had first,
-    /// then what is announced, then what is not to be had yet; the latest
-    /// added first within each.
+    /// One way in's rail: all its books and editions, the latest added
+    /// first, as "Livres" opened from it lists them; one not to be had yet
+    /// keeps its place, greyed.
     private func items(of source: WishlistSource) -> [PosterRow.Item] {
-        wishlist.narrowed(source: source).entries.availableFirst.map { item($0, in: .source(source)) }
+        wishlist.narrowed(source: source).entries.map { item($0, in: .source(source)) }
     }
 
     /// A cover with what its rail wants at its foot: the time since it was
