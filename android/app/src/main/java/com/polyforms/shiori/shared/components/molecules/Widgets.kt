@@ -117,7 +117,12 @@ private fun SketchLines(widths: List<Float>, color: Color) {
 }
 
 /** One figure of a line: "83" over "LUS". */
-data class Figure(val value: String, val label: String)
+/**
+ * A figure and its label. [startsGroup] opens a group of its own: the hairline before it stands
+ * taller and firmer, with more room around it, so two kinds of figure read apart (the year's, then
+ * the library's).
+ */
+data class Figure(val value: String, val label: String, val startsGroup: Boolean = false)
 
 /** Figures side by side, split by hairlines; scrolls when they do not fit. */
 @Composable
@@ -129,7 +134,13 @@ fun FiguresLine(items: List<Figure>) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, item ->
-            if (index > 0) ShioriVerticalDivider(Modifier.height(30.dp).padding(horizontal = 8.dp))
+            if (index > 0) {
+                if (item.startsGroup) {
+                    Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(38.dp).background(colors.label.copy(alpha = 0.35f)))
+                } else {
+                    ShioriVerticalDivider(Modifier.height(30.dp).padding(horizontal = 8.dp))
+                }
+            }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(item.value, style = Shiori.type.title2, color = colors.label)
                 Text(

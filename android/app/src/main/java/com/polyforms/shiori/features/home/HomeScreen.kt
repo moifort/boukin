@@ -156,6 +156,7 @@ fun HomeScreen(
                     }
                     is HomeAction.FinishBook -> sheet = HomeSheet.Finished(action.book)
                     is HomeAction.RecordProgress -> sheet = HomeSheet.Progress(action.book)
+                    is HomeAction.RateLastFinished -> scope.launch { viewModel.rate(action.book, action.stars) }
                     HomeAction.Scan -> router.showAddSheet = true
                     HomeAction.ScanShelf -> router.opensShelf = true
                     is HomeAction.ConnectSource -> connect(action.source)
