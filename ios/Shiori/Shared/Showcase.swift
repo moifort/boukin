@@ -332,6 +332,9 @@ enum Showcase {
             narrators: saga.narrators,
             narratorKeys: saga.narrators.map(narratorKey),
             listeningProgress: status == .reading ? saga.listeningProgress : nil,
+            // A recording imported from Audible plays: its menu and its page
+            // offer Écouter, as the reader's own do.
+            audibleAsin: saga.isAudio ? "showcase-\(saga.id)-\(number)" : nil,
             language: language,
             series: SeriesMembership(id: saga.id, name: saga.name, volume: number, kind: .main),
             coverURL: cover(saga.coverSlug(number)),
