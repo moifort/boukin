@@ -69,8 +69,8 @@ enum ListeningAPI {
 }
 
 extension ListeningAPI {
-    /// "En cours" in the order the reader dragged it in the player: a book of
-    /// the pile among them is taken up.
+    /// "En cours" in the order the reader dragged it in the player; a book of
+    /// the pile among them keeps its status.
     static func order(bookIDs: [String]) async throws {
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,

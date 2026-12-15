@@ -291,19 +291,21 @@ const advisedByFriend = async (userId: UserId, book: Book): Promise<Book> => {
 
 /** Rank books in the order given, each under way: a book already at its
  *  place is not written again. */
+/** A book "En cours": the only ones the listening order ranks. */
+const isUnderWay = (book: Book): boolean => book.status === 'reading'
+
 const rankListening = async (
   ordered: readonly Book[],
   now: Date,
   batch: WriteBatch | undefined,
 ): Promise<Book[]> => {
   const ranked: Book[] = []
-  for (const [listeningRank, book] of ordered.entries()) {
-    if (book.listeningRank === listeningRank && book.status === 'reading') {
+  for (const [listeningRank, book] of ordered.filter(isUnderWay).entries()) {
+    if (book.listeningRank === listeningRank) {
       ranked.push(book)
       continue
     }
-    const move = book.status === 'reading' ? {} : statusMoveOf(book, 'reading', now)
-    ranked.push(await repository.save({ ...book, ...move, listeningRank, updatedAt: now }, batch))
+    ranked.push(await repository.save({ ...book, listeningRank, updatedAt: now }, batch))
   }
   return ranked
 }
@@ -587,10 +589,11 @@ export namespace BookCommand {
       }
     })
 
-  /** Put a book first in the reader's listening order, "En cours" with it: a
-   *  book on the pile, read or given up is taken up, its start stamped as any
-   *  move does. Every other book under way is ranked behind it, in the order
-   *  it stood, so the book stays first until the reader moves it. */
+  /** Put a book first in the reader's listening order. Its status never
+   *  moves: a book under way leads "En cours", every other one under way
+   *  ranked behind it in the order it stood, so it stays first until the
+   *  reader moves it; any other book is left as it is, the player keeping its
+   *  place in the queue on the iPhone. */
   export const queueNext = async (
     userId: UserId,
     bookId: BookId,
@@ -603,15 +606,16 @@ export namespace BookCommand {
     const others = library.filter(
       (candidate) => candidate.status === 'reading' && candidate.id !== bookId,
     )
+    if (!isUnderWay(book)) return book
     const [queued] = await rankListening([book, ...listeningOrderOf(others)], now, batch)
     return queued ?? book
   }
 
   /** Order "En cours" as the reader dragged it in the player: the books
-   *  named first, in that order — a book of the pile dragged among them is
-   *  taken up, its start stamped as any move does — then those under way the
-   *  reader did not name, read on paper, in the order they stood. Returns the
-   *  books as ranked. */
+   *  under way named first, in that order — a book of the pile named among
+   *  them keeps its status and its place out of "En cours" — then those
+   *  under way the reader did not name, read on paper, in the order they
+   *  stood. Returns the books as ranked. */
   export const orderListening = async (
     userId: UserId,
     bookIds: readonly BookId[],

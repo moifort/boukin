@@ -51,13 +51,13 @@ struct ListeningQueueOrderTests {
         #expect(order.saved == ["B", "A"])
     }
 
-    @Test("En cours is sent down to its last title under way")
+    @Test("En cours is sent alone, the pile's titles left out")
     func readingPart() {
         let entries = [
             entry("A", underWay: true), entry("P", underWay: false),
             entry("B", underWay: true), entry("Q", underWay: false),
         ]
-        #expect(ListeningQueueOrder.readingPart(of: entries).map(\.id) == ["A", "P", "B"])
+        #expect(ListeningQueueOrder.readingPart(of: entries).map(\.id) == ["A", "B"])
         #expect(ListeningQueueOrder.readingPart(of: [entry("Q", underWay: false)]).isEmpty)
     }
 

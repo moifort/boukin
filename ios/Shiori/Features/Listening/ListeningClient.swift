@@ -12,8 +12,8 @@ struct ListeningClient: Sendable {
     /// shelved first, this one aside. The player plays the first; the queue
     /// shows them all, so what it lists is what follows.
     var queue: @Sendable (_ after: String) async throws -> [ListeningQueueEntry]
-    /// "En cours" as the reader dragged it, by book: a book of the pile named
-    /// among them is taken up.
+    /// "En cours" as the reader dragged it, by book; a book of the pile named
+    /// among them keeps its status.
     var order: @Sendable (_ bookIDs: [String]) async throws -> Void = { _ in }
 }
 

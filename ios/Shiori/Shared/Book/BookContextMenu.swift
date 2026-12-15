@@ -6,7 +6,7 @@ import SwiftUI
 enum BookQuickAction: Hashable {
     /// What the audiobook's play button would do: listen, take up or pause.
     case listen(ListeningButtonState)
-    /// The audiobook first in the listening order, at the head of "En cours".
+    /// The audiobook first in the listening order, its status unmoved.
     case queueNext
     case setStatus(ReadingStatus)
     case toggleFavorite

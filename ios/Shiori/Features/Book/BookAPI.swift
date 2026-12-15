@@ -185,18 +185,11 @@ enum BookAPI {
         return data.setReadingStatus.fragments.bookDetail.asBook
     }
 
-    /// First in the listening order: it plays next, at the head of "En cours".
+    /// First in the listening order: it plays next, its status unmoved.
     static func queueNext(id: String) async throws -> Book {
         #if DEBUG
-        // The showcase keeps no server: the book is taken up where it shows.
-        if Showcase.isOn, var book = Showcase.book(id: id) {
-            if book.status != .reading {
-                book.status = .reading
-                book.startedAt = .now
-                book.shelvedAt = .now
-            }
-            return book
-        }
+        // The showcase keeps no server: the book stays as it shows.
+        if Showcase.isOn, let book = Showcase.book(id: id) { return book }
         #endif
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,

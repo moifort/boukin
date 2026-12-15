@@ -19,7 +19,7 @@ struct LibraryClient: Sendable {
     var setStatus: @Sendable (_ id: String, ReadingStatus) async throws -> Book = { _, _ in .preview }
     var setFavorite: @Sendable (_ id: String, Bool) async throws -> Book = { _, _ in .preview }
     var rate: @Sendable (_ id: String, _ stars: Double) async throws -> Book = { _, _ in .preview }
-    /// An audiobook first in the listening order, "En cours" with it.
+    /// An audiobook first in the listening order, its status unmoved.
     var queueNext: @Sendable (_ id: String) async throws -> Book = { _ in .preview }
     var delete: @Sendable (_ id: String) async throws -> Void = { _ in }
 }

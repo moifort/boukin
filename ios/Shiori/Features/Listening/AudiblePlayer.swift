@@ -451,8 +451,8 @@ final class AudiblePlayer {
 
     /// The queue as the reader dragged it: kept on the iPhone at once, so it
     /// holds offline and across launches, and "En cours" on the server, the
-    /// title playing first, then the queue down to its last title under way — a title of the pile dragged among them
-    /// is taken up. Sent again at the next look at the queue if it fails.
+    /// title playing first, then the queue's titles under way; a title of the
+    /// pile keeps its status. Sent again at the next look at the queue if it fails.
     func reorder(_ entries: [ListeningQueueEntry]) async {
         queueOrder.save(entries)
         // The title playing leads "En cours": the queue is what comes after it,

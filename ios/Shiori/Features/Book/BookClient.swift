@@ -9,12 +9,8 @@ struct BookClient: Sendable {
     /// The page the reader says they reached: opens a book on the pile.
     var recordPage: @Sendable (_ id: String, _ page: Int) async throws -> Book = { _, _ in .preview }
     var rate: @Sendable (_ id: String, _ stars: Double) async throws -> Book
-    /// An audiobook first in the listening order, "En cours" with it.
-    var queueNext: @Sendable (_ id: String) async throws -> Book = { _ in
-        var book = Book.preview
-        book.status = .reading
-        return book
-    }
+    /// An audiobook first in the listening order, its status unmoved.
+    var queueNext: @Sendable (_ id: String) async throws -> Book = { _ in .preview }
     /// The corrected facts and, when it moved, the rating, in one request.
     var save: @Sendable (_ id: String, BookCorrection, _ rating: Double??) async throws -> Book?
     /// The covers the reader may pick, the one drawn now first.

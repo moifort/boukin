@@ -51,11 +51,10 @@ struct ListeningQueueOrder {
         return new.filter { $0.isUnderWay } + known + new.filter { !$0.isUnderWay }
     }
 
-    /// The books to send as "En cours": the queue down to its last title under
-    /// way, so a title of the pile dragged among them is taken up, and the
-    /// pile after them stays the pile.
+    /// The books to send as "En cours": the titles under way, in the queue's
+    /// order. A title of the pile keeps its status wherever it is dragged:
+    /// its place is kept on the iPhone alone.
     static func readingPart(of entries: [ListeningQueueEntry]) -> [ListeningQueueEntry] {
-        guard let last = entries.lastIndex(where: { $0.isUnderWay }) else { return [] }
-        return Array(entries[...last])
+        entries.filter(\.isUnderWay)
     }
 }

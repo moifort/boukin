@@ -199,9 +199,10 @@ final class BookViewModel {
         await mutate(showing: { $0.status = status }) { [client, bookId] in try await client.setStatus(bookId, status) }
     }
 
-    /// Plays it next: first in the listening order, at the head of "En cours".
+    /// Plays it next: first in the listening order, its status unmoved — a
+    /// book under way leads "En cours", one on the pile stays there.
     func queueNext() async {
-        await mutate(showing: { $0.status = .reading }) { [client, bookId] in try await client.queueNext(bookId) }
+        await mutate { [client, bookId] in try await client.queueNext(bookId) }
     }
 
     /// Records the page reached, then moves the book on when the reader said
