@@ -179,6 +179,7 @@ extension ShioriGraphQL.BookSummary {
             subgenres: subgenres,
             pageProgress: readingProgress.map { Int($0) },
             listeningProgress: listeningProgress.map { Int($0) },
+            audibleAsin: audibleAsin,
             language: language?.asDomain,
             series: series?.asMembership,
             coverURL: coverUrl.flatMap(URL.init(string:)),
