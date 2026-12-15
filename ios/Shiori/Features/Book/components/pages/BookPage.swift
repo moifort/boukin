@@ -262,7 +262,7 @@ struct BookPage: View {
             Menu {
                 Button("À la suite", systemImage: "text.line.first.and.arrowtriangle.forward") {
                     queuedNext += 1
-                    onQueueNext()
+                    afterMenuFolds(onQueueNext)
                 }
                     .accessibilityIdentifier("book-queue-next")
             } label: {
@@ -326,10 +326,20 @@ struct BookPage: View {
         .accessibilityIdentifier(book.status == .dropped ? "book-dropped-status" : "book-read-status")
     }
 
+    /// A choice from a hero menu that moves the book, made once the menu has
+    /// folded back into its button: a status that changes the hero while the
+    /// menu folds leaves the menu's row drawn over the buttons.
+    private func afterMenuFolds(_ action: @escaping () -> Void) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            action()
+        }
+    }
+
     /// Every state a book can be in, given up included, each with its symbol
     /// as the library filter draws it, the one it is in ticked.
     private var statusPicker: some View {
-        Picker(selection: Binding(get: { book.status }, set: onSetStatus)) {
+        Picker(selection: Binding(get: { book.status }, set: { status in afterMenuFolds { onSetStatus(status) } })) {
             ForEach(ReadingStatus.progression + [.dropped]) { status in
                 Label(status.label, systemImage: status.symbol).tag(status)
             }
