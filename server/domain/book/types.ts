@@ -456,6 +456,11 @@ export type Book = {
    *  day the reader last listened, which is what files a recording under way.
    *  Kept beside `listenedMinutes` by the import and the nightly sync. */
   listenedAt?: Date
+  /** Where the reader put this book in their listening order, the smallest
+   *  first: what "À suivre" and "En cours" follow once the reader has ordered
+   *  them by hand. Absent on a book never ordered, which sits before every
+   *  ranked one, by date; cleared when the book leaves "En cours". */
+  listeningRank?: number
   isbn13?: Isbn13
   /** The language of the edition on the shelf, not the app's language. Written
    *  on every book, `DEFAULT_BOOK_LANGUAGE` when nothing named it; still optional

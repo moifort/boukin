@@ -303,6 +303,35 @@ builder.mutationFields((t) => ({
     },
   }),
 
+  queueListeningNext: t.field({
+    type: BookType,
+    description:
+      "Put a book first in the reader's listening order: it plays next in the player " +
+      'and leads "En cours". A book not under way is taken up (READING, its start ' +
+      'stamped); every other book under way keeps its place behind it.',
+    args: { id: t.arg({ type: 'BookId', required: true }) },
+    resolve: async (_root, args, context) => {
+      const result = await BookUseCase.queueNext(context.userId, args.id)
+      return match(result)
+        .with('not-found', () => notFound('Book not found'))
+        .otherwise((book) => readBack(context.userId, book.id))
+    },
+  }),
+
+  orderListening: t.boolean({
+    description:
+      'Order "En cours" as the reader dragged it in the player: the books named first, ' +
+      'in that order (a book of the pile among them is taken up, READING, its start ' +
+      "stamped), then the others under way (read on paper) as they stood. The home's " +
+      '"En cours" and the player\'s queue follow this order until a book is taken up ' +
+      'another way, which comes in first.',
+    args: { ids: t.arg({ type: ['BookId'], required: true }) },
+    resolve: async (_root, args, context) => {
+      await BookUseCase.orderListening(context.userId, args.ids)
+      return true
+    },
+  }),
+
   recordReadingPage: t.field({
     type: BookType,
     description:

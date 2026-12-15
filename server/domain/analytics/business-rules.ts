@@ -28,6 +28,7 @@ import {
   coverSourcesOf,
   inSagaOrder,
   lastActivityOf,
+  listeningOrderOf,
   listeningProgressOf,
   readVolumeNumbersOf,
   recentActivityOf,
@@ -65,7 +66,7 @@ export const YEAR_COVERS_SHOWN = 63
 /** Bumped whenever the view gains a figure or a rule changes, so a view stored
  *  by an older bundle is rebuilt on its next read instead of answering with a
  *  field it never computed. */
-export const VIEW_VERSION = 23
+export const VIEW_VERSION = 24
 
 // MARK: - Calendar
 
@@ -161,9 +162,9 @@ export const analyticsViewOf = (input: {
     }
   })
 
-  // Shelved as the Library tab shelves them, so the first cover of the
-  // dashboard is the first row of the library.
-  const reading = shelvedOf(books.filter((book) => book.status === 'reading')).map(cardOf)
+  // In the reader's listening order: what they never ordered first, shelved as
+  // the Library tab shelves it, then what they ordered by hand.
+  const reading = listeningOrderOf(books.filter((book) => book.status === 'reading')).map(cardOf)
 
   const toRead = books
     .filter((book) => book.status === 'to-read')

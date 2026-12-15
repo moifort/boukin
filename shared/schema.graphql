@@ -3898,6 +3898,11 @@ type Mutation {
   ): Int!
 
   """
+  Order "En cours" as the reader dragged it in the player: the books named first, in that order (a book of the pile among them is taken up, READING, its start stamped), then the others under way (read on paper) as they stood. The home's "En cours" and the player's queue follow this order until a book is taken up another way, which comes in first.
+  """
+  orderListening(ids: [BookId!]!): Boolean!
+
+  """
   Read a Goodreads library export and answer with its books, each against the library it would join.
   
   Nothing is saved and no paid service is called: this reads a file. A mutation for the size of its argument, not for what it does. Fails with `BAD_USER_INPUT` for a file above ten megabytes, `GOODREADS_NOT_AN_EXPORT` for one that is not a Goodreads export and `GOODREADS_EMPTY_EXPORT` for one with no book.
@@ -3906,6 +3911,11 @@ type Mutation {
     """The export file, as text"""
     csv: String!
   ): GoodreadsPreview!
+
+  """
+  Put a book first in the reader's listening order: it plays next in the player and leads "En cours". A book not under way is taken up (READING, its start stamped); every other book under way keeps its place behind it.
+  """
+  queueListeningNext(id: BookId!): Book!
 
   """
   Give a book one to five stars. Rating marks it as read: the reader is saying they finished it, and leaving it on the pile would make every filter lie.

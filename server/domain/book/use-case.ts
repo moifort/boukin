@@ -407,6 +407,14 @@ export namespace BookUseCase {
       BookCommand.setStatus(userId, bookId, status, undefined, batch),
     )
 
+  export const queueNext = (userId: UserId, bookId: BookId) =>
+    withAnalytics(userId, (batch) => BookCommand.queueNext(userId, bookId, undefined, batch))
+
+  export const orderListening = (userId: UserId, bookIds: readonly BookId[]) =>
+    AnalyticsUseCase.afterWrite(userId, (batch) =>
+      BookCommand.orderListening(userId, bookIds, undefined, batch),
+    )
+
   export const recordPage = (userId: UserId, bookId: BookId, page: PageCount) =>
     withAnalytics(userId, (batch) => BookCommand.recordPage(userId, bookId, page, undefined, batch))
 
