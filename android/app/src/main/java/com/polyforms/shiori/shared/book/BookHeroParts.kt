@@ -242,7 +242,6 @@ fun PosterCover(
     captionColor: Color = Color.White,
     dimming: Double = 0.12,
     marksReading: Boolean = false,
-    progress: Int? = null,
     rating: Double? = null,
     isGreyed: Boolean = false,
     /** An outlined word drawn in the corner in place of "Audio": a release's date. */
@@ -262,8 +261,8 @@ fun PosterCover(
 ) {
     val shape = RoundedCornerShape(corner)
     val drawnHeight = maxOf(width * 1.5f, height ?: 0.dp)
-    // A line, stars or a bar sits in the foot; nothing to say there, no blur either.
-    val hasFoot = caption.isNotEmpty() || rating != null || progress != null || meltsFoot
+    // A line or stars sit in the foot; nothing to say there, no blur either.
+    val hasFoot = caption.isNotEmpty() || rating != null || meltsFoot
     // The pill's 26 dp and its 6 dp margin; the foot's line and its 9 dp.
     val placeholderBand = if (clearsTopPill) PlaceholderBand(top = 34.dp, bottom = if (hasFoot) 34.dp else 10.dp) else null
     Box(modifier.size(width, drawnHeight).clip(shape)) {
@@ -312,7 +311,6 @@ fun PosterCover(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (progress != null) ProgressBar(progress / 100.0, if (width < 110.dp) 30.dp else 40.dp)
             val shadow = Shadow(Color.Black.copy(alpha = 0.5f), Offset.Zero, 8f)
             if (rating != null) {
                 if (rating >= 5) {
@@ -364,7 +362,6 @@ fun PosterCover(
         showsEditionTags,
         dimming = label.dimming,
         marksReading = label.marksReading,
-        progress = label.progress,
         rating = label.rating,
         isGreyed = label.isGreyed,
         cornerTag = label.cornerTag,

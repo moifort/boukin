@@ -127,7 +127,7 @@ data class PileSection(val kind: PileSectionKind, val picks: List<PilePick>) {
         return when (kind) {
             PileSectionKind.TO_FINISH -> {
                 val progress = book.progressUnderWay
-                if (progress != null) return PosterLabel("$progress%", marksReading = true, progress = book.listeningProgress)
+                if (progress != null) return PosterLabel("$progress%", marksReading = true)
                 val since = book.startedAt ?: book.statusChangedAt ?: book.shelvedAt
                 PosterLabel(since?.let { PosterLabel.open(it, now) } ?: L("Commencé"), marksReading = true)
             }

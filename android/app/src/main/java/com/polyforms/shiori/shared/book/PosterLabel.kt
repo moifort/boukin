@@ -14,7 +14,6 @@ import java.time.temporal.ChronoUnit
 data class PosterLabel(
     val caption: String,
     val marksReading: Boolean = false,
-    val progress: Int? = null,
     val rating: Double? = null,
     val dimming: Double = 0.12,
     val isGreyed: Boolean = false,
@@ -86,13 +85,13 @@ data class PosterLabel(
                 // `shelvedAt` moves with every page turned.
                 val opened = book.startedAt ?: since
                 when {
-                    progress != null -> PosterLabel("$progress%", marksReading = true, progress = book.listeningProgress)
+                    progress != null -> PosterLabel("$progress%", marksReading = true)
                     opened == null -> PosterLabel(L("Commencé"), marksReading = true)
                     else -> PosterLabel(open(opened, now), marksReading = true)
                 }
             }
             ReadingStatus.READ -> readLabel(book, now)
-            ReadingStatus.DROPPED -> PosterLabel(L("Abandonné"), progress = book.listeningProgress, dimming = SET_ASIDE_DIMMING, isGreyed = true)
+            ReadingStatus.DROPPED -> PosterLabel(L("Abandonné"), dimming = SET_ASIDE_DIMMING, isGreyed = true)
         }
 
         private fun readLabel(book: Book, now: Instant): PosterLabel {
