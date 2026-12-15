@@ -322,7 +322,7 @@ builder.mutationFields((t) => ({
     description:
       'Order "En cours" as the reader dragged it in the player: the books named first, ' +
       'in that order (a book not under way among them keeps its status and is left out), ' +
-      'then the others under way (read on paper) as they stood. The player\'s queue ' +
+      "then the others under way (read on paper) as they stood. The player's queue " +
       '(Dashboard.listening) follows this order until a book is taken up another way, which ' +
       'comes in first.',
     args: { ids: t.arg({ type: ['BookId'], required: true }) },
