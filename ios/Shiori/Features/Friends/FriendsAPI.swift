@@ -407,6 +407,21 @@ enum FriendsAPI {
         return (page.books.map { FriendBook(row: $0.fragments.friendBookRow) }, page.hasMore)
     }
 
+    /// A friend's wishlist, the latest wished first: what their "Liste
+    /// d'envies" draws. Empty for somebody no longer a friend.
+    static func wishes(friendId: String) async throws -> [Wish] {
+        #if DEBUG
+        if Showcase.isOn {
+            return Wishlist.preview.wishes
+        }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.FriendWishesQuery(userId: friendId)
+        )
+        return (data.friendWishes ?? []).map { Wish(fields: $0.fragments.wishFields) }
+    }
+
     /// A friend's statistics, from the books they share: their figures and
     /// the years they read, a cover per book, counted in the device time zone
     /// as the reader's own. Nil for somebody who is no longer a friend.

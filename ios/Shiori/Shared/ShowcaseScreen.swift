@@ -22,12 +22,27 @@ struct ShowcaseScreen: View {
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-statistics", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-statistics", "friend-pile", "friend-wishlist", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
         "author", "author-empty", "narrator", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
     ]
+
+    /// A friend's wishlist: the showcase wishes, without whom they came from.
+    private static var friendWishesClient: FriendsClient {
+        var client = FriendsClient.preview
+        let wishes = wishlist.wishes.map { wish in
+            Wish(
+                id: wish.id, title: wish.title, authors: wish.authors, format: wish.format,
+                language: wish.language, seriesName: wish.seriesName, volume: wish.volume,
+                coverURL: wish.coverURL, isbn13: wish.isbn13, genre: wish.genre, origin: wish.origin,
+                originLabel: nil, friendId: nil, wishedAt: wish.wishedAt
+            )
+        }
+        client.wishes = { _ in wishes }
+        return client
+    }
 
     /// The friend the friends' pages open on.
     private static var camille: Friend {
@@ -896,6 +911,24 @@ struct ShowcaseScreen: View {
                         dashboard: Showcase.dashboard, years: Showcase.readingYears,
                         friend: .init(name: Self.camille.displayName, avatar: Self.camille.avatar)
                     ) { _ in }
+                }
+            } }
+        case "friend-pile":
+            // Pushed over the Amis tab, as the friend's "Pile à lire" row opens it.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    FriendLibraryScreen(friendId: Self.camille.userId, friendName: Self.camille.displayName, status: .toRead, opensPile: true)
+                }
+            } }
+        case "friend-wishlist":
+            // Pushed over the Amis tab, as the friend's "Liste d'envies" row opens it:
+            // the showcase wishes, by kind of origin alone, as the server sends them.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    FriendWishlistScreen(
+                        friendId: Self.camille.userId, friendName: Self.camille.displayName,
+                        client: Self.friendWishesClient
+                    )
                 }
             } }
         case "friends-one":

@@ -31,6 +31,10 @@ struct WishlistBooksPage: View {
     var available: Bool?
     /// "Partager" beside the filter; a saga's page offers none.
     var sharesLists = true
+    /// "Retirer" on a cover's long press; a friend's list offers none.
+    var dropsWishes = true
+    /// What the page says with nothing to show; nil says no filter matches.
+    var emptyMessage: String?
     /// While the wishlist loads: the pull to refresh holds until it is in.
     var isLoading = false
     let onAction: (WishlistBooksAction) -> Void
@@ -68,7 +72,7 @@ struct WishlistBooksPage: View {
                                 .accessibilityLabel(Text(accessibilityLabel(of: entry, foot: foot)))
                                 .accessibilityAddTraits(.isButton)
                                 .accessibilityIdentifier("wishlist-book")
-                                .wishContextMenu(entry.cover) { onAction(.drop(entry)) }
+                                .wishContextMenu(entry.cover, onDrop: dropsWishes ? { onAction(.drop(entry)) } : nil)
                                 .transition(.homeCard)
                         }
                     }
@@ -93,7 +97,11 @@ struct WishlistBooksPage: View {
         }
         .overlay {
             if months.isEmpty {
-                EmptyState(systemImage: "bookmark", title: "Aucune envie", message: "Aucun livre ne correspond à ces filtres.")
+                if let emptyMessage {
+                    EmptyState(systemImage: "bookmark", title: "Aucune envie", verbatim: emptyMessage)
+                } else {
+                    EmptyState(systemImage: "bookmark", title: "Aucune envie", message: "Aucun livre ne correspond à ces filtres.")
+                }
             }
         }
     }
