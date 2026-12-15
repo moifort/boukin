@@ -1,0 +1,25 @@
+# Narrow the "Livres" page to one format (env FORMAT, e.g. "Livres audio"). The formats are pills
+# when the page has no genres to show; once it has (iOS, ported by 09b7119c), the genres take the
+# pills and the formats move into the status menu, the « Tout » button right of the title, after
+# a divider. Both layouts are handled, so the flows do not care which one a library gets.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "\\S+ 20\\d\\d"
+    timeout: 15000
+- runFlow:
+    when:
+      visible: ${FORMAT}
+    commands:
+      - tapOn: ${FORMAT}
+- runFlow:
+    when:
+      notVisible: ${FORMAT}
+    commands:
+      - tapOn:
+          text: "Tout"
+          rightOf: "Livres"
+      - tapOn: ${FORMAT}
+- extendedWaitUntil:
+    visible: "\\S+ 20\\d\\d"
+    timeout: 15000

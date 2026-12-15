@@ -37,7 +37,10 @@ name: Pages auteur et narrateur depuis une fiche
     env:
       TAB: "Bibliothèque"
 - tapOn: "Livres"
-- tapOn: "Livres audio"
+- runFlow:
+    file: common/books-format.yaml
+    env:
+      FORMAT: "Livres audio"
 - runFlow: common/open-first-cover.yaml
 - extendedWaitUntil:
     visible: "E2E Fondation Empire"

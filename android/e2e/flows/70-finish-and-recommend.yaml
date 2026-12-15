@@ -60,7 +60,7 @@ name: Livre terminé et conseillé depuis la Bibliothèque
 - extendedWaitUntil:
     visible: "Lu"
     timeout: 15000
-- tapOn: "Conseiller à un ami"
+- tapOn: "Partager avec un ami"
 - extendedWaitUntil:
     visible: "Déjà conseillé"
     timeout: 15000

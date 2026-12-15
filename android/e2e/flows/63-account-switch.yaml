@@ -20,7 +20,10 @@ onFlowComplete:
     env:
       TAB: "Bibliothèque"
 - tapOn: "Livres"
-- tapOn: "Livres audio"
+- runFlow:
+    file: common/books-format.yaml
+    env:
+      FORMAT: "Livres audio"
 - runFlow: common/open-first-cover.yaml
 - extendedWaitUntil:
     visible: "E2E Fondation Empire"
@@ -67,7 +70,10 @@ onFlowComplete:
 - tapOn: "Livres"
 # The mosaic's covers carry no title (reported): among A's recordings, the newest one B sees is
 # 22/11/63, taken from B tonight, not the hidden recording the edit flow made after it.
-- tapOn: "Livres audio"
+- runFlow:
+    file: common/books-format.yaml
+    env:
+      FORMAT: "Livres audio"
 - runFlow: common/open-first-cover.yaml
 - extendedWaitUntil:
     visible: "22/11/63.*"
@@ -205,7 +211,10 @@ onFlowComplete:
     env:
       TAB: "Bibliothèque"
 - tapOn: "Livres"
-- tapOn: "Livres audio"
+- runFlow:
+    file: common/books-format.yaml
+    env:
+      FORMAT: "Livres audio"
 - runFlow: common/open-first-cover.yaml
 - extendedWaitUntil:
     visible: "E2E Fondation Empire"
