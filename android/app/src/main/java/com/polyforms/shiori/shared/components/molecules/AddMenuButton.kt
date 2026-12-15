@@ -194,14 +194,13 @@ fun AddMenuButton(
 
 /**
  * The barred eye beside "+ Ajouter": one tap turns the book down, its cover going black and
- * white, and the eye opens on white; a second tap on the open eye takes the refusal back.
+ * white, and the eye turns white; a second tap takes the refusal back.
  */
 @Composable
 fun NotInterestedToggle(isOn: Boolean, modifier: Modifier = Modifier, size: AddMenuSize = AddMenuSize.CARD, onToggle: suspend (Boolean) -> Unit) {
     ActionToggle(
         isOn = isOn,
-        symbol = "eye",
-        offSymbol = "eye.slash",
+        symbol = "eye.slash",
         turnOnLabel = L("Pas intéressé"),
         turnOffLabel = L("Ça m'intéresse finalement"),
         modifier = modifier,

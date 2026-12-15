@@ -239,14 +239,13 @@ private fun Catalogue(
                 // Set aside, "Suivre" takes the stars' room: the saga is rated again once followed.
                 if (!isSetAside) RatingCapsule(opinion, friend != null) { act(SeriesAction.Rate) }
                 if (followsHere) {
-                    // The bell on white while followed, slashed on glass once set aside. Setting it
+                    // The bell on white while followed, on glass once set aside. Setting it
                     // aside asks first, as "Supprimer" does; following it again does not.
                     ActionToggle(
                         isOn = isFollowed,
                         symbol = "bell",
                         turnOnLabel = L("Suivre"),
                         turnOffLabel = L("Ne plus suivre"),
-                        offSymbol = SeriesState.UNFOLLOWED.symbol,
                         size = 50.dp,
                         gesture = IconGesture.SWING,
                         turnOffConfirmation = L("Ne plus suivre la série ?"),

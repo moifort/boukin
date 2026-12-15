@@ -118,7 +118,8 @@ fun newsSeries(item: NewsShelfItem): Dashboard.SeriesProgress {
 fun NewsPersonTile(item: NewsShelfItem, width: Dp = 102.dp, onOpen: () -> Unit) {
     val label = listOfNotNull(item.person, item.card.cover.title, item.caption).joinToString(", ")
     Box(Modifier.plainClickable(onClick = onOpen).semantics { contentDescription = label }) {
-        PosterCover(item.card.cover, PosterLabel(item.caption, rating = item.rating), width = width, clearsTopPill = item.pillName != null)
+        // A discovery's reason is a whole title: two lines, never cut.
+        PosterCover(item.card.cover, PosterLabel(item.caption, rating = item.rating, captionLines = if (item.card is NewsCard.Discovery) 2 else 1), width = width, clearsTopPill = item.pillName != null)
         if (item.pillName != null) {
             Box(Modifier.padding(6.dp)) { NewsPersonPill(item, maxWidth = width - 12.dp) }
         }

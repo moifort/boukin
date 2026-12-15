@@ -121,7 +121,7 @@ fun FriendsPage(
     Box(modifier.fillMaxSize().background(Shiori.colors.background)) {
         when {
             loadFailed != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                FailureState(L("Impossible de charger vos amis"), loadFailed) { onAction(FriendsAction.Refresh) }
+                FailureState(L("Amis indisponibles"), loadFailed) { onAction(FriendsAction.Refresh) }
             }
             else -> PullToRefreshBox(
                 refreshing,

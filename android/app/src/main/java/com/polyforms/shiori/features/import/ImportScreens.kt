@@ -77,7 +77,7 @@ fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(source: Impo
         viewModel.signIn?.let { login ->
             AmazonSignInSheet(login, onCode = { code -> scope.launch { viewModel.finishSignIn(code) } }, onCancel = viewModel::cancelSignIn)
         }
-        viewModel.errorMessage?.let { ShioriAlert(L("Une erreur est survenue"), it, onDismiss = { viewModel.errorMessage = null }) }
+        viewModel.errorMessage?.let { ShioriAlert(L("Import impossible"), it, onDismiss = { viewModel.errorMessage = null }) }
     }
 }
 

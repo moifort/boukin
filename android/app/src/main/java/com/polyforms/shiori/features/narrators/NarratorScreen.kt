@@ -99,5 +99,5 @@ fun NarratorScreen(key: String, name: String, client: NarratorsClient = Narrator
         null -> Unit
     }
     val error = viewModel.errorMessage
-    if (error != null && viewModel.page != null) ShioriAlert(L("Une erreur est survenue"), error, onDismiss = { viewModel.errorMessage = null })
+    if (error != null && viewModel.page != null) ShioriAlert(L("Action impossible"), error, onDismiss = { viewModel.errorMessage = null })
 }

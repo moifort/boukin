@@ -122,7 +122,7 @@ fun FriendsScreen(friendRequest: String?, welcomedFriend: String?, client: Frien
         ) { removing = null }
     }
     SharesInvitation(viewModel.invitation) { viewModel.invitation = null }
-    viewModel.errorMessage?.let { ShioriAlert(L("Une erreur est survenue"), it, onDismiss = { viewModel.errorMessage = null }) }
+    viewModel.errorMessage?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.errorMessage = null }) }
 }
 
 /**

@@ -237,6 +237,6 @@ fun HomeScreen(
             onDismiss = { if (audible.errorMessage != null) audible.errorMessage = null else kindle.errorMessage = null },
         )
     }
-    viewModel.actionError?.let { ShioriAlert(L("Une erreur est survenue"), it, onDismiss = { viewModel.actionError = null }) }
+    viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }
 

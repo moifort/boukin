@@ -21,6 +21,8 @@ data class PosterLabel(
     val cornerTag: String? = null,
     /** What TalkBack says after the line that the cover's look says without words: "Indisponible" for a greyed edition of the wishlist. */
     val spokenState: String? = null,
+    /** How many lines the caption may take: a discovery's reason is a whole title, on two. */
+    val captionLines: Int = 1,
 ) {
     /**
      * The rail a cover is drawn in. GENRE: a rail whose title already says the heart, as a friend's

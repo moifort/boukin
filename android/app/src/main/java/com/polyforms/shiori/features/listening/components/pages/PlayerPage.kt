@@ -362,17 +362,24 @@ private fun BookLeftText(item: PlayerPageItem, modifier: Modifier) {
 /** An open book: it says where it leads, where three dots promised a menu. */
 @Composable
 private fun BookButton(item: PlayerPageItem, enabled: Boolean, onAction: (PlayerAction) -> Unit) {
+    // Touched on 44, drawn on 36.
     Box(
         Modifier
-            .size(36.dp)
-            .graphicsLayer { alpha = if (item.hasBook) 1f else 0.45f }
-            .clip(CircleShape)
-            .glassOnDark(CircleShape)
+            .size(44.dp)
             .tappable(enabled && item.hasBook) { onAction(PlayerAction.OpenBook) }
             .semantics { contentDescription = L("Fiche du livre") },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Symbol("book"), null, Modifier.size(20.dp), tint = Color.White)
+        Box(
+            Modifier
+                .size(36.dp)
+                .graphicsLayer { alpha = if (item.hasBook) 1f else 0.45f }
+                .clip(CircleShape)
+                .glassOnDark(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Symbol("book"), null, Modifier.size(20.dp), tint = Color.White)
+        }
     }
 }
 

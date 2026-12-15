@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.book
 
+import androidx.compose.ui.text.style.TextAlign
 import com.polyforms.shiori.shared.components.styles.saturation
 import com.polyforms.shiori.shared.components.atoms.OutlinedTag
 
@@ -258,6 +259,8 @@ fun PosterCover(
      * they stay readable.
      */
     clearsTopPill: Boolean = false,
+    /** How many lines the caption may take, centred. */
+    captionLines: Int = 1,
 ) {
     val shape = RoundedCornerShape(corner)
     val drawnHeight = maxOf(width * 1.5f, height ?: 0.dp)
@@ -333,8 +336,9 @@ fun PosterCover(
                     caption,
                     style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold, shadow = shadow),
                     color = captionColor,
-                    maxLines = 1,
+                    maxLines = captionLines,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -368,4 +372,5 @@ fun PosterCover(
         corner = corner,
         height = height,
         clearsTopPill = clearsTopPill,
+        captionLines = label.captionLines,
     )

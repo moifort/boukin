@@ -77,7 +77,7 @@ fun FriendStatisticsScreen(friend: Friend, client: FriendsClient = FriendsClient
                     val failure = errorMessage
                     if (failure != null) {
                         ShioriTheme(dark = true) {
-                            FailureState(L("Impossible de charger ses statistiques"), failure) { load() }
+                            FailureState(L("Statistiques indisponibles"), failure) { load() }
                         }
                     } else {
                         CircularProgressIndicator(color = Color.White)

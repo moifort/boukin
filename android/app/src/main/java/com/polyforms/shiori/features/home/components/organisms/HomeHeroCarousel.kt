@@ -500,7 +500,6 @@ fun HomeHeroCarousel(
                                 ActionToggle(
                                     isOn = dismissedPrompts[item.prompt] == true,
                                     symbol = "eye.slash",
-                                    offSymbol = "eye",
                                     turnOnLabel = L("Pas intéressé"),
                                     turnOffLabel = L("Plus intéressé"),
                                     gesture = IconGesture.BLINK,

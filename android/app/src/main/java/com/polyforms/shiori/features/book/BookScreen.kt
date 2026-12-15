@@ -118,7 +118,7 @@ fun BookScreen(
     suspend fun failure(saved: Boolean): String? {
         viewModel.book?.let(onChanged)
         if (saved) return null
-        val message = viewModel.errorMessage ?: L("Une erreur est survenue")
+        val message = viewModel.errorMessage ?: L("Enregistrement impossible")
         viewModel.dismissError()
         return message
     }
@@ -319,7 +319,7 @@ fun BookScreen(
         }
     }
     val error = viewModel.errorMessage
-    if (error != null && book != null && sheet == null) ShioriAlert(L("Une erreur est survenue"), error, onDismiss = viewModel::dismissError)
+    if (error != null && book != null && sheet == null) ShioriAlert(L("Enregistrement impossible"), error, onDismiss = viewModel::dismissError)
     viewModel.awaitFailed?.let { ShioriAlert(L("Impossible de suivre ce livre"), it, onDismiss = { viewModel.awaitFailed = null }) }
 }
 

@@ -46,8 +46,8 @@ import kotlinx.coroutines.launch
 
 /**
  * A round button that stands for a state the reader turns on and off: the alerts of a series or
- * an edition, a book seen or set aside. It shows the state, never the action: on, its symbol in
- * black on white; off, the same symbol slashed, in white on glass. TalkBack says what a tap does.
+ * an edition, a book set aside. It draws one symbol, the action, in both states; only the fill
+ * says the state: on, black on white; off, white on glass. TalkBack says what a tap does.
  *
  * The tap answers at once, before the server: the caller turns the state over as soon as asked,
  * the symbol is replaced in place, and the phone taps back, firmer on than off. Should the state
@@ -60,7 +60,6 @@ fun ActionToggle(
     turnOnLabel: String,
     turnOffLabel: String,
     modifier: Modifier = Modifier,
-    offSymbol: String? = null,
     size: Dp = 50.dp,
     gesture: IconGesture? = null,
     /** Asked before turning the state off; null turns it off at once. Turning it on never asks. */
@@ -100,7 +99,7 @@ fun ActionToggle(
     ) {
         AnimatedContent(isOn, transitionSpec = { (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.6f) + fadeOut()) }, label = "toggle") { on ->
             Icon(
-                Symbol(if (on) symbol else offSymbol ?: "$symbol.slash"),
+                Symbol(symbol),
                 null,
                 Modifier.size(if (size >= 44.dp) 22.dp else 15.dp).iconGesture(gesture, turns),
                 tint = if (on) Color.Black else Color.White,
@@ -118,7 +117,7 @@ private fun ActionTogglePreview() = PreviewSurface(dark = true) {
     var on by remember { mutableStateOf(false) }
     Row(Modifier.background(Color(0xFF3F51B5)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         ActionToggle(on, "bell", L("Suivre"), L("Ne plus suivre"), gesture = IconGesture.SWING, turnOffConfirmation = L("Ne plus suivre la série ?")) { on = it }
-        ActionToggle(true, "eye", L("Marquer comme vu"), L("Marquer comme non vu")) {}
-        ActionToggle(false, "eye", L("Marquer comme vu"), L("Marquer comme non vu")) {}
+        ActionToggle(true, "eye.slash", L("Pas intéressé"), L("Ça m'intéresse finalement")) {}
+        ActionToggle(false, "eye.slash", L("Pas intéressé"), L("Ça m'intéresse finalement")) {}
     }
 }
