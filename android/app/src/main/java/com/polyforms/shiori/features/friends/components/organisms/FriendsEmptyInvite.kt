@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.friends.components.organisms
 
+import com.polyforms.shiori.shared.components.styles.ActionButton
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import com.polyforms.shiori.shared.book.backdropFrame
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
@@ -93,14 +96,13 @@ fun FriendsEmptyInvite(myShelf: FriendProfile?, isInviting: Boolean, onInvite: s
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 10.dp).padding(horizontal = 16.dp),
                     )
-                    AsyncActionButton(
-                        outcome = {
-                            onInvite()
-                            null
-                        },
-                        modifier = Modifier.padding(top = 24.dp),
+                    // The app's white action: its press, and while the link is made the shared ring, never greyed.
+                    val scope = rememberCoroutineScope()
+                    ActionButton(
+                        { if (!isInviting) scope.launch { onInvite() } },
+                        Modifier.padding(top = 24.dp),
                         height = 44.dp,
-                        enabled = !isInviting,
+                        working = isInviting,
                     ) { ActionLabel(L("Inviter un ami"), "person.badge.plus", 44.dp) }
                 }
             }

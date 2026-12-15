@@ -185,9 +185,9 @@ fun BoxScope.ScrollAwayBar(
     onBack: (() -> Unit)? = null,
     /** Buttons that stay, as a toolbar item outside the bar that scrolls away. */
     pinned: @Composable RowScope.() -> Unit = {},
-    trailing: @Composable RowScope.() -> Unit = {},
     /** A line under the title, as a navigation subtitle: the list a page titled « Livres » belongs to. */
     subtitle: String? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val alpha by animateFloatAsState(if (state.isCalled) 1f else 0f, tween(250), label = "scrollAway")
     val ground = animateFloatAsState(if (state.coversPage) 1f else 0f, tween(250), label = "scrollAwayGround")

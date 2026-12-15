@@ -160,6 +160,7 @@ fun BookScreen(
                 BookPage(
                     book = book,
                     isSaving = viewModel.isSaving,
+                    refusals = viewModel.refusals,
                     onSetStatus = { status -> run { viewModel.setStatus(status) } },
                     onRate = { sheet = Sheet.Rating },
                     onOpenSeries = { book.series?.let { s -> navigator.push { SeriesScreen(s.id) } } },
@@ -226,9 +227,6 @@ fun BookScreen(
             }
         }
         GeneratingPillHost(viewModel.isDescribing)
-        if (viewModel.isSaving) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        }
         ScreenBar {
             book?.let { current ->
                 Box {

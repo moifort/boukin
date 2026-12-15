@@ -204,7 +204,7 @@ fun ProfileSettingsPage(
                 AccountAvatarView(avatar, firstName, 96.dp, Modifier.graphicsLayer { alpha = if (isSavingAvatar) 0.5f else 1f })
                 if (isSavingAvatar) WorkingRing(size = 28.dp)
                 // Premium, said on the face as the settings row says it.
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     isPremium == true,
                     Modifier.align(Alignment.BottomEnd).offset(2.dp, 2.dp),
                     enter = fadeIn() + scaleIn(initialScale = 0.6f),

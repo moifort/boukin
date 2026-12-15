@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import com.polyforms.shiori.shared.components.styles.refusalShake
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.key
@@ -154,6 +155,8 @@ data class HeroListening(val title: String, val symbol: String)
 fun BookPage(
     book: Book,
     isSaving: Boolean,
+    /** Bumped when the server refused a change the page already showed. */
+    refusals: Int = 0,
     onSetStatus: (ReadingStatus) -> Unit,
     onRate: () -> Unit,
     onOpenSeries: () -> Unit,
@@ -227,7 +230,7 @@ fun BookPage(
             // from edge to edge, rather than a label cut or an icon dropped.
             val buttons = rememberScrollState()
             Box {
-            Row(Modifier.horizontalScroll(buttons), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.horizontalScroll(buttons).refusalShake(refusals), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val statusEntries = (ReadingStatus.progression + ReadingStatus.DROPPED).map { status ->
                     MenuEntry.Item(status.label, status.symbol, checked = status == book.status) { onSetStatus(status) }
                 }
