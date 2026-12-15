@@ -182,3 +182,33 @@ describe('a friend’s book taken onto the reader’s shelf', () => {
     expect(copy).toMatchObject({ publishedCoverUrl: 'https://covers.example/chosen.jpg' })
   })
 })
+
+describe('a friend’s wishlist', () => {
+  const wish = (owner: UserId, title: string, wishedAt: Date, origin: object) =>
+    fake.seed('wishes', `${owner}--${title}`, {
+      id: `${owner}--${title}`,
+      userId: owner,
+      title,
+      authors: ['Dan Simmons'],
+      format: 'book',
+      origin,
+      wishedAt,
+    })
+
+  test('lists the latest wished first, by kind of origin alone', async () => {
+    wish(friend, 'Olympos', yesterday, { kind: 'friend', label: 'Hugo', friendId: 'hugo' })
+    wish(friend, 'Carrion Comfort', now, { kind: 'award', label: 'Prix Bram Stoker' })
+    wish(reader, 'Drood', now, { kind: 'scan' })
+
+    const wishes = await FriendshipUseCase.wishes(reader, friend)
+
+    expect(wishes?.map((wish) => String(wish.title))).toEqual(['Carrion Comfort', 'Olympos'])
+    expect(wishes?.map((wish) => wish.origin)).toEqual([{ kind: 'award' }, { kind: 'friend' }])
+  })
+
+  test('is nobody’s business but a friend’s', async () => {
+    wish(friend, 'Olympos', yesterday, { kind: 'scan' })
+
+    expect(await FriendshipUseCase.wishes('stranger' as UserId, friend)).toBeUndefined()
+  })
+})

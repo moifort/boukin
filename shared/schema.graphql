@@ -4920,6 +4920,14 @@ type Query {
   ): FriendStatistics
 
   """
+  A friend's wishlist — or the reader's own, previewing what their friends are shown — the latest wished first. Each wish says where it came from by kind alone: `originLabel` and `friendId` are always null here. Null for a stranger.
+  """
+  friendWishes(
+    """The friend"""
+    userId: UserId!
+  ): [Wish!]
+
+  """
   Everybody the reader shares libraries with, by first name.
   
   Friendship is symmetric: each of these can see the reader's shelf on the same terms. Their books are a separate read — a list of six friends must not fetch six libraries.
@@ -6347,7 +6355,7 @@ type VolumeRelease {
 }
 
 """
-A book the reader does not hold and would like to. Private to its reader, never counted, grouped into a saga nor shared: only the catalogue facts of the page it was wished from. It goes on its own once the library holds the story — scanned, synced, or added from anywhere.
+A book the reader does not hold and would like to. Owned by its reader alone, never counted nor grouped into a saga; their friends see it through `friendWishes`, without whom it came from. Only the catalogue facts of the page it was wished from. It goes on its own once the library holds the story — scanned, synced, or added from anywhere.
 """
 type Wish {
   authors: [AuthorName!]!

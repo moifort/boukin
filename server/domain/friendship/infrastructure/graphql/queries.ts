@@ -27,6 +27,7 @@ import { seriesReferenceOf } from '~/domain/series/primitives'
 import { builder } from '~/domain/shared/graphql/builder'
 import { pageSizeOf } from '~/domain/shared/graphql/pagination'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
+import { WishType } from '~/domain/wish/infrastructure/graphql/types'
 
 builder.queryFields((t) => ({
   friendOpinions: t.field({
@@ -276,6 +277,18 @@ builder.queryFields((t) => ({
           format: heldAs(args.format).format,
         },
       ),
+  }),
+
+  friendWishes: t.field({
+    type: [WishType],
+    nullable: true,
+    description:
+      "A friend's wishlist — or the reader's own, previewing what their friends are " +
+      'shown — the latest wished first. Each wish says where it came from by kind ' +
+      'alone: `originLabel` and `friendId` are always null here. Null for a stranger.',
+    args: { userId: t.arg({ type: 'UserId', required: true, description: 'The friend' }) },
+    resolve: async (_root, args, context) =>
+      (await FriendshipUseCase.wishes(context.userId, args.userId)) ?? null,
   }),
 
   friendSagaPage: t.field({

@@ -22,9 +22,9 @@ export const WishOriginEnum = builder.enumType('WishOrigin', {
 
 export const WishType = builder.objectRef<Wish>('Wish').implement({
   description:
-    'A book the reader does not hold and would like to. Private to its reader, never ' +
-    'counted, grouped into a saga nor shared: only the catalogue facts of the page it ' +
-    'was wished from. It goes on its own once the library holds the story — scanned, ' +
+    'A book the reader does not hold and would like to. Owned by its reader alone, never ' +
+    'counted nor grouped into a saga; their friends see it through `friendWishes`, without ' +
+    'whom it came from. Only the catalogue facts of the page it was wished from. It goes on its own once the library holds the story — scanned, ' +
     'synced, or added from anywhere.',
   fields: (t) => ({
     id: t.field({ type: 'WishId', resolve: (wish) => wish.id }),

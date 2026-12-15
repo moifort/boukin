@@ -64,6 +64,11 @@ export const friendOriginOf = (
 export const newestFirst = (wishes: readonly Wish[]): Wish[] =>
   [...wishes].sort((a, b) => b.wishedAt.getTime() - a.wishedAt.getTime())
 
+/** A wish as the reader's friends see it: where it came from by kind alone,
+ *  never the friend or the award it was seen at — a third reader's name must
+ *  not travel to a second. */
+export const sharedWishOf = (wish: Wish): Wish => ({ ...wish, origin: { kind: wish.origin.kind } })
+
 /** The edition a wish is described in: the one it was wished in, else the
  *  app's. */
 const editionOf = (wish: Pick<Wish, 'language'>, appLanguage: Language): BookLanguage =>

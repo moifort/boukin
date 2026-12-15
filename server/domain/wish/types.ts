@@ -18,9 +18,10 @@ export type WishOrigin = {
   friendId?: UserId
 }
 
-/** A book the reader does not hold yet and would like to: private, one
+/** A book the reader does not hold yet and would like to, shown to their
+ *  friends without its origin's label (`sharedWishOf`): one
  *  document per story, owned by exactly one reader. Not a book — it is never
- *  counted, grouped into a saga or shared — only its catalogue facts as the
+ *  counted or grouped into a saga — only its catalogue facts as the
  *  page it was wished from showed them. It goes on its own once the library
  *  holds the story. */
 export type Wish = {
