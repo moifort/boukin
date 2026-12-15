@@ -122,7 +122,7 @@ data class PosterLabel(
         }
 
         fun added(date: Instant, now: Instant): String = when (val span = Span.of(date, now)) {
-            Span.Today -> L("Ajouté")
+            Span.Today -> L("Aujourd'hui")
             Span.Yesterday -> L("Ajouté hier")
             is Span.Days -> L("Il y a %lldj", span.n)
             is Span.Weeks -> L("Il y a %lld sem.", span.n)

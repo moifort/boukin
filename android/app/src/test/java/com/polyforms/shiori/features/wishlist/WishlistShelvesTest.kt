@@ -75,7 +75,7 @@ class WishlistShelvesTest {
     fun `recently added says how long ago`() {
         val now = Instant.ofEpochSecond(1_000_000)
         assertEquals(L("Il y a %lldj", 6), wish(Wish.Origin.DISCOVERY, wishedAt = now.minusSeconds(6 * 86_400)).foot(WishlistRail.Recent, now).text)
-        assertEquals(L("Ajouté"), wish(Wish.Origin.DISCOVERY, wishedAt = now).foot(WishlistRail.Recent, now).text)
+        assertEquals(L("Aujourd'hui"), wish(Wish.Origin.DISCOVERY, wishedAt = now).foot(WishlistRail.Recent, now).text)
     }
 
     @Test
