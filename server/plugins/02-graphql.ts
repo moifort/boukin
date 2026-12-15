@@ -49,7 +49,7 @@ let inFlight = 0
 
 // One line per operation, to find the slow screens and the refusals: which operation, how
 // long it took, the Firestore reads it made, who asked, the client (a development build, Xcode's
-// or Android's debug, is flagged `debugBuild`, the Android end-to-end build `e2eBuild` as well,
+// or Android's debug, is flagged `debugBuild`, a test run (`Shiori-E2E`) `e2eBuild` as well,
 // both from the user agent alone, so a count of readers can leave them out) and the codes of the errors it answered. A
 // refusal (`QUOTA_EXHAUSTED`, `PREMIUM_REQUIRED`) is a domain error, never sent to Sentry, so
 // this line is where refusals are counted. Info level, so never sent to Sentry; in a built

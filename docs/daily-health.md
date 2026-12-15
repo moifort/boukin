@@ -109,7 +109,7 @@ export lags several hours: yesterday may be partial, say so.
 - **Per day over 8 days**: GraphQL requests, mutations (from `operation served`), distinct devices
   (approximated by distinct `remoteIp`), app builds seen (first token of `httpRequest.userAgent`),
   5xx count. `debugBuild: true` is a development build (`Shiori/1`, from Xcode or an Android debug
-  build) and `e2eBuild: true` the Android end-to-end build (`Shiori-E2E/1`): not readers — give
+  build) and `e2eBuild: true` an end-to-end or UI test run of either app (`Shiori-E2E/1`): not readers — give
   the figures without them as well.
 - **Content added** in the last 24 h and 7 days: count aggregation on `books`, field `addedAt`.
 - Say plainly whether activity is rising, stable or falling, and whether a drop looks like an

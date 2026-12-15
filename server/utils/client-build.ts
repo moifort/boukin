@@ -4,7 +4,8 @@
  *  A development build keeps the project's build number, 1: a run from Xcode
  *  (the simulator of the captures, the board's sessions) or a debug build of
  *  the Android app. The TestFlight, App Store and Google Play builds carry the
- *  one CI stamps. The Android end-to-end build names itself `Shiori-E2E`.
+ *  one CI stamps. A test run names itself `Shiori-E2E`: the end-to-end builds
+ *  of both apps and the iOS UI tests.
  *  Production answers them all alike, but the operation lines say which is
  *  which, so that a count of readers can leave the development and test runs
  *  out. Read from the header alone: no request looks anything up to know. */

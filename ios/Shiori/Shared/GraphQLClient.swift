@@ -18,8 +18,13 @@ final class GraphQLClient: @unchecked Sendable {
     private init() {
         let url = APIClient.shared.baseURL.appendingPathComponent("graphql")
         let store = ApolloStore()
+        let configuration = URLSessionConfiguration.default
+        // A test run names itself apart; a reader's build keeps URLSession's own user agent.
+        if let userAgent = ClientIdentity.testUserAgent {
+            configuration.httpAdditionalHeaders = ["User-Agent": userAgent]
+        }
         let transport = RequestChainNetworkTransport(
-            urlSession: URLSession(configuration: .default),
+            urlSession: URLSession(configuration: configuration),
             interceptorProvider: AuthenticatedInterceptorProvider(),
             store: store,
             endpointURL: url
