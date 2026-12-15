@@ -49,7 +49,8 @@ struct FriendWishlistScreen: View {
                 }
             }
         }
-        .scrollAwayBar(String(localized: "Livres"))
+        // The list it belongs to under the title, as the reader's own says it.
+        .scrollAwayBar(String(localized: "Livres"), subtitle: String(localized: "Liste d'envies"))
         .task { await load() }
     }
 

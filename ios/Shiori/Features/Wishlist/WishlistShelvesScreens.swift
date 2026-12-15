@@ -74,6 +74,9 @@ struct WishlistBooksScreen: View {
             case .refresh: Task { await viewModel.load() }
             }
         }
+        // Three pages are titled « Livres »: the list they belong to, under
+        // it, in the bar the pile's « Livres » draws.
+        .scrollAwayBar(series ?? String(localized: "Livres"), subtitle: String(localized: "Liste d'envies"))
         .pushesDetail(item: $openedWish) { WishScreen(wish: $0) }
         .pushesDetail(item: $openedEdition) { AwaitedEditionScreen(edition: $0) }
         // Opened on "Disponibles", the list's genre may hold nothing to be had.
@@ -126,6 +129,8 @@ struct WishlistSeriesScreen: View {
             case .refresh: Task { await viewModel.load() }
             }
         }
+        // The list it belongs to under the title, as its « Livres » says it.
+        .scrollAwayBar(String(localized: "Séries"), subtitle: String(localized: "Liste d'envies"))
         .pushesDetail(item: $opened) { saga in
             WishlistBooksScreen(viewModel: viewModel, series: saga.name)
         }

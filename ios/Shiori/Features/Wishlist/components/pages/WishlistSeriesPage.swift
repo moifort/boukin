@@ -53,7 +53,6 @@ struct WishlistSeriesPage: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Séries")
         .refreshable(until: isLoading) { onAction(.refresh) }
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar { formatMenu }
         .overlay {
             if series.isEmpty {

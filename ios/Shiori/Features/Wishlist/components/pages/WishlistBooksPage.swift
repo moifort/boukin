@@ -85,8 +85,6 @@ struct WishlistBooksPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(title)
-        // Three pages are titled « Livres »: the list they belong to, under it.
-        .navigationSubtitle(Text("Liste d'envies"))
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
             if sharesLists {

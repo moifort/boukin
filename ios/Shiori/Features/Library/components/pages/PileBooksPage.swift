@@ -66,8 +66,6 @@ struct PileBooksPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(BookShelf.all.title)
-        // Three pages are titled « Livres »: the list they belong to, under it.
-        .navigationSubtitle(Text("Pile à lire"))
         .toolbar {
             // "Partager" beside the filter, as the library's "Livres".
             ToolbarItem(placement: .primaryAction) { ShareListsButton() }

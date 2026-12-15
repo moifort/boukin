@@ -70,8 +70,10 @@ struct FriendLibraryScreen: View {
         .animation(.smooth, value: sharesNothing)
         // Opened from the « Pile à lire » row: the list it belongs to, under
         // the title, as the reader's own pile and wishlist « Livres » say it.
-        .modifier(ListSubtitle(text: opensPile && status == .toRead ? String(localized: "Pile à lire") : nil))
-        .scrollAwayBar(BookShelf.all.title)
+        .scrollAwayBar(
+            BookShelf.all.title,
+            subtitle: opensPile && status == .toRead ? String(localized: "Pile à lire") : nil
+        )
         .task(id: query) {
             await model.load(query: query, fetch: fetch)
             noteFormats()
@@ -167,14 +169,5 @@ struct FriendLibraryScreen: View {
 #Preview {
     NavigationStack {
         FriendLibraryScreen(friendId: "camille", friendName: "Camille", client: .preview)
-    }
-}
-
-/// The list a « Livres » belongs to, under its title; nothing without one.
-private struct ListSubtitle: ViewModifier {
-    let text: String?
-
-    func body(content: Content) -> some View {
-        if let text { content.navigationSubtitle(Text(text)) } else { content }
     }
 }

@@ -77,7 +77,7 @@ screen_flag() {
       | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
       | onboarding-audible-failed | onboarding-amazon \
-      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
+      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
       | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | friend-statistics | friend-pile | friend-wishlist | friends-one | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
       | friend-book-recommended | book-friend-comments | friend-book-comments | books | books-pile | books-genre | books-genre-empty \

@@ -10,21 +10,27 @@ extension View {
     ///
     /// The page keeps its own `navigationTitle`, for VoiceOver and the Back
     /// button; the bar draws the name itself and none in its middle.
-    func scrollAwayBar(_ title: String) -> some View {
-        modifier(ScrollAwayBar(title: title, trailing: EmptyView()))
+    ///
+    /// `subtitle`, the list a page belongs to, sits under the name in grey,
+    /// as the board draws it. Never `navigationSubtitle` beside this bar: the
+    /// system sets it beside the name rather than under it.
+    func scrollAwayBar(_ title: String, subtitle: String? = nil) -> some View {
+        modifier(ScrollAwayBar(title: title, subtitle: subtitle, trailing: EmptyView()))
     }
 
     /// The same bar with the page's buttons on the right, the avatar last.
     func scrollAwayBar<Trailing: View>(
         _ title: String,
+        subtitle: String? = nil,
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
-        modifier(ScrollAwayBar(title: title, trailing: trailing()))
+        modifier(ScrollAwayBar(title: title, subtitle: subtitle, trailing: trailing()))
     }
 }
 
 private struct ScrollAwayBar<Trailing: View>: ViewModifier {
     let title: String
+    let subtitle: String?
     let trailing: Trailing
 
     @State private var bar = ScrollBarState()
@@ -53,10 +59,19 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
                 ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
                 ToolbarItem(placement: .topBarLeading) {
                     ScrollBarItem(bar: bar) {
-                        Text(verbatim: title)
-                            .font(.title2.weight(.bold))
-                            .fixedSize()
-                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: title)
+                                .font(.title2.weight(.bold))
+                                .accessibilityHidden(true)
+                            if let subtitle {
+                                Text(verbatim: subtitle)
+                                    .font(.footnote.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .fixedSize()
+                        .animation(.smooth, value: subtitle)
                     }
                 }
                 .sharedBackgroundVisibility(.hidden)
