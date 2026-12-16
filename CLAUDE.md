@@ -1,8 +1,10 @@
-# Shiori — Project Directives
+# Boukin — Project Directives
 
-Shiori (栞, "bookmark") turns a photo of a book cover into a catalogued, rated, annotated
+Boukin turns a photo of a book cover into a catalogued, rated, annotated
 record, and groups a library into series. It is built on the Vinarium stack: everything
-structural is transposed from `../vinarium` rather than invented.
+structural is transposed from `../vinarium` rather than invented. Shiori (栞, "bookmark"), its first
+name, stays in the identifiers that cannot change: bundle id, GCP project, API host, URL scheme,
+Firestore, Sentry projects, Xcode targets and module names.
 
 | Guide | What it holds |
 |---|---|
@@ -270,7 +272,7 @@ The Firestore emulator needs a JDK and the Firebase CLI, neither of which is req
 |---|---|
 | Bundle ID | `com.polyforms.shiori.app` |
 | GCP project | `shiori-polyforms` |
-| Repository | https://github.com/moifort/shiori |
+| Repository | https://github.com/moifort/boukin |
 | Region | `europe-west3`, Firestore `eur3` |
 
 ## Scheduled tasks

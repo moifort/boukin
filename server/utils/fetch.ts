@@ -7,7 +7,7 @@ export const isTimeout = (error: unknown): boolean =>
 /** Who the server says it is to the free APIs it calls — Open Library,
  *  Wikimedia, the BnF — which ask every client to name itself, and throttle or
  *  refuse those that don't. */
-export const USER_AGENT = 'Shiori/1.0 (https://github.com/moifort/shiori)'
+export const USER_AGENT = 'Boukin/1.0 (https://github.com/moifort/boukin)'
 
 /** A JSON answer fetched under the server's name. Throws on an answer that is not a
  *  success, naming the host and the status; the caller decides what a failure

@@ -149,7 +149,7 @@ request logs alone.
 
 ### CI
 
-`gh run list --repo moifort/shiori --limit 30 --json databaseId,name,headSha,status,conclusion,createdAt`:
+`gh run list --repo moifort/boukin --limit 30 --json databaseId,name,headSha,status,conclusion,createdAt`:
 any failed run on `main` in the last 24 h, Deploy above all (production only ships through it),
 and every scheduled or manual workflow: TestFlight (`testflight-ios.yml`, every night), Release,
 Build. Check the last Deploy succeeded, including its "Run Firestore migrations" step

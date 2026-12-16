@@ -175,7 +175,7 @@ Only the parent pushes `main`, by itself, and nobody else pushes without the use
   why.
 - **What it never covers.** A tag or a release, a force push, the lib (`polyforms-stack` waits
   for « push lib »). A workflow file is pushed over SSH
-  (`git push git@github.com:moifort/shiori.git main`).
+  (`git push git@github.com:moifort/boukin.git main`).
 
 ## The parent's own context
 
