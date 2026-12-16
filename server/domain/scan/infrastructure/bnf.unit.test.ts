@@ -176,7 +176,7 @@ describe('bnfEditionsOf', () => {
     expect(reached.mock.calls[0]?.[0]).toStartWith('https://catalogue.bnf.fr/api/SRU?')
     expect(reached.mock.calls[0]?.[1]).toBe(catalogueAddress)
     // Without a user agent the catalogue answers 403.
-    expect(reached.mock.calls[0]?.[2].headers['user-agent']).toStartWith('Shiori/')
+    expect(reached.mock.calls[0]?.[2].headers['user-agent']).toStartWith('Boukin/')
     expect(reports).not.toHaveBeenCalled()
   })
 
