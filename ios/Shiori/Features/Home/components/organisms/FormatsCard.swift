@@ -48,12 +48,21 @@ struct FormatsCard: View {
                 .minimumScaleFactor(0.55)
                 .contentTransition(.numericText())
                 .shadow(color: .black.opacity(0.45), radius: 5)
+                .background {
+                    if figures.percentages || share.count >= 100 {
+                        Rectangle().fill(.black.opacity(0.4)).padding(-6).blur(radius: 10)
+                    }
+                }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: 137)
-        .background(alignment: .bottomTrailing) { artwork(share) }
+        .background {
+            GeometryReader { proxy in
+                artwork(share, width: proxy.size.width)
+            }
+        }
         .background {
             LinearGradient(
                 colors: [color.opacity(0.52), color, color.opacity(0.78)],
@@ -76,7 +85,7 @@ struct FormatsCard: View {
         }
     }
 
-    @ViewBuilder private func artwork(_ share: GenreInsights.FormatShare) -> some View {
+    @ViewBuilder private func artwork(_ share: GenreInsights.FormatShare, width: CGFloat) -> some View {
         let format = share.format
         if format == .audiobook {
             Canvas { context, size in
@@ -95,22 +104,32 @@ struct FormatsCard: View {
             }
         } else {
             let covers = artworkBooks(share)
-            if format != .book { pattern(format) }
-            if covers.isEmpty {
-                Image(systemName: format.symbol)
-                    .font(.system(size: 84, weight: .bold))
-                    .opacity(0.17)
-                    .rotationEffect(.degrees(15))
-                    .offset(x: 10, y: 5)
+            // Reserve the leading side for the figure and keep the rotated
+            // top corner below the label, whichever format takes the narrow tile.
+            let reserved: CGFloat = figures.percentages || share.count >= 10 ? 78 : 54
+            let coverWidth = min(80, max(52, width - reserved))
+            let spread = min(35, width - reserved - coverWidth - 5)
+            ZStack(alignment: .bottomTrailing) {
+                if format != .book { pattern(format) }
+                if covers.isEmpty {
+                    Image(systemName: format.symbol)
+                        .font(.system(size: coverWidth, weight: .bold))
+                        .opacity(0.17)
+                        .rotationEffect(.degrees(15))
+                        .offset(x: 10, y: 5)
+                }
+                ForEach(covers.enumerated(), id: \.element.id) { index, book in
+                    let front = index == 0
+                    if front || spread > 15 {
+                        BookCover(book: book, width: coverWidth, showsFormatBadge: false)
+                            .shadow(color: .black.opacity(0.45), radius: 7)
+                            .rotationEffect(.degrees(front ? 15 : -5))
+                            .offset(x: front ? 4 : -spread, y: max(8, coverWidth * 1.5 - 85) + (front ? 0 : 10))
+                            .zIndex(front ? 1 : 0)
+                    }
+                }
             }
-            ForEach(covers.enumerated(), id: \.element.id) { index, book in
-                let front = index == 0
-                BookCover(book: book, width: 80, showsFormatBadge: false)
-                    .shadow(color: .black.opacity(0.45), radius: 7)
-                    .rotationEffect(.degrees(front ? 15 : -5))
-                    .offset(x: front ? (format == .manga ? 14 : 1) : -35, y: front ? 24 : 39)
-                    .zIndex(front ? 1 : 0)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
     }
 
