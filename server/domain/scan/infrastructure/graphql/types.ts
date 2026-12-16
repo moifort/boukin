@@ -116,6 +116,15 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
       resolve: (result) => result.language ?? null,
     }),
     isbn13: t.field({ type: 'Isbn13', nullable: true, resolve: (result) => result.isbn13 ?? null }),
+    postedBy: t.field({
+      type: 'PersonName',
+      nullable: true,
+      description:
+        'Who posted the image, when it is a screenshot of a social network or a video ' +
+        'platform: the handle as shown (`@lecturesdelea`) or the channel. Null on a plain ' +
+        'cover photo and when it was not legible. The app offers it as the recommender.',
+      resolve: (result) => result.postedBy ?? null,
+    }),
     coverUrl: t.field({
       type: 'CoverUrl',
       nullable: true,

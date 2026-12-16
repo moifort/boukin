@@ -367,9 +367,10 @@ struct ShowcaseScreen: View {
         page.defaultScrollAnchor(Self.anchor)
     }
 
-    /// The review's saga, after `-showcase-review cataloguing|held|held-edition|later`:
+    /// The review's saga, after `-showcase-review cataloguing|held|held-edition|later|shared`:
     /// its catalogue being built, a book the reader holds already (another
-    /// edition, or the very one by its ISBN), or a later volume scanned.
+    /// edition, or the very one by its ISBN), a later volume scanned, or a
+    /// screenshot shared from TikTok, its poster offered as the recommender.
     private static var reviewState: String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-showcase-review"), index + 1 < arguments.count
@@ -640,7 +641,8 @@ struct ShowcaseScreen: View {
         case "review":
             NavigationStack {
                 ScanReviewPage(
-                    draft: Self.reviewState == "later" ? ReviewShowcase.later : ReviewShowcase.scanned,
+                    draft: Self.reviewState == "later" ? ReviewShowcase.later
+                        : Self.reviewState == "shared" ? ReviewShowcase.shared : ReviewShowcase.scanned,
                     ownedCopy: Self.reviewState == "held" || Self.reviewState == "held-edition"
                         ? Book(
                             id: "kkc-1", title: "Le Nom du vent", authors: ["Patrick Rothfuss"],
@@ -1265,6 +1267,14 @@ private enum ReviewShowcase {
             series: SeriesMembership(id: "kkc~fr", name: "Chronique du tueur de roi", volume: 1, kind: .main)
         )
         draft.language = .fr
+        return draft
+    }()
+
+    /// A TikTok screenshot shared, after `-showcase-review shared`: who
+    /// posted it is offered as the recommender.
+    static let shared: BookDraft = {
+        var draft = scanned
+        draft.recommendation = BookRecommendation(recommenderName: "@lecturesdelea")
         return draft
     }()
 

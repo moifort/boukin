@@ -32,7 +32,9 @@ export const visionPrompt = (language: ScanLanguage) =>
 
 ÉTAPE 4 — Relève la série si la couverture la mentionne. Les couvertures de livres l'affichent souvent explicitement (« Tome 3 », « Livre II », « Volume 2 », « Cycle de… »). Renseigne seriesName avec le nom de la série SEUL, sans le numéro, et volumeNumber avec le chiffre. Si rien n'indique une série, mets les deux à null — ne déduis pas une série d'un titre qui y ressemble.
 
-N'INVENTE RIEN. Si une information n'est pas visible sur l'image, mets null. Le titre, les auteurs, l'éditeur et la série sont recopiés tels qu'imprimés, jamais traduits ; toute autre valeur textuelle est en ${LANGUAGE_NAMES[language]}.`
+ÉTAPE 5 — Détermine postedBy. Si l'image est une capture d'écran d'un réseau social ou d'une plateforme vidéo (TikTok, Instagram, YouTube, X, Threads, Bluesky, Facebook…), relève le compte qui a publié la vidéo ou le message : le pseudo tel qu'affiché, avec son arobase quand l'interface en met une (« @lecturesdelea » sur TikTok, Instagram ou X), sinon le nom de la chaîne (YouTube) ou de la personne. Jamais l'auteur du livre, l'éditeur, un compte seulement mentionné dans la légende ni l'auteur d'un commentaire. Mets null pour une simple photo de couverture, et dès que le compte n'est pas lisible en entier.
+
+N'INVENTE RIEN. Si une information n'est pas visible sur l'image, mets null. Le titre, les auteurs, l'éditeur, la série et postedBy sont recopiés tels qu'imprimés, jamais traduits ; toute autre valeur textuelle est en ${LANGUAGE_NAMES[language]}.`
 
 /** What step 1 read off the cover that step 2 needs to name the edition, not
  *  merely the work: the reader owns one object, and its ISBN is that object's.

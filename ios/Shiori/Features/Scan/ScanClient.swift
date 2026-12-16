@@ -13,6 +13,8 @@ struct ScanClient: Sendable {
     var update: @Sendable (_ id: String, BookCorrection) async throws -> Book
     var rate: @Sendable (_ id: String, _ stars: Double) async throws -> Book
     var setFavorite: @Sendable (_ id: String, Bool) async throws -> Book
+    /// Records who recommended a book just added.
+    var recommend: @Sendable (_ id: String, BookRecommendation) async throws -> Book = { _, _ in throw CancellationError() }
     /// The editions in the app's language a book in this language and format
     /// may be awaited in.
     var awaitableFormats: @Sendable (BookLanguage, BookFormat) async throws -> [ReleaseFormat]
@@ -44,13 +46,15 @@ extension ScanClient {
         update: { try await BookAPI.update(id: $0, correction: $1) },
         rate: { try await BookAPI.rate(id: $0, stars: $1) },
         setFavorite: { try await BookAPI.setFavorite(id: $0, favorite: $1) },
+        recommend: { try await BookAPI.setRecommendation(id: $0, recommendation: $1) },
         awaitableFormats: { try await AwaitedAPI.formats(language: $0, format: $1) },
         wishableFormats: { try await AwaitedAPI.wishableFormats(title: $0, author: $1, language: $2, format: $3) },
         vocabulary: { try await BookAPI.vocabulary() },
         subgenres: { try await BookAPI.subgenres() },
         detectShelf: { try await ShelfAPI.detect(jpeg: $0) },
         addDetected: { try await ShelfAPI.add($0) },
-        wish: { try await WishlistAPI.wish($0, origin: .scan) },
+        // Who posted a shared screenshot is kept as the wish's source.
+        wish: { try await WishlistAPI.wish($0, origin: .scan, label: $0.recommendation?.recommenderName) },
         sagaVolumes: { try await BookAPI.sagaVolumes(seriesId: $0, language: $1) },
         cataloguedSagaVolumes: { try await BookAPI.cataloguedSagaVolumes(seriesId: $0, language: $1, proposal: $2) }
     )
@@ -74,6 +78,11 @@ extension ScanClient {
         setFavorite: { _, favorite in
             var book = Book.preview
             book.favorite = favorite
+            return book
+        },
+        recommend: { _, recommendation in
+            var book = Book.preview
+            book.recommendation = recommendation
             return book
         },
         awaitableFormats: { _, _ in [.audiobook] },

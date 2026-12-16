@@ -435,6 +435,10 @@ struct BookDraft {
     /// Only ever filled from a scan: membership is keyed to the shared catalogue,
     /// and a hand-typed saga would be one no catalogue knows.
     var series: SeriesMembership?
+    /// Who recommended it: on a scan, whoever posted the shared screenshot.
+    /// Not part of the new book's input: it is recorded once the book exists,
+    /// as the book page records it.
+    var recommendation: BookRecommendation?
     var status: ReadingStatus = .toRead
     /// The reading dates the reader set on the scan review. Only those the
     /// status carries are sent — a start from reading on, a finish once read —

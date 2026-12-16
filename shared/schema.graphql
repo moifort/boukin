@@ -5763,6 +5763,11 @@ type ScanResult {
   """
   ownedCopy: Book
   pageCount: PageCount
+
+  """
+  Who posted the image, when it is a screenshot of a social network or a video platform: the handle as shown (`@lecturesdelea`) or the channel. Null on a plain cover photo and when it was not legible. The app offers it as the recommender.
+  """
+  postedBy: PersonName
   publisher: Publisher
   recognized: Boolean!
   series: ScannedSeries

@@ -188,6 +188,19 @@ describe('scanning a cover', () => {
     expect(await AuthorQuery.byKey(authorKeyOf('Patrick Rothfuss'))).toBeUndefined()
   })
 
+  // A screenshot shared from TikTok names who posted it: the search that rebuilds
+  // the record must not lose it, and the cached copy keeps it for the next share.
+  test('keeps who posted a shared screenshot past the enrichment and in the cache', async () => {
+    answers = [{ ...aCover, postedBy: '@lecturesdelea' }, anEnrichment]
+
+    const { result } = await ScanCommand.scanWithCache(image, 'fr')
+    const { result: again, cacheHit } = await ScanCommand.scanWithCache(image, 'fr')
+
+    expect(String(result.postedBy)).toBe('@lecturesdelea')
+    expect(cacheHit).toBe(true)
+    expect(String(again.postedBy)).toBe('@lecturesdelea')
+  })
+
   // A photo of a table is an ordinary thing for a camera to capture. It must come
   // back as "nothing here" without paying for the two calls that follow.
   test('stops at the cover when there is no book to read', async () => {

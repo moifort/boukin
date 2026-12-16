@@ -130,7 +130,10 @@ export namespace ScanCommand {
 
     const { result: enriched, regularEdition, usage: enrichment } = await enrich(seen, language)
     // Cached with the rest, so the same cover scanned again probes nothing.
-    const result = await withPublishedCover(enriched, regularEdition, language)
+    const result = postedAlongside(
+      await withPublishedCover(enriched, regularEdition, language),
+      seen,
+    )
 
     // Best-effort cache: a failed write only costs a re-scan on the next hit.
     repository
@@ -161,7 +164,10 @@ export namespace ScanCommand {
     if (!seen.recognized) return { result: seen, cacheHit: false, usage: { vision } }
     const { result, usage: enrichment } = await describedWithoutSearch(seen, language)
     return {
-      result: result ?? (await withPublishedCover(seen, undefined, language)),
+      result: postedAlongside(
+        result ?? (await withPublishedCover(seen, undefined, language)),
+        seen,
+      ),
       cacheHit: false,
       usage: { vision, enrichment },
     }
@@ -378,6 +384,11 @@ export namespace ScanCommand {
       usage,
     }
   }
+
+  /** Who posted the screenshot, read in step 1, kept past the steps that rebuild
+   *  the record from what the search found. */
+  const postedAlongside = (result: ScanResult, seen: ScanResult): ScanResult =>
+    seen.postedBy ? { ...result, postedBy: seen.postedBy } : result
 
   /** Step 1. Not grounded: the answer is in the image, and letting the model
    *  search here invites it to "correct" a cover it read correctly. */

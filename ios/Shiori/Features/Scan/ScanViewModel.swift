@@ -185,6 +185,15 @@ final class ScanViewModel {
                     _ = reportError(error)
                 }
             }
+            if let recommendation = draft.recommendation {
+                do {
+                    book = try await client.recommend(book.id, recommendation)
+                } catch {
+                    // The book is in: only who recommended it is missing,
+                    // which its page records in one tap.
+                    _ = reportError(error)
+                }
+            }
             if draft.rating > 0 || draft.favorite {
                 do {
                     // The stars first: the heart then keeps them.

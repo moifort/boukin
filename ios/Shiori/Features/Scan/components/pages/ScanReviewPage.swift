@@ -72,6 +72,7 @@ struct ScanReviewPage: View {
     @State private var editsGenre = false
     @State private var editedField: BookField?
     @State private var choosesLanguage = false
+    @State private var editsRecommendation = false
     @State private var renamedSeries: SeriesPlacement?
     /// The status the book is being added as, while its day is asked.
     @State private var askedDate: ReadingStatus?
@@ -357,6 +358,12 @@ struct ScanReviewPage: View {
                 return nil
             }
         }
+        .sheet(isPresented: $editsRecommendation) {
+            RecommendationSheet(current: draft.recommendation) { recommendation in
+                withAnimation { draft.recommendation = recommendation }
+                return nil
+            }
+        }
         .sheet(item: $askedDate) { status in
             ReadingDateSheet(
                 title: status == .read ? "Terminé le" : "Commencé le",
@@ -479,6 +486,18 @@ struct ScanReviewPage: View {
             chevronSymbol: "chevron.up.chevron.down",
             action: { choosesLanguage = true }
         ))
+        // Whoever posted a shared screenshot, read off it: corrected or
+        // taken away here, recorded on the book once added.
+        if let recommendation = draft.recommendation {
+            tiles.append(FactTile(
+                id: "recommendation",
+                title: "Conseillé par",
+                value: recommendation.recommenderName ?? recommendation.comment,
+                isWide: true,
+                showsChevron: true,
+                action: { editsRecommendation = true }
+            ))
+        }
         return tiles
     }
 
@@ -690,6 +709,20 @@ private extension BookCorrection.Change {
                 .missing(key: "kkc-1", number: 1, title: "Le Nom du vent", forthcoming: false),
                 .missing(key: "kkc-2", number: 2, title: "La Peur du sage", forthcoming: false),
             ]
+        ) { _ in }
+    }
+}
+
+#Preview("Shared screenshot") {
+    NavigationStack {
+        ScanReviewPage(
+            draft: BookDraft(
+                title: "Le Nom du vent",
+                authors: ["Patrick Rothfuss"],
+                genre: .fantasy,
+                recommendation: BookRecommendation(recommenderName: "@lecturesdelea")
+            ),
+            isSaving: false
         ) { _ in }
     }
 }

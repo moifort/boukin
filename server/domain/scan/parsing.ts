@@ -34,7 +34,7 @@ import type {
 } from '~/domain/scan/types'
 import { SeriesName, seriesKeyOf, VolumeKindValue, VolumeNumber } from '~/domain/series/primitives'
 import type { Volume } from '~/domain/series/types'
-import { AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
+import { AuthorName, BookTitle, PersonName, Year } from '~/domain/shared/primitives'
 import { bareTitleOf } from '~/domain/shared/saga-title'
 import { isPresent, optionally as optional } from '~/utils/input'
 import { foldedText } from '~/utils/slug'
@@ -73,6 +73,7 @@ export const coverReadingFrom = (value: VisionOutput): ScanResult => {
       authors,
       held.format,
     ),
+    postedBy: optional(value.postedBy?.trim(), PersonName),
   }
 }
 

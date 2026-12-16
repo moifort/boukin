@@ -65,6 +65,15 @@ describe('coverReadingFrom', () => {
     })
   })
 
+  test('reads who posted a screenshot, and nobody when the model left it blank', () => {
+    const base = { recognized: true, title: 'Dune', authors: ['Frank Herbert'] }
+    expect(String(coverReadingFrom({ ...base, postedBy: ' @lecturesdelea ' }).postedBy)).toBe(
+      '@lecturesdelea',
+    )
+    expect(coverReadingFrom({ ...base, postedBy: '  ' }).postedBy).toBeUndefined()
+    expect(coverReadingFrom({ ...base, postedBy: null }).postedBy).toBeUndefined()
+  })
+
   test('drops what does not validate', () => {
     const read = coverReadingFrom({
       recognized: true,

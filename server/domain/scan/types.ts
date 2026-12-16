@@ -19,7 +19,7 @@ import type {
   VolumeNumber,
 } from '~/domain/series/types'
 import type { Language } from '~/domain/shared/language'
-import type { AuthorName, BookTitle, Year } from '~/domain/shared/types'
+import type { AuthorName, BookTitle, PersonName, Year } from '~/domain/shared/types'
 import type { AiStepUsage } from '~/system/gemini/usage'
 
 /** SHA-256 of the submitted image. The cache key, so the same photo never pays
@@ -63,6 +63,11 @@ export type ScanResult = {
    *  no cover was found. */
   coverUrl?: CoverUrl
   series?: ScannedSeries
+  /** Who posted the image, when it is a screenshot of a social network or a video
+   *  platform: the handle as shown (`@lecturesdelea`) or the channel's name. The
+   *  review offers it as the book's recommender. Absent on a plain cover photo,
+   *  when it was not legible, and on scans cached before it was read. */
+  postedBy?: PersonName
 }
 
 /** One edition a library catalogue lists for a book: what the legal deposit

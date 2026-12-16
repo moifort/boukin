@@ -28,6 +28,10 @@ struct ScannedBook {
     /// author, or same ISBN. A warning on the review, never a refusal: a
     /// second edition is a choice some readers make.
     var ownedCopy: Book?
+    /// Who posted the image, when it was a screenshot of a social network or
+    /// a video platform: the handle as shown, or the channel. Nil on a plain
+    /// cover photo, and when it was not legible.
+    var postedBy: String?
 
     /// The draft the review screen edits and `addBook` persists.
     ///
@@ -53,7 +57,8 @@ struct ScannedBook {
             isbn13: isbn13,
             language: BookLanguage.presumed(scanned: language, isbn13: isbn13),
             coverURL: coverURL,
-            series: series
+            series: series,
+            recommendation: postedBy.map { BookRecommendation(recommenderName: $0) }
         )
     }
 }
@@ -214,7 +219,8 @@ extension ScannedBook {
                 var book = copy.fragments.bookSummary.asBook
                 book.isbn13 = copy.isbn13
                 return book
-            }
+            },
+            postedBy: result.postedBy
         )
     }
 }

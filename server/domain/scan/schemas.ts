@@ -53,6 +53,13 @@ export const VISION_SCHEMA = {
       description: 'Nom de la série seul, sans le numéro de tome',
     },
     volumeNumber: { type: 'integer', nullable: true, description: 'Numéro de tome imprimé' },
+    postedBy: {
+      type: 'string',
+      nullable: true,
+      description:
+        'Sur une capture d’écran de réseau social ou de vidéo, le pseudo ou la chaîne qui a ' +
+        'publié, tel qu’affiché',
+    },
   },
   required: ['recognized', 'title', 'authors'],
   propertyOrdering: [
@@ -64,6 +71,7 @@ export const VISION_SCHEMA = {
     'language',
     'seriesName',
     'volumeNumber',
+    'postedBy',
   ],
 } as const
 
@@ -298,6 +306,7 @@ export type VisionOutput = {
   language?: string | null
   seriesName?: string | null
   volumeNumber?: number | null
+  postedBy?: string | null
 }
 
 export type ShelfOutput = {

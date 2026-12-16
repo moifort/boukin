@@ -58,6 +58,9 @@ fragment ScannedRecord on ScanResult {
   isbn13
   language
   coverUrl
+  # Who posted a shared screenshot (a TikTok handle, a channel), offered as
+  # the book's recommender.
+  postedBy
   series {
     id
     name
