@@ -55,7 +55,7 @@ struct FriendsScreen: View {
                 case let .openLibrary(friend): route = .library(friend.userId, friend.displayName)
                 case let .openSeries(friend): route = .series(friend.userId, friend.displayName)
                 case let .openPile(friend): route = .pile(friend.userId, friend.displayName)
-                case let .openWishlist(friend): route = .wishlist(friend.userId, friend.displayName)
+                case let .openWishlist(friend): route = .wishlist(friend)
                 case let .openStatistics(friend): route = .statistics(friend)
                 case .invite: await viewModel.invite()
                 case let .remove(friendId): await viewModel.remove(friendId)
@@ -70,8 +70,9 @@ struct FriendsScreen: View {
                     FriendSeriesListScreen(friendId: friendId, friendName: name).closesAsPushed()
                 case let .pile(friendId, name):
                     FriendLibraryScreen(friendId: friendId, friendName: name, status: .toRead, opensPile: true).closesAsPushed()
-                case let .wishlist(friendId, name):
-                    FriendWishlistScreen(friendId: friendId, friendName: name).closesAsPushed()
+                case let .wishlist(friend):
+                    FriendWishlistScreen(friendId: friend.userId, friendName: friend.displayName, friendAvatar: friend.avatar)
+                        .closesAsPushed()
                 case let .statistics(friend):
                     FriendStatisticsScreen(friend: friend).closesAsPushed()
                 }
@@ -130,7 +131,7 @@ private enum FriendsRoute: Hashable, Identifiable {
     case library(String, String)
     case series(String, String)
     case pile(String, String)
-    case wishlist(String, String)
+    case wishlist(Friend)
     case statistics(Friend)
 
     var id: String {
@@ -138,7 +139,7 @@ private enum FriendsRoute: Hashable, Identifiable {
         case let .library(friendId, _): "library-\(friendId)"
         case let .series(friendId, _): "series-\(friendId)"
         case let .pile(friendId, _): "pile-\(friendId)"
-        case let .wishlist(friendId, _): "wishlist-\(friendId)"
+        case let .wishlist(friend): "wishlist-\(friend.userId)"
         case let .statistics(friend): "statistics-\(friend.userId)"
         }
     }

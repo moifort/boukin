@@ -10833,6 +10833,22 @@
         }
       }
     },
+    "Liste d'envies de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s wishlist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste d'envies de %@"
+          }
+        }
+      }
+    },
     "Liste d'envies indisponible" : {
       "localizations" : {
         "en" : {

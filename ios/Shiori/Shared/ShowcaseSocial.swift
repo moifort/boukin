@@ -494,7 +494,11 @@ extension Showcase {
     /// What a suggestion's page tells once described: its release as the
     /// server would answer it. Nil for anything but a discovery of the month.
     static func release(of item: ReleaseItem) -> Release? {
-        if case let .wish(id) = item, let wish = Wish.previews.first(where: { $0.id == id }) {
+        let wishId: String? = switch item {
+        case let .wish(id), let .friendWish(_, id): id
+        default: nil
+        }
+        if let wishId, let wish = Wish.previews.first(where: { $0.id == wishId }) {
             var release = wish.release
             release.synopsis = "Sur la planète Hypérion, sept pèlerins partent à la rencontre du Gritche, une créature qui exauce un vœu et tue les autres. En chemin, chacun raconte pourquoi il est venu."
             release.genre = .scienceFiction

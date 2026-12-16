@@ -22,7 +22,7 @@ struct ShowcaseScreen: View {
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-statistics", "friend-pile", "friend-wishlist", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-statistics", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
         "author", "author-empty", "narrator", "search", "search-empty", "search-results", "search-none",
@@ -936,8 +936,22 @@ struct ShowcaseScreen: View {
                 Color.clear.navigationDestination(for: Int.self) { _ in
                     FriendWishlistScreen(
                         friendId: Self.camille.userId, friendName: Self.camille.displayName,
+                        friendAvatar: Self.camille.avatar,
                         client: Self.friendWishesClient
                     )
+                }
+            } }
+        case "friend-wish":
+            // A cover of the friend's "Liste d'envies" opened: the book's page, to take it.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    if let wish = Wish.previews.first {
+                        FriendWishScreen(
+                            wish: wish, friendId: Self.camille.userId, friendName: Self.camille.displayName,
+                            friendAvatar: Self.camille.avatar
+                        )
+                            .closesAsPushed()
+                    }
                 }
             } }
         case "friends-one":

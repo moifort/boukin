@@ -55,7 +55,10 @@ struct WishlistSeriesPage: View {
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar { formatMenu }
         .overlay {
-            if series.isEmpty {
+            // A list not read yet says nothing of being empty: the spinner.
+            if series.isEmpty, isLoading {
+                ProgressView()
+            } else if series.isEmpty {
                 EmptyState(systemImage: "square.stack", title: "Aucune série", message: "Aucune série ne correspond à ces filtres.")
             }
         }

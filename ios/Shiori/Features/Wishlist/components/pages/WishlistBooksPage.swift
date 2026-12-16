@@ -35,8 +35,11 @@ struct WishlistBooksPage: View {
     var dropsWishes = true
     /// What the page says with nothing to show; nil says no filter matches.
     var emptyMessage: String?
-    /// While the wishlist loads: the pull to refresh holds until it is in.
+    /// While the wishlist loads: the pull to refresh holds until it is in,
+    /// and a list with nothing yet shows a spinner, never its empty state.
     var isLoading = false
+    /// Why a list with nothing yet could not be read; its retry is a refresh.
+    var errorMessage: String?
     let onAction: (WishlistBooksAction) -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 5)
@@ -94,7 +97,11 @@ struct WishlistBooksPage: View {
             filterMenu
         }
         .overlay {
-            if months.isEmpty {
+            if months.isEmpty, isLoading {
+                ProgressView()
+            } else if months.isEmpty, let errorMessage {
+                EmptyState.failure("Liste d'envies indisponible", message: errorMessage) { onAction(.refresh) }
+            } else if months.isEmpty {
                 if let emptyMessage {
                     EmptyState(systemImage: "bookmark", title: "Aucune envie", verbatim: emptyMessage)
                 } else {
