@@ -268,8 +268,24 @@ adb push "$E2E_DATA/goodreads-e2e.csv" /sdcard/Download/goodreads-e2e.csv >/dev/
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
   -d file:///sdcard/Download/goodreads-e2e.csv >/dev/null
 
+# Maestro starts on the e2e app, never on the launcher or the lock screen: a chapter's
+# common/home.yaml swipes down to unfold a folded tab bar, and over the launcher that swipe opens
+# the system shade, which then covers the relaunched app (the deletion of A failed three times
+# that way on 2026-12-15, in partial runs started from the launcher). The shade is closed, the
+# keyguard dismissed, and the app brought forward when another window has the focus.
+app_forward() {
+  adb shell input keyevent KEYCODE_WAKEUP
+  adb shell cmd statusbar collapse >/dev/null 2>&1
+  adb shell wm dismiss-keyguard
+  if ! adb shell dumpsys window | grep -q "mCurrentFocus=.*$APP_ID"; then
+    adb shell monkey -p $APP_ID -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    sleep 3
+  fi
+}
+
 run_maestro() { # <junit> <flows...>
   local junit=$1; shift
+  app_forward
   maestro --device "$SERIAL" test "$@" -e APP_ID=$APP_ID \
     --format junit --output "$RUN/$junit" --test-output-dir "$RUN/artifacts" \
     >>"$RUN/maestro.log" 2>&1 9>&-

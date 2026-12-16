@@ -56,6 +56,20 @@ name: Liste d'envies, ajout et guet d'une traduction
     visible: "De votre bibliothèque"
     timeout: 20000
 - takeScreenshot: screens/liste-envies-remplie
+# « Partager » on the wish list (09b7119c): its menu of lists, then « Idées cadeaux » handed to
+# Android's share sheet, which is not Shiori's and never captured. Copying closes it.
+- tapOn: "Partager"
+- tapOn: "Idées cadeaux"
+- extendedWaitUntil:
+    visible:
+      id: "com.android.intentresolver:id/copy"
+    timeout: 15000
+- assertVisible: ".*Mes idées cadeaux.*"
+- tapOn:
+    id: "com.android.intentresolver:id/copy"
+- extendedWaitUntil:
+    visible: "Liste d'envies"
+    timeout: 10000
 - scrollUntilVisible:
     element: "Découvertes"
     direction: DOWN

@@ -12,6 +12,9 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
 - extendedWaitUntil:
     visible: "Bel-Ami, .*"
     timeout: 20000
+# A book added today says « Aujourd'hui » under its cover (09b7119c), as a label of its own or
+# inside the poster's description.
+- assertVisible: ".*Aujourd'hui.*"
 - takeScreenshot: screens/accueil-pile
 - tapOn: "Bel-Ami, .*"
 - extendedWaitUntil:
@@ -70,6 +73,11 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
 - extendedWaitUntil:
     visible: "Bel-Ami E2E.*"
     timeout: 15000
+# The favourite, read today, says the month it was read under its cover in "Coups de cœur"
+# (« Déc. 2026 », 09b7119c), no longer the year.
+- assertVisible:
+    text: "[A-Z][a-zéû]+\\.? 20\\d\\d"
+    below: "Coups de cœur"
 - takeScreenshot: screens/bibliotheque
 - tapOn: "Bel-Ami E2E.*"
 - tapOn: "Plus d'actions"

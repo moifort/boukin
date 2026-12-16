@@ -68,6 +68,15 @@ name: Pile et filtres de la bibliothèque
     visible: "E2E Fondation Empire"
     timeout: 15000
 - back
+# The format chosen in the menu leads the pills with a cross: the cross takes it off, the
+# genres' « Tout » stays.
+- tapOn: "Retirer le filtre Livres audio"
+- extendedWaitUntil:
+    notVisible: "Retirer le filtre Livres audio"
+    timeout: 10000
+- assertVisible: "Tout"
+- assertVisible: "\\S+ 20\\d\\d"
+- takeScreenshot: screens/livres-filtre-retire
 - back
 # The books' status menu: the books being read.
 - tapOn:
