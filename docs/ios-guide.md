@@ -1,8 +1,8 @@
 # iOS Guide
 
-How the Shiori app is built: where a file goes, what a view may do, how a screen loads, pages,
+How the Boukin app is built: where a file goes, what a view may do, how a screen loads, pages,
 caches and refreshes, and how it is checked. Transposed from Vinarium's `docs/ios-guide.md`,
-then narrowed where Shiori decided differently.
+then narrowed where Boukin decided differently.
 
 The rules here are the target. Code written before them still diverges (see
 [Known divergences](#known-divergences)); new code follows the guide, and a screen is brought

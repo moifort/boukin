@@ -1,6 +1,6 @@
 # Google Play declarations
 
-What Shiori answers in Play Console > Policy and programs > App content, and in the store
+What Boukin answers in Play Console > Policy and programs > App content, and in the store
 settings. Checked against the code on 2026-11-25; change this file with the app.
 
 ## Store settings

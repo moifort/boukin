@@ -10,7 +10,7 @@
   <a href="https://shiori.polyforms.co">shiori.polyforms.co</a> · <a href="https://apps.apple.com/app/id6811938144">App Store</a>
 </p>
 
-> A *bouquin* is French for a well-loved book; Boukin spells it with the k of "book". The repository keeps its first name, Shiori.
+> A *bouquin* is French for a well-loved book; Boukin spells it with the k of "book". Shiori, its first name, stays in the identifiers that cannot change: the bundle id `com.polyforms.shiori.app`, the GCP project `shiori-polyforms`, the API host, the `shiori://` scheme, the Sentry projects and the Xcode targets.
 
 Boukin is your library in your pocket. Take a photo of a book cover: Boukin recognizes it and
 fills in its record for you — title, author, publisher, summary, genre and series. Novels,

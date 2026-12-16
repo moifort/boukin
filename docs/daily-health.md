@@ -1,6 +1,6 @@
 # Daily production health pass
 
-The runbook of the daily Shiori health routine: once a day, analyse the last 24 hours of costs,
+The runbook of the daily Boukin health routine: once a day, analyse the last 24 hours of costs,
 performance, user activity and monitoring in production, fix what is broken through a pull
 request merged once every check is green, and watch CI. Any change to the routine is made in this file and committed; the scheduled
 prompt only needs to point here.
