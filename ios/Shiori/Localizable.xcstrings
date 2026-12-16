@@ -113,22 +113,6 @@
         }
       }
     },
-    "%@ : %@ ★ en moyenne, sur %lld livres seulement." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$@ ★ on average, over only %3$lld books."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ : %2$@ ★ en moyenne, sur %3$lld livres seulement."
-          }
-        }
-      }
-    },
     "%@ : %lld livres" : {
       "localizations" : {
         "en" : {
@@ -657,22 +641,6 @@
         }
       }
     },
-    "%@ · %lld sur la pile" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$lld on the pile"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld sur la pile"
-          }
-        }
-      }
-    },
     "%@ · Tome %lld" : {
       "localizations" : {
         "en" : {
@@ -1049,34 +1017,6 @@
         }
       }
     },
-    "%lld jours par livre" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld day per book"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld days per book"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld jours par livre"
-          }
-        }
-      }
-    },
     "%lld livre(s) ajouté(s), %lld mis à jour." : {
       "localizations" : {
         "en" : {
@@ -1265,6 +1205,22 @@
         }
       }
     },
+    "%lld livres, %@ sur 5" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld books, %@ out of 5"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld livres, %@ sur 5"
+          }
+        }
+      }
+    },
     "%lld lus · %lld en cours · %lld à lire · %lld abandonnés" : {
       "localizations" : {
         "en" : {
@@ -1389,34 +1345,6 @@
         }
       }
     },
-    "%lld pages en moyenne" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld page on average"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld pages on average"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pages en moyenne"
-          }
-        }
-      }
-    },
     "%lld restantes" : {
       "localizations" : {
         "en" : {
@@ -1489,22 +1417,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld sur %2$lld"
-          }
-        }
-      }
-    },
-    "%lld sur %lld commencés" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld of %2$lld started"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld sur %2$lld commencés"
           }
         }
       }
@@ -1757,38 +1669,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ›"
-          }
-        }
-      }
-    },
-    "%lld%%" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%%"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%%"
-          }
-        }
-      }
-    },
-    "%lld%% de vos lectures" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% of your reading"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% de vos lectures"
           }
         }
       }
@@ -2445,6 +2325,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher l'identifiant"
+          }
+        }
+      }
+    },
+    "Afficher le nombre de livres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show book counts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le nombre de livres"
+          }
+        }
+      }
+    },
+    "Afficher les pourcentages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show percentages"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les pourcentages"
           }
         }
       }
@@ -3293,6 +3205,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun de vos livres audio n'est lu par %@."
+          }
+        }
+      }
+    },
+    "Aucun genre renseigné" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No genres assigned"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun genre renseigné"
           }
         }
       }
@@ -7057,22 +6985,6 @@
         }
       }
     },
-    "Déceptions" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letdowns"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Déceptions"
-          }
-        }
-      }
-    },
     "Décocher" : {
       "localizations" : {
         "en" : {
@@ -8209,6 +8121,22 @@
         }
       }
     },
+    "Goûts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goûts"
+          }
+        }
+      }
+    },
     "Guetter la sortie audio" : {
       "localizations" : {
         "en" : {
@@ -8285,22 +8213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gérer l’abonnement"
-          }
-        }
-      }
-    },
-    "Habitudes" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Habits"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Habitudes"
           }
         }
       }
@@ -10213,50 +10125,18 @@
         }
       }
     },
-    "Le pavé" : {
+    "Le plus abandonné, %@, %lld sur %lld commencés" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The doorstopper"
+            "value" : "Most often abandoned, %@, %lld of %lld started"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le pavé"
-          }
-        }
-      }
-    },
-    "Le plus abandonné" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Most dropped"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le plus abandonné"
-          }
-        }
-      }
-    },
-    "Le plus dévoré" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Most devoured"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le plus dévoré"
+            "value" : "Le plus abandonné, %@, %lld sur %lld commencés"
           }
         }
       }
@@ -10653,6 +10533,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les offres ne sont pas disponibles pour le moment."
+          }
+        }
+      }
+    },
+    "Les plus longs, %@, %lld pages en moyenne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longest books, %@, %lld pages on average"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus longs, %@, %lld pages en moyenne"
+          }
+        }
+      }
+    },
+    "Les plus vite lus, %@, %lld jours en moyenne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fastest reads, %@, %lld days on average"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus vite lus, %@, %lld jours en moyenne"
           }
         }
       }
@@ -12317,22 +12229,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Note de la série : %1$@ sur %2$lld"
-          }
-        }
-      }
-    },
-    "Note moyenne" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Average rating"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note moyenne"
           }
         }
       }
@@ -14497,18 +14393,34 @@
         }
       }
     },
-    "Pépite sous-explorée" : {
+    "Pépite" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Underexplored gem"
+            "value" : "Hidden gem"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pépite sous-explorée"
+            "value" : "Pépite"
+          }
+        }
+      }
+    },
+    "Pépite, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden gem, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pépite, %@"
           }
         }
       }
@@ -14817,18 +14729,18 @@
         }
       }
     },
-    "Records par genre" : {
+    "Records" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Records by genre"
+            "value" : "Records"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Records par genre"
+            "value" : "Records"
           }
         }
       }
@@ -17281,22 +17193,6 @@
         }
       }
     },
-    "Terres inexplorées" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uncharted lands"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terres inexplorées"
-          }
-        }
-      }
-    },
     "The Primal Hunter" : {
       "localizations" : {
         "en" : {
@@ -18273,22 +18169,6 @@
         }
       }
     },
-    "Valeurs sûres" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Safe bets"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valeurs sûres"
-          }
-        }
-      }
-    },
     "Valider" : {
       "localizations" : {
         "en" : {
@@ -19169,22 +19049,6 @@
         }
       }
     },
-    "Votre signature" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your signature"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre signature"
-          }
-        }
-      }
-    },
     "Vous" : {
       "localizations" : {
         "en" : {
@@ -19437,6 +19301,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "^[%lld livre attendu](inflect: true)"
+          }
+        }
+      }
+    },
+    "abandon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abandoned"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abandon"
+          }
+        }
+      }
+    },
+    "abandons" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abandoned"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abandons"
           }
         }
       }
@@ -19773,22 +19669,6 @@
         }
       }
     },
-    "genres explorés" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "genres explored"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "genres explorés"
-          }
-        }
-      }
-    },
     "guetté" : {
       "localizations" : {
         "en" : {
@@ -19853,6 +19733,38 @@
         }
       }
     },
+    "jour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "day"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jour"
+          }
+        }
+      }
+    },
+    "jours" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "days"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jours"
+          }
+        }
+      }
+    },
     "le %@" : {
       "localizations" : {
         "en" : {
@@ -19881,22 +19793,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "livre lu en %@"
-          }
-        }
-      }
-    },
-    "livres lus" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "books read"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "livres lus"
           }
         }
       }
@@ -20025,6 +19921,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "moyenne"
+          }
+        }
+      }
+    },
+    "page" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "page"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "page"
           }
         }
       }
@@ -20349,22 +20261,6 @@
         }
       }
     },
-    "À creuser" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Worth digging"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À creuser"
-          }
-        }
-      }
-    },
     "À découvrir" : {
       "localizations" : {
         "en" : {
@@ -20377,6 +20273,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À découvrir"
+          }
+        }
+      }
+    },
+    "À explorer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To explore"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À explorer"
           }
         }
       }

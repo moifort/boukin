@@ -23,11 +23,37 @@ struct ShowcaseScreen: View {
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
         "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-statistics", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
         "author", "author-empty", "narrator", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
     ]
+
+    /// A sample of the books behind the genre preview's figures, as when
+    /// the years snapshot holds only part of the shelf.
+    private static let genreBooks: [Book] = {
+        let covers: [(BookGenre, BookFormat, [String])] = [
+            (.fantasy, .book, ["fourth-wing", "nom-du-vent", "sorceleur-01", "peur-du-sage", "dcc-01"]),
+            (.scienceFiction, .book, ["hyperion", "dune", "fondation", "projet-derniere-chance"]),
+            (.crime, .book, ["dernier-meurtre", "maison-vide"]),
+            (.thriller, .book, ["shibumi", "silo"]),
+            (.historicalFiction, .book, ["notre-dame", "germinal"]),
+            (.essay, .book, ["sapiens"]),
+            (.adventure, .manga, ["one-piece-01", "one-piece-02"]),
+            (.horror, .book, ["buffalo-hunter"]),
+            (.literaryFiction, .book, ["etranger"]),
+            (.historicalFiction, .bandeDessinee, ["chateau-animaux-01"]),
+        ]
+        return covers.flatMap { genre, format, slugs in
+            slugs.map { slug in
+                Book(
+                    id: slug, title: genre.label, authors: [], format: format, genre: genre,
+                    coverURL: Showcase.cover(slug), status: .read
+                )
+            }
+        }
+    }()
 
     /// A friend's wishlist: the showcase wishes, without whom they came from.
     private static var friendWishesClient: FriendsClient {
@@ -911,6 +937,15 @@ struct ShowcaseScreen: View {
         case "statistics":
             inTab(.home) { NavigationStack {
                 StatisticsPage(dashboard: Showcase.dashboard, years: Showcase.readingYears) { _ in }
+            } }
+        case "genres", "genres-first":
+            inTab(.home) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    GenreInsightsPage(
+                        insights: name == "genres" ? .preview : .firstBook,
+                        books: name == "genres" ? Self.genreBooks : []
+                    )
+                }
             } }
         case "friend-statistics":
             // Pushed over the Amis tab, as the friend's "Statistiques" row opens it.

@@ -1,279 +1,288 @@
-import Charts
 import SwiftUI
 
-/// Each genre placed by how many of its books the reader finished against how
-/// they rated them, drawn straight on the page. The median count and the
-/// reader's average rating cut the map in four, each quarter washed in its own
-/// colour and fading out towards the edges into the page: what the reader reads
-/// a lot and likes, reads a lot out of habit, should read more of, and keeps
-/// being let down by. A genre is a bubble as large as its shelf.
+/// The horizontal dimension is the size of a shelf, the vertical one its
+/// rating. The first selection is the server's discovery when there is one.
 struct TasteMap: View {
     let tastes: [GenreInsights.Taste]
     let averageRating: Double
     let gem: GenreInsights.Taste?
 
-    /// The plot's size, once drawn: what the labels are laid out against.
-    @State private var plotSize: CGSize = .zero
+    @State private var selectedID: GenreInsights.Taste.ID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The middle of the genres' counts: left of it, a genre is read little.
-    private var medianCount: Double {
-        let counts = tastes.map(\.readCount).sorted()
-        guard !counts.isEmpty else { return 0 }
-        let middle = counts.count / 2
-        return counts.count.isMultiple(of: 2)
-            ? Double(counts[middle - 1] + counts[middle]) / 2
-            : Double(counts[middle])
-    }
-
-    private var ratingFloor: Double {
-        let lowest = tastes.map(\.averageRating).min() ?? 3
-        return min(3, ((lowest - 0.3) * 2).rounded(.down) / 2)
-    }
-
-    private let ratingCeiling = 5.4
-
-    private var countCeiling: Double {
-        Double((tastes.map(\.readCount).max() ?? 1) + 2)
+    private var selected: GenreInsights.Taste? {
+        tastes.first { $0.id == selectedID } ?? gem ?? tastes.first
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .trailing, spacing: 2) {
-                chart
-                    .frame(height: 280)
-                // Below the chart rather than as its axis label, which the
-                // quarter washes leave undrawn.
-                Text("Livres lus")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 12)
-            if let gem {
-                gemCallout(gem)
+        if let selected {
+            VStack(spacing: 0) {
+                // A menu keeps every place reachable, including two shelves
+                // with exactly the same number of books and average rating.
+                Menu {
+                    ForEach(tastes) { taste in
+                        Button { select(taste) } label: {
+                            Text(taste.label)
+                            Text(summary(taste))
+                        }
+                    }
+                } label: {
+                    detail(selected)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .accessibilityLabel(selected.label)
+                .accessibilityValue(summary(selected))
+                .accessibilityIdentifier("genre-taste")
+                GeometryReader { proxy in
+                    let plot = Plot(tastes: tastes, average: averageRating, width: proxy.size.width)
+                    chart(plot, selected: selected)
+                }
+                .frame(height: 260)
+                .padding(.horizontal, -20)
             }
         }
     }
 
-    private var chart: some View {
-        let sides = labelSides
-        return Chart(tastes) { taste in
-            PointMark(
-                x: .value("Livres lus", taste.readCount),
-                y: .value("Note moyenne", taste.averageRating)
-            )
-            .symbol { bubble(taste, side: sides[taste.id] ?? .trailing) }
+    private func select(_ taste: GenreInsights.Taste) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) { selectedID = taste.id }
+    }
+
+    private func color(_ taste: GenreInsights.Taste) -> Color {
+        if taste == gem { return Color(red: 1, green: 0.86, blue: 0.52) }
+        return taste.genre.tint.mix(with: .white, by: 0.35)
+    }
+
+    private func rating(_ taste: GenreInsights.Taste) -> String {
+        taste.averageRating.formatted(.number.precision(.fractionLength(1)))
+    }
+
+    private func summary(_ taste: GenreInsights.Taste) -> String {
+        String(localized: "\(taste.readCount) livres, \(rating(taste)) sur 5")
+    }
+
+    private func detail(_ taste: GenreInsights.Taste) -> some View {
+        let accent = color(taste)
+        return HStack(spacing: 7) {
+            if taste == gem {
+                Image(systemName: "sparkles")
+                    .font(.title3)
+                    .foregroundStyle(accent)
+            }
+            Text(taste.label)
+                .font(.system(.title2, design: .rounded, weight: .bold))
+                .foregroundStyle(accent)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Text("\(taste.readCount) livres")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white.opacity(0.84))
+            Text(rating(taste))
+                .font(.system(.title3, design: .rounded, weight: .bold))
+                .contentTransition(.numericText())
+            Image(systemName: "star.fill")
+                .font(.body)
+                .foregroundStyle(accent)
         }
-        .chartXScale(domain: 0...countCeiling)
-        .chartYScale(domain: ratingFloor...ratingCeiling)
-        .chartXAxis {
-            AxisMarks(values: Array(stride(from: 0, through: countCeiling, by: countCeiling > 12 ? 5 : 2))) { _ in
-                AxisValueLabel()
+        .lineLimit(1)
+        .minimumScaleFactor(0.72)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(minHeight: 75)
+        .contentShape(.rect)
+    }
+
+    private func chart(_ plot: Plot, selected: GenreInsights.Taste) -> some View {
+        let focus = plot.point(selected)
+        let accent = color(selected)
+        let labels = plot.labels(highlight: selected == gem ? selected : nil)
+        return ZStack(alignment: .topLeading) {
+            Ellipse()
+                .fill(.radialGradient(
+                    colors: [accent.opacity(0.12), .clear], center: .center, startRadius: 0, endRadius: 140
+                ))
+                .frame(width: 290, height: 245)
+                .position(focus)
+                .allowsHitTesting(false)
+            axes(plot)
+            if selected == gem {
+                Path {
+                    $0.move(to: CGPoint(x: focus.x, y: -4))
+                    $0.addLine(to: CGPoint(x: focus.x, y: focus.y - 21))
+                }
+                .stroke(accent.opacity(0.8), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [2, 4]))
+            }
+
+            ForEach(tastes) { taste in
+                let point = plot.point(taste)
+                let active = taste == selected
+                Button { select(taste) } label: {
+                    bubble(size: plot.diameter(taste), tint: color(taste), active: active)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(taste == gem ? Text("Pépite, \(taste.label)") : Text(taste.label))
+                .accessibilityValue(summary(taste))
+                .accessibilityAddTraits(active ? .isSelected : [])
+                .position(point)
+                .zIndex(active ? 1 : 0)
+
+                if let label = labels[taste.id] {
+                    Button { select(taste) } label: {
+                        Text(label.title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(active ? color(taste) : .white)
+                            .fixedSize()
+                            .padding(.vertical, 4)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHidden(true)
+                    .position(label.center)
+                }
             }
         }
-        .chartYAxis {
-            AxisMarks(position: .leading, values: Array(stride(from: ratingFloor.rounded(.up), through: 5, by: 1))) { value in
-                AxisValueLabel {
-                    if let rating = value.as(Double.self) {
-                        HStack(spacing: 1) {
-                            Image(systemName: "star.fill").imageScale(.small)
-                            Text("\(Int(rating))")
-                        }
+    }
+
+    private func axes(_ plot: Plot) -> some View {
+        ZStack(alignment: .topLeading) {
+            Text("Note").padding(.leading, 20)
+            Text("Livres lus")
+                .padding(.trailing, 20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            ForEach(plot.low...5, id: \.self) { value in
+                let y = plot.y(Double(value))
+                Text(value, format: .number).position(x: 25, y: y)
+                rule(from: CGPoint(x: 45, y: y), to: CGPoint(x: plot.width - 20, y: y))
+            }
+            ForEach(plot.ticks, id: \.self) { count in
+                Text(count, format: .number.notation(.compactName))
+                    .position(x: plot.x(Double(count)), y: 222)
+            }
+            let average = plot.y(averageRating)
+            rule(from: CGPoint(x: 45, y: average), to: CGPoint(x: plot.width - 20, y: average))
+                .opacity(0.9)
+            let middle = plot.x(plot.median)
+            rule(from: CGPoint(x: middle, y: 21), to: CGPoint(x: middle, y: 207))
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(.white.opacity(0.65))
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    private func rule(from start: CGPoint, to end: CGPoint) -> some View {
+        Path { path in
+            path.move(to: start)
+            path.addLine(to: end)
+        }
+        .stroke(.white.opacity(0.16), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+    }
+
+    private func bubble(size: CGFloat, tint: Color, active: Bool) -> some View {
+        Circle()
+            .fill(.radialGradient(
+                colors: [tint.opacity(0.42), tint], center: .center, startRadius: 0, endRadius: size * 0.62
+            ))
+            .overlay {
+                Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1)
+                Ellipse().fill(.white.opacity(0.8))
+                    .frame(width: size * 0.36, height: size * 0.14)
+                    .blur(radius: 1.3)
+                    .offset(x: -size * 0.12, y: -size * 0.32)
+                Ellipse().fill(.white.opacity(0.75))
+                    .frame(width: size * 0.55, height: size * 0.22)
+                    .blur(radius: 2)
+                    .offset(y: size * 0.32)
+            }
+            .frame(width: size, height: size)
+            .shadow(color: tint.opacity(0.65), radius: 7)
+            .overlay {
+                if active { Circle().stroke(tint, lineWidth: 1.5).padding(-4) }
+            }
+            .scaleEffect(active ? 1.18 : 1)
+    }
+}
+
+private extension TasteMap {
+    struct Plot {
+        typealias Taste = GenreInsights.Taste
+        let tastes: [Taste]
+        let width: CGFloat
+        let low: Int
+        let high: Int
+        let median: Double
+
+        init(tastes: [Taste], average: Double, width: CGFloat) {
+            self.tastes = tastes
+            self.width = width
+            let counts = tastes.map(\.readCount).sorted()
+            high = (counts.last ?? 1) + 1
+            // The overall average includes books with no place on the map.
+            low = Int(floor(min(3, average, tastes.map(\.averageRating).min() ?? 3)))
+            median = Double(counts[(counts.count - 1) / 2] + counts[counts.count / 2]) / 2
+        }
+
+        var ticks: [Int] {
+            let step = max(1, Int(ceil(Double(high - 1) / (high >= 100 ? 5 : 8))))
+            return Array(stride(from: max(2, step), through: high, by: step))
+        }
+
+        func x(_ count: Double) -> CGFloat { 45 + (width - 73) * (count - 1) / Double(high - 1) }
+        func y(_ rating: Double) -> CGFloat { 33 + 164 * (5 - rating) / Double(5 - low) }
+
+        func point(_ taste: Taste) -> CGPoint {
+            CGPoint(x: x(Double(taste.readCount)), y: y(taste.averageRating))
+        }
+
+        func diameter(_ taste: Taste) -> CGFloat {
+            14 + 14 * CGFloat(taste.readCount) / CGFloat(high)
+        }
+
+        /// Keep text clear of neighbours and axes. The menu and the selected
+        /// name above the plot also cover long or coincident subgenres.
+        struct Label {
+            let title: String
+            let center: CGPoint
+        }
+
+        func labels(highlight: Taste?) -> [Taste.ID: Label] {
+            let bounds = CGRect(x: 38, y: 16, width: width - 49, height: 192)
+            var occupied = tastes.map { taste in
+                let center = point(taste)
+                let radius = diameter(taste) * 0.59 + 5
+                return CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+            }
+            let font = UIFont.systemFont(ofSize: 13, weight: .semibold)
+            var labels = [Taste.ID: Label]()
+            for taste in tastes.sorted(by: { $0.readCount > $1.readCount }) {
+                let name = taste == highlight ? String(localized: "Pépite") : taste.label
+                let size = (name as NSString).size(withAttributes: [.font: font])
+                let center = point(taste)
+                let radius = diameter(taste) * 0.59 + 9
+                let dx = size.width / 2 + radius
+                let dy = size.height / 2 + radius
+                let placements: [(CGFloat, CGFloat)] = [
+                    (dx, 0), (-dx, 0), (dx, -5), (-dx, -5), (dx, 5), (-dx, 5),
+                    (0, dy), (0, -dy),
+                ]
+                for offset in placements {
+                    let anchor = CGPoint(x: center.x + offset.0, y: center.y + offset.1)
+                    let rect = CGRect(
+                        x: anchor.x - size.width / 2, y: anchor.y - size.height / 2,
+                        width: size.width, height: size.height
+                    )
+                    if bounds.contains(rect), !occupied.contains(where: { $0.intersects(rect) }) {
+                        occupied.append(rect.insetBy(dx: -1, dy: -1))
+                        labels[taste.id] = Label(title: name, center: anchor)
+                        break
                     }
                 }
             }
+            return labels
         }
-        .chartBackground { proxy in
-            GeometryReader { geometry in
-                if let plotFrame = proxy.plotFrame {
-                    quarters(in: geometry[plotFrame], proxy: proxy)
-                        .onGeometryChange(for: CGSize.self) { $0.size } action: { plotSize = $0 }
-                }
-            }
-        }
-        .chartPlotStyle { plot in
-            plot
-                .overlay(alignment: .topLeading) { quadrant("À creuser", color: .orange) }
-                .overlay(alignment: .topTrailing) { quadrant("Valeurs sûres", color: .green) }
-                .overlay(alignment: .bottomLeading) { quadrant("Déceptions", color: .red) }
-                .overlay(alignment: .bottomTrailing) { quadrant("Habitudes", color: .gray) }
-        }
-    }
-
-    /// The four washes, behind the bubbles, split where the median and the
-    /// average fall and faded out on every side so the map has no edge.
-    private func quarters(in frame: CGRect, proxy: ChartProxy) -> some View {
-        let splitX = (proxy.position(forX: medianCount) ?? frame.width / 2)
-        let splitY = (proxy.position(forY: averageRating) ?? frame.height / 2)
-        return ZStack(alignment: .topLeading) {
-            wash(.orange, x: 0, y: 0, width: splitX, height: splitY)
-            wash(.green, x: splitX, y: 0, width: frame.width - splitX, height: splitY)
-            wash(.red, x: 0, y: splitY, width: splitX, height: frame.height - splitY)
-            wash(.gray, x: splitX, y: splitY, width: frame.width - splitX, height: frame.height - splitY)
-        }
-        .frame(width: frame.width, height: frame.height, alignment: .topLeading)
-        .mask(fade(.horizontal))
-        .mask(fade(.vertical))
-        .offset(x: frame.minX, y: frame.minY)
-    }
-
-    private func wash(_ color: Color, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) -> some View {
-        color.opacity(0.16)
-            .frame(width: max(0, width), height: max(0, height))
-            .offset(x: x, y: y)
-    }
-
-    private func fade(_ axis: Axis) -> LinearGradient {
-        LinearGradient(
-            stops: [
-                .init(color: .clear, location: 0),
-                .init(color: .black, location: 0.22),
-                .init(color: .black, location: 0.78),
-                .init(color: .clear, location: 1),
-            ],
-            startPoint: axis == .horizontal ? .leading : .top,
-            endPoint: axis == .horizontal ? .trailing : .bottom
-        )
-    }
-
-    /// A glossy bubble, as large as the genre's shelf, named on the side
-    /// `labelSides` gave it; the gem rings itself. The name hangs off the bubble
-    /// rather than being a chart annotation, which loses its anchor on a symbol
-    /// drawn as a view.
-    private func bubble(_ taste: GenreInsights.Taste, side: LabelSide) -> some View {
-        let size = bubbleSize(taste)
-        let isGem = taste == gem
-        return Circle()
-            .fill(taste.genre.tint.gradient)
-            .overlay(Circle().stroke(.white, lineWidth: 2))
-            .frame(width: size, height: size)
-            .shadow(color: taste.genre.tint.opacity(0.45), radius: 4, y: 1)
-            .background {
-                if isGem {
-                    Circle()
-                        .stroke(taste.genre.tint.opacity(0.5), lineWidth: 1.5)
-                        .frame(width: size + 10, height: size + 10)
-                }
-            }
-            .overlay {
-                Text(taste.label)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(isGem ? taste.genre.tint : Color(.secondaryLabel))
-                    .fixedSize()
-                    .offset(labelOffset(taste, side: side))
-            }
-    }
-
-    private func bubbleSize(_ taste: GenreInsights.Taste) -> CGFloat {
-        12 + 14 * CGFloat(taste.readCount) / CGFloat(countCeiling)
-    }
-
-    // MARK: - Label layout
-
-    /// Where a bubble's name reads: beside it on either hand, or under it when
-    /// both hands are taken.
-    private enum LabelSide: CaseIterable {
-        case trailing, leading, below
-    }
-
-    private static let labelFont = UIFont.systemFont(
-        ofSize: UIFont.preferredFont(forTextStyle: .caption2).pointSize,
-        weight: .medium
-    )
-
-    private func labelGap(_ taste: GenreInsights.Taste) -> CGFloat {
-        taste == gem ? 7 : 4
-    }
-
-    private func labelSize(_ taste: GenreInsights.Taste) -> CGSize {
-        (taste.label as NSString).size(withAttributes: [.font: Self.labelFont])
-    }
-
-    /// How far the name's centre sits from the bubble's.
-    private func labelOffset(_ taste: GenreInsights.Taste, side: LabelSide) -> CGSize {
-        let label = labelSize(taste)
-        let reach = bubbleSize(taste) / 2 + labelGap(taste)
-        return switch side {
-        case .trailing: CGSize(width: reach + label.width / 2, height: 0)
-        case .leading: CGSize(width: -(reach + label.width / 2), height: 0)
-        case .below: CGSize(width: 0, height: reach + label.height / 2 - 2)
-        }
-    }
-
-    /// The bubble's centre on the plot, in points.
-    private func centre(_ taste: GenreInsights.Taste) -> CGPoint {
-        CGPoint(
-            x: plotSize.width * CGFloat(Double(taste.readCount) / countCeiling),
-            y: plotSize.height
-                * CGFloat((ratingCeiling - taste.averageRating) / (ratingCeiling - ratingFloor))
-        )
-    }
-
-    /// Every name's side, laid out once for the whole map: the most read first,
-    /// each taking the first side that runs into no bubble and no name already
-    /// placed, nor off the plot; when none is free, the side that overlaps
-    /// least. Nothing is measured before the plot is drawn, when every name
-    /// reads on the right.
-    private var labelSides: [GenreInsights.Taste.ID: LabelSide] {
-        guard plotSize != .zero else { return [:] }
-        // The axis labels leave a little room past either edge of the plot.
-        let bounds = CGRect(origin: .zero, size: plotSize).insetBy(dx: -24, dy: -8)
-        var taken = tastes.map { taste in
-            let size = bubbleSize(taste)
-            let centre = centre(taste)
-            return CGRect(x: centre.x - size / 2, y: centre.y - size / 2, width: size, height: size)
-        }
-        var sides: [GenreInsights.Taste.ID: LabelSide] = [:]
-        for taste in tastes.sorted(by: { $0.readCount > $1.readCount }) {
-            let candidates = LabelSide.allCases.map { side in
-                let label = labelSize(taste)
-                let offset = labelOffset(taste, side: side)
-                let centre = centre(taste)
-                let rect = CGRect(
-                    x: centre.x + offset.width - label.width / 2,
-                    y: centre.y + offset.height - label.height / 2,
-                    width: label.width,
-                    height: label.height
-                )
-                let overlap = taken.reduce(0) { $0 + area($1.intersection(rect)) }
-                let outside = area(rect) - area(bounds.intersection(rect))
-                return (side: side, rect: rect, cost: overlap + outside)
-            }
-            let best = candidates.first { $0.cost == 0 } ?? candidates.min { $0.cost < $1.cost }!
-            sides[taste.id] = best.side
-            taken.append(best.rect)
-        }
-        return sides
-    }
-
-    private func area(_ rect: CGRect) -> CGFloat {
-        rect.isNull ? 0 : rect.width * rect.height
-    }
-
-    private func quadrant(_ text: LocalizedStringKey, color: Color) -> some View {
-        Text(text)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(color.opacity(0.85))
-            .padding(6)
-            .allowsHitTesting(false)
-    }
-
-    private func gemCallout(_ gem: GenreInsights.Taste) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "sparkles")
-                .font(.title3)
-                .foregroundStyle(gem.genre.tint.gradient)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Pépite sous-explorée")
-                    .font(.subheadline.weight(.semibold))
-                Text("\(gem.label) : \(gem.averageRating.formatted(.number.precision(.fractionLength(1)))) ★ en moyenne, sur \(gem.readCount) livres seulement.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .background(gem.genre.tint.opacity(0.1), in: .rect(cornerRadius: 14))
     }
 }
 
@@ -283,6 +292,7 @@ struct TasteMap: View {
         averageRating: GenreInsights.preview.averageRating ?? 4,
         gem: GenreInsights.preview.gem
     )
-    .padding()
-    .background(Color(.systemGroupedBackground))
+    .padding(.horizontal, 20)
+    .background(.black)
+    .environment(\.colorScheme, .dark)
 }
