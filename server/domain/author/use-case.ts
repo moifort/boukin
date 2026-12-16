@@ -2,6 +2,7 @@ import { match } from 'ts-pattern'
 import { AdminCommand } from '~/domain/admin/command'
 import {
   heartedOnly,
+  holdsOnlyAFace,
   inActivityOrder,
   inAuthorOrder,
   inNameOrder,
@@ -264,14 +265,16 @@ export namespace AuthorUseCase {
   }
 
   /** The stored catalogue, as `catalogueOf` reads it, without asking the
-   *  model: `unasked` when building one is what would come next. */
+   *  model: `unasked` when building one is what would come next — for an entry
+   *  holding only a face set by hand too, unless the model already failed on
+   *  the author. */
   const storedCatalogueOf = async (
     shelved: ShelvedAuthor<Book>,
   ): Promise<Author | undefined | 'unasked'> => {
     const known = await AuthorQuery.byKey(shelved.key)
-    if (known)
+    if (known && !holdsOnlyAFace(known))
       return isPortraitWorthSeeking(known, new Date()) ? AuthorCommand.seekPortrait(known) : known
-    if (await AuthorQuery.lastMiss(shelved.key)) return undefined
+    if (await AuthorQuery.lastMiss(shelved.key)) return known
     return 'unasked'
   }
 

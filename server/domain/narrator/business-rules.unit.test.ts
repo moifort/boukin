@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { NarratorName } from '~/domain/book/types'
-import { isWorthDescribing } from '~/domain/narrator/business-rules'
+import { isDescribed, isWorthDescribing } from '~/domain/narrator/business-rules'
 import type { Narrator, NarratorKey } from '~/domain/narrator/types'
 
 const now = new Date('2026-10-27T12:00:00Z')
@@ -20,6 +20,17 @@ describe('isWorthDescribing', () => {
 
   test('never asks again about one described', () => {
     expect(isWorthDescribing(entry({ cataloguedAt: daysAgo(400) }), now)).toBe(false)
+    expect(isWorthDescribing(entry({ corrected: ['biography'] }), now)).toBe(false)
+  })
+
+  test('still asks about one given only a face by hand', () => {
+    const faceOnly = entry({
+      portraitUrl: 'https://x.test/face.jpg' as never,
+      corrected: ['portraitUrl'],
+    })
+    expect(isWorthDescribing(faceOnly, now)).toBe(true)
+    expect(isDescribed(faceOnly)).toBe(false)
+    expect(isDescribed(entry({ corrected: ['portraitUrl', 'birthYear'] }))).toBe(true)
   })
 
   test('asks again about a miss a month on, not before', () => {

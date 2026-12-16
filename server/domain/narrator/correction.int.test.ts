@@ -18,6 +18,7 @@ mock.module('~/domain/author/infrastructure/wikipedia', () => ({
 
 const { NarratorCommand } = await import('~/domain/narrator/command')
 const { NarratorQuery } = await import('~/domain/narrator/query')
+const { isWorthDescribing } = await import('~/domain/narrator/business-rules')
 const { narratorKeyOf, NarratorBiography } = await import('~/domain/narrator/primitives')
 const { NarratorName } = await import('~/domain/book/primitives')
 
@@ -64,5 +65,19 @@ describe('writers of one narrator crossing', () => {
     await NarratorCommand.seekPortrait(stale)
 
     expect(String((await NarratorQuery.byKey(key))?.biography)).toBe('Corrigée.')
+  })
+
+  test('a face set by hand leaves the narrator to be described, and is kept', async () => {
+    const face = 'https://example.com/holdbrook-smith.jpg'
+    const known = await NarratorCommand.correct(undefined, key, name, {
+      portraitUrl: face as never,
+    })
+    expect(isWorthDescribing(known, new Date())).toBe(true)
+    answers = [described]
+
+    const { narrator } = await NarratorCommand.catalogueFromWeb(known, key, name, 'fr')
+
+    expect(String(narrator.biography)).toBe('Comédien et lecteur.')
+    expect(String(narrator.portraitUrl)).toBe(face)
   })
 })

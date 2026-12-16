@@ -46,12 +46,18 @@ export const unshelvedNarratorOf = <Book>(
     ? { key, name, books: [], seriesIds: [], shelvedAt: now, favoriteCount: Count(0) }
     : undefined
 
-/** Whether the model is to be asked who a narrator is: never once described
- *  or corrected by a reader, and not a month after it failed on them — every
- *  opening would otherwise wait on the same grounded call. */
+/** Whether a reader wrote by hand something of who the narrator is: a face
+ *  set alone says nothing of them, and leaves the model to describe them. */
+const isDescribedByHand = (known: Narrator): boolean =>
+  Boolean(known.corrected?.some((field) => field !== 'portraitUrl'))
+
+/** Whether the model is to be asked who a narrator is: never once described,
+ *  nor described by a reader's hand, and not a month after it failed on them —
+ *  every opening would otherwise wait on the same grounded call. A face set by
+ *  hand is no description: the model is still asked, and the face is kept. */
 export const isWorthDescribing = (known: Narrator | undefined, now: Date): boolean => {
   if (!known) return true
-  if (known.cataloguedAt || known.corrected?.length) return false
+  if (known.cataloguedAt || isDescribedByHand(known)) return false
   if (!known.missedAt) return true
   return now.getTime() - known.missedAt.getTime() >= PORTRAIT_RETRY_DAYS * 86_400_000
 }
@@ -59,4 +65,4 @@ export const isWorthDescribing = (known: Narrator | undefined, now: Date): boole
 /** Whether the page has anything to say of who the narrator is: described by
  *  the model, or by a reader's hand. */
 export const isDescribed = (known: Narrator | undefined): known is Narrator =>
-  Boolean(known?.cataloguedAt || known?.corrected?.length)
+  Boolean(known && (known.cataloguedAt || isDescribedByHand(known)))

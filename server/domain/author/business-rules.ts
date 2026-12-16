@@ -378,6 +378,18 @@ export const isPortraitWorthSeeking = (
   return now.getTime() - author.portraitSoughtAt.getTime() >= PORTRAIT_RETRY_DAYS * 86_400_000
 }
 
+/** Whether an author's entry holds nothing but a face set by hand: no
+ *  bibliography and no fact written by the model or a reader. Such an entry
+ *  awaits its catalogue, which the next opening builds, keeping the face. */
+export const holdsOnlyAFace = (
+  author: Pick<Author, 'series' | 'books' | 'biography' | 'corrected'>,
+): boolean =>
+  author.series.length === 0 &&
+  author.books.length === 0 &&
+  !author.biography &&
+  Boolean(author.corrected?.length) &&
+  (author.corrected ?? []).every((field) => field === 'portraitUrl')
+
 /** A shared catalogue entry a reader may correct by hand: an author's, a
  *  narrator's. `corrected` names the fields written by hand. */
 type Correctable<Field extends string> = { corrected?: Field[]; portraitSoughtAt?: Date }

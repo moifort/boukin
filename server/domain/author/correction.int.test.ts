@@ -131,6 +131,19 @@ describe('correcting an author', () => {
     })
   })
 
+  test('a face set on an author nobody opened leaves the catalogue to be built, face kept', async () => {
+    await AuthorUseCase.correct(reader, key, 'fr', {
+      portraitUrl: PortraitUrl('https://example.com/sanderson.jpg'),
+    })
+
+    answers = [sanderson]
+    const opened = await AuthorUseCase.page(reader, key, 'fr')
+
+    expect(answers).toEqual([])
+    expect(opened?.catalogue?.books.map((book) => book.title)).toEqual([BookTitle('Elantris')])
+    expect(opened?.author.portraitUrl).toBe(PortraitUrl('https://example.com/sanderson.jpg'))
+  })
+
   test('refuses an address that serves no image', async () => {
     notImages.add('https://example.com/page')
 
