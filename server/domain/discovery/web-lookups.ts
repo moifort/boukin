@@ -1,6 +1,7 @@
-// The web looks behind Découvrir: a saga, an author or a narrator searched
-// for with a grounded model call, its finds checked against Audible and Amazon,
-// and the watch kept for every reader who follows it. Split from use-case.ts,
+// The web looks behind Découvrir: a saga or an author searched for with a
+// grounded model call, its finds checked against Audible and Amazon, a
+// narrator read off Audible's catalogue, and the watch kept for every reader
+// who follows it. Split from use-case.ts,
 // which decides what to look up and when.
 
 import { AdminCommand } from '~/domain/admin/command'
@@ -22,20 +23,15 @@ import {
 import { DiscoveryCommand } from '~/domain/discovery/command'
 import { amazonEditionOf } from '~/domain/discovery/infrastructure/amazon-catalogue'
 import {
+  audibleNarratedBy,
   audibleProductOf,
   audibleSeriesOf,
 } from '~/domain/discovery/infrastructure/audible-catalogue'
-import { narratedWorksFrom, volumesFrom, worksFrom } from '~/domain/discovery/parsing'
-import {
-  authorReleasesPrompt,
-  narratorReleasesPrompt,
-  releasesPrompt,
-} from '~/domain/discovery/prompts'
+import { volumesFrom, worksFrom } from '~/domain/discovery/parsing'
+import { authorReleasesPrompt, releasesPrompt } from '~/domain/discovery/prompts'
 import {
   AUTHOR_RELEASES_SCHEMA,
   type AuthorReleasesOutput,
-  NARRATOR_RELEASES_SCHEMA,
-  type NarratorReleasesOutput,
   RELEASES_SCHEMA,
   type ReleasesOutput,
 } from '~/domain/discovery/schemas'
@@ -43,7 +39,6 @@ import type {
   AuthorWatch,
   FoundVolume,
   FoundWork,
-  NarratedWork,
   NarratorWatch,
   SagaWatch,
   WatchedAuthor,
@@ -51,12 +46,16 @@ import type {
   WatchedSaga,
 } from '~/domain/discovery/types'
 import { SeriesCommand } from '~/domain/series/command'
+import { dayMinus } from '~/domain/shared/release-date'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
 import { slugify } from '~/utils/slug'
 
 const logger = createLogger('discovery')
+
+/** How far back a narrator's recordings are kept: what Actualités shows of them. */
+const NARRATED_SINCE_DAYS = 365
 
 /** How many grounded calls run side by side: a library of sagas is caught up
  *  over a few hours rather than in one request the function would not live
@@ -404,36 +403,29 @@ const lookUpAuthor = async (
 
 // MARK: - The narrators
 
-/** Look these narrators up on the web, a few side by side, until the budget is
- *  spent, keeping each watch in `watches`. Mirrors the authors' pass: a lookup
- *  that fails leaves its narrator as they were, and a refusal for want of
- *  Gemini credit ends the pass. */
+/** Look these narrators up on Audible, a few side by side, until the budget
+ *  is spent, keeping each watch in `watches`. A lookup that fails leaves its
+ *  narrator as they were, for the next pass. */
 export const lookUpAllNarrators = async (
   narrators: readonly WatchedNarrator[],
   watches: Map<string, NarratorWatch>,
   now: Date,
   overBudget: () => boolean,
-): Promise<{ watched: number; failed: number; deferred: number; refused: boolean }> => {
+): Promise<{ watched: number; failed: number; deferred: number }> => {
   let watched = 0
   let failed = 0
-  let refusal: unknown
   for (let start = 0; start < narrators.length; start += CALLS_AT_ONCE) {
-    if (refusal || overBudget()) {
-      if (refusal) logger.warn('release watch stopped, AI credit spent', { error: refusal })
-      return { watched, failed, deferred: narrators.length - start, refused: refusal !== undefined }
-    }
+    if (overBudget()) return { watched, failed, deferred: narrators.length - start }
     const found = await Promise.all(
       narrators.slice(start, start + CALLS_AT_ONCE).map(async (narrator) => {
         try {
           return await lookUpNarrator(narrator, watches.get(narratorWatchKeyOf(narrator)), now)
         } catch (error) {
           failed += 1
-          if (isSpendCapReached(error)) refusal = error
-          else
-            logger.warn('narrator release lookup failed', {
-              error,
-              narrator: narratorWatchKeyOf(narrator),
-            })
+          logger.warn('narrator release lookup failed', {
+            error,
+            narrator: narratorWatchKeyOf(narrator),
+          })
           return undefined
         }
       }),
@@ -444,38 +436,26 @@ export const lookUpAllNarrators = async (
       watches.set(watch.key, watch)
     }
   }
-  if (refusal) logger.warn('release watch stopped, AI credit spent', { error: refusal })
-  return { watched, failed, deferred: 0, refused: refusal !== undefined }
+  return { watched, failed, deferred: 0 }
 }
 
-/** Look one narrator up in one language and keep what was found: a recording
- *  kept with its ASIN only once Audible's own catalogue confirms it, dated as
- *  Audible dates it. One grounded call, shared by every reader who follows
- *  them, every three months. */
+/** Look one narrator up in one language and keep what was found: the
+ *  recordings Audible's own catalogue lists in their voice, out since a year
+ *  and at least their latest few, dated and with the ASIN Audible sells them
+ *  under. No model is called: the search by narrator is free and exact.
+ *  Shared by every reader who follows them. */
 const lookUpNarrator = async (
   narrator: WatchedNarrator,
   previous: NarratorWatch | undefined,
   now: Date,
 ): Promise<NarratorWatch> => {
   const today = todayOf(now)
-  const since = new Date(now.getTime() - AUTHOR_RECENT_DAYS * 86_400_000).toISOString().slice(0, 10)
-  const { value, usage } = await generate<NarratorReleasesOutput>({
-    step: 'discovery-narrator-releases',
-    parts: [{ text: narratorReleasesPrompt(narrator, today, since) }],
-    responseSchema: NARRATOR_RELEASES_SCHEMA,
-    grounded: true,
-  })
-  await recordUsage(usage)
-  const known = new Map((previous?.works ?? []).map((work) => [slugify(work.title), work]))
-  const found: NarratedWork[] = []
-  for (const work of narratedWorksFrom(value.works ?? [])) {
-    const confirmed = await confirmedOnAudible(
-      work,
-      known.get(slugify(work.title)),
-      narrator.language,
-    )
-    found.push({ ...confirmed, authors: work.authors })
-  }
+  const found = await audibleNarratedBy(
+    narrator.name,
+    narrator.language,
+    dayMinus(today, NARRATED_SINCE_DAYS),
+  )
+  if (found === 'unreachable') throw new Error('Audible catalogue unreachable')
   const watch: NarratorWatch = {
     key: narratorWatchKeyOf(narrator),
     narratorKey: narrator.narratorKey,

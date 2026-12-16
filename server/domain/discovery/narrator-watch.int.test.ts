@@ -10,34 +10,40 @@ mock.module('~/system/object-store', () => ({
 }))
 mock.module('~/system/apns', () => ({ Apns: { send: async () => 'sent' } }))
 
-const narratorCalls: string[] = []
+// The model is asked of sagas and authors only, and finds nothing here.
 mock.module('~/system/gemini', () => ({
-  generate: async ({ parts }: { parts: { text: string }[] }) => {
-    const text = parts[0]?.text ?? ''
-    const narrator = text.match(/suit le narrateur (.+?) en /)?.[1]
-    if (narrator) narratorCalls.push(narrator)
-    return {
-      usage: { promptTokens: 1, outputTokens: 1, thinkingTokens: 0, searches: 4 },
-      value: narrator
-        ? {
-            works: [
-              { title: 'Fondation', authors: ['Isaac Asimov'], date: '2026-10-20' },
-              { title: 'Terre et Fondation', authors: ['Isaac Asimov'], date: '2026-12-02' },
-              { title: 'Déjà chez vous', authors: ['Isaac Asimov'], date: '2026-10-25' },
-              { title: 'Trop ancien', authors: ['Isaac Asimov'], date: '2025-06-01' },
-              { title: 'Sans date', authors: ['Isaac Asimov'] },
-              { title: 'Sans auteur', authors: [], date: '2026-10-26' },
-            ],
-          }
-        : { works: [], volumes: [] },
-    }
-  },
+  generate: async () => ({
+    usage: { promptTokens: 1, outputTokens: 1, thinkingTokens: 0, searches: 4 },
+    value: { works: [], volumes: [] },
+  }),
 }))
+// A narrator is read off Audible's catalogue, which answers what it lists in
+// their voice, already narrowed to the year and their latest five.
+const narratorCalls: string[] = []
+const at = (title: string, date: string) => ({
+  title,
+  authors: ['Isaac Asimov'],
+  date,
+  asin: `B0${title
+    .slice(0, 8)
+    .toUpperCase()
+    .replace(/[^A-Z]/g, 'X')
+    .padEnd(8, 'X')}`,
+})
 mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
   audibleProductTitled: async () => 'unknown',
   audibleEditionOf: async () => 'unknown',
   audibleProductOf: async () => 'unknown',
   audibleSeriesOf: async () => 'unknown',
+  audibleNarratedBy: async (name: string) => {
+    narratorCalls.push(name)
+    return [
+      at('Terre et Fondation', '2026-12-02'),
+      at('Déjà chez vous', '2026-10-25'),
+      at('Fondation', '2026-10-20'),
+      at('Trop ancien', '2025-06-01'),
+    ]
+  },
 }))
 mock.module('~/domain/scan/infrastructure/bnf', () => ({
   bnfEditionsOf: async () => [],
@@ -93,23 +99,23 @@ describe('the narrators’ watch', () => {
     expect(narratorCalls).toEqual(['Bernard Gabay'])
   })
 
-  test('looks them up again only after three months', async () => {
+  test('looks them up again only after a week', async () => {
     await DiscoveryUseCase.watchDueSagas(now)
     narratorCalls.length = 0
 
-    await DiscoveryUseCase.watchDueSagas(new Date('2026-12-15T08:00:00Z'))
+    await DiscoveryUseCase.watchDueSagas(new Date('2026-11-05T08:00:00Z'))
     expect(narratorCalls).toEqual([])
-    await DiscoveryUseCase.watchDueSagas(new Date('2027-02-01T08:00:00Z'))
+    await DiscoveryUseCase.watchDueSagas(new Date('2026-11-08T08:00:00Z'))
     expect(narratorCalls).toEqual(['Bernard Gabay'])
   })
 
-  test('keeps the works the web found, titled and authored, in a shared watch', async () => {
+  test('keeps the recordings Audible lists, with their ASIN, in a shared watch', async () => {
     await DiscoveryUseCase.watchDueSagas(now)
 
     const watches = await DiscoveryQuery.narratorWatches(['bernard-gabay--fr'])
-    const titles = [...watches.values()].flatMap((watch) => watch.works.map((work) => work.title))
-    expect(titles.map(String)).toContain('Fondation')
-    expect(titles.map(String)).not.toContain('Sans auteur')
+    const works = [...watches.values()].flatMap((watch) => watch.works)
+    expect(works.map((work) => String(work.title))).toContain('Fondation')
+    expect(works.every((work) => work.asin !== undefined)).toBe(true)
   })
 })
 

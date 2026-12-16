@@ -624,12 +624,10 @@ export namespace DiscoveryUseCase {
     // from this copy afterwards is what changed.
     const sagasBefore = new Map(watches)
     const authorsBefore = new Map(authorWatches)
-    // The day's looks are shared: sagas first, then authors, then narrators,
-    // whatever is left waiting for the next day.
-    const left = looksLeftToday(
-      [...watches.values(), ...authorWatches.values(), ...narratorWatches.values()],
-      now,
-    )
+    // The day's model looks are shared: sagas first, then authors, whatever
+    // is left waiting for the next day. Narrators are read off Audible's
+    // catalogue, free: they take none of them.
+    const left = looksLeftToday([...watches.values(), ...authorWatches.values()], now)
     const dueSagas = dueWatches(pass.readers, watches, now)
     const sagas = await lookUpAll(dueSagas.slice(0, left), watches, now, overBudget)
     const dueAuthors = dueAuthorWatches(pass.readers, authorWatches, now)
@@ -642,18 +640,14 @@ export namespace DiscoveryUseCase {
       now,
       sagas.refused ? () => true : overBudget,
     )
-    const dueNarrators = dueNarratorWatches(pass.readers, narratorWatches, now)
-    const narratorsLeft = Math.max(0, authorsLeft - Math.min(authorsLeft, dueAuthors.length))
     const narrators = await lookUpAllNarrators(
-      dueNarrators.slice(0, narratorsLeft),
+      dueNarratorWatches(pass.readers, narratorWatches, now),
       narratorWatches,
       now,
-      sagas.refused ? () => true : overBudget,
+      overBudget,
     )
     const capped =
-      Math.max(0, dueSagas.length - left) +
-      Math.max(0, dueAuthors.length - authorsLeft) +
-      Math.max(0, dueNarrators.length - narratorsLeft)
+      Math.max(0, dueSagas.length - left) + Math.max(0, dueAuthors.length - authorsLeft)
     // Best effort: without it, the next pass reads every watch followed.
     const next = pass.stateAfter()
     if (!passStateUnchanged(pass.stateBefore, next))

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import {
   audibleEditionOf,
+  audibleNarratedBy,
   audibleProductOf,
   audibleSeriesOf,
 } from '~/domain/discovery/infrastructure/audible-catalogue'
@@ -296,5 +297,100 @@ describe('audibleEditionOf', () => {
     )
 
     expect(await audibleEditionOf('Neuromancien', 'William Gibson', 'fr')).toBe('unreachable')
+  })
+})
+
+describe('audibleNarratedBy', () => {
+  const read = (title: string, date: string, extra: Record<string, unknown> = {}) => ({
+    asin: `B0${title
+      .replace(/[^A-Z0-9]/gi, '')
+      .toUpperCase()
+      .padEnd(8, 'X')
+      .slice(0, 8)}`,
+    title,
+    language: 'french',
+    release_date: date,
+    authors: [
+      { name: 'Martha Wells' },
+      { name: 'Mathilde Montier — Translator' },
+      { name: 'Anne Delcourt - traducteur' },
+      { name: 'Boris Cyrulnik — Preface' },
+    ],
+    narrators: [{ name: 'Paul Bertin-Hugault' }],
+    ...extra,
+  })
+
+  test('asks the store of that language by narrator, the latest first', async () => {
+    const asked = storesAnswer({ fr: { search: [] } })
+
+    await audibleNarratedBy('Paul Bertin-Hugault', 'fr', '2026-01-01')
+
+    expect(asked[0]).toContain('api.audible.fr/1.0/catalog/products?narrator=Paul%20Bertin-Hugault')
+    expect(asked[0]).toContain('products_sort_by=-ReleaseDate')
+  })
+
+  test('keeps the narrator’s recordings in that language, translators left out of the authors', async () => {
+    storesAnswer({
+      fr: {
+        search: [
+          read('Roi Sorcier', '2026-10-23', {
+            relationships: [
+              {
+                relationship_type: 'series',
+                relationship_to_product: 'parent',
+                title: 'Les Chroniques [French Edition]',
+                sequence: '2',
+              },
+            ],
+            product_images: { 500: 'https://m.media-amazon.com/images/I/roi.jpg' },
+          }),
+          read('Namesake', '2026-10-20', { narrators: [{ name: 'Paul Bertin' }] }),
+          read('In English', '2026-10-19', { language: 'english' }),
+          read('Roi Sorcier', '2026-01-02'),
+        ],
+      },
+    })
+
+    const works = await audibleNarratedBy('Paul Bertin-Hugault', 'fr', '2026-01-01')
+
+    expect(works).toEqual([
+      {
+        title: 'Roi Sorcier' as never,
+        date: '2026-10-23' as never,
+        asin: expect.any(String),
+        authors: ['Martha Wells' as never],
+        coverUrl: 'https://m.media-amazon.com/images/I/roi.jpg' as never,
+        seriesName: 'Les Chroniques' as never,
+        volume: 2 as never,
+      },
+    ])
+  })
+
+  test('keeps the five latest however old, and older ones only since the day given', async () => {
+    storesAnswer({
+      fr: {
+        search: ['A', 'B', 'C', 'D', 'E', 'F'].map((title, index) =>
+          read(`Livre ${title}`, `202${4 - Math.floor(index / 3)}-0${6 - index}-01`),
+        ),
+      },
+    })
+
+    const works = await audibleNarratedBy('Paul Bertin-Hugault', 'fr', '2026-01-01')
+
+    expect(works === 'unreachable' ? [] : works.map((work) => String(work.title))).toEqual([
+      'Livre A',
+      'Livre B',
+      'Livre C',
+      'Livre D',
+      'Livre E',
+    ])
+  })
+
+  test('answers unreachable when Audible cannot be asked', async () => {
+    spyOn(globalThis, 'fetch').mockImplementation(
+      (async () => new Response('', { status: 503 })) as unknown as typeof fetch,
+    )
+
+    expect(await audibleNarratedBy('Paul Bertin-Hugault', 'fr', '2026-01-01')).toBe('unreachable')
   })
 })

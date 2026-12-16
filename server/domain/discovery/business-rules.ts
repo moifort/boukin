@@ -312,9 +312,9 @@ export const dueAuthorWatches = (
 
 // MARK: - The narrators
 
-/** How often a narrator is looked up on the web again: every three months, as
- *  an author is. */
-export const NARRATOR_WATCH_EVERY_MS = 90 * 86_400_000
+/** How often a narrator is looked up again: every week. Audible's catalogue
+ *  is free to ask, so a recording out reaches the reader within days. */
+export const NARRATOR_WATCH_EVERY_MS = 7 * 86_400_000
 
 export const narratorWatchKeyOf = ({
   narratorKey,

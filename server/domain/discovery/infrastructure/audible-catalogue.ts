@@ -8,8 +8,8 @@ import {
   Synopsis,
 } from '~/domain/book/primitives'
 import type { BookLanguage, CoverUrl as CoverUrlType } from '~/domain/book/types'
-import type { AudibleRecording, FoundVolume } from '~/domain/discovery/types'
-import { ReleaseDate, VolumeNumber } from '~/domain/series/primitives'
+import type { AudibleRecording, FoundVolume, NarratedWork } from '~/domain/discovery/types'
+import { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { ReleaseDate as ReleaseDateType } from '~/domain/series/types'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle } from '~/domain/shared/primitives'
@@ -43,6 +43,7 @@ const AUDIBLE_LANGUAGES: Partial<Record<BookLanguage, string>> = {
 const LOOKUP_TIMEOUT_MS = 5000
 
 type Relationship = {
+  title?: string
   relationship_type?: string
   relationship_to_product?: string
   asin?: string
@@ -433,4 +434,82 @@ const seriesIn = async (
     ]
   })
   return volumes.length > 0 ? volumes.sort((left, right) => left.number - right.number) : 'unknown'
+}
+
+/** How many recordings a narrator's search reads, the latest first: far more
+ *  than a year of anyone's work. */
+const NARRATED_READ = 50
+
+/** At least this many of a narrator's latest recordings are kept, however old:
+ *  a narrator who recorded nothing this year still shows what they read last. */
+export const NARRATED_KEPT_AT_LEAST = 5
+
+/** A credit Audible lists among the authors though it is not one: the
+ *  translator, the preface, the illustrator, as "Mathilde Montier — Translator"
+ *  or "Anne Delcourt - traducteur". */
+const isContributorCredit = (name: string) =>
+  /\s[—–]\s|\s-\s*(translator|traducteur|traductrice|übersetzer|übersetzerin|traduttore|traduttrice|traductor|traductora|preface|préface|illustrator|illustrateur|illustratrice|foreword|introduction|editor)\b/i.test(
+    name,
+  )
+
+/** A series name without the store's "[French Edition]" or "(French Edition)". */
+const seriesNameOf = (title: string | undefined) =>
+  optionally(title?.replace(/\s*[[(][^\])]*edition[\])]\s*$/i, '').trim(), SeriesName)
+
+/** The recordings a narrator lent their voice to in one language, as Audible's
+ *  own catalogue lists them by narrator, the latest first: every one out since
+ *  `since`, and at least the `NARRATED_KEPT_AT_LEAST` latest. Kept only when
+ *  the narrator's name, folded, is among the product's narrators — the search
+ *  also answers namesakes and near names. Free and exact, where a web search
+ *  missed most of a narrator's work. `unreachable` when Audible could not be
+ *  asked. */
+export const audibleNarratedBy = async (
+  name: string,
+  language: BookLanguage,
+  since: string,
+): Promise<NarratedWork[] | 'unreachable'> => {
+  const answer = await askAudible<{ products?: Product[] }>(
+    language,
+    `products?narrator=${encodeURIComponent(name)}&num_results=${NARRATED_READ}&products_sort_by=-ReleaseDate&${PRODUCT_GROUPS.replace('media', 'media,relationships')}`,
+  )
+  if (answer === 'unreachable') return answer
+  const wanted = slugify(name)
+  const expected = AUDIBLE_LANGUAGES[language]
+  const seen = new Set<string>()
+  const works = (answer.products ?? []).flatMap((product): NarratedWork[] => {
+    const title = optionally(product.title, BookTitle)
+    const asin = optionally(product.asin, AudibleAsin)
+    const date = optionally(product.release_date, ReleaseDate)
+    if (!title || !asin || !date) return []
+    if (expected && product.language && product.language !== expected) return []
+    if (!(product.narrators ?? []).some((narrator) => slugify(narrator.name ?? '') === wanted))
+      return []
+    // One reading of a story: the abridged or the re-release is the same work.
+    if (seen.has(slugify(title))) return []
+    seen.add(slugify(title))
+    const series = product.relationships?.find(
+      (entry) => entry.relationship_type === 'series' && entry.relationship_to_product === 'parent',
+    )
+    const seriesName = seriesNameOf(series?.title)
+    const number = Number(series?.sequence)
+    const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+    return [
+      {
+        title,
+        date,
+        asin,
+        authors: (product.authors ?? [])
+          .map((author) => author.name)
+          .filter((author): author is string => !!author && !isContributorCredit(author))
+          .map((author) => optionally(author, AuthorName))
+          .filter(isPresent),
+        ...(coverUrl ? { coverUrl } : {}),
+        ...(seriesName ? { seriesName } : {}),
+        ...(seriesName && Number.isInteger(number) && number > 0
+          ? { volume: VolumeNumber(number) }
+          : {}),
+      },
+    ]
+  })
+  return works.filter((work, index) => index < NARRATED_KEPT_AT_LEAST || (work.date ?? '') >= since)
 }
