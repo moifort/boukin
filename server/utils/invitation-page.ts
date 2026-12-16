@@ -29,7 +29,7 @@
 import { APP_STORE_URL } from '~/system/app-support'
 
 /** The app's icon, served by the project site, for the link's preview. */
-const PREVIEW_IMAGE_URL = 'https://shiori.polyforms.co/icon-256.png'
+const PREVIEW_IMAGE_URL = 'https://boukin.polyforms.co/icon-256.png'
 
 const TITLE = 'Une bibliothèque vous est ouverte'
 const DESCRIPTION =

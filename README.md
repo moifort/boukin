@@ -7,7 +7,7 @@
 <p align="center">
   <b>Scan and track your reading</b><br>
   iPhone · Free, with Premium<br>
-  <a href="https://shiori.polyforms.co">shiori.polyforms.co</a> · <a href="https://apps.apple.com/app/id6811938144">App Store</a>
+  <a href="https://boukin.polyforms.co">boukin.polyforms.co</a> · <a href="https://apps.apple.com/app/id6811938144">App Store</a>
 </p>
 
 > A *bouquin* is French for a well-loved book; Boukin spells it with the k of "book". Shiori, its first name, stays in the identifiers that cannot change: the bundle id `com.polyforms.shiori.app`, the GCP project `shiori-polyforms`, the API host, the `shiori://` scheme, the Sentry projects and the Xcode targets.
@@ -117,7 +117,7 @@ non-commercial use; sharing it, reselling it or publishing an app built from it 
 without written permission. See [LICENSE](LICENSE).
 
 <p align="center">
-  <a href="https://shiori.polyforms.co/">Website</a> ·
-  <a href="https://shiori.polyforms.co/privacy.html">Privacy Policy</a> ·
+  <a href="https://boukin.polyforms.co/">Website</a> ·
+  <a href="https://boukin.polyforms.co/privacy.html">Privacy Policy</a> ·
   <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms of Use</a>
 </p>

@@ -29,7 +29,7 @@ struct ShareMessage: Equatable, Sendable {
 
     /// The site, which offers the stores: an App Store link alone would be
     /// of no use to a friend on Android.
-    static let siteURL = "https://shiori.polyforms.co"
+    static let siteURL = "https://boukin.polyforms.co"
 
     /// "Coups de cœur": the hearted books, and the sagas hearted whole.
     static func loved(books: [Book], series: [FollowedSeries]) -> ShareMessage {

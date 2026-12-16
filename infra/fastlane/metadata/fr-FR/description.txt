@@ -36,4 +36,4 @@ Le premier mois est offert, puis 34,99 € par an. Alertes de sortie, import Kin
 L’abonnement se renouvelle automatiquement sauf résiliation au moins 24 heures avant la fin de la période en cours, depuis les réglages de votre compte App Store.
 
 Conditions d’utilisation : https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Confidentialité : https://shiori.polyforms.co/privacy.html
+Confidentialité : https://boukin.polyforms.co/privacy.html

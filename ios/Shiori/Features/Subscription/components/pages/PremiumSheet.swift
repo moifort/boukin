@@ -228,7 +228,7 @@ struct PremiumSheet: View {
 /// Connect, not the Firebase host, which never served that path.
 enum SubscriptionLinks {
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    static let privacy = URL(string: "https://shiori.polyforms.co/privacy.html")!
+    static let privacy = URL(string: "https://boukin.polyforms.co/privacy.html")!
 }
 
 /// One plan as the sheet draws it. The price and the period come from the

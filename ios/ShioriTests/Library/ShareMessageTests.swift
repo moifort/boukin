@@ -17,7 +17,7 @@ private func book(
     return book
 }
 
-private let footer = "\n\nTélécharge Boukin pour suivre tes lectures :\nhttps://shiori.polyforms.co"
+private let footer = "\n\nTélécharge Boukin pour suivre tes lectures :\nhttps://boukin.polyforms.co"
 
 struct ShareMessageTests {
     @Test func oneBookEndsLikeAList() {
@@ -158,7 +158,7 @@ struct ShareMessageTests {
 
         #expect(message.bookCount == 1)
         #expect(message.text.hasPrefix("Mes idées cadeaux 🎁\n\n*Fantastique*\n• \(wish.title)"))
-        #expect(message.text.hasSuffix("\n\nTélécharge Boukin :\nhttps://shiori.polyforms.co"))
+        #expect(message.text.hasSuffix("\n\nTélécharge Boukin :\nhttps://boukin.polyforms.co"))
     }
 
     @Test func anEmptyListSaysSo() {

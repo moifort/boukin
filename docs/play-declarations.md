@@ -9,9 +9,9 @@ settings. Checked against the code on 2026-11-25; change this file with the app.
 |---|---|
 | App category | Books & Reference |
 | Contact email | thibaut@polyforms.co |
-| Website | https://shiori.polyforms.co |
-| Privacy policy | https://shiori.polyforms.co/privacy.html |
-| Account deletion URL | https://shiori.polyforms.co/delete-account.html |
+| Website | https://boukin.polyforms.co |
+| Privacy policy | https://boukin.polyforms.co/privacy.html |
+| Account deletion URL | https://boukin.polyforms.co/delete-account.html |
 | Listing text | `infra/play/listings/<locale>/` (fr-FR, en-US) |
 | Icon, feature graphic | `infra/play/graphics/` (`swift scripts/play-graphics.swift`) |
 
