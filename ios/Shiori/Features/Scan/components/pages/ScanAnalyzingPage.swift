@@ -1,17 +1,20 @@
 import SwiftUI
 
-/// Waiting on a cover, a shared link or a chosen title.
+/// A cover, shared link, chosen title or shelf is being identified.
 struct ScanAnalyzingPage: View {
-    /// The JPEG that was sent for analysis. Kept so the screen can retry with
-    /// it; the orb does not draw it.
-    var coverData: Data?
+    enum Subject { case cover, shelf }
+    let subject: Subject
 
     var body: some View {
-        VStack(spacing: 14) {
-            SiriOrb()
-            Text("Analyse de la couverture")
+        VStack(spacing: 34) {
+            GrenatOrb()
+            (subject == .shelf ? Text("Analyse de l'étagère") : Text("Analyse de la couverture"))
                 .font(.headline)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
         }
+        // Balance the navigation bar above the orb.
+        .padding(.bottom, 44)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         // Dark in both schemes: the orb floats on black.
@@ -21,6 +24,10 @@ struct ScanAnalyzingPage: View {
     }
 }
 
-#Preview {
-    ScanAnalyzingPage()
+#Preview("Cover") {
+    NavigationStack { ScanAnalyzingPage(subject: .cover) }
+}
+
+#Preview("Shelf") {
+    NavigationStack { ScanAnalyzingPage(subject: .shelf) }
 }

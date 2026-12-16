@@ -788,18 +788,12 @@ struct ShowcaseScreen: View {
             }
         case "scan-analyzing", "shelf-detecting":
             NavigationStack {
-                Group {
-                    if name == "scan-analyzing" {
-                        ScanAnalyzingPage()
-                    } else {
-                        ShelfDetectingPage(photo: nil)
+                ScanAnalyzingPage(subject: name == "scan-analyzing" ? .cover : .shelf)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) {}
+                        }
                     }
-                }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) {}
-                    }
-                }
             }
         case "scan-no-result":
             ScanNoResultPage(onRetake: {}, onTypeTitle: {})

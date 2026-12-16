@@ -303,8 +303,8 @@ struct AddBookSheet: View {
 
     /// The compact orb takes the place of the photo strip and title field.
     private var searchingOrb: some View {
-        VStack(spacing: 14) {
-            SiriOrb(size: 166)
+        VStack(spacing: 20) {
+            GrenatOrb(size: 128)
             Text("Recherche de « \(trimmedTitle) »")
                 .font(.headline)
                 .lineLimit(2)

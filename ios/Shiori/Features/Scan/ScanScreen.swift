@@ -158,7 +158,7 @@ struct ScanScreen: View {
         case .camera:
             cameraScreen
         case .analyzing:
-            ScanAnalyzingPage(coverData: viewModel.capturedCover)
+            ScanAnalyzingPage(subject: .cover)
         case .review:
             if let draft = viewModel.draft {
                 ScanReviewPage(

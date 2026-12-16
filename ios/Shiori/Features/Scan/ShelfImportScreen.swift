@@ -62,7 +62,7 @@ struct ShelfImportScreen: View {
         case .camera:
             cameraScreen
         case .detecting:
-            ShelfDetectingPage(photo: viewModel.photo)
+            ScanAnalyzingPage(subject: .shelf)
         case .checklist:
             ShelfChecklistPage(
                 photo: viewModel.photo,
