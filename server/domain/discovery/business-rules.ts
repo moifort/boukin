@@ -987,9 +987,22 @@ const worksOf = (
   return [...byAuthors, ...byNarrators]
 }
 
+/** The reader with only the authors they hearted: a work is pushed, or named
+ *  in the digest, only for an author Actualités shows it under — its
+ *  "Auteurs préférés" rail lists hearted authors alone. Holding a book of an
+ *  author is reason enough to watch them, not to hear of every work. */
+export const withHeartedAuthorsOf = (
+  reader: DiscoveryReader,
+  hearted: ReadonlySet<AuthorKey>,
+): DiscoveryReader => ({
+  ...reader,
+  authors: (reader.authors ?? []).filter((author) => hearted.has(author.authorKey)),
+})
+
 /** The works whose alert is due for a reader: out on a known day, today or in
  *  the last two weeks, by an author they hold or read by a narrator they
- *  follow, not pushed yet. A work they already hold is still news the day it
+ *  follow, not pushed yet. The pass passes a reader narrowed to the authors
+ *  they hearted (`withHeartedAuthorsOf`). A work they already hold is still news the day it
  *  comes out: a pre-order lands on the shelf that morning. */
 export const dueWorkAlertsOf = (
   reader: DiscoveryReader,

@@ -132,6 +132,7 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 
 const { BookUseCase } = await import('~/domain/book/use-case')
 const { DiscoveryUseCase } = await import('~/domain/discovery/use-case')
+const { AuthorCommand } = await import('~/domain/author/command')
 const { DiscoveryQuery } = await import('~/domain/discovery/query')
 const { DiscoveryCommand } = await import('~/domain/discovery/command')
 const { NotificationCommand } = await import('~/domain/notification/command')
@@ -1008,8 +1009,9 @@ describe('the saga screen', () => {
 })
 
 describe('the morning alerts', () => {
-  test('push a volume out today to the readers who follow its saga, and a work of an author they hold, once', async () => {
+  test('push a volume out today to the readers who follow its saga, and a work of an author they hearted, once', async () => {
     await stock(reader)
+    await AuthorCommand.setFavorite(reader, authorKeyOf('Matt Dinniman'), true)
     await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
     await DiscoveryUseCase.watchDueSagas(now)
 
@@ -1020,6 +1022,18 @@ describe('the morning alerts', () => {
       '« Carl 3 », tome 3 de Dungeon Crawler Carl, est sorti.',
       '« La Tour 1 » de Matt Dinniman est sorti.',
     ])
+  })
+
+  test('push no work of an author the reader holds but did not heart: Actualités would not show it', async () => {
+    await stock(reader)
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    await DiscoveryUseCase.sendAlertsToEveryReader(now)
+    await AuthorCommand.setFavorite(reader, authorKeyOf('Matt Dinniman'), true)
+    await DiscoveryUseCase.sendAlertsToEveryReader(now)
+
+    expect(pushed).toEqual(['« Carl 3 », tome 3 de Dungeon Crawler Carl, est sorti.'])
   })
 
   test('never push a volume due while the reader had the alert off', async () => {
@@ -1037,6 +1051,7 @@ describe('the morning alerts', () => {
 
   test('keep a volume for the morning a device can hear it', async () => {
     await stock(reader)
+    await AuthorCommand.setFavorite(reader, authorKeyOf('Matt Dinniman'), true)
     await DiscoveryUseCase.watchDueSagas(now)
 
     await DiscoveryUseCase.sendAlertsToEveryReader(now)
@@ -1065,6 +1080,7 @@ describe('the Sunday digest', () => {
 
   test('names the volumes and works newly announced in one notification, each once', async () => {
     await stock(reader)
+    await AuthorCommand.setFavorite(reader, authorKeyOf('Matt Dinniman'), true)
     await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
     await DiscoveryUseCase.watchDueSagas(now)
 
@@ -1076,8 +1092,19 @@ describe('the Sunday digest', () => {
     ])
   })
 
+  test('names no work of an author the reader did not heart', async () => {
+    await stock(reader)
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    await DiscoveryUseCase.sendDigestToEveryReader(now)
+
+    expect(pushed).toEqual(['Dungeon Crawler Carl, tome 4, le 12 février 2027'])
+  })
+
   test('keeps a volume for the Sunday a device can hear it', async () => {
     await stock(reader)
+    await AuthorCommand.setFavorite(reader, authorKeyOf('Matt Dinniman'), true)
     await DiscoveryUseCase.watchDueSagas(now)
 
     await DiscoveryUseCase.sendDigestToEveryReader(now)

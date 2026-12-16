@@ -60,6 +60,7 @@ import {
   watchedNarratorsOf,
   watchedSagasOf,
   watchKeyOf,
+  withHeartedAuthorsOf,
   workAlertOf,
   yearVolumesOf,
 } from '~/domain/discovery/business-rules'
@@ -716,7 +717,7 @@ export namespace DiscoveryUseCase {
   }
 
   /** The morning pass: every volume that came out, pushed to the readers who
-   *  follow its saga, and every work out by an author they hold or read by a
+   *  follow its saga, and every work out by an author they hold and hearted or read by a
    *  narrator they follow, once. No model is called; the hourly pass already
    *  knows the dates. A reader's books are read only when one of their
    *  authors or narrators has something out. */
@@ -744,18 +745,24 @@ export namespace DiscoveryUseCase {
         const works =
           unread.length === 0
             ? []
-            : dueWorkAlertsOf(
-                reader,
-                authorWatches,
-                narratorWatches,
+            : await withRequestCacheScope(async () => {
                 // In a scope of its own, as the digest reads it: the reader's
                 // library is not kept in memory until the pass ends.
-                await withRequestCacheScope(() => workContextOf(reader.userId, now)),
-                today,
-              )
-        // A work left out by what the reader holds or awaits is settled
-        // unheard: left due, it read their whole shelf again every morning of
-        // its two weeks of grace.
+                const [context, hearted] = await Promise.all([
+                  workContextOf(reader.userId, now),
+                  AuthorQuery.favoriteKeys(reader.userId),
+                ])
+                return dueWorkAlertsOf(
+                  withHeartedAuthorsOf(reader, hearted),
+                  authorWatches,
+                  narratorWatches,
+                  context,
+                  today,
+                )
+              })
+        // A work left out by what the reader holds or awaits, or by an author
+        // they did not heart, is settled unheard: left due, it read their
+        // whole shelf again every morning of its two weeks of grace.
         const kept = new Set(works.map((release) => release.key))
         const passedOver = unread.flatMap(({ key }) => (kept.has(key) ? [] : [key]))
         const due = [
@@ -803,17 +810,19 @@ export namespace DiscoveryUseCase {
     for (const reader of readers) {
       try {
         const announced = new Set(reader.announced ?? [])
-        const [followed, context, editions] = await withRequestCacheScope(() =>
+        const [followed, context, editions, hearted] = await withRequestCacheScope(() =>
           Promise.all([
             SeriesUseCase.followed(reader.userId),
             workContextOf(reader.userId, now),
             announcedEditionsOf(reader.userId, now),
+            AuthorQuery.favoriteKeys(reader.userId),
           ]),
         )
         const due = inAnnouncementOrder([
           ...newAnnouncementsOf(followed, watches, announced, today),
+          // Named only for an author Actualités shows them under.
           ...newWorkAnnouncementsOf(
-            reader,
+            withHeartedAuthorsOf(reader, hearted),
             authorWatches,
             narratorWatches,
             context,
