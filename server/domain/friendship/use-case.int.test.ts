@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { UserId } from '~/domain/shared/types'
+import type { WishId } from '~/domain/wish/types'
 import {
   type FakeFirestore,
   fakeDb,
@@ -210,5 +211,39 @@ describe('a friend’s wishlist', () => {
     wish(friend, 'Olympos', yesterday, { kind: 'scan' })
 
     expect(await FriendshipUseCase.wishes('stranger' as UserId, friend)).toBeUndefined()
+  })
+})
+
+describe('a friend’s wish described for its page', () => {
+  test('is nobody’s business but a friend’s', async () => {
+    fake.seed('wishes', 'olympos', {
+      id: 'olympos',
+      userId: friend,
+      title: 'Olympos',
+      authors: ['Dan Simmons'],
+      format: 'book',
+      origin: { kind: 'scan' },
+      wishedAt: now,
+    })
+
+    expect(
+      await FriendshipUseCase.describeWish('stranger' as UserId, friend, 'olympos' as WishId, 'fr'),
+    ).toBe('not-found')
+  })
+
+  test('is not found off the friend’s list', async () => {
+    fake.seed('wishes', 'drood', {
+      id: 'drood',
+      userId: reader,
+      title: 'Drood',
+      authors: ['Dan Simmons'],
+      format: 'book',
+      origin: { kind: 'scan' },
+      wishedAt: now,
+    })
+
+    expect(await FriendshipUseCase.describeWish(reader, friend, 'drood' as WishId, 'fr')).toBe(
+      'not-found',
+    )
   })
 })

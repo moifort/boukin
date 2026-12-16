@@ -3,6 +3,7 @@ import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { AwardUseCase } from '~/domain/award/use-case'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
+import { FriendshipUseCase } from '~/domain/friendship/use-case'
 import { ReleaseType } from '~/domain/release/infrastructure/graphql/types'
 import type { ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
@@ -43,10 +44,18 @@ const SagaVolumeReleaseInput = builder.inputType('SagaVolumeReleaseInput', {
   }),
 })
 
+const FriendWishReleaseInput = builder.inputType('FriendWishReleaseInput', {
+  description: 'A book on a friend’s wishlist, as `friendWishes` lists it.',
+  fields: (t) => ({
+    friendId: t.field({ type: 'UserId', required: true }),
+    wishId: t.field({ type: 'WishId', required: true }),
+  }),
+})
+
 const ReleaseItemInput = builder.inputType('ReleaseItemInput', {
   description:
     'What a list showed the release as, exactly one of: an edition the reader awaits, an ' +
-    'award winner, a discovery, a saga’s volume, a book wished for. The server knows the release from it; the ' +
+    'award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for. The server knows the release from it; the ' +
     'device sends nothing of the book.',
   fields: (t) => ({
     awaitedEditionId: t.field({ type: 'AwaitedEditionId', required: false }),
@@ -54,6 +63,7 @@ const ReleaseItemInput = builder.inputType('ReleaseItemInput', {
     suggestion: t.field({ type: SuggestionReleaseInput, required: false }),
     sagaVolume: t.field({ type: SagaVolumeReleaseInput, required: false }),
     wishId: t.field({ type: 'WishId', required: false }),
+    friendWish: t.field({ type: FriendWishReleaseInput, required: false }),
   }),
 })
 
@@ -95,7 +105,7 @@ builder.mutationFields((t) => ({
     type: ReleaseType,
     description:
       'Describe for its page a book a list shows — an edition awaited, an award winner, a ' +
-      'discovery, a saga’s volume, a book wished for — as a scan describes one: the web-grounded model fills in ' +
+      'discovery, a saga’s volume, a book wished for, by the reader or a friend — as a scan describes one: the web-grounded model fills in ' +
       'its summary, genre, pages and publisher, and Audible the narrators and running time ' +
       'of a recording. About ten seconds the first time. Answers the release as every list ' +
       'and its page now draw it.\n\n' +
@@ -113,6 +123,7 @@ builder.mutationFields((t) => ({
         item.suggestion,
         item.sagaVolume,
         item.wishId,
+        item.friendWish,
       ]
       if (named.filter((one) => one != null).length !== 1)
         return badUserInput('Name exactly one item')
@@ -140,6 +151,15 @@ builder.mutationFields((t) => ({
         )
       if (item.wishId)
         return answered(await WishUseCase.describe(context.userId, item.wishId, language))
+      if (item.friendWish)
+        return answered(
+          await FriendshipUseCase.describeWish(
+            context.userId,
+            item.friendWish.friendId,
+            item.friendWish.wishId,
+            language,
+          ),
+        )
       const volume = item.sagaVolume
       if (!volume) return badUserInput('Name exactly one item')
       const { saga, language: edition } = seriesReferenceOf(volume.seriesId)
