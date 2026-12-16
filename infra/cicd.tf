@@ -48,8 +48,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   }
 
   # Mandatory since 2023: scope the provider to this repository so that a leaked
-  # workflow on another repo cannot impersonate the deploy SA. The repository's
-  # former name stays listed while a rename settles.
+  # workflow on another repo cannot impersonate the deploy SA.
   attribute_condition = "assertion.repository in [${join(", ", formatlist("'%s'", var.github_repos))}]"
 
   oidc {
@@ -62,9 +61,4 @@ resource "google_service_account_iam_member" "deploy_wif_user" {
   service_account_id = google_service_account.deploy.name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${each.value}"
-}
-
-moved {
-  from = google_service_account_iam_member.deploy_wif_user
-  to   = google_service_account_iam_member.deploy_wif_user["moifort/shiori"]
 }
