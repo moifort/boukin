@@ -147,10 +147,10 @@ variable "ga4_property_id" {
   default     = ""
 }
 
-variable "github_repo" {
-  description = "GitHub repository (owner/name) allowed to deploy via Workload Identity Federation"
-  type        = string
-  default     = "moifort/shiori"
+variable "github_repos" {
+  description = "GitHub repositories (owner/name) allowed to deploy via Workload Identity Federation"
+  type        = list(string)
+  default     = ["moifort/boukin", "moifort/shiori"]
 }
 
 variable "quota_project_id" {

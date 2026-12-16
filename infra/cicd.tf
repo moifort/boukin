@@ -47,9 +47,10 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "attribute.ref"        = "assertion.ref"
   }
 
-  # Mandatory since 2023: scope the provider to a single repository so that
-  # a leaked workflow on another repo cannot impersonate the deploy SA.
-  attribute_condition = "assertion.repository == '${var.github_repo}'"
+  # Mandatory since 2023: scope the provider to this repository so that a leaked
+  # workflow on another repo cannot impersonate the deploy SA. The repository's
+  # former name stays listed while a rename settles.
+  attribute_condition = "assertion.repository in [${join(", ", formatlist("'%s'", var.github_repos))}]"
 
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"
@@ -57,7 +58,13 @@ resource "google_iam_workload_identity_pool_provider" "github" {
 }
 
 resource "google_service_account_iam_member" "deploy_wif_user" {
+  for_each           = toset(var.github_repos)
   service_account_id = google_service_account.deploy.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_repo}"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${each.value}"
+}
+
+moved {
+  from = google_service_account_iam_member.deploy_wif_user
+  to   = google_service_account_iam_member.deploy_wif_user["moifort/shiori"]
 }
