@@ -83,6 +83,7 @@ let titled: Record<string, unknown> = {}
 const titledAsked: string[] = []
 /** Audible confirms one recording, under the ASIN its French store sells it. */
 mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
+  audibleNarratedBy: async () => [],
   audibleEditionOf: async () => 'unknown',
   audibleProductTitled: async (title: string) => {
     titledAsked.push(title)

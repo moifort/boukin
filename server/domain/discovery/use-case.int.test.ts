@@ -98,6 +98,7 @@ mock.module('~/system/gemini', () => ({
 let audibleSeries: unknown[] | 'unknown' = 'unknown'
 const seriesAsked: string[] = []
 mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
+  audibleNarratedBy: async () => [],
   audibleProductTitled: async () => 'unknown',
   audibleEditionOf: async () => 'unknown',
   audibleProductOf: async (asin: string) =>
