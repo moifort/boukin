@@ -73,6 +73,7 @@ import { watchesDatedForAlerts } from '~/system/migration/migrations/068-watches
 import { narratorsReadOffAudible } from '~/system/migration/migrations/069-narrators-read-off-audible'
 import { portraitsFoundByHand } from '~/system/migration/migrations/070-portraits-found-by-hand'
 import { portraitsOfEveryLibrary } from '~/system/migration/migrations/071-portraits-of-every-library'
+import { portraitsOfEveryAuthor } from '~/system/migration/migrations/072-portraits-of-every-author'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -143,4 +144,5 @@ export const migrations: Migration[] = [
   narratorsReadOffAudible,
   portraitsFoundByHand,
   portraitsOfEveryLibrary,
+  portraitsOfEveryAuthor,
 ]
