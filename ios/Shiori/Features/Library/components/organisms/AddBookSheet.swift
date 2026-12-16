@@ -32,12 +32,21 @@ struct AddBookSheet: View {
     let onChoose: (AddBookSource) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @State private var recentPhotos = RecentPhotos()
     @State private var loadingPhotoId: String?
     @State private var title = ""
     @FocusState private var titleFocused: Bool
     @State private var search: TitleSearch = .idle
+
+    #if DEBUG
+    /// The real search state without a request or access to the photo library.
+    static func previewSearching(for query: String) -> Self {
+        var sheet = Self(searchTitle: { _ in [] }, onChoose: { _ in })
+        sheet._title = State(initialValue: query)
+        sheet._search = State(initialValue: .searching)
+        return sheet
+    }
+    #endif
 
     /// Where the typed title stands, between the arrow and the lookup.
     private enum TitleSearch: Equatable {
@@ -91,7 +100,12 @@ struct AddBookSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
-        .task { await recentPhotos.load() }
+        .task {
+            #if DEBUG
+            if search == .searching { return }
+            #endif
+            await recentPhotos.load()
+        }
         .onAppear { if focusesTitle { titleFocused = true } }
         // Editing the title makes the answer to the previous one stale.
         .onChange(of: title) { _, _ in
@@ -287,13 +301,10 @@ struct AddBookSheet: View {
         .onTapGesture { titleFocused = true }
     }
 
-    /// The AI looking the typed title up: Siri's orb in the room the tiles and
-    /// rows leave, the title it looks for under it. Added as light in the dark,
-    /// so its black falls away into the sheet; drawn as it is in the light.
+    /// The compact orb takes the place of the photo strip and title field.
     private var searchingOrb: some View {
         VStack(spacing: 14) {
-            SiriOrb(size: 200)
-                .blendMode(colorScheme == .dark ? .plusLighter : .normal)
+            SiriOrb(size: 166)
             Text("Recherche de « \(trimmedTitle) »")
                 .font(.headline)
                 .lineLimit(2)

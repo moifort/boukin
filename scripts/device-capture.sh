@@ -25,6 +25,7 @@
 #              | goodreads-same-book | goodreads-progress | goodreads-not-goodreads
 #              | goodreads-empty | player-sleep | player-queue | settings | preparation | kindle | audible
 #              | kindle-library | audible-library | kindle-source | audible-source
+#              | scan-analyzing | shelf-detecting | title-searching
 #              | review | add-sheet | scan-no-result | scan-failed | shelf-checklist
 #              | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | annex-volume | narrated-recording | reading-progress
 #              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
@@ -73,6 +74,7 @@ screen_flag() {
       | subscription-trial | subscription-lapsed | premium | libraries | libraries-all \
       | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep | player-queue \
       | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
+      | scan-analyzing | shelf-detecting | title-searching \
       | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free \
       | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author-work | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \

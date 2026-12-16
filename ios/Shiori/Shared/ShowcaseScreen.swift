@@ -15,6 +15,7 @@ struct ShowcaseScreen: View {
         "premium", "libraries", "libraries-all", "goodreads-same-book", "goodreads-progress",
         "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
+        "scan-analyzing", "shelf-detecting", "title-searching",
         "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
@@ -780,6 +781,25 @@ struct ShowcaseScreen: View {
         case "add-sheet":
             Color.black.ignoresSafeArea().sheet(isPresented: .constant(true)) {
                 AddBookSheet(searchTitle: { _ in [] }) { _ in }
+            }
+        case "title-searching":
+            Color.black.ignoresSafeArea().sheet(isPresented: .constant(true)) {
+                AddBookSheet.previewSearching(for: "Dune")
+            }
+        case "scan-analyzing", "shelf-detecting":
+            NavigationStack {
+                Group {
+                    if name == "scan-analyzing" {
+                        ScanAnalyzingPage()
+                    } else {
+                        ShelfDetectingPage(photo: nil)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) {}
+                    }
+                }
             }
         case "scan-no-result":
             ScanNoResultPage(onRetake: {}, onTypeTitle: {})
