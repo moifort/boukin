@@ -78,6 +78,7 @@ struct StatisticsPage: View {
         .contentTransition(.numericText())
         .navigationTitle("Statistiques")
         .navigationBarTitleDisplayMode(.inline)
+        .immersiveNavigationBar()
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             // Said by the hero's own label; the title stays for VoiceOver and

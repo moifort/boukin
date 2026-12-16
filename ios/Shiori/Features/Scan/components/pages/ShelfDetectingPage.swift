@@ -14,9 +14,9 @@ struct ShelfDetectingPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
-        // Dark in both schemes: over the black photo.
+        // Dark in both schemes: the orb floats on black.
         .environment(\.colorScheme, .dark)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .immersiveNavigationBar()
         .navigationBarBackButtonHidden()
     }
 }

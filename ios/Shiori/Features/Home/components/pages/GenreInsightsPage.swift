@@ -61,7 +61,7 @@ struct GenreInsightsPage: View {
         .foregroundStyle(.white)
         // Dark in both schemes: the statistics wall continues behind the genres.
         .environment(\.colorScheme, .dark)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .immersiveNavigationBar()
         .toolbarBackground(.hidden, for: .navigationBar)
         .navigationTitle("Genres lus")
         .navigationBarTitleDisplayMode(.inline)

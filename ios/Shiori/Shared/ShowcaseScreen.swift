@@ -965,6 +965,7 @@ struct ShowcaseScreen: View {
                         insights: name == "genres" ? .preview : .firstBook,
                         books: name == "genres" ? Self.genreBooks : []
                     )
+                    .modifier(ShowcaseGenreEnd())
                 }
             } }
         case "friend-statistics":
@@ -1346,6 +1347,26 @@ private struct ShowcaseFriends: View {
             myShelf: nil, hasNoFriend: false, isWaiting: false, loadFailed: nil, isInviting: false
         ) { action in
             if case .toggle(let id) = action { picked = picked == id ? nil : id }
+        }
+    }
+}
+
+/// The pushed page gets its tab and navigation insets after its initial
+/// scroll anchor. Scroll again once both are known to see the last genres.
+private struct ShowcaseGenreEnd: ViewModifier {
+    @State private var position = ScrollPosition()
+
+    func body(content: Content) -> some View {
+        if ShowcaseDevice.anchor == "bottom" {
+            content
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: EdgeInsets.self) { $0.contentInsets } action: { _, insets in
+                    if insets.top > 0, insets.bottom > 0 {
+                        position.scrollTo(edge: .bottom)
+                    }
+                }
+        } else {
+            content
         }
     }
 }
