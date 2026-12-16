@@ -71,6 +71,7 @@ import { kindleCoversByAsin } from '~/system/migration/migrations/066-kindle-cov
 import { coversFoundByHand } from '~/system/migration/migrations/067-covers-found-by-hand'
 import { watchesDatedForAlerts } from '~/system/migration/migrations/068-watches-dated-for-alerts'
 import { narratorsReadOffAudible } from '~/system/migration/migrations/069-narrators-read-off-audible'
+import { portraitsFoundByHand } from '~/system/migration/migrations/070-portraits-found-by-hand'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -139,4 +140,5 @@ export const migrations: Migration[] = [
   coversFoundByHand,
   watchesDatedForAlerts,
   narratorsReadOffAudible,
+  portraitsFoundByHand,
 ]
