@@ -52,6 +52,8 @@ import {
 } from '~/domain/friendship/business-rules'
 import { FriendshipQuery } from '~/domain/friendship/query'
 import type { Friend, FriendBookOpinions, FriendOpinion } from '~/domain/friendship/types'
+import type { ReleaseView } from '~/domain/release/types'
+import type { DescribeRefusal } from '~/domain/release/use-case'
 import { type FollowedSaga, followedSagasOf, genreOf } from '~/domain/series/business-rules'
 import type { SagaKey, SeriesId, SeriesName, SeriesState } from '~/domain/series/types'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
@@ -60,6 +62,10 @@ import { Count, PersonName } from '~/domain/shared/primitives'
 import { lovedFirst, lovedRankOf } from '~/domain/shared/rating'
 import type { AuthorName, Count as CountValue, UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
+import { newestFirst, sharedWishOf } from '~/domain/wish/business-rules'
+import { WishQuery } from '~/domain/wish/query'
+import type { Wish, WishId } from '~/domain/wish/types'
+import { WishUseCase } from '~/domain/wish/use-case'
 
 /** How many of a shelf a profile shows. A friend's profile is a glance at what
  *  they are reading, not a second library to browse: a pile of four hundred
@@ -389,6 +395,14 @@ export namespace FriendshipUseCase {
     return book ? { ...book, inLibrary: ownsStory(owned, book) } : undefined
   }
 
+  /** A friend's wishlist — or the reader's own, previewed — the latest wished
+   *  first, each wish without whom or what it came from. Undefined for a
+   *  stranger. One friendship read, then one read per wish (500 at most). */
+  export const wishes = async (viewerId: UserId, ownerId: UserId): Promise<Wish[] | undefined> => {
+    if (!(await canRead(viewerId, ownerId))) return undefined
+    return newestFirst(await WishQuery.byUser(ownerId)).map(sharedWishOf)
+  }
+
   /** One page of a friend's library — or of the reader's own, previewed —
    *  as their own Library tab draws it: newest first on the day each book was
    *  shelved, the dropped books left out unless asked for, the ones marked "do
@@ -397,6 +411,19 @@ export namespace FriendshipUseCase {
    *  on the shelf first — on their own verdict alone, as a friend's row draws
    *  it, never their saga's stars. `format` keeps one format alone, as the
    *  pills over the reader's own "Livres" do. Null for a stranger. */
+  /** One of a friend's wishes described for its page, as the reader's own
+   *  are: the shared release, kept for every reader. Not found for a
+   *  stranger, or a wish not on the friend's list. */
+  export const describeWish = async (
+    viewerId: UserId,
+    ownerId: UserId,
+    id: WishId,
+    appLanguage: Language,
+  ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
+    if (!(await canRead(viewerId, ownerId))) return 'not-found'
+    return WishUseCase.describe(viewerId, id, appLanguage, new Date(), ownerId)
+  }
+
   export const libraryPage = async (
     viewerId: UserId,
     ownerId: UserId,

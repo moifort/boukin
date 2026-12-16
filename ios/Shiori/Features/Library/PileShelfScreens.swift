@@ -58,7 +58,8 @@ struct PileBooksScreen: View {
             case .refresh: Task { await load() }
             }
         }
-        .scrollAwayBar(BookShelf.all.title)
+        // Three pages are titled « Livres »: the list they belong to, under it.
+        .scrollAwayBar(BookShelf.all.title, subtitle: String(localized: "Pile à lire"))
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: client) }
         .performsBookQuickActions($quick, client: client) { destination = $0 }
         .task { if entries.isEmpty { await load() } }
@@ -132,7 +133,8 @@ struct PileSeriesScreen: View {
             case .refresh: Task { await viewModel.load() }
             }
         }
-        .scrollAwayBar(String(localized: "Séries"))
+        // The list it belongs to under the title, as the pile's « Livres » says it.
+        .scrollAwayBar(String(localized: "Séries"), subtitle: String(localized: "Pile à lire"))
         .pushesDetail(item: $opened) { SeriesScreen(seriesId: $0.seriesId, opening: SeriesOpening($0)) }
         .task { await viewModel.loadOnAppear() }
         .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in

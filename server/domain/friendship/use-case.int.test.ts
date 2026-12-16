@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { UserId } from '~/domain/shared/types'
+import type { WishId } from '~/domain/wish/types'
 import {
   type FakeFirestore,
   fakeDb,
@@ -180,5 +181,69 @@ describe('a friend’s book taken onto the reader’s shelf', () => {
     const copy = await FriendshipUseCase.copyBook(reader, friend, 'chosen' as never, 'to-read')
 
     expect(copy).toMatchObject({ publishedCoverUrl: 'https://covers.example/chosen.jpg' })
+  })
+})
+
+describe('a friend’s wishlist', () => {
+  const wish = (owner: UserId, title: string, wishedAt: Date, origin: object) =>
+    fake.seed('wishes', `${owner}--${title}`, {
+      id: `${owner}--${title}`,
+      userId: owner,
+      title,
+      authors: ['Dan Simmons'],
+      format: 'book',
+      origin,
+      wishedAt,
+    })
+
+  test('lists the latest wished first, by kind of origin alone', async () => {
+    wish(friend, 'Olympos', yesterday, { kind: 'friend', label: 'Hugo', friendId: 'hugo' })
+    wish(friend, 'Carrion Comfort', now, { kind: 'award', label: 'Prix Bram Stoker' })
+    wish(reader, 'Drood', now, { kind: 'scan' })
+
+    const wishes = await FriendshipUseCase.wishes(reader, friend)
+
+    expect(wishes?.map((wish) => String(wish.title))).toEqual(['Carrion Comfort', 'Olympos'])
+    expect(wishes?.map((wish) => wish.origin)).toEqual([{ kind: 'award' }, { kind: 'friend' }])
+  })
+
+  test('is nobody’s business but a friend’s', async () => {
+    wish(friend, 'Olympos', yesterday, { kind: 'scan' })
+
+    expect(await FriendshipUseCase.wishes('stranger' as UserId, friend)).toBeUndefined()
+  })
+})
+
+describe('a friend’s wish described for its page', () => {
+  test('is nobody’s business but a friend’s', async () => {
+    fake.seed('wishes', 'olympos', {
+      id: 'olympos',
+      userId: friend,
+      title: 'Olympos',
+      authors: ['Dan Simmons'],
+      format: 'book',
+      origin: { kind: 'scan' },
+      wishedAt: now,
+    })
+
+    expect(
+      await FriendshipUseCase.describeWish('stranger' as UserId, friend, 'olympos' as WishId, 'fr'),
+    ).toBe('not-found')
+  })
+
+  test('is not found off the friend’s list', async () => {
+    fake.seed('wishes', 'drood', {
+      id: 'drood',
+      userId: reader,
+      title: 'Drood',
+      authors: ['Dan Simmons'],
+      format: 'book',
+      origin: { kind: 'scan' },
+      wishedAt: now,
+    })
+
+    expect(await FriendshipUseCase.describeWish(reader, friend, 'drood' as WishId, 'fr')).toBe(
+      'not-found',
+    )
   })
 })

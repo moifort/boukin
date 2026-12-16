@@ -26,6 +26,9 @@ struct FriendsClient: Sendable {
     var removeWish: @Sendable (_ wishId: String) async throws -> Void = { _ in }
     /// The Amis tab's rails for the friends chosen; none means every friend.
     var friendsShelf: @Sendable (_ friendIds: [String]) async throws -> FriendsShelf = { _ in FriendsShelf() }
+    /// One friend's wishlist, the latest wished first; empty for somebody no
+    /// longer a friend.
+    var wishes: @Sendable (_ friendId: String) async throws -> [Wish] = { _ in [] }
     /// One friend's statistics page; nil for somebody no longer a friend.
     var statistics: @Sendable (_ friendId: String) async throws -> FriendStatistics? = { _ in nil }
     /// What the friends said of a friend's book, and the reader's own note.
@@ -55,6 +58,7 @@ extension FriendsClient {
         wish: { try await WishlistAPI.wish(friendId: $0, bookId: $1, format: $2).id },
         removeWish: { try await WishlistAPI.remove(id: $0) },
         friendsShelf: { try await FriendsAPI.friendsShelf(friendIds: $0) },
+        wishes: { try await FriendsAPI.wishes(friendId: $0) },
         statistics: { try await FriendsAPI.statistics(friendId: $0) },
         opinions: { try await BookAPI.friendBookOpinions(friendId: $0, bookId: $1) },
         sagaVolumes: { try await FriendsAPI.sagaVolumes(friendId: $0, seriesId: $1) }
@@ -76,6 +80,7 @@ extension FriendsClient {
         accept: { _ in Friend.previews[1] },
         remove: { _ in },
         friendsShelf: { ids in FriendsShelf.preview.narrowed(to: ids) },
+        wishes: { _ in Wishlist.preview.wishes },
         statistics: { _ in FriendStatistics(dashboard: .preview, years: ReadingYear.preview) },
         opinions: { _, _ in .friendBookPreview },
         sagaVolumes: { _, _ in FriendBook.previewSaga }

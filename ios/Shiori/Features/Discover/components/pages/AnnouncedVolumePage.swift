@@ -47,6 +47,8 @@ struct AnnouncedVolumePage: View {
     /// The editions the "+" offers to await.
     var awaitable: [ReleaseFormat] = []
     var sagaVolumes: [SeriesStripItem] = []
+    /// The saga's catalogue is being built: covers wait in the row.
+    var isCataloguingSaga = false
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
     let onAction: (AnnouncedVolumeAction) async -> Void
@@ -62,6 +64,7 @@ struct AnnouncedVolumePage: View {
             isAdded: added,
             sagaName: opened.saga.series.name,
             sagaVolumes: sagaVolumes,
+            isCataloguingSaga: isCataloguingSaga,
             showsClose: showsClose,
             onClose: { act(.close) },
             additions: [.pile, .read],

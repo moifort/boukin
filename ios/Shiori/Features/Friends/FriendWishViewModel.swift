@@ -1,0 +1,113 @@
+import SwiftUI
+
+/// A book on a friend's wishlist, on its own page: its description, asked for
+/// when it opens — the shared one, already paid when the friend opened it —
+/// and what the reader makes of it: on their pile, read already, or on their
+/// own wishlist. The friend's list is never theirs to change.
+@MainActor
+@Observable
+final class FriendWishViewModel {
+    init(wish: Wish, friendId: String, friendName: String, client: DiscoverClient) {
+        self.wish = wish
+        self.friendName = friendName
+        self.client = client
+        let item = ReleaseItem.friendWish(friendId: friendId, id: wish.id)
+        saga = ReleaseSaga(sagaVolumes: client.sagaVolumes, cataloguedSagaVolumes: client.cataloguedSagaVolumes)
+        describer = ReleaseDescriber(release: wish.release) { try await client.describe(item) }
+    }
+
+    let wish: Wish
+    let friendName: String
+    private let client: DiscoverClient
+    private let describer: ReleaseDescriber
+
+    /// The wish as the friend's list drew it, then as the server described it.
+    var shown: Book { describer.release.book(id: "wish-\(wish.id)") }
+    var storeURL: URL? { describer.release.storeURL }
+    var isDescribing: Bool { describer.isDescribing }
+    /// The release the page shows: its cover is picked for every reader.
+    var releaseKey: String { describer.release.key }
+
+    /// The cover picked for it, drawn at once.
+    func drawCover(_ url: URL) { describer.drawCover(url) }
+
+    func describe() async { await describer.describe() }
+
+    /// Its saga's row, read once the server names the saga.
+    let saga: ReleaseSaga
+    /// The saga the server names on it, which its description may only
+    /// bring: the row is read again when it changes.
+    var namedSeriesId: String? { describer.release.series?.id }
+
+    func loadSaga() async { await saga.load(shown: shown) }
+
+    /// What the "+" made of it, said in its capsule.
+    private(set) var taken: TakenState?
+    /// On the reader's own wishlist, from "Envie".
+    private(set) var isWished = false
+    /// Bumped on each refusal: the hero's buttons shake.
+    private(set) var refusals = 0
+    /// Why an action failed, for the alert; nil once read.
+    var actionError: String?
+    /// The book put on the shelf and the wish made here, which a second tap
+    /// takes back.
+    private var bookAdded: String?
+    private var wishId: String?
+
+    /// The book as it lands on the reader's side: what the page showed of it,
+    /// recommended by the friend whose list it came from.
+    private func draft(status: ReadingStatus) -> BookDraft {
+        var draft = wish.draft(status: status).filled(from: shown)
+        draft.origin = BookOrigin(.friend, friendName: friendName)
+        return draft
+    }
+
+    /// "+": on the pile or among the books read; "Liste d'envies" wishes it.
+    func add(_ addition: UnownedBookAddition) async {
+        if addition == .wishlist {
+            await toggleWish()
+            return
+        }
+        let isAudio = wish.format == .audiobook
+        do {
+            bookAdded = try await client.addSuggestion(draft(status: addition == .read ? .read : .toRead))
+            withAnimation(.snappy) { taken = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio) }
+        } catch {
+            refused(error)
+        }
+    }
+
+    /// The capsule pressed again: the book leaves the shelf.
+    func undoAdd() async {
+        do {
+            if let bookAdded { try await client.deleteBook(bookAdded) }
+            bookAdded = nil
+            withAnimation(.snappy) { taken = nil }
+        } catch {
+            refused(error)
+        }
+    }
+
+    /// "Envie": onto the reader's own wishlist, recommended by the friend, or
+    /// off it again.
+    func toggleWish() async {
+        do {
+            if let wishId {
+                try await client.removeWish(wishId)
+                self.wishId = nil
+                withAnimation(.snappy) { isWished = false }
+            } else {
+                wishId = try await client.wish(draft(status: .toRead), .friend, friendName)
+                withAnimation(.snappy) { isWished = true }
+            }
+        } catch {
+            refused(error)
+        }
+    }
+
+    private func refused(_ error: Error) {
+        guard !isCancellation(error) else { return }
+        refusals += 1
+        actionError = reportError(error)
+    }
+}

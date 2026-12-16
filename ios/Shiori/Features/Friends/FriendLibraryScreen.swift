@@ -8,6 +8,8 @@ struct FriendLibraryScreen: View {
     let friendId: String
     let friendName: String
     let client: FriendsClient
+    /// Opened from the friend's « Pile à lire » row.
+    var opensPile = false
 
     @State private var model: FriendShelfListModel<FriendBook>
     @State private var status: ReadingStatus?
@@ -21,8 +23,12 @@ struct FriendLibraryScreen: View {
 
     /// - Parameter status: the status the view opens on, as the friend's
     ///   statistics ask for their books read or their pile; nil for every one.
-    init(friendId: String, friendName: String, status: ReadingStatus? = nil, client: FriendsClient = .live) {
+    init(
+        friendId: String, friendName: String, status: ReadingStatus? = nil, opensPile: Bool = false,
+        client: FriendsClient = .live
+    ) {
         self.friendId = friendId
+        self.opensPile = opensPile
         self.friendName = friendName
         self.client = client
         _status = State(initialValue: status)
@@ -62,7 +68,12 @@ struct FriendLibraryScreen: View {
             }
         }
         .animation(.smooth, value: sharesNothing)
-        .scrollAwayBar(BookShelf.all.title)
+        // Opened from the « Pile à lire » row: the list it belongs to, under
+        // the title, as the reader's own pile and wishlist « Livres » say it.
+        .scrollAwayBar(
+            BookShelf.all.title,
+            subtitle: opensPile && status == .toRead ? String(localized: "Pile à lire") : nil
+        )
         .task(id: query) {
             await model.load(query: query, fetch: fetch)
             noteFormats()

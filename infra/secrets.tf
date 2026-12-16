@@ -1,9 +1,3 @@
-resource "random_password" "admin_token" {
-  count   = var.admin_token == null ? 1 : 0
-  length  = 48
-  special = false
-}
-
 # The key the Audible device credentials are sealed with before they reach
 # Firestore. Generated once and kept in state: rotating it makes every stored
 # connection unreadable, so readers would have to reconnect their account.
@@ -25,8 +19,6 @@ resource "random_bytes" "kindle_key" {
 }
 
 locals {
-  admin_token_value = var.admin_token != null ? var.admin_token : random_password.admin_token[0].result
-
   # The App Store Connect API key, read from disk like the Apple Sign-In key.
   asc_private_key_value = var.asc_private_key_path != "" ? file(var.asc_private_key_path) : ""
 
@@ -36,7 +28,6 @@ locals {
   secret_values = {
     google-api-key    = var.google_api_key
     anthropic-api-key = var.anthropic_api_key
-    admin-token       = local.admin_token_value
     sentry-dsn        = var.sentry_dsn
     asc-private-key   = local.asc_private_key_value
     audible-key       = random_bytes.audible_key.base64
@@ -51,7 +42,6 @@ locals {
   # forbids — hence nonsensitive().
   secret_ids = toset(compact([
     "google-api-key",
-    "admin-token",
     "audible-key",
     "kindle-key",
     nonsensitive(var.sentry_dsn) != "" ? "sentry-dsn" : "",

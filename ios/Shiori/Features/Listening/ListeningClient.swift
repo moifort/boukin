@@ -8,10 +8,13 @@ struct ListeningClient: Sendable {
     var contentKey: @Sendable (_ asin: String, _ spc: Data) async throws -> Data
     var savePosition: @Sendable (_ asin: String, _ contentReference: String, _ position: TimeInterval) async throws -> Void
     /// The audiobooks to play once this one ends, in order: the Audible titles
-    /// under way, the last one started first, then the pile, the last one
-    /// shelved first, this one aside. The player plays the first; the queue
+    /// under way, in the order the reader set by hand, then the pile, the last
+    /// one shelved first, this one aside. The player plays the first; the queue
     /// shows them all, so what it lists is what follows.
     var queue: @Sendable (_ after: String) async throws -> [ListeningQueueEntry]
+    /// "En cours" as the reader dragged it, by book; a book of the pile named
+    /// among them keeps its status.
+    var order: @Sendable (_ bookIDs: [String]) async throws -> Void = { _ in }
 }
 
 extension ListeningClient {
@@ -20,14 +23,12 @@ extension ListeningClient {
         contentKey: { try await ListeningAPI.contentKey(asin: $0, request: $1, offline: true) },
         savePosition: { try await ListeningAPI.savePosition(asin: $0, contentReference: $1, at: $2) },
         queue: { asin in
-            // The home's "En cours", the last one started first, then its pile,
-            // the last one shelved first.
-            let dashboard = try await HomeAPI.dashboard()
             var seen: Set<String> = [asin]
-            return (dashboard.reading + dashboard.toRead)
+            return try await ListeningAPI.queue()
                 .compactMap(ListeningQueueEntry.init(book:))
                 .filter { seen.insert($0.id).inserted }
-        }
+        },
+        order: { try await ListeningAPI.order(bookIDs: $0) }
     )
 
     /// Answers a licence with no stream behind it: enough for previews, where

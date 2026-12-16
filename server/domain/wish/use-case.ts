@@ -86,15 +86,18 @@ export namespace WishUseCase {
   }
 
   /** Describe a wish for its page, as a discovery is: the shared release of
-   *  its edition, paid once for every reader. Not found for a wish the
-   *  reader does not have. */
+   *  its edition, paid once for every reader — a friend's wish opened after
+   *  the friend opened it costs nothing. `ownerId` is whose list it is on,
+   *  the reader's own unless a friend's (whose friendship the caller has
+   *  checked). Not found for a wish not on that list. */
   export const describe = async (
     userId: UserId,
     id: WishId,
     appLanguage: Language,
     now = new Date(),
+    ownerId: UserId = userId,
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
-    const wish = (await WishQuery.byUser(userId)).find((candidate) => candidate.id === id)
+    const wish = (await WishQuery.byUser(ownerId)).find((candidate) => candidate.id === id)
     if (!wish) return 'not-found'
     return ReleaseUseCase.describeShown(
       userId,

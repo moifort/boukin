@@ -47,6 +47,8 @@ fragment BookSummary on Book {
   coverUrl
   status
   listeningProgress
+  # What the cover's long press plays and queues next: only an Audible title.
+  audibleAsin
   # How far a book in progress is into its pages, for its cover's foot.
   readingProgress
   rating

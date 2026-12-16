@@ -28,6 +28,7 @@ import {
   coverSourcesOf,
   inSagaOrder,
   lastActivityOf,
+  listeningOrderOf,
   listeningProgressOf,
   readVolumeNumbersOf,
   recentActivityOf,
@@ -65,7 +66,7 @@ export const YEAR_COVERS_SHOWN = 63
 /** Bumped whenever the view gains a figure or a rule changes, so a view stored
  *  by an older bundle is rebuilt on its next read instead of answering with a
  *  field it never computed. */
-export const VIEW_VERSION = 23
+export const VIEW_VERSION = 25
 
 // MARK: - Calendar
 
@@ -161,9 +162,11 @@ export const analyticsViewOf = (input: {
     }
   })
 
-  // Shelved as the Library tab shelves them, so the first cover of the
-  // dashboard is the first row of the library.
-  const reading = shelvedOf(books.filter((book) => book.status === 'reading')).map(cardOf)
+  // The book last read or listened to first, as the Library tab shelves them;
+  // the player's queue follows the order the reader set by hand.
+  const underWay = books.filter((book) => book.status === 'reading')
+  const reading = shelvedOf(underWay).map(cardOf)
+  const listeningOrder = listeningOrderOf(underWay).map((book) => book.id)
 
   const toRead = books
     .filter((book) => book.status === 'to-read')
@@ -182,6 +185,7 @@ export const analyticsViewOf = (input: {
     refreshedAt: now,
     finishes,
     reading,
+    listeningOrder,
     toRead,
     lastFinished: last ? cardOf(last) : undefined,
     series: seriesProgressOf(
@@ -378,6 +382,14 @@ const compareSeriesProgress = (left: SeriesProgress, right: SeriesProgress): num
 
 // MARK: - Reading the view against today
 
+/** "En cours" in the order the reader listens in; the shelf's order should a
+ *  card be missing from it. */
+const listeningOf = (view: AnalyticsView): BookCard[] => {
+  const cards = new Map(view.reading.map((card) => [card.id, card]))
+  const ordered = view.listeningOrder.flatMap((id) => cards.get(id) ?? [])
+  return ordered.length === view.reading.length ? ordered : view.reading
+}
+
 export const dashboardOf = (
   view: AnalyticsView,
   today: LocalDateValue,
@@ -391,6 +403,7 @@ export const dashboardOf = (
     pagesPerMonth: pagesPerMonthOf(finishes, currentYear),
     hoursPerMonth: hoursPerMonthOf(finishes, currentYear),
     reading: view.reading.slice(0, READING_SHOWN),
+    listening: listeningOf(view).slice(0, READING_SHOWN),
     toRead: view.toRead.slice(0, TO_READ_SHOWN),
     lastFinished: view.lastFinished,
     booksRead: booksReadTrendOf(finishes, today),

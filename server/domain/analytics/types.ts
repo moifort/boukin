@@ -120,8 +120,11 @@ export type AnalyticsView = {
   stale: boolean
   refreshedAt: Date
   finishes: Finish[]
-  /** Most recently started first. */
+  /** The book last read or listened to first, as the Library tab shelves them. */
   reading: BookCard[]
+  /** The books of `reading`, by id, in the order the reader listens in: what
+   *  the player's "À suivre" follows. */
+  listeningOrder: BookId[]
   toRead: BookCard[]
   lastFinished?: BookCard
   series: SeriesProgress[]
@@ -279,6 +282,8 @@ export type Dashboard<Card = DashboardBook, Saga = DashboardSeries> = {
   pagesPerMonth: MonthPages[]
   hoursPerMonth: MonthHours[]
   reading: Card[]
+  /** "En cours" in the order the reader listens in, ten at most. */
+  listening: Card[]
   /** The pile, the book shelved last first, twelve at most. */
   toRead: Card[]
   lastFinished?: Card

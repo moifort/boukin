@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { UserId } from '~/domain/shared/primitives'
 import type { UserId as UserIdType } from '~/domain/shared/types'
 import type {
-  AdminToken as AdminTokenType,
   AnthropicApiKey as AnthropicApiKeyType,
   ApnsKeyId as ApnsKeyIdType,
   ApnsPrivateKey as ApnsPrivateKeyType,
@@ -38,8 +37,6 @@ const base64Key32 =
         .refine((key) => Buffer.from(key, 'base64').length === 32, message)
         .parse(value),
     )
-
-export const AdminToken = nonEmpty<AdminTokenType>()
 
 export const AnthropicApiKey = nonEmpty<AnthropicApiKeyType>()
 
@@ -121,6 +118,11 @@ export const TestUserEmails = (value: unknown): string[] =>
     .split(',')
     .map((email) => email.trim().toLowerCase())
     .filter((email) => email.length > 0)
+
+// The service accounts whose Google ID tokens open `/admin/*`, comma-separated and
+// compared lower case: the scheduler's invoker account and the deploy account,
+// both named by Terraform.
+export const AdminCallers = (value: unknown): string[] => TestUserEmails(value)
 
 export const AttachmentsBucket = nonEmpty<AttachmentsBucketType>()
 

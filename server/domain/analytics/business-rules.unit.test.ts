@@ -574,6 +574,35 @@ describe('building the view', () => {
     expect(view.version).toBe(VIEW_VERSION)
   })
 
+  test('shows the book last listened to first, while the queue keeps the order set by hand', () => {
+    const view = analyticsViewOf({
+      userId: reader,
+      timeZone: paris,
+      now: new Date('2026-12-15T22:00:00.000Z'),
+      catalogues: [],
+      books: [
+        book('first-in-queue', {
+          status: 'reading',
+          format: 'audiobook',
+          startedAt: new Date('2026-11-01'),
+          listenedAt: new Date('2026-12-01'),
+          listeningRank: 0,
+        }),
+        book('playing', {
+          status: 'reading',
+          format: 'audiobook',
+          startedAt: new Date('2026-10-01'),
+          listenedAt: new Date('2026-12-15T21:30:00.000Z'),
+          listeningRank: 1,
+        }),
+      ],
+    })
+    const dashboard = dashboardOf(view, day('2026-12-15'))
+
+    expect(dashboard.reading.map(({ id }) => String(id))).toEqual(['playing', 'first-in-queue'])
+    expect(dashboard.listening.map(({ id }) => String(id))).toEqual(['first-in-queue', 'playing'])
+  })
+
   // The "En cours" card heads the book as the TV app heads an episode: its
   // saga and volume over the title, then its length.
   test('carries the saga and the length of a book', () => {

@@ -13,21 +13,62 @@ struct ShowcaseScreen: View {
         "goodreads", "goodreads-explain", "goodreads-reading", "goodreads-books",
         "goodreads-done", "goodreads-source", "subscription-trial", "subscription-lapsed",
         "premium", "libraries", "libraries-all", "goodreads-same-book", "goodreads-progress",
-        "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "settings", "preparation", "kindle", "audible",
+        "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
         "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
-                "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "pile", "pile-books", "pile-series",
+                "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-statistics", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-statistics", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
         "author", "author-empty", "narrator", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
     ]
+
+    /// A sample of the books behind the genre preview's figures, as when
+    /// the years snapshot holds only part of the shelf.
+    private static let genreBooks: [Book] = {
+        let covers: [(BookGenre, BookFormat, [String])] = [
+            (.fantasy, .book, ["fourth-wing", "nom-du-vent", "sorceleur-01", "peur-du-sage", "dcc-01"]),
+            (.scienceFiction, .book, ["hyperion", "dune", "fondation", "projet-derniere-chance"]),
+            (.crime, .book, ["dernier-meurtre", "maison-vide"]),
+            (.thriller, .book, ["shibumi", "silo"]),
+            (.historicalFiction, .book, ["notre-dame", "germinal"]),
+            (.essay, .book, ["sapiens"]),
+            (.adventure, .manga, ["one-piece-01", "one-piece-02"]),
+            (.horror, .book, ["buffalo-hunter"]),
+            (.literaryFiction, .book, ["etranger"]),
+            (.historicalFiction, .bandeDessinee, ["chateau-animaux-01"]),
+        ]
+        return covers.flatMap { genre, format, slugs in
+            slugs.map { slug in
+                Book(
+                    id: slug, title: genre.label, authors: [], format: format, genre: genre,
+                    coverURL: Showcase.cover(slug), status: .read
+                )
+            }
+        }
+    }()
+
+    /// A friend's wishlist: the showcase wishes, without whom they came from.
+    private static var friendWishesClient: FriendsClient {
+        var client = FriendsClient.preview
+        let wishes = wishlist.wishes.map { wish in
+            Wish(
+                id: wish.id, title: wish.title, authors: wish.authors, format: wish.format,
+                language: wish.language, seriesName: wish.seriesName, volume: wish.volume,
+                coverURL: wish.coverURL, isbn13: wish.isbn13, genre: wish.genre, origin: wish.origin,
+                originLabel: nil, friendId: nil, wishedAt: wish.wishedAt
+            )
+        }
+        client.wishes = { _ in wishes }
+        return client
+    }
 
     /// The friend the friends' pages open on.
     private static var camille: Friend {
@@ -254,12 +295,12 @@ struct ShowcaseScreen: View {
         func awaited(
             _ slug: String, _ title: String, _ author: String, _ format: ReleaseFormat,
             _ state: AwaitedState, _ date: String?, seen: Double? = nil, scanned: Bool = false,
-            friend: String? = nil, origin: Wish.Origin? = nil
+            friend: String? = nil, origin: Wish.Origin? = nil, added: Double = 40
         ) -> AwaitedEdition {
             var edition = AwaitedEdition(
                 id: slug, format: format, state: state, title: title, originalTitle: title,
                 originalLanguage: .en, authors: [author], date: date, coverURL: Showcase.cover(slug),
-                storeURL: nil, awaitedAt: Showcase.daysAgo(40), bookId: scanned ? nil : slug, ownerId: "me"
+                storeURL: nil, awaitedAt: Showcase.daysAgo(added), bookId: scanned ? nil : slug, ownerId: "me"
             )
             edition.recommendedBy = friend
             edition.seenAt = seen.map(Showcase.daysAgo)
@@ -289,8 +330,8 @@ struct ShowcaseScreen: View {
                 awaited("frieren-15", local("Frieren, tome 15", "Frieren, Vol. 15"), "Kanehito Yamada", .book, .announced, dayFromNow(23)),
                 awaited("golden-son", "Golden Son", "Pierce Brown", .audiobook, .available, dayFromNow(-6), seen: 0.5),
                 awaited("morning-star", "Morning Star", "Pierce Brown", .audiobook, .available, dayFromNow(-20), seen: 20),
-                awaited("mort-immortelle", local("La Mort immortelle", "Death's End"), "Liu Cixin", .audiobook, .unannounced, nil, scanned: true, origin: .discovery),
-                awaited("dcc-06", local("Dungeon Crawler Carl, tome 6", "The Butcher's Masquerade"), "Matt Dinniman", .audiobook, .unannounced, nil),
+                awaited("mort-immortelle", local("La Mort immortelle", "Death's End"), "Liu Cixin", .audiobook, .unannounced, nil, scanned: true, origin: .discovery, added: 0.1),
+                awaited("dcc-06", local("Dungeon Crawler Carl, tome 6", "The Butcher's Masquerade"), "Matt Dinniman", .audiobook, .unannounced, nil, added: 3.5),
                 awaited("projet-derniere-chance", local("Projet Dernière Chance", "Project Hail Mary"), "Andy Weir", .audiobook, .unannounced, nil, scanned: true),
                 awaited("station-eleven", "Station Eleven", "Emily St. John Mandel", .audiobook, .unannounced, nil, friend: local("Camille", "Chloe")),
             ]
@@ -490,6 +531,9 @@ struct ShowcaseScreen: View {
                     // Dark in both schemes: the showcase draws what the app draws dark.
                     .environment(\.colorScheme, .dark)
                 }
+        case "player-queue":
+            // The queue pulled up, as the reader orders it by its grips.
+            ShowcasePlayer(queue: ListeningQueueEntry.previews)
         case "player-sleep":
             PlayerPage(item: .preview.withSleep(20)) { _ in }
                 // Dark in both schemes: the showcase draws what the app draws dark.
@@ -604,8 +648,9 @@ struct ShowcaseScreen: View {
                         )
                         : nil,
                     isSaving: false, awaitable: [.audiobook],
-                    // While the catalogue is built, the scanned book alone.
-                    sagaVolumes: Self.reviewState == "cataloguing" ? [] : ReviewShowcase.volumes
+                    // While the catalogue is built, the scanned book and covers waiting.
+                    sagaVolumes: Self.reviewState == "cataloguing" ? [] : ReviewShowcase.volumes,
+                    isCataloguingSaga: Self.reviewState == "cataloguing"
                 ) { action in
                     await ReviewShowcase.perform(action) { reviewVolume = $0 }
                 }
@@ -871,6 +916,15 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack {
                 ShowcaseWishlistBooks(wishlist: Self.wishlist)
             } }
+        case "wishlist-series":
+            inTab(.library) { NavigationStack {
+                WishlistSeriesPage(
+                    series: Self.wishlist.series, genres: Self.wishlist.genres,
+                    formats: Self.wishlist.formats
+                ) { _ in }
+                // The bar `WishlistSeriesScreen` draws.
+                .scrollAwayBar(String(localized: "Séries"), subtitle: String(localized: "Liste d'envies"))
+            } }
         case "wishlist":
             inTab(.library) { NavigationStack {
                 WishlistPage(
@@ -884,6 +938,15 @@ struct ShowcaseScreen: View {
             inTab(.home) { NavigationStack {
                 StatisticsPage(dashboard: Showcase.dashboard, years: Showcase.readingYears) { _ in }
             } }
+        case "genres", "genres-first":
+            inTab(.home) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    GenreInsightsPage(
+                        insights: name == "genres" ? .preview : .firstBook,
+                        books: name == "genres" ? Self.genreBooks : []
+                    )
+                }
+            } }
         case "friend-statistics":
             // Pushed over the Amis tab, as the friend's "Statistiques" row opens it.
             inTab(.friends) { NavigationStack(path: .constant([0])) {
@@ -892,6 +955,38 @@ struct ShowcaseScreen: View {
                         dashboard: Showcase.dashboard, years: Showcase.readingYears,
                         friend: .init(name: Self.camille.displayName, avatar: Self.camille.avatar)
                     ) { _ in }
+                }
+            } }
+        case "friend-pile":
+            // Pushed over the Amis tab, as the friend's "Pile à lire" row opens it.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    FriendLibraryScreen(friendId: Self.camille.userId, friendName: Self.camille.displayName, status: .toRead, opensPile: true)
+                }
+            } }
+        case "friend-wishlist":
+            // Pushed over the Amis tab, as the friend's "Liste d'envies" row opens it:
+            // the showcase wishes, by kind of origin alone, as the server sends them.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    FriendWishlistScreen(
+                        friendId: Self.camille.userId, friendName: Self.camille.displayName,
+                        friendAvatar: Self.camille.avatar,
+                        client: Self.friendWishesClient
+                    )
+                }
+            } }
+        case "friend-wish":
+            // A cover of the friend's "Liste d'envies" opened: the book's page, to take it.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    if let wish = Wish.previews.first {
+                        FriendWishScreen(
+                            wish: wish, friendId: Self.camille.userId, friendName: Self.camille.displayName,
+                            friendAvatar: Self.camille.avatar
+                        )
+                            .closesAsPushed()
+                    }
                 }
             } }
         case "friends-one":
@@ -1097,9 +1192,25 @@ private struct ShowcasePlayer: View {
         progress: .preview, isPlaying: true,
         isLoading: false, failure: nil, sleepMinutes: nil
     )
+    private var isQueueOpen = false
+
+    init(queue: [ListeningQueueEntry]? = nil) {
+        if let queue {
+            _item = State(initialValue: Self.opening.with(queue: queue))
+            isQueueOpen = true
+        }
+    }
+
+    private static let opening = PlayerPage.Item(
+        title: Showcase.local("Hypérion", "The Three-Body Problem"),
+        subtitle: Showcase.local("Les Cantos d'Hypérion · Tome 1", "Remembrance of Earth’s Past · Book 1"),
+        coverURL: Showcase.cover(Showcase.local("hyperion-audio-01", "three-body-audio")),
+        progress: .preview, isPlaying: true,
+        isLoading: false, failure: nil, sleepMinutes: nil
+    )
 
     var body: some View {
-        PlayerPage(item: item) { action in
+        PlayerPage(item: item, isQueueOpen: isQueueOpen) { action in
             perform(action)
         }
         .onShowcaseDemo("sleep") { step in perform(.sleep(minutes: Int(step.value ?? 15))) }
@@ -1118,6 +1229,8 @@ private struct ShowcasePlayer: View {
                 progress: item.progress, isPlaying: !item.isPlaying, isLoading: false,
                 failure: nil, sleepMinutes: item.sleepMinutes, sleepEndsAt: item.sleepEndsAt
             )
+        case let .reorder(entries):
+            item.queue = entries
         default: break
         }
     }
@@ -1236,6 +1349,7 @@ private struct ShowcaseWishlistBooks: View {
             default: break
             }
         }
+        .scrollAwayBar(String(localized: "Livres"), subtitle: String(localized: "Liste d'envies"))
     }
 }
 #endif

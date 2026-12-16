@@ -7,6 +7,7 @@ import {
   datesAfterStatusChange,
   kindleLinkUnder,
   kindleMoveOf,
+  listeningOrderOf,
   mediaFor,
   membershipFor,
   membershipIn,
@@ -288,6 +289,27 @@ const advisedByFriend = async (userId: UserId, book: Book): Promise<Book> => {
   return name ? { ...book, recommendation: { recommenderName: PersonName(name) } } : book
 }
 
+/** Rank books in the order given, each under way: a book already at its
+ *  place is not written again. */
+/** A book "En cours": the only ones the listening order ranks. */
+const isUnderWay = (book: Book): boolean => book.status === 'reading'
+
+const rankListening = async (
+  ordered: readonly Book[],
+  now: Date,
+  batch: WriteBatch | undefined,
+): Promise<Book[]> => {
+  const ranked: Book[] = []
+  for (const [listeningRank, book] of ordered.filter(isUnderWay).entries()) {
+    if (book.listeningRank === listeningRank) {
+      ranked.push(book)
+      continue
+    }
+    ranked.push(await repository.save({ ...book, listeningRank, updatedAt: now }, batch))
+  }
+  return ranked
+}
+
 export namespace BookCommand {
   /** Run a bulk sequence of book writes for one reader without stamping
    *  `users/{userId}.libraryVersion` on every book. Nested sessions share the
@@ -566,6 +588,47 @@ export namespace BookCommand {
         ...statusMoveOf(book, move.status, now),
       }
     })
+
+  /** Put a book first in the reader's listening order. Its status never
+   *  moves: a book under way leads "En cours", every other one under way
+   *  ranked behind it in the order it stood, so it stays first until the
+   *  reader moves it; any other book is left as it is, the player keeping its
+   *  place in the queue on the iPhone. */
+  export const queueNext = async (
+    userId: UserId,
+    bookId: BookId,
+    now = new Date(),
+    batch?: WriteBatch,
+  ): Promise<Book | 'not-found'> => {
+    const library = await repository.findAllByUser(userId)
+    const book = library.find((candidate) => candidate.id === bookId)
+    if (!book) return 'not-found'
+    const others = library.filter(
+      (candidate) => candidate.status === 'reading' && candidate.id !== bookId,
+    )
+    if (!isUnderWay(book)) return book
+    const [queued] = await rankListening([book, ...listeningOrderOf(others)], now, batch)
+    return queued ?? book
+  }
+
+  /** Order "En cours" as the reader dragged it in the player: the books
+   *  under way named first, in that order — a book of the pile named among
+   *  them keeps its status and its place out of "En cours" — then those
+   *  under way the reader did not name, read on paper, in the order they
+   *  stood. Returns the books as ranked. */
+  export const orderListening = async (
+    userId: UserId,
+    bookIds: readonly BookId[],
+    now = new Date(),
+    batch?: WriteBatch,
+  ): Promise<Book[]> => {
+    const library = await repository.findAllByUser(userId)
+    const named = bookIds.flatMap((id) => library.filter((book) => book.id === id))
+    const rest = listeningOrderOf(
+      library.filter((book) => book.status === 'reading' && !bookIds.includes(book.id)),
+    )
+    return rankListening([...named, ...rest], now, batch)
+  }
 
   /** Going back to the pile clears the page reached with the reading dates:
    *  the book was never opened, as far as the record says. */

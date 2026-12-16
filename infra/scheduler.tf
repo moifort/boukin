@@ -1,7 +1,7 @@
 # Refreshes the admin metrics projection (user counts, subscribers, App Store
 # revenue, GCP bill) once a day, before anyone in France is awake. The endpoint
-# is idempotent and admin-token gated, so the scheduler authenticates exactly
-# like the CI migration step does.
+# is idempotent. Every job here calls /admin/* with an ID token minted for the
+# invoker account (admin-callers.tf): no secret in any job's configuration.
 resource "google_cloud_scheduler_job" "refresh_admin_metrics" {
   project   = google_project.this.project_id
   region    = var.region
@@ -20,8 +20,9 @@ resource "google_cloud_scheduler_job" "refresh_admin_metrics" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/refresh-metrics"
-    headers = {
-      Authorization = "Bearer ${local.admin_token_value}"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 
@@ -56,8 +57,9 @@ resource "google_cloud_scheduler_job" "sync_audible_libraries" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/sync-audible"
-    headers = {
-      Authorization = "Bearer ${local.admin_token_value}"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 
@@ -89,8 +91,9 @@ resource "google_cloud_scheduler_job" "sync_kindle_libraries" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/sync-kindle"
-    headers = {
-      Authorization = "Bearer ${local.admin_token_value}"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 
@@ -118,8 +121,9 @@ resource "google_cloud_scheduler_job" "refresh_discover" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/refresh-discover"
-    headers = {
-      Authorization = "Bearer ${local.admin_token_value}"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 
@@ -146,8 +150,9 @@ resource "google_cloud_scheduler_job" "watch_award_winners" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/watch-award-winners"
-    headers = {
-      Authorization = "Bearer ${local.admin_token_value}"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 
@@ -173,8 +178,9 @@ resource "google_cloud_scheduler_job" "send_release_alerts" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/send-release-alerts"
-    headers = {
-      Authorization = "Bearer ${local.admin_token_value}"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 
@@ -200,8 +206,9 @@ resource "google_cloud_scheduler_job" "send_release_digest" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/send-release-digest"
-    headers = {
-      Authorization = "Bearer ${local.admin_token_value}"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 
@@ -231,8 +238,9 @@ resource "google_cloud_scheduler_job" "generate_discoveries" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/generate-discoveries"
-    headers = {
-      Authorization = "Bearer ${local.admin_token_value}"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 

@@ -1610,6 +1610,11 @@ type Dashboard {
   """True when the reader has not catalogued a single book yet."""
   libraryIsEmpty: Boolean!
 
+  """
+  The books under way in the order the reader listens in, ten at most: the ones never ordered first, the last read first, then the ones ordered by hand.
+  """
+  listening: [DashboardBook!]!
+
   """At the pace of the last twelve months. Null with no pile or no pace."""
   monthsToClearPile: Int @deprecated(reason: "The home screen shows the pile as a bare `toReadCount`.")
 
@@ -1623,7 +1628,7 @@ type Dashboard {
   """Every book finished since the first, whatever the year."""
   readCount: Int!
 
-  """Most recently started first, ten at most."""
+  """The book last read or listened to first, ten at most."""
   reading: [DashboardBook!]!
 
   """
@@ -2709,6 +2714,12 @@ type FriendStatistics {
   years: [ReadingYear!]!
 }
 
+"""A book on a friend’s wishlist, as `friendWishes` lists it."""
+input FriendWishReleaseInput {
+  friendId: UserId!
+  wishId: WishId!
+}
+
 """
 The friends’ page: what the chosen friends are reading, have hearted, have finished and mean to read. Each rail holds every chosen friend’s books together, the most recent first, twenty at most. A book marked "do not share" is never among them.
 """
@@ -3754,7 +3765,7 @@ type Mutation {
   describeRelease(book: ReleaseInput!): ReleaseDescription! @deprecated(reason: "Use `describeReleaseOf`, which names the item and answers the release every list draws.")
 
   """
-  Describe for its page a book a list shows — an edition awaited, an award winner, a discovery, a saga’s volume, a book wished for — as a scan describes one: the web-grounded model fills in its summary, genre, pages and publisher, and Audible the narrators and running time of a recording. About ten seconds the first time. Answers the release as every list and its page now draw it.
+  Describe for its page a book a list shows — an edition awaited, an award winner, a discovery, a saga’s volume, a book wished for, by the reader or a friend — as a scan describes one: the web-grounded model fills in its summary, genre, pages and publisher, and Audible the narrators and running time of a recording. About ten seconds the first time. Answers the release as every list and its page now draw it.
   
   Kept in the release for every reader, for sixty days: the call is paid once and spends nobody’s scan. Refused with `QUOTA_EXHAUSTED` when the reader’s allowance is used up and nobody described it yet, `SCAN_FAILED` (`AI_UNAVAILABLE` while the AI is out of credit) when the model call errors, `NOT_FOUND` for a release the reader is not shown.
   """
@@ -3898,6 +3909,11 @@ type Mutation {
   ): Int!
 
   """
+  Order "En cours" as the reader dragged it in the player: the books named first, in that order (a book not under way among them keeps its status and is left out), then the others under way (read on paper) as they stood. The player's queue (Dashboard.listening) follows this order until a book is taken up another way, which comes in first.
+  """
+  orderListening(ids: [BookId!]!): Boolean!
+
+  """
   Read a Goodreads library export and answer with its books, each against the library it would join.
   
   Nothing is saved and no paid service is called: this reads a file. A mutation for the size of its argument, not for what it does. Fails with `BAD_USER_INPUT` for a file above ten megabytes, `GOODREADS_NOT_AN_EXPORT` for one that is not a Goodreads export and `GOODREADS_EMPTY_EXPORT` for one with no book.
@@ -3906,6 +3922,11 @@ type Mutation {
     """The export file, as text"""
     csv: String!
   ): GoodreadsPreview!
+
+  """
+  Put a book first in the reader's listening order: it plays next in the player. Its status never moves: a book under way (READING) leads the listening order, every other book under way keeping its place behind it; any other book is answered unchanged.
+  """
+  queueListeningNext(id: BookId!): Book!
 
   """
   Give a book one to five stars. Rating marks it as read: the reader is saying they finished it, and leaving it on the pile would make every filter lie.
@@ -4910,6 +4931,14 @@ type Query {
   ): FriendStatistics
 
   """
+  A friend's wishlist — or the reader's own, previewing what their friends are shown — the latest wished first. Each wish says where it came from by kind alone: `originLabel` and `friendId` are always null here. Null for a stranger.
+  """
+  friendWishes(
+    """The friend"""
+    userId: UserId!
+  ): [Wish!]
+
+  """
   Everybody the reader shares libraries with, by first name.
   
   Friendship is symmetric: each of these can see the reader's shelf on the same terms. Their books are a separate read — a list of six friends must not fetch six libraries.
@@ -5608,11 +5637,12 @@ input ReleaseInput {
 }
 
 """
-What a list showed the release as, exactly one of: an edition the reader awaits, an award winner, a discovery, a saga’s volume, a book wished for. The server knows the release from it; the device sends nothing of the book.
+What a list showed the release as, exactly one of: an edition the reader awaits, an award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for. The server knows the release from it; the device sends nothing of the book.
 """
 input ReleaseItemInput {
   awaitedEditionId: AwaitedEditionId
   awardWinner: AwardWinnerReleaseInput
+  friendWish: FriendWishReleaseInput
   sagaVolume: SagaVolumeReleaseInput
   suggestion: SuggestionReleaseInput
   wishId: WishId
@@ -6337,7 +6367,7 @@ type VolumeRelease {
 }
 
 """
-A book the reader does not hold and would like to. Private to its reader, never counted, grouped into a saga nor shared: only the catalogue facts of the page it was wished from. It goes on its own once the library holds the story — scanned, synced, or added from anywhere.
+A book the reader does not hold and would like to. Owned by its reader alone, never counted nor grouped into a saga; their friends see it through `friendWishes`, without whom it came from. Only the catalogue facts of the page it was wished from. It goes on its own once the library holds the story — scanned, synced, or added from anywhere.
 """
 type Wish {
   authors: [AuthorName!]!

@@ -1282,3 +1282,82 @@ describe('dating the reader’s verdict and note, for their friends’ pages', (
     expect(hearted.ratedAt).toEqual(LATER)
   })
 })
+
+describe('the listening order', () => {
+  const LATER = new Date('2026-09-20T10:00:00.000Z')
+  const readingOrder = async () =>
+    (await BookCommand.orderListening(reader, [], LATER)).map((book) => book.title as string)
+
+  test('leaves a book of the pile on the pile, its status unmoved', async () => {
+    await add('Hypérion', 'reading')
+    await add('Endymion', 'reading')
+    const pile = await add('Seul sur Mars')
+
+    const queued = await BookCommand.queueNext(reader, pile.id, LATER)
+    if (queued === 'not-found') throw new Error('unreachable')
+
+    expect(queued.status).toBe('to-read')
+    expect(fake.data('books', pile.id)?.status).toBe('to-read')
+    expect(fake.data('books', pile.id)?.startedAt).toBeUndefined()
+    expect(fake.data('books', pile.id)?.listeningRank).toBeUndefined()
+  })
+
+  test('puts a book under way first in "En cours"', async () => {
+    await add('Hypérion', 'reading')
+    const later = await add('Endymion', 'reading')
+    await BookCommand.orderListening(reader, [], LATER)
+
+    const queued = await BookCommand.queueNext(reader, later.id, LATER)
+    if (queued === 'not-found') throw new Error('unreachable')
+
+    expect(queued.listeningRank).toBe(0)
+    expect((await readingOrder())[0]).toBe('Endymion')
+  })
+
+  test('keeps the order the reader dragged, the books they did not name behind', async () => {
+    const first = await add('Hypérion', 'reading')
+    const second = await add('Endymion', 'reading')
+    const paper = await add('Dune', 'reading')
+
+    const ordered = await BookCommand.orderListening(reader, [second.id, first.id], LATER)
+
+    expect(ordered.map((book) => book.id)).toEqual([second.id, first.id, paper.id])
+    expect(fake.data('books', second.id)?.listeningRank).toBe(0)
+    expect(fake.data('books', paper.id)?.listeningRank).toBe(2)
+  })
+
+  test('brings a book taken up since first, before the ordered ones', async () => {
+    const first = await add('Hypérion', 'reading')
+    const second = await add('Endymion', 'reading')
+    await BookCommand.orderListening(reader, [second.id, first.id], LATER)
+    const later = await add('Seul sur Mars')
+
+    await BookCommand.setStatus(reader, later.id, 'reading', LATER)
+
+    expect(await readingOrder()).toEqual(['Seul sur Mars', 'Endymion', 'Hypérion'])
+  })
+
+  test('leaves the order with the book that leaves "En cours"', async () => {
+    const book = await add('Hypérion', 'reading')
+    await BookCommand.queueNext(reader, book.id, LATER)
+
+    await BookCommand.setStatus(reader, book.id, 'read', LATER)
+
+    expect(fake.data('books', book.id)?.listeningRank).toBeUndefined()
+  })
+
+  test('leaves a book of the pile dragged among those under way on the pile', async () => {
+    const reading = await add('Hypérion', 'reading')
+    const pile = await add('Dune')
+
+    await BookCommand.orderListening(reader, [pile.id, reading.id], LATER)
+
+    expect(fake.data('books', pile.id)?.status).toBe('to-read')
+    expect(fake.data('books', pile.id)?.listeningRank).toBeUndefined()
+    expect(fake.data('books', reading.id)?.listeningRank).toBe(0)
+  })
+
+  test('says so for a book that is not there', async () => {
+    expect(await BookCommand.queueNext(reader, 'missing' as never, LATER)).toBe('not-found')
+  })
+})

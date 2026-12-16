@@ -24,6 +24,9 @@ struct PlayerScreen: View {
                     onOpenBook(bookID)
                     closePlayer?()
                 case let .play(title): player.play(title)
+                case let .reorder(entries):
+                    queue = entries
+                    Task { await player.reorder(entries) }
                 }
             }
             .task(id: player.title?.asin) {

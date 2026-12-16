@@ -1,6 +1,5 @@
 import type { Brand } from 'ts-brand'
 
-export type AdminToken = Brand<string, 'AdminToken'>
 export type GoogleApiKey = Brand<string, 'GoogleApiKey'>
 export type SentryDsn = Brand<string, 'SentryDsn'>
 /** The deployed revision, as `shiori-node@<git sha>` — ties errors to source maps. */

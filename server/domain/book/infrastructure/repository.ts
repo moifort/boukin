@@ -115,6 +115,7 @@ const SHELF_FIELDS = [
   'narrators',
   'listenedMinutes',
   'listenedAt',
+  'listeningRank',
   'isbn13',
   'language',
   'audibleAsin',

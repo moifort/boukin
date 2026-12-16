@@ -1,16 +1,20 @@
 /** Which client sent a request, from its user agent: its first token, the
- *  app and its build (`Shiori/1572`, `okhttp/5.3.0`).
+ *  app and its build (`Shiori/1572`, `Shiori-E2E/1`).
  *
- *  A build run from Xcode — the simulator of the captures and the board's
- *  sessions — keeps the project's build number, 1; the TestFlight and App Store
- *  builds carry the one CI stamps. Production answers both alike, but the
- *  operation lines say which is which, so that a count of readers can leave
- *  the development runs out. */
+ *  A development build keeps the project's build number, 1: a run from Xcode
+ *  (the simulator of the captures, the board's sessions) or a debug build of
+ *  the Android app. The TestFlight, App Store and Google Play builds carry the
+ *  one CI stamps. A test run names itself `Shiori-E2E`: the end-to-end builds
+ *  of both apps and the iOS UI tests.
+ *  Production answers them all alike, but the operation lines say which is
+ *  which, so that a count of readers can leave the development and test runs
+ *  out. Read from the header alone: no request looks anything up to know. */
 export const clientBuildOf = (
   userAgent: string | undefined,
-): { client: string; debugBuild: boolean } => {
+): { client: string; debugBuild: boolean; e2eBuild: boolean } => {
   const client = userAgent?.trim().split(/\s+/)[0] || 'unknown'
-  return { client, debugBuild: client === 'Shiori/1' }
+  const e2eBuild = client.startsWith('Shiori-E2E/')
+  return { client, debugBuild: e2eBuild || client === 'Shiori/1', e2eBuild }
 }
 
 /** The user agent of a request, read straight off the event, like

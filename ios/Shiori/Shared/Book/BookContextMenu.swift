@@ -1,8 +1,13 @@
 import SwiftUI
 
-/// What a long press on a cover can ask for: the next step of the book's
-/// status, a heart, stars, its series or its author, and taking it out.
+/// What a long press on a cover can ask for: playing an audiobook or
+/// queueing it next, the next step of the book's status, a heart, stars, its
+/// series or its author, and taking it out.
 enum BookQuickAction: Hashable {
+    /// What the audiobook's play button would do: listen, take up or pause.
+    case listen(ListeningButtonState)
+    /// The audiobook first in the listening order, its status unmoved.
+    case queueNext
     case setStatus(ReadingStatus)
     case toggleFavorite
     case rate
@@ -86,14 +91,40 @@ extension View {
     }
 }
 
-/// The menu's items, by status.
+/// The menu's items, by status. An audiobook the player can play opens on
+/// its play button's action and « À la suite », as its page's play button
+/// offers them; they take the place of starting or taking it up by status.
 private struct BookContextMenuItems: View {
     let book: Book
     let onAction: (BookQuickAction) -> Void
+    @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
+
+    /// The play button's state, when the menu offers it: not on a finished
+    /// book, which keeps « Relire ».
+    private var listening: ListeningButtonState? {
+        guard let state = ListeningButtonState.of(book, player: player), state != .relisten else { return nil }
+        return state
+    }
 
     var body: some View {
+        if let listening {
+            Section {
+                Button(String(localized: listening.title), systemImage: listening.systemImage) {
+                    onAction(.listen(listening))
+                }
+                .accessibilityIdentifier("book-menu-listen")
+                if listening != .pause {
+                    Button("À la suite", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                        onAction(.queueNext)
+                    }
+                    .accessibilityIdentifier("book-menu-queue-next")
+                }
+            }
+        }
         Section {
             switch book.status {
+            case .toRead where listening != nil, .dropped where listening != nil:
+                EmptyView()
             case .toRead:
                 Button(book.format == .audiobook ? "Commencer l'écoute" : "Commencer la lecture", systemImage: "book") {
                     onAction(.setStatus(.reading))

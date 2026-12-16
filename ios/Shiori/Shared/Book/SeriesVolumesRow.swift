@@ -21,6 +21,10 @@ struct SeriesVolumesRow: View {
     /// The page of a volume the reader lacks, as the list knows it. Nil where
     /// the row has none to give, a lacking cover then opening the saga.
     var onOpenLacking: ((DiscoveredVolume) -> Void)? = nil
+    /// The saga's catalogue is being built: a few covers wait after the
+    /// volumes already known, so the row says more is on its way rather than
+    /// looking complete. The volumes take their place as they arrive.
+    var isCataloguing = false
 
     /// The cover the row is scrolled to: the volume open on the page, deep
     /// in a long saga too.
@@ -48,6 +52,12 @@ struct SeriesVolumesRow: View {
                             )
                         }
                     }
+                    if isCataloguing {
+                        ForEach(0..<Self.waitingCount, id: \.self) { index in
+                            WaitingCover(delay: Double(index) * 0.2, isAnnounced: index == 0)
+                        }
+                        .transition(.opacity)
+                    }
                 }
                 .scrollTargetLayout()
                 // Room for the ring around the current cover.
@@ -57,6 +67,7 @@ struct SeriesVolumesRow: View {
             .scrollClipDisabled()
             .padding(-6)
             .scrollPosition($position, anchor: .center)
+            .animation(.smooth, value: isCataloguing)
             .onChange(of: volumes.map(\.id), initial: true) {
                 position.scrollTo(id: currentId, anchor: .center)
             }
@@ -127,11 +138,51 @@ struct SeriesVolumesRow: View {
         .accessibilityIdentifier("book-series-missing")
     }
 
+    /// How many covers wait while the catalogue is built: enough to run past
+    /// the screen's edge, so the row reads as a saga still filling in.
+    static let waitingCount = 3
+
     /// "Tome 3", or the kind of a volume outside the numbering: "Préquelle".
     static func caption(of volume: Book) -> String {
         guard let series = volume.series else { return volume.title }
         guard let number = series.volume else { return series.kind.label }
         return String(localized: "Tome \(number)")
+    }
+}
+
+/// A volume not known yet, while the saga's catalogue is built: a cover's
+/// shape, dimmed as a lacking volume, its line a blank bar, breathing slowly.
+private struct WaitingCover: View {
+    /// When its breath starts, so the covers breathe one after the other.
+    let delay: Double
+    /// The one cover VoiceOver reads, for the whole wait.
+    let isAnnounced: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isDim = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: PosterCover.cornerRadius, style: .continuous)
+            .fill(Color.secondary.opacity(0.22))
+            .overlay(alignment: .bottom) {
+                Capsule()
+                    .fill(Color.secondary.opacity(0.35))
+                    .frame(width: 46, height: 10)
+                    .padding(.bottom, 11)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: PosterCover.cornerRadius, style: .continuous)
+                    .strokeBorder(.white.opacity(0.18), lineWidth: 1)
+            }
+            .frame(width: 102, height: 153)
+            .opacity(isDim ? 0.5 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.8).repeatForever().delay(delay)) { isDim = true }
+            }
+            .accessibilityElement()
+            .accessibilityLabel(Text("Tomes de la série en chargement"))
+            .accessibilityHidden(!isAnnounced)
     }
 }
 
@@ -156,4 +207,22 @@ struct SeriesVolumesRow: View {
         onOpenVolume: { _ in }
     )
     .padding()
+}
+
+#Preview("Catalogue en cours") {
+    SeriesVolumesRow(
+        name: "Chronique du tueur de roi",
+        volumes: [.owned(Book(
+            id: "kkc-1",
+            title: "Le Nom du vent",
+            authors: ["Patrick Rothfuss"],
+            series: SeriesMembership(id: "kkc", name: "Chronique du tueur de roi", volume: 1, kind: .main),
+            status: .toRead
+        ))],
+        currentId: "kkc-1",
+        onOpenSeries: {},
+        onOpenVolume: { _ in },
+        isCataloguing: true
+    )
+    .padding(20)
 }

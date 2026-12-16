@@ -37,9 +37,9 @@ resource "google_cloud_tasks_queue" "goodreads_covers" {
     max_doublings      = 6
   }
 
-  # Every task goes to this function's admin route with the admin bearer, set
-  # here rather than in each task: no secret is written into a task, and only
-  # this queue's configuration holds it, as the scheduler jobs' do.
+  # Every task goes to this function's admin route signed with an ID token for
+  # the invoker account (admin-callers.tf), minted by Cloud Tasks at each
+  # dispatch: no secret in a task nor in this queue's configuration.
   http_target {
     http_method = "POST"
 
@@ -52,19 +52,20 @@ resource "google_cloud_tasks_queue" "goodreads_covers" {
       }
     }
 
-    header_overrides {
-      header {
-        key   = "Authorization"
-        value = "Bearer ${local.admin_token_value}"
-      }
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
     }
   }
 
-  depends_on = [google_project_service.apis]
+  depends_on = [
+    google_project_service.apis,
+    google_service_account_iam_member.admin_invoker_token_minters,
+  ]
 }
 
 # The function queues the links itself: the narrowest role, on this queue alone.
-# The tasks carry no OIDC token, so the runtime needs no actAs on any account.
+# Acting as the invoker the queue signs with is granted in admin-callers.tf.
 resource "google_cloud_tasks_queue_iam_member" "function_enqueuer" {
   project  = google_project.this.project_id
   location = var.region

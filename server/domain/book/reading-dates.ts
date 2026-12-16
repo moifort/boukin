@@ -119,13 +119,22 @@ export const datesOnArrival = (
   datesAfterCorrection({ status, addedAt: now }, typed, now) === 'bad-dates' ? 'bad-dates' : typed
 
 /** Everything a move to `next` writes on the book: the status, the reading
- *  dates it implies and, for a real move, the stamp that lifts its saga. */
+ *  dates it implies and, for a real move, the stamp that lifts its saga. A
+ *  book that leaves "En cours" leaves the listening order with it: back
+ *  under way one day, it comes in first, as any book taken up does. */
 export const statusMoveOf = (
   book: Pick<Book, 'status' | 'startedAt' | 'finishedAt'>,
   next: ReadingStatus,
   now: Date,
-): { status: ReadingStatus; startedAt?: Date; finishedAt?: Date; statusChangedAt?: Date } => ({
+): {
+  status: ReadingStatus
+  startedAt?: Date
+  finishedAt?: Date
+  statusChangedAt?: Date
+  listeningRank?: undefined
+} => ({
   status: next,
   ...datesAfterStatusChange(book, next, now),
   ...statusStampAfterChange(book, next, now),
+  ...(next === 'reading' ? {} : { listeningRank: undefined }),
 })

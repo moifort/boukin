@@ -9,7 +9,7 @@ import { UserId } from '~/domain/shared/primitives'
  *  Called with no reader, it restarts the chain of every reader whose covers
  *  still wait (what a chain a failure ended needs once the cause is fixed).
  *
- *  Admin-token gated like every `/admin/` route: the queue adds the bearer.
+ *  Gated like every `/admin/` route: the queue signs each task with an ID token.
  *  Idempotent: a book whose cover was sought has left the list. A failure
  *  answers an error, so the queue retries the link with backoff. */
 export default defineEventHandler(async (event) => {

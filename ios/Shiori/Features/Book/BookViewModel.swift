@@ -58,6 +58,8 @@ final class BookViewModel {
     var ownedVolumeCount: Int {
         sagaVolumes.count { if case .owned = $0 { true } else { false } }
     }
+    /// The saga's catalogue is being built: the row says more volumes come.
+    private(set) var isCataloguingSaga = false
     private(set) var sagaVolumes: [SeriesStripItem] = [] {
         didSet { keepSnapshot() }
     }
@@ -158,8 +160,10 @@ final class BookViewModel {
         let language = book?.language
         guard let volumes = try? await client.sagaVolumes(series.id, language) else { return }
         withAnimation(.snappy) { sagaVolumes = volumes }
-        guard !volumes.listsLackingVolume,
-              let built = try? await client.cataloguedSagaVolumes(series.id, language, nil),
+        guard !volumes.listsLackingVolume else { return }
+        withAnimation(.smooth) { isCataloguingSaga = true }
+        defer { withAnimation(.smooth) { isCataloguingSaga = false } }
+        guard let built = try? await client.cataloguedSagaVolumes(series.id, language, nil),
               built.listsLackingVolume, book?.series?.id == series.id
         else { return }
         withAnimation(.snappy) { sagaVolumes = built }
@@ -193,6 +197,12 @@ final class BookViewModel {
 
     func setStatus(_ status: ReadingStatus) async {
         await mutate(showing: { $0.status = status }) { [client, bookId] in try await client.setStatus(bookId, status) }
+    }
+
+    /// Plays it next: first in the listening order, its status unmoved — a
+    /// book under way leads "En cours", one on the pile stays there.
+    func queueNext() async {
+        await mutate { [client, bookId] in try await client.queueNext(bookId) }
     }
 
     /// Records the page reached, then moves the book on when the reader said

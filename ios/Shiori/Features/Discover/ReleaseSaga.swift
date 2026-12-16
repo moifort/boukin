@@ -32,6 +32,8 @@ final class ReleaseSaga {
     private(set) var volumes: [SeriesStripItem] = []
     /// The cover ringed: this book, or the reader's own copy of it.
     private(set) var currentId = ""
+    /// The saga's catalogue is being built: the row says more volumes come.
+    private(set) var isCataloguing = false
     /// The book the saga is read from, for the page of a volume it lacks.
     private var holder: Book?
     /// This book, when drawn in the row though the reader does not hold it.
@@ -78,8 +80,10 @@ final class ReleaseSaga {
         }
         // A saga nobody catalogued has its catalogue built, then drawn whole.
         let proposal = holder.authors.first.map { SeriesProposal(name: series.name, author: $0) }
-        guard !read.listsLackingVolume,
-              let built = try? await cataloguedSagaVolumes(series.id, edition, proposal),
+        guard !read.listsLackingVolume else { return }
+        withAnimation(.smooth) { isCataloguing = true }
+        defer { withAnimation(.smooth) { isCataloguing = false } }
+        guard let built = try? await cataloguedSagaVolumes(series.id, edition, proposal),
               built.listsLackingVolume, self.series?.id == series.id
         else { return }
         let whole = drawn(built)

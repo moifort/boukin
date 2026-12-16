@@ -159,24 +159,9 @@ extension WishlistEntry {
     }
 
     /// To be had now: a wish, or an edition out. What "Disponibles" keeps.
-    var isAvailable: Bool { availabilityRank == 0 }
-
-    /// Where it falls in a rail: to be had now — a wish, an edition out —,
-    /// then announced for a day, then not to be had yet.
-    fileprivate var availabilityRank: Int {
-        guard case let .edition(edition) = self, edition.state != .available else { return 0 }
-        return edition.announcedDate == nil ? 2 : 1
-    }
-}
-
-extension Array where Element == WishlistEntry {
-    /// What can be had first, then what is announced, then what is not to be
-    /// had yet; each group keeps its own order. One rule for a rail and the
-    /// "Livres" page its header opens.
-    var availableFirst: [WishlistEntry] {
-        enumerated()
-            .sorted { ($0.element.availabilityRank, $0.offset) < ($1.element.availabilityRank, $1.offset) }
-            .map(\.element)
+    var isAvailable: Bool {
+        guard case let .edition(edition) = self else { return true }
+        return edition.state == .available
     }
 }
 
@@ -297,13 +282,10 @@ extension Wishlist {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// The covers by month added, the latest first; those with no date last.
-    /// Within a month, what can be had comes first, as in a rail.
+    /// The covers by month added, the latest first, as every rail orders
+    /// them; those with no date last. One not to be had yet keeps its place
+    /// and is greyed: "Disponibles" is what leaves it out.
     func months(calendar: Calendar = .current) -> [WishlistMonth] {
-        cutByMonth(calendar: calendar).map { WishlistMonth(title: $0.title, entries: $0.entries.availableFirst) }
-    }
-
-    private func cutByMonth(calendar: Calendar) -> [WishlistMonth] {
         var months: [(month: ShelfMonth?, title: String, entries: [WishlistEntry])] = []
         for entry in entries {
             let month = entry.addedAt.map { ShelfMonth($0, calendar: calendar) }

@@ -68,6 +68,36 @@ enum ListeningAPI {
     }
 }
 
+extension ListeningAPI {
+    /// "En cours" in the order the reader dragged it in the player; a book of
+    /// the pile among them keeps its status.
+    static func order(bookIDs: [String]) async throws {
+        _ = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.OrderListeningMutation(ids: bookIDs)
+        )
+    }
+}
+
+extension ListeningAPI {
+    /// "En cours" in the order the reader listens in, then the pile, the last
+    /// one shelved first.
+    static func queue() async throws -> [Book] {
+        #if DEBUG
+        if Showcase.isOn {
+            let dashboard = Showcase.dashboard
+            return dashboard.reading + dashboard.toRead
+        }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.ListeningQueueQuery(timeZone: TimeZone.current.identifier)
+        )
+        return data.dashboard.listening.map { $0.fragments.dashboardBookCard.asBook(status: .reading) }
+            + data.dashboard.toRead.map { $0.fragments.dashboardBookCard.asBook(status: .toRead) }
+    }
+}
+
 enum ListeningError: Error {
     case unreadableLicence
     case unreadableKey

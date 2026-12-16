@@ -574,6 +574,20 @@ type ShelvedBook = { title: string } & Pick<
   'addedAt' | 'startedAt' | 'finishedAt' | 'listenedAt' | 'currentPageAt'
 >
 
+/** "En cours" in the order the reader listens in: the books never ordered
+ *  first — taken up since the reader last ordered them, the latest first, as
+ *  the Library tab shelves them — then the ordered ones, by their rank. What
+ *  the player's "À suivre" follows. */
+export const listeningOrderOf = <T extends Book>(books: readonly T[]): T[] => [
+  ...shelvedOf(books.filter((book) => book.listeningRank === undefined)),
+  ...books
+    .filter((book) => book.listeningRank !== undefined)
+    .sort(
+      (left, right) =>
+        (left.listeningRank ?? 0) - (right.listeningRank ?? 0) || shelfOrder(left, right),
+    ),
+]
+
 /** Which of two books the Library tab shelves first: the newest on its shelf
  *  date, then by title in code-point order — Firestore's own, which the tab's
  *  index pages on, so every list that follows the tab ties the way it does. */

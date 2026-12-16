@@ -46,7 +46,7 @@ final class ScanViewModel {
     /// The scanned book's saga, every volume of it, as its page will list them.
     private(set) var sagaVolumes: [SeriesStripItem] = []
     /// Whether the saga's catalogue is being built, the first time anyone
-    /// opens it: "Ajouter la série" waits on it, a few seconds.
+    /// opens it, a few seconds.
     private(set) var isCataloguingSaga = false
 
     private let client: ScanClient
@@ -207,82 +207,6 @@ final class ScanViewModel {
         }
     }
 
-    /// What "Ajouter la série" leaves to open: the saga's page, or the book
-    /// alone when the saga has no id to open it by.
-    enum SeriesSaved: Equatable {
-        case series(String)
-        case book(Book)
-    }
-
-    /// Adds the saga in the edition picked. The one scanned: the scanned
-    /// volume, then every volume of the saga out already that the reader
-    /// lacks, on the pile beside it — the catalogue's title and cover, filed
-    /// at their numbers, nothing looked up. Another edition — the app's
-    /// language, the recording —: every volume out in it, the scanned one
-    /// included, read from that edition's catalogue, built first when nobody
-    /// had (one grounded call, paid once for every reader). A volume that
-    /// fails is said and the others go on: the saga's page adds it later.
-    func saveSeries(_ draft: BookDraft, in edition: SeriesEdition? = nil) async -> SeriesSaved? {
-        let scanned = SeriesEdition(language: draft.language, format: draft.format)
-        guard let edition, edition != scanned else { return await saveScannedSeries(draft) }
-        guard let series = draft.series, !series.id.isEmpty else { return nil }
-        isSaving = true
-        defer { isSaving = false }
-        var base = draft.inEdition(edition)
-        base.origin = BookOrigin(origin)
-        guard let seriesId = base.series?.id else { return nil }
-        do {
-            var row = try await client.sagaVolumes(seriesId, edition.language)
-            if !row.listsLackingVolume {
-                let proposal = draft.authors.first.map { SeriesProposal(name: series.name, author: $0) }
-                row = try await client.cataloguedSagaVolumes(seriesId, edition.language, proposal)
-            }
-            let volumes = row.volumesToComplete(besides: nil)
-            guard !volumes.isEmpty else {
-                let holds = row.contains { if case .owned = $0 { true } else { false } }
-                error = holds
-                    ? String(localized: "Cette série est déjà chez vous dans cette édition.")
-                    : String(localized: "Aucun tome n'est encore paru dans cette édition.")
-                return nil
-            }
-            var added = 0
-            for volume in volumes {
-                guard let sibling = base.sibling(volume) else { break }
-                do {
-                    _ = try await client.add(sibling)
-                    added += 1
-                    track(.bookAdded(source: .scan))
-                } catch {
-                    self.error = reportError(error)
-                }
-            }
-            return added > 0 ? .series(seriesId) : nil
-        } catch {
-            self.error = reportError(error)
-            return nil
-        }
-    }
-
-    private func saveScannedSeries(_ draft: BookDraft) async -> SeriesSaved? {
-        let volumes = sagaVolumes.volumesToComplete(besides: draft.series?.volume)
-        guard let book = await save(draft) else { return nil }
-        isSaving = true
-        defer { isSaving = false }
-        var added = draft
-        added.origin = BookOrigin(origin)
-        for volume in volumes {
-            guard let sibling = added.sibling(volume) else { break }
-            do {
-                _ = try await client.add(sibling)
-                track(.bookAdded(source: .scan))
-            } catch {
-                self.error = reportError(error)
-            }
-        }
-        if let seriesId = book.series?.id ?? draft.series?.id, !seriesId.isEmpty { return .series(seriesId) }
-        return .book(book)
-    }
-
     /// Puts the book on the wishlist rather than the shelf. Says whether the
     /// server took it: the review stays open otherwise, its error said.
     func wish(_ draft: BookDraft) async -> Bool {
@@ -331,9 +255,9 @@ final class ScanViewModel {
     /// The saga's volumes in the edition reviewed: the same row a book's page
     /// draws. The stored catalogue at once; when none lists a volume the
     /// reader lacks, the catalogue built next — a saga nobody opened yet has
-    /// none, and its row would be the scanned book alone, with nothing for
-    /// "Ajouter la série" to add. One grounded call, paid once for every
-    /// reader of the edition, named after the saga as the cover gave it.
+    /// none, and its row would be the scanned book alone. One grounded call,
+    /// paid once for every reader of the edition, named after the saga as
+    /// the cover gave it.
     func loadSagaVolumes(language: BookLanguage?) async {
         guard let series = draft?.series, !series.id.isEmpty else {
             sagaVolumes = []

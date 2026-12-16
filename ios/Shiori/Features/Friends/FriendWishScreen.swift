@@ -1,0 +1,77 @@
+import SwiftUI
+
+/// A book on a friend's wishlist, connected: opened from their « Liste
+/// d'envies ». Describes it as it opens; what the reader makes of it stays on
+/// the page, which can take it back.
+struct FriendWishScreen: View {
+    private let coverClient: ReleaseCoverClient
+    private let friendAvatar: AccountAvatar
+    @State private var openedFromSaga: ReleaseSagaDestination?
+    @State private var viewModel: FriendWishViewModel
+    @Environment(\.dismiss) private var dismissPresentation
+    @Environment(\.detailClosing) private var closing
+
+    /// Pops the screen, closes its sheet, or empties the detail column it
+    /// fills on an unfolded iPhone Duo.
+    private func dismiss() { closing.close(dismissPresentation) }
+
+    init(
+        wish: Wish,
+        friendId: String,
+        friendName: String,
+        friendAvatar: AccountAvatar,
+        client: DiscoverClient = .live,
+        coverClient: ReleaseCoverClient = .live
+    ) {
+        self.coverClient = coverClient
+        self.friendAvatar = friendAvatar
+        _viewModel = State(initialValue: FriendWishViewModel(
+            wish: wish, friendId: friendId, friendName: friendName, client: client
+        ))
+    }
+
+    var body: some View {
+        FriendWishPage(
+            wish: viewModel.wish,
+            friendName: viewModel.friendName,
+            friendAvatar: friendAvatar,
+            shown: viewModel.shown,
+            storeURL: viewModel.storeURL,
+            isDescribing: viewModel.isDescribing,
+            taken: viewModel.taken,
+            isWished: viewModel.isWished,
+            refusals: viewModel.refusals,
+            showsClose: closing.showsCloseButton,
+            onClose: dismiss,
+            onAdd: viewModel.add,
+            onUndo: viewModel.undoAdd,
+            onToggleWish: viewModel.toggleWish,
+            sagaVolumes: viewModel.saga.volumes,
+            isCataloguingSaga: viewModel.saga.isCataloguing,
+            sagaCurrentId: viewModel.saga.currentId,
+            onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
+            onOpenSagaVolume: { openedFromSaga = .volume($0) },
+            onOpenSagaLacking: { openedFromSaga = .lacking($0) }
+        )
+        .task { await viewModel.describe() }
+        .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
+        .alert(
+            "Action impossible",
+            isPresented: .init(get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } })
+        ) {
+            Button("OK", role: .cancel) { viewModel.actionError = nil }
+        } message: {
+            Text(viewModel.actionError ?? "")
+        }
+    }
+}
+
+#Preview("Smoke") {
+    NavigationStack {
+        FriendWishScreen(
+            wish: Wish.previews[0], friendId: "camille", friendName: "Camille",
+            friendAvatar: .initials, client: .preview, coverClient: .preview
+        )
+    }
+}

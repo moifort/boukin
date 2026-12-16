@@ -12,6 +12,7 @@ import coil3.request.crossfade
 import com.google.firebase.FirebaseApp
 import com.polyforms.shiori.shared.Analytics
 import com.polyforms.shiori.shared.AppContext
+import com.polyforms.shiori.shared.ClientIdentity
 import com.polyforms.shiori.shared.DistributionChannel
 import com.polyforms.shiori.shared.Strings
 import io.sentry.android.core.SentryAndroid
@@ -45,13 +46,7 @@ class ShioriApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
-    /**
-     * Covers: a quarter of the memory class in memory, 250 MB on disk, as iOS keeps them.
-     *
-     * Every image is asked under Shiori's name. Wikimedia answers 403 to OkHttp's default
-     * `okhttp/x` agent, so without it every Wikipedia and Wikidata portrait drew as initials
-     * (iOS sends `Shiori/… CFNetwork/…` and was never refused).
-     */
+    /** Covers: a quarter of the memory class in memory, 250 MB on disk, as iOS keeps them; asked under the app's user agent. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageClient })) }
@@ -61,9 +56,6 @@ class ShioriApplication : Application(), SingletonImageLoader.Factory {
             .build()
 
     private val imageClient: OkHttpClient by lazy {
-        val agent = "Shiori/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})"
-        OkHttpClient.Builder()
-            .addNetworkInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", agent).build()) }
-            .build()
+        OkHttpClient.Builder().addNetworkInterceptor(ClientIdentity.interceptor).build()
     }
 }

@@ -55,6 +55,8 @@ struct ScanReviewPage: View {
     let wishable: [ReleaseFormat]
     /// The saga's volumes, held or lacking, as the book's page will list them.
     let sagaVolumes: [SeriesStripItem]
+    /// The saga's catalogue is being built: covers wait in the row.
+    let isCataloguingSaga: Bool
     /// The proposals under the genre and saga sheets.
     let loadSubgenres: () async -> [String]
     let loadVocabulary: () async -> BookVocabulary?
@@ -84,6 +86,7 @@ struct ScanReviewPage: View {
         awaitable: [ReleaseFormat] = [],
         wishable: [ReleaseFormat] = [],
         sagaVolumes: [SeriesStripItem] = [],
+        isCataloguingSaga: Bool = false,
         loadSubgenres: @escaping () async -> [String] = { [] },
         loadVocabulary: @escaping () async -> BookVocabulary? = { nil },
         isPushed: Bool = false,
@@ -95,6 +98,7 @@ struct ScanReviewPage: View {
         self.awaitable = awaitable
         self.wishable = wishable
         self.sagaVolumes = sagaVolumes
+        self.isCataloguingSaga = isCataloguingSaga
         self.loadSubgenres = loadSubgenres
         self.loadVocabulary = loadVocabulary
         self.isPushed = isPushed
@@ -303,7 +307,8 @@ struct ScanReviewPage: View {
                             onOpenVolume: { _ in },
                             onOpenLacking: renamedSeries == nil ? { volume in
                                 openLacking(volume, in: membership)
-                            } : nil
+                            } : nil,
+                            isCataloguing: renamedSeries == nil && isCataloguingSaga
                         )
                     }
                     facts
@@ -686,38 +691,5 @@ private extension BookCorrection.Change {
                 .missing(key: "kkc-2", number: 2, title: "La Peur du sage", forthcoming: false),
             ]
         ) { _ in }
-    }
-}
-
-private extension SeriesEdition {
-    /// "Cette édition" for the one reviewed; otherwise the language, or the
-    /// recording.
-    func title(scanned: Bool) -> String {
-        if scanned { return String(localized: "Cette édition") }
-        if isAudio { return String(localized: "En audio") }
-        return switch language {
-        case .fr: String(localized: "En français")
-        case .en: String(localized: "En anglais")
-        default: language?.label ?? format.label
-        }
-    }
-
-    /// Its language and what it is: "Français · papier", "Livre audio, en français".
-    var subtitle: String {
-        let languageName = language?.label ?? ""
-        if isAudio {
-            return switch language {
-            case .fr: String(localized: "Livre audio, en français")
-            case .en: String(localized: "Livre audio, en anglais")
-            default: [format.label, languageName].filter { !$0.isEmpty }.joined(separator: " · ")
-            }
-        }
-        let kind = format == .book ? String(localized: "papier") : format.label
-        return [languageName, kind].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    func symbol(scanned: Bool) -> String {
-        if scanned { return "bookmark.fill" }
-        return isAudio ? "headphones" : "globe"
     }
 }

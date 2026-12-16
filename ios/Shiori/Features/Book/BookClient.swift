@@ -9,6 +9,8 @@ struct BookClient: Sendable {
     /// The page the reader says they reached: opens a book on the pile.
     var recordPage: @Sendable (_ id: String, _ page: Int) async throws -> Book = { _, _ in .preview }
     var rate: @Sendable (_ id: String, _ stars: Double) async throws -> Book
+    /// An audiobook first in the listening order, its status unmoved.
+    var queueNext: @Sendable (_ id: String) async throws -> Book = { _ in .preview }
     /// The corrected facts and, when it moved, the rating, in one request.
     var save: @Sendable (_ id: String, BookCorrection, _ rating: Double??) async throws -> Book?
     /// The covers the reader may pick, the one drawn now first.
@@ -53,6 +55,7 @@ extension BookClient {
         setStatus: { try await BookAPI.setStatus(id: $0, status: $1) },
         recordPage: { try await BookAPI.recordPage(id: $0, page: $1) },
         rate: { try await BookAPI.rate(id: $0, stars: $1) },
+        queueNext: { try await BookAPI.queueNext(id: $0) },
         save: { try await BookAPI.save(id: $0, correction: $1, rating: $2) },
         coverChoices: { try await BookAPI.coverChoices(id: $0) },
         chooseCover: { try await BookAPI.chooseCover(id: $0, url: $1) },

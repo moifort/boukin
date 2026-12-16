@@ -40,6 +40,7 @@ struct AwardWinnerScreen: View {
             others: others.filter { $0.id != viewModel.winner.id },
             isDescribing: viewModel.isDescribing,
             sagaVolumes: viewModel.saga.volumes,
+            isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
             choices: choices,

@@ -18,4 +18,3 @@ premium_user_ids = ""
 # Backend secrets
 google_api_key = "..."
 sentry_dsn     = ""                            # optional
-# admin_token     = "..."                      # optional, auto-generated if omitted

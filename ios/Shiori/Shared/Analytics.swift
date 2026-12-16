@@ -99,13 +99,12 @@ func trackOnce(_ event: AnalyticsEvent) {
 /// opens it back up for verification, alongside Firebase's own `-FIRDebugEnabled`
 /// which routes the events to the DebugView.
 ///
-/// A UI test run is muted in every configuration: the end-to-end scenario walks
+/// A test run (`ClientIdentity.isTestRun`) is muted in every configuration: the end-to-end scenario walks
 /// the whole funnel, and counting it would invent an activated user per CI run.
 private var analyticsEnabled: Bool {
-    let arguments = ProcessInfo.processInfo.arguments
-    if arguments.contains("-uiTestAccount") { return false }
+    if ClientIdentity.isTestRun { return false }
     #if DEBUG
-    return arguments.contains("-analyticsDebug")
+    return ProcessInfo.processInfo.arguments.contains("-analyticsDebug")
     #else
     return true
     #endif

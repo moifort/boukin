@@ -81,12 +81,18 @@ sealed class AnalyticsEvent(val name: String, val parameters: Map<String, Any>? 
 }
 
 object Analytics {
-    /** Debug builds send nothing unless asked: their taps are not readers'. */
-    private val enabled: Boolean get() = !BuildConfig.DEBUG && FirebaseApp.getApps(AppContext.get()).isNotEmpty()
+    /**
+     * Debug builds send nothing, nor do the test builds (end-to-end, benchmark), as on iOS: their
+     * taps are not readers', and an end-to-end run walks the whole funnel. Settled at the SDK level
+     * too, since Firebase counts `first_open` and sessions on its own.
+     */
+    private val collects: Boolean = !BuildConfig.DEBUG && !BuildConfig.TEST_BUILD
+
+    private val enabled: Boolean get() = collects && FirebaseApp.getApps(AppContext.get()).isNotEmpty()
 
     fun start(context: Context) {
         if (FirebaseApp.getApps(context).isEmpty()) return
-        FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(!BuildConfig.DEBUG)
+        FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(collects)
     }
 
     fun track(event: AnalyticsEvent) {

@@ -37,6 +37,7 @@ struct WishScreen: View {
             onRemove: { if await viewModel.remove() { dismiss() } },
             onChooseCover: { choosesCover = true },
             sagaVolumes: viewModel.saga.volumes,
+            isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
             onOpenSagaVolume: { openedFromSaga = .volume($0) },

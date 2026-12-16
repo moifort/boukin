@@ -129,6 +129,7 @@ struct BookScreen: View {
                     seriesVolumes: viewModel.sagaVolumes.map { item in
                         if case let .owned(volume) = item, volume.id == book.id { .owned(book) } else { item }
                     },
+                    isCataloguingSaga: viewModel.isCataloguingSaga,
                     onOpenVolume: { openVolume = $0 },
                     onOpenLacking: { volume in
                         openLacking = book.series.map { series in
@@ -151,6 +152,12 @@ struct BookScreen: View {
                     onListen: {
                         if let state = ListeningButtonState.of(book, player: player) {
                             player?.press(state, on: book)
+                        }
+                    },
+                    onQueueNext: ListeningTitle(book: book).map { title in
+                        {
+                            player?.queuedNext(title.asin)
+                            run { await viewModel.queueNext() }
                         }
                     },
                     isDownloaded: ListeningTitle(book: book).map { player?.downloads.isDownloaded($0.asin) == true } ?? false,

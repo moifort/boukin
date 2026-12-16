@@ -53,10 +53,12 @@ struct WishlistSeriesPage: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Séries")
         .refreshable(until: isLoading) { onAction(.refresh) }
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar { formatMenu }
         .overlay {
-            if series.isEmpty {
+            // A list not read yet says nothing of being empty: the spinner.
+            if series.isEmpty, isLoading {
+                ProgressView()
+            } else if series.isEmpty {
                 EmptyState(systemImage: "square.stack", title: "Aucune série", message: "Aucune série ne correspond à ces filtres.")
             }
         }

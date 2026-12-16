@@ -105,7 +105,7 @@ extension Wish.Origin {
     }
 }
 
-private extension Wish {
+extension Wish {
     init(fields: ShioriGraphQL.WishFields) {
         let origin: Origin = switch fields.origin.value {
         case .friend: .friend

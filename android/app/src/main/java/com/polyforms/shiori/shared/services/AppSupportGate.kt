@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.polyforms.shiori.BuildConfig
 import com.polyforms.shiori.shared.ApiEndpoint
+import com.polyforms.shiori.shared.ClientIdentity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -32,6 +33,7 @@ class AppSupportGate {
             runCatching {
                 val connection = URL(ApiEndpoint.baseURL.trimEnd('/') + "/app-config").openConnection() as HttpURLConnection
                 connection.useCaches = false
+                connection.setRequestProperty("User-Agent", ClientIdentity.userAgent)
                 connection.inputStream.bufferedReader().use { it.readText() }
             }.getOrNull()
         } ?: return

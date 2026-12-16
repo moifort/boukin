@@ -116,6 +116,7 @@ object GraphQLClient {
             // A scan or a saga catalogued on its first opening keeps the server silent for long.
             .okHttpClient(
                 OkHttpClient.Builder()
+                    .addInterceptor(ClientIdentity.interceptor)
                     .connectTimeout(30, TimeUnit.SECONDS)
                     .readTimeout(240, TimeUnit.SECONDS)
                     .writeTimeout(120, TimeUnit.SECONDS)

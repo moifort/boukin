@@ -20,6 +20,8 @@ struct WishPage: View {
     var onChooseCover: (() -> Void)? = nil
     /// Its saga's volumes, this book in its place; empty draws no row.
     var sagaVolumes: [SeriesStripItem] = []
+    /// The saga's catalogue is being built: covers wait in the row.
+    var isCataloguingSaga = false
     /// The cover ringed in the saga's row.
     var sagaCurrentId = ""
     var onOpenSaga: () -> Void = {}
@@ -38,6 +40,7 @@ struct WishPage: View {
             isAdded: false,
             sagaName: shown.series?.name,
             sagaVolumes: sagaVolumes,
+            isCataloguingSaga: isCataloguingSaga,
             currentVolumeId: sagaCurrentId,
             showsClose: showsClose,
             onClose: onClose,

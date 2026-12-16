@@ -37,6 +37,13 @@ query FriendProfile($userId: UserId!) {
   }
 }
 
+# A friend's wishlist, the latest wished first, each wish by kind of origin alone.
+query FriendWishes($userId: UserId!) {
+  friendWishes(userId: $userId) {
+    ...WishFields
+  }
+}
+
 # The Amis tab: the chosen friends' books, each rail every friend together.
 # No friend chosen means every friend.
 query FriendsShelf($friendIds: [UserId!]) {

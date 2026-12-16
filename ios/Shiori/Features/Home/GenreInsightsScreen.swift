@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// The genre page, opened from the dashboard's genre card as a sheet, like a
-/// book: opens on the figures it showed last and hands them to
-/// `GenreInsightsPage`, refreshed on opening. Reloads on any write, as the
-/// dashboard does — the server works them out from the library on each read.
+/// Opens on the saved genre figures and reuses the statistics page's covers.
+/// Only the figures need a request here, on opening and after a write.
 struct GenreInsightsScreen: View {
     /// Holds the figures and their snapshot.
     let model: StatisticsViewModel
@@ -19,7 +17,7 @@ struct GenreInsightsScreen: View {
         // A ZStack: a Group would run `.task` again for each branch shown.
         ZStack {
             if let insights = model.genres {
-                GenreInsightsPage(insights: insights)
+                GenreInsightsPage(insights: insights, books: model.years?.flatMap(\.books) ?? [])
             } else if let errorMessage = model.genresError {
                 EmptyState.failure("Genres indisponibles", message: errorMessage) { await reload() }
                     .navigationTitle("Genres lus")

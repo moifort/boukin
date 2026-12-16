@@ -102,7 +102,8 @@ struct BookQuickRequest: Identifiable, Equatable {
 }
 
 extension View {
-    /// Carries out what a long press on a cover asked: a status, a heart and
+    /// Carries out what a long press on a cover asked: an audiobook played or
+    /// queued next on the player, a status, a heart and
     /// stars are written at once — finishing a book asks for its stars first,
     /// as the home does —, a series or an author is opened, and taking the
     /// book out is confirmed. Every write posts the change notice the shelves
@@ -124,9 +125,13 @@ private struct BookQuickActions: ViewModifier {
     @State private var finishing: Book?
     @State private var rating: Book?
     @State private var removing: Book?
+    /// Books queued next, for the haptic.
+    @State private var queued = 0
+    @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
 
     func body(content: Content) -> some View {
         content
+            .sensoryFeedback(.success, trigger: queued)
             .onChange(of: request) { _, request in
                 guard let request else { return }
                 self.request = nil
@@ -168,6 +173,11 @@ private struct BookQuickActions: ViewModifier {
     private func perform(_ request: BookQuickRequest) {
         let book = request.book
         switch request.action {
+        case let .listen(state): player?.press(state, on: book)
+        case .queueNext:
+            if let title = ListeningTitle(book: book) { player?.queuedNext(title.asin) }
+            queued += 1
+            write { _ = try await client.queueNext(book.id) }
         case .setStatus(.read): finishing = book
         case let .setStatus(status): write { _ = try await client.setStatus(book.id, status) }
         case .toggleFavorite: write { _ = try await client.setFavorite(book.id, !book.favorite) }

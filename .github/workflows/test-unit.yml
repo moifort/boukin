@@ -51,8 +51,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - name: Validate generated function deps under npm (strict peer deps)
-        working-directory: .output/server
+        # Resolved from the bundle's package.json alone, as the Cloud Functions
+        # build does: the bundle's node_modules holds Nitro's .nitro/<pkg>@<v>
+        # symlinks, which npm treats as linked packages and whose devDependencies
+        # it would resolve too (agent-base's unpublished `tsconfig@0.0.0`).
         # --dry-run builds the full dependency tree (so ERESOLVE peer-dep
         # conflicts still surface) without the reify/write step, which avoids an
         # unrelated npm arborist crash ("fsTop") on the runner.
-        run: npm install --dry-run --ignore-scripts
+        run: |
+          mkdir -p "$RUNNER_TEMP/function-deps"
+          cp .output/server/package.json "$RUNNER_TEMP/function-deps/"
+          cd "$RUNNER_TEMP/function-deps"
+          npm install --dry-run --ignore-scripts

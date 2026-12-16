@@ -7,6 +7,8 @@ enum FriendsAction {
     case openMyBook(FriendBook)
     case openLibrary(Friend)
     case openSeries(Friend)
+    case openPile(Friend)
+    case openWishlist(Friend)
     case openStatistics(Friend)
     case invite
     /// A friend's avatar held, "Retirer" chosen and confirmed.
@@ -17,7 +19,8 @@ enum FriendsAction {
 /// The Amis tab, as the Library tab lays itself out: the friends' avatars at
 /// the top, which narrow the whole page — nobody picked shows every friend,
 /// one tapped narrows it to that friend alone, and an only friend stands
-/// picked — then, for one friend, the rows of their books and series, and the
+/// picked — then, for one friend, the rows of their books, series, pile,
+/// wishlist and statistics, and the
 /// rails: what they are reading, what they hearted, what they finished, what
 /// waits on their pile. A rail with nothing in it is not drawn. With every
 /// friend shown, each cover says whose it is.
@@ -129,6 +132,15 @@ struct FriendsPage: View {
                             LibraryLinkRow(symbol: "square.stack", title: String(localized: "Séries")) {
                                 Task { await onAction(.openSeries(soleFriend)) }
                             }
+                            // The reader's own rows for these lists, their symbols and words.
+                            LibraryLinkRow(symbol: "books.vertical", title: BookShelf.toRead.title) {
+                                Task { await onAction(.openPile(soleFriend)) }
+                            }
+                            .accessibilityIdentifier("friend-pile")
+                            LibraryLinkRow(symbol: "bookmark", title: String(localized: "Liste d'envies")) {
+                                Task { await onAction(.openWishlist(soleFriend)) }
+                            }
+                            .accessibilityIdentifier("friend-wishlist")
                             LibraryLinkRow(symbol: "chart.bar", title: String(localized: "Statistiques")) {
                                 Task { await onAction(.openStatistics(soleFriend)) }
                             }

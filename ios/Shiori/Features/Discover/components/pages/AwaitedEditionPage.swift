@@ -39,6 +39,8 @@ struct AwaitedEditionPage: View {
     var taken: TakenState? = nil
     var refusals = 0
     var sagaVolumes: [SeriesStripItem] = []
+    /// The saga's catalogue is being built: covers wait in the row.
+    var isCataloguingSaga = false
     /// The cover ringed in the saga's row: the reader's copy, or this edition.
     var sagaCurrentId: String? = nil
     /// False when the page is pushed: Back closes it, not a Close button.
@@ -59,6 +61,7 @@ struct AwaitedEditionPage: View {
             leadingTiles: originalTitleTile,
             sagaName: shown.series?.name,
             sagaVolumes: sagaVolumes,
+            isCataloguingSaga: isCataloguingSaga,
             currentVolumeId: sagaCurrentId ?? edition.bookId,
             showsClose: showsClose,
             onClose: { act(.close) },

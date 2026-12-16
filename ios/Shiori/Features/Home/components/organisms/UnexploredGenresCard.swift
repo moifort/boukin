@@ -1,31 +1,34 @@
 import SwiftUI
 
-/// The genres the reader has never finished a book of. Those with a book
-/// already waiting on the pile come first, in their colour, with the count.
+/// Genres still to discover, with a bookmark for books already on the pile.
 struct UnexploredGenresCard: View {
     let unexplored: [GenreInsights.Unexplored]
 
-    /// "Other" is not a territory: the list counts every genre but that one.
-    private var genreCount: Int { BookGenre.allCases.count - 1 }
-
     var body: some View {
-        WidgetCard(title: "Terres inexplorées") {
-            Text("\(unexplored.count) sur \(genreCount)")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        } content: {
-            PillFlow {
-                ForEach(unexplored) { item in
+        PillFlow(spacing: 8) {
+            ForEach(unexplored) { item in
+                let tint = item.genre.tint.mix(with: .white, by: 0.22)
+                HStack(spacing: 7) {
+                    item.genre.image.foregroundStyle(tint)
+                    Text(item.genre.label)
                     if item.pileCount > 0 {
-                        Pill(
-                            text: String(localized: "\(item.genre.label) · \(item.pileCount) sur la pile"),
-                            systemImage: "bookmark",
-                            tint: item.genre.tint
-                        )
-                    } else {
-                        Pill(text: item.genre.label)
+                        HStack(spacing: 2) {
+                            Image(systemName: "bookmark.fill")
+                            Text(item.pileCount, format: .number)
+                                .contentTransition(.numericText())
+                        }
+                        .font(.system(.footnote, design: .rounded, weight: .bold))
+                        .foregroundStyle(.orange.mix(with: .white, by: 0.35))
                     }
                 }
+                .font(.subheadline.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .padding(.horizontal, 13)
+                .frame(minHeight: 40)
+                .background(tint.opacity(item.pileCount > 0 ? 0.38 : 0.17), in: Capsule())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.genre.label)
+                .accessibilityValue(item.pileCount > 0 ? Text("\(item.pileCount) sur la pile") : Text(""))
             }
         }
     }
@@ -33,6 +36,6 @@ struct UnexploredGenresCard: View {
 
 #Preview {
     UnexploredGenresCard(unexplored: GenreInsights.preview.unexplored)
-        .padding()
-        .background(Color(.systemGroupedBackground))
+        .padding().background(.black)
+        .environment(\.colorScheme, .dark)
 }

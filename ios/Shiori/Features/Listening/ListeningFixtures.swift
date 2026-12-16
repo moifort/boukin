@@ -39,14 +39,21 @@ extension ListeningProgress {
 }
 
 extension ListeningQueueEntry {
-    /// What follows Endymion on the board: one recording under way, then the pile.
+    /// What follows Endymion on the board: one recording under way, then the
+    /// pile, long enough to scroll as a reader's queue does.
     static let previews: [ListeningQueueEntry] = [
         entry("seul-sur-mars", "Seul sur Mars", "Andy Weir", isbn: "9780553418026", heard: 32),
         entry("eveil-endymion", "L'Éveil d'Endymion", "Les Cantos d'Hypérion · Tome 4", isbn: "9780553572988"),
         entry("projet-derniere-chance", "Projet Dernière Chance", "Andy Weir", isbn: "9780593135204"),
         entry("nom-du-vent", "Le Nom du vent", "Chronique du tueur de roi · Tome 1", isbn: "9780756404741"),
         entry("assasynth", "Journal d'un AssaSynth", "Martha Wells", isbn: "9780765397539"),
-        entry("trois-corps", "Le Problème à trois corps", "Le Problème à trois corps · Tome 1", isbn: "9780765382030"),
+        entry("trois-corps", "Le Problème à trois corps", "Le Problème à trois corps · Tome 1", isbn: "9780765382030", heard: 8),
+        entry("peur-du-sage", "La Peur du sage", "Chronique du tueur de roi · Tome 2", isbn: "9780756404734"),
+        entry("dune", "Dune", "Frank Herbert", isbn: "9780441172719"),
+        entry("fondation", "Fondation", "Isaac Asimov", isbn: "9780553293357"),
+        entry("silo", "Silo", "Hugh Howey", isbn: "9781476733951"),
+        entry("klara", "Klara et le Soleil", "Kazuo Ishiguro", isbn: "9780593318171"),
+        entry("sapiens", "Sapiens", "Yuval Noah Harari", isbn: "9780062316097"),
     ]
 
     private static func entry(
@@ -59,7 +66,8 @@ extension ListeningQueueEntry {
                 subtitle: subtitle,
                 coverURL: URL(string: "https://covers.openlibrary.org/b/isbn/\(isbn)-L.jpg")
             ),
-            heard: heard
+            heard: heard,
+            isUnderWay: heard != nil
         )
     }
 }
