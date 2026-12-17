@@ -1,3 +1,6 @@
+import { bibliographyIn } from '~/domain/author/business-rules'
+import { AuthorQuery } from '~/domain/author/query'
+import type { AuthorKey } from '~/domain/author/types'
 import {
   isbnCoversOf,
   isImageAt,
@@ -10,6 +13,7 @@ import { releaseDescriptionOf, releaseEditionOf } from '~/domain/discovery/busin
 import type { ReleaseSeed } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import {
+  authorWorkReleaseOf,
   coverIsbnOf,
   describedFromOf,
   isDescriptionFresh,
@@ -35,7 +39,7 @@ import { type ScanOutcome, ScanUseCase } from '~/domain/scan/use-case'
 import { SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { Language } from '~/domain/shared/language'
 import { BookTitle } from '~/domain/shared/primitives'
-import type { UserId } from '~/domain/shared/types'
+import type { BookTitle as BookTitleValue, UserId } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
 import { optionally } from '~/utils/input'
 import { slugify } from '~/utils/slug'
@@ -90,6 +94,26 @@ export namespace ReleaseUseCase {
       }),
       described: true,
     }
+  }
+
+  /** Describe a book an author's page offers to discover, named by its
+   *  author and its title in the bibliography of the reader's language: the
+   *  shared release of its edition, paid once for every reader. Not found for
+   *  a title that bibliography does not list. */
+  export const describeAuthorWork = async (
+    userId: UserId,
+    authorKey: AuthorKey,
+    title: BookTitleValue,
+    appLanguage: Language,
+    now = new Date(),
+  ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
+    const author = await AuthorQuery.byKey(authorKey)
+    const work = author
+      ? bibliographyIn(author, appLanguage)?.books.find((listed) => listed.title === title)
+      : undefined
+    if (!author || !work) return 'not-found'
+    const { identity, shown } = authorWorkReleaseOf(author.name, work, appLanguage)
+    return describeShown(userId, identity, shown, appLanguage, now)
   }
 
   /** Describe what a list shows — an awaited edition, a winner, a discovery,

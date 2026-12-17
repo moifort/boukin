@@ -505,7 +505,7 @@ type AuthorSeries {
   author: AuthorName!
 
   """
-  The first volume’s cover as Open Library shows the work, often the original edition’s. Null when it has none: the app draws its placeholder.
+  The first volume’s cover, its edition in the reader’s language when one is found. Null when none is: the app draws its placeholder.
   """
   coverUrl: CoverUrl
 
@@ -523,14 +523,33 @@ type AuthorSeries {
 }
 
 """
-A book the author wrote outside any saga, that the reader does not hold.
+A book the author wrote outside any saga, that the reader does not hold in any language: its edition in the reader’s language, or the original when it was never translated into it.
 """
 type AuthorWork {
   """
-  Its cover as Open Library shows the work, often the original edition’s. Null when it has none: the app draws its placeholder.
+  The cover of that edition. Null when none is found: the app draws its placeholder.
   """
   coverUrl: CoverUrl
+
+  """The ISBN of that edition, when it is known."""
+  isbn13: Isbn13
+
+  """
+  The language of the edition `title` names: the reader’s, or the original’s for a book never translated into it. The app tags it only when it is not the reader’s.
+  """
+  language: BookLanguage
+
+  """The title it was written under, when it differs from `title`."""
+  originalTitle: BookTitle
   publishedIn: Year
+  title: BookTitle!
+}
+
+"""
+A book an author’s page offers to discover, as `booksNotHeld` lists it.
+"""
+input AuthorWorkReleaseInput {
+  authorKey: AuthorKey!
   title: BookTitle!
 }
 
@@ -3765,7 +3784,7 @@ type Mutation {
   describeRelease(book: ReleaseInput!): ReleaseDescription! @deprecated(reason: "Use `describeReleaseOf`, which names the item and answers the release every list draws.")
 
   """
-  Describe for its page a book a list shows — an edition awaited, an award winner, a discovery, a saga’s volume, a book wished for, by the reader or a friend — as a scan describes one: the web-grounded model fills in its summary, genre, pages and publisher, and Audible the narrators and running time of a recording. About ten seconds the first time. Answers the release as every list and its page now draw it.
+  Describe for its page a book a list shows — an edition awaited, an award winner, a discovery, a saga’s volume, a book wished for, by the reader or a friend, one an author’s page offers — as a scan describes one: the web-grounded model fills in its summary, genre, pages and publisher, and Audible the narrators and running time of a recording. About ten seconds the first time. Answers the release as every list and its page now draw it.
   
   Kept in the release for every reader, for sixty days: the call is paid once and spends nobody’s scan. Refused with `QUOTA_EXHAUSTED` when the reader’s allowance is used up and nobody described it yet, `SCAN_FAILED` (`AI_UNAVAILABLE` while the AI is out of credit) when the model call errors, `NOT_FOUND` for a release the reader is not shown.
   """
@@ -5637,9 +5656,10 @@ input ReleaseInput {
 }
 
 """
-What a list showed the release as, exactly one of: an edition the reader awaits, an award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for. The server knows the release from it; the device sends nothing of the book.
+What a list showed the release as, exactly one of: an edition the reader awaits, an award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s page offers. The server knows the release from it; the device sends nothing of the book.
 """
 input ReleaseItemInput {
+  authorWork: AuthorWorkReleaseInput
   awaitedEditionId: AwaitedEditionId
   awardWinner: AwardWinnerReleaseInput
   friendWish: FriendWishReleaseInput

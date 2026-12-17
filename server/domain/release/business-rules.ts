@@ -1,3 +1,4 @@
+import type { AuthorWork } from '~/domain/author/types'
 import type { EditionWatch } from '~/domain/awaited-edition/types'
 import { type CoversFound, coverSourceOfAddress } from '~/domain/book/business-rules'
 import { shelfKeyOf } from '~/domain/book/copies'
@@ -16,6 +17,7 @@ import type {
 import { seriesIdOf, seriesKeyOf } from '~/domain/series/primitives'
 import type { ReleaseDate, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { Language } from '~/domain/shared/language'
+import type { AuthorName } from '~/domain/shared/types'
 import { slugify } from '~/utils/slug'
 
 /** How long a description made before the book was out serves before it is
@@ -232,4 +234,48 @@ export const releaseCoverChoicesOf = (
   offer('web', found.epagine)
   for (const url of found.otherEditions) offer('other-edition', url)
   return offered
+}
+
+/** The release of a book an author's page offers to discover, as its rail
+ *  shows it: the edition of the reader's language, or the original for a book
+ *  never translated, so its page converges on the same shared description as
+ *  any list showing that edition. Out, being in the author's bibliography, and
+ *  found as listed — the edition's store page when its ISBN is known, a search
+ *  on its title and author otherwise. */
+export const authorWorkReleaseOf = (
+  author: AuthorName,
+  work: AuthorWork,
+  appLanguage: Language,
+): { identity: ReleaseIdentity; shown: ReleaseShown } => {
+  const language = work.language ?? appLanguage
+  const key = releaseKeyOf(work.title, author, 'book', language)
+  return {
+    identity: {
+      key,
+      title: work.title,
+      author,
+      originalLanguage: language,
+      format: 'book',
+      language,
+    },
+    shown: {
+      key,
+      seed: {
+        title: work.title,
+        authors: [author],
+        format: 'book',
+        language,
+        ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
+        ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
+      },
+      originalTitle: work.title,
+      originalLanguage: language,
+      language,
+      releaseFormat: 'book',
+      state: 'available',
+      watched: false,
+      found: { title: work.title, ...(work.isbn13 ? { isbn13: work.isbn13 } : {}) },
+      ...(work.coverUrl ? { fallbackCoverUrl: work.coverUrl } : {}),
+    },
+  }
 }

@@ -86,7 +86,7 @@ describe('correcting an author', () => {
     expect(page).toMatchObject({ catalogue: { biography: 'Auteur de fantasy.', birthYear: 1975 } })
     const stored = await AuthorQuery.byKey(key)
     expect(stored?.corrected).toEqual(['birthYear', 'deathYear', 'biography'])
-    expect(stored?.books).toHaveLength(1)
+    expect(stored?.bibliographies?.fr?.books).toHaveLength(1)
     expect(await correctionsBy(reader)).toMatchObject([
       {
         catalogue: 'author',
@@ -126,8 +126,6 @@ describe('correcting an author', () => {
     expect(await AuthorQuery.byKey(key)).toMatchObject({
       name: 'Brandon Sanderson',
       portraitUrl: 'https://example.com/sanderson.jpg',
-      series: [],
-      books: [],
     })
   })
 
@@ -140,7 +138,7 @@ describe('correcting an author', () => {
     const opened = await AuthorUseCase.page(reader, key, 'fr')
 
     expect(answers).toEqual([])
-    expect(opened?.catalogue?.books.map((book) => book.title)).toEqual([BookTitle('Elantris')])
+    expect(opened?.bibliography?.books.map((book) => book.title)).toEqual([BookTitle('Elantris')])
     expect(opened?.author.portraitUrl).toBe(PortraitUrl('https://example.com/sanderson.jpg'))
   })
 
@@ -209,7 +207,9 @@ describe('writers of one author crossing', () => {
     await AuthorCommand.correct(stale, key, name, { nationality: 'Canadien' as never })
 
     const stored = await AuthorQuery.byKey(key)
-    expect(stored?.books.map((book) => String(book.title))).toEqual(['Elantris'])
+    expect(stored?.bibliographies?.fr?.books.map((book) => String(book.title))).toEqual([
+      'Elantris',
+    ])
     expect(String(stored?.nationality)).toBe('Canadien')
   })
 

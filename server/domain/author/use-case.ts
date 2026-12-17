@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern'
 import { AdminCommand } from '~/domain/admin/command'
 import {
+  bibliographyIn,
   heartedOnly,
   holdsOnlyAFace,
   inActivityOrder,
@@ -8,7 +9,6 @@ import {
   inNameOrder,
   inPageOrder,
   isPortraitWorthSeeking,
-  mainLanguageOf,
   matchingAuthorFilter,
   mayRecatalogue,
   shelvedAuthorsOf,
@@ -20,6 +20,7 @@ import { AuthorCommand } from '~/domain/author/command'
 import { AuthorQuery } from '~/domain/author/query'
 import type {
   Author,
+  AuthorBibliography,
   AuthorCorrection,
   AuthorKey,
   AuthorWork,
@@ -36,6 +37,7 @@ import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import type { Language } from '~/domain/shared/language'
 import { pageAfter } from '~/domain/shared/page'
 import type { AuthorName, UserId } from '~/domain/shared/types'
+import type { AiStepUsage } from '~/system/gemini/usage'
 import { createLogger } from '~/system/logger'
 
 const logger = createLogger('author')
@@ -63,9 +65,15 @@ export type AuthorPage = {
   sagas: FollowedSeries[]
   /** The reader's books of this author outside any saga, read first. */
   books: Book[]
-  /** The catalogue's books outside any saga the reader does not hold. */
+  /** The author's works as readers of the reader's language find them.
+   *  Absent while it awaits the model, as `awaitingCatalogue` says. */
+  bibliography: AuthorBibliography | undefined
+  /** The bibliography's books outside any saga the reader does not hold. */
   booksNotHeld: AuthorWork[]
 }
+
+/** What is stored of an author, and what the model would be asked next. */
+type StoredCatalogue = { known?: Author; next?: 'catalogue' | 'bibliography' }
 
 export namespace AuthorUseCase {
   /** One page of the Authors tab, the authors the reader hearted alone — or in
@@ -114,8 +122,9 @@ export namespace AuthorUseCase {
 
   /** An author's page, their catalogue built the first time anybody opens it:
    *  one grounded call and a Wikipedia lookup, paid once for everyone, from the
-   *  name the reader's books give — and titled in the language most of those
-   *  books are in, as a saga's catalogue is titled for the edition held.
+   *  name the reader's books give. Its works are those of the reader's
+   *  language: the first reader of another language to open it pays one more
+   *  grounded call, for that language's bibliography alone.
    *
    *  An author the reader holds no book of is built from the name `offered`,
    *  as Découvrir offers one a friend loves: everything of theirs is then
@@ -131,22 +140,28 @@ export namespace AuthorUseCase {
       (await shelvedAuthors(userId)).find((author) => author.key === key) ??
       (offered ? unshelvedAuthorOf<Book>(key, offered, new Date()) : undefined)
     if (!shelved) return undefined
-    const [found, sagas] = await Promise.all([
-      waitForCatalogue
-        ? catalogueOf(shelved, language).then((entry) => ({ entry, unasked: false }))
-        : storedCatalogueOf(shelved),
+    const [stored, sagas] = await Promise.all([
+      storedCatalogueOf(shelved, language),
       SeriesUseCase.followedAmong(userId, new Set(shelved.seriesIds)),
     ])
-    const awaitingCatalogue = found.unasked
-    const catalogue = found.unasked ? undefined : found.entry
+    const catalogue =
+      waitForCatalogue && stored.next ? await askedCatalogueOf(shelved, language, stored) : stored
+    const author = catalogue.next === 'catalogue' ? undefined : catalogue.known
+    const bibliography = author ? bibliographyIn(author, language) : undefined
     const hearted = await AuthorQuery.favoriteKeys(userId)
     return {
-      author: { ...shelved, portraitUrl: found.entry?.portraitUrl, favorite: hearted.has(key) },
-      catalogue,
-      awaitingCatalogue,
+      // A face set by hand is drawn before the catalogue is built.
+      author: {
+        ...shelved,
+        portraitUrl: catalogue.known?.portraitUrl,
+        favorite: hearted.has(key),
+      },
+      catalogue: author,
+      awaitingCatalogue: catalogue.next !== undefined,
       sagas: inPageOrder(sagas),
       books: standaloneBooksOf(shelved.books),
-      booksNotHeld: catalogue ? worksNotHeldOf(catalogue, shelved.books) : [],
+      bibliography,
+      booksNotHeld: bibliography ? worksNotHeldOf(bibliography, shelved.books) : [],
     }
   }
 
@@ -254,35 +269,36 @@ export namespace AuthorUseCase {
     return askTheWeb(shelved, language)
   }
 
-  /** The stored catalogue, else one built now — unless the model already
-   *  failed on this author: every opening would otherwise wait on the same
-   *  grounded call. `recatalogue` asks regardless. A stored catalogue with no
+  /** What is stored of an author, and what the model would be asked next:
+   *  the whole `catalogue` when nothing is known of them — an entry holding
+   *  only a face set by hand included — unless the model already failed on
+   *  the author; the `bibliography` of the reader's language when the author
+   *  is known but was never asked about in it. A stored catalogue with no
    *  portrait asks Wikipedia again, now and then, by the author's name. */
-  const catalogueOf = async (
-    shelved: ShelvedAuthor<Book>,
-    language: Language,
-  ): Promise<Author | undefined> => {
-    const stored = await storedCatalogueOf(shelved)
-    return stored.unasked ? askTheWeb(shelved, language) : stored.entry
-  }
-
-  /** The stored entry, as `catalogueOf` reads it, without asking the model:
-   *  `unasked` when building the catalogue is what would come next — for an
-   *  entry holding only a face set by hand too, unless the model already
-   *  failed on the author. The entry comes back either way, so that face is
-   *  drawn before the catalogue is built. */
   const storedCatalogueOf = async (
     shelved: ShelvedAuthor<Book>,
-  ): Promise<{ entry: Author | undefined; unasked: boolean }> => {
+    language: Language,
+  ): Promise<StoredCatalogue> => {
     const known = await AuthorQuery.byKey(shelved.key)
-    if (known && !holdsOnlyAFace(known))
-      return {
-        entry: isPortraitWorthSeeking(known, new Date())
-          ? await AuthorCommand.seekPortrait(known)
-          : known,
-        unasked: false,
-      }
-    return { entry: known, unasked: !(await AuthorQuery.lastMiss(shelved.key)) }
+    if (known && !holdsOnlyAFace(known)) {
+      const seen = isPortraitWorthSeeking(known, new Date())
+        ? await AuthorCommand.seekPortrait(known)
+        : known
+      return { known: seen, next: bibliographyIn(seen, language) ? undefined : 'bibliography' }
+    }
+    if (await AuthorQuery.lastMiss(shelved.key)) return { known }
+    return { known, next: 'catalogue' }
+  }
+
+  /** The catalogue once the model has been asked what `stored` lacks. */
+  const askedCatalogueOf = async (
+    shelved: ShelvedAuthor<Book>,
+    language: Language,
+    stored: StoredCatalogue,
+  ): Promise<StoredCatalogue> => {
+    if (stored.next === 'bibliography' && stored.known)
+      return { known: await askForBibliography(stored.known, language) }
+    return { known: await askTheWeb(shelved, language) }
   }
 
   const askTheWeb = async (
@@ -293,14 +309,23 @@ export namespace AuthorUseCase {
       shelved.key,
       shelved.name,
       language,
-      mainLanguageOf(shelved.books),
     )
-    // Telemetry: the catalogue is already built, so a failed counter write is
-    // logged rather than turned into an error the reader has to read.
+    await recorded(usage)
+    return author
+  }
+
+  const askForBibliography = async (known: Author, language: Language): Promise<Author> => {
+    const { author, usage } = await AuthorCommand.bibliographyFromWeb(known, language)
+    await recorded(usage)
+    return author
+  }
+
+  // Telemetry: the catalogue is already built, so a failed counter write is
+  // logged rather than turned into an error the reader has to read.
+  const recorded = async (usage: AiStepUsage | undefined): Promise<void> => {
     if (usage)
       await AdminCommand.recordCatalogueUsage(usage).catch((error) =>
         logger.warn('AI usage not recorded', { error }),
       )
-    return author
   }
 }

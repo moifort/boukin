@@ -7,6 +7,7 @@ import {
 } from '~/domain/author/business-rules'
 import type { Author, AuthorSeries, AuthorWork, PortraitChoice } from '~/domain/author/types'
 import { type AuthorPage, AuthorUseCase, type FollowedAuthor } from '~/domain/author/use-case'
+import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
 import { FollowedSeriesType } from '~/domain/series/infrastructure/graphql/queries'
@@ -143,17 +144,41 @@ const AuthorSeriesType = builder
         type: 'CoverUrl',
         nullable: true,
         description:
-          'The first volume’s cover as Open Library shows the work, often the original ' +
-          'edition’s. Null when it has none: the app draws its placeholder.',
+          'The first volume’s cover, its edition in the reader’s language when one is ' +
+          'found. Null when none is: the app draws its placeholder.',
         resolve: (saga) => saga.coverUrl ?? null,
       }),
     }),
   })
 
 const AuthorWorkType = builder.objectRef<AuthorWork>('AuthorWork').implement({
-  description: 'A book the author wrote outside any saga, that the reader does not hold.',
+  description:
+    'A book the author wrote outside any saga, that the reader does not hold in any ' +
+    'language: its edition in the reader’s language, or the original when it was ' +
+    'never translated into it.',
   fields: (t) => ({
     title: t.field({ type: 'BookTitle', resolve: (work) => work.title }),
+    originalTitle: t.field({
+      type: 'BookTitle',
+      nullable: true,
+      description: 'The title it was written under, when it differs from `title`.',
+      resolve: (work) => work.originalTitle ?? null,
+    }),
+    language: t.field({
+      type: BookLanguageEnum,
+      nullable: true,
+      description:
+        'The language of the edition `title` names: the reader’s, or the original’s ' +
+        'for a book never translated into it. The app tags it only when it is not the ' +
+        'reader’s.',
+      resolve: (work) => work.language ?? null,
+    }),
+    isbn13: t.field({
+      type: 'Isbn13',
+      nullable: true,
+      description: 'The ISBN of that edition, when it is known.',
+      resolve: (work) => work.isbn13 ?? null,
+    }),
     publishedIn: t.field({
       type: 'Year',
       nullable: true,
@@ -163,8 +188,7 @@ const AuthorWorkType = builder.objectRef<AuthorWork>('AuthorWork').implement({
       type: 'CoverUrl',
       nullable: true,
       description:
-        'Its cover as Open Library shows the work, often the original edition’s. Null ' +
-        'when it has none: the app draws its placeholder.',
+        'The cover of that edition. Null when none is found: the app draws its ' + 'placeholder.',
       resolve: (work) => work.coverUrl ?? null,
     }),
   }),
@@ -231,12 +255,16 @@ export const AuthorPageType = builder.objectRef<AuthorPage>('AuthorPage').implem
         'most of the reader’s books of the author are in. Each with the id its ' +
         'catalogue is keyed on in that format, in the reader’s language.',
       args: { audio: t.arg.boolean({ required: false }) },
-      resolve: async ({ author, catalogue, sagas }, args, context) => {
-        if (!catalogue) return []
+      resolve: async ({ author, catalogue, bibliography, sagas }, args, context) => {
+        if (!catalogue || !bibliography) return []
         const audio = args.audio ?? preferredFormatOf(author.books) === 'audiobook'
         const format = audio ? 'audiobook' : 'book'
         const language = await languageOfReader(context)
-        return sagasNotHeldOf(catalogue, sagas, format).map((saga) => ({
+        return sagasNotHeldOf(
+          { name: catalogue.name, series: bibliography.series },
+          sagas,
+          format,
+        ).map((saga) => ({
           ...saga,
           // Offered in the reader's language, the edition its catalogue is asked in.
           id: seriesIdOf(saga.saga, language),

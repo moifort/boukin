@@ -256,7 +256,7 @@ describe('an author’s page', () => {
         heard: sagasNotHeld(audio: true) { id audio }
         preferred: sagasNotHeld { id audio }
         books { title }
-        booksNotHeld { title publishedIn }
+        booksNotHeld { title publishedIn language }
       } }`,
     )
 
@@ -288,7 +288,7 @@ describe('an author’s page', () => {
         heard: [{ id: 'consentiency--frank-herbert--audio~en', audio: true }],
         preferred: [{ id: 'consentiency--frank-herbert~en', audio: false }],
         books: [{ title: 'Destination vide' }],
-        booksNotHeld: [{ title: 'Les Yeux d’Heisenberg', publishedIn: null }],
+        booksNotHeld: [{ title: 'Les Yeux d’Heisenberg', publishedIn: null, language: null }],
       },
     })
   })

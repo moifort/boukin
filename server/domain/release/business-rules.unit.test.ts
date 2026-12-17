@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import type { CoverUrl } from '~/domain/book/types'
+import { CoverUrl as CoverUrlOf } from '~/domain/book/primitives'
+import type { CoverUrl, Isbn13 } from '~/domain/book/types'
 import type { ReleaseDescription } from '~/domain/discovery/types'
 import {
+  authorWorkReleaseOf,
   correctedOriginalLanguage,
   DESCRIPTION_KEPT_DAYS,
   describedFromOf,
@@ -13,6 +15,7 @@ import {
   releaseViewOf,
 } from '~/domain/release/business-rules'
 import type { KeptDescription, ReleaseShown } from '~/domain/release/types'
+import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 
 const now = new Date('2026-11-14T08:00:00Z')
 const DAY = 86_400_000
@@ -323,5 +326,47 @@ describe('the language a book was written in, as its translation corrects it', (
         { originalLanguage: 'en' },
       ),
     ).toBeUndefined()
+  })
+})
+
+describe('the release of a book an author’s page offers', () => {
+  test('is the edition the rail shows, found by its ISBN, its cover drawn last', () => {
+    const { identity, shown } = authorWorkReleaseOf(
+      AuthorName('Stuart Turton'),
+      {
+        title: BookTitle('Le Diable et l’Eau sombre'),
+        language: 'fr',
+        isbn13: '9782355847844' as Isbn13,
+        coverUrl: CoverUrlOf('https://covers.example/diable.jpg'),
+      },
+      'fr',
+    )
+
+    expect(identity).toEqual({
+      key: releaseKeyOf('Le Diable et l’Eau sombre', 'Stuart Turton', 'book', 'fr'),
+      title: BookTitle('Le Diable et l’Eau sombre'),
+      author: AuthorName('Stuart Turton'),
+      originalLanguage: 'fr',
+      format: 'book',
+      language: 'fr',
+    })
+    expect(shown.found).toEqual({
+      title: BookTitle('Le Diable et l’Eau sombre'),
+      isbn13: '9782355847844' as Isbn13,
+    })
+    expect(shown.fallbackCoverUrl).toBe(CoverUrlOf('https://covers.example/diable.jpg'))
+    expect(shown.seed.isbn13).toBe('9782355847844' as Isbn13)
+  })
+
+  test('is the original for a book never translated into the reader’s language', () => {
+    const { identity } = authorWorkReleaseOf(
+      AuthorName('Stuart Turton'),
+      { title: BookTitle('The Last Murder at the End of the World'), language: 'en' },
+      'fr',
+    )
+
+    expect(identity.key).toBe(
+      releaseKeyOf('The Last Murder at the End of the World', 'Stuart Turton', 'book', 'en'),
+    )
   })
 })

@@ -38,6 +38,26 @@ mock.module('~/domain/book/infrastructure/open-library', () => ({
     return covers[title]
   },
 }))
+/** The published covers by ISBN, and the covers found for an edition by its
+ *  title in a language; what each was asked for, in order. */
+const editionCovers: Record<string, string> = {}
+const editionSearches: string[] = []
+const shelfCovers: Record<string, string> = {}
+const shelfSearches: string[] = []
+mock.module('~/domain/book/infrastructure/published-cover', () => ({
+  publishedCoverOf: async (isbn13: string) => {
+    editionSearches.push(isbn13)
+    return editionCovers[isbn13]
+  },
+  shelfCoverOf: async (book: { title: string; language: string }) => {
+    shelfSearches.push(`${book.language}:${book.title}`)
+    return shelfCovers[book.title]
+  },
+  isbnCoversOf: async () => ({}),
+  otherEditionCoversOf: async () => [],
+  isCoverGone: async () => false,
+  isImageAt: async () => true,
+}))
 /** The authors Wikipedia has no photograph of; the names it was asked about, in order. */
 const faceless = new Set<string>()
 const portraitSearches: string[] = []
@@ -88,6 +108,10 @@ beforeEach(() => {
   faceless.clear()
   portraitSearches.length = 0
   for (const title of Object.keys(covers)) delete covers[title]
+  for (const isbn of Object.keys(editionCovers)) delete editionCovers[isbn]
+  for (const title of Object.keys(shelfCovers)) delete shelfCovers[title]
+  editionSearches.length = 0
+  shelfSearches.length = 0
   for (const name of Object.keys(openLibraryFaces)) delete openLibraryFaces[name]
   for (const name of Object.keys(wikidataFaces)) delete wikidataFaces[name]
 })
@@ -373,10 +397,13 @@ describe('an author’s page', () => {
     expect(page?.author.portraitUrl).toBeDefined()
   })
 
-  // French titles find nothing on Open Library; the original ones find the work.
-  test('finds each cover by the original title, once, when the page is built', async () => {
+  // The rail shows the editions a reader of the page's language finds: by the
+  // ISBN the model gave when it is one of that language's, else by the title
+  // in that language; the original's cover only for a book never translated.
+  test('finds each cover of the edition in the reader’s language, once, when the page is built', async () => {
     await holdSanderson()
-    covers['The Way of Kings'] = 'https://covers.openlibrary.org/b/id/1-M.jpg?default=false'
+    editionCovers['9782352945055'] = 'https://covers.example/voie-des-rois.jpg'
+    shelfCovers['Le Rythme de la guerre'] = 'https://covers.example/rythme.jpg'
     covers.Warbreaker = 'https://covers.openlibrary.org/b/id/2-M.jpg?default=false'
     answers = [
       {
@@ -386,11 +413,20 @@ describe('an author’s page', () => {
             name: 'Les Archives de Roshar',
             firstVolumeTitle: 'La Voie des rois',
             firstVolumeOriginalTitle: 'The Way of Kings',
+            firstVolumeIsbn13: '978-2-35294-505-5',
           },
         ],
         books: [
-          { title: 'Warbreaker', originalTitle: 'Warbreaker', publishedIn: 2009 },
-          { title: 'Le Rythme de la guerre', publishedIn: 2020 },
+          { title: 'Warbreaker', originalTitle: 'Warbreaker', language: 'en', publishedIn: 2009 },
+          // The English edition's ISBN, given for the French one: not trusted.
+          {
+            title: 'Le Rythme de la guerre',
+            originalTitle: 'Rhythm of War',
+            language: 'fr',
+            publishedIn: 2021,
+            isbn13: '9780765326386',
+          },
+          { title: 'Arcanum illimité', language: 'fr' },
         ],
       },
     ]
@@ -398,10 +434,22 @@ describe('an author’s page', () => {
     const first = await AuthorUseCase.page(reader, authorKeyOf('Brandon Sanderson'), 'fr')
     await AuthorUseCase.page(reader, authorKeyOf('Brandon Sanderson'), 'fr')
 
-    expect(coverSearches).toEqual(['The Way of Kings', 'Warbreaker', 'Le Rythme de la guerre'])
-    expect(String(first?.catalogue?.series[0]?.coverUrl)).toBe(covers['The Way of Kings'])
+    expect(editionSearches).toEqual(['9782352945055'])
+    expect(shelfSearches).toEqual([
+      'en:Warbreaker',
+      'fr:Le Rythme de la guerre',
+      'fr:Arcanum illimité',
+    ])
+    expect(coverSearches).toEqual(['Warbreaker'])
+    expect(String(first?.bibliography?.series[0]?.coverUrl)).toBe(editionCovers['9782352945055'])
     expect(first?.booksNotHeld.map((work) => work.coverUrl && String(work.coverUrl))).toEqual([
       covers.Warbreaker,
+      shelfCovers['Le Rythme de la guerre'],
+      undefined,
+    ])
+    expect(first?.booksNotHeld.map((work) => work.isbn13)).toEqual([
+      undefined,
+      undefined,
       undefined,
     ])
   })
@@ -412,16 +460,16 @@ describe('an author’s page', () => {
     await holdSanderson()
     openLibraryFailure = timedOut()
     const books = Array.from({ length: 12 }, (_, index) => ({
-      title: `Livre ${index}`,
-      originalTitle: `Book ${index}`,
+      title: `Book ${index}`,
+      language: 'en',
     }))
     answers = [{ ...sanderson, series: [], books }]
 
     const page = await AuthorUseCase.page(reader, authorKeyOf('Brandon Sanderson'), 'fr')
 
     expect(coverSearches).toHaveLength(5)
-    expect(page?.catalogue?.books).toHaveLength(12)
-    expect(page?.catalogue?.books.every((work) => work.coverUrl === undefined)).toBe(true)
+    expect(page?.bibliography?.books).toHaveLength(12)
+    expect(page?.bibliography?.books.every((work) => work.coverUrl === undefined)).toBe(true)
   })
 
   // The cutoff is three seconds, past which the bibliography keeps its
@@ -429,7 +477,7 @@ describe('an author’s page', () => {
   test('reports Open Library running out of time to no one', async () => {
     await holdSanderson()
     openLibraryFailure = timedOut()
-    answers = [{ ...sanderson, series: [], books: [{ title: 'Livre', originalTitle: 'Book' }] }]
+    answers = [{ ...sanderson, series: [], books: [{ title: 'Book', language: 'en' }] }]
     const reports = spyOn(Sentry, 'captureException')
 
     await AuthorUseCase.page(reader, authorKeyOf('Brandon Sanderson'), 'fr')
@@ -441,8 +489,8 @@ describe('an author’s page', () => {
     await holdSanderson()
     openLibraryFailure = new Error('Open Library title search answered 503')
     const books = Array.from({ length: 12 }, (_, index) => ({
-      title: `Livre ${index}`,
-      originalTitle: `Book ${index}`,
+      title: `Book ${index}`,
+      language: 'en',
     }))
     answers = [{ ...sanderson, series: [], books }]
     const reports = spyOn(Sentry, 'captureException')
@@ -459,7 +507,10 @@ describe('an author’s page', () => {
     const page = await AuthorUseCase.page(reader, authorKeyOf('Brandon Sanderson'), 'fr')
 
     expect(page?.sagas.map((saga) => String(saga.name))).toEqual(['Saga 0'])
-    expect(page?.catalogue?.series.map((saga) => String(saga.name))).toEqual(['Saga 0', 'Skyward'])
+    expect(page?.bibliography?.series.map((saga) => String(saga.name))).toEqual([
+      'Saga 0',
+      'Skyward',
+    ])
     expect(page?.books.map((book) => String(book.title))).toEqual(['Elantris'])
     expect(page?.booksNotHeld.map((work) => String(work.title))).toEqual(['Warbreaker'])
   })
@@ -665,5 +716,102 @@ describe('an author’s page', () => {
 
     expect(String(page?.author.name)).toBe('Brandon Sanderson')
     expect(page?.books.map((book) => String(book.title))).toEqual(['Elantris'])
+  })
+})
+
+describe('an author’s page in another language', () => {
+  const holdTurton = async (title: string, language: 'fr' | 'en') => {
+    await BookCommand.add(reader, {
+      title: BookTitle(title),
+      authors: [AuthorName('Stuart Turton')],
+      language,
+    })
+  }
+  const turton = {
+    name: 'Stuart Turton',
+    nationality: 'Anglais',
+    birthYear: 1980,
+    biography: 'Romancier britannique.',
+    wikipediaTitle: 'Stuart Turton',
+    series: [],
+    books: [
+      {
+        title: 'Les Sept Morts d’Evelyn Hardcastle',
+        originalTitle: 'The Seven Deaths of Evelyn Hardcastle',
+        language: 'fr',
+        publishedIn: 2019,
+      },
+      {
+        title: 'Le Dernier Meurtre au bout du monde',
+        originalTitle: 'The Last Murder at the End of the World',
+        language: 'fr',
+        publishedIn: 2024,
+      },
+    ],
+  }
+  const inEnglish = {
+    series: [],
+    books: [
+      { title: 'The Seven Deaths of Evelyn Hardcastle', language: 'en', publishedIn: 2018 },
+      { title: 'The Last Murder at the End of the World', language: 'en', publishedIn: 2024 },
+    ],
+  }
+
+  // The defect: the rail offered the very book the reader holds, under
+  // another wording of its title, or in the original.
+  test('never offers a book the reader holds under another title or in another language', async () => {
+    await holdTurton('Dernier meurtre au bout du monde', 'fr')
+    answers = [turton]
+
+    const page = await AuthorUseCase.page(reader, authorKeyOf('Stuart Turton'), 'fr')
+
+    expect(page?.booksNotHeld.map((work) => String(work.title))).toEqual([
+      'Les Sept Morts d’Evelyn Hardcastle',
+    ])
+  })
+
+  test('asks once for the works of a second language, keeping the face and the facts', async () => {
+    await holdTurton('The Last Murder at the End of the World', 'en')
+    const key = authorKeyOf('Stuart Turton')
+    answers = [turton, inEnglish]
+
+    const french = await AuthorUseCase.page(reader, key, 'fr')
+    const waiting = await AuthorUseCase.page(reader, key, 'en', undefined, {
+      waitForCatalogue: false,
+    })
+    const english = await AuthorUseCase.page(reader, key, 'en')
+    const again = await AuthorUseCase.page(reader, key, 'en')
+
+    expect(calls).toEqual(['author', 'author-bibliography'])
+    expect(french?.booksNotHeld.map((work) => String(work.title))).toEqual([
+      'Les Sept Morts d’Evelyn Hardcastle',
+    ])
+    expect(waiting?.awaitingCatalogue).toBe(true)
+    expect(waiting?.author.portraitUrl).toBeDefined()
+    expect(waiting?.booksNotHeld).toEqual([])
+    expect(english?.awaitingCatalogue).toBe(false)
+    expect(english?.booksNotHeld.map((work) => String(work.title))).toEqual([
+      'The Seven Deaths of Evelyn Hardcastle',
+    ])
+    expect(String(english?.catalogue?.biography)).toBe('Romancier britannique.')
+    expect(again?.booksNotHeld).toHaveLength(1)
+    const stored = fake.data('authors', key) as { bibliographies: Record<string, unknown> }
+    expect(Object.keys(stored.bibliographies).sort()).toEqual(['en', 'fr'])
+  })
+
+  // A failed call is not asked again at every opening: the language holds an
+  // empty bibliography until the reader's refresh.
+  test('remembers a failed bibliography rather than asking at every opening', async () => {
+    await holdTurton('The Last Murder at the End of the World', 'en')
+    const key = authorKeyOf('Stuart Turton')
+    answers = [turton, new Error('Gemini answered 500')]
+
+    await AuthorUseCase.page(reader, key, 'fr')
+    const failed = await AuthorUseCase.page(reader, key, 'en')
+    const reopened = await AuthorUseCase.page(reader, key, 'en')
+
+    expect(calls).toEqual(['author', 'author-bibliography'])
+    expect(failed?.booksNotHeld).toEqual([])
+    expect(reopened?.awaitingCatalogue).toBe(false)
   })
 })

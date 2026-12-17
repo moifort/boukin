@@ -2,6 +2,7 @@ import { authorKeyOf } from '~/domain/author/primitives'
 import {
   AUTHOR_CORRECTABLE_FIELDS,
   type Author,
+  type AuthorBibliography,
   type AuthorCorrectableField,
   type AuthorCorrection,
   type AuthorKey,
@@ -10,9 +11,10 @@ import {
   type ShelvedAuthor,
 } from '~/domain/author/types'
 import { shelfDateOf, shelfOrder, shelfTitleOrder } from '~/domain/book/business-rules'
-import type { BookFormat, BookLanguage, ReadingStatus } from '~/domain/book/types'
+import type { BookFormat, BookLanguage, Isbn13, ReadingStatus } from '~/domain/book/types'
 import { sagaKeyFor, seriesKeyOf } from '~/domain/series/primitives'
 import type { SagaKey, SeriesState } from '~/domain/series/types'
+import type { Language } from '~/domain/shared/language'
 import { Count } from '~/domain/shared/primitives'
 import type { AuthorName, Count as CountValue } from '~/domain/shared/types'
 import { slugify, withoutAccents } from '~/utils/slug'
@@ -268,21 +270,23 @@ const mostUsedSpelling = <Name extends string>(spellings: ReadonlyMap<Name, numb
  *  saga filed under another spelling of the author, or named otherwise by an
  *  Audible import, keeps another id, and must not come back as one to discover. */
 export const sagasNotHeldOf = (
-  catalogue: Pick<Author, 'name' | 'series'>,
+  catalogue: Pick<Author, 'name'> & Pick<AuthorBibliography, 'series'>,
   held: readonly { saga: SagaKey; name: string; books?: readonly { title: string }[] }[],
   format: BookFormat,
 ): (AuthorSeries & { saga: SagaKey })[] => {
   const heldIds = new Set(held.map((row) => sagaKeyFor(row.saga, 'book')))
   const heldNames = held.map((saga) => slugify(saga.name))
   const heldTitles = new Set(
-    held.flatMap((saga) => (saga.books ?? []).map((book) => slugify(book.title))),
+    held.flatMap((saga) => (saga.books ?? []).map((book) => titleKeyOf(book.title))),
   )
   const isHeld = (saga: AuthorSeries & { saga: SagaKey }) => {
     const name = slugify(saga.name)
     return (
       heldIds.has(sagaKeyFor(saga.saga, 'book')) ||
       heldNames.some((heldName) => namesMeet(name, heldName)) ||
-      (saga.firstVolumeTitle !== undefined && heldTitles.has(slugify(saga.firstVolumeTitle)))
+      [saga.firstVolumeTitle, saga.firstVolumeOriginalTitle].some(
+        (title) => title !== undefined && heldTitles.has(titleKeyOf(title)),
+      )
     )
   }
   return catalogue.series
@@ -311,15 +315,34 @@ const namesMeet = (left: string, right: string): boolean => {
 export const sagaCountOf = (seriesIds: readonly SagaKey[]): number =>
   new Set(seriesIds.map((id) => sagaKeyFor(id, 'book'))).size
 
-/** The books outside any saga of an author's catalogue the reader does not hold,
- *  matched on the folded title against every book of theirs the reader has. */
+/** A title folded for matching, its leading article dropped: "Dernier meurtre
+ *  au bout du monde" and "Le Dernier Meurtre au bout du monde" are one book. */
+export const titleKeyOf = (title: string): string =>
+  slugify(title).replace(/^(?:le|la|les|l|un|une|des|the|a|an)-/, '')
+
+/** The books outside any saga of an author's bibliography the reader does not
+ *  hold, in any language or format: matched on the edition's ISBN, or on the
+ *  folded title of the edition or of the original against every book of
+ *  theirs the reader has — a reader holding the original in English is not
+ *  offered its French translation. */
 export const worksNotHeldOf = (
-  catalogue: Pick<Author, 'books'>,
-  held: readonly { title: string }[],
+  bibliography: Pick<AuthorBibliography, 'books'>,
+  held: readonly { title: string; isbn13?: Isbn13 }[],
 ): AuthorWork[] => {
-  const titles = new Set(held.map((book) => slugify(book.title)))
-  return catalogue.books.filter((work) => !titles.has(slugify(work.title)))
+  const titles = new Set(held.map((book) => titleKeyOf(book.title)))
+  const isbns = new Set(held.flatMap((book) => (book.isbn13 ? [book.isbn13] : [])))
+  return bibliography.books.filter(
+    (work) =>
+      !(work.isbn13 && isbns.has(work.isbn13)) &&
+      ![work.title, work.originalTitle].some((title) => title && titles.has(titleKeyOf(title))),
+  )
 }
+
+/** An author's bibliography for readers of a language, if it was asked for. */
+export const bibliographyIn = (
+  author: Pick<Author, 'bibliographies'>,
+  language: Language,
+): AuthorBibliography | undefined => author.bibliographies?.[language]
 
 /** The reader's books of an author outside any saga: the read ones first, then
  *  the others, each group keeping the order it came in. */
@@ -347,8 +370,8 @@ export const inPageOrder = <Saga extends { state: SeriesState | null; shelvedAt:
   )
 }
 
-/** The language most of the reader's books of an author are in: the edition the
- *  author's catalogue titles their works for. Undefined when none records one. */
+/** The language most of the reader's books of an author are in: the edition
+ *  Découvrir watches the author's releases in. Undefined when none records one. */
 export const mainLanguageOf = (
   books: readonly { language?: BookLanguage }[],
 ): BookLanguage | undefined => {
@@ -382,10 +405,11 @@ export const isPortraitWorthSeeking = (
  *  bibliography and no fact written by the model or a reader. Such an entry
  *  awaits its catalogue, which the next opening builds, keeping the face. */
 export const holdsOnlyAFace = (
-  author: Pick<Author, 'series' | 'books' | 'biography' | 'corrected'>,
+  author: Pick<Author, 'bibliographies' | 'biography' | 'corrected'>,
 ): boolean =>
-  author.series.length === 0 &&
-  author.books.length === 0 &&
+  Object.values(author.bibliographies ?? {}).every(
+    (bibliography) => bibliography.series.length === 0 && bibliography.books.length === 0,
+  ) &&
   !author.biography &&
   Boolean(author.corrected?.length) &&
   (author.corrected ?? []).every((field) => field === 'portraitUrl')

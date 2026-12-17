@@ -52,10 +52,18 @@ const FriendWishReleaseInput = builder.inputType('FriendWishReleaseInput', {
   }),
 })
 
+const AuthorWorkReleaseInput = builder.inputType('AuthorWorkReleaseInput', {
+  description: 'A book an author’s page offers to discover, as `booksNotHeld` lists it.',
+  fields: (t) => ({
+    authorKey: t.field({ type: 'AuthorKey', required: true }),
+    title: t.field({ type: 'BookTitle', required: true }),
+  }),
+})
+
 const ReleaseItemInput = builder.inputType('ReleaseItemInput', {
   description:
     'What a list showed the release as, exactly one of: an edition the reader awaits, an ' +
-    'award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for. The server knows the release from it; the ' +
+    'award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s page offers. The server knows the release from it; the ' +
     'device sends nothing of the book.',
   fields: (t) => ({
     awaitedEditionId: t.field({ type: 'AwaitedEditionId', required: false }),
@@ -64,6 +72,7 @@ const ReleaseItemInput = builder.inputType('ReleaseItemInput', {
     sagaVolume: t.field({ type: SagaVolumeReleaseInput, required: false }),
     wishId: t.field({ type: 'WishId', required: false }),
     friendWish: t.field({ type: FriendWishReleaseInput, required: false }),
+    authorWork: t.field({ type: AuthorWorkReleaseInput, required: false }),
   }),
 })
 
@@ -105,7 +114,7 @@ builder.mutationFields((t) => ({
     type: ReleaseType,
     description:
       'Describe for its page a book a list shows — an edition awaited, an award winner, a ' +
-      'discovery, a saga’s volume, a book wished for, by the reader or a friend — as a scan describes one: the web-grounded model fills in ' +
+      'discovery, a saga’s volume, a book wished for, by the reader or a friend, one an author’s page offers — as a scan describes one: the web-grounded model fills in ' +
       'its summary, genre, pages and publisher, and Audible the narrators and running time ' +
       'of a recording. About ten seconds the first time. Answers the release as every list ' +
       'and its page now draw it.\n\n' +
@@ -124,6 +133,7 @@ builder.mutationFields((t) => ({
         item.sagaVolume,
         item.wishId,
         item.friendWish,
+        item.authorWork,
       ]
       if (named.filter((one) => one != null).length !== 1)
         return badUserInput('Name exactly one item')
@@ -157,6 +167,15 @@ builder.mutationFields((t) => ({
             context.userId,
             item.friendWish.friendId,
             item.friendWish.wishId,
+            language,
+          ),
+        )
+      if (item.authorWork)
+        return answered(
+          await ReleaseUseCase.describeAuthorWork(
+            context.userId,
+            item.authorWork.authorKey,
+            item.authorWork.title,
             language,
           ),
         )

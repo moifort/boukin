@@ -43,10 +43,9 @@ describe('migration 70: portraits found by hand', () => {
     expect(fake.data('authors', 'brandon-sanderson')).toMatchObject({
       name: 'Brandon Sanderson',
       portraitUrl: expect.stringContaining('Brandon_Sanderson'),
-      series: [],
-      books: [],
       corrected: ['portraitUrl'],
     })
+    expect(fake.data('authors', 'brandon-sanderson')).not.toHaveProperty('bibliographies')
   })
 
   test('a face a reader set by hand is left alone', async () => {

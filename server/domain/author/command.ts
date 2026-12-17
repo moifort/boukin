@@ -6,17 +6,25 @@ import * as repository from '~/domain/author/infrastructure/repository'
 import { wikidataPortraitOf } from '~/domain/author/infrastructure/wikidata'
 import { portraitOf } from '~/domain/author/infrastructure/wikipedia'
 import { AuthorBiography, Nationality } from '~/domain/author/primitives'
-import { authorPrompt } from '~/domain/author/prompts'
-import { AUTHOR_SCHEMA, type AuthorOutput } from '~/domain/author/schemas'
+import { authorPrompt, bibliographyPrompt } from '~/domain/author/prompts'
+import {
+  AUTHOR_SCHEMA,
+  type AuthorOutput,
+  BIBLIOGRAPHY_SCHEMA,
+  type BibliographyOutput,
+} from '~/domain/author/schemas'
 import type {
   Author,
+  AuthorBibliography,
   AuthorCorrection,
   AuthorKey,
   AuthorSeries,
   AuthorWork,
 } from '~/domain/author/types'
+import { isbnsInLanguage } from '~/domain/book/business-rules'
+import { BookLanguageValue as BookLanguageOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
-import type { BookLanguage, CoverUrl } from '~/domain/book/types'
+import type { BookLanguage, CoverUrl, Isbn13 } from '~/domain/book/types'
 import { SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { Language } from '~/domain/shared/language'
 import { AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
@@ -74,10 +82,7 @@ export namespace AuthorCommand {
     at: Date = new Date(),
   ): Promise<Author> =>
     revised(key, (stored) =>
-      withCorrection(
-        stored ?? current ?? { key, name, series: [], books: [], cataloguedAt: at },
-        correction,
-      ),
+      withCorrection(stored ?? current ?? { key, name, cataloguedAt: at }, correction),
     )
 
   /** Ask again for the face of an author catalogued without one, by their
@@ -102,8 +107,9 @@ export namespace AuthorCommand {
   }
 
   /** Ask the web about an author and store what it says: one grounded call for
-   *  the facts and the bibliography, then Wikipedia for the portrait, on the page
-   *  the model named, and Open Library when Wikipedia has none.
+   *  the facts and the bibliography in the reader's language, then Wikipedia for
+   *  the portrait, on the page the model named, and Open Library when Wikipedia
+   *  has none. The bibliographies of other languages are kept.
    *
    *  Never throws: a page that could not be built shows the reader's own books.
    *  A failure or an answer with no bibliography is remembered as a miss rather
@@ -119,32 +125,30 @@ export namespace AuthorCommand {
     key: AuthorKey,
     name: AuthorNameValue,
     language: Language,
-    editionLanguage?: BookLanguage,
   ): Promise<{ author?: Author; usage?: AiStepUsage }> => {
     try {
       const { value, usage } = await generate<AuthorOutput>({
         step: 'author',
-        parts: [{ text: authorPrompt(name, language, editionLanguage) }],
+        parts: [{ text: authorPrompt(name, language) }],
         responseSchema: AUTHOR_SCHEMA,
         grounded: true,
       })
       const biography = optionally(value.biography, AuthorBiography)
-      const series = value.series.map(parsedSeries).filter(isPresent)
-      const books = value.books.map(parsedWork).filter(isPresent)
+      const signedName = optionally(value.name, AuthorName) ?? name
       // A biography alone is no page: the bibliography is what the reader came
       // for, and a catalogue stored without one would never be asked again.
-      if (series.length === 0 && books.length === 0) {
+      if (value.series.length === 0 && value.books.length === 0) {
         await repository.saveMiss({ key, missedAt: new Date() })
         return { usage }
       }
-
-      const signedName = optionally(value.name, AuthorName) ?? name
-      const openLibrary: CoverLookup = { author: signedName, unreachable: false }
-      const [foundPortrait, coveredSeries, coveredBooks] = await Promise.all([
+      const [foundPortrait, bibliography] = await Promise.all([
         faceOf(signedName, value.wikipediaTitle ?? undefined),
-        withCovers(series, openLibrary),
-        withCovers(books, openLibrary),
+        bibliographyOf(value, signedName, language),
       ])
+      if (bibliography.series.length === 0 && bibliography.books.length === 0) {
+        await repository.saveMiss({ key, missedAt: new Date() })
+        return { usage }
+      }
       // Built on the entry as it stands when written, not as the page read it
       // before the call: a correction made meanwhile is kept.
       const author = await revised(key, (previous) => {
@@ -158,8 +162,7 @@ export namespace AuthorCommand {
           biography,
           portraitUrl,
           portraitSoughtAt: portraitUrl ? undefined : new Date(),
-          series: coveredSeries,
-          books: coveredBooks,
+          bibliographies: { ...previous?.bibliographies, [language]: bibliography },
           cataloguedAt: new Date(),
         }
         return keepingCorrections(built, previous)
@@ -177,26 +180,131 @@ export namespace AuthorCommand {
     }
   }
 
-  /** A saga or a book as the model listed it, with the title Open Library
-   *  knows the work by — kept for the cover lookup, never stored. */
-  type Listed<T> = { entry: T; originalTitle?: string }
-
-  const parsedSeries = (raw: AuthorOutput['series'][number]): Listed<AuthorSeries> | undefined => {
-    const name = optionally(raw.name, SeriesName)
-    if (!name) return undefined
-    const firstVolumeTitle = optionally(raw.firstVolumeTitle, BookTitle)
-    return {
-      entry: { name, volumeCount: optionally(raw.volumeCount, VolumeNumber), firstVolumeTitle },
-      originalTitle: raw.firstVolumeOriginalTitle?.trim() || firstVolumeTitle,
+  /** Ask the web for an author's works as readers of another language find
+   *  them, the face and the facts being already known: one grounded call, its
+   *  covers looked up for that language's editions. Stored beside the
+   *  bibliographies of the other languages, for every reader of this one.
+   *
+   *  Never throws. A failure or an empty answer is stored as an empty
+   *  bibliography, so no later opening waits on the same call; the reader's
+   *  refresh asks again. Answers the author as now stored — unchanged for a
+   *  caller without Premium, who was refused before anything was asked. */
+  export const bibliographyFromWeb = async (
+    author: Author,
+    language: Language,
+  ): Promise<{ author: Author; usage?: AiStepUsage }> => {
+    let answered: { value: BibliographyOutput; usage?: AiStepUsage } | undefined
+    try {
+      answered = await generate<BibliographyOutput>({
+        step: 'author-bibliography',
+        parts: [{ text: bibliographyPrompt(author.name, language) }],
+        responseSchema: BIBLIOGRAPHY_SCHEMA,
+        grounded: true,
+      })
+    } catch (error) {
+      if (isSubscriptionRequired(error)) return { author }
+      logger.error('author bibliography generation failed', { error, key: author.key })
+    }
+    const bibliography = answered
+      ? await bibliographyOf(answered.value, author.name, language)
+      : { series: [], books: [], cataloguedAt: new Date() }
+    try {
+      const stored = await revised(author.key, (current) => {
+        const base = current ?? author
+        return {
+          ...base,
+          bibliographies: { ...base.bibliographies, [language]: bibliography },
+        }
+      })
+      return { author: stored, usage: answered?.usage }
+    } catch (error) {
+      logger.warn('author bibliography not recorded', { error, key: author.key })
+      return {
+        author: {
+          ...author,
+          bibliographies: { ...author.bibliographies, [language]: bibliography },
+        },
+        usage: answered?.usage,
+      }
     }
   }
 
-  const parsedWork = (raw: AuthorOutput['books'][number]): Listed<AuthorWork> | undefined => {
+  /** One language's bibliography as the model listed it, each entry with its
+   *  cover. */
+  const bibliographyOf = async (
+    value: BibliographyOutput,
+    author: AuthorNameValue,
+    language: Language,
+  ): Promise<AuthorBibliography> => {
+    const lookup: CoverLookup = { author, language, unreachable: false }
+    const [series, books] = await Promise.all([
+      withCovers(value.series.map((raw) => parsedSeries(raw, language)).filter(isPresent), lookup),
+      withCovers(value.books.map((raw) => parsedWork(raw, language)).filter(isPresent), lookup),
+    ])
+    return { series, books, cataloguedAt: new Date() }
+  }
+
+  /** A saga or a book as the model listed it, with what its cover is looked up
+   *  by: the edition's ISBN, its title and language, and the original title for
+   *  a book never translated. */
+  type Listed<T> = {
+    entry: T
+    title: string
+    originalTitle: string
+    language?: BookLanguage
+    isbn13?: Isbn13
+  }
+
+  /** An ISBN the model gave, kept only when it belongs to the language's ISBN
+   *  groups: a model asked for the French edition's often gives the original's. */
+  const isbnIn = (raw: string | null | undefined, language: BookLanguage): Isbn13 | undefined =>
+    raw ? isbnsInLanguage([raw.replaceAll(/[^0-9X]/gi, '')], language)[0] : undefined
+
+  const parsedSeries = (
+    raw: BibliographyOutput['series'][number],
+    language: Language,
+  ): Listed<AuthorSeries> | undefined => {
+    const name = optionally(raw.name, SeriesName)
+    if (!name) return undefined
+    const firstVolumeTitle = optionally(raw.firstVolumeTitle, BookTitle)
+    const firstVolumeOriginalTitle = optionally(raw.firstVolumeOriginalTitle, BookTitle)
+    return {
+      entry: {
+        name,
+        volumeCount: optionally(raw.volumeCount, VolumeNumber),
+        firstVolumeTitle,
+        firstVolumeOriginalTitle,
+      },
+      title: firstVolumeTitle ?? name,
+      originalTitle: firstVolumeOriginalTitle ?? firstVolumeTitle ?? name,
+      // A saga lists no language: its first volume is taken to be in the
+      // bibliography's, unless the model gave its original title alone.
+      language,
+      isbn13: isbnIn(raw.firstVolumeIsbn13, language),
+    }
+  }
+
+  const parsedWork = (
+    raw: BibliographyOutput['books'][number],
+    language: Language,
+  ): Listed<AuthorWork> | undefined => {
     const title = optionally(raw.title, BookTitle)
     if (!title) return undefined
+    const originalTitle = optionally(raw.originalTitle, BookTitle)
+    const editionLanguage = optionally(raw.language?.trim().toLowerCase(), BookLanguageOf)
+    const isbn13 = isbnIn(raw.isbn13, editionLanguage ?? language)
     return {
-      entry: { title, publishedIn: optionally(raw.publishedIn, Year) },
-      originalTitle: raw.originalTitle?.trim() || title,
+      entry: {
+        title,
+        originalTitle: originalTitle && originalTitle !== title ? originalTitle : undefined,
+        publishedIn: optionally(raw.publishedIn, Year),
+        language: editionLanguage,
+        isbn13,
+      },
+      title,
+      originalTitle: originalTitle ?? title,
+      language: editionLanguage,
+      isbn13,
     }
   }
 
@@ -204,31 +312,43 @@ export namespace AuthorCommand {
    *  for a few at a time rather than all at once. */
   const COVER_LOOKUPS_AT_ONCE = 5
 
-  /** One catalogue's cover lookups, shared by its sagas and its books. */
-  type CoverLookup = { author: AuthorNameValue; unreachable: boolean }
+  /** One bibliography's cover lookups, shared by its sagas and its books. */
+  type CoverLookup = { author: AuthorNameValue; language: Language; unreachable: boolean }
 
-  /** Each entry with its cover, looked up by the original title — once, when
-   *  the catalogue is built, so no opening waits on Open Library. An entry
-   *  Open Library has no cover for keeps the placeholder.
-   *
-   *  The first failed search ends them all. Open Library fails in bursts — ten
-   *  searches timing out in the same second on September 30th 2026 — and the
-   *  scan waits on this: every further slice would cost the reader three more
-   *  seconds for covers that will not come. The entries left keep the
-   *  placeholder, and the burst is one warning rather than one per book. */
+  /** The cover of the edition an entry names, looked up once, when the
+   *  bibliography is built, so no opening waits on it. By the edition's ISBN
+   *  first; else, for an edition in the reader's language, through the ISBNs
+   *  Open Library files in that language; else, for a book never translated,
+   *  by its original title. A translated book whose edition shows no cover
+   *  keeps the placeholder rather than the original's. */
+  const coverOf = async (
+    listed: Listed<unknown>,
+    lookup: CoverLookup,
+  ): Promise<CoverUrl | undefined> => {
+    const language = listed.language ?? lookup.language
+    const cover = await BookQuery.coverOfBook({
+      isbn13: listed.isbn13,
+      title: listed.title,
+      author: lookup.author,
+      language,
+    })
+    if (cover || language === lookup.language || lookup.unreachable) return cover
+    return BookQuery.coverByTitle(listed.originalTitle, lookup.author)
+  }
+
+  /** Each entry with its cover. The first failed title search ends them all.
+   *  Open Library fails in bursts — ten searches timing out in the same
+   *  second — and the page waits on this: every further slice would cost the
+   *  reader three more seconds for covers that will not come. The entries
+   *  left keep the placeholder, and the burst is one warning rather than one
+   *  per book. */
   const withCovers = async <T extends { coverUrl?: CoverUrl }>(
     listed: readonly Listed<T>[],
     lookup: CoverLookup,
   ): Promise<T[]> => {
     const covered: T[] = []
     for (const slice of chunk(listed, COVER_LOOKUPS_AT_ONCE)) {
-      const found = lookup.unreachable
-        ? []
-        : await Promise.allSettled(
-            slice.map(({ originalTitle }) =>
-              originalTitle ? BookQuery.coverByTitle(originalTitle, lookup.author) : undefined,
-            ),
-          )
+      const found = await Promise.allSettled(slice.map((entry) => coverOf(entry, lookup)))
       const failure = found.find((result) => result.status === 'rejected')
       if (failure && !lookup.unreachable) {
         lookup.unreachable = true

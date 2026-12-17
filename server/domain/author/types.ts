@@ -1,6 +1,7 @@
 import type { Brand } from 'ts-brand'
-import type { CoverUrl } from '~/domain/book/types'
+import type { BookLanguage, CoverUrl, Isbn13 } from '~/domain/book/types'
 import type { SagaKey, SeriesName, VolumeNumber } from '~/domain/series/types'
+import type { Language } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, Count, UserId, Year } from '~/domain/shared/types'
 
 /** An author as the reader's library knows them, folded the way series keys are
@@ -50,17 +51,42 @@ export type AuthorSeries = {
   name: SeriesName
   volumeCount?: VolumeNumber
   firstVolumeTitle?: BookTitle
-  /** The first volume's cover, as Open Library shows the work. */
+  /** The first volume's title in the language it was written in: the same as
+   *  `firstVolumeTitle` for a saga written in the bibliography's language. */
+  firstVolumeOriginalTitle?: BookTitle
+  /** The first volume's cover, its edition in the bibliography's language when
+   *  one is found, else the original's for a saga never translated. */
   coverUrl?: CoverUrl
 }
 
-/** A book the author wrote outside any saga. */
+/** A book the author wrote outside any saga, as one language's bibliography
+ *  lists it: its edition in that language, or the original when it was never
+ *  translated into it. */
 export type AuthorWork = {
   title: BookTitle
+  /** The title in the language it was written in: the same as `title` for a
+   *  book written in the bibliography's language. */
+  originalTitle?: BookTitle
   publishedIn?: Year
-  /** Its cover, as Open Library shows the work: often the original edition's
-   *  rather than the reader's translation. */
+  /** The language of the edition `title` names: the bibliography's, or the
+   *  original's for a book never translated into it. */
+  language?: BookLanguage
+  /** The ISBN of that edition, as the model gave it and only when it belongs
+   *  to that language's ISBN groups. */
+  isbn13?: Isbn13
+  /** The cover of that edition, looked up once when the bibliography is built. */
   coverUrl?: CoverUrl
+}
+
+/** An author's works as readers of one language find them on the shelves:
+ *  titles, years and covers of the editions in that language. Built the first
+ *  time a reader of that language opens the author's page, paid once for all
+ *  of them, and asked again only at a reader's refresh. Empty when the model
+ *  found nothing: the page then offers nothing to discover. */
+export type AuthorBibliography = {
+  series: AuthorSeries[]
+  books: AuthorWork[]
+  cataloguedAt: Date
 }
 
 /** What the world knows of an author: a shared catalogue at `authors/{key}`,
@@ -78,8 +104,9 @@ export type Author = {
   /** When Wikipedia was last asked for a portrait it did not have. Absent once
    *  one is found, and on catalogues built before the lookup was retried. */
   portraitSoughtAt?: Date
-  series: AuthorSeries[]
-  books: AuthorWork[]
+  /** The author's works, one bibliography per reading language. The face and
+   *  the facts above are the same for every reader. */
+  bibliographies?: Partial<Record<Language, AuthorBibliography>>
   cataloguedAt: Date
   /** The fields a reader corrected by hand, which no later catalogue call or
    *  portrait lookup writes over. Absent until the first correction. */
