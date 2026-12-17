@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -121,9 +123,6 @@ fun HomeEmptyHero(onScan: () -> Unit, onScanShelf: () -> Unit, onConnect: (Impor
     }
 }
 
-/** The two scan buttons share one width, wide enough for the longer label. */
-private val SCAN_BUTTON_WIDTH = 200.dp
-
 /** What the app does for the reader, and the two gestures that start it. */
 @Composable
 private fun Promise(onScan: () -> Unit, onScanShelf: () -> Unit, modifier: Modifier) {
@@ -147,11 +146,15 @@ private fun Promise(onScan: () -> Unit, onScanShelf: () -> Unit, modifier: Modif
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionButton(onScanShelf, Modifier.width(SCAN_BUTTON_WIDTH), size = ActionSize.EXTRA_LARGE) {
+        // The iOS frame is inside the button. Allow the label, icon and padding to grow together.
+        Column(
+            Modifier.padding(top = 20.dp).widthIn(min = 200.dp).width(IntrinsicSize.Max),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ActionButton(onScanShelf, Modifier.fillMaxWidth(), size = ActionSize.EXTRA_LARGE) {
                 ActionLabel(L("Scanner une étagère"), "books.vertical.fill", ActionSize.LARGE.side)
             }
-            ActionButton(onScan, Modifier.width(SCAN_BUTTON_WIDTH), size = ActionSize.EXTRA_LARGE, fill = ActionFill.GLASS) {
+            ActionButton(onScan, Modifier.fillMaxWidth(), size = ActionSize.EXTRA_LARGE, fill = ActionFill.GLASS) {
                 ActionLabel(L("Scanner un livre"), "camera.fill", ActionSize.LARGE.side)
             }
         }
