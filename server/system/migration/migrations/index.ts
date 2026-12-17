@@ -74,6 +74,7 @@ import { narratorsReadOffAudible } from '~/system/migration/migrations/069-narra
 import { portraitsFoundByHand } from '~/system/migration/migrations/070-portraits-found-by-hand'
 import { portraitsOfEveryLibrary } from '~/system/migration/migrations/071-portraits-of-every-library'
 import { portraitsOfEveryAuthor } from '~/system/migration/migrations/072-portraits-of-every-author'
+import { newBooksCaughtUp } from '~/system/migration/migrations/073-new-books-caught-up'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -145,4 +146,5 @@ export const migrations: Migration[] = [
   portraitsFoundByHand,
   portraitsOfEveryLibrary,
   portraitsOfEveryAuthor,
+  newBooksCaughtUp,
 ]
