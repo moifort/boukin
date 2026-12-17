@@ -31,6 +31,9 @@ struct NarratorPage: Codable, Sendable {
     /// Nobody had described the narrator: only the reader's recordings, while
     /// the AI builds the catalogue the screen asks for next.
     var isAwaitingCatalogue = false
+    /// What they recorded that the reader holds in no form: a saga by the
+    /// first volume they read. Empty until the server asked.
+    var recordingsNotHeld: [AuthorWork] = []
 
     /// The initials drawn until they have a portrait, as an author's are:
     /// the first letter of the first and last words.

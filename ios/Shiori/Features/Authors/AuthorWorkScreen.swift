@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A book an author's page offers to discover, connected: opened from its
-/// « À découvrir » rail. Describes it as it opens; what the reader makes of it
+/// A book an author's page offers to discover, or a recording a narrator's
+/// page does, connected: opened from its « À découvrir » rail. Describes it as it opens; what the reader makes of it
 /// stays on the page, which can take it back.
 struct AuthorWorkScreen: View {
     /// Called on the way back when something was added from here.
@@ -17,14 +17,14 @@ struct AuthorWorkScreen: View {
 
     init(
         work: AuthorWork,
-        authorKey: String,
+        item: ReleaseItem,
         author: String,
         client: DiscoverClient = .live,
         onChanged: @escaping () -> Void = {}
     ) {
         self.onChanged = onChanged
         _viewModel = State(initialValue: AuthorWorkViewModel(
-            work: work, authorKey: authorKey, author: author, client: client
+            work: work, item: item, author: author, client: client
         ))
     }
 
@@ -65,6 +65,11 @@ struct AuthorWorkScreen: View {
 
 #Preview("Smoke") {
     NavigationStack {
-        AuthorWorkScreen(work: .preview, authorKey: "stuart-turton", author: "Stuart Turton", client: .preview)
+        AuthorWorkScreen(
+            work: .preview,
+            item: .authorWork(authorKey: "stuart-turton", title: AuthorWork.preview.title),
+            author: "Stuart Turton",
+            client: .preview
+        )
     }
 }

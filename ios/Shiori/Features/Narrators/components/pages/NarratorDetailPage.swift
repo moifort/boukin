@@ -5,6 +5,8 @@ enum NarratorAction {
     case openBook(Book)
     case openSeries(SeriesDestination)
     case menu(Book, BookQuickAction)
+    /// A recording of theirs the reader holds nothing of, from « À découvrir ».
+    case openWork(AuthorWork)
     case refresh
 }
 
@@ -60,6 +62,7 @@ struct NarratorDetailPage: View {
                 hero(page)
                 seriesSection(page)
                 booksSection(page)
+                discoverSection(page)
                 if page.bookCount == 0 {
                     Text("Aucun de vos livres audio n'est lu par \(page.name).")
                         .font(.callout)
@@ -173,6 +176,45 @@ struct NarratorDetailPage: View {
                 .contentMargins(.horizontal, 20, for: .scrollContent)
             }
         }
+    }
+}
+
+extension NarratorDetailPage {
+    /// What they recorded that the reader holds nothing of: books only, a saga
+    /// by the first volume they read, each opening the usual book page.
+    @ViewBuilder
+    private func discoverSection(_ page: NarratorPage) -> some View {
+        if !page.recordingsNotHeld.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                RowHeader(title: "À découvrir", style: .inline).padding(.horizontal, 20)
+                PosterRow(items: page.recordingsNotHeld.map(discovery)) { _ in }
+                    .contentMargins(.horizontal, 20, for: .scrollContent)
+            }
+        }
+    }
+
+    private func discovery(_ work: AuthorWork) -> PosterRow.Item {
+        let book = Book(
+            id: "recording-\(work.id)",
+            title: work.title,
+            authors: work.author.map { [$0] } ?? [],
+            format: .audiobook,
+            coverURL: work.coverURL,
+            status: .toRead
+        )
+        let caption = work.series.map { saga in
+            saga.volume.map { String(localized: "Tome \($0)") } ?? saga.name
+        } ?? work.publishedIn.map { String($0) } ?? ""
+        return PosterRow.Item(
+            book: book,
+            label: PosterLabel(
+                caption: caption,
+                dimming: PosterLabel.setAsideDimming,
+                // Read in another language than the reader's, as a bookshop marks it.
+                cornerTag: work.language.flatMap { $0.isForeign ? $0.code : nil }
+            ),
+            open: { Task { await onAction(.openWork(work)) } }
+        )
     }
 }
 

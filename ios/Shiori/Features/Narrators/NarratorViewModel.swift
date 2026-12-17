@@ -31,7 +31,7 @@ final class NarratorViewModel {
         self.key = key
         self.name = name
         self.client = client
-        cache = caching ? SnapshotCache("narrator-\(key)", version: 1) : nil
+        cache = caching ? SnapshotCache("narrator-\(key)", version: 2) : nil
         page = cache?.read()
     }
 

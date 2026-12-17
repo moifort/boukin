@@ -130,7 +130,20 @@ private extension NarratorPage {
             birthYear: page.catalogue?.birthYear,
             deathYear: page.catalogue?.deathYear,
             biography: page.catalogue?.biography,
-            isAwaitingCatalogue: page.awaitingCatalogue
+            isAwaitingCatalogue: page.awaitingCatalogue,
+            recordingsNotHeld: page.recordingsNotHeld.map { recording in
+                AuthorWork(
+                    title: recording.title,
+                    publishedIn: recording.publishedIn,
+                    coverURL: recording.coverUrl.flatMap(URL.init(string:)),
+                    language: recording.language?.asDomain,
+                    series: recording.seriesId.flatMap { id in
+                        recording.seriesName.map { SeriesMembership(id: id, name: $0, volume: recording.volume, kind: .main) }
+                    },
+                    author: recording.author,
+                    format: .audiobook
+                )
+            }
         )
     }
 }

@@ -68,7 +68,7 @@ struct AuthorScreen: View {
         .pushesDetail(item: $openWork) { work in
             AuthorWorkScreen(
                 work: work,
-                authorKey: viewModel.key,
+                item: .authorWork(authorKey: viewModel.key, title: work.title),
                 author: viewModel.page?.author.name ?? viewModel.name,
                 // Taken from here, it leaves the rail.
                 onChanged: { Task { await viewModel.load() } }

@@ -58,6 +58,28 @@ struct ShowcaseScreen: View {
 
     /// A friend's wishlist: the showcase wishes, without whom they came from.
     /// The previews' client, the work described as the server would describe it.
+    /// The narrator's page with what they recorded, drawn with real covers.
+    private static var narratorPage: NarratorPage {
+        var page = NarratorPage.preview
+        page.recordingsNotHeld = [
+            AuthorWork(
+                title: "Dune", publishedIn: 2021, coverURL: Showcase.cover("dune"),
+                language: .fr,
+                series: SeriesMembership(id: "dune--frank-herbert--audio~fr", name: "Dune", volume: 1, kind: .main),
+                author: "Frank Herbert", format: .audiobook
+            ),
+            AuthorWork(
+                title: "Fahrenheit 451", publishedIn: 2021, coverURL: Showcase.cover("fahrenheit-451"),
+                language: .fr, author: "Ray Bradbury", format: .audiobook
+            ),
+            AuthorWork(
+                title: "L'Étranger", publishedIn: 2019, coverURL: Showcase.cover("etranger"),
+                language: .fr, author: "Albert Camus", format: .audiobook
+            ),
+        ]
+        return page
+    }
+
     private static var authorWorkClient: DiscoverClient {
         var client = DiscoverClient.preview
         client.describe = { Showcase.release(of: $0) ?? .preview }
@@ -761,7 +783,8 @@ struct ShowcaseScreen: View {
                             title: AuthorWork.preview.title, publishedIn: 2021,
                             coverURL: Showcase.cover("diable-eau-sombre"), language: .fr
                         ),
-                        authorKey: "stuart-turton", author: "Stuart Turton",
+                        item: .authorWork(authorKey: "stuart-turton", title: AuthorWork.preview.title),
+                        author: "Stuart Turton",
                         client: Self.authorWorkClient
                     )
                     .environment(\.detailClosing, .pushed)
@@ -1102,7 +1125,7 @@ struct ShowcaseScreen: View {
             } }
         case "narrator":
             inTab(.library) { NavigationStack {
-                NarratorDetailPage(name: "Bernard Gabay", page: .preview, isLoading: false, errorMessage: nil) { _ in }
+                NarratorDetailPage(name: "Bernard Gabay", page: Self.narratorPage, isLoading: false, errorMessage: nil) { _ in }
             } }
         case "search", "search-empty", "search-results", "search-none":
             inTab(.home) {

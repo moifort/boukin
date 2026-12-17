@@ -14,19 +14,23 @@ struct NarratorScreen: View {
     @State private var openSeries: SeriesDestination?
     @State private var destination: LibraryDestination?
     @State private var quick: BookQuickRequest?
+    @State private var openWork: AuthorWork?
     /// The form correcting the narrator's facts and biography.
     @State private var isEditing = false
     /// The sheet giving the narrator another face.
     @State private var isPickingPortrait = false
     private let library: LibraryClient
+    private let discover: DiscoverClient
 
     init(
         key: String,
         name: String,
         client: NarratorsClient = .live,
-        library: LibraryClient = .live
+        library: LibraryClient = .live,
+        discover: DiscoverClient = .live
     ) {
         self.library = library
+        self.discover = discover
         _viewModel = State(initialValue: NarratorViewModel(key: key, name: name, client: client))
     }
 
@@ -41,6 +45,7 @@ struct NarratorScreen: View {
             case let .openBook(book): selectedBook = book
             case let .openSeries(destination): openSeries = destination
             case let .menu(book, action): quick = BookQuickRequest(book: book, action: action)
+            case let .openWork(work): openWork = work
             case .refresh: await viewModel.load()
             }
         }
@@ -57,6 +62,16 @@ struct NarratorScreen: View {
             )
         }
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: library) }
+        .pushesDetail(item: $openWork) { work in
+            AuthorWorkScreen(
+                work: work,
+                item: .narratorWork(narratorKey: viewModel.key, title: work.title),
+                author: work.author ?? "",
+                client: discover,
+                // Taken from here, it leaves the rail.
+                onChanged: { Task { await viewModel.load() } }
+            )
+        }
         .performsBookQuickActions($quick, client: library) { destination = $0 }
         .navigationDestination(item: $openSeries) {
             SeriesScreen(seriesId: $0.seriesId, proposal: $0.proposal, opening: $0.opening)

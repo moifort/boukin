@@ -45,7 +45,15 @@ extension NarratorPage {
         books: [.preview],
         nationality: "Français",
         birthYear: 1960,
-        biography: "Comédien français, voix française de Robert Downey Jr. et de Johnny Depp, il prête aussi sa voix à de nombreux livres audio."
+        biography: "Comédien français, voix française de Robert Downey Jr. et de Johnny Depp, il prête aussi sa voix à de nombreux livres audio.",
+        recordingsNotHeld: [
+            AuthorWork(
+                title: "Dune", publishedIn: 2021, coverURL: nil, language: .fr,
+                series: SeriesMembership(id: "dune--frank-herbert--audio~fr", name: "Dune", volume: 1, kind: .main),
+                author: "Frank Herbert", format: .audiobook
+            ),
+            AuthorWork(title: "L'Étranger", publishedIn: 2019, coverURL: nil, language: .fr, author: "Albert Camus", format: .audiobook),
+        ]
     )
 }
 

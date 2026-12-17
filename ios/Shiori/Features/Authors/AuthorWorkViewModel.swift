@@ -7,11 +7,10 @@ import SwiftUI
 @MainActor
 @Observable
 final class AuthorWorkViewModel {
-    init(work: AuthorWork, authorKey: String, author: String, client: DiscoverClient) {
+    init(work: AuthorWork, item: ReleaseItem, author: String, client: DiscoverClient) {
         self.work = work
-        self.author = author
+        self.author = work.author ?? author
         self.client = client
-        let item = ReleaseItem.authorWork(authorKey: authorKey, title: work.title)
         saga = ReleaseSaga(sagaVolumes: client.sagaVolumes, cataloguedSagaVolumes: client.cataloguedSagaVolumes)
         describer = ReleaseDescriber(release: work.release(author: author)) { try await client.describe(item) }
     }
@@ -55,7 +54,7 @@ final class AuthorWorkViewModel {
     /// The book as it lands on the reader's side: what the page showed of it,
     /// found on its author's page.
     private func draft(status: ReadingStatus) -> BookDraft {
-        var draft = BookDraft(title: shown.title, authors: [author], format: .book)
+        var draft = BookDraft(title: shown.title, authors: [author], format: work.format == .audiobook ? .audiobook : .book)
         draft.language = shown.language ?? work.language
         draft.isbn13 = shown.isbn13
         draft.coverURL = shown.coverURL

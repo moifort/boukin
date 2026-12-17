@@ -166,6 +166,8 @@ enum ReleaseItem: Hashable, Sendable {
     /// A book an author's page offers to discover, by the author's key and
     /// its title in the bibliography of the reader's language.
     case authorWork(authorKey: String, title: String)
+    /// A recording a narrator's page offers, as its rail lists it.
+    case narratorWork(narratorKey: String, title: String)
 }
 
 enum ReleaseAPI {
@@ -247,6 +249,10 @@ private extension ReleaseItem {
         case let .authorWork(authorKey, title):
             ShioriGraphQL.ReleaseItemInput(
                 authorWork: .some(ShioriGraphQL.AuthorWorkReleaseInput(authorKey: authorKey, title: title))
+            )
+        case let .narratorWork(narratorKey, title):
+            ShioriGraphQL.ReleaseItemInput(
+                narratorWork: .some(ShioriGraphQL.NarratorWorkReleaseInput(narratorKey: narratorKey, title: title))
             )
         }
     }

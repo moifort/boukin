@@ -130,14 +130,19 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
     /// The saga it starts, for the first volume of a saga the reader holds
     /// nothing of: its page shows the saga's row.
     var series: SeriesMembership? = nil
+    /// Who wrote it, on a narrator's page, where the works are not one
+    /// author's. Nil on an author's page.
+    var author: String? = nil
+    /// Heard rather than read: a narrator's recording. Nil is a book.
+    var format: ReleaseFormat? = nil
 
     /// The work as the rail drew it, until the server describes it for its page.
     func release(author: String) -> Release {
         var release = Release(
             key: "author-work-\(author)-\(title)",
             title: title,
-            authors: [author],
-            releaseFormat: .book,
+            authors: [self.author ?? author],
+            releaseFormat: format ?? .book,
             language: language,
             state: .available,
             watched: false,
