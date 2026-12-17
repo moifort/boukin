@@ -87,7 +87,7 @@ struct AuthorViewModelTests {
         client.addBook = { _, _ in throw Boom() }
         let viewModel = model(client)
 
-        await viewModel.add(AuthorPage.preview.booksNotHeld[0], author: "Robin Hobb", format: .print)
+        await viewModel.start(AuthorPage.preview.sagasNotHeld[0], author: "Robin Hobb", format: .print)
 
         #expect(viewModel.errorMessage != nil)
     }
