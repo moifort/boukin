@@ -35,7 +35,6 @@ import com.polyforms.shiori.features.wishlist.WishlistSource
 import com.polyforms.shiori.features.wishlist.entries
 import com.polyforms.shiori.features.wishlist.isUnavailable
 import com.polyforms.shiori.features.wishlist.WishlistRail
-import com.polyforms.shiori.features.wishlist.availableFirst
 import com.polyforms.shiori.features.wishlist.foot
 import com.polyforms.shiori.features.wishlist.narrowed
 import com.polyforms.shiori.features.wishlist.addedAt
@@ -130,10 +129,10 @@ fun WishlistPage(
             }
         }
     }
-    // One way in's rail: all its books and editions, what can be had first, then what is announced,
-    // then what is not to be had yet; the latest added first within each.
+    // One way in's rail: all its books and editions, the latest added first, as "Livres" opened from
+    // it lists them; one not to be had yet keeps its place, greyed.
     fun items(source: WishlistSource): List<PosterRowItem> =
-        wishlist.narrowed(source).entries.availableFirst.map { item(it, WishlistRail.Source(source)) }
+        wishlist.narrowed(source).entries.map { item(it, WishlistRail.Source(source)) }
 
     @Composable
     fun Rail(title: String, items: List<PosterRowItem>, opens: WishlistAction) {

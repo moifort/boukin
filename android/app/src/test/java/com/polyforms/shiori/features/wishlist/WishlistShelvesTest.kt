@@ -117,7 +117,7 @@ class WishlistShelvesTest {
     }
 
     @Test
-    fun `a rail holds everything, what can be had first`() {
+    fun `a rail and its books list everything, latest first`() {
         val list = Wishlist(
             wishes = listOf((wish(Wish.Origin.FRIEND, "Léa Martin") as WishlistEntry.OfWish).wish),
             awaited = listOf(
@@ -127,9 +127,10 @@ class WishlistShelvesTest {
                 edition("none-old", AwaitedState.UNANNOUNCED, awaitedAt = Instant.ofEpochSecond(2_000), recommendedBy = "Léa"),
             ),
         )
-        val rail = list.narrowed(WishlistSource.FRIEND).entries.availableFirst
-        assertEquals(listOf("awaited-out", "wish-w", "awaited-dated", "awaited-none-new", "awaited-none-old"), rail.map { it.cover.id })
-        // "Livres", opened from that rail, keeps the same order within a month.
+        val rail = list.narrowed(WishlistSource.FRIEND).entries
+        // What is not to be had yet keeps its place: the latest added first.
+        assertEquals(listOf("awaited-none-new", "awaited-dated", "awaited-out", "awaited-none-old", "wish-w"), rail.map { it.cover.id })
+        // "Livres", opened from that rail, lists them in the same order.
         assertEquals(rail, list.narrowed(WishlistSource.FRIEND).months().flatMap { it.entries })
     }
 
