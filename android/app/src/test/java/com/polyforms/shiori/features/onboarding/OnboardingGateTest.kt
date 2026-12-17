@@ -116,17 +116,23 @@ class OnboardingGateTest {
     }
 
     @Test
-    fun `a new reader stays in the wizard offline`() = runBlocking {
-        val gate = OnboardingGate(MemoryStore(), offline)
-        gate.refresh("reader-1", PlanRecorder(), expectsNewReader = true)
-        assertEquals(OnboardingGate.State.Required, gate.state)
+    fun `signing back in waits for the profile and opens the library directly`() = runBlocking {
+        lateinit var gate: OnboardingGate
+        gate = OnboardingGate(MemoryStore(memory())) {
+            assertEquals(OnboardingGate.State.Loading, gate.state)
+            launchState(completed = true)
+        }
+        gate.reset()
+        gate.refresh("reader-1", PlanRecorder())
+        assertEquals(OnboardingGate.State.Ready, gate.state)
     }
 
     @Test
     fun `finishing the wizard is remembered for the next launch`() = runBlocking {
         val store = MemoryStore()
-        val gate = OnboardingGate(store, offline)
-        gate.refresh("reader-1", PlanRecorder(), expectsNewReader = true)
+        val gate = OnboardingGate(store) { launchState(completed = false) }
+        gate.refresh("reader-1", PlanRecorder())
+        assertEquals(OnboardingGate.State.Required, gate.state)
         gate.markCompleted("Léa", AccountAvatar.Initials)
         assertEquals(true, store.stored?.onboardingCompleted)
         val next = OnboardingGate(store, offline)

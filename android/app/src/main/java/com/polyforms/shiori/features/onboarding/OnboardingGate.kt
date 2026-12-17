@@ -64,24 +64,22 @@ class OnboardingGate(
 
     /**
      * Reads where to route, and hands the plan and allowance that ride the same request to the
-     * subscription store. A new reader is in the wizard at once, this request going on behind it.
+     * subscription store.
      * An account the gate remembers opens on that memory while the request runs, and stays open if
      * it fails.
      */
-    suspend fun refresh(uid: String?, subscriptions: LaunchPlanReceiver, expectsNewReader: Boolean = false) {
+    suspend fun refresh(uid: String?, subscriptions: LaunchPlanReceiver) {
         this.uid = uid
         completedByWizard = false
         val remembered = memory.read()?.takeIf { it.uid == uid }
-        when {
-            expectsNewReader -> state = State.Required
-            remembered != null -> {
-                isAdmin = remembered.isAdmin
-                firstName = remembered.firstName
-                avatar = remembered.avatar
-                remembered.isPremium?.let { subscriptions.remember(it) }
-                state = if (remembered.onboardingCompleted) State.Ready else State.Required
-            }
-            else -> state = State.Loading
+        if (remembered != null) {
+            isAdmin = remembered.isAdmin
+            firstName = remembered.firstName
+            avatar = remembered.avatar
+            remembered.isPremium?.let { subscriptions.remember(it) }
+            state = if (remembered.onboardingCompleted) State.Ready else State.Required
+        } else {
+            state = State.Loading
         }
         try {
             val launch = launch()
@@ -98,7 +96,7 @@ class OnboardingGate(
             if (isCancellation(error)) throw error
             val message = reportError(error)
             // The wizard, or the remembered app, stays: only a launch with nowhere to open says it could not.
-            if (!expectsNewReader && remembered == null && !completedByWizard) state = State.Failed(message)
+            if (remembered == null && !completedByWizard) state = State.Failed(message)
             if (remembered != null && isConnectivityLoss(error) && !hasSaidOffline) {
                 hasSaidOffline = true
                 offlineNotice = Confirmation.offline

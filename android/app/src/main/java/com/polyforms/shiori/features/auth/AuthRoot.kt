@@ -66,11 +66,10 @@ fun AuthRoot() {
     val accountID = if (showcase) "showcase" else session.user?.uid
     LaunchedEffect(session.user?.uid) {
         librariesPending = !showcase && OnboardingLibrariesPending.isPending(session.user?.uid)
-        if (session.user != null || showcase) gate.refresh(accountID, subscriptions, session.isFirstAuthorization) else gate.reset()
+        if (session.user != null || showcase) gate.refresh(accountID, subscriptions) else gate.reset()
     }
 
     val update = support.state as? AppSupportGate.State.UpdateRequired
-    val route = if (gate.state == OnboardingGate.State.Loading && session.isFirstAuthorization) OnboardingGate.State.Required else gate.state
     // Where an account whose onboarding the server holds opens: the wall, the library steps it has
     // not seen yet, or the app.
     val readyRoute = OnboardingOrder.ready(requiresSubscription = !showcase && subscriptions.isPremium == false, librariesPending = librariesPending)
@@ -90,7 +89,7 @@ fun AuthRoot() {
                 when {
                     update != null -> UpdateRequiredView(update.storeURL)
                     session.user == null && !showcase -> ShioriTheme(dark = true) { LoginScreen() }
-                    else -> when (route) {
+                    else -> when (val route = gate.state) {
                         OnboardingGate.State.Loading -> ShioriTheme(dark = true) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CoverVeil(covering = true)

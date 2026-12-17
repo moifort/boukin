@@ -26,11 +26,8 @@ class AuthSession {
     var user by mutableStateOf<FirebaseUser?>(auth?.currentUser)
         private set
 
-    /** The given name Google handed over at the first sign-in, for the onboarding's field. */
-    var googleGivenName by mutableStateOf<String?>(null)
-        private set
-
-    val isFirstAuthorization: Boolean get() = googleGivenName != null
+    /** Google can supply a name on every sign-in. Use it only to prefill the form. */
+    private var googleGivenName by mutableStateOf<String?>(null)
 
     val suggestedFirstName: String?
         get() = googleGivenName ?: user?.displayName?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() }
