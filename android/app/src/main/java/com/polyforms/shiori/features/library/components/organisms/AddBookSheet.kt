@@ -1,10 +1,7 @@
 package com.polyforms.shiori.features.library.components.organisms
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
-import com.polyforms.shiori.shared.components.organisms.SiriOrb
+import com.polyforms.shiori.shared.components.organisms.GrenatOrb
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -175,22 +172,18 @@ fun AddBookSheet(
 }
 
 /**
- * The AI looking the typed title up: Siri's orb in the room the tiles and rows leave, the title it
- * looks for under it. Added as light in the dark, so its black falls away into the sheet; drawn as
- * it is in the light.
+ * The AI looking the typed title up: the garnet orb, compact, in the room the tiles and rows leave,
+ * the title it looks for under it. Its halo is transparent, so it sits on the sheet in either theme.
  */
 @Composable
 private fun SearchingOrb(title: String) {
-    val dark = isSystemInDarkTheme()
     Column(
         Modifier.fillMaxWidth().padding(vertical = 40.dp).semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        SiriOrb(
-            Modifier.graphicsLayer { if (dark) blendMode = BlendMode.Plus },
-            size = 200.dp,
-        )
+        // The halo spills past the sphere: room for it above and below.
+        GrenatOrb(Modifier.padding(vertical = 30.dp), size = 128.dp)
         Text(
             L("Recherche de « %@ »", title),
             style = Shiori.type.headline,

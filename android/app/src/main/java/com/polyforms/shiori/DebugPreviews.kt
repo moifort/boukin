@@ -514,7 +514,7 @@ private fun ComponentsPreview() {
                 com.polyforms.shiori.shared.components.styles.ActionLabel("Continuer", null, 50.dp)
             }
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                com.polyforms.shiori.shared.components.organisms.SiriOrb(size = 220.dp)
+                com.polyforms.shiori.shared.components.organisms.GrenatOrb(size = 220.dp)
             }
         }
         ConfirmationHost(hud) { hud = null }
