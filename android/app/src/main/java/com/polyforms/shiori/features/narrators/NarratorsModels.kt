@@ -53,6 +53,8 @@ data class NarratorPage(
     val deathYear: Int? = null,
     val biography: String? = null,
     val isAwaitingCatalogue: Boolean = false,
+    /** What they recorded that the reader holds in no form: a saga by the first volume they read. Empty until the server asked. */
+    val recordingsNotHeld: List<com.polyforms.shiori.features.authors.AuthorWork> = emptyList(),
 ) {
     val initials: String get() = personInitials(name)
     val facts: PersonFacts get() = PersonFacts(nationality, birthYear, deathYear, biography)

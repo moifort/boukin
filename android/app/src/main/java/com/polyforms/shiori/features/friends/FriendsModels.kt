@@ -2,6 +2,7 @@
 
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.shared.BookLanguage
@@ -78,7 +79,7 @@ data class FriendBook(
 }
 
 /** An avatar as the server names it: a hero, else a colour, else the initials on slate. */
-private fun avatarOf(hero: String?, color: String?): AccountAvatar {
+internal fun avatarOf(hero: String?, color: String?): AccountAvatar {
     hero?.let(AvatarHero::ofGraphQL)?.let { return AccountAvatar.Hero(it) }
     color?.let { c -> AvatarColor.entries.firstOrNull { it.name == c.uppercase() } }?.let { return AccountAvatar.Tinted(it) }
     return AccountAvatar.Initials
@@ -255,3 +256,24 @@ val FriendSaga.asFollowedSeries: FollowedSeries
         strip = volumes.map { SeriesStripItem.Owned(it) },
         opinion = SeriesOpinion(seriesId, rating, favorite),
     )
+
+/** Somebody a friend shares with, as their page shows them. Only one of the reader's own friends carries an id, whose page opens. */
+data class FriendOfFriend(
+    val id: String,
+    val userId: String? = null,
+    val firstName: String? = null,
+    val avatarHero: String? = null,
+    val avatarColor: String? = null,
+    /** Also the reader's friend. */
+    val mutual: Boolean,
+) {
+    val avatar: AccountAvatar get() = avatarOf(avatarHero, avatarColor)
+    val displayName: String get() = firstName ?: L("Un lecteur")
+}
+
+/** Which of a friend's books their "Livres" opens on: every one, one status, or the ones they love — what a rail of the Amis tab shows. */
+sealed interface FriendShelfFilter {
+    data object All : FriendShelfFilter
+    data class Status(val status: ReadingStatus) : FriendShelfFilter
+    data object Loved : FriendShelfFilter
+}

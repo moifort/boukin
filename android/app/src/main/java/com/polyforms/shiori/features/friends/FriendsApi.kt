@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.graphql.FriendFriendsQuery
 import com.polyforms.shiori.graphql.FriendWishesQuery
 import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.features.wishlist.WishlistFixtures
@@ -98,12 +99,27 @@ object FriendsApi {
      * One page of a friend's library, newest first on the day each book was shelved: what their
      * "Livres" draws, under its status menu and its format pill.
      */
-    suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?): Pair<List<FriendBook>, Boolean> {
+    /** The people a friend shares with, the reader aside; empty for a stranger. */
+    suspend fun friendsOf(friendId: String): List<FriendOfFriend> {
+        if (Showcase.isOn) return FriendsFixtures.friendsOfFriend
+        return GraphQLClient.fetch(FriendFriendsQuery(friendId)).friendFriends.orEmpty().mapIndexed { index, person ->
+            FriendOfFriend(
+                id = person.userId ?: "other-$index",
+                userId = person.userId,
+                firstName = person.firstName,
+                avatarHero = person.avatarHero?.rawValue,
+                avatarColor = person.avatarColor?.rawValue,
+                mutual = person.mutual,
+            )
+        }
+    }
+
+    suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?, loved: Boolean = false): Pair<List<FriendBook>, Boolean> {
         val page = GraphQLClient.fetch(
             FriendLibraryPageQuery(
                 userId = friendId,
                 status = Optional.presentIfNotNull(status?.graphQL),
-                loved = Optional.Absent,
+                loved = if (loved) Optional.present(true) else Optional.Absent,
                 after = Optional.presentIfNotNull(after),
                 format = Optional.presentIfNotNull(format?.graphQL),
             ),

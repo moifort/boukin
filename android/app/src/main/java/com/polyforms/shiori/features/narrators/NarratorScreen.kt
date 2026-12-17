@@ -59,6 +59,15 @@ fun NarratorScreen(key: String, name: String, client: NarratorsClient = Narrator
                     BookScreen(action.book.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } }, seed = action.book)
                 }
                 is NarratorAction.OpenSeries -> navigator.push { SeriesScreen(action.seriesId) }
+                is NarratorAction.OpenWork -> navigator.push {
+                    com.polyforms.shiori.features.authors.AuthorWorkScreen(
+                        action.work,
+                        com.polyforms.shiori.features.discover.ReleaseItem.NarratorWork(key, action.work.title),
+                        action.work.author ?: "",
+                        // Taken from here, it leaves the rail.
+                        onChanged = { scope.launch { viewModel.load() } },
+                    )
+                }
                 is NarratorAction.Menu -> quick(action.book, action.action)
                 NarratorAction.Refresh -> viewModel.load()
             }

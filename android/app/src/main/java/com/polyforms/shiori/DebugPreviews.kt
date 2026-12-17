@@ -492,6 +492,16 @@ fun DebugPreviews(name: String) {
                 announcedVolume = { null },
                 opening = com.polyforms.shiori.features.series.SeriesOpening("Frieren", "Kanehito Yamada", DebugFixtures.reading.take(3)),
             ) {}
+            "friend-page" -> {
+                val friend = com.polyforms.shiori.features.friends.FriendsFixtures.friends.first()
+                com.polyforms.shiori.features.friends.components.pages.FriendDetailPage(
+                    friend.displayName, friend.avatar, friend,
+                    backdropURL = DebugFixtures.reading.firstOrNull()?.coverURL,
+                    statistics = com.polyforms.shiori.features.friends.FriendStatistics(DebugFixtures.dashboard, com.polyforms.shiori.features.home.HomeFixtures.readingYears),
+                    isLoading = false, errorMessage = null,
+                    friendsOfFriend = com.polyforms.shiori.features.friends.FriendsFixtures.friendsOfFriend,
+                ) {}
+            }
             "author-loading" -> com.polyforms.shiori.features.authors.components.pages.AuthorDetailPage(null, isLoading = true, errorMessage = null, name = "Robin Hobb") {}
             "authors" -> DebugPreviewGround {
                 com.polyforms.shiori.features.authors.components.pages.PersonShelfPage(

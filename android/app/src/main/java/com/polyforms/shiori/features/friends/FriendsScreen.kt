@@ -52,7 +52,6 @@ fun FriendsScreen(friendRequest: String?, welcomedFriend: String?, client: Frien
     val navigator = currentNavigator
     val bar = rememberScrollAwayState()
     /** The friend whose removal the bar's menu asked to confirm. */
-    var removing by remember { mutableStateOf<Friend?>(null) }
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
     // A friend added or a book taken changes what the rails say: asked again on the next look.
@@ -92,41 +91,16 @@ fun FriendsScreen(friendRequest: String?, welcomedFriend: String?, client: Frien
                     FriendBookScreen(action.entry.friendId, action.entry.book.id, action.entry.friendName ?: L("Un lecteur"))
                 }
                 is FriendsAction.OpenMyBook -> navigator.push { BookScreen(action.book.id, seed = action.book.book) }
-                is FriendsAction.OpenLibrary -> navigator.push { FriendLibraryScreen(action.friend.userId, action.friend.displayName) }
-                is FriendsAction.OpenSeries -> navigator.push { FriendSeriesListScreen(action.friend.userId, action.friend.displayName) }
-                is FriendsAction.OpenPile -> navigator.push {
-                    FriendLibraryScreen(action.friend.userId, action.friend.displayName, ReadingStatus.TO_READ, opensPile = true)
-                }
-                is FriendsAction.OpenWishlist -> navigator.push {
-                    FriendWishlistScreen(action.friend.userId, action.friend.displayName, action.friend.avatar)
-                }
-                is FriendsAction.OpenStatistics -> navigator.push { FriendStatisticsScreen(action.friend) }
+                is FriendsAction.OpenLibrary -> navigator.push { FriendLibraryScreen(action.friend.userId, action.friend.displayName, action.filter) }
+                is FriendsAction.OpenFriend -> navigator.push { FriendScreen(action.friend.userId, action.friend.displayName, action.friend.avatar) }
                 FriendsAction.Invite -> viewModel.invite()
                 is FriendsAction.Remove -> viewModel.remove(action.friendId)
                 FriendsAction.Refresh -> viewModel.load()
             }
         }
         ScrollAwayBar(L("Amis"), bar) {
-            // One friend picked: what can be done to them, in the bar, where a long press on the
-            // avatar was the only way.
-            val sole = viewModel.soleFriend
-            if (sole != null && !viewModel.hasNoFriend) {
-                ToolbarMenuButton(
-                    L("Plus"),
-                    "ellipsis",
-                    listOf(MenuEntry.Item(L("Retirer %@", sole.displayName), "person.badge.minus", destructive = true) { removing = sole }),
-                )
-            }
             if (!viewModel.hasNoFriend) AsyncToolbarButton(L("Inviter"), "person.badge.plus") { viewModel.invite() }
         }
-    }
-    // « Retirer <name> » from the bar's menu, then the same confirmation as the avatar's long press.
-    removing?.let { friend ->
-        ConfirmationSheet(
-            L("Retirer %@ de vos amis ?", friend.displayName),
-            listOf(ConfirmationChoice(L("Retirer"), destructive = true) { scope.launch { viewModel.remove(friend.userId) } }),
-            message = L("Vos bibliothèques ne seront plus partagées."),
-        ) { removing = null }
     }
     SharesInvitation(viewModel.invitation) { viewModel.invitation = null }
     viewModel.errorMessage?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.errorMessage = null }) }

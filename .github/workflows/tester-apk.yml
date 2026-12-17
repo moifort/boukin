@@ -1,0 +1,64 @@
+name: Tester APK
+
+# A signed release APK of the real app (com.polyforms.shiori.app) to hand to a tester outside
+# Google Play: Google sign-in works, the upload key's fingerprint being one Firebase trusts. Run by
+# hand on a branch or a commit; nothing goes to Play. The APK is kept as the artifact
+# `shiori-release-apk` for 30 days. A copy installed this way is not Play's: it never reports to
+# Sentry (DistributionChannel), and a later install from Play needs it removed first (Play signs
+# with its own key).
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name the tester sees, e.g. 1.2-test'
+        required: false
+        default: 'test'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: 🤖 Build the signed tester APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Write the Firebase config and the upload key
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+          UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          printf '%s' "$UPLOAD_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "SHIORI_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: Build the signed APK
+        working-directory: android
+        env:
+          SHIORI_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          SHIORI_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          SHIORI_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          SHIORI_GOOGLE_WEB_CLIENT_ID: ${{ secrets.ANDROID_GOOGLE_WEB_CLIENT_ID }}
+          SHIORI_SENTRY_DSN: ${{ secrets.ANDROID_SENTRY_DSN }}
+        run: >-
+          ./gradlew :app:assembleRelease
+          -Pshiori.versionName=${{ github.event.inputs.version_name }}
+          -Pshiori.versionCode=$((1000 + GITHUB_RUN_NUMBER))
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: shiori-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+          if-no-files-found: error

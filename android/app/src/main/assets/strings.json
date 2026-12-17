@@ -309,9 +309,6 @@
  "%lld sur la pile": {
   "en": "%lld on the pile"
  },
- "%lld sur sa pile": {
-  "en": "%lld on their pile"
- },
  "%lld séries": {
   "fr": {
    "one": "%lld série",
@@ -569,6 +566,9 @@
  },
  "Amis": {
   "en": "Friends"
+ },
+ "Amis depuis %@": {
+  "en": "Friends since %@"
  },
  "Amis indisponibles": {
   "en": "Friends unavailable"
@@ -1421,6 +1421,9 @@
  "Désactivées dans les réglages de l'iPhone": {
   "en": "Turned off in the iPhone’s Settings"
  },
+ "Détails": {
+  "en": "Details"
+ },
  "Dév. perso": {
   "en": "Self-help"
  },
@@ -1432,6 +1435,9 @@
  },
  "Effacer": {
   "en": "Clear"
+ },
+ "En commun": {
+  "en": "Mutual"
  },
  "En cours": {
   "en": "Reading"
@@ -2002,6 +2008,9 @@
  "Les %lld livres de « %@ » passeront dans « %@ », et « %@ » sera supprimée avec votre note.": {
   "fr": "Les %1$lld livres de « %2$@ » passeront dans « %3$@ », et « %4$@ » sera supprimée avec votre note.",
   "en": "The %1$lld books of “%2$@” will move to “%3$@”, and “%4$@” will be deleted along with your rating."
+ },
+ "Les amis de %@": {
+  "en": "%@'s friends"
  },
  "Les découvertes de %@": {
   "en": "%@’s discoveries"
@@ -2856,9 +2865,6 @@
  "Retirer": {
   "en": "Remove"
  },
- "Retirer %@": {
-  "en": "Remove %@"
- },
  "Retirer %@ de vos amis ?": {
   "en": "Remove %@ from your friends?"
  },
@@ -2918,9 +2924,6 @@
  },
  "Rien de nouveau depuis la dernière fois.": {
   "en": "Nothing new since last time."
- },
- "Rien de terminé parmi ses livres partagés.": {
-  "en": "Nothing finished among their shared books."
  },
  "Rien n'a été gardé": {
   "en": "Nothing was kept"
@@ -3131,12 +3134,6 @@
  },
  "Statistiques": {
   "en": "Statistics"
- },
- "Statistiques de %@": {
-  "en": "%@'s statistics"
- },
- "Statistiques indisponibles": {
-  "en": "Statistics unavailable"
  },
  "Statut": {
   "en": "Status"
@@ -3484,6 +3481,9 @@
  "Voir l'auteur": {
   "en": "View Author"
  },
+ "Voir la fiche": {
+  "en": "View profile"
+ },
  "Voir la sortie": {
   "en": "See the release"
  },
@@ -3706,6 +3706,9 @@
  "commencé aujourd'hui": {
   "en": "started today"
  },
+ "coups de cœur": {
+  "en": "favorites"
+ },
  "d'écoute": {
   "en": "listened"
  },
@@ -3769,8 +3772,14 @@
  "le %@": {
   "en": "on %@"
  },
+ "livre": {
+  "en": "book"
+ },
  "livre lu en %@": {
   "en": "book read in %@"
+ },
+ "livres": {
+  "en": "books"
  },
  "livres lus en %@": {
   "en": "books read in %@"

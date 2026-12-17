@@ -50,10 +50,29 @@ sealed interface NarratorAction {
     data class OpenBook(val book: Book) : NarratorAction
     data class OpenSeries(val seriesId: String) : NarratorAction
     data class Menu(val book: Book, val action: BookQuickAction) : NarratorAction
+
+    /** A recording of theirs the reader holds nothing of, from « À découvrir ». */
+    data class OpenWork(val work: com.polyforms.shiori.features.authors.AuthorWork) : NarratorAction
     data object Refresh : NarratorAction
 }
 
 private const val TWO_ROWS_FROM = 6
+
+/** A recording of « À découvrir »: « Tome N » for a saga, its year otherwise, the language tagged when it is not the reader's. */
+private fun discovery(work: com.polyforms.shiori.features.authors.AuthorWork, send: (NarratorAction) -> Unit): PosterRowItem {
+    val book = Book(
+        id = "recording-${work.id}",
+        title = work.title,
+        authors = listOfNotNull(work.author),
+        format = com.polyforms.shiori.shared.BookFormat.AUDIOBOOK,
+        coverURL = work.coverURL,
+        status = com.polyforms.shiori.shared.ReadingStatus.TO_READ,
+    )
+    val caption = work.series?.let { saga -> saga.volume?.let { L("Tome %lld", it) } ?: saga.name } ?: work.publishedIn?.toString() ?: ""
+    // Read in another language than the reader's, as a bookshop marks it.
+    val label = PosterLabel(caption, dimming = PosterLabel.SET_ASIDE_DIMMING, cornerTag = work.language?.takeIf { it.isForeign }?.code)
+    return PosterRowItem(book, label) { send(NarratorAction.OpenWork(work)) }
+}
 
 /** A narrator: portrait, biography and figures, then the sagas and books they read. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,6 +126,11 @@ fun NarratorDetailPage(
                                 onMenu = { book, action -> send(NarratorAction.Menu(book, action)) },
                             ) { send(NarratorAction.OpenBook(it)) }
                         }
+                    }
+                    // What they recorded that the reader holds nothing of: books only, a saga by the
+                    // first volume they read, each opening the usual book page.
+                    if (page.recordingsNotHeld.isNotEmpty()) {
+                        PageSection(L("À découvrir")) { PosterRow(page.recordingsNotHeld.map { discovery(it, ::send) }) {} }
                     }
                     if (page.bookCount == 0) {
                         Text(

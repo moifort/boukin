@@ -61,12 +61,21 @@ object FriendsFixtures {
             )
         }.distinctBy { it.id }
 
+    /** Two of the reader's friends, then two strangers to them. */
+    val friendsOfFriend: List<FriendOfFriend> = listOf(
+        FriendOfFriend("lea", "lea", "Léa", avatarHero = "HERMIONE", mutual = true),
+        FriendOfFriend("hugo", "hugo", "Hugo", avatarColor = "green", mutual = true),
+        FriendOfFriend("other-2", firstName = "Margaux", avatarHero = "ARYA", mutual = false),
+        FriendOfFriend("other-3", firstName = "Paul", avatarColor = "orange", mutual = false),
+    )
+
     /** Answers from the fixtures, at once, and accepts every write: the debug previews' client. */
     val client: FriendsClient = object : FriendsClient {
         override suspend fun friends() = FriendsFixtures.friends
         override suspend fun myShelf() = DebugFixtures.myShelf
-        override suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: com.polyforms.shiori.shared.BookFormat?, after: String?) =
-            library.filter { (status == null || it.book.status == status) && (format == null || it.book.format == format) } to false
+        override suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: com.polyforms.shiori.shared.BookFormat?, after: String?, loved: Boolean) =
+            library.filter { (status == null || it.book.status == status) && (format == null || it.book.format == format) && (!loved || it.book.favorite) } to false
+        override suspend fun friendsOf(friendId: String) = friendsOfFriend
         override suspend fun sagaPage(friendId: String, state: com.polyforms.shiori.shared.SeriesState?, loved: Boolean, after: String?) = sagas to false
         override suspend fun book(friendId: String, bookId: String) = library.firstOrNull { it.id == bookId }
         override suspend fun audio(friendId: String, bookId: String) = AudioAvailability.AVAILABLE

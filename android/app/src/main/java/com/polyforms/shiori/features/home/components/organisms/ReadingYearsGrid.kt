@@ -92,13 +92,20 @@ object ReadingYearsLayout {
  * scroll than a library row.
  */
 @Composable
-fun ReadingYearsGrid(years: List<ReadingYear>, currentYear: Int, modifier: Modifier = Modifier, onOpen: (Book) -> Unit) {
+fun ReadingYearsGrid(
+    years: List<ReadingYear>,
+    currentYear: Int,
+    modifier: Modifier = Modifier,
+    /** Every year at once, without « Voir plus »: where the grid ends the page. */
+    showsAll: Boolean = false,
+    onOpen: (Book) -> Unit,
+) {
     CompositionLocalProvider(LocalCoverMaxPixelSize provides 120) {
         BoxWithConstraints(modifier.fillMaxWidth()) {
             val grid = maxWidth - 72.dp
             val tile = maxOf(0.dp, (grid - ReadingYearsLayout.spacing * (ReadingYearsLayout.COLUMNS - 1)) / ReadingYearsLayout.COLUMNS)
             var pages by rememberSaveable { mutableIntStateOf(1) }
-            val shown = ReadingYearsLayout.shownCount(years, pages)
+            val shown = if (showsAll) years.size else ReadingYearsLayout.shownCount(years, pages)
             Column(Modifier.animateContentSize(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 years.take(shown).forEach { year -> key(year.year) { YearRow(year, year.year == currentYear, tile, onOpen) } }
                 if (shown < years.size) {

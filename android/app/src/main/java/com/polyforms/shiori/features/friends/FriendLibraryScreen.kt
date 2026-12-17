@@ -41,15 +41,18 @@ import kotlinx.coroutines.launch
 fun FriendLibraryScreen(
     friendId: String,
     friendName: String,
-    /** The status the view opens on, as the friend's statistics ask for their books read or their pile; null for every one. */
-    initialStatus: ReadingStatus? = null,
+    /** What the view opens on, as a rail of the Amis tab asks for the books in progress, the hearted ones, the read ones or the pile. */
+    filter: FriendShelfFilter = FriendShelfFilter.All,
     /** Opened from the friend's « Pile à lire » row. */
     opensPile: Boolean = false,
     client: FriendsClient = FriendsClient.live,
 ) {
     // The view opens on its status and every format: that query's last first page is read now, so the first frame carries it.
+    val initialStatus = (filter as? FriendShelfFilter.Status)?.status
+    // Opened from the hearts' rail: the books they love, until a status is chosen.
+    var loved by remember { mutableStateOf(filter == FriendShelfFilter.Loved) }
     val model = remember(friendId) {
-        FriendShelfListModel<FriendBook>({ it.id }, { it.copy(inLibrary = true) }, "friend-books-$friendId", FriendBook.serializer(), query = "${initialStatus ?: "all"}-all")
+        FriendShelfListModel<FriendBook>({ it.id }, { it.copy(inLibrary = true) }, "friend-books-$friendId", FriendBook.serializer(), query = "${if (loved) "loved" else initialStatus ?: "all"}-all")
     }
     var status by remember { mutableStateOf(initialStatus) }
     var format by remember { mutableStateOf<BookFormat?>(null) }
@@ -58,8 +61,8 @@ fun FriendLibraryScreen(
     var formats by remember { mutableStateOf<List<BookFormat>>(emptyList()) }
     val navigator = currentNavigator
     val scope = rememberCoroutineScope()
-    val query = "${status ?: "all"}-${format ?: "all"}"
-    val fetch: suspend (String?) -> Pair<List<FriendBook>, Boolean> = { after -> client.libraryPage(friendId, status, format, after) }
+    val query = "${if (loved) "loved" else status ?: "all"}-${format ?: "all"}"
+    val fetch: suspend (String?) -> Pair<List<FriendBook>, Boolean> = { after -> client.libraryPage(friendId, status, format, after, loved) }
 
     /** The pills offer every format the books shown so far hold; a format chosen keeps them as they are. */
     fun noteFormats() {
@@ -90,7 +93,10 @@ fun FriendLibraryScreen(
                 is BookShelfAction.OpenBook -> model.rows.firstOrNull { it.id == action.book.id }?.let { row ->
                     navigator.push { FriendBookScreen(friendId, row.id, friendName, onAdded = { model.markOwned(row.id) }, seed = row.book) }
                 }
-                is BookShelfAction.SelectStatus -> status = action.status
+                is BookShelfAction.SelectStatus -> {
+                    status = action.status
+                    loved = false
+                }
                 is BookShelfAction.SelectFormat -> format = action.format
                 // A friend's shelf offers no genre pill.
                 is BookShelfAction.SelectGenre -> Unit
@@ -119,14 +125,24 @@ fun FriendLibraryScreen(
             }
         }
         // A status chosen draws its own empty state; a library with no book at all says so here, as the friend's "Séries" does.
-        val sharesNothing = status == null && format == null && model.loadedQuery == query && model.rows.isEmpty() && model.errorMessage == null
+        val sharesNothing = status == null && !loved && format == null && model.loadedQuery == query && model.rows.isEmpty() && model.errorMessage == null
         if (sharesNothing) {
             EmptyState("book.pages", L("Aucun livre"), L("Aucun livre n'a été ajouté à cette bibliothèque."), Modifier.align(Alignment.Center))
         }
         // Opened from the « Pile à lire » row: the list it belongs to, under the title, as the
         // reader's own pile and wishlist « Livres » say it.
-        PushedScrollAwayBar(bar, subtitle = if (opensPile && status == ReadingStatus.TO_READ) L("Pile à lire") else null) {
-            MosaicStatusMenu(status) { status = it }
+        PushedScrollAwayBar(
+            bar,
+            subtitle = when {
+                loved -> L("Coups de cœur")
+                opensPile && status == ReadingStatus.TO_READ -> L("Pile à lire")
+                else -> null
+            },
+        ) {
+            MosaicStatusMenu(status) {
+                status = it
+                loved = false
+            }
         }
     }
     model.addFailed?.let { ShioriAlert(L("Ajout impossible"), it, onDismiss = { model.addFailed = null }) }

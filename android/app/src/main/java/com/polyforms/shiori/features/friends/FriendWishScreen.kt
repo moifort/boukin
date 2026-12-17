@@ -158,6 +158,7 @@ fun FriendWishScreen(
         onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },
         onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },
         onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
+        onOpenFriend = { navigator.push { FriendScreen(friendId, friendName, friendAvatar) } },
     )
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }

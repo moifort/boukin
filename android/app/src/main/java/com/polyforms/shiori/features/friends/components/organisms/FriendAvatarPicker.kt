@@ -90,7 +90,7 @@ private const val ONE_ROW_LIMIT = 9
  * A friend an invitation just joined arrives with a welcome: their avatar grows into its place,
  * ringed in white, in a burst of confetti.
  *
- * An avatar held offers "Retirer", which asks before stopping the sharing.
+ * An avatar held offers "Voir la fiche", their own page, and "Retirer", which asks before stopping the sharing.
  */
 @Composable
 fun FriendAvatarPicker(
@@ -98,8 +98,10 @@ fun FriendAvatarPicker(
     selected: String?,
     modifier: Modifier = Modifier,
     welcomed: String? = null,
-    /** A friend removed, once the reader confirmed. Null offers no menu. */
+    /** A friend removed, once the reader confirmed. Null offers no "Retirer". */
     onRemove: ((String) -> Unit)? = null,
+    /** A friend's own page asked for from their avatar's menu. */
+    onOpen: ((String) -> Unit)? = null,
     onToggle: (String) -> Unit,
 ) {
     val showsAll = items.size > 1
@@ -128,7 +130,7 @@ fun FriendAvatarPicker(
         } else {
             val item = items.firstOrNull { it.id == id } ?: return
             Box(tracked.zIndex(if (id == welcomed) 1f else 0f)) {
-                FriendAvatar(item, selected, size, isGrid, id == welcomed, onRemove, onToggle)
+                FriendAvatar(item, selected, size, isGrid, id == welcomed, onRemove, onOpen, onToggle)
             }
         }
     }
@@ -183,6 +185,7 @@ private fun FriendAvatar(
     isGrid: Boolean,
     isWelcomed: Boolean,
     onRemove: ((String) -> Unit)?,
+    onOpen: ((String) -> Unit)?,
     onToggle: (String) -> Unit,
 ) {
     val isPicked = selected == item.id
@@ -202,7 +205,7 @@ private fun FriendAvatar(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = { onToggle(item.id) },
-                    onLongClick = if (onRemove != null) {
+                    onLongClick = if (onRemove != null || onOpen != null) {
                         {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             menu = true
@@ -228,7 +231,13 @@ private fun FriendAvatar(
                 if (isWelcomed) Box(Modifier.requiredSize(size).border(3.dp, Color.White, CircleShape))
             }
         }
-        MenuEntries(listOf(MenuEntry.Item(L("Retirer"), "person.badge.minus", destructive = true) { removing = true }), menu) { menu = false }
+        MenuEntries(
+            listOfNotNull(
+                onOpen?.let { open -> MenuEntry.Item(L("Voir la fiche"), "person.crop.circle") { open(item.id) } },
+                onRemove?.let { MenuEntry.Item(L("Retirer"), "person.badge.minus", destructive = true) { removing = true } },
+            ),
+            menu,
+        ) { menu = false }
     }
     if (removing) {
         ConfirmationSheet(

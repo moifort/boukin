@@ -17,7 +17,11 @@ import com.polyforms.shiori.shared.SeriesState
 interface FriendsClient {
     suspend fun friends(): List<Friend>
     suspend fun myShelf(): FriendProfile
-    suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?): Pair<List<FriendBook>, Boolean>
+    /** One page of a friend's books; `loved` keeps the hearted ones, as their hearts' rail asks. */
+    suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?, loved: Boolean = false): Pair<List<FriendBook>, Boolean>
+
+    /** The people a friend shares with, at the foot of their page. */
+    suspend fun friendsOf(friendId: String): List<FriendOfFriend> = emptyList()
     suspend fun sagaPage(friendId: String, state: SeriesState?, loved: Boolean, after: String?): Pair<List<FriendSaga>, Boolean>
     suspend fun book(friendId: String, bookId: String): FriendBook?
     suspend fun audio(friendId: String, bookId: String): AudioAvailability?
@@ -54,8 +58,9 @@ interface FriendsClient {
         val live: FriendsClient = object : FriendsClient {
             override suspend fun friends() = FriendsApi.friends()
             override suspend fun myShelf() = FriendsApi.myShelf()
-            override suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?) =
-                FriendsApi.libraryPage(friendId, status, format, after)
+            override suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?, loved: Boolean) =
+                FriendsApi.libraryPage(friendId, status, format, after, loved)
+            override suspend fun friendsOf(friendId: String) = FriendsApi.friendsOf(friendId)
             override suspend fun sagaPage(friendId: String, state: SeriesState?, loved: Boolean, after: String?) =
                 FriendsApi.sagaPage(friendId, state, loved, after)
             override suspend fun book(friendId: String, bookId: String) = FriendsApi.book(friendId, bookId)
