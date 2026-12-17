@@ -210,6 +210,8 @@ fun ScanReviewPage(
     loadVocabulary: suspend () -> BookVocabulary?,
     /** The saga's volumes, held or lacking, as the book's page will list them. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     /** The formats it may be wished for in — the book, and its recording once the server found it — and so taken in from the "+". */
     wishable: List<ReleaseFormat> = emptyList(),
     /** Closes the scan, beside "Reprendre". */
@@ -337,6 +339,7 @@ fun ScanReviewPage(
                             val saga = SagaDiscovery.holding(book, membership, sagaVolumes.count { it is SeriesStripItem.Owned })
                             send(ScanReviewAction.OpenLacking(DiscoveryVolume(saga, volume)))
                         } else null,
+                        isCataloguing = renamed == null && isCataloguingSaga,
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

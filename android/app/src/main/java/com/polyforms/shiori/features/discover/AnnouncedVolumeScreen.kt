@@ -67,6 +67,10 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
     var sagaVolumes by mutableStateOf<List<SeriesStripItem>>(emptyList())
         private set
 
+    /** The saga's catalogue is being built: the row says more volumes come. */
+    var isCataloguingSaga by mutableStateOf(false)
+        private set
+
     /** Why the addition failed, for the alert; null once read. */
     var addFailed by mutableStateOf<String?>(null)
 
@@ -103,7 +107,10 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
         sagaVolumes = volumes
         if (volumes.listsLackingVolume) return
         val proposal = series.author?.let { com.polyforms.shiori.features.series.SeriesProposal(series.name, it) }
-        val built = runCatching { client.cataloguedSagaVolumes(series.seriesId, series.language, proposal) }.getOrNull() ?: return
+        isCataloguingSaga = true
+        val built = runCatching { client.cataloguedSagaVolumes(series.seriesId, series.language, proposal) }.getOrNull()
+        isCataloguingSaga = false
+        built ?: return
         if (built.listsLackingVolume) sagaVolumes = built
     }
 
@@ -259,6 +266,7 @@ fun AnnouncedVolumeScreen(
         refusals = viewModel.refusals,
         awaitable = viewModel.awaitable,
         sagaVolumes = viewModel.sagaVolumes,
+        isCataloguingSaga = viewModel.isCataloguingSaga,
     ) { action ->
         when (action) {
             AnnouncedVolumeAction.Close -> navigator.pop()

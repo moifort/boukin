@@ -69,6 +69,8 @@ fun AnnouncedVolumePage(
     /** The editions the "+" offers to await. */
     awaitable: List<ReleaseFormat> = emptyList(),
     sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     onAction: suspend (AnnouncedVolumeAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -99,6 +101,7 @@ fun AnnouncedVolumePage(
         isAdded = added,
         sagaName = series.name,
         sagaVolumes = sagaVolumes,
+        isCataloguingSaga = isCataloguingSaga,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
         onAdd = { onAction(AnnouncedVolumeAction.Add(it)) },
         isWished = isWished,

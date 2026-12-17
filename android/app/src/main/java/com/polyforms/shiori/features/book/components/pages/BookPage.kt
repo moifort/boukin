@@ -168,6 +168,8 @@ fun BookPage(
     modifier: Modifier = Modifier,
     onOpenProgress: () -> Unit = {},
     seriesVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     onOpenVolume: (Book) -> Unit = {},
     onOpenAuthor: ((PersonDestination) -> Unit)? = null,
     onOpenNarrator: ((PersonDestination) -> Unit)? = null,
@@ -296,6 +298,7 @@ fun BookPage(
                     onOpenSeries,
                     onOpenVolume,
                     onOpenLacking,
+                    isCataloguing = isCataloguingSaga,
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

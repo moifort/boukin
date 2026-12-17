@@ -119,6 +119,7 @@ fun AwardWinnerScreen(
         onChoice = viewModel::choose,
         others = others.filter { it.id != viewModel.winner.id },
         sagaVolumes = viewModel.saga.volumes,
+        isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
     ) { action ->
         when (action) {

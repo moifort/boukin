@@ -173,6 +173,7 @@ fun BookScreen(
                     seriesVolumes = viewModel.sagaVolumes.map { item ->
                         if (item is SeriesStripItem.Owned && item.book.id == book.id) SeriesStripItem.Owned(book) else item
                     },
+                    isCataloguingSaga = viewModel.isCataloguingSaga,
                     onOpenVolume = { volume -> navigator.push { BookScreen(volume.id, client = client) } },
                     onOpenAuthor = { author -> navigator.push { AuthorScreen(author.key, author.name) } },
                     onOpenNarrator = { narrator -> navigator.push { NarratorScreen(narrator.key, narrator.name) } },

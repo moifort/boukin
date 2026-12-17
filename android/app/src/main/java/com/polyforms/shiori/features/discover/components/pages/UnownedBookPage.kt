@@ -124,6 +124,8 @@ fun UnownedBookPage(
     leadingTiles: List<FactTile> = emptyList(),
     sagaName: String? = null,
     sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     /** The volume of the row the page is about, ringed: the reader's copy an edition is awaited of. */
     currentVolumeId: String? = null,
     /** What the "+" offers: one, it adds at once; more, it opens a menu. */
@@ -287,7 +289,7 @@ fun UnownedBookPage(
             ) {
                 // The summary once the model wrote it; nothing while it writes, the bar saying so.
                 if (!isDescribing) book.synopsis?.takeIf { it.isNotEmpty() }?.let { BookSynopsisBlock(it) }
-                if (sagaName != null && sagaVolumes.isNotEmpty()) {
+                if (sagaName != null && (sagaVolumes.isNotEmpty() || isCataloguingSaga)) {
                     // The row with this book drawn in its own place, its cover bright and ringed.
                     val number = book.series?.volume
                     val volumes = if (currentVolumeId != null || number == null) {
@@ -295,7 +297,7 @@ fun UnownedBookPage(
                     } else {
                         sagaVolumes.map { item -> if (item is SeriesStripItem.Missing && item.number == number) SeriesStripItem.Owned(book) else item }
                     }
-                    SeriesVolumesRow(sagaName, volumes, currentVolumeId ?: book.id, onOpenSaga, onOpenVolume, onOpenLacking)
+                    SeriesVolumesRow(sagaName, volumes, currentVolumeId ?: book.id, onOpenSaga, onOpenVolume, onOpenLacking, isCataloguing = isCataloguingSaga)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RowHeader(L("Informations"))

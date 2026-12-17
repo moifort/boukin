@@ -55,6 +55,9 @@ class BookViewModel(
         private set
     /** How many volumes of the saga the reader holds, as the row has them. */
     val ownedVolumeCount: Int get() = sagaVolumes.count { it is SeriesStripItem.Owned }
+    /** The saga's catalogue is being built: the row says more volumes come. */
+    var isCataloguingSaga by mutableStateOf(false)
+        private set
     var sagaVolumes by mutableStateOf<List<SeriesStripItem>>(emptyList())
         private set
     var awaitFailed by mutableStateOf<String?>(null)
@@ -123,7 +126,10 @@ class BookViewModel(
         // When the stored catalogue lists nothing the reader lacks, the catalogue built next, named
         // after this book: one grounded call for a saga nobody catalogued, paid once for every reader.
         if (volumes.listsLackingVolume) return
-        val built = runCatching { client.cataloguedSagaVolumes(series.id, language, null) }.getOrNull() ?: return
+        isCataloguingSaga = true
+        val built = runCatching { client.cataloguedSagaVolumes(series.id, language, null) }.getOrNull()
+        isCataloguingSaga = false
+        built ?: return
         if (!built.listsLackingVolume || book?.series?.id != series.id) return
         sagaVolumes = built
         keepSnapshot()

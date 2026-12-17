@@ -40,6 +40,7 @@ fun WishScreen(
         onRemove = { if (viewModel.remove()) navigator.pop() },
         onChooseCover = { choosesCover = true },
         sagaVolumes = viewModel.saga.volumes,
+        isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
         onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },
         onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },

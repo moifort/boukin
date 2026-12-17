@@ -156,6 +156,7 @@ fun AwaitedEditionScreen(
         taken = viewModel.taken,
         refusals = viewModel.refusals,
         sagaVolumes = viewModel.saga.volumes,
+        isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
     ) { action ->
         when (action) {

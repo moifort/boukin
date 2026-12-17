@@ -42,6 +42,10 @@ class ReleaseSaga(
     var currentId by mutableStateOf("")
         private set
 
+    /** The saga's catalogue is being built: the row says more volumes come. */
+    var isCataloguing by mutableStateOf(false)
+        private set
+
     /** The book the saga is read from, for the page of a volume it lacks. */
     private var holder: Book? = null
 
@@ -89,7 +93,10 @@ class ReleaseSaga(
         // A saga nobody catalogued has its catalogue built, then drawn whole.
         if (read.listsLackingVolume) return
         val proposal = holder.authors.firstOrNull()?.let { SeriesProposal(series.name, it) }
-        val built = runCatching { cataloguedSagaVolumes(series.id, edition, proposal) }.getOrNull() ?: return
+        isCataloguing = true
+        val built = runCatching { cataloguedSagaVolumes(series.id, edition, proposal) }.getOrNull()
+        isCataloguing = false
+        built ?: return
         if (!built.listsLackingVolume || this.series?.id != series.id) return
         val whole = drawn(built)
         volumes = whole.first

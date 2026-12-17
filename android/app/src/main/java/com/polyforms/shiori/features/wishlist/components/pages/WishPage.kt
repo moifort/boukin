@@ -37,6 +37,8 @@ fun WishPage(
     onChooseCover: (() -> Unit)? = null,
     /** Its saga's volumes, this book in its place; empty draws no row. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     /** The cover ringed in the saga's row. */
     sagaCurrentId: String = "",
     onOpenSaga: () -> Unit = {},
@@ -55,6 +57,7 @@ fun WishPage(
         isAdded = false,
         sagaName = shown.series?.name,
         sagaVolumes = sagaVolumes,
+        isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
         onAdd = { addition -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ) },

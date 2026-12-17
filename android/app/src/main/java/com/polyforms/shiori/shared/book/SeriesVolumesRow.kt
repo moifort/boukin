@@ -3,7 +3,23 @@ package com.polyforms.shiori.shared.book
 import com.polyforms.shiori.shared.DiscoveredVolume
 import androidx.compose.ui.graphics.graphicsLayer
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import com.polyforms.shiori.shared.components.styles.reduceMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +53,11 @@ fun SeriesVolumesRow(
     onOpenVolume: (Book) -> Unit,
     /** The page of a volume the reader lacks; null where the row has none, a lacking cover then opening the saga. */
     onOpenLacking: ((DiscoveredVolume) -> Unit)? = null,
+    /**
+     * The saga's catalogue is being built: a few covers wait after the volumes already known, so the
+     * row says more is on its way rather than looking complete. The volumes take their place as they arrive.
+     */
+    isCataloguing: Boolean = false,
 ) {
     val state = rememberLazyListState()
     LaunchedEffect(volumes.map { it.id }) {
@@ -91,7 +112,57 @@ fun SeriesVolumesRow(
                     }
                 }
             }
+            if (isCataloguing) {
+                items(WAITING_COUNT, key = { "waiting-$it" }) { index ->
+                    Box(Modifier.padding(4.dp)) { WaitingCover(delayMillis = index * 200, isAnnounced = index == 0) }
+                }
+            }
         }
+    }
+}
+
+/** How many covers wait while the catalogue is built: enough to run past the screen's edge. */
+private const val WAITING_COUNT = 3
+
+/**
+ * A volume not known yet, while the saga's catalogue is built: a cover's shape, dimmed as a lacking
+ * volume, its line a blank bar, breathing slowly.
+ */
+@Composable
+private fun WaitingCover(delayMillis: Int, isAnnounced: Boolean) {
+    val still = reduceMotion()
+    val breath = rememberInfiniteTransition(label = "waiting-cover")
+    val alpha by breath.animateFloat(
+        initialValue = 1f,
+        targetValue = if (still) 1f else 0.5f,
+        animationSpec = infiniteRepeatable(
+            tween(800, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse,
+            initialStartOffset = StartOffset(delayMillis),
+        ),
+        label = "waiting-cover-alpha",
+    )
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .size(102.dp, 153.dp)
+            .graphicsLayer { this.alpha = alpha }
+            .clip(shape)
+            .background(Shiori.colors.secondaryLabel.copy(alpha = 0.22f))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+            .then(
+                if (isAnnounced) Modifier.clearAndSetSemantics { contentDescription = L("Tomes de la série en chargement") }
+                else Modifier.clearAndSetSemantics {},
+            ),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(
+            Modifier
+                .padding(bottom = 11.dp)
+                .size(46.dp, 10.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Shiori.colors.secondaryLabel.copy(alpha = 0.35f)),
+        )
     }
 }
 
