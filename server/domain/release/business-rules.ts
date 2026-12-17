@@ -247,9 +247,10 @@ export const authorWorkReleaseOf = (
   work: AuthorWork,
   appLanguage: Language,
   saga?: { seriesId: SeriesId; name: SeriesName; volume: VolumeNumber },
+  format: 'book' | 'audiobook' = 'book',
 ): { identity: ReleaseIdentity; shown: ReleaseShown } => {
   const language = work.language ?? appLanguage
-  const key = releaseKeyOf(work.title, author, 'book', language)
+  const key = releaseKeyOf(work.title, author, format, language)
   return {
     identity: {
       key,
@@ -257,7 +258,7 @@ export const authorWorkReleaseOf = (
       author,
       originalLanguage: language,
       ...(saga ? { series: { name: saga.name, volume: saga.volume } } : {}),
-      format: 'book',
+      format,
       language,
     },
     shown: {
@@ -265,7 +266,7 @@ export const authorWorkReleaseOf = (
       seed: {
         title: work.title,
         authors: [author],
-        format: 'book',
+        format,
         language,
         ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
         ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
@@ -273,7 +274,7 @@ export const authorWorkReleaseOf = (
       originalTitle: work.title,
       originalLanguage: language,
       language,
-      releaseFormat: 'book',
+      releaseFormat: format,
       state: 'available',
       watched: false,
       found: { title: work.title, ...(work.isbn13 ? { isbn13: work.isbn13 } : {}) },

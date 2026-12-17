@@ -4384,9 +4384,22 @@ type NarratorPage {
   narrator: FollowedNarrator!
 
   """
+  What they recorded that the reader holds in no language and no format, nor any book of the saga of: a saga by the first volume they read. Asked of the model once for every reader, after the catalogue; empty until then.
+  """
+  recordingsNotHeld: [RecordingNotHeld!]!
+
+  """
   The reader’s sagas heard in their voice, as the Series tab draws them: the ones listened into first, then those not started, then those set aside.
   """
   sagas: [FollowedSeries!]!
+}
+
+"""
+A recording a narrator’s page offers to discover, as `recordingsNotHeld` lists it: its page shows its saga when it belongs to one.
+"""
+input NarratorWorkReleaseInput {
+  narratorKey: NarratorKey!
+  title: BookTitle!
 }
 
 """
@@ -5535,6 +5548,37 @@ input RecommendationInput {
 }
 
 """
+A recording a narrator made that the reader holds in no language and no format, titled as it is heard, in the language it was read in. A saga is offered once, by the first volume they recorded.
+"""
+type RecordingNotHeld {
+  author: AuthorName!
+
+  """Its cover. Null when none is found: the app draws its placeholder."""
+  coverUrl: CoverUrl
+
+  """
+  The language it was read in. The app tags it only when it is not the reader’s.
+  """
+  language: BookLanguage
+
+  """The title it was written under, when it differs from `title`."""
+  originalTitle: BookTitle
+
+  """The year the recording came out."""
+  publishedIn: Year
+
+  """
+  The saga it belongs to, keyed on the edition heard. Null outside any saga.
+  """
+  seriesId: SeriesId
+  seriesName: SeriesName
+  title: BookTitle!
+
+  """Its number in the saga, when known."""
+  volume: VolumeNumber
+}
+
+"""
 A book the reader does not hold — an edition awaited, an award winner, a discovery, a saga’s volume — as every list and its page show it: one record, shared by every reader, made of what the web found of the edition and what its page described. Nothing is to be merged on the device: a tile and the page it opens draw this.
 """
 type Release {
@@ -5656,13 +5700,14 @@ input ReleaseInput {
 }
 
 """
-What a list showed the release as, exactly one of: an edition the reader awaits, an award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s page offers. The server knows the release from it; the device sends nothing of the book.
+What a list showed the release as, exactly one of: an edition the reader awaits, an award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s or a narrator’s page offers. The server knows the release from it; the device sends nothing of the book.
 """
 input ReleaseItemInput {
   authorWork: AuthorWorkReleaseInput
   awaitedEditionId: AwaitedEditionId
   awardWinner: AwardWinnerReleaseInput
   friendWish: FriendWishReleaseInput
+  narratorWork: NarratorWorkReleaseInput
   sagaVolume: SagaVolumeReleaseInput
   suggestion: SuggestionReleaseInput
   wishId: WishId

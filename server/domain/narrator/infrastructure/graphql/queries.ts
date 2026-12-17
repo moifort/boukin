@@ -1,8 +1,9 @@
 import { indexLetterOf, sagaCountOf, surnameOf } from '~/domain/author/business-rules'
 import { AuthorOrderEnum, PortraitChoiceType } from '~/domain/author/infrastructure/graphql/queries'
+import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
-import type { Narrator } from '~/domain/narrator/types'
+import type { Narrator, RecordingNotHeld } from '~/domain/narrator/types'
 import {
   type FollowedNarrator,
   type NarratorPage,
@@ -139,6 +140,58 @@ const NarratorCatalogueType = builder.objectRef<Narrator>('Narrator').implement(
   }),
 })
 
+const RecordingNotHeldType = builder.objectRef<RecordingNotHeld>('RecordingNotHeld').implement({
+  description:
+    'A recording a narrator made that the reader holds in no language and no format, ' +
+    'titled as it is heard, in the language it was read in. A saga is offered once, by ' +
+    'the first volume they recorded.',
+  fields: (t) => ({
+    title: t.field({ type: 'BookTitle', resolve: (work) => work.title }),
+    originalTitle: t.field({
+      type: 'BookTitle',
+      nullable: true,
+      description: 'The title it was written under, when it differs from `title`.',
+      resolve: (work) => work.originalTitle ?? null,
+    }),
+    author: t.field({ type: 'AuthorName', resolve: (work) => work.author }),
+    language: t.field({
+      type: BookLanguageEnum,
+      nullable: true,
+      description: 'The language it was read in. The app tags it only when it is not the reader’s.',
+      resolve: (work) => work.language ?? null,
+    }),
+    publishedIn: t.field({
+      type: 'Year',
+      nullable: true,
+      description: 'The year the recording came out.',
+      resolve: (work) => work.publishedIn ?? null,
+    }),
+    coverUrl: t.field({
+      type: 'CoverUrl',
+      nullable: true,
+      description: 'Its cover. Null when none is found: the app draws its placeholder.',
+      resolve: (work) => work.coverUrl ?? null,
+    }),
+    seriesId: t.field({
+      type: 'SeriesId',
+      nullable: true,
+      description: 'The saga it belongs to, keyed on the edition heard. Null outside any saga.',
+      resolve: (work) => work.series?.id ?? null,
+    }),
+    seriesName: t.field({
+      type: 'SeriesName',
+      nullable: true,
+      resolve: (work) => work.series?.name ?? null,
+    }),
+    volume: t.field({
+      type: 'VolumeNumber',
+      nullable: true,
+      description: 'Its number in the saga, when known.',
+      resolve: (work) => work.series?.volume ?? null,
+    }),
+  }),
+})
+
 export const NarratorPageType = builder.objectRef<NarratorPage>('NarratorPage').implement({
   description: 'Everything a narrator’s page draws, in one answer.',
   fields: (t) => ({
@@ -169,6 +222,14 @@ export const NarratorPageType = builder.objectRef<NarratorPage>('NarratorPage').
       type: [BookType],
       description: 'The reader’s recordings of theirs outside any saga, listened ones first.',
       resolve: (page) => BookQuery.withSignedCovers(page.books),
+    }),
+    recordingsNotHeld: t.field({
+      type: [RecordingNotHeldType],
+      description:
+        'What they recorded that the reader holds in no language and no format, nor any ' +
+        'book of the saga of: a saga by the first volume they read. Asked of the model ' +
+        'once for every reader, after the catalogue; empty until then.',
+      resolve: (page) => page.recordingsNotHeld,
     }),
   }),
 })

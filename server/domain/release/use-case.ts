@@ -12,6 +12,8 @@ import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/comman
 import { releaseDescriptionOf, releaseEditionOf } from '~/domain/discovery/business-rules'
 import type { ReleaseSeed } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
+import { NarratorQuery } from '~/domain/narrator/query'
+import type { NarratorKey } from '~/domain/narrator/types'
 import {
   authorWorkReleaseOf,
   coverIsbnOf,
@@ -129,6 +131,39 @@ export namespace ReleaseUseCase {
         name: saga.name,
         volume: VolumeNumber(1),
       },
+    )
+    return describeShown(userId, identity, shown, appLanguage, now)
+  }
+
+  /** Describe a recording a narrator's page offers to discover — as
+   *  `NarratorPage.recordingsNotHeld` lists it — as any release is. */
+  export const describeNarratorWork = async (
+    userId: UserId,
+    narratorKey: NarratorKey,
+    title: BookTitleValue,
+    appLanguage: Language,
+    now = new Date(),
+  ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
+    const narrator = await NarratorQuery.byKey(narratorKey)
+    const recording = narrator?.recordings?.find((listed) => listed.title === title)
+    if (!recording) return 'not-found'
+    const language = recording.language ?? appLanguage
+    const saga = recording.series
+      ? {
+          seriesId: seriesIdOf(
+            seriesKeyOf(recording.series.name, recording.author, 'audiobook'),
+            language,
+          ),
+          name: recording.series.name,
+          volume: recording.series.volume ?? VolumeNumber(1),
+        }
+      : undefined
+    const { identity, shown } = authorWorkReleaseOf(
+      recording.author,
+      recording,
+      appLanguage,
+      saga,
+      'audiobook',
     )
     return describeShown(userId, identity, shown, appLanguage, now)
   }

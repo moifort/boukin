@@ -1,27 +1,37 @@
 import { keepingCorrectionsOf, withCorrectionOf } from '~/domain/author/business-rules'
+import { AuthorCommand } from '~/domain/author/command'
 import { Nationality } from '~/domain/author/primitives'
 import { AuthorQuery } from '~/domain/author/query'
+import { isbnsInLanguage } from '~/domain/book/business-rules'
+import { BookLanguageValue as BookLanguageOf } from '~/domain/book/primitives'
 import type { NarratorName } from '~/domain/book/types'
 import * as favoriteRepository from '~/domain/narrator/infrastructure/favorite-repository'
 import * as repository from '~/domain/narrator/infrastructure/repository'
 import { NarratorBiography } from '~/domain/narrator/primitives'
-import { narratorPrompt } from '~/domain/narrator/prompts'
-import { NARRATOR_SCHEMA, type NarratorOutput } from '~/domain/narrator/schemas'
+import { narratorPrompt, recordingsPrompt } from '~/domain/narrator/prompts'
+import {
+  NARRATOR_SCHEMA,
+  type NarratorOutput,
+  RECORDINGS_SCHEMA,
+  type RecordingsOutput,
+} from '~/domain/narrator/schemas'
 import {
   NARRATOR_CORRECTABLE_FIELDS,
   type Narrator,
   type NarratorCorrectableField,
   type NarratorCorrection,
   type NarratorKey,
+  type NarratorRecording,
 } from '~/domain/narrator/types'
+import { SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { Language } from '~/domain/shared/language'
-import { Year } from '~/domain/shared/primitives'
-import type { AuthorName, UserId } from '~/domain/shared/types'
+import { AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
+import type { AuthorName as AuthorNameValue, UserId } from '~/domain/shared/types'
 import { generate } from '~/system/gemini'
 import type { AiStepUsage } from '~/system/gemini/usage'
 import { createLogger } from '~/system/logger'
 import { isSubscriptionRequired } from '~/system/subscriber-gate'
-import { optionally } from '~/utils/input'
+import { isPresent, optionally } from '~/utils/input'
 
 const logger = createLogger('narrator')
 
@@ -30,7 +40,7 @@ const logger = createLogger('narrator')
  *  Wikidata and Open Library, which the author's face also asks, know writers
  *  only. */
 const faceOf = (name: NarratorName, pageTitle?: string) =>
-  AuthorQuery.wikipediaPortraitOf(name as string as AuthorName, pageTitle)
+  AuthorQuery.wikipediaPortraitOf(name as string as AuthorNameValue, pageTitle)
 
 export namespace NarratorCommand {
   /** Heart a narrator, or take the heart back: the reader's own. Answers what
@@ -124,8 +134,9 @@ export namespace NarratorCommand {
               biography,
               ...face,
               cataloguedAt: at,
+              ...recordingsOf(previous),
             }
-          : { key, name: previous?.name ?? name, ...face, missedAt: at }
+          : { key, name: previous?.name ?? name, ...face, missedAt: at, ...recordingsOf(previous) }
       }
       return { narrator: await save(key, narratorFrom, known), usage }
     } catch (error) {
@@ -146,6 +157,41 @@ export namespace NarratorCommand {
     }
   }
 
+  /** Ask the web what a narrator recorded and store it on their entry, once
+   *  for every reader: one grounded call, then the covers. A failed call is
+   *  stored as nothing found, so no opening asks again; a caller without
+   *  Premium is refused before anything is asked, and nothing is stored.
+   *  Never throws: the page shows no rail. */
+  export const recordingsFromWeb = async (
+    known: Narrator | undefined,
+    key: NarratorKey,
+    name: NarratorName,
+    language: Language,
+  ): Promise<{ narrator: Narrator; usage?: AiStepUsage }> => {
+    const base = known ?? { key, name }
+    let answered: { value: RecordingsOutput; usage?: AiStepUsage } | undefined
+    try {
+      answered = await generate<RecordingsOutput>({
+        step: 'narrator-recordings',
+        parts: [{ text: recordingsPrompt(name) }],
+        responseSchema: RECORDINGS_SCHEMA,
+        grounded: true,
+      })
+    } catch (error) {
+      if (isSubscriptionRequired(error)) return { narrator: base }
+      logger.error('narrator recordings generation failed', { error, key })
+    }
+    const listed = answered ? answered.value.books.map(parsedRecording).filter(isPresent) : []
+    const recordings = await AuthorCommand.withEditionCovers(listed, language)
+    try {
+      const stored = await revised(key, (current) => ({ ...(current ?? base), recordings }))
+      return { narrator: stored, usage: answered?.usage }
+    } catch (error) {
+      logger.warn('narrator recordings not recorded', { error, key })
+      return { narrator: { ...base, recordings }, usage: answered?.usage }
+    }
+  }
+
   /** Stores the entry built on the one stored, with what readers corrected on
    *  it, logging a failed write rather than failing the page: the reader
    *  still sees what was found. */
@@ -162,6 +208,35 @@ export namespace NarratorCommand {
       logger.warn('narrator catalogue not recorded', { error, key })
       return keepingCorrectionsOf<NarratorCorrectableField, Narrator>(entryFrom(known), known)
     }
+  }
+}
+
+/** What the entry recorded, carried over a new description. */
+const recordingsOf = (previous: Narrator | undefined) =>
+  previous?.recordings ? { recordings: previous.recordings } : {}
+
+/** A recording as the model listed it; nothing without a title or an author. */
+const parsedRecording = (raw: RecordingsOutput['books'][number]): NarratorRecording | undefined => {
+  const title = optionally(raw.title, BookTitle)
+  const author = optionally(raw.author, AuthorName)
+  if (!title || !author) return undefined
+  const originalTitle = optionally(raw.originalTitle, BookTitle)
+  const language = optionally(raw.language?.trim().toLowerCase(), BookLanguageOf)
+  const isbn13 =
+    raw.isbn13 && language
+      ? isbnsInLanguage([raw.isbn13.replaceAll(/[^0-9X]/gi, '')], language)[0]
+      : undefined
+  const seriesName = optionally(raw.seriesName, SeriesName)
+  return {
+    title,
+    author,
+    ...(originalTitle && originalTitle !== title ? { originalTitle } : {}),
+    ...(language ? { language } : {}),
+    ...(raw.publishedIn ? { publishedIn: optionally(raw.publishedIn, Year) } : {}),
+    ...(isbn13 ? { isbn13 } : {}),
+    ...(seriesName
+      ? { series: { name: seriesName, volume: optionally(raw.volume, VolumeNumber) } }
+      : {}),
   }
 }
 

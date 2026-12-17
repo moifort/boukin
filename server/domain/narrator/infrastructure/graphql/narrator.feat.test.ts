@@ -22,8 +22,16 @@ let modelAnswer: Record<string, unknown> | 'fails' = {
   biography: 'Comédien, voix française de Robert Downey Jr.',
   wikipediaTitle: 'Bernard_Gabay',
 }
+/** How many times the model was asked what a narrator recorded. */
+let recordingsCalls = 0
+/** What the model says they recorded. */
+let recordingsAnswer: Record<string, unknown>[] = []
 mock.module('~/system/gemini', () => ({
   generate: async ({ step, parts }: { step: string; parts: { text: string }[] }) => {
+    if (step === 'narrator-recordings') {
+      recordingsCalls += 1
+      return { value: { books: recordingsAnswer }, usage: undefined }
+    }
     if (step !== 'narrator') throw new Error(`no model call expected, got "${step}"`)
     modelCalls.push(parts[0]?.text.match(/Narrateur : (.+)/)?.[1] ?? '')
     if (modelAnswer === 'fails') throw new Error('model down')
@@ -56,6 +64,8 @@ beforeEach(() => {
   portraitSearches.length = 0
   wikipediaHasFace = true
   modelCalls.length = 0
+  recordingsCalls = 0
+  recordingsAnswer = []
   modelAnswer = {
     name: 'Bernard Gabay',
     nationality: 'Français',
@@ -446,5 +456,95 @@ describe('a narrator favourite', () => {
 
     expect(result.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
     expect(fake.docWrites).toBe(0)
+  })
+})
+
+describe('what a narrator’s page offers to discover', () => {
+  const recordingsOn = async (args: string) => {
+    const result = await execute(
+      `{ narratorPage(${args}) {
+        awaitingCatalogue
+        recordingsNotHeld { title author language seriesId seriesName volume }
+      } }`,
+    )
+    expect(result.errors).toBeUndefined()
+    return (
+      result.data as {
+        narratorPage: {
+          awaitingCatalogue: boolean
+          recordingsNotHeld: {
+            title: string
+            author: string
+            language: string | null
+            seriesId: string | null
+            seriesName: string | null
+            volume: number | null
+          }[]
+        }
+      }
+    ).narratorPage
+  }
+
+  test('lists what they recorded that the reader holds in no form, asked once for all', async () => {
+    await addBook(
+      'title: "L’Étranger", authors: ["Albert Camus"], format: AUDIOBOOK, narrators: ["Bernard Gabay"]',
+    )
+    // Held on paper, under its original title.
+    await addBook('title: "Fahrenheit 451", authors: ["Ray Bradbury"]')
+    recordingsAnswer = [
+      { title: 'L’Étranger', author: 'Albert Camus', language: 'fr', publishedIn: 2019 },
+      {
+        title: 'Fahrenheit 451 (version audio)',
+        originalTitle: 'Fahrenheit 451',
+        author: 'Ray Bradbury',
+        language: 'fr',
+      },
+      {
+        title: 'Dune',
+        author: 'Frank Herbert',
+        language: 'fr',
+        seriesName: 'Dune',
+        volume: 1,
+      },
+      { title: 'Le Comte de Monte-Cristo', author: 'Alexandre Dumas', language: 'fr' },
+    ]
+
+    const first = await recordingsOn('key: "bernard-gabay"')
+    const second = await recordingsOn('key: "bernard-gabay"')
+
+    expect(first.awaitingCatalogue).toBe(false)
+    expect(first.recordingsNotHeld).toEqual([
+      {
+        title: 'Dune',
+        author: 'Frank Herbert',
+        language: 'FR',
+        seriesId: 'dune--frank-herbert--audio~fr',
+        seriesName: 'Dune',
+        volume: 1,
+      },
+      {
+        title: 'Le Comte de Monte-Cristo',
+        author: 'Alexandre Dumas',
+        language: 'FR',
+        seriesId: null,
+        seriesName: null,
+        volume: null,
+      },
+    ])
+    expect(second.recordingsNotHeld).toEqual(first.recordingsNotHeld)
+    expect(recordingsCalls).toBe(1)
+  })
+
+  test('waits for them without asking the model when told not to', async () => {
+    await addBook(
+      'title: "L’Étranger", authors: ["Albert Camus"], format: AUDIOBOOK, narrators: ["Bernard Gabay"]',
+    )
+    await recordingsOn('key: "bernard-gabay", waitForCatalogue: false')
+
+    const page = await recordingsOn('key: "bernard-gabay", waitForCatalogue: false')
+
+    expect(page.awaitingCatalogue).toBe(true)
+    expect(page.recordingsNotHeld).toEqual([])
+    expect(recordingsCalls).toBe(0)
   })
 })

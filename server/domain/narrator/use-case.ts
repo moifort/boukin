@@ -18,6 +18,7 @@ import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/comman
 import {
   isDescribed,
   isWorthDescribing,
+  recordingsNotHeldOf,
   shelvedNarratorsOf,
   unshelvedNarratorOf,
 } from '~/domain/narrator/business-rules'
@@ -27,6 +28,7 @@ import type {
   Narrator,
   NarratorCorrection,
   NarratorKey,
+  RecordingNotHeld,
   ShelvedNarrator,
 } from '~/domain/narrator/types'
 import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
@@ -59,6 +61,9 @@ export type NarratorPage = {
   sagas: FollowedSeries[]
   /** The reader's recordings of theirs outside any saga, listened ones first. */
   books: Book[]
+  /** What they recorded that the reader holds in no language: a saga by the
+   *  first volume they read. Empty until their recordings were asked for. */
+  recordingsNotHeld: RecordingNotHeld[]
 }
 
 export namespace NarratorUseCase {
@@ -135,8 +140,9 @@ export namespace NarratorUseCase {
     offered?: NarratorName,
     { waitForCatalogue = true }: { waitForCatalogue?: boolean } = {},
   ): Promise<NarratorPage | undefined> => {
+    const shelf = await shelfOf(userId)
     const shelved =
-      (await shelvedNarrator(userId, key)) ??
+      shelvedNarratorIn(shelf, key) ??
       (offered ? unshelvedNarratorOf<Book>(key, offered, new Date()) : undefined)
     if (!shelved) return undefined
     const [found, sagas, hearted] = await Promise.all([
@@ -146,14 +152,19 @@ export namespace NarratorUseCase {
       SeriesUseCase.followedAmong(userId, new Set(shelved.seriesIds)),
       NarratorQuery.favoriteKeys(userId),
     ])
-    const awaitingCatalogue = found.unasked
-    const { entry } = found
+    // Their recordings are asked once the catalogue is there, on its own entry.
+    const entry =
+      waitForCatalogue && found.entry?.recordings === undefined
+        ? await askForRecordings(found.entry, shelved, language)
+        : found.entry
+    const awaitingCatalogue = found.unasked || entry?.recordings === undefined
     return {
       narrator: { ...shelved, portraitUrl: entry?.portraitUrl, favorite: hearted.has(key) },
       catalogue: isDescribed(entry) ? entry : undefined,
       awaitingCatalogue,
       sagas: inPageOrder(sagas),
       books: standaloneBooksOf(shelved.books),
+      recordingsNotHeld: recordingsNotHeldOf(entry?.recordings ?? [], shelf.books, language),
     }
   }
 
@@ -215,12 +226,39 @@ export namespace NarratorUseCase {
   }
 
   /** The narrator among the reader's recordings, null when they hold none. */
-  const shelvedNarrator = async (userId: UserId, key: NarratorKey) => {
+  const shelvedNarrator = async (userId: UserId, key: NarratorKey) =>
+    shelvedNarratorIn(await shelfOf(userId), key)
+
+  const shelfOf = async (userId: UserId) => {
     const [books, opinions] = await Promise.all([
       BookQuery.shelf(userId),
       SeriesOpinionQuery.all(userId),
     ])
-    return shelvedNarratorsOf(books, opinions).find((narrator) => narrator.key === key) ?? null
+    return { books, opinions }
+  }
+
+  const shelvedNarratorIn = (
+    shelf: Awaited<ReturnType<typeof shelfOf>>,
+    key: NarratorKey,
+  ): ShelvedNarrator<Book> | null =>
+    shelvedNarratorsOf(shelf.books, shelf.opinions).find((narrator) => narrator.key === key) ?? null
+
+  const askForRecordings = async (
+    known: Narrator | undefined,
+    shelved: ShelvedNarrator<Book>,
+    language: Language,
+  ): Promise<Narrator> => {
+    const { narrator, usage } = await NarratorCommand.recordingsFromWeb(
+      known,
+      shelved.key,
+      known?.name ?? shelved.name,
+      language,
+    )
+    if (usage)
+      await AdminCommand.recordCatalogueUsage(usage).catch((error) =>
+        logger.warn('AI usage not recorded', { error }),
+      )
+    return narrator
   }
 
   /** The stored entry, else one built now — unless the model failed on this

@@ -1,8 +1,16 @@
-import { PORTRAIT_RETRY_DAYS, shelvedPeopleOf } from '~/domain/author/business-rules'
-import type { BookFormat, NarratorName } from '~/domain/book/types'
+import { PORTRAIT_RETRY_DAYS, shelvedPeopleOf, titleKeyOf } from '~/domain/author/business-rules'
+import type { BookFormat, Isbn13, NarratorName } from '~/domain/book/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
-import type { Narrator, NarratorKey, ShelvedNarrator } from '~/domain/narrator/types'
+import type {
+  Narrator,
+  NarratorKey,
+  NarratorRecording,
+  RecordingNotHeld,
+  ShelvedNarrator,
+} from '~/domain/narrator/types'
+import { seriesIdOf, seriesKeyOf } from '~/domain/series/primitives'
 import type { SagaKey } from '~/domain/series/types'
+import type { Language } from '~/domain/shared/language'
 import { Count } from '~/domain/shared/primitives'
 
 type NarratedBook = {
@@ -66,3 +74,39 @@ export const isWorthDescribing = (known: Narrator | undefined, now: Date): boole
  *  the model, or by a reader's hand. */
 export const isDescribed = (known: Narrator | undefined): known is Narrator =>
   Boolean(known && (known.cataloguedAt || isDescribedByHand(known)))
+
+/** A narrator's recordings the reader holds in no language and no format —
+ *  matched on the ISBN, the title or the original title — nor any book of
+ *  the saga of. Each saga keyed on the edition heard, in the language it was
+ *  read in. */
+export const recordingsNotHeldOf = (
+  recordings: readonly NarratorRecording[],
+  held: readonly { title: string; isbn13?: Isbn13; series?: { name: string } }[],
+  language: Language,
+): RecordingNotHeld[] => {
+  const titles = new Set(held.map((book) => titleKeyOf(book.title)))
+  const isbns = new Set(held.flatMap((book) => (book.isbn13 ? [book.isbn13] : [])))
+  const sagas = new Set(held.flatMap((book) => (book.series ? [titleKeyOf(book.series.name)] : [])))
+  const isHeld = (recording: NarratorRecording) =>
+    (recording.isbn13 !== undefined && isbns.has(recording.isbn13)) ||
+    [recording.title, recording.originalTitle].some(
+      (title) => title !== undefined && titles.has(titleKeyOf(title)),
+    ) ||
+    (recording.series !== undefined && sagas.has(titleKeyOf(recording.series.name)))
+  return recordings
+    .filter((recording) => !isHeld(recording))
+    .map(({ series, ...recording }) =>
+      series
+        ? {
+            ...recording,
+            series: {
+              ...series,
+              id: seriesIdOf(
+                seriesKeyOf(series.name, recording.author, 'audiobook'),
+                recording.language ?? language,
+              ),
+            },
+          }
+        : recording,
+    )
+}

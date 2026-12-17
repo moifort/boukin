@@ -1,8 +1,22 @@
 import type { Brand } from 'ts-brand'
-import type { Nationality, PortraitUrl } from '~/domain/author/types'
+import type { AuthorWork, Nationality, PortraitUrl } from '~/domain/author/types'
 import type { NarratorName } from '~/domain/book/types'
-import type { SagaKey } from '~/domain/series/types'
-import type { Count, UserId, Year } from '~/domain/shared/types'
+import type { SagaKey, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
+import type { AuthorName, Count, UserId, Year } from '~/domain/shared/types'
+
+/** A recording a narrator made, as the shelves list it: the edition heard,
+ *  titled in the language they read it in, its author, and the saga it
+ *  belongs to. A saga is listed once, by the first volume they recorded. */
+export type NarratorRecording = AuthorWork & {
+  author: AuthorName
+  series?: { name: SeriesName; volume?: VolumeNumber }
+}
+
+/** A recording a narrator's page offers to discover: one the reader holds in
+ *  no language, its saga keyed on the edition its catalogue is asked in. */
+export type RecordingNotHeld = Omit<NarratorRecording, 'series'> & {
+  series?: { id: SeriesId; name: SeriesName; volume?: VolumeNumber }
+}
 
 /** A narrator as the reader's recordings name them, folded as an author is —
  *  diacritics dropped, punctuation collapsed — so "Frédéric Kneip" and
@@ -59,6 +73,11 @@ export type Narrator = {
   missedAt?: Date
   /** The fields a reader corrected by hand, which no later catalogue call or
    *  portrait lookup writes over. Absent until the first correction. */
+  /** What they recorded, asked of the model the first time somebody opens
+   *  their page after the catalogue, once for every reader: recordings are
+   *  heard in the language they were read in, whoever opens the page. Empty
+   *  when the model found nothing; absent until asked. */
+  recordings?: NarratorRecording[]
   corrected?: NarratorCorrectableField[]
 }
 

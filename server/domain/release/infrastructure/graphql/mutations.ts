@@ -63,10 +63,20 @@ const AuthorWorkReleaseInput = builder.inputType('AuthorWorkReleaseInput', {
   }),
 })
 
+const NarratorWorkReleaseInput = builder.inputType('NarratorWorkReleaseInput', {
+  description:
+    'A recording a narrator’s page offers to discover, as `recordingsNotHeld` lists it: ' +
+    'its page shows its saga when it belongs to one.',
+  fields: (t) => ({
+    narratorKey: t.field({ type: 'NarratorKey', required: true }),
+    title: t.field({ type: 'BookTitle', required: true }),
+  }),
+})
+
 const ReleaseItemInput = builder.inputType('ReleaseItemInput', {
   description:
     'What a list showed the release as, exactly one of: an edition the reader awaits, an ' +
-    'award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s page offers. The server knows the release from it; the ' +
+    'award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s or a narrator’s page offers. The server knows the release from it; the ' +
     'device sends nothing of the book.',
   fields: (t) => ({
     awaitedEditionId: t.field({ type: 'AwaitedEditionId', required: false }),
@@ -76,6 +86,7 @@ const ReleaseItemInput = builder.inputType('ReleaseItemInput', {
     wishId: t.field({ type: 'WishId', required: false }),
     friendWish: t.field({ type: FriendWishReleaseInput, required: false }),
     authorWork: t.field({ type: AuthorWorkReleaseInput, required: false }),
+    narratorWork: t.field({ type: NarratorWorkReleaseInput, required: false }),
   }),
 })
 
@@ -137,6 +148,7 @@ builder.mutationFields((t) => ({
         item.wishId,
         item.friendWish,
         item.authorWork,
+        item.narratorWork,
       ]
       if (named.filter((one) => one != null).length !== 1)
         return badUserInput('Name exactly one item')
@@ -179,6 +191,15 @@ builder.mutationFields((t) => ({
             context.userId,
             item.authorWork.authorKey,
             item.authorWork.title,
+            language,
+          ),
+        )
+      if (item.narratorWork)
+        return answered(
+          await ReleaseUseCase.describeNarratorWork(
+            context.userId,
+            item.narratorWork.narratorKey,
+            item.narratorWork.title,
             language,
           ),
         )

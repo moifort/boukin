@@ -390,3 +390,21 @@ describe('the release of a saga an author’s page offers by its first volume', 
     expect(shown.series).toEqual(saga)
   })
 })
+
+describe('the release of a recording a narrator’s page offers', () => {
+  test('is a recording, keyed apart from the book', () => {
+    const work = { title: BookTitle('L’Étranger'), language: 'fr' as const }
+    const heard = authorWorkReleaseOf(
+      AuthorName('Albert Camus'),
+      work,
+      'fr',
+      undefined,
+      'audiobook',
+    )
+    const read = authorWorkReleaseOf(AuthorName('Albert Camus'), work, 'fr')
+
+    expect(heard.identity.format).toBe('audiobook')
+    expect(heard.shown.releaseFormat).toBe('audiobook')
+    expect(heard.shown.key).not.toBe(read.shown.key)
+  })
+})

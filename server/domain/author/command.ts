@@ -253,6 +253,8 @@ export namespace AuthorCommand {
     originalTitle: string
     language?: BookLanguage
     isbn13?: Isbn13
+    /** Who wrote it, when the list is not one author's: a narrator's recordings. */
+    author?: AuthorNameValue
   }
 
   /** An ISBN the model gave, kept only when it belongs to the language's ISBN
@@ -308,6 +310,28 @@ export namespace AuthorCommand {
     }
   }
 
+  /** Each work with the cover of the edition it names, looked up as an
+   *  author's bibliography's are, by its own author: a narrator's recordings,
+   *  read for `language`'s readers. */
+  export const withEditionCovers = <T extends AuthorWork & { author: AuthorNameValue }>(
+    works: readonly T[],
+    language: Language,
+  ): Promise<T[]> => {
+    const [first] = works
+    if (!first) return Promise.resolve([])
+    return withCovers(
+      works.map((work) => ({
+        entry: work,
+        title: work.title,
+        originalTitle: work.originalTitle ?? work.title,
+        language: work.language,
+        isbn13: work.isbn13,
+        author: work.author,
+      })),
+      { author: first.author, language, unreachable: false },
+    )
+  }
+
   /** Open Library throttles a burst: a prolific author's forty books are asked
    *  for a few at a time rather than all at once. */
   const COVER_LOOKUPS_AT_ONCE = 5
@@ -326,14 +350,15 @@ export namespace AuthorCommand {
     lookup: CoverLookup,
   ): Promise<CoverUrl | undefined> => {
     const language = listed.language ?? lookup.language
+    const author = listed.author ?? lookup.author
     const cover = await BookQuery.coverOfBook({
       isbn13: listed.isbn13,
       title: listed.title,
-      author: lookup.author,
+      author,
       language,
     })
     if (cover || language === lookup.language || lookup.unreachable) return cover
-    return BookQuery.coverByTitle(listed.originalTitle, lookup.author)
+    return BookQuery.coverByTitle(listed.originalTitle, author)
   }
 
   /** Each entry with its cover. The first failed title search ends them all.
