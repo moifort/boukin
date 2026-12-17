@@ -78,8 +78,8 @@ fun ScanScreen(
     origin: BookOrigin.Kind? = null,
     client: ScanClient = ScanClient.live,
 ) {
-    // Drawn dark, as on iOS and as the Goodreads import is: its white and glass buttons vanish on a light page.
-    com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
+    // In the phone's scheme; the camera and the analysis stay on black (below).
+    com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
         val viewModel = remember { ScanViewModel(client, origin ?: start.origin) }
         // What was just done, said over the screen whose button did it.
@@ -123,6 +123,9 @@ fun ScanScreen(
             }
         }
         val onCamera = viewModel.step == ScanViewModel.Step.CAMERA
+        // Dark in both schemes: the camera and the analysis draw on black.
+        val immersive = onCamera || viewModel.step == ScanViewModel.Step.ANALYZING
+        com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = immersive || androidx.compose.foundation.isSystemInDarkTheme()) {
         Box(Modifier.fillMaxSize().background(if (onCamera) Color.Black else Shiori.colors.groupedBackground)) {
             when (viewModel.step) {
                 ScanViewModel.Step.CAMERA -> {
@@ -162,6 +165,7 @@ fun ScanScreen(
             // Nothing is tapped while the word is said.
             if (confirmation != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
             ConfirmationHost(confirmation) { confirmation = null }
+        }
         }
         if (viewModel.paywallShown) {
             com.polyforms.shiori.features.subscription.AllowanceSpent(PremiumTrigger.SCAN_ALLOWANCE_SPENT) {

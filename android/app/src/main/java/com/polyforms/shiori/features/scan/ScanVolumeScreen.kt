@@ -82,7 +82,8 @@ fun ScanVolumeScreen(
         next()
     }
     LaunchedEffect(lacking.id) { describer.describe() }
-    ShioriTheme(dark = true) {
+    // In the scheme of the scan it was opened from.
+    ShioriTheme(dark = Shiori.colors.isDark) {
         Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
             // Drawn again once described: the draft is the page's own state.
             key(describer.release.described) {

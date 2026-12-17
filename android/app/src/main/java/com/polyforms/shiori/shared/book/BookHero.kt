@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.book
 
+import com.polyforms.shiori.shared.components.styles.heroInk
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -96,8 +97,8 @@ fun BookHero(
             fadeHeight = 320.dp,
             tint = book.coverGround(dark),
         )
-        ShioriTheme(dark = true) {
-            // Drawn dark in either appearance, as iOS forces `.colorScheme(.dark)` on it.
+        // In the page's scheme: white over a darkened cover in dark, the page's ink over its pale wash in light.
+        ShioriTheme(dark = Shiori.colors.isDark) {
             Column(
                 // Under the floating bar: the status bar, then the bar's own height.
                 Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 12.dp + 52.dp, bottom = 28.dp),
@@ -116,7 +117,7 @@ fun BookHero(
                                 Text(
                                     listOfNotNull(series.name, series.volume?.let { "· ${L("Tome %lld", it)}" }).joinToString(" "),
                                     style = Shiori.type.subheadline,
-                                    color = Color.White.copy(alpha = 0.8f),
+                                    color = heroInk(0.8f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(end = if (releaseDate != null) 58.dp else 0.dp),
@@ -125,7 +126,7 @@ fun BookHero(
                             Text(
                                 book.title,
                                 style = Shiori.type.title2,
-                                color = Color.White,
+                                color = heroInk(),
                                 maxLines = 4,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(end = if (releaseDate != null) 58.dp else 0.dp),
@@ -144,7 +145,7 @@ fun BookHero(
                                 }.joinToString(" · ")
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (details.isNotEmpty()) {
-                                        Text(details, style = Shiori.type.caption, color = Color.White.copy(alpha = 0.75f), maxLines = 2)
+                                        Text(details, style = Shiori.type.caption, color = heroInk(0.75f), maxLines = 2)
                                     }
                                     if (stateTag != null) OutlinedTag(stateTag, isFrosted = false)
                                     if (countdown != null) OutlinedTag(countdown, isFrosted = false)
@@ -207,9 +208,9 @@ private fun PersonLine(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(text, style = style, color = Color.White.copy(alpha = alpha), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(text, style = style, color = heroInk(alpha), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (onOpen != null && first != null) {
-                Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = Color.White.copy(alpha = alpha - 0.25f))
+                Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = heroInk(alpha - 0.25f))
             }
         }
         DropdownMenu(menu, { menu = false }) {

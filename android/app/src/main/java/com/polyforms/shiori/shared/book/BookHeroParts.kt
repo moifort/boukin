@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.book
 
+import com.polyforms.shiori.shared.components.styles.heroInk
 import androidx.compose.ui.text.style.TextAlign
 import com.polyforms.shiori.shared.components.styles.saturation
 import com.polyforms.shiori.shared.components.atoms.OutlinedTag
@@ -76,7 +77,11 @@ fun CoverBackdrop(
     ground: Color = Shiori.colors.groupedBackground,
     tint: Color? = null,
 ) {
-    Box(modifier.clipToBounds().background(Color(0xFF1F1F1F))) {
+    // In light, a page's hero is a pale wash of the cover over the page, its text in the page's own
+    // ink; a card's backdrop (a transparent ground) sits over the page like the cover it shows and
+    // stays dark in both.
+    val washes = !Shiori.colors.isDark && ground != Color.Transparent
+    Box(modifier.clipToBounds().background(if (washes) ground else Color(0xFF1F1F1F))) {
         if (url != null) {
             CoverEffectImage(url, CoverEffect.Backdrop, Modifier.fillMaxSize().scale(1.6f).alpha(0.85f)) {
                 Box(Modifier.fillMaxSize().background(tint ?: Color.Transparent))
@@ -84,7 +89,11 @@ fun CoverBackdrop(
         } else if (tint != null) {
             Box(Modifier.fillMaxSize().background(tint))
         }
-        if (url != null || tint == null) {
+        if (washes) {
+            // A wash of the page over the cover: its hue stays, its depth goes, so dark text reads
+            // over any cover.
+            Box(Modifier.fillMaxSize().background(Shiori.colors.background.copy(alpha = if (url != null || tint == null) 0.62f else 0.7f)))
+        } else if (url != null || tint == null) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.4f))),
@@ -138,7 +147,7 @@ fun ListeningProgressLine(progress: Int, durationMinutes: Int?) {
         Text(
             remaining?.let { "$it · $clamped%" } ?: L("%lld%% écouté", progress),
             style = Shiori.type.caption.copy(fontWeight = FontWeight.SemiBold),
-            color = Color.White,
+            color = heroInk(),
             maxLines = 1,
         )
     }
@@ -176,7 +185,7 @@ fun ReadingPageLine(page: Int?, pageCount: Int? = null, onOpen: (() -> Unit)? = 
             Text(
                 if (progress != null) L("page %lld · %lld%%", current, progress) else L("page %lld", current),
                 style = Shiori.type.caption.copy(fontWeight = FontWeight.SemiBold),
-                color = Color.White,
+                color = heroInk(),
                 maxLines = 1,
             )
         }
@@ -188,7 +197,7 @@ fun ReadingPageLine(page: Int?, pageCount: Int? = null, onOpen: (() -> Unit)? = 
                     fontWeight = FontWeight.Black,
                     shadow = Shadow(Color.White.copy(alpha = 0.7f), Offset.Zero, 12f),
                 ),
-                color = Color.White,
+                color = heroInk(),
                 modifier = Modifier
                     .offset(x = if (progress == null) 0.dp else 64.dp, y = (-6 - 18 * minOf(phase, 1f) - 14 * maxOf(0f, phase - 1f)).dp)
                     .graphicsLayer {

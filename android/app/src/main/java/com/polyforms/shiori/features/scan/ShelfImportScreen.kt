@@ -179,8 +179,8 @@ fun ShelfImportScreen(
     onTypeTitle: () -> Unit = {},
     client: ScanClient = ScanClient.live,
 ) {
-    // Drawn dark, as on iOS and as the Goodreads import is: its white and glass buttons vanish on a light page.
-    com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
+    // In the phone's scheme; the camera and the photo's analysis stay on black (below).
+    com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
         val viewModel = remember { ShelfImportViewModel(client) }
         val context = LocalContext.current
@@ -196,6 +196,9 @@ fun ShelfImportScreen(
         }
         LaunchedEffect(Unit) { startJpeg?.let { viewModel.detect(it) } }
         val onCamera = viewModel.step == ShelfImportViewModel.Step.CAMERA
+        // Dark in both schemes: the camera and the photo's analysis draw on black.
+        val immersive = onCamera || viewModel.step == ShelfImportViewModel.Step.DETECTING
+        com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = immersive || androidx.compose.foundation.isSystemInDarkTheme()) {
         Box(Modifier.fillMaxSize().background(if (onCamera) Color.Black else Shiori.colors.groupedBackground)) {
             when (viewModel.step) {
                 ShelfImportViewModel.Step.CAMERA -> {
@@ -237,6 +240,7 @@ fun ShelfImportScreen(
                 ShelfImportViewModel.Step.FAILED -> com.polyforms.shiori.features.scan.components.organisms.ScanFailedPage(viewModel.failure, onRetry = { scope.launch { viewModel.retry() } }, onRetake = viewModel::retake)
             }
             Box(Modifier.statusBarsPadding().padding(16.dp)) { ToolbarIconButton(L("Fermer"), "xmark", onClick = onDismiss) }
+        }
         }
         if (viewModel.paywallShown) {
             com.polyforms.shiori.features.subscription.AllowanceSpent(PremiumTrigger.SHELF_IMPORT) {

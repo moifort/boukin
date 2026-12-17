@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import com.polyforms.shiori.shared.components.styles.actionFill
+import com.polyforms.shiori.shared.components.styles.heroInk
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.graphics.graphicsLayer
 import com.polyforms.shiori.shared.platform.pageEndRoom
@@ -164,12 +166,12 @@ fun FriendBookPage(
                     // White, as every mark on glass, and said in words: the heart alone read as a
                     // button to heart it oneself.
                     GlassChip(L("Coup de cœur de %@", friendName)) {
-                        Icon(Symbol("heart.fill"), null, Modifier.size(18.dp), tint = Color.White)
-                        Text(L("Coup de cœur"), style = Shiori.type.headline, color = Color.White, maxLines = 1)
+                        Icon(Symbol("heart.fill"), null, Modifier.size(18.dp), tint = heroInk())
+                        Text(L("Coup de cœur"), style = Shiori.type.headline, color = heroInk(), maxLines = 1)
                     }
                 } else if (rating != null) {
                     GlassChip(L("Noté %lld sur 5 par %@", rating.toInt(), friendName)) {
-                        RatingStars(rating, size = 13.dp, monochrome = true, tint = Color.White)
+                        RatingStars(rating, size = 13.dp, monochrome = true, tint = heroInk())
                     }
                 }
             }
@@ -243,7 +245,7 @@ private fun GlassChip(description: String, content: @Composable RowScope.() -> U
     Row(
         Modifier
             .defaultMinSize(52.dp, 52.dp)
-            .glassOnDark(CircleShape)
+            .actionFill(com.polyforms.shiori.shared.components.styles.ActionFill.GLASS, CircleShape)
             .padding(horizontal = 14.dp)
             .clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.shared.components.styles.refusalShake
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentSize
@@ -279,7 +280,7 @@ fun BookPage(
                 Box(Modifier.onGloballyPositioned { ratingCentre = it.boundsInParent().center }) {
                     if (rating != null) {
                         HeroButton(null, null, height = HERO_BUTTON_HEIGHT, content = {
-                            Box(Modifier.iconGesture(IconGesture.HOP, rating)) { RatingStars(rating, size = 15.dp, monochrome = true, tint = Color.White) }
+                            Box(Modifier.iconGesture(IconGesture.HOP, rating)) { RatingStars(rating, size = 15.dp, monochrome = true, tint = actionForeground(ActionFill.GLASS)) }
                         }, onClick = onRate)
                     } else {
                         HeroButton(L("Noter"), "star", height = HERO_BUTTON_HEIGHT, onClick = onRate)
@@ -461,7 +462,7 @@ fun HeroButton(
     var expanded by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val foreground = if (prominent) Color.Black else Color.White
+    val foreground = actionForeground(if (prominent) ActionFill.WHITE else ActionFill.GLASS)
     val large = height >= 46.dp
     Box {
         Row(

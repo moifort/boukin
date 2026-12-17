@@ -242,7 +242,7 @@ fun HomePage(
                             fadeHeight = bareFadeHeight,
                         )
                     }
-                    ShioriTheme(dark = true) {
+                    ShioriTheme(dark = Shiori.colors.isDark) {
                         Column(Modifier.statusBarsPadding()) {
                             header(true)
                             Figures(Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp, bottom = 12.dp))
@@ -250,7 +250,7 @@ fun HomePage(
                     }
                 }
             } else if (onHero) {
-                ShioriTheme(dark = true) {
+                ShioriTheme(dark = Shiori.colors.isDark) {
                     Column(Modifier.zIndex(1f).statusBarsPadding()) {
                         header(true)
                         // The figures head the page, over the hero's colours. Not before the first
