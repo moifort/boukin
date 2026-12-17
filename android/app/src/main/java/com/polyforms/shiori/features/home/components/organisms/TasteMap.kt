@@ -97,6 +97,7 @@ fun TasteMap(tastes: List<GenreInsights.Taste>, averageRating: Double, gem: Genr
     }
 }
 
+@Composable
 private fun tint(taste: GenreInsights.Taste, gem: GenreInsights.Taste?): Color =
     if (taste == gem) Gold else lerp(taste.genre.tint.color(), Color.White, 0.35f)
 
@@ -188,8 +189,9 @@ private fun Chart(plot: Plot, picked: GenreInsights.Taste, gem: GenreInsights.Ta
             with(density) { Size(layout.size.width.toDp().value, layout.size.height.toDp().value) }
         }
     }
+    val tints = plot.tastes.associate { it.id to tint(it, gem) }
     val focus = plot.point(picked)
-    val accent = tint(picked, gem)
+    val accent = tints.getValue(picked.id)
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val d = density.density
@@ -208,11 +210,11 @@ private fun Chart(plot: Plot, picked: GenreInsights.Taste, gem: GenreInsights.Ta
                 )
             }
             plot.tastes.sortedBy { it == picked }.forEach { taste ->
-                bubble(p(plot.point(taste)), plot.diameter(taste) * d, tint(taste, gem), taste == picked, d)
+                bubble(p(plot.point(taste)), plot.diameter(taste) * d, tints.getValue(taste.id), taste == picked, d)
             }
             placed.forEach { (id, label) ->
                 val taste = plot.tastes.first { it.id == id }
-                val layout = measurer.measure(label.first, labelStyle.copy(color = if (taste == picked) tint(taste, gem) else Color.White))
+                val layout = measurer.measure(label.first, labelStyle.copy(color = if (taste == picked) tints.getValue(taste.id) else Color.White))
                 drawText(layout, topLeft = Offset(label.second.x * d - layout.size.width / 2, label.second.y * d - layout.size.height / 2))
             }
         }
