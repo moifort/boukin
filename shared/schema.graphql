@@ -546,7 +546,7 @@ type AuthorWork {
 }
 
 """
-A book an author’s page offers to discover, as `booksNotHeld` lists it.
+A book an author’s page offers to discover, as `booksNotHeld` lists it, or the first volume of a saga `sagasNotHeld` lists, by its `firstVolumeTitle` (its `name` when it has none): its page shows the saga.
 """
 input AuthorWorkReleaseInput {
   authorKey: AuthorKey!

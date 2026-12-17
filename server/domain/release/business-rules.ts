@@ -236,8 +236,8 @@ export const releaseCoverChoicesOf = (
   return offered
 }
 
-/** The release of a book an author's page offers to discover, as its rail
- *  shows it: the edition of the reader's language, or the original for a book
+/** The release of a book an author's page offers to discover — a book
+ *  outside any saga, or the first volume of a saga — as its rail shows it: the edition of the reader's language, or the original for a book
  *  never translated, so its page converges on the same shared description as
  *  any list showing that edition. Out, being in the author's bibliography, and
  *  found as listed — the edition's store page when its ISBN is known, a search
@@ -246,6 +246,7 @@ export const authorWorkReleaseOf = (
   author: AuthorName,
   work: AuthorWork,
   appLanguage: Language,
+  saga?: { seriesId: SeriesId; name: SeriesName; volume: VolumeNumber },
 ): { identity: ReleaseIdentity; shown: ReleaseShown } => {
   const language = work.language ?? appLanguage
   const key = releaseKeyOf(work.title, author, 'book', language)
@@ -255,6 +256,7 @@ export const authorWorkReleaseOf = (
       title: work.title,
       author,
       originalLanguage: language,
+      ...(saga ? { series: { name: saga.name, volume: saga.volume } } : {}),
       format: 'book',
       language,
     },
@@ -276,6 +278,7 @@ export const authorWorkReleaseOf = (
       watched: false,
       found: { title: work.title, ...(work.isbn13 ? { isbn13: work.isbn13 } : {}) },
       ...(work.coverUrl ? { fallbackCoverUrl: work.coverUrl } : {}),
+      ...(saga ? { series: saga } : {}),
     },
   }
 }

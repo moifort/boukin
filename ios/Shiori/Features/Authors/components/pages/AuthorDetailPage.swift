@@ -220,25 +220,14 @@ struct AuthorDetailPage: View {
                 open: { send(Self.open(release, of: saga)) }
             )
         }
+        // Books only: a saga is offered by its first volume, whose page shows the saga.
         let sagas: [PosterRow.Item] = page.sagasNotHeld.map { saga in
-            let book = Book(
-                id: "saga-\(saga.id)",
-                title: saga.name,
-                authors: [author],
-                format: saga.isAudio ? .audiobook : .book,
-                coverURL: saga.coverURL,
-                status: .toRead
-            )
+            let work = saga.firstVolume
+            let book = Book(id: "saga-\(saga.id)", title: work.title, authors: [author], coverURL: work.coverURL, status: .toRead)
             return PosterRow.Item(
                 book: book,
-                label: PosterLabel(caption: String(localized: "Série"), dimming: PosterLabel.setAsideDimming),
-                open: {
-                    send(.openSeries(SeriesDestination(
-                        seriesId: saga.id,
-                        proposal: saga.proposal,
-                        opening: SeriesOpening(name: saga.name, author: author, covers: saga.coverURL == nil ? [] : [book])
-                    )))
-                }
+                label: PosterLabel(caption: String(localized: "Tome 1"), dimming: PosterLabel.setAsideDimming),
+                open: { send(.openWork(work)) }
             )
         }
         let works: [PosterRow.Item] = page.booksNotHeld.map { work in

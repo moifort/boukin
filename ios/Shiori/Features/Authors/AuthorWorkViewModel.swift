@@ -60,6 +60,8 @@ final class AuthorWorkViewModel {
         draft.isbn13 = shown.isbn13
         draft.coverURL = shown.coverURL
         draft.status = status
+        // A saga's first volume joins the saga the Series tab and the saga screen know.
+        draft.series = shown.series ?? work.series
         draft.origin = BookOrigin(.author)
         return draft.filled(from: shown)
     }

@@ -36,7 +36,7 @@ import type {
 import { bnfTranslationsOf, type CataloguedTranslation } from '~/domain/scan/infrastructure/bnf'
 import type { ScanResult } from '~/domain/scan/types'
 import { type ScanOutcome, ScanUseCase } from '~/domain/scan/use-case'
-import { SeriesName, VolumeNumber } from '~/domain/series/primitives'
+import { SeriesName, seriesIdOf, seriesKeyOf, VolumeNumber } from '~/domain/series/primitives'
 import type { Language } from '~/domain/shared/language'
 import { BookTitle } from '~/domain/shared/primitives'
 import type { BookTitle as BookTitleValue, UserId } from '~/domain/shared/types'
@@ -108,11 +108,28 @@ export namespace ReleaseUseCase {
     now = new Date(),
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
     const author = await AuthorQuery.byKey(authorKey)
-    const work = author
-      ? bibliographyIn(author, appLanguage)?.books.find((listed) => listed.title === title)
-      : undefined
-    if (!author || !work) return 'not-found'
-    const { identity, shown } = authorWorkReleaseOf(author.name, work, appLanguage)
+    const bibliography = author ? bibliographyIn(author, appLanguage) : undefined
+    if (!author || !bibliography) return 'not-found'
+    const work = bibliography.books.find((listed) => listed.title === title)
+    if (work) {
+      const { identity, shown } = authorWorkReleaseOf(author.name, work, appLanguage)
+      return describeShown(userId, identity, shown, appLanguage, now)
+    }
+    // A saga is offered by its first volume, whose page shows the saga.
+    const saga = bibliography.series.find(
+      (listed) => (listed.firstVolumeTitle ?? listed.name) === title,
+    )
+    if (!saga) return 'not-found'
+    const { identity, shown } = authorWorkReleaseOf(
+      author.name,
+      { title, language: appLanguage, coverUrl: saga.coverUrl },
+      appLanguage,
+      {
+        seriesId: seriesIdOf(seriesKeyOf(saga.name, author.name, 'book'), appLanguage),
+        name: saga.name,
+        volume: VolumeNumber(1),
+      },
+    )
     return describeShown(userId, identity, shown, appLanguage, now)
   }
 

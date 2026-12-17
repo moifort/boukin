@@ -15,6 +15,7 @@ import {
   releaseViewOf,
 } from '~/domain/release/business-rules'
 import type { KeptDescription, ReleaseShown } from '~/domain/release/types'
+import type { SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 
 const now = new Date('2026-11-14T08:00:00Z')
@@ -368,5 +369,24 @@ describe('the release of a book an author’s page offers', () => {
     expect(identity.key).toBe(
       releaseKeyOf('The Last Murder at the End of the World', 'Stuart Turton', 'book', 'en'),
     )
+  })
+})
+
+describe('the release of a saga an author’s page offers by its first volume', () => {
+  test('names the saga, so its page shows the saga’s row', () => {
+    const saga = {
+      seriesId: 'sommet-des-dieux--baku-yumemakura~fr' as SeriesId,
+      name: 'Le Sommet des dieux' as SeriesName,
+      volume: 1 as VolumeNumber,
+    }
+    const { identity, shown } = authorWorkReleaseOf(
+      AuthorName('Baku Yumemakura'),
+      { title: BookTitle('Le Sommet des dieux, tome 1'), language: 'fr' },
+      'fr',
+      saga,
+    )
+
+    expect(identity.series).toEqual({ name: saga.name, volume: saga.volume })
+    expect(shown.series).toEqual(saga)
   })
 })

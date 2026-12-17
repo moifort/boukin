@@ -100,6 +100,17 @@ struct AuthorSeries: Identifiable, Codable, Sendable {
     /// original edition's. Nil draws the placeholder.
     let coverURL: URL?
 
+    /// The saga as the rail offers it: its first volume, a book like the
+    /// others, whose page shows the saga.
+    var firstVolume: AuthorWork {
+        AuthorWork(
+            title: firstVolumeTitle ?? name,
+            publishedIn: nil,
+            coverURL: coverURL,
+            series: SeriesMembership(id: id, name: name, volume: 1, kind: .main)
+        )
+    }
+
     /// How the saga screen names this saga, since the reader holds no volume of it.
     var proposal: SeriesProposal { SeriesProposal(name: name, author: author) }
 }
@@ -116,6 +127,9 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
     /// The language of that edition, tagged on the rail when it is not the
     /// reader's.
     var language: BookLanguage? = nil
+    /// The saga it starts, for the first volume of a saga the reader holds
+    /// nothing of: its page shows the saga's row.
+    var series: SeriesMembership? = nil
 
     /// The work as the rail drew it, until the server describes it for its page.
     func release(author: String) -> Release {
@@ -127,7 +141,8 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
             language: language,
             state: .available,
             watched: false,
-            coverURL: coverURL
+            coverURL: coverURL,
+            series: series
         )
         release.firstPublishedIn = publishedIn
         return release
