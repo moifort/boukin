@@ -66,7 +66,7 @@ export const YEAR_COVERS_SHOWN = 63
 /** Bumped whenever the view gains a figure or a rule changes, so a view stored
  *  by an older bundle is rebuilt on its next read instead of answering with a
  *  field it never computed. */
-export const VIEW_VERSION = 25
+export const VIEW_VERSION = 26
 
 // MARK: - Calendar
 
@@ -173,9 +173,10 @@ export const analyticsViewOf = (input: {
     .sort((left, right) => right.addedAt.getTime() - left.addedAt.getTime())
     .map(cardOf)
 
-  const last = [...finished].sort(
-    (left, right) => right.finishedAt.getTime() - left.finishedAt.getTime(),
-  )[0]
+  const recent = [...finished]
+    .sort((left, right) => right.finishedAt.getTime() - left.finishedAt.getTime())
+    .slice(0, 18)
+    .map(cardOf)
 
   return {
     userId,
@@ -187,7 +188,8 @@ export const analyticsViewOf = (input: {
     reading,
     listeningOrder,
     toRead,
-    lastFinished: last ? cardOf(last) : undefined,
+    lastFinished: recent[0],
+    recentFinishes: recent,
     series: seriesProgressOf(
       followedBooks,
       catalogues,
@@ -396,9 +398,19 @@ export const dashboardOf = (
 ): Dashboard<BookCard, SeriesProgress> => {
   const currentYear = yearOf(today)
   const { finishes } = view
+  const booksPerMonth = Array<number>(12).fill(0)
+  const thisYear = new Set<Finish['bookId']>()
+  for (const { bookId, finishedOn } of finishes) {
+    if (yearOf(finishedOn) !== currentYear) continue
+    thisYear.add(bookId)
+    const index = Number(finishedOn.slice(5, 7)) - 1
+    booksPerMonth[index] = (booksPerMonth[index] ?? 0) + 1
+  }
 
   return {
     currentYear,
+    booksPerMonth,
+    recentFinishes: (view.recentFinishes ?? []).filter((book) => thisYear.has(book.id)),
     booksPerYear: booksPerYearOf(finishes, currentYear),
     pagesPerMonth: pagesPerMonthOf(finishes, currentYear),
     hoursPerMonth: hoursPerMonthOf(finishes, currentYear),

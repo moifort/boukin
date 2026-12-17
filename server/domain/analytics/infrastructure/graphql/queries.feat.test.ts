@@ -28,6 +28,21 @@ const addBook = async (fields: string) => {
 }
 
 describe('the dashboard through the API', () => {
+  test('counts every finish while limiting the widget mosaic to eighteen covers', async () => {
+    for (let i = 0; i < 19; i++) await addBook(`title: "Volume ${i}", status: READ`)
+    const result = await execute(`{
+      dashboard(timeZone: "Europe/Paris") { booksPerMonth recentFinishes { id } }
+    }`)
+    expect(result.errors).toBeUndefined()
+    const { booksPerMonth, recentFinishes } = (result.data?.dashboard ?? {}) as {
+      booksPerMonth: number[]
+      recentFinishes: unknown[]
+    }
+    expect(booksPerMonth).toHaveLength(12)
+    expect(booksPerMonth.reduce((sum, n) => sum + n, 0)).toBe(19)
+    expect(recentFinishes).toHaveLength(18)
+  })
+
   test('serves the shelves and statistics of the library', async () => {
     await addBook('title: "La Peur du sage", status: READING')
     await addBook('title: "Hypérion", status: TO_READ')

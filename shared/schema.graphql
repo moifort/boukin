@@ -1591,6 +1591,9 @@ type Dashboard {
   """One decimal. Null when no finished book is rated."""
   averageRating: Float @deprecated(reason: "The home screen no longer shows an average rating.")
 
+  """Books finished each month of the current year, January first."""
+  booksPerMonth: [Int!]!
+
   """The last twelve years, this one last, years with no book at zero."""
   booksPerYear: [YearCount!]!
 
@@ -1649,6 +1652,9 @@ type Dashboard {
 
   """The book last read or listened to first, ten at most."""
   reading: [DashboardBook!]!
+
+  """The last eighteen books finished this year, newest first."""
+  recentFinishes: [DashboardBook!]!
 
   """
   Sagas in progress, six at most, in the Series tab's order: the saga whose latest volume was shelved most recently first.

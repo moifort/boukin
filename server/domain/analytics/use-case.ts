@@ -41,6 +41,10 @@ import { atomically } from '~/utils/firestore'
  *  whole shelf, and made the mutation wait for it — while ten ratings in a row
  *  only ever needed the last rebuild. */
 export namespace AnalyticsUseCase {
+  /** Only the widget mosaic requests these covers. */
+  export const recentFinishes = (dashboard: Dashboard) =>
+    Promise.all(dashboard.recentFinishes.map(withCover))
+
   /** One document read when the view is fresh; rebuilt first when it is
    *  missing, stale, built by an older rule set, or built in another time zone
    *  than the reader's — so it is never wrong, at worst slow once. */

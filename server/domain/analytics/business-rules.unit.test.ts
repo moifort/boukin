@@ -694,6 +694,26 @@ describe('building the view', () => {
     expect(dashboardOf(view, today).droppedCount).toBe(1)
   })
 
+  test('the widget chart and mosaic use the same local finishing day across New Year', () => {
+    const view = analyticsViewOf({
+      userId: reader,
+      timeZone: paris,
+      now: new Date('2026-01-02T00:00:00Z'),
+      catalogues: [],
+      books: [
+        book('before', { status: 'read', finishedAt: new Date('2025-12-31T22:59:00Z') }),
+        book('after', { status: 'read', finishedAt: new Date('2025-12-31T23:01:00Z') }),
+      ],
+    })
+
+    const dashboard = dashboardOf(view, day('2026-01-02'))
+    expect(dashboard.booksPerMonth).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    expect(dashboard.recentFinishes.map(({ id }) => String(id))).toEqual(['after'])
+    const next = dashboardOf(view, day('2027-01-01'))
+    expect(next.recentFinishes).toEqual([])
+    expect(next.booksPerMonth).toEqual(Array(12).fill(0))
+  })
+
   // Every book finished since the reader's first, whatever the year.
   test('counts every book read since the start', () => {
     const view = analyticsViewOf({

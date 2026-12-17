@@ -126,6 +126,7 @@ export type AnalyticsView = {
    *  the player's "À suivre" follows. */
   listeningOrder: BookId[]
   toRead: BookCard[]
+  recentFinishes?: BookCard[]
   lastFinished?: BookCard
   series: SeriesProgress[]
   /** Books and sagas the reader keeps close, counted apart because a saga is
@@ -279,6 +280,8 @@ export type DashboardBook = Omit<BookCard, 'coverPath' | 'publishedCoverUrl'> & 
 export type Dashboard<Card = DashboardBook, Saga = DashboardSeries> = {
   currentYear: number
   booksPerYear: YearCount[]
+  booksPerMonth: number[]
+  recentFinishes: BookCard[]
   pagesPerMonth: MonthPages[]
   hoursPerMonth: MonthHours[]
   reading: Card[]

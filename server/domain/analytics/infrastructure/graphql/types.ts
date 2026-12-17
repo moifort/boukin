@@ -14,6 +14,7 @@ import type {
   UnexploredGenre,
   YearCount,
 } from '~/domain/analytics/types'
+import { AnalyticsUseCase } from '~/domain/analytics/use-case'
 import { AudibleQuery } from '~/domain/audible/query'
 import {
   BookFormatEnum,
@@ -252,6 +253,14 @@ export const DashboardType = builder.objectRef<Dashboard>('Dashboard').implement
       type: [YearCountType],
       description: 'The last twelve years, this one last, years with no book at zero.',
       resolve: (dashboard) => dashboard.booksPerYear,
+    }),
+    booksPerMonth: t.exposeIntList('booksPerMonth', {
+      description: 'Books finished each month of the current year, January first.',
+    }),
+    recentFinishes: t.field({
+      type: [DashboardBookType],
+      description: 'The last eighteen books finished this year, newest first.',
+      resolve: (dashboard) => AnalyticsUseCase.recentFinishes(dashboard),
     }),
     pagesPerMonth: t.field({
       type: [MonthPagesType],
