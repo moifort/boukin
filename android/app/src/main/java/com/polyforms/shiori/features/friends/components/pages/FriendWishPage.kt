@@ -55,6 +55,8 @@ fun FriendWishPage(
     onOpenSaga: () -> Unit = {},
     onOpenSagaVolume: (Book) -> Unit = {},
     onOpenSagaLacking: (DiscoveredVolume) -> Unit = {},
+    /** The friend's own page, from their avatar and name in the bar. */
+    onOpenFriend: (() -> Unit)? = null,
 ) {
     // Whose list it is on, until the reader takes it: then where it went.
     val state = when (taken) {
@@ -87,7 +89,7 @@ fun FriendWishPage(
         onOpenVolume = onOpenSagaVolume,
         onOpenLacking = onOpenSagaLacking,
         // Whose list it is, in the bar, as a friend's book page says whose book it is.
-        barTag = { FriendToolbarTag(friendName, friendAvatar, Modifier.semantics { contentDescription = L("Chez %@", friendName) }) },
+        barTag = { FriendToolbarTag(friendName, friendAvatar, Modifier.semantics { contentDescription = L("Chez %@", friendName) }, onOpen = onOpenFriend) },
     )
 }
 

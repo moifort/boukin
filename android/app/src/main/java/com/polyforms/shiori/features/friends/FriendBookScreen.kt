@@ -304,7 +304,10 @@ fun FriendBookScreen(
         // at its buttons' height.
         ScreenBar {
             entry?.let { shown ->
-                FriendToolbarTag(friendName, shown.ownerAvatar, Modifier.semantics { contentDescription = L("Chez %@", friendName) })
+                // A tap opens the friend's own page.
+                FriendToolbarTag(friendName, shown.ownerAvatar, Modifier.semantics { contentDescription = L("Chez %@", friendName) }) {
+                    navigator.push { FriendScreen(friendId, friendName, shown.ownerAvatar) }
+                }
             }
         }
     }

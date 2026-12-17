@@ -152,7 +152,8 @@ fun StatisticsChart(
             recordIndex,
             counted = if (metric == StatisticsMetric.BOOKS) booksPerYear.map { it.year } else null,
         )
-        Row(Modifier.padding(top = 26.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+        // One measure alone needs no choice.
+        if (metrics.size > 1) Row(Modifier.padding(top = 26.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
             metrics.forEach { item ->
                 ActionButton(
                     {

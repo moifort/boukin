@@ -122,6 +122,37 @@ fun StatisticsPage(
         ) {
             // The wall runs up under the status bar and the back button's glass.
             StatisticsWall(booksRead.mapNotNull { it.coverURL }) { Hero(dashboard, hasRead, friend, onAction) }
+            StatisticsSections(dashboard, years, { onAction(StatisticsAction.OpenBook(it)) }, onOpenGenres = if (friend == null) ({ onAction(StatisticsAction.OpenGenres) }) else null)
+        }
+    }
+}
+
+/** Which of the statistics' sections to draw: a friend's page sets the bars apart from the years. */
+enum class StatisticsPart { CHART, YEARS, GENRES }
+
+/**
+ * The statistics under their hero: the year's figure and its bars, every year as the covers of its
+ * books, the genres as posters. The reader's own statistics page draws them under its cover wall, a
+ * friend's page under their rows, its bars counting books alone. Dark: drawn on black.
+ */
+@Composable
+fun StatisticsSections(
+    dashboard: Dashboard,
+    /** Null while they are fetched: the years' place is left empty. */
+    years: List<ReadingYear>?,
+    onOpenBook: (Book) -> Unit,
+    /** Null where the genres open nothing: a friend's are not the reader's screen. */
+    onOpenGenres: (() -> Unit)? = null,
+    /** The bars count books alone, without the pages and hours to switch to: a friend's page. */
+    booksOnly: Boolean = false,
+    parts: Set<StatisticsPart> = StatisticsPart.entries.toSet(),
+    /** Every year at once, without « Voir plus »: where the years end the page. */
+    showsAllYears: Boolean = false,
+) {
+    val hasRead = dashboard.readCount > 0
+    val booksRead = years?.flatMap { it.books } ?: emptyList()
+    Column {
+        if (StatisticsPart.CHART in parts) {
             Box(Modifier.padding(top = 24.dp)) {
                 booksRead.firstNotNullOfOrNull { it.coverURL }?.let { Tint(it) }
                 StatisticsChart(
@@ -129,12 +160,14 @@ fun StatisticsPage(
                     dashboard.booksPerYear,
                     dashboard.pagesPerMonth,
                     dashboard.hoursPerMonth,
-                    dashboard.hasAudiobooks,
-                    dashboard.hasPrintedBooks,
+                    !booksOnly && dashboard.hasAudiobooks,
+                    !booksOnly && dashboard.hasPrintedBooks,
                 )
             }
-            // A failed fetch leaves the years out rather than a title alone.
-            if (!hasRead || years?.isEmpty() != true) Column(Modifier.padding(top = 44.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        }
+        // A failed fetch leaves the years out rather than a title alone.
+        if (StatisticsPart.YEARS in parts && (!hasRead || years?.isEmpty() != true)) {
+            Column(Modifier.padding(top = if (StatisticsPart.CHART in parts) 44.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Header(L("Livres lus, année par année"))
                 val state = when {
                     !hasRead -> YearsState.PLACEHOLDER
@@ -145,17 +178,18 @@ fun StatisticsPage(
                     when (shown) {
                         YearsState.PLACEHOLDER -> ReadingYearsPlaceholder(dashboard.currentYear)
                         YearsState.LOADING -> Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-                        YearsState.SHOWN -> ReadingYearsGrid(years ?: emptyList(), dashboard.currentYear) { onAction(StatisticsAction.OpenBook(it)) }
+                        YearsState.SHOWN -> ReadingYearsGrid(years ?: emptyList(), dashboard.currentYear, showsAll = showsAllYears) { onOpenBook(it) }
                     }
                 }
             }
+        }
+        if (StatisticsPart.GENRES in parts) {
             Column(Modifier.padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                val openGenres = if (friend == null) ({ onAction(StatisticsAction.OpenGenres) }) else null
-                Header(L("Genres lus"), openGenres)
+                Header(L("Genres lus"), onOpenGenres)
                 if (dashboard.genres.isEmpty()) {
                     GenrePostersPlaceholder()
                 } else {
-                    GenrePosters(dashboard.genres, booksRead, onOpen = openGenres)
+                    GenrePosters(dashboard.genres, booksRead, onOpen = onOpenGenres)
                 }
             }
         }

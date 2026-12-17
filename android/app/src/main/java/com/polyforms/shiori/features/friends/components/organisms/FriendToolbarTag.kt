@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.friends.components.organisms
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,10 +30,18 @@ import com.polyforms.shiori.shared.components.styles.glass
  * than crowd the bar.
  */
 @Composable
-fun FriendToolbarTag(name: String, avatar: AccountAvatar, modifier: Modifier = Modifier) {
+fun FriendToolbarTag(
+    name: String,
+    avatar: AccountAvatar,
+    modifier: Modifier = Modifier,
+    /** With an action, a tap opens the friend's own page. */
+    onOpen: (() -> Unit)? = null,
+) {
     Row(
         // The avatar keeps 4 dp of glass around it.
-        modifier.height(44.dp).glass(CircleShape).padding(start = 4.dp, end = 12.dp),
+        modifier.height(44.dp).clip(CircleShape).glass(CircleShape)
+            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
+            .padding(start = 4.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

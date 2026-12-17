@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.features.friends.FriendShelfFilter
 import com.polyforms.shiori.features.library.BookShelf
 import com.polyforms.shiori.shared.book.backdropFrame
 import com.polyforms.shiori.shared.platform.pageEndRoom
@@ -72,11 +74,11 @@ sealed interface FriendsAction {
     data class Toggle(val friendId: String) : FriendsAction
     data class OpenBook(val entry: FriendsShelfEntry) : FriendsAction
     data class OpenMyBook(val book: FriendBook) : FriendsAction
-    data class OpenLibrary(val friend: Friend) : FriendsAction
-    data class OpenSeries(val friend: Friend) : FriendsAction
-    data class OpenPile(val friend: Friend) : FriendsAction
-    data class OpenWishlist(val friend: Friend) : FriendsAction
-    data class OpenStatistics(val friend: Friend) : FriendsAction
+    /** One friend's "Livres", under what the rail tapped shows. */
+    data class OpenLibrary(val friend: Friend, val filter: FriendShelfFilter) : FriendsAction
+
+    /** A friend's own page, from their row or their avatar's long press. */
+    data class OpenFriend(val friend: Friend) : FriendsAction
     data object Invite : FriendsAction
 
     /** A friend's avatar held, "Retirer" chosen and confirmed. */
@@ -87,9 +89,10 @@ sealed interface FriendsAction {
 /**
  * The Amis tab, as the Library tab lays itself out: the friends' avatars at the top, which narrow
  * the whole page — nobody picked shows every friend, one tapped narrows it to that friend alone —
- * then, for one friend, the rows of their books and series, and the rails: what they are
- * reading, what they hearted, what they finished, what waits on their pile. A rail with nothing in
- * it is not drawn. With every friend shown, each cover says whose it is.
+ * then, for one friend, the row of their page, and the rails: what they are reading, what they
+ * hearted, what they finished, what waits on their pile. A rail with nothing in it is not drawn.
+ * One friend shown, a rail's title opens their "Livres" on what it shows; with every friend shown,
+ * each cover says whose it is.
  *
  * Nobody shown sharing a book — a friend who added none, or keeps every one to themselves — the
  * rows and rails give way to an empty state: the rows would only open empty pages.
@@ -175,15 +178,12 @@ private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShel
                         selected,
                         welcomed = welcomed,
                         onRemove = { send(FriendsAction.Remove(it)) },
+                        onOpen = { id -> friends.firstOrNull { it.userId == id }?.let { send(FriendsAction.OpenFriend(it)) } },
                     ) { send(FriendsAction.Toggle(it)) }
                     AnimatedVisibility(soleFriend != null && !sharesNothing, enter = fadeIn(), exit = fadeOut()) {
+                        // Their page: their books, series, pile, wishlist and statistics. The avatar above already names them.
                         Column(Modifier.padding(horizontal = 20.dp)) {
-                            LinkRow("book.pages", L("Livres")) { soleFriend?.let { send(FriendsAction.OpenLibrary(it)) } }
-                            LinkRow("square.stack", L("Séries")) { soleFriend?.let { send(FriendsAction.OpenSeries(it)) } }
-                            // The reader's own rows for these lists, their symbols and words.
-                            LinkRow("books.vertical", BookShelf.TO_READ.title) { soleFriend?.let { send(FriendsAction.OpenPile(it)) } }
-                            LinkRow("bookmark", L("Liste d'envies")) { soleFriend?.let { send(FriendsAction.OpenWishlist(it)) } }
-                            LinkRow("chart.bar", L("Statistiques")) { soleFriend?.let { send(FriendsAction.OpenStatistics(it)) } }
+                            LinkRow("person.crop.circle", L("Détails")) { soleFriend?.let { send(FriendsAction.OpenFriend(it)) } }
                         }
                     }
                 }
@@ -191,7 +191,7 @@ private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShel
             if (sharesNothing) {
                 NothingShared(soleFriend, Modifier.padding(top = 60.dp))
             } else {
-                Rails(shelf, friends, isOne = soleFriend != null, send)
+                Rails(shelf, friends, isOne = soleFriend != null, send, onSeeAll = soleFriend?.let { friend -> { filter -> send(FriendsAction.OpenLibrary(friend, filter)) } })
             }
         }
     }
@@ -218,16 +218,16 @@ private fun NothingShared(soleFriend: Friend?, modifier: Modifier = Modifier) {
 
 /** One friend shown speaks of them in the singular, several in the plural. */
 @Composable
-private fun Rails(shelf: FriendsShelf, friends: List<Friend>, isOne: Boolean, send: (FriendsAction) -> Unit) {
-    Rail(L("Lecture en cours"), shelf.reading, PosterLabel.Context.RECENT, friends, isOne, send)
+private fun Rails(shelf: FriendsShelf, friends: List<Friend>, isOne: Boolean, send: (FriendsAction) -> Unit, onSeeAll: ((FriendShelfFilter) -> Unit)? = null) {
+    Rail(L("Lecture en cours"), shelf.reading, PosterLabel.Context.RECENT, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Status(ReadingStatus.READING)) } })
     // The title says they are hearted: the foot names the genre instead.
-    Rail(L("Derniers coups de cœur"), shelf.favorites, PosterLabel.Context.GENRE, friends, isOne, send)
-    Rail(L("Terminés récemment"), shelf.finished, PosterLabel.Context.READ, friends, isOne, send)
-    Rail(if (isOne) L("Sur sa pile") else L("Sur leur pile"), shelf.pile, PosterLabel.Context.PILE, friends, isOne, send)
+    Rail(L("Derniers coups de cœur"), shelf.favorites, PosterLabel.Context.GENRE, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Loved) } })
+    Rail(L("Terminés récemment"), shelf.finished, PosterLabel.Context.READ, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Status(ReadingStatus.READ)) } })
+    Rail(if (isOne) L("Sur sa pile") else L("Sur leur pile"), shelf.pile, PosterLabel.Context.PILE, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Status(ReadingStatus.TO_READ)) } })
 }
 
 @Composable
-private fun Rail(title: String, entries: List<FriendsShelfEntry>, context: PosterLabel.Context, friends: List<Friend>, isOne: Boolean, send: (FriendsAction) -> Unit) {
+private fun Rail(title: String, entries: List<FriendsShelfEntry>, context: PosterLabel.Context, friends: List<Friend>, isOne: Boolean, send: (FriendsAction) -> Unit, onSeeAll: (() -> Unit)?) {
     if (entries.isEmpty()) return
     FriendsRail(
         title,
@@ -240,6 +240,7 @@ private fun Rail(title: String, entries: List<FriendsShelfEntry>, context: Poste
                 entry.avatar(friends),
             )
         },
+        onSeeAll = onSeeAll,
     ) { item -> entries.firstOrNull { it.id == item.id }?.let { send(FriendsAction.OpenBook(it)) } }
 }
 

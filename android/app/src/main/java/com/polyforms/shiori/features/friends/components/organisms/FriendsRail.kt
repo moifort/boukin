@@ -29,9 +29,15 @@ import com.polyforms.shiori.shared.components.styles.plainClickable
  * corner whose book it is when the page shows more than one friend.
  */
 @Composable
-fun FriendsRail(title: String, items: List<FriendsRailItem>, onOpen: (FriendsRailItem) -> Unit) {
+fun FriendsRail(
+    title: String,
+    items: List<FriendsRailItem>,
+    /** Opens every book the rail stands for; null leaves the title bare. */
+    onSeeAll: (() -> Unit)? = null,
+    onOpen: (FriendsRailItem) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        RowHeader(title, Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE)
+        RowHeader(title, Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE, action = onSeeAll)
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.Top) {
             items(items, key = { it.id }) { item ->
                 val description = listOfNotNull(item.book.title, item.label.caption, item.friendName).filter { it.isNotEmpty() }.joinToString(", ")
