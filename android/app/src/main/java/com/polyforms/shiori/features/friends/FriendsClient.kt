@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.features.book.FriendOpinions
 import com.polyforms.shiori.features.book.BookApi
 import com.polyforms.shiori.features.discover.AwaitedApi
@@ -38,6 +39,9 @@ interface FriendsClient {
     suspend fun friendsShelf(friendIds: List<String>): FriendsShelf
 
     /** One friend's statistics page; null for somebody no longer a friend. */
+    /** One friend's wishlist, the latest wished first; empty for somebody no longer a friend. */
+    suspend fun wishes(friendId: String): List<Wish> = emptyList()
+
     suspend fun statistics(friendId: String): FriendStatistics? = null
 
     /** What the friends said of a friend's book, and the reader's own note. */
@@ -72,6 +76,7 @@ interface FriendsClient {
                 WishlistApi.remove(wishId)
             }
             override suspend fun friendsShelf(friendIds: List<String>) = FriendsApi.friendsShelf(friendIds)
+            override suspend fun wishes(friendId: String) = FriendsApi.wishes(friendId)
             override suspend fun statistics(friendId: String) = FriendsApi.statistics(friendId)
             override suspend fun opinions(friendId: String, bookId: String) = BookApi.friendBookOpinions(friendId, bookId)
             override suspend fun sagaVolumes(friendId: String, seriesId: String) = FriendsApi.sagaVolumes(friendId, seriesId)

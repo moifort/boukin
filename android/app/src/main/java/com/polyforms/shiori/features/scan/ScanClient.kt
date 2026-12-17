@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.features.book.BookApi
 import com.polyforms.shiori.features.book.BookCorrection
 import com.polyforms.shiori.features.book.BookDraft
@@ -23,6 +24,9 @@ interface ScanClient {
     suspend fun update(id: String, correction: BookCorrection): Book
     suspend fun rate(id: String, stars: Double): Book
     suspend fun setFavorite(id: String, favorite: Boolean): Book
+
+    /** Records who recommended a book just added. */
+    suspend fun recommend(id: String, recommendation: BookRecommendation): Book
     suspend fun awaitableFormats(language: BookLanguage, format: BookFormat): List<ReleaseFormat>
 
     /** The formats a book not added yet may be wished for in: the book, and its recording once the release watch found it. */
@@ -47,6 +51,7 @@ interface ScanClient {
             override suspend fun update(id: String, correction: BookCorrection) = BookApi.update(id, correction)
             override suspend fun rate(id: String, stars: Double) = BookApi.rate(id, stars)
             override suspend fun setFavorite(id: String, favorite: Boolean) = BookApi.setFavorite(id, favorite)
+            override suspend fun recommend(id: String, recommendation: BookRecommendation) = BookApi.setRecommendation(id, recommendation)
             override suspend fun awaitableFormats(language: BookLanguage, format: BookFormat) = AwaitedApi.formats(language, format)
             override suspend fun wishableFormats(title: String, author: String, language: BookLanguage, format: BookFormat) =
                 AwaitedApi.wishableFormats(title, author, language, format)
@@ -55,7 +60,8 @@ interface ScanClient {
             override suspend fun detectShelf(jpeg: ByteArray) = ScanApi.detect(jpeg)
             override suspend fun addDetected(book: DetectedBook) = ScanApi.addDetected(book)
             override suspend fun wish(draft: BookDraft) {
-                WishlistApi.wish(draft, Wish.Origin.SCAN)
+                // Who posted a shared screenshot is kept as the wish's source.
+                WishlistApi.wish(draft, Wish.Origin.SCAN, draft.recommendation?.recommenderName)
             }
             override suspend fun sagaVolumes(seriesId: String, language: BookLanguage?) = BookApi.sagaVolumes(seriesId, language)
             override suspend fun cataloguedSagaVolumes(seriesId: String, language: BookLanguage?, proposal: com.polyforms.shiori.features.series.SeriesProposal?) =

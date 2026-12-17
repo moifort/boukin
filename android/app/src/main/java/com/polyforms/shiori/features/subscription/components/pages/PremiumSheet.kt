@@ -140,7 +140,7 @@ data class PremiumOffer(
 
 object SubscriptionLinks {
     const val TERMS = "https://play.google.com/about/play-terms/"
-    const val PRIVACY = "https://shiori.polyforms.co/privacy.html"
+    const val PRIVACY = "https://boukin.polyforms.co/privacy.html"
 
     /** Play's page for one subscription of this app, where it is changed or cancelled. */
     fun manage(productId: String) =

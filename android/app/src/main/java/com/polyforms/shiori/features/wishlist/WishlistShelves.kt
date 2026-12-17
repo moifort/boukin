@@ -153,23 +153,9 @@ private val WishlistEntry.footAuthors: List<String>
 val WishlistEntry.isUnavailable: Boolean
     get() = (this as? WishlistEntry.OfEdition)?.edition?.isUnavailable ?: false
 
-/** Where it falls in a rail: to be had now — a wish, an edition out —, then announced for a day, then not to be had yet. */
 /** To be had now: a wish, or an edition out. What "Disponibles" keeps. */
-val WishlistEntry.isAvailable: Boolean get() = availabilityRank == 0
-
-private val WishlistEntry.availabilityRank: Int
-    get() {
-        val edition = (this as? WishlistEntry.OfEdition)?.edition ?: return 0
-        if (edition.state == AwaitedState.AVAILABLE) return 0
-        return if (edition.announcedDate == null) 2 else 1
-    }
-
-/**
- * What can be had first, then what is announced, then what is not to be had yet; each group keeps
- * its own order. One rule for a rail and the "Livres" page its header opens.
- */
-val List<WishlistEntry>.availableFirst: List<WishlistEntry>
-    get() = withIndex().sortedWith(compareBy({ it.value.availabilityRank }, { it.index })).map { it.value }
+val WishlistEntry.isAvailable: Boolean
+    get() = (this as? WishlistEntry.OfEdition)?.edition?.state?.let { it == AwaitedState.AVAILABLE } ?: true
 
 /**
  * Where it was awaited from: the origin the server kept, as a wish's files it — a friend's shelf,
@@ -285,10 +271,11 @@ val Wishlist.series: List<WishlistSeries>
         .map { WishlistSeries(it.key, it.value) }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
-/** The covers by month added, the latest first; those with no date last. Within a month, what can be had comes first, as in a rail. */
-fun Wishlist.months(): List<WishlistMonth> = cutByMonth().map { WishlistMonth(it.title, it.entries.availableFirst) }
-
-private fun Wishlist.cutByMonth(): List<WishlistMonth> {
+/**
+ * The covers by month added, the latest first, as every rail orders them; those with no date last.
+ * One not to be had yet keeps its place and is greyed: "Disponibles" is what leaves it out.
+ */
+fun Wishlist.months(): List<WishlistMonth> {
     val months = mutableListOf<WishlistMonth>()
     for (entry in entries) {
         val title = entry.addedAt?.let { added ->

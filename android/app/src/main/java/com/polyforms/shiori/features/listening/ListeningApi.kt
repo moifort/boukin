@@ -2,7 +2,14 @@ package com.polyforms.shiori.features.listening
 
 import android.util.Base64
 import com.apollographql.apollo.api.Optional
+import com.polyforms.shiori.features.home.asBook
 import com.polyforms.shiori.graphql.AudibleWidevineKeyMutation
+import com.polyforms.shiori.graphql.ListeningQueueQuery
+import com.polyforms.shiori.graphql.OrderListeningMutation
+import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.shared.Showcase
+import java.time.ZoneId
 import com.polyforms.shiori.graphql.SaveAudiblePositionMutation
 import com.polyforms.shiori.graphql.StartAudibleWidevinePlaybackMutation
 import com.polyforms.shiori.shared.GraphQLClient
@@ -54,6 +61,22 @@ object ListeningApi {
             SaveAudiblePositionMutation(asin, contentReference, (max(0.0, position) * 1000).coerceAtMost(Int.MAX_VALUE.toDouble()).toInt()),
             changesLibrary = false,
         )
+    }
+
+    /** "En cours" in the order the reader dragged it in the player; a book of the pile among them keeps its status. */
+    suspend fun order(bookIds: List<String>) {
+        GraphQLClient.perform(OrderListeningMutation(bookIds))
+    }
+
+    /** "En cours" in the order the reader listens in, then the pile, the last one shelved first. */
+    suspend fun queue(): List<Book> {
+        if (Showcase.isOn) {
+            val dashboard = com.polyforms.shiori.DebugFixtures.dashboard
+            return dashboard.reading + dashboard.toRead
+        }
+        val dashboard = GraphQLClient.fetch(ListeningQueueQuery(ZoneId.systemDefault().id)).dashboard
+        return dashboard.listening.map { it.dashboardBookCard.asBook(ReadingStatus.READING) } +
+            dashboard.toRead.map { it.dashboardBookCard.asBook(ReadingStatus.TO_READ) }
     }
 }
 

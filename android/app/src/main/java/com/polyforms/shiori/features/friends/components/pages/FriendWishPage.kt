@@ -1,0 +1,108 @@
+package com.polyforms.shiori.features.friends.components.pages
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import com.polyforms.shiori.PreviewSurface
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookPage
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.friends.components.organisms.FriendToolbarTag
+import com.polyforms.shiori.features.wishlist.Wish
+import com.polyforms.shiori.features.wishlist.WishlistFixtures
+import com.polyforms.shiori.features.wishlist.release
+import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.DiscoveredVolume
+import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.SeriesStripItem
+import com.polyforms.shiori.shared.SystemTint
+import com.polyforms.shiori.shared.account.AccountAvatar
+import com.polyforms.shiori.shared.book.BookState
+import com.polyforms.shiori.shared.components.molecules.TakenState
+
+/**
+ * A book on a friend's wishlist, drawn as every book the reader does not hold is ([UnownedBookPage]):
+ * the hero over the cover's colours, whose list it is on along the detail line, the white button that
+ * orders it from its store, the "+" that puts it on the pile or among the books read, and "Envie",
+ * which wishes for it on the reader's own list. Then its summary, its saga and its facts. Whose list
+ * it is on sits in the bar, as on every page of a friend's book; no "…": no bell, no "Retirer", no
+ * cover to pick, the friend's list is theirs.
+ */
+@Composable
+fun FriendWishPage(
+    wish: Wish,
+    friendName: String,
+    friendAvatar: AccountAvatar,
+    /** The wish once described, as a book's page draws it. */
+    shown: Book,
+    storeURL: String?,
+    isDescribing: Boolean,
+    taken: TakenState? = null,
+    isWished: Boolean = false,
+    refusals: Int = 0,
+    onAdd: suspend (UnownedBookAddition) -> Unit,
+    onUndo: suspend () -> Unit = {},
+    onToggleWish: suspend () -> Unit,
+    /** Its saga's volumes, this book in its place; empty draws no row. */
+    sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
+    /** The cover ringed in the saga's row. */
+    sagaCurrentId: String = "",
+    onOpenSaga: () -> Unit = {},
+    onOpenSagaVolume: (Book) -> Unit = {},
+    onOpenSagaLacking: (DiscoveredVolume) -> Unit = {},
+) {
+    // Whose list it is on, until the reader takes it: then where it went.
+    val state = when (taken) {
+        is TakenState.ToRead -> BookState.addedToPile
+        is TakenState.Read -> BookState.addedAsRead
+        else -> BookState(L("Liste d'envies de %@", friendName), SystemTint.GRAY)
+    }
+    UnownedBookPage(
+        book = shown,
+        releaseDate = null,
+        store = storeURL?.let { UnownedBookStore(it, isAudible = wish.format == BookFormat.AUDIOBOOK) },
+        isAlerted = false,
+        onToggleBell = {},
+        isDescribing = isDescribing,
+        state = state,
+        isOut = true,
+        isAdded = taken != null,
+        sagaName = shown.series?.name,
+        sagaVolumes = sagaVolumes,
+        isCataloguingSaga = isCataloguingSaga,
+        currentVolumeId = sagaCurrentId,
+        additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
+        onAdd = onAdd,
+        isWished = isWished,
+        onToggleWish = onToggleWish,
+        taken = taken,
+        onUndo = onUndo,
+        refusals = refusals,
+        onOpenSaga = onOpenSaga,
+        onOpenVolume = onOpenSagaVolume,
+        onOpenLacking = onOpenSagaLacking,
+        // Whose list it is, in the bar, as a friend's book page says whose book it is.
+        barTag = { FriendToolbarTag(friendName, friendAvatar, Modifier.semantics { contentDescription = L("Chez %@", friendName) }) },
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun FriendWishPagePreview() = PreviewSurface {
+    val wish = WishlistFixtures.wishes[0]
+    FriendWishPage(
+        wish,
+        "Camille",
+        AccountAvatar.Initials,
+        wish.release.book("wish-${wish.id}"),
+        storeURL = null,
+        isDescribing = false,
+        onAdd = {},
+        onToggleWish = {},
+    )
+}

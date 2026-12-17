@@ -90,6 +90,8 @@ fun SuggestionPage(
     onChoice: suspend (Suggestion, DiscoveryChoice) -> Boolean,
     /** Its saga's volumes, this book in its place; empty draws no row. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     /** The cover ringed in the saga's row. */
     sagaCurrentId: String = "",
     onAction: suspend (SuggestionAction) -> Unit,
@@ -130,7 +132,7 @@ fun SuggestionPage(
                 // Its saga, as a book's page draws its own: this book ringed in its place, the volumes
                 // opening their pages, the name the saga's screen.
                 val sagaName = shown.series?.name
-                if (sagaName != null && sagaVolumes.isNotEmpty()) {
+                if (sagaName != null && (sagaVolumes.isNotEmpty() || isCataloguingSaga)) {
                     SeriesVolumesRow(
                         sagaName,
                         sagaVolumes,
@@ -138,6 +140,7 @@ fun SuggestionPage(
                         onOpenSeries = { act(SuggestionAction.OpenSaga) },
                         onOpenVolume = { act(SuggestionAction.OpenSagaVolume(it)) },
                         onOpenLacking = { act(SuggestionAction.OpenSagaLacking(it)) },
+                        isCataloguing = isCataloguingSaga,
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

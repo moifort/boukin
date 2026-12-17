@@ -29,6 +29,9 @@ enum class ListeningButtonState {
             RELISTEN -> L("Réécouter")
         }
 
+    /** Neither playing nor finished: « À la suite » puts it first in the player's queue. */
+    val isQueueable: Boolean get() = this == LISTEN || this == RESUME
+
     val symbol: String
         get() = when (this) {
             LISTEN, RESUME -> "play.fill"

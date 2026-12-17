@@ -98,6 +98,8 @@ fun AwardWinnerPage(
     others: List<AwardWinner> = emptyList(),
     /** Its saga's volumes, this book in its place; empty draws no row. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     /** The cover ringed in the saga's row. */
     sagaCurrentId: String = "",
     onAction: suspend (AwardWinnerAction) -> Unit,
@@ -142,7 +144,7 @@ fun AwardWinnerPage(
                 // Its saga, as a book's page draws its own: this book ringed in its place, the volumes
                 // opening their pages, the name the saga's screen.
                 val sagaName = shown.series?.name
-                if (sagaName != null && sagaVolumes.isNotEmpty()) {
+                if (sagaName != null && (sagaVolumes.isNotEmpty() || isCataloguingSaga)) {
                     SeriesVolumesRow(
                         sagaName,
                         sagaVolumes,
@@ -150,6 +152,7 @@ fun AwardWinnerPage(
                         onOpenSeries = { act(AwardWinnerAction.OpenSaga) },
                         onOpenVolume = { act(AwardWinnerAction.OpenSagaVolume(it)) },
                         onOpenLacking = { act(AwardWinnerAction.OpenSagaLacking(it)) },
+                        isCataloguing = isCataloguingSaga,
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

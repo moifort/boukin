@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -210,6 +211,8 @@ fun ScanReviewPage(
     loadVocabulary: suspend () -> BookVocabulary?,
     /** The saga's volumes, held or lacking, as the book's page will list them. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     /** The formats it may be wished for in — the book, and its recording once the server found it — and so taken in from the "+". */
     wishable: List<ReleaseFormat> = emptyList(),
     /** Closes the scan, beside "Reprendre". */
@@ -224,6 +227,7 @@ fun ScanReviewPage(
     var sheet by remember { mutableStateOf<ReviewSheet?>(null) }
     var editedField by remember { mutableStateOf<BookField?>(null) }
     var choosesLanguage by remember { mutableStateOf(false) }
+    var editsRecommendation by remember { mutableStateOf(false) }
     var addMenu by remember { mutableStateOf(false) }
     // The hero button whose work is under way, under its spinner.
     var working by remember { mutableStateOf<HeroWork?>(null) }
@@ -337,12 +341,13 @@ fun ScanReviewPage(
                             val saga = SagaDiscovery.holding(book, membership, sagaVolumes.count { it is SeriesStripItem.Owned })
                             send(ScanReviewAction.OpenLacking(DiscoveryVolume(saga, volume)))
                         } else null,
+                        isCataloguing = renamed == null && isCataloguingSaga,
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RowHeader(L("Informations"), detail = L("titre et auteur"), action = { sheet = ReviewSheet.IDENTITY })
                     Box {
-                        FactGrid(listOf(FactGroup(factTiles(book, draft, { sheet = it }, { editedField = it }, { choosesLanguage = true }))))
+                        FactGrid(listOf(FactGroup(factTiles(book, draft, { sheet = it }, { editedField = it }, { choosesLanguage = true }) { editsRecommendation = true })))
                         val choices = BookLanguage.reviewChoices.let { list -> draft.language?.takeIf { it !in list }?.let { list + it } ?: list }
                         MenuEntries(
                             choices.map { language -> MenuEntry.Item(language.label, checked = language == draft.language) { draft = draft.copy(language = language) } },
@@ -384,6 +389,12 @@ fun ScanReviewPage(
         }
         null -> Unit
     }
+    if (editsRecommendation) {
+        RecommendationSheet(draft.recommendation, onDismiss = { editsRecommendation = false }) { recommendation ->
+            draft = draft.copy(recommendation = recommendation)
+            null
+        }
+    }
     editedField?.let { field ->
         FieldEditSheet(book, field, { editedField = null }) { correction ->
             draft = draft.applying(correction)
@@ -405,6 +416,7 @@ private fun factTiles(
     onSheet: (ReviewSheet) -> Unit,
     onField: (BookField) -> Unit,
     onLanguage: () -> Unit,
+    onRecommendation: () -> Unit,
 ): List<FactTile> = buildList {
     add(FactTile("genre", L("Genre"), book.genre?.label, chips = book.subgenres, isWide = true, showsChevron = true, action = { onSheet(ReviewSheet.GENRE) }))
     // A saga read off the cover heads its own row; none, and it is joined from here.
@@ -418,6 +430,10 @@ private fun factTiles(
     if (book.format != BookFormat.AUDIOBOOK) add(FactTile("isbn13", L("ISBN"), book.isbn13, monospaced = true, fitsOneLine = true, action = { onField(BookField.ISBN13) }))
     // The edition decides which volumes of its saga are out. Presumed from the cover and its ISBN, switched here.
     add(FactTile("language", L("Langue"), draft.language?.label, placeholder = L("Non renseignée"), showsChevron = true, chevronSymbol = "chevron.up.chevron.down", action = onLanguage))
+    // Whoever posted a shared screenshot, read off it: corrected or taken away here, recorded on the book once added.
+    draft.recommendation?.let { recommendation ->
+        add(FactTile("recommendation", L("Conseillé par"), recommendation.recommenderName ?: recommendation.comment, isWide = true, showsChevron = true, action = onRecommendation))
+    }
 }
 
 /** What the book is and how the reader holds it, as the book's page says it: "Livre · papier". */

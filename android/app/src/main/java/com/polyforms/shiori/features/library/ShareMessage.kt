@@ -72,7 +72,7 @@ data class ShareMessage(
 
     companion object {
         /** The site, which offers the stores: a store link alone would be of no use on the other phone. */
-        const val SITE_URL = "https://shiori.polyforms.co"
+        const val SITE_URL = "https://boukin.polyforms.co"
 
         /** One book from its menu: its title and authors, then the same closing lines as a list, so a friend without the app can get it. */
         fun book(book: Book): ShareMessage {

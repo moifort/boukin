@@ -88,7 +88,15 @@ fun WishlistBooksScreen(
     // Offered while something cannot be had yet, or it is on.
     val availableSwitch = if (series == null && (available || base.entries.any { !it.isAvailable })) available else null
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
-        WishlistBooksPage(filtered().narrowed(null, genre).months(), genres(), genre, availableSwitch, onAction)
+        WishlistBooksPage(
+            filtered().narrowed(null, genre).months(),
+            genres(),
+            genre,
+            availableSwitch,
+            isLoading = viewModel.isLoading,
+            errorMessage = viewModel.errorMessage,
+            onAction = onAction,
+        )
         ScrollAwayBar(
             series ?: L("Livres"),
             bar,
@@ -128,7 +136,7 @@ fun WishlistSeriesScreen(
         return if (genres.size > 1) genres else emptyList()
     }
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
-        WishlistSeriesPage(viewModel.wishlist.narrowed(format, genre).series, genres(), genre) { action ->
+        WishlistSeriesPage(viewModel.wishlist.narrowed(format, genre).series, genres(), genre, isLoading = viewModel.isLoading) { action ->
             when (action) {
                 is WishlistSeriesAction.Open -> navigator.push { WishlistBooksScreen(viewModel, series = action.series.name) }
                 is WishlistSeriesAction.SelectGenre -> genre = action.genre
@@ -140,6 +148,8 @@ fun WishlistSeriesScreen(
             bar,
             showsAccount = false,
             onBack = { navigator.pop() },
+            // The list it belongs to under the title, as its « Livres » says it.
+            subtitle = L("Liste d'envies"),
             pinned = {
                 WishlistFormatMenu(viewModel.wishlist.formats, format) {
                     format = it

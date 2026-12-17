@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.shared.BookRecommendation
 import android.util.Base64
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.book.BookDraft
@@ -45,6 +46,11 @@ data class ScannedBook(
     val coverURL: String? = null,
     val series: SeriesMembership? = null,
     val ownedCopy: Book? = null,
+    /**
+     * Who posted the image, when it was a screenshot of a social network or a video platform: the
+     * handle as shown, or the channel. Null on a plain cover photo, and when it was not legible.
+     */
+    val postedBy: String? = null,
 ) {
     val asDraft: BookDraft
         get() = BookDraft(
@@ -62,6 +68,7 @@ data class ScannedBook(
             language = BookLanguage.presumed(language, isbn13),
             coverURL = coverURL,
             series = series,
+            recommendation = postedBy?.let { BookRecommendation(recommenderName = it) },
         )
 }
 
@@ -196,4 +203,5 @@ val ScannedRecord.asDomain: ScannedBook
         series = series?.let { SeriesMembership(it.id, it.name, it.volume, it.kind.asDomain) },
         // Its ISBN tells the very edition scanned again, which joins it rather than doubling it.
         ownedCopy = ownedCopy?.let { copy -> copy.bookSummary.asBook.copy(isbn13 = copy.isbn13) },
+        postedBy = postedBy,
     )

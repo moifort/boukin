@@ -43,6 +43,7 @@ import com.polyforms.shiori.features.book.components.pages.BookField
 import com.polyforms.shiori.features.book.components.pages.BookPage
 import com.polyforms.shiori.features.book.components.pages.HeroListening
 import com.polyforms.shiori.features.listening.ListeningButtonState
+import com.polyforms.shiori.features.listening.ListeningTitle
 import com.polyforms.shiori.features.listening.LocalAudiblePlayer
 import com.polyforms.shiori.features.listening.press
 import com.polyforms.shiori.features.book.components.pages.CoverPickerSheet
@@ -173,6 +174,7 @@ fun BookScreen(
                     seriesVolumes = viewModel.sagaVolumes.map { item ->
                         if (item is SeriesStripItem.Owned && item.book.id == book.id) SeriesStripItem.Owned(book) else item
                     },
+                    isCataloguingSaga = viewModel.isCataloguingSaga,
                     onOpenVolume = { volume -> navigator.push { BookScreen(volume.id, client = client) } },
                     onOpenAuthor = { author -> navigator.push { AuthorScreen(author.key, author.name) } },
                     onOpenNarrator = { narrator -> navigator.push { NarratorScreen(narrator.key, narrator.name) } },
@@ -188,8 +190,15 @@ fun BookScreen(
                     },
                     // The play button of an Audible audiobook: it leads the hero, the state as the
                     // player says it. Android keeps no download (Audible refuses it), so no tag.
-                    listening = ListeningButtonState.of(book, player)?.let { HeroListening(it.title, it.symbol) },
+                    listening = ListeningButtonState.of(book, player)?.let { HeroListening(it.title, it.symbol, it.isQueueable) },
                     onListen = { ListeningButtonState.of(book, player)?.let { state -> player?.press(state, book) } },
+                    // « À la suite »: first in the player's queue, at the head of "En cours" when under way.
+                    onQueueNext = ListeningTitle.of(book)?.let { title ->
+                        {
+                            player?.queuedNext(title.asin)
+                            run { viewModel.queueNext() }
+                        }
+                    },
                     isDownloaded = false,
                     onRecommendToFriend = if (canRecommend(book)) ({ openRecommendToFriend() }) else null,
                     hasRecommended = hasRecommended,

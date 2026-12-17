@@ -24,6 +24,9 @@ interface BookClient {
     suspend fun chooseCover(id: String, url: String?): Book
     suspend fun describe(id: String): Book
     suspend fun setFavorite(id: String, favorite: Boolean): Book
+
+    /** An audiobook first in the listening order, its status unmoved. */
+    suspend fun queueNext(id: String): Book
     suspend fun setRecommendation(id: String, recommendation: BookRecommendation?): Book
     suspend fun setNote(id: String, note: String?): Book
     suspend fun setHidden(id: String, hidden: Boolean): Book
@@ -57,6 +60,7 @@ interface BookClient {
             override suspend fun chooseCover(id: String, url: String?) = BookApi.chooseCover(id, url)
             override suspend fun describe(id: String) = BookApi.describe(id)
             override suspend fun setFavorite(id: String, favorite: Boolean) = BookApi.setFavorite(id, favorite)
+            override suspend fun queueNext(id: String) = BookApi.queueNext(id)
             override suspend fun setRecommendation(id: String, recommendation: BookRecommendation?) = BookApi.setRecommendation(id, recommendation)
             override suspend fun setNote(id: String, note: String?) = BookApi.setNote(id, note)
             override suspend fun setHidden(id: String, hidden: Boolean) = BookApi.setHidden(id, hidden)

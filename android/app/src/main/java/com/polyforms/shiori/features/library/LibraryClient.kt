@@ -15,6 +15,9 @@ interface LibraryClient {
     suspend fun lovedSeries(view: ShelvesView): List<FollowedSeries>
     suspend fun setStatus(id: String, status: ReadingStatus): Book
     suspend fun setFavorite(id: String, favorite: Boolean): Book
+
+    /** An audiobook first in the listening order, its status unmoved. */
+    suspend fun queueNext(id: String): Book
     suspend fun rate(id: String, stars: Double): Book
     suspend fun delete(id: String)
 
@@ -27,6 +30,7 @@ interface LibraryClient {
             override suspend fun lovedSeries(view: ShelvesView) = LibraryApi.lovedSeries(view)
             override suspend fun setStatus(id: String, status: ReadingStatus) = BookApi.setStatus(id, status)
             override suspend fun setFavorite(id: String, favorite: Boolean) = BookApi.setFavorite(id, favorite)
+            override suspend fun queueNext(id: String) = BookApi.queueNext(id)
             override suspend fun rate(id: String, stars: Double) = BookApi.rate(id, stars)
             override suspend fun delete(id: String) = BookApi.delete(id)
         }

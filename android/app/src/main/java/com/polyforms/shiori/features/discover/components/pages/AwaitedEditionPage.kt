@@ -60,6 +60,8 @@ fun AwaitedEditionPage(
     taken: TakenState? = null,
     refusals: Int = 0,
     sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
     /** The cover ringed in the saga's row: the reader's copy, or this edition. */
     sagaCurrentId: String? = null,
     onAction: suspend (AwaitedEditionAction) -> Unit,
@@ -90,6 +92,7 @@ fun AwaitedEditionPage(
         leadingTiles = if (edition.title == edition.originalTitle) emptyList() else listOf(FactTile("originalTitle", L("Titre original"), edition.originalTitle, isWide = true)),
         sagaName = shown.series?.name,
         sagaVolumes = sagaVolumes,
+        isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId ?: edition.bookId,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
         onAdd = { onAction(AwaitedEditionAction.Add(it)) },

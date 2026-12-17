@@ -121,6 +121,7 @@ fun SuggestionScreen(
         choices = choices,
         onChoice = onChoice ?: viewModel::choose,
         sagaVolumes = viewModel.saga.volumes,
+        isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
     ) { action ->
         when (action) {

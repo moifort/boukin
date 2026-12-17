@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.graphql.type.FriendWishReleaseInput
 import com.polyforms.shiori.features.book.CoverChoice
 import com.polyforms.shiori.features.book.coverChoiceOf
 import com.polyforms.shiori.graphql.ChooseReleaseCoverMutation
@@ -166,6 +167,9 @@ sealed interface ReleaseItem {
     data class Suggestion(val id: String, val format: ReleaseFormat) : ReleaseItem
     data class SagaVolume(val seriesId: String, val number: Int) : ReleaseItem
     data class Wish(val id: String) : ReleaseItem
+
+    /** A book on a friend's wishlist: described as the reader's own wishes are, the friendship checked by the server. */
+    data class FriendWish(val friendId: String, val id: String) : ReleaseItem
 }
 
 private val ReleaseItem.input: ReleaseItemInput
@@ -175,6 +179,7 @@ private val ReleaseItem.input: ReleaseItemInput
         is ReleaseItem.Suggestion -> ReleaseItemInput(suggestion = Optional.present(SuggestionReleaseInput(format = format.graphQL, id = id)))
         is ReleaseItem.SagaVolume -> ReleaseItemInput(sagaVolume = Optional.present(SagaVolumeReleaseInput(number = number, seriesId = seriesId)))
         is ReleaseItem.Wish -> ReleaseItemInput(wishId = Optional.present(id))
+        is ReleaseItem.FriendWish -> ReleaseItemInput(friendWish = Optional.present(FriendWishReleaseInput(friendId = friendId, wishId = id)))
     }
 
 /** The release's own requests: its description, and the covers any reader may pick for it. */
