@@ -66,6 +66,7 @@ val BookSummary.asBook: Book
         subgenres = subgenres,
         pageProgress = readingProgress?.toInt(),
         listeningProgress = listeningProgress?.toInt(),
+        audibleAsin = audibleAsin,
         language = language?.asDomain,
         series = series?.let { SeriesMembership(it.id, it.name, it.volume, it.kind.asDomain, it.annexNumber) },
         coverURL = coverUrl,

@@ -11,6 +11,11 @@ import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.book.components.pages.RatingPromptSheet
 import com.polyforms.shiori.features.home.components.organisms.FinishedBookSheet
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.polyforms.shiori.features.listening.ListeningTitle
+import com.polyforms.shiori.features.listening.LocalAudiblePlayer
+import com.polyforms.shiori.features.listening.press
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
@@ -31,6 +36,8 @@ class BookQuickActionsState {
 fun rememberBookQuickActions(client: LibraryClient, open: (LibraryDestination) -> Unit): (Book, BookQuickAction) -> Unit {
     val state = remember { BookQuickActionsState() }
     val scope = rememberCoroutineScope()
+    val player = LocalAudiblePlayer.current
+    val haptics = LocalHapticFeedback.current
     fun write(work: suspend () -> Unit) {
         scope.launch {
             try {
@@ -72,6 +79,12 @@ fun rememberBookQuickActions(client: LibraryClient, open: (LibraryDestination) -
     }
     return { book, action ->
         when (action) {
+            is BookQuickAction.Listen -> player?.press(action.state, book)
+            BookQuickAction.QueueNext -> {
+                ListeningTitle.of(book)?.let { player?.queuedNext(it.asin) }
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                write { client.queueNext(book.id) }
+            }
             is BookQuickAction.SetStatus -> if (action.status == ReadingStatus.READ) state.finishing = book else write { client.setStatus(book.id, action.status) }
             BookQuickAction.ToggleFavorite -> write { client.setFavorite(book.id, !book.favorite) }
             BookQuickAction.Rate -> state.rating = book
