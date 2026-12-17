@@ -147,6 +147,8 @@ fun PileSeriesScreen(view: ShelvesView = ShelvesView(), initialGenre: BookGenre?
             bar,
             showsAccount = false,
             onBack = { navigator.pop() },
+            // The list it belongs to under the title, as the pile's « Livres » says it.
+            subtitle = L("Pile à lire"),
             pinned = {
                 WishlistFormatMenu(formats, format) {
                     format = it

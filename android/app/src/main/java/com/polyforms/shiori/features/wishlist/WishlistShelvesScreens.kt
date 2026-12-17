@@ -148,6 +148,8 @@ fun WishlistSeriesScreen(
             bar,
             showsAccount = false,
             onBack = { navigator.pop() },
+            // The list it belongs to under the title, as its « Livres » says it.
+            subtitle = L("Liste d'envies"),
             pinned = {
                 WishlistFormatMenu(viewModel.wishlist.formats, format) {
                     format = it
