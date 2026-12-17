@@ -247,3 +247,42 @@ describe('a friend’s wish described for its page', () => {
     )
   })
 })
+
+describe('a friend’s friends', () => {
+  const third = 'third' as UserId
+  const stranger = 'stranger' as UserId
+  const befriend = (one: UserId, other: UserId) =>
+    fake.seed('friendships', `${one}--${other}`, {
+      id: `${one}--${other}`,
+      userIds: [one, other],
+      since: yesterday,
+    })
+
+  test('the reader’s own friends first, carrying their id; the others nameless of id', async () => {
+    befriend(friend, third)
+    befriend(friend, stranger)
+    befriend(reader, third)
+    fake.seed('users', third, {
+      userId: third,
+      firstName: 'Zoé',
+      avatar: { kind: 'hero', hero: 'alice' },
+    })
+    fake.seed('users', stranger, {
+      userId: stranger,
+      firstName: 'Alex',
+      avatar: { kind: 'photo', url: 'https://x' },
+    })
+
+    const people = await FriendshipUseCase.friendsOfFriend(reader, friend)
+
+    expect(people).toEqual([
+      { userId: third, firstName: 'Zoé', avatar: { kind: 'hero', hero: 'alice' }, mutual: true },
+      { firstName: 'Alex', mutual: false },
+    ])
+  })
+
+  test('a stranger’s friends are refused', async () => {
+    befriend(stranger, third)
+    expect(await FriendshipUseCase.friendsOfFriend(reader, stranger)).toBe('not-friends')
+  })
+})

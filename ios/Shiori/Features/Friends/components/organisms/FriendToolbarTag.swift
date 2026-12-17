@@ -3,9 +3,11 @@ import SwiftUI
 /// Whose book it is, in a friend's book page's navigation bar: their avatar
 /// and first name on the bar's own glass, as tall as its round buttons. A long
 /// first name stops at 140 pt with an ellipsis rather than crowd the bar.
+/// With an action, a tap opens the friend's own page.
 struct FriendToolbarTag: View {
     let name: String
     let avatar: AccountAvatar
+    var onOpen: (() -> Void)? = nil
 
     /// The bar's buttons' height; the avatar keeps 4 pt of glass around it.
     private static let height: CGFloat = 44
@@ -13,6 +15,16 @@ struct FriendToolbarTag: View {
     private static let nameWidth: CGFloat = 140
 
     var body: some View {
+        if let onOpen {
+            Button(action: onOpen) { tag }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
+        } else {
+            tag
+        }
+    }
+
+    private var tag: some View {
         HStack(spacing: 8) {
             AccountAvatarView(avatar: avatar, firstName: name, size: Self.avatarSize)
             // As wide as the name, never past the cap: a `frame(maxWidth:)`
@@ -27,6 +39,7 @@ struct FriendToolbarTag: View {
         .padding(.leading, (Self.height - Self.avatarSize) / 2)
         .padding(.trailing, 12)
         .frame(height: Self.height)
+        .contentShape(.capsule)
     }
 }
 

@@ -11,6 +11,7 @@ import {
   FriendBookType,
   FriendFavoriteType,
   FriendLibraryPageType,
+  FriendOfFriendType,
   FriendOpinionType,
   FriendProfileType,
   FriendRecommendationsType,
@@ -227,6 +228,20 @@ builder.queryFields((t) => ({
         args.timeZone,
       )
       return statistics === 'not-friends' ? null : statistics
+    },
+  }),
+
+  friendFriends: t.field({
+    type: [FriendOfFriendType],
+    nullable: true,
+    description:
+      'The people a friend shares with, the reader aside: the reader’s own friends among ' +
+      'them first, then the others, each group by first name. A first name and an avatar ' +
+      'each, never a photo; an id only for the reader’s own friends. Null for a stranger.',
+    args: { userId: t.arg({ type: 'UserId', required: true, description: 'The friend' }) },
+    resolve: async (_root, args, context) => {
+      const people = await FriendshipUseCase.friendsOfFriend(context.userId, args.userId)
+      return people === 'not-friends' ? null : people
     },
   }),
 

@@ -86,8 +86,11 @@ struct StatisticsChart: View {
                     .transition(.opacity)
             }
             barRow
-            picker
-                .padding(.top, 26)
+            // One measure alone needs no choice.
+            if metrics.count > 1 {
+                picker
+                    .padding(.top, 26)
+            }
         }
         .padding(.horizontal, 28)
         .animation(reduceMotion ? nil : .smooth, value: metric)

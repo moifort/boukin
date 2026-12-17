@@ -35,6 +35,8 @@ struct FriendWishPage: View {
     var onOpenSaga: () -> Void = {}
     var onOpenSagaVolume: (Book) -> Void = { _ in }
     var onOpenSagaLacking: (DiscoveredVolume) -> Void = { _ in }
+    /// The friend's own page, from their avatar and name in the bar.
+    var onOpenFriend: (() -> Void)? = nil
 
     var body: some View {
         UnownedBookPage(
@@ -67,7 +69,7 @@ struct FriendWishPage: View {
         // Whose list it is, in the bar, as a friend's book page says whose book it is.
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                FriendToolbarTag(name: friendName, avatar: friendAvatar)
+                FriendToolbarTag(name: friendName, avatar: friendAvatar, onOpen: onOpenFriend)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("Chez \(friendName)"))
                     .accessibilityIdentifier("friend-book-owner")

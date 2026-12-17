@@ -1,5 +1,27 @@
 import Foundation
 
+/// Somebody a friend shares with, as their page shows them. Only one of the
+/// reader's own friends carries an id, whose page opens.
+struct FriendOfFriend: Identifiable, Hashable, Sendable {
+    let id: String
+    var userId: String?
+    var firstName: String?
+    var avatarHero: String?
+    var avatarColor: String?
+    /// Also the reader's friend.
+    var mutual: Bool
+
+    var avatar: AccountAvatar {
+        if let hero = avatarHero.flatMap(AvatarHero.init(graphQLName:)) { return .hero(hero) }
+        if let color = avatarColor.flatMap({ AvatarColor(rawValue: $0.lowercased()) }) { return .tinted(color) }
+        return .initials
+    }
+
+    var displayName: String {
+        firstName ?? String(localized: "Un lecteur")
+    }
+}
+
 /// Somebody the reader shares libraries with.
 struct Friend: Identifiable, Codable, Sendable {
     var id: String { userId }
@@ -380,17 +402,18 @@ enum FriendsAPI {
     }
 
     /// One page of a friend's library, newest first on the day each book was
-    /// shelved: what their "Livres" draws, under its status filter and its
-    /// format pill.
+    /// shelved: what their "Livres" draws, under its status filter or the
+    /// hearts a rail asked for, and its format pill.
     static func libraryPage(
         friendId: String,
         status: ReadingStatus?,
+        loved: Bool = false,
         format: BookFormat?,
         after: String?
     ) async throws -> (books: [FriendBook], hasMore: Bool) {
         #if DEBUG
         if Showcase.isOn {
-            return Showcase.friendLibraryPage(status: status, format: format, after: after)
+            return Showcase.friendLibraryPage(status: status, loved: loved, format: format, after: after)
         }
         #endif
         let data = try await GraphQLHelpers.fetch(
@@ -398,7 +421,7 @@ enum FriendsAPI {
             query: ShioriGraphQL.FriendLibraryPageQuery(
                 userId: friendId,
                 status: GraphQLHelpers.graphQLNullable(status.map(LibraryAPI.graphQLStatus)),
-                loved: .none,
+                loved: loved ? .some(true) : .none,
                 after: GraphQLHelpers.graphQLNullable(after),
                 format: GraphQLHelpers.graphQLNullable(format.map(LibraryAPI.graphQLFormat))
             )
@@ -425,6 +448,27 @@ enum FriendsAPI {
     /// A friend's statistics, from the books they share: their figures and
     /// the years they read, a cover per book, counted in the device time zone
     /// as the reader's own. Nil for somebody who is no longer a friend.
+    /// The people a friend shares with, the reader aside; empty for a stranger.
+    static func friendsOf(friendId: String) async throws -> [FriendOfFriend] {
+        #if DEBUG
+        if Showcase.isOn { return FriendOfFriend.previews }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.FriendFriendsQuery(userId: friendId)
+        )
+        return (data.friendFriends ?? []).enumerated().map { index, person in
+            FriendOfFriend(
+                id: person.userId ?? "other-\(index)",
+                userId: person.userId,
+                firstName: person.firstName,
+                avatarHero: person.avatarHero?.rawValue,
+                avatarColor: person.avatarColor?.rawValue,
+                mutual: person.mutual
+            )
+        }
+    }
+
     static func statistics(friendId: String) async throws -> FriendStatistics? {
         let data = try await GraphQLHelpers.fetch(
             GraphQLClient.shared.apollo,

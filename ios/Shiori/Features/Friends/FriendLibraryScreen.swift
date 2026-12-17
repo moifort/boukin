@@ -13,6 +13,8 @@ struct FriendLibraryScreen: View {
 
     @State private var model: FriendShelfListModel<FriendBook>
     @State private var status: ReadingStatus?
+    /// Opened from the hearts' rail: the books they love, until a status is chosen.
+    @State private var loved: Bool
     @State private var format: BookFormat?
     /// The formats the friend holds, kept from the first page shown without a
     /// format chosen, and grown as more pages come: the pills.
@@ -21,23 +23,27 @@ struct FriendLibraryScreen: View {
     @State private var openSeries: SeriesDestinationID?
     @State private var openAuthor: AuthorDestination?
 
-    /// - Parameter status: the status the view opens on, as the friend's
-    ///   statistics ask for their books read or their pile; nil for every one.
+    /// - Parameter filter: what the view opens on, as a rail of the Amis tab
+    ///   asks for the books in progress, the hearted ones, the read ones or
+    ///   the pile; `.all` for every one.
     init(
-        friendId: String, friendName: String, status: ReadingStatus? = nil, opensPile: Bool = false,
+        friendId: String, friendName: String, filter: FriendShelfFilter = .all, opensPile: Bool = false,
         client: FriendsClient = .live
     ) {
+        let status: ReadingStatus? = if case let .status(status) = filter { status } else { nil }
+        let loved = filter == .loved
         self.friendId = friendId
         self.opensPile = opensPile
         self.friendName = friendName
         self.client = client
         _status = State(initialValue: status)
+        _loved = State(initialValue: loved)
         // The view opens on its status and every format: that query's last
         // first page is read now, so the first frame carries it.
         _model = State(initialValue: FriendShelfListModel(
             ownedFlag: \.inLibrary,
             snapshot: "friend-books-\(friendId)",
-            query: Self.query(status: status, format: nil)
+            query: Self.query(status: status, loved: loved, format: nil)
         ))
     }
 
@@ -72,7 +78,8 @@ struct FriendLibraryScreen: View {
         // the title, as the reader's own pile and wishlist « Livres » say it.
         .scrollAwayBar(
             BookShelf.all.title,
-            subtitle: opensPile && status == .toRead ? String(localized: "Pile à lire") : nil
+            subtitle: loved ? String(localized: "Coups de cœur")
+                : opensPile && status == .toRead ? String(localized: "Pile à lire") : nil
         )
         .task(id: query) {
             await model.load(query: query, fetch: fetch)
@@ -107,14 +114,16 @@ struct FriendLibraryScreen: View {
 
     /// The whole library loaded, unfiltered, and empty.
     private var sharesNothing: Bool {
-        status == nil && format == nil && model.loadedQuery == query
+        status == nil && !loved && format == nil && model.loadedQuery == query
             && model.rows.isEmpty && model.errorMessage == nil
     }
 
     private func handle(_ action: BookShelfAction) {
         switch action {
         case let .openBook(book): openBook = model.rows.first { $0.id == book.id }
-        case let .selectStatus(status): self.status = status
+        case let .selectStatus(status):
+            self.status = status
+            loved = false
         case let .selectFormat(format): self.format = format
         // A friend's shelf offers no genre pill.
         case .selectGenre: break
@@ -151,16 +160,16 @@ struct FriendLibraryScreen: View {
         formats = BookFormat.allCases.filter { held.contains($0) || formats.contains($0) }
     }
 
-    private var query: String { Self.query(status: status, format: format) }
+    private var query: String { Self.query(status: status, loved: loved, format: format) }
 
-    private static func query(status: ReadingStatus?, format: BookFormat?) -> String {
-        "\(status?.rawValue ?? "all")-\(format?.rawValue ?? "all")"
+    private static func query(status: ReadingStatus?, loved: Bool, format: BookFormat?) -> String {
+        "\(loved ? "loved" : status?.rawValue ?? "all")-\(format?.rawValue ?? "all")"
     }
 
     private var fetch: FriendShelfListModel<FriendBook>.Fetch {
-        let (client, friendId, status, format) = (client, friendId, status, format)
+        let (client, friendId, status, loved, format) = (client, friendId, status, loved, format)
         return { after in
-            let page = try await client.libraryPage(friendId, status, format, after)
+            let page = try await client.libraryPage(friendId, status, loved, format, after)
             return (page.books, page.hasMore)
         }
     }

@@ -10,11 +10,13 @@ extension Showcase {
     /// the server cuts it — the dropped books left out unless asked for.
     static func friendLibraryPage(
         status: ReadingStatus?,
+        loved: Bool = false,
         format: BookFormat?,
         after: String?
     ) -> (books: [FriendBook], hasMore: Bool) {
         let kept = shelved.filter { book in
-            (status.map { book.status == $0 } ?? (book.status != .dropped))
+            (!loved || book.favorite)
+                && (status.map { book.status == $0 } ?? (book.status != .dropped))
                 && (format.map { book.format == $0 } ?? true)
         }
         let page = CursorPage(kept, limit: 60, after: after, cursor: \.id)

@@ -46,6 +46,17 @@ export type Friend = {
   shelf?: SharedShelfToday
 }
 
+/** Somebody a friend shares with, as the friend's page shows them: their
+ *  first name and the hero or colour they wear. Their id travels only when
+ *  they are the reader's friend too, whose page the reader may open. */
+export type FriendOfFriend = {
+  userId?: UserId
+  firstName?: string
+  avatar?: Avatar
+  /** Also the reader's friend. */
+  mutual: boolean
+}
+
 /** What a friend said of a story the reader also keeps: their stars, their
  *  heart, their note, as their own copy holds them — one per friend, however
  *  many copies of it they keep. */

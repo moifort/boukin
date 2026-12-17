@@ -27,6 +27,7 @@ struct FriendBookScreen: View {
     @State private var openAuthor: AuthorDestination?
     @State private var openNarrator: NarratorDestination?
     @State private var openVolume: Book?
+    @State private var openFriend: FriendPageDestination?
 
     init(
         friendId: String,
@@ -75,6 +76,10 @@ struct FriendBookScreen: View {
                     case let .awaitEdition(format): viewModel.awaitEdition(format)
                     case let .wish(format): await viewModel.wish(format)
                     case let .openVolume(volume): openVolume = volume
+                    case .openFriend:
+                        openFriend = FriendPageDestination(
+                            friendId: viewModel.friendId, name: friendName, avatar: entry.ownerAvatar
+                        )
                     }
                 }
             } else if let errorMessage = viewModel.errorMessage {
@@ -113,6 +118,9 @@ struct FriendBookScreen: View {
                 friendName: friendName,
                 seed: volume
             )
+        }
+        .pushesDetail(item: $openFriend) { friend in
+            FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
         }
         .pushesDetail(item: $openAwaited) { edition in
             AwaitedEditionScreen(edition: edition) {

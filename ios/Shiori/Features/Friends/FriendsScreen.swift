@@ -10,6 +10,7 @@ struct FriendsScreen: View {
     @State private var viewModel: FriendsViewModel
     @State private var openedBook: OpenedBook?
     @State private var route: FriendsRoute?
+    @State private var openFriend: FriendPageDestination?
     /// A friend another tab asked for: the page narrowed to them alone, back
     /// at its top.
     @Binding var friendRequest: String?
@@ -52,30 +53,19 @@ struct FriendsScreen: View {
                         friendName: entry.friendName ?? String(localized: "Un lecteur")
                     )
                 case let .openMyBook(book): openedBook = OpenedBook(bookId: book.id, friendId: nil, friendName: "")
-                case let .openLibrary(friend): route = .library(friend.userId, friend.displayName)
-                case let .openSeries(friend): route = .series(friend.userId, friend.displayName)
-                case let .openPile(friend): route = .pile(friend.userId, friend.displayName)
-                case let .openWishlist(friend): route = .wishlist(friend)
-                case let .openStatistics(friend): route = .statistics(friend)
+                case let .openLibrary(friend, filter): route = .library(friend.userId, friend.displayName, filter)
+                case let .openFriend(friend):
+                    openFriend = FriendPageDestination(friendId: friend.userId, name: friend.displayName, avatar: friend.avatar)
                 case .invite: await viewModel.invite()
                 case let .remove(friendId): await viewModel.remove(friendId)
                 case .refresh: await viewModel.load()
                 }
             }
             .navigationDestination(item: $route) { route in
-                switch route {
-                case let .library(friendId, name):
-                    FriendLibraryScreen(friendId: friendId, friendName: name).closesAsPushed()
-                case let .series(friendId, name):
-                    FriendSeriesListScreen(friendId: friendId, friendName: name).closesAsPushed()
-                case let .pile(friendId, name):
-                    FriendLibraryScreen(friendId: friendId, friendName: name, status: .toRead, opensPile: true).closesAsPushed()
-                case let .wishlist(friend):
-                    FriendWishlistScreen(friendId: friend.userId, friendName: friend.displayName, friendAvatar: friend.avatar)
-                        .closesAsPushed()
-                case let .statistics(friend):
-                    FriendStatisticsScreen(friend: friend).closesAsPushed()
-                }
+                FriendsRouteDestination(route: route)
+            }
+            .navigationDestination(item: $openFriend) { friend in
+                FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar).closesAsPushed()
             }
         } detail: { opened in
             if let friendId = opened.friendId {
@@ -89,6 +79,7 @@ struct FriendsScreen: View {
             guard let friendId else { return }
             friendRequest = nil
             route = nil
+            openFriend = nil
             openedBook = nil
             Task { await viewModel.show(only: friendId) }
         }
@@ -123,29 +114,6 @@ struct FriendsScreen: View {
         guard let welcomedFriend, viewModel.friends.contains(where: { $0.userId == welcomedFriend }) else { return nil }
         return welcomedFriend
     }
-}
-
-/// What a row of the tab pushes: one friend's library, series, pile,
-/// wishlist or statistics.
-private enum FriendsRoute: Hashable, Identifiable {
-    case library(String, String)
-    case series(String, String)
-    case pile(String, String)
-    case wishlist(Friend)
-    case statistics(Friend)
-
-    var id: String {
-        switch self {
-        case let .library(friendId, _): "library-\(friendId)"
-        case let .series(friendId, _): "series-\(friendId)"
-        case let .pile(friendId, _): "pile-\(friendId)"
-        case let .wishlist(friend): "wishlist-\(friend.userId)"
-        case let .statistics(friend): "statistics-\(friend.userId)"
-        }
-    }
-
-    static func == (left: Self, right: Self) -> Bool { left.id == right.id }
-    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 /// A book opened from a cover: a friend's, or the reader's own when the

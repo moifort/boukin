@@ -1,0 +1,47 @@
+import SwiftUI
+
+/// The rails of a friends' shelf: what they are reading, what they hearted,
+/// what they finished, what waits on their pile. A rail with nothing in it is
+/// not drawn. With more than one friend shown, each cover says whose it is.
+struct FriendShelfRails: View {
+    let shelf: FriendsShelf
+    /// Every friend, for the avatar a cover wears.
+    let friends: [Friend]
+    /// One friend shown: the rails speak of them in the singular, the corners stay bare.
+    let isOne: Bool
+    /// One friend shown: a rail's title opens their "Livres" on what it shows.
+    var onSeeAll: ((FriendShelfFilter) -> Void)? = nil
+    let onOpen: (FriendsShelfEntry) -> Void
+
+    var body: some View {
+        rail("Lecture en cours", shelf.reading, context: .recent, opens: .status(.reading))
+        // The title says they are hearted: the foot names the genre instead.
+        rail("Derniers coups de cœur", shelf.favorites, context: .genre, opens: .loved)
+        rail("Terminés récemment", shelf.finished, context: .read, opens: .status(.read))
+        rail(isOne ? "Sur sa pile" : "Sur leur pile", shelf.pile, context: .pile, opens: .status(.toRead))
+    }
+
+    @ViewBuilder
+    private func rail(
+        _ title: LocalizedStringKey, _ entries: [FriendsShelfEntry], context: PosterLabel.Context,
+        opens filter: FriendShelfFilter
+    ) -> some View {
+        if !entries.isEmpty {
+            FriendsRail(
+                title: title,
+                onSeeAll: onSeeAll.map { seeAll in { seeAll(filter) } },
+                items: entries.map { entry in
+                    FriendsRail.Item(
+                        id: entry.id,
+                        book: entry.book.book,
+                        label: PosterLabel.of(entry.book.book, in: context),
+                        friendName: isOne ? nil : (entry.friendName ?? String(localized: "Un lecteur")),
+                        friendAvatar: entry.avatar(among: friends)
+                    )
+                }
+            ) { item in
+                if let entry = entries.first(where: { $0.id == item.id }) { onOpen(entry) }
+            }
+        }
+    }
+}

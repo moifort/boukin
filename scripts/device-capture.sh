@@ -33,7 +33,7 @@
 #              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books
 #              | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion | awaited-series | series-undated
 #              | announced-volume-out | announced-volume-out-audio
-#              | statistics | statistics-first | genres | genres-first | friend-statistics | friend-pile | friend-wishlist | friend-wish | friends-one | friends-empty | friends-many
+#              | statistics | statistics-first | genres | genres-first | friend-page | friend-pile | friend-wishlist | friend-wish | friends-one | friends-empty | friends-many
 #              | friends-five | friends-nine | friends-ten
 #              recommending to a friend: recommend-book | recommend-book-sent | recommend-sheet
 #              | recommend-sent | recommend-finished | friend-book-recommended
@@ -80,7 +80,7 @@ screen_flag() {
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
       | onboarding-audible-failed | onboarding-amazon \
       | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
-      | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-statistics | friend-pile | friend-wishlist | friend-wish | friends-one | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
+      | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-page | friend-pile | friend-wishlist | friend-wish | friends-one | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
       | friend-book-recommended | book-friend-comments | friend-book-comments | books | books-pile | books-genre | books-genre-empty \
       | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard)

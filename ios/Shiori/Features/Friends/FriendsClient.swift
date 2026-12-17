@@ -6,7 +6,9 @@ import Foundation
 struct FriendsClient: Sendable {
     var friends: @Sendable () async throws -> [Friend]
     var myShelf: @Sendable () async throws -> FriendProfile
-    var libraryPage: @Sendable (_ friendId: String, _ status: ReadingStatus?, _ format: BookFormat?, _ after: String?)
+    var libraryPage: @Sendable (
+        _ friendId: String, _ status: ReadingStatus?, _ loved: Bool, _ format: BookFormat?, _ after: String?
+    )
         async throws -> (books: [FriendBook], hasMore: Bool)
     var sagaPage: @Sendable (_ friendId: String, _ state: SeriesState?, _ loved: Bool, _ after: String?)
         async throws -> (sagas: [FriendSaga], hasMore: Bool)
@@ -31,6 +33,8 @@ struct FriendsClient: Sendable {
     var wishes: @Sendable (_ friendId: String) async throws -> [Wish] = { _ in [] }
     /// One friend's statistics page; nil for somebody no longer a friend.
     var statistics: @Sendable (_ friendId: String) async throws -> FriendStatistics? = { _ in nil }
+    /// The people a friend shares with, at the foot of their page.
+    var friendsOf: @Sendable (_ friendId: String) async throws -> [FriendOfFriend] = { _ in [] }
     /// What the friends said of a friend's book, and the reader's own note.
     var opinions: @Sendable (_ friendId: String, _ bookId: String) async throws -> FriendOpinions = { _, _ in
         FriendOpinions()
@@ -44,7 +48,7 @@ extension FriendsClient {
     static let live = FriendsClient(
         friends: { try await FriendsAPI.friends() },
         myShelf: { try await FriendsAPI.myShelf() },
-        libraryPage: { try await FriendsAPI.libraryPage(friendId: $0, status: $1, format: $2, after: $3) },
+        libraryPage: { try await FriendsAPI.libraryPage(friendId: $0, status: $1, loved: $2, format: $3, after: $4) },
         sagaPage: { try await FriendsAPI.sagaPage(friendId: $0, state: $1, loved: $2, after: $3) },
         book: { try await FriendsAPI.book(friendId: $0, bookId: $1) },
         audio: { try await FriendsAPI.audio(friendId: $0, bookId: $1) },
@@ -60,6 +64,7 @@ extension FriendsClient {
         friendsShelf: { try await FriendsAPI.friendsShelf(friendIds: $0) },
         wishes: { try await FriendsAPI.wishes(friendId: $0) },
         statistics: { try await FriendsAPI.statistics(friendId: $0) },
+        friendsOf: { try await FriendsAPI.friendsOf(friendId: $0) },
         opinions: { try await BookAPI.friendBookOpinions(friendId: $0, bookId: $1) },
         sagaVolumes: { try await FriendsAPI.sagaVolumes(friendId: $0, seriesId: $1) }
     )
@@ -68,7 +73,7 @@ extension FriendsClient {
     static let preview = FriendsClient(
         friends: { Friend.previews },
         myShelf: { .preview },
-        libraryPage: { _, _, _, _ in (FriendProfile.preview.favorites + FriendProfile.preview.reading, false) },
+        libraryPage: { _, _, _, _, _ in (FriendProfile.preview.favorites + FriendProfile.preview.reading, false) },
         sagaPage: { _, _, _, _ in (FriendSaga.previews, false) },
         book: { _, _ in .preview },
         audio: { _, _ in .available },
@@ -82,6 +87,7 @@ extension FriendsClient {
         friendsShelf: { ids in FriendsShelf.preview.narrowed(to: ids) },
         wishes: { _ in Wishlist.preview.wishes },
         statistics: { _ in FriendStatistics(dashboard: .preview, years: ReadingYear.preview) },
+        friendsOf: { _ in FriendOfFriend.previews },
         opinions: { _, _ in .friendBookPreview },
         sagaVolumes: { _, _ in FriendBook.previewSaga }
     )

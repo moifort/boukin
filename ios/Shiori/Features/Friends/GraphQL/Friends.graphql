@@ -270,6 +270,18 @@ mutation AddFriendBook(
   }
 }
 
+# The people a friend shares with, at the foot of their page: a first name and
+# an avatar each, an id only for the reader's own friends.
+query FriendFriends($userId: UserId!) {
+  friendFriends(userId: $userId) {
+    userId
+    firstName
+    avatarHero
+    avatarColor
+    mutual
+  }
+}
+
 # A friend's statistics page, drawn as the reader's own: their figures and the
 # years they read, from the books they share only. Asked from that page alone.
 query FriendStatistics($userId: UserId!, $timeZone: TimeZone!) {

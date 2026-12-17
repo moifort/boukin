@@ -193,3 +193,13 @@ extension FriendSaga {
         ),
     ]
 }
+
+extension FriendOfFriend {
+    /// Two of the reader's friends, then two strangers to them.
+    static let previews: [FriendOfFriend] = [
+        FriendOfFriend(id: "lea", userId: "lea", firstName: "Léa", avatarHero: "HERMIONE", mutual: true),
+        FriendOfFriend(id: "hugo", userId: "hugo", firstName: "Hugo", avatarColor: "green", mutual: true),
+        FriendOfFriend(id: "other-2", firstName: "Margaux", avatarHero: "ARYA", mutual: false),
+        FriendOfFriend(id: "other-3", firstName: "Paul", avatarColor: "orange", mutual: false),
+    ]
+}

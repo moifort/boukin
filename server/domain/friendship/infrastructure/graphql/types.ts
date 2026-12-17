@@ -17,7 +17,12 @@ import {
 import { SeriesMembershipType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
 import { FriendActivityKindEnum } from '~/domain/friendship/infrastructure/graphql/enums'
-import type { Friend, FriendBookOpinions, FriendOpinion } from '~/domain/friendship/types'
+import type {
+  Friend,
+  FriendBookOpinions,
+  FriendOfFriend,
+  FriendOpinion,
+} from '~/domain/friendship/types'
 import type {
   FriendBook,
   FriendFavorite,
@@ -332,6 +337,41 @@ export const FriendActivityType = builder.objectRef<SharedActivity>('FriendActiv
       description:
         'The cover its owner’s page draws: the one they picked, else their photo, else the publisher’s.',
       resolve: async ({ book }) => (await BookQuery.coverUrlOf(book)) ?? null,
+    }),
+  }),
+})
+
+export const FriendOfFriendType = builder.objectRef<FriendOfFriend>('FriendOfFriend').implement({
+  description:
+    'Somebody a friend shares with, as the friend’s page shows them: a first name and an avatar.',
+  fields: (t) => ({
+    userId: t.field({
+      type: 'UserId',
+      nullable: true,
+      description: 'Theirs only when they are the reader’s friend too, whose page opens.',
+      resolve: (person) => person.userId ?? null,
+    }),
+    firstName: t.string({
+      nullable: true,
+      description: 'Null for an account that never finished its onboarding.',
+      resolve: (person) => person.firstName ?? null,
+    }),
+    avatarHero: t.field({
+      type: AvatarHeroEnum,
+      nullable: true,
+      description: 'The hero they wear as an avatar. Null with a colour, a photo or no avatar.',
+      resolve: (person) => (person.avatar?.kind === 'hero' ? person.avatar.hero : null),
+    }),
+    avatarColor: t.field({
+      type: AvatarColorEnum,
+      nullable: true,
+      description:
+        'The colour their initials are drawn on. Null with a hero, a photo or no avatar.',
+      resolve: (person) => (person.avatar?.kind === 'initials' ? person.avatar.color : null),
+    }),
+    mutual: t.boolean({
+      description: 'Whether they are the reader’s friend too.',
+      resolve: (person) => person.mutual,
     }),
   }),
 })

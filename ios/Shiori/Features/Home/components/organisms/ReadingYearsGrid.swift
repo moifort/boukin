@@ -7,7 +7,7 @@ import SwiftUI
 /// Each year shows all its books; the years are added, the latest first, while
 /// the covers already shown stay under eighty: the year that starts below the
 /// line is shown whole, past it if need be. « Voir plus » adds the next years
-/// by the same measure.
+/// by the same measure. Where the grid ends the page, every year shows at once.
 ///
 /// Plain thumbnails, decoded at the size they are drawn: a few dozen of them
 /// cost no more to scroll than a library row.
@@ -15,6 +15,8 @@ struct ReadingYearsGrid: View {
     let years: [ReadingYear]
     let currentYear: Int
     let onOpen: (Book) -> Void
+    /// Every year at once, without « Voir plus »: where the grid ends the page.
+    var showsAll = false
 
     static let columns = 9
     /// About the covers a page of years holds before « Voir plus ».
@@ -48,7 +50,7 @@ struct ReadingYearsGrid: View {
     }
 
     var body: some View {
-        let shown = Self.shownCount(of: years, pages: pages)
+        let shown = showsAll ? years.count : Self.shownCount(of: years, pages: pages)
         VStack(alignment: .leading, spacing: 22) {
             ForEach(years.prefix(shown)) { year in
                 row(year)

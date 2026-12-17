@@ -7,6 +7,8 @@ struct FriendWishScreen: View {
     private let coverClient: ReleaseCoverClient
     private let friendAvatar: AccountAvatar
     @State private var openedFromSaga: ReleaseSagaDestination?
+    @State private var openFriend: FriendPageDestination?
+    private let friendId: String
     @State private var viewModel: FriendWishViewModel
     @Environment(\.dismiss) private var dismissPresentation
     @Environment(\.detailClosing) private var closing
@@ -25,6 +27,7 @@ struct FriendWishScreen: View {
     ) {
         self.coverClient = coverClient
         self.friendAvatar = friendAvatar
+        self.friendId = friendId
         _viewModel = State(initialValue: FriendWishViewModel(
             wish: wish, friendId: friendId, friendName: friendName, client: client
         ))
@@ -51,8 +54,14 @@ struct FriendWishScreen: View {
             sagaCurrentId: viewModel.saga.currentId,
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
             onOpenSagaVolume: { openedFromSaga = .volume($0) },
-            onOpenSagaLacking: { openedFromSaga = .lacking($0) }
+            onOpenSagaLacking: { openedFromSaga = .lacking($0) },
+            onOpenFriend: {
+                openFriend = FriendPageDestination(friendId: friendId, name: viewModel.friendName, avatar: friendAvatar)
+            }
         )
+        .pushesDetail(item: $openFriend) { friend in
+            FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
+        }
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)

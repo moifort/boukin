@@ -1469,22 +1469,6 @@
         }
       }
     },
-    "%lld sur sa pile" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld on their pile"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sur sa pile"
-          }
-        }
-      }
-    },
     "%lld séries" : {
       "localizations" : {
         "en" : {
@@ -2805,6 +2789,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Amis"
+          }
+        }
+      }
+    },
+    "Amis depuis %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Friends since %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amis depuis %@"
           }
         }
       }
@@ -7321,6 +7321,22 @@
         }
       }
     },
+    "Détails" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails"
+          }
+        }
+      }
+    },
     "Dév. perso" : {
       "localizations" : {
         "en" : {
@@ -7381,6 +7397,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Effacer"
+          }
+        }
+      }
+    },
+    "En commun" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mutual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En commun"
           }
         }
       }
@@ -10389,6 +10421,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Les %1$lld livres de « %2$@ » passeront dans « %3$@ », et « %4$@ » sera supprimée avec votre note."
+          }
+        }
+      }
+    },
+    "Les amis de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s friends"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les amis de %@"
           }
         }
       }
@@ -14921,22 +14969,6 @@
         }
       }
     },
-    "Retirer %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retirer %@"
-          }
-        }
-      }
-    },
     "Retirer %@ de vos amis ?" : {
       "localizations" : {
         "en" : {
@@ -15253,22 +15285,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien de nouveau depuis la dernière fois."
-          }
-        }
-      }
-    },
-    "Rien de terminé parmi ses livres partagés." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing finished among their shared books."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien de terminé parmi ses livres partagés."
           }
         }
       }
@@ -16389,38 +16405,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Statistiques"
-          }
-        }
-      }
-    },
-    "Statistiques de %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@'s statistics"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistiques de %@"
-          }
-        }
-      }
-    },
-    "Statistiques indisponibles" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistics unavailable"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistiques indisponibles"
           }
         }
       }
@@ -18265,6 +18249,22 @@
         }
       }
     },
+    "Voir la fiche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View profile"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir la fiche"
+          }
+        }
+      }
+    },
     "Voir la sortie" : {
       "localizations" : {
         "en" : {
@@ -19449,6 +19449,22 @@
         }
       }
     },
+    "coups de cœur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "favorites"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "coups de cœur"
+          }
+        }
+      }
+    },
     "d'écoute" : {
       "localizations" : {
         "en" : {
@@ -19781,6 +19797,22 @@
         }
       }
     },
+    "livre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "livre"
+          }
+        }
+      }
+    },
     "livre lu en %@" : {
       "localizations" : {
         "en" : {
@@ -19793,6 +19825,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "livre lu en %@"
+          }
+        }
+      }
+    },
+    "livres" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "books"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "livres"
           }
         }
       }

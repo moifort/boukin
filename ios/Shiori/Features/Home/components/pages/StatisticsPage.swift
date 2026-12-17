@@ -11,18 +11,7 @@ struct StatisticsPage: View {
     /// The years read, a cover per book. Nil while they are fetched: the wall
     /// stands as its shapes, the years' place is left empty.
     let years: [ReadingYear]?
-    /// Whose statistics these are: nil for the reader's own, a friend for
-    /// theirs, worked out from the books they share. A friend's page wears
-    /// their tag in the bar, as their book page does, and opens neither their
-    /// favourites nor the genres, which are the reader's own screens.
-    var friend: Owner? = nil
     let onAction: (HomeAction) -> Void
-
-    /// The friend a page belongs to, as their tag draws them.
-    struct Owner {
-        let name: String
-        let avatar: AccountAvatar
-    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -34,6 +23,7 @@ struct StatisticsPage: View {
             ? String(localized: "livres lus en \(year)")
             : String(localized: "livre lu en \(year)")
     }
+
     private var booksRead: [Book] { years?.flatMap(\.books) ?? [] }
 
     var body: some View {
@@ -43,25 +33,12 @@ struct StatisticsPage: View {
                     hero
                 }
 
-                StatisticsChart(
-                    currentYear: dashboard.currentYear,
-                    booksPerYear: dashboard.booksPerYear,
-                    pagesPerMonth: dashboard.pagesPerMonth,
-                    hoursPerMonth: dashboard.hoursPerMonth,
-                    hasAudiobooks: dashboard.hasAudiobooks,
-                    hasPrintedBooks: dashboard.hasPrintedBooks
+                StatisticsSections(
+                    dashboard: dashboard,
+                    years: years,
+                    onOpenBook: { onAction(.openBook($0)) },
+                    onOpenGenres: { onAction(.openGenres) }
                 )
-                .padding(.top, 24)
-                .background(alignment: .top) { tint }
-
-                // A failed fetch leaves the years out rather than a title alone.
-                if !hasRead || years?.isEmpty != true {
-                    yearsSection
-                        .padding(.top, 44)
-                }
-
-                genresSection
-                    .padding(.top, 40)
             }
             .padding(.bottom, 32)
             .animation(reduceMotion ? nil : .smooth, value: years)
@@ -84,15 +61,6 @@ struct StatisticsPage: View {
             // Said by the hero's own label; the title stays for VoiceOver and
             // the back button's menu.
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-            if let friend {
-                // Whose figures these are, as on the friend's book page.
-                ToolbarItem(placement: .topBarTrailing) {
-                    FriendToolbarTag(name: friend.name, avatar: friend.avatar)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("Statistiques de \(friend.name)"))
-                        .accessibilityIdentifier("friend-statistics-owner")
-                }
-            }
         }
     }
 
@@ -131,9 +99,7 @@ struct StatisticsPage: View {
                 Text("Aucun livre lu")
                     .font(.system(size: 34, weight: .heavy))
                     .padding(.top, 4)
-                Text(friend == nil
-                    ? "Terminez un livre : sa couverture prendra place ici."
-                    : "Rien de terminé parmi ses livres partagés.")
+                Text("Terminez un livre : sa couverture prendra place ici.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.85))
                     .padding(.top, 2)
@@ -145,18 +111,15 @@ struct StatisticsPage: View {
                     pill(
                         dashboard.favoriteCount > 0 ? "\(dashboard.favoriteCount) favoris" : "– favoris",
                         systemImage: "heart.fill",
-                        opens: friend == nil && dashboard.favoriteCount > 0
+                        opens: dashboard.favoriteCount > 0
                     )
                 }
-                // A friend's favourites are a figure, not a list: shown at full
-                // strength, as the pile beside it, but not tapped.
-                .disabled(friend == nil && dashboard.favoriteCount == 0)
-                .allowsHitTesting(friend == nil)
+                .disabled(dashboard.favoriteCount == 0)
                 Button {
                     onAction(.showLibrary(LibraryRequest(filter: .status(.toRead))))
                 } label: {
                     pill(
-                        friend == nil ? "\(dashboard.toReadCount) sur la pile" : "\(dashboard.toReadCount) sur sa pile",
+                        "\(dashboard.toReadCount) sur la pile",
                         systemImage: "bookmark.fill",
                         opens: dashboard.toReadCount > 0
                     )
@@ -183,90 +146,6 @@ struct StatisticsPage: View {
         }
         .font(.subheadline.weight(.semibold))
         .fixedSize()
-    }
-
-    /// The colours of the last book read under the figures, faded in from the
-    /// wall's black foot and out again: one cover blurred once, as a hero's.
-    @ViewBuilder private var tint: some View {
-        if let url = booksRead.lazy.compactMap(\.coverURL).first {
-            CoverEffectImage(url: url, effect: .backdrop) { Color.clear }
-                .frame(height: 380)
-                .scaleEffect(1.5)
-                .opacity(0.45)
-                .mask {
-                    // Eased in from the wall's black foot and out again: a
-                    // straight ramp showed its two ends as lines.
-                    LinearGradient(
-                        stops: (0...12).map { step in
-                            let t = Double(step) / 12
-                            let rise = min(1, t / 0.4), fall = min(1, (1 - t) / 0.4)
-                            let ease = { (x: Double) in x * x * (3 - 2 * x) }
-                            return .init(color: .black.opacity(ease(rise) * ease(fall)), location: t)
-                        },
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-                .padding(.top, -90)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-
-    // MARK: - Sections
-
-    private func header(_ title: LocalizedStringKey, opens action: (() -> Void)? = nil) -> some View {
-        Group {
-            if let action {
-                Button(action: action) {
-                    HStack(spacing: 6) {
-                        Text(title)
-                        Image(systemName: "chevron.right")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            } else {
-                Text(title)
-            }
-        }
-        .font(.title2.weight(.bold))
-        .foregroundStyle(.white)
-        .accessibilityAddTraits(.isHeader)
-        .padding(.horizontal, 20)
-    }
-
-    @ViewBuilder private var yearsSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            header("Livres lus, année par année")
-            Group {
-                if !hasRead {
-                    ReadingYearsPlaceholder(currentYear: dashboard.currentYear)
-                } else if let years {
-                    ReadingYearsGrid(years: years, currentYear: dashboard.currentYear) { book in
-                        onAction(.openBook(book))
-                    }
-                    .transition(.opacity)
-                } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-    }
-
-    private var genresSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header("Genres lus", opens: friend == nil ? { onAction(.openGenres) } : nil)
-            if dashboard.genres.isEmpty {
-                GenrePostersPlaceholder()
-            } else {
-                GenrePosters(genres: dashboard.genres, books: booksRead, onOpen: friend == nil ? { onAction(.openGenres) } : nil)
-            }
-        }
     }
 }
 
@@ -307,15 +186,6 @@ extension ReadingYear {
 #Preview("Loading") {
     NavigationStack {
         StatisticsPage(dashboard: .preview, years: nil) { _ in }
-    }
-}
-
-#Preview("A friend's") {
-    NavigationStack {
-        StatisticsPage(
-            dashboard: .preview, years: ReadingYear.preview,
-            friend: .init(name: "Camille", avatar: .tinted(.green))
-        ) { _ in }
     }
 }
 

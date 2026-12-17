@@ -51,7 +51,12 @@ import {
   subgenreOf,
 } from '~/domain/friendship/business-rules'
 import { FriendshipQuery } from '~/domain/friendship/query'
-import type { Friend, FriendBookOpinions, FriendOpinion } from '~/domain/friendship/types'
+import type {
+  Friend,
+  FriendBookOpinions,
+  FriendOfFriend,
+  FriendOpinion,
+} from '~/domain/friendship/types'
 import type { ReleaseView } from '~/domain/release/types'
 import type { DescribeRefusal } from '~/domain/release/use-case'
 import { type FollowedSaga, followedSagasOf, genreOf } from '~/domain/series/business-rules'
@@ -240,6 +245,38 @@ export namespace FriendshipUseCase {
           : [],
       )
       .sort((left, right) => (left.firstName ?? '').localeCompare(right.firstName ?? ''))
+  }
+
+  /** The people a friend shares with, the reader aside: the reader's own
+   *  friends among them first, then the others, each group by first name.
+   *  Answers `'not-friends'` for anybody the reader is not friends with. */
+  export const friendsOfFriend = async (
+    userId: UserId,
+    friendId: UserId,
+  ): Promise<FriendOfFriend[] | 'not-friends'> => {
+    const [mine, theirs] = await Promise.all([
+      FriendshipQuery.friendsOf(userId),
+      FriendshipQuery.friendsOf(friendId),
+    ])
+    if (!mine.includes(friendId)) return 'not-friends'
+    const others = theirs.filter((id) => id !== userId)
+    const profiles = await UserQuery.profilesOf(others)
+    return others
+      .map((id) => {
+        const profile = profiles.get(id)
+        const mutual = mine.includes(id)
+        return {
+          ...(mutual ? { userId: id } : {}),
+          firstName: profile?.firstName,
+          ...(profile?.avatar?.kind === 'photo' ? {} : { avatar: profile?.avatar }),
+          mutual,
+        }
+      })
+      .sort(
+        (left, right) =>
+          Number(right.mutual) - Number(left.mutual) ||
+          (left.firstName ?? '').localeCompare(right.firstName ?? ''),
+      )
   }
 
   /** One friend's statistics page, worked out from the books they share only.

@@ -19,8 +19,8 @@ import SwiftUI
 /// A friend an invitation just joined arrives with a welcome: their avatar
 /// grows into its place, ringed in white, in a burst of confetti.
 ///
-/// An avatar held offers "Retirer", which asks before stopping the sharing,
-/// in a dialog hung on that avatar.
+/// An avatar held offers "Voir la fiche", their own page, and "Retirer", which
+/// asks before stopping the sharing, in a dialog hung on that avatar.
 struct FriendAvatarPicker: View {
     struct Item: Identifiable {
         let id: String
@@ -32,7 +32,9 @@ struct FriendAvatarPicker: View {
     let selected: String?
     /// The friend just joined, welcomed while it is set.
     var welcomed: String? = nil
-    /// A friend removed, once the reader confirmed. Nil offers no menu.
+    /// A friend's own page asked for from their avatar's menu.
+    var onOpen: ((String) -> Void)? = nil
+    /// A friend removed, once the reader confirmed. Nil offers no "Retirer".
     var onRemove: ((String) -> Void)? = nil
     let onToggle: (String) -> Void
 
@@ -137,6 +139,11 @@ struct FriendAvatarPicker: View {
         .accessibilityLabel(Text(item.name))
         .accessibilityAddTraits(isPicked ? .isSelected : [])
         .contextMenu {
+            if let onOpen {
+                Button { onOpen(item.id) } label: {
+                    Label("Voir la fiche", systemImage: "person.crop.circle")
+                }
+            }
             if onRemove != nil {
                 Button(role: .destructive) {
                     removing = item.id

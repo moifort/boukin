@@ -8,6 +8,8 @@ enum FriendBookAction {
     case openAuthor(AuthorDestination)
     /// A narrator's page, from the hero's "Lu par" line.
     case openNarrator(NarratorDestination)
+    /// The friend's own page, from their avatar and name in the bar.
+    case openFriend
     /// An edition awaited, opened as Découvrir opens it.
     case openAwaited(AwaitedEdition)
     case stopAwaiting(AwaitedEdition)
@@ -95,7 +97,9 @@ struct FriendBookPage: View {
             // Whose book it is, in the bar beside the close button rather than
             // over the cover: the bar's own glass, at its buttons' height.
             ToolbarItem(placement: .topBarTrailing) {
-                FriendToolbarTag(name: friendName, avatar: entry.ownerAvatar)
+                FriendToolbarTag(name: friendName, avatar: entry.ownerAvatar) {
+                    Task { await onAction(.openFriend) }
+                }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("Chez \(friendName)"))
                     .accessibilityIdentifier("friend-book-owner")

@@ -14,12 +14,14 @@ struct FriendsRail: View {
     }
 
     let title: LocalizedStringKey
+    /// Opens every book the rail stands for; nil leaves the title bare.
+    var onSeeAll: (() -> Void)? = nil
     let items: [Item]
     let onOpen: (Item) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            RowHeader(title: title, style: .inline)
+            RowHeader(title: title, style: .inline, action: onSeeAll)
                 .padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 13) {
