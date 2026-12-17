@@ -92,11 +92,14 @@ The e2e build signs the test readers in by **Firebase email and password** inste
      checkout, generate the Apollo code, then `run.sh`), `results` (the last run and the
      screens as a tar on stdout), `status` (GUI session, locks, passwords, sleep settings).
      From pi6:
-     `ssh -i ~/.claude/taches-donnees/shiori-e2e-ios/ssh/id_ed25519 -o StrictHostKeyChecking=accept-new thibaut@192.168.1.147 run`
-   - The Mac is reached by its address (the container has no mDNS): 192.168.1.147, reserved on
-     the UniFi gateway on 2026-12-02 (client "MacBookPro Tibo (E2E iOS)"). The reservation follows
-     the Wi-Fi MAC the Mac shows this network, a private address: keep it "Fixed" in the
-     network's settings, never "Rotating", or the reservation is lost.
+     `ssh -i ~/.claude/taches-donnees/shiori-e2e-ios/ssh/id_ed25519 -o StrictHostKeyChecking=accept-new thibaut@192.168.1.225 run`
+   - The Mac is reached by its address (the container has no mDNS): 192.168.1.225, reserved on
+     the UniFi gateway on 2026-12-17 (client "MacBookPro Tibo (E2E iOS)"). The reservation follows
+     the Wi-Fi MAC the Mac shows this network: its hardware address `bc:d0:74:1a:2a:cf`, the
+     network's "Private Wi-Fi address" being off ("Non"). Leave it off: "Fixed" or "Rotating"
+     shows another MAC and the reservation is lost (a rotating one lost it on 2026-12-13). Should it move anyway,
+     the container's `~/.ssh/config` sends it through `find-mac.sh` (in the same data
+     directory), which finds the Mac on 192.168.1.0/24 by its host key (alias `shiori-e2e-mac`).
 4. **Keep the Mac reachable at night** (Terminal, the user's own password):
    - `sudo pmset -c sleep 0 disksleep 0 womp 1`: on power, the system never sleeps (the display
      may) and wakes for network access.
