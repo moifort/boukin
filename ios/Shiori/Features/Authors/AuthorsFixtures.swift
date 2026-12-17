@@ -51,7 +51,11 @@ extension AuthorPage {
             ),
         ],
         books: [.preview],
-        booksNotHeld: [AuthorWork(title: "Le Prince bâtard", publishedIn: 2013, coverURL: nil)]
+        booksNotHeld: [
+            AuthorWork(title: "Le Prince bâtard", publishedIn: 2013, coverURL: nil, language: .fr),
+            // Never translated: tagged with its language on the rail.
+            AuthorWork(title: "The Wilful Princess and the Piebald Prince", publishedIn: 2013, coverURL: nil, language: .en),
+        ]
     )
 }
 
@@ -66,5 +70,14 @@ extension AuthorsClient {
         list: { limit, after, _ in
             CursorPage(FollowedAuthor.previews, limit: limit, after: after, cursor: \.id)
         }
+    )
+}
+
+extension AuthorWork {
+    static let preview = AuthorWork(
+        title: "Le Diable et l'Eau sombre",
+        publishedIn: 2021,
+        coverURL: nil,
+        language: .fr
     )
 }

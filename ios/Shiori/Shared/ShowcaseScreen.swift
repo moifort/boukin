@@ -57,6 +57,13 @@ struct ShowcaseScreen: View {
     }()
 
     /// A friend's wishlist: the showcase wishes, without whom they came from.
+    /// The previews' client, the work described as the server would describe it.
+    private static var authorWorkClient: DiscoverClient {
+        var client = DiscoverClient.preview
+        client.describe = { Showcase.release(of: $0) ?? .preview }
+        return client
+    }
+
     private static var friendWishesClient: FriendsClient {
         var client = FriendsClient.preview
         let wishes = wishlist.wishes.map { wish in
@@ -746,12 +753,20 @@ struct ShowcaseScreen: View {
                 }
             } }
         case "author-work":
-            NavigationStack {
-                AuthorWorkPage(
-                    work: AuthorWork(title: "Le Prince bâtard", publishedIn: 2013, coverURL: nil),
-                    author: "Robin Hobb", isAdding: false
-                ) {}
-            }
+            // Pushed over the author's page, as the app opens it: a back button.
+            inTab(.library) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    AuthorWorkScreen(
+                        work: AuthorWork(
+                            title: AuthorWork.preview.title, publishedIn: 2021,
+                            coverURL: Showcase.cover("diable-eau-sombre"), language: .fr
+                        ),
+                        authorKey: "stuart-turton", author: "Stuart Turton",
+                        client: Self.authorWorkClient
+                    )
+                    .environment(\.detailClosing, .pushed)
+                }
+            } }
         case "annex-volume":
             NavigationStack {
                 AnnexVolumePage(

@@ -509,6 +509,20 @@ extension Showcase {
             release.described = true
             return release
         }
+        if case let .authorWork(_, title) = item, title == AuthorWork.preview.title {
+            var release = AuthorWork.preview.release(author: "Stuart Turton")
+            release.synopsis = local(
+                "1634. Le détective Samuel Pipps embarque enchaîné sur un navire de la Compagnie des Indes, avec son fidèle Arent Hayes. À bord, un démon semble frapper : l'enquête commence en pleine mer.",
+                "1634. Detective Samuel Pipps boards an East India Company ship in chains, with his loyal Arent Hayes. On board, a demon seems to strike: the inquiry begins at sea."
+            )
+            release.coverURL = cover("diable-eau-sombre")
+            release.genre = .crime
+            release.publisher = "Sonatine"
+            release.pageCount = 576
+            release.storeURL = URL(string: "https://www.amazon.fr/dp/2355847844")
+            release.described = true
+            return release
+        }
         guard case let .suggestion(id, _) = item,
               let suggestion = monthlyDiscoveries.suggestions.first(where: { $0.id == id }),
               let pick = discoveryPicks.first(where: { $0.slug == id })

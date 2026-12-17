@@ -163,6 +163,9 @@ enum ReleaseItem: Hashable, Sendable {
     /// A book on a friend's wishlist: described as the reader's own wishes
     /// are, the friendship checked by the server.
     case friendWish(friendId: String, id: String)
+    /// A book an author's page offers to discover, by the author's key and
+    /// its title in the bibliography of the reader's language.
+    case authorWork(authorKey: String, title: String)
 }
 
 enum ReleaseAPI {
@@ -240,6 +243,10 @@ private extension ReleaseItem {
         case let .friendWish(friendId, id):
             ShioriGraphQL.ReleaseItemInput(
                 friendWish: .some(ShioriGraphQL.FriendWishReleaseInput(friendId: friendId, wishId: id))
+            )
+        case let .authorWork(authorKey, title):
+            ShioriGraphQL.ReleaseItemInput(
+                authorWork: .some(ShioriGraphQL.AuthorWorkReleaseInput(authorKey: authorKey, title: title))
             )
         }
     }

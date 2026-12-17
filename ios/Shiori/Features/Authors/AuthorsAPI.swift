@@ -190,7 +190,8 @@ extension AuthorPage {
             booksNotHeld: page.booksNotHeld.map { AuthorWork(
                     title: $0.title,
                     publishedIn: $0.publishedIn,
-                    coverURL: $0.coverUrl.flatMap(URL.init(string:))
+                    coverURL: $0.coverUrl.flatMap(URL.init(string:)),
+                    language: $0.language?.asDomain
                 ) },
             isAwaitingCatalogue: page.awaitingCatalogue
         )

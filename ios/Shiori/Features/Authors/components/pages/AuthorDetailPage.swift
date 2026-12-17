@@ -247,7 +247,9 @@ struct AuthorDetailPage: View {
                 book: book,
                 label: PosterLabel(
                     caption: work.publishedIn.map { String($0) } ?? "",
-                    dimming: PosterLabel.setAsideDimming
+                    dimming: PosterLabel.setAsideDimming,
+                    // An edition the reader's language never had, as a bookshop marks it.
+                    cornerTag: work.language.flatMap { $0.isForeign ? $0.code : nil }
                 ),
                 open: { send(.openWork(work)) }
             )

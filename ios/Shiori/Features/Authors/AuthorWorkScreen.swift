@@ -1,0 +1,70 @@
+import SwiftUI
+
+/// A book an author's page offers to discover, connected: opened from its
+/// « À découvrir » rail. Describes it as it opens; what the reader makes of it
+/// stays on the page, which can take it back.
+struct AuthorWorkScreen: View {
+    /// Called on the way back when something was added from here.
+    private let onChanged: () -> Void
+    @State private var openedFromSaga: ReleaseSagaDestination?
+    @State private var viewModel: AuthorWorkViewModel
+    @Environment(\.dismiss) private var dismissPresentation
+    @Environment(\.detailClosing) private var closing
+
+    /// Pops the screen, closes its sheet, or empties the detail column it
+    /// fills on an unfolded iPhone Duo.
+    private func dismiss() { closing.close(dismissPresentation) }
+
+    init(
+        work: AuthorWork,
+        authorKey: String,
+        author: String,
+        client: DiscoverClient = .live,
+        onChanged: @escaping () -> Void = {}
+    ) {
+        self.onChanged = onChanged
+        _viewModel = State(initialValue: AuthorWorkViewModel(
+            work: work, authorKey: authorKey, author: author, client: client
+        ))
+    }
+
+    var body: some View {
+        AuthorWorkPage(
+            shown: viewModel.shown,
+            storeURL: viewModel.storeURL,
+            isDescribing: viewModel.isDescribing,
+            taken: viewModel.taken,
+            isWished: viewModel.isWished,
+            refusals: viewModel.refusals,
+            showsClose: closing.showsCloseButton,
+            onClose: dismiss,
+            onAdd: viewModel.add,
+            onUndo: viewModel.undoAdd,
+            onToggleWish: viewModel.toggleWish,
+            sagaVolumes: viewModel.saga.volumes,
+            isCataloguingSaga: viewModel.saga.isCataloguing,
+            sagaCurrentId: viewModel.saga.currentId,
+            onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
+            onOpenSagaVolume: { openedFromSaga = .volume($0) },
+            onOpenSagaLacking: { openedFromSaga = .lacking($0) }
+        )
+        .task { await viewModel.describe() }
+        .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
+        .onDisappear { if viewModel.changedLibrary { onChanged() } }
+        .alert(
+            "Action impossible",
+            isPresented: .init(get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } })
+        ) {
+            Button("OK", role: .cancel) { viewModel.actionError = nil }
+        } message: {
+            Text(viewModel.actionError ?? "")
+        }
+    }
+}
+
+#Preview("Smoke") {
+    NavigationStack {
+        AuthorWorkScreen(work: .preview, authorKey: "stuart-turton", author: "Stuart Turton", client: .preview)
+    }
+}

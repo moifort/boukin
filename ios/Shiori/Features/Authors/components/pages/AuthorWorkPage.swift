@@ -1,72 +1,99 @@
 import SwiftUI
 
-/// A book of an author the reader does not hold, opened from "À découvrir":
-/// its cover over its own colours, its title, the author and the year, and
-/// the one thing to do with it — put it on the pile.
+/// A book an author's page offers to discover, drawn as every book the reader
+/// does not hold is (`UnownedBookPage`): the hero over the cover's colours,
+/// the white button that orders it from its store, the "+" that puts it on the
+/// pile, among the books read or on the wishlist. Then its summary, its saga
+/// and its facts. No "…": nothing of it is the reader's yet.
+/// Pure and previewable.
 struct AuthorWorkPage: View {
-    let work: AuthorWork
-    let author: String
-    let isAdding: Bool
-    let onAdd: () async -> Void
+    /// The work once described, as a book's page draws it.
+    let shown: Book
+    let storeURL: URL?
+    let isDescribing: Bool
+    var taken: TakenState? = nil
+    var isWished = false
+    var refusals = 0
+    /// False when the page is pushed: Back closes it, not a Close button.
+    var showsClose = true
+    var onClose: () -> Void = {}
+    let onAdd: (UnownedBookAddition) async -> Void
+    var onUndo: () async -> Void = {}
+    let onToggleWish: () async -> Void
+    /// Its saga's volumes, this book in its place; empty draws no row.
+    var sagaVolumes: [SeriesStripItem] = []
+    /// The saga's catalogue is being built: covers wait in the row.
+    var isCataloguingSaga = false
+    /// The cover ringed in the saga's row.
+    var sagaCurrentId = ""
+    var onOpenSaga: () -> Void = {}
+    var onOpenSagaVolume: (Book) -> Void = { _ in }
+    var onOpenSagaLacking: (DiscoveredVolume) -> Void = { _ in }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                PosterCover(
-                    book: Book(id: "work-\(work.id)", title: work.title, authors: [author], coverURL: work.coverURL, status: .toRead),
-                    caption: "",
-                    width: 170
-                )
-                .shadow(color: .black.opacity(0.5), radius: 20, y: 12)
-                .padding(.top, 120)
-                VStack(spacing: 4) {
-                    Text(work.title)
-                        .font(.title2.weight(.bold))
-                        .multilineTextAlignment(.center)
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.heroSecondary)
-                }
-                .padding(.horizontal, 24)
-                AsyncButton(action: onAdd) {
-                    Label("Ajouter à ma pile", systemImage: "plus")
-                        .font(.headline)
-                        .frame(maxWidth: 260)
-                }
-                .buttonStyle(.actionPrimary)
-                .controlSize(.large)
-                .disabled(isAdding)
-                .padding(.top, 8)
-            }
-            .padding(.bottom, 32)
-            .frame(maxWidth: .infinity)
-            // White over the cover's colours, as a book page's hero: the
-            // backdrop runs under the button, whose white would vanish on a
-            // light page.
-            
-            .background {
-                CoverBackdrop(url: work.coverURL)
-            }
-        }
-        .heroBarEdge()
-        .ignoresSafeArea(edges: .top)
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle(work.title)
-        .navigationBarTitleDisplayMode(.inline)
+        UnownedBookPage(
+            book: shown,
+            releaseDate: nil,
+            isDescribing: isDescribing,
+            store: storeURL.map { UnownedBookStore(url: $0, isAudible: false) },
+            isAlerted: false,
+            state: state,
+            isOut: true,
+            isAdded: taken != nil,
+            sagaName: shown.series?.name,
+            sagaVolumes: sagaVolumes,
+            isCataloguingSaga: isCataloguingSaga,
+            currentVolumeId: sagaCurrentId,
+            showsClose: showsClose,
+            onClose: onClose,
+            additions: [.pile, .read],
+            onAdd: onAdd,
+            isWished: isWished,
+            onToggleWish: onToggleWish,
+            taken: taken,
+            onUndo: onUndo,
+            refusals: refusals,
+            onToggleBell: {},
+            onOpenSaga: onOpenSaga,
+            onOpenVolume: onOpenSagaVolume,
+            onOpenLacking: onOpenSagaLacking
+        )
     }
 
-    private var subtitle: String {
-        guard let year = work.publishedIn else { return author }
-        return "\(author) · \(String(year))"
+    /// Where it went once the reader took it; nothing before.
+    private var state: BookState? {
+        switch taken {
+        case .toRead: .addedToPile
+        case .read: .addedAsRead
+        default: nil
+        }
     }
 }
 
-#Preview {
+#Preview("Livre d'un auteur") {
     NavigationStack {
         AuthorWorkPage(
-            work: AuthorWork(title: "Le Prince bâtard", publishedIn: 2013, coverURL: nil),
-            author: "Robin Hobb",
-            isAdding: false
-        ) {}
+            shown: AuthorWork.preview.release(author: "Stuart Turton").book(id: "work"),
+            storeURL: URL(string: "https://www.amazon.fr/dp/2355847844"),
+            isDescribing: false,
+            showsClose: false,
+            onAdd: { _ in },
+            onToggleWish: {}
+        )
     }
+    .environment(\.colorScheme, .dark)
+}
+
+#Preview("Décrit à l'ouverture") {
+    NavigationStack {
+        AuthorWorkPage(
+            shown: AuthorWork.preview.release(author: "Stuart Turton").book(id: "work"),
+            storeURL: nil,
+            isDescribing: true,
+            showsClose: false,
+            onAdd: { _ in },
+            onToggleWish: {}
+        )
+    }
+    .environment(\.colorScheme, .dark)
 }

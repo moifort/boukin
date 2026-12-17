@@ -66,17 +66,13 @@ struct AuthorScreen: View {
         }
         .pushesDetail(item: $openVolume) { AnnouncedVolumeScreen(saga: $0.saga, volume: $0.volume) }
         .pushesDetail(item: $openWork) { work in
-            AuthorWorkPage(
+            AuthorWorkScreen(
                 work: work,
+                authorKey: viewModel.key,
                 author: viewModel.page?.author.name ?? viewModel.name,
-                isAdding: viewModel.adding == work.id
-            ) {
-                // Nothing to wait for: the page closes at once and the book
-                // goes onto the pile behind it.
-                let author = viewModel.page?.author.name ?? viewModel.name
-                openWork = nil
-                Task { await viewModel.add(work, author: author, format: .print) }
-            }
+                // Taken from here, it leaves the rail.
+                onChanged: { Task { await viewModel.load() } }
+            )
         }
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: library) }
         .performsBookQuickActions($quick, client: library) { destination = $0 }

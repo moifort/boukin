@@ -104,14 +104,34 @@ struct AuthorSeries: Identifiable, Codable, Sendable {
     var proposal: SeriesProposal { SeriesProposal(name: name, author: author) }
 }
 
-/// A book the author wrote outside any saga, that the reader does not hold.
-struct AuthorWork: Identifiable, Codable, Sendable {
+/// A book the author wrote outside any saga, that the reader does not hold in
+/// any language: its edition in the reader's language, or the original when it
+/// was never translated into it.
+struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
     var id: String { title }
     let title: String
     let publishedIn: Int?
-    /// Its cover as Open Library shows the work, often the original edition's.
-    /// Nil draws the placeholder.
+    /// The cover of that edition. Nil draws the placeholder.
     let coverURL: URL?
+    /// The language of that edition, tagged on the rail when it is not the
+    /// reader's.
+    var language: BookLanguage? = nil
+
+    /// The work as the rail drew it, until the server describes it for its page.
+    func release(author: String) -> Release {
+        var release = Release(
+            key: "author-work-\(author)-\(title)",
+            title: title,
+            authors: [author],
+            releaseFormat: .book,
+            language: language,
+            state: .available,
+            watched: false,
+            coverURL: coverURL
+        )
+        release.firstPublishedIn = publishedIn
+        return release
+    }
 }
 
 extension AuthorPage {

@@ -164,12 +164,6 @@ final class AuthorViewModel {
         )
     }
 
-    func add(_ work: AuthorWork, author: String, format: AuthorShelfFormat) async {
-        adding = work.id
-        defer { adding = nil }
-        await add(title: work.title, author: author, series: nil, format: format)
-    }
-
     /// Onto the pile, as the saga screen adds a missing volume: a title lookup
     /// first for the cover and the details, the author, the saga and the format
     /// of the page kept whatever the lookup answered.
