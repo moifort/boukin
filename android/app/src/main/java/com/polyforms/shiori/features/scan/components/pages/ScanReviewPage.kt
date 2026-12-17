@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import com.polyforms.shiori.shared.components.styles.ActionFill
+import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -479,13 +481,13 @@ private fun AddLabel(isWorking: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             if (rememberWorkingShown(isWorking)) {
-                WorkingRing(size = 18.dp, color = Color.Black)
+                WorkingRing(size = 18.dp, color = actionForeground(ActionFill.WHITE))
             } else {
-                Icon(Symbol("plus"), null, Modifier.size(18.dp), tint = Color.Black)
+                Icon(Symbol("plus"), null, Modifier.size(18.dp), tint = actionForeground(ActionFill.WHITE))
             }
         }
-        Text(L("Ajouter"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.Black, maxLines = 1)
-        Icon(Symbol("chevron.down"), null, Modifier.size(12.dp), tint = Color.Black)
+        Text(L("Ajouter"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = actionForeground(ActionFill.WHITE), maxLines = 1)
+        Icon(Symbol("chevron.down"), null, Modifier.size(12.dp), tint = actionForeground(ActionFill.WHITE))
     }
 }
 
