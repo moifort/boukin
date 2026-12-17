@@ -13,7 +13,7 @@ import java.time.Instant
 
 /** The lists of "Partager" as messages: a saga on one line, a year read with its stars, the site last. */
 class ShareMessageTest {
-    private val footer = "\n\nTélécharge Boukin pour suivre tes lectures :\nhttps://shiori.polyforms.co"
+    private val footer = "\n\nTélécharge Boukin pour suivre tes lectures :\nhttps://boukin.polyforms.co"
 
     private fun book(title: String, series: String? = null, volume: Int? = null, rating: Double? = null, shelvedAt: Instant? = null) = Book(
         id = title,
