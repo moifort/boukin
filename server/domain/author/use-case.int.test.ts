@@ -280,6 +280,24 @@ describe('an author’s page', () => {
     expect(built?.catalogue).not.toBeNull()
   })
 
+  test('draws a face set by hand at once, while the catalogue is still to be built', async () => {
+    await holdSanderson()
+    const key = authorKeyOf('Brandon Sanderson')
+    const face = 'https://example.com/sanderson.jpg'
+    await AuthorCommand.correct(undefined, key, AuthorName('Brandon Sanderson'), {
+      portraitUrl: face as never,
+    })
+
+    const drawn = await AuthorUseCase.page(reader, key, 'fr', undefined, {
+      waitForCatalogue: false,
+    })
+
+    expect(calls).toEqual([])
+    expect(drawn?.awaitingCatalogue).toBe(true)
+    expect(drawn?.catalogue).toBeUndefined()
+    expect(String(drawn?.author.portraitUrl)).toBe(face)
+  })
+
   test('does not await a catalogue already stored, or one the model just failed', async () => {
     await holdSanderson()
     const key = authorKeyOf('Brandon Sanderson')

@@ -58,3 +58,21 @@ describe('a page of the narrators list', () => {
     expect(items.map((narrator) => String(narrator.name))).toEqual(['Ray Porter', 'Kate Reading'])
   })
 })
+
+describe('a narrator’s page', () => {
+  test('draws a face set by hand at once, while the narrator is still to be described', async () => {
+    await writeRecordings(['Ray Porter'])
+    const name = NarratorName('Ray Porter')
+    const key = narratorKeyOf(name)
+    const face = 'https://example.com/porter.jpg'
+    await NarratorCommand.correct(undefined, key, name, { portraitUrl: face as never })
+
+    const drawn = await NarratorUseCase.page(reader, key, 'fr', undefined, {
+      waitForCatalogue: false,
+    })
+
+    expect(drawn?.awaitingCatalogue).toBe(true)
+    expect(drawn?.catalogue).toBeUndefined()
+    expect(String(drawn?.narrator.portraitUrl)).toBe(face)
+  })
+})

@@ -140,12 +140,14 @@ export namespace NarratorUseCase {
       (offered ? unshelvedNarratorOf<Book>(key, offered, new Date()) : undefined)
     if (!shelved) return undefined
     const [found, sagas, hearted] = await Promise.all([
-      waitForCatalogue ? catalogueOf(shelved, language) : storedCatalogueOf(shelved),
+      waitForCatalogue
+        ? catalogueOf(shelved, language).then((entry) => ({ entry, unasked: false }))
+        : storedCatalogueOf(shelved),
       SeriesUseCase.followedAmong(userId, new Set(shelved.seriesIds)),
       NarratorQuery.favoriteKeys(userId),
     ])
-    const awaitingCatalogue = found === 'unasked'
-    const entry = found === 'unasked' ? undefined : found
+    const awaitingCatalogue = found.unasked
+    const { entry } = found
     return {
       narrator: { ...shelved, portraitUrl: entry?.portraitUrl, favorite: hearted.has(key) },
       catalogue: isDescribed(entry) ? entry : undefined,
@@ -236,15 +238,21 @@ export namespace NarratorUseCase {
   }
 
   /** The stored entry, as `catalogueOf` reads it, without asking the model:
-   *  `unasked` when describing them is what would come next. */
+   *  `unasked` when describing them is what would come next. The entry comes
+   *  back either way, so that a face set by hand is drawn before the narrator
+   *  is described. */
   const storedCatalogueOf = async (
     shelved: ShelvedNarrator<Book>,
-  ): Promise<Narrator | undefined | 'unasked'> => {
+  ): Promise<{ entry: Narrator | undefined; unasked: boolean }> => {
     const known = await NarratorQuery.byKey(shelved.key)
-    if (isWorthDescribing(known, new Date())) return 'unasked'
-    return known && isPortraitWorthSeeking(known, new Date())
-      ? NarratorCommand.seekPortrait(known)
-      : known
+    if (isWorthDescribing(known, new Date())) return { entry: known, unasked: true }
+    return {
+      entry:
+        known && isPortraitWorthSeeking(known, new Date())
+          ? await NarratorCommand.seekPortrait(known)
+          : known,
+      unasked: false,
+    }
   }
 
   const askTheWeb = async (
