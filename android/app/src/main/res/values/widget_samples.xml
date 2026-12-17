@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_reading_sample" translatable="false" formatted="false">62 %</string>
+    <string name="widget_pile_sample" translatable="false" formatted="false">▥ ▥ ▥</string>
+    <string name="widget_audio_sample" translatable="false" formatted="false">▶</string>
+    <string name="widget_release_sample" translatable="false" formatted="false">◷  3</string>
+    <string name="widget_statistics_sample" translatable="false" formatted="false">▃▅▆▃▇▅</string>
+    <string name="widget_overview_sample" translatable="false" formatted="false">62 %    ▥ ▥ ▥</string>
+</resources>

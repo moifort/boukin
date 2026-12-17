@@ -70,11 +70,12 @@ fun HomeScreen(
     friendsClient: FriendsClient = FriendsClient.live,
     /** Whether an Audible title is kept on the phone, for its card's tag. */
     isDownloaded: (Book) -> Boolean = { false },
+    widgetOwner: String? = null,
 ) {
     /** The Audible player, in a build that carries it. */
     val player = LocalAudiblePlayer.current
     val scope = rememberCoroutineScope()
-    val viewModel = remember { HomeViewModel(client, scope) }
+    val viewModel = remember(widgetOwner) { HomeViewModel(client, scope, widgetOwner = widgetOwner) }
     val navigator = currentNavigator
     val router = LocalAppRouter.current
     val account = LocalAccount.current
@@ -110,6 +111,82 @@ fun HomeScreen(
         }
     }
 
+    fun handle(action: HomeAction) {
+        when (action) {
+            is HomeAction.ShowLibrary -> router.openLibrary(action.request)
+            is HomeAction.ShowSeries -> router.openSeries(action.request)
+            is HomeAction.OpenSeries -> navigator.push { SeriesScreen(action.id, opening = action.opening) }
+            is HomeAction.OpenBook -> navigator.push { BookScreen(action.book.id, card = action.book) }
+            HomeAction.ShowStatistics -> navigator.push {
+                HomeStatisticsScreen(viewModel.dashboard, { router.openLibrary(it) }, viewModel.statistics)
+            }
+            is HomeAction.FinishBook -> sheet = HomeSheet.Finished(action.book)
+            is HomeAction.RecordProgress -> sheet = HomeSheet.Progress(action.book)
+            is HomeAction.RateLastFinished -> scope.launch { viewModel.rate(action.book, action.stars) }
+            HomeAction.Scan -> router.showAddSheet = true
+            HomeAction.ScanShelf -> router.opensShelf = true
+            is HomeAction.ConnectSource -> sheet = HomeSheet.Source(action.source)
+            HomeAction.ImportGoodreads -> importingGoodreads = true
+            is HomeAction.Listen -> player?.press(action.state, action.book)
+            is HomeAction.OpenRelease -> when (val release = action.release) {
+                is HomeRelease.Volume -> navigator.push { AnnouncedVolumeScreen(release.release.saga, release.release.volume) }
+                is HomeRelease.Awaited -> navigator.push {
+                    AwaitedEditionScreen(release.edition) { scope.launch { viewModel.stopAwaiting(release.edition) } }
+                }
+                // A favourite author's news, opened as Actualités opens it.
+                is HomeRelease.Announced -> navigator.push { com.polyforms.shiori.features.news.UpcomingReleaseScreen(release.release) }
+            }
+            is HomeAction.OpenDiscovery -> navigator.push {
+                SuggestionScreen(action.suggestion, viewModel.discoveryChoices, viewModel::choose)
+            }
+            is HomeAction.SeeRelease -> viewModel.see(action.release)
+            is HomeAction.UnseeRelease -> viewModel.unsee(action.release)
+            is HomeAction.OpenPrompt -> when (action.prompt) {
+                HomePrompt.AUDIBLE -> sheet = HomeSheet.Source(ImportSource.AUDIBLE)
+                HomePrompt.KINDLE -> sheet = HomeSheet.Source(ImportSource.KINDLE)
+                HomePrompt.FRIENDS -> invite()
+            }
+            is HomeAction.DismissPrompt -> viewModel.dismiss(action.prompt)
+            is HomeAction.UndismissPrompt -> viewModel.undismiss(action.prompt)
+            is HomeAction.OpenRecommendation -> action.recommendation.let { recommendation ->
+                navigator.push {
+                    FriendBookScreen(
+                        recommendation.friendId,
+                        recommendation.bookId,
+                        recommendation.friendName,
+                        onAdded = { scope.launch { viewModel.load() } },
+                        isRecommended = true,
+                    )
+                    // Added or wished from the friend's page: the hero lets it go.
+                    DisposableEffect(Unit) { onDispose { scope.launch { viewModel.load() } } }
+                }
+            }
+            is HomeAction.DismissRecommendation -> viewModel.dismiss(action.recommendation, action.dismissed)
+        }
+    }
+
+    val route = router.homeRoute
+    LaunchedEffect(route) {
+        if (route == null) return@LaunchedEffect
+        sheet = null
+        if (viewModel.dashboard == null) viewModel.awaitOpening()
+        val dashboard = viewModel.dashboard
+        val action = when (route.destination) {
+            "statistics" -> HomeAction.ShowStatistics
+            "book", "audio", "progress" -> (dashboard?.reading.orEmpty() + dashboard?.toRead.orEmpty())
+                .firstOrNull { it.id == route.item }?.let {
+                    if (route.destination == "progress" && it.tracksPages) HomeAction.RecordProgress(it) else HomeAction.OpenBook(it)
+                }
+            "release" -> viewModel.releases.firstOrNull { it.id == route.item }?.let { HomeAction.OpenRelease(it) }
+            "discovery" -> viewModel.discoveries?.suggestions?.firstOrNull { it.id == route.item }?.let { HomeAction.OpenDiscovery(it) }
+            else -> null
+        }
+        if (router.homeRoute === route) {
+            router.homeRoute = null
+            if (action != null) handle(action)
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
         val dashboard = viewModel.dashboard
         val error = viewModel.errorMessage
@@ -137,59 +214,7 @@ fun HomeScreen(
                         }
                     }) { sheet = HomeSheet.Admin }
                 },
-            ) { action ->
-                when (action) {
-                    is HomeAction.ShowLibrary -> router.openLibrary(action.request)
-                    is HomeAction.ShowSeries -> router.openSeries(action.request)
-                    is HomeAction.OpenSeries -> navigator.push { SeriesScreen(action.id, opening = action.opening) }
-                    is HomeAction.OpenBook -> navigator.push { BookScreen(action.book.id, card = action.book) }
-                    HomeAction.ShowStatistics -> navigator.push {
-                        HomeStatisticsScreen(viewModel.dashboard, { router.openLibrary(it) }, viewModel.statistics)
-                    }
-                    is HomeAction.FinishBook -> sheet = HomeSheet.Finished(action.book)
-                    is HomeAction.RecordProgress -> sheet = HomeSheet.Progress(action.book)
-                    is HomeAction.RateLastFinished -> scope.launch { viewModel.rate(action.book, action.stars) }
-                    HomeAction.Scan -> router.showAddSheet = true
-                    HomeAction.ScanShelf -> router.opensShelf = true
-                    is HomeAction.ConnectSource -> sheet = HomeSheet.Source(action.source)
-                    HomeAction.ImportGoodreads -> importingGoodreads = true
-                    is HomeAction.Listen -> player?.press(action.state, action.book)
-                    is HomeAction.OpenRelease -> when (val release = action.release) {
-                        is HomeRelease.Volume -> navigator.push { AnnouncedVolumeScreen(release.release.saga, release.release.volume) }
-                        is HomeRelease.Awaited -> navigator.push {
-                            AwaitedEditionScreen(release.edition) { scope.launch { viewModel.stopAwaiting(release.edition) } }
-                        }
-                        // A favourite author's news, opened as Actualités opens it.
-                        is HomeRelease.Announced -> navigator.push { com.polyforms.shiori.features.news.UpcomingReleaseScreen(release.release) }
-                    }
-                    is HomeAction.OpenDiscovery -> navigator.push {
-                        SuggestionScreen(action.suggestion, viewModel.discoveryChoices, viewModel::choose)
-                    }
-                    is HomeAction.SeeRelease -> viewModel.see(action.release)
-                    is HomeAction.UnseeRelease -> viewModel.unsee(action.release)
-                    is HomeAction.OpenPrompt -> when (action.prompt) {
-                        HomePrompt.AUDIBLE -> sheet = HomeSheet.Source(ImportSource.AUDIBLE)
-                        HomePrompt.KINDLE -> sheet = HomeSheet.Source(ImportSource.KINDLE)
-                        HomePrompt.FRIENDS -> invite()
-                    }
-                    is HomeAction.DismissPrompt -> viewModel.dismiss(action.prompt)
-                    is HomeAction.UndismissPrompt -> viewModel.undismiss(action.prompt)
-                    is HomeAction.OpenRecommendation -> action.recommendation.let { recommendation ->
-                        navigator.push {
-                            FriendBookScreen(
-                                recommendation.friendId,
-                                recommendation.bookId,
-                                recommendation.friendName,
-                                onAdded = { scope.launch { viewModel.load() } },
-                                isRecommended = true,
-                            )
-                            // Added or wished from the friend's page: the hero lets it go.
-                            DisposableEffect(Unit) { onDispose { scope.launch { viewModel.load() } } }
-                        }
-                    }
-                    is HomeAction.DismissRecommendation -> viewModel.dismiss(action.recommendation, action.dismissed)
-                }
-            }
+            ) { action -> handle(action) }
             error != null -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
                 FailureState(L("Accueil indisponible"), error) { viewModel.load() }
             }

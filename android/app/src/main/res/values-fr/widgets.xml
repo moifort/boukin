@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_reading">En cours</string>
+    <string name="widget_reading_summary">Retrouvez votre page et mettez à jour votre progression.</string>
+    <string name="widget_pile">Pile à lire</string>
+    <string name="widget_pile_summary">Choisissez votre prochaine lecture.</string>
+    <string name="widget_audio">Livre audio</string>
+    <string name="widget_audio_summary">Reprenez votre écoute et changez de position.</string>
+    <string name="widget_release">Prochaines sorties</string>
+    <string name="widget_release_summary">Suivez les dates de sortie des livres que vous attendez.</string>
+    <string name="widget_statistics">Bilan de lecture</string>
+    <string name="widget_statistics_summary">Retrouvez vos lectures de l’année.</string>
+    <string name="widget_overview">Boukin</string>
+    <string name="widget_overview_summary">Affichez vos lectures et votre pile ou la découverte du mois.</string>
+</resources>

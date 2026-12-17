@@ -41,7 +41,13 @@ class HomeViewModel(
     private val scope: CoroutineScope,
     private val caching: Boolean = true,
     private val seenStore: SeenReleases = SeenReleases(),
+    private val widgetOwner: String? = null,
 ) {
+    private fun publishWidgets() {
+        val owner = widgetOwner ?: return
+        WidgetPublisher.refresh(dashboard ?: return, releases, discoveries, owner)
+    }
+
     private val cache = if (caching) SnapshotCache("dashboard", 5, Dashboard.serializer()) else null
     private val releasesCache = if (caching) SnapshotCache("dashboard-releases", 3, ListSerializer(HomeRelease.serializer())) else null
     private val discoveriesCache = if (caching) SnapshotCache("dashboard-discoveries", 3, MonthlyDiscoveries.serializer()) else null
@@ -137,6 +143,7 @@ class HomeViewModel(
             val fetched = fetchTop()
             dashboard = fetched
             loaded = true
+            publishWidgets()
             cache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
             scope.launch { lookUpDiscoveriesIfDue() }
         } catch (error: Exception) {
@@ -211,6 +218,7 @@ class HomeViewModel(
     private fun keep(fetched: List<HomeRelease>?) {
         fetched ?: return
         releases = fetched
+        publishWidgets()
         releasesCache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
     }
 
@@ -246,6 +254,7 @@ class HomeViewModel(
 
     private fun show(found: MonthlyDiscoveries) {
         discoveries = keepingTaken(found)
+        publishWidgets()
         discoveriesCache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(found) } }
     }
 
@@ -340,7 +349,11 @@ class HomeViewModel(
             .sortedWith { a, b -> if (a.second != b.second) a.second.compareTo(b.second) else collator.compare(a.first.name, b.first.name) }
             .map { it.first }
         val announced = favouriteAuthorsNews(bookPage.authors, audioPage.authors, awaited)
-        withFavouriteAuthorsNews((recent + upcoming).take(RELEASES_SHOWN), announced, today)
+        withFavouriteAuthorsNews(recent.take(RELEASES_SHOWN) + upcoming.take(RELEASES_SHOWN), announced, today)
+    }
+
+    suspend fun awaitOpening() {
+        loading?.await() ?: loadOnAppear()
     }
 
     suspend fun loadOnAppear() {

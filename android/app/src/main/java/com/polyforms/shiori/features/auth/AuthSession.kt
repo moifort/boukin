@@ -36,7 +36,7 @@ class AuthSession {
         report(user)
         auth?.addAuthStateListener { firebase ->
             val next = firebase.currentUser
-            if (user != null && next == null) forgetAccount()
+            if (user != null && user?.uid != next?.uid) forgetAccount()
             user = next
             report(next)
         }
