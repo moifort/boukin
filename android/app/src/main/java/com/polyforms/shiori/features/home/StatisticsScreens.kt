@@ -1,5 +1,11 @@
 package com.polyforms.shiori.features.home
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import com.polyforms.shiori.features.home.components.pages.GenreInsightsPage
 import com.polyforms.shiori.features.home.components.pages.GenreMeasureButton
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
@@ -86,6 +92,11 @@ fun GenreInsightsScreen(model: StatisticsViewModel) {
                 failure != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FailureState(L("Genres indisponibles"), failure) { model.loadGenres() } }
                 else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
+            // The page scrolls under the bar: black fades in behind its buttons and title.
+            Box(
+                Modifier.fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.85f), Color.Transparent))),
+            )
             ScreenBar(title = L("Genres lus")) {
                 val readCount = shown?.readCount ?: 0
                 if (readCount > 0) GenreMeasureButton(readCount, percentages) { percentages = !percentages }
