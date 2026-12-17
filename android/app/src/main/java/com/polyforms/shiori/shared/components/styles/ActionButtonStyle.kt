@@ -33,7 +33,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,10 +76,8 @@ val LocalActionShape = compositionLocalOf<ActionShape?> { null }
 /** Whether the system's animations are off ("Remove animations"), as iOS's Reduce Motion. */
 @Composable
 fun reduceMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    // Observe the same live scale as Compose transitions, including after a settings change.
+    return rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f
 }
 
 /**

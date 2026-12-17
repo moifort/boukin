@@ -228,19 +228,14 @@ record_stop() {
   privacy_off
 }
 
-# 3. The phone awake for the run only, animations off; everything put back on exit.
-anim=$(for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings get global $k | tr -d '\r'; done | paste -sd' ')
+# 3. Leave the phone's animation scales alone, even if the run is interrupted.
+# The same Pixel runs the reader's app and its loaders and sheet transitions.
 # Held upright: the phone lies on a desk with auto-rotate on, and on 2026-12-12 it turned to
 # landscape mid-run and failed the offline flow.
 rotation=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
 restore() {
   record_stop
   privacy_off
-  set -- $anim
-  for k in window_animation_scale transition_animation_scale animator_duration_scale; do
-    [ "$1" = null ] && adb shell settings delete global $k >/dev/null || adb shell settings put global $k "$1"
-    shift
-  done
   adb shell settings put system accelerometer_rotation "${rotation:-1}"
   # The offline flow's airplane mode, whatever became of the flow: never a phone offline all night.
   adb shell cmd connectivity airplane-mode disable
@@ -256,7 +251,6 @@ adb shell svc wifi enable
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell svc power stayon usb
 adb shell wm dismiss-keyguard
-for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k 0; done
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 
