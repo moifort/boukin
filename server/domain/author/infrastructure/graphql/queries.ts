@@ -281,7 +281,9 @@ export const AuthorPageType = builder.objectRef<AuthorPage>('AuthorPage').implem
     }),
     booksNotHeld: t.field({
       type: [AuthorWorkType],
-      description: 'The author’s other books outside any saga, which the reader does not hold.',
+      description:
+        'The author’s other books outside any saga, which the reader does not hold, in ' +
+        'the reader’s language alone: a book never translated into it is left out.',
       resolve: (page) => page.booksNotHeld,
     }),
   }),

@@ -75,7 +75,8 @@ fragment AuthorPageFields on AuthorPage {
       ...CatalogueSpine
     }
   }
-  sagasNotHeld {
+  # Offered on paper: the rail lists books, never recordings.
+  sagasNotHeld(audio: false) {
     ...AuthorSeriesFields
   }
   books {

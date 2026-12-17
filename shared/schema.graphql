@@ -456,7 +456,7 @@ type AuthorPage {
   books: [Book!]!
 
   """
-  The author’s other books outside any saga, which the reader does not hold.
+  The author’s other books outside any saga, which the reader does not hold, in the reader’s language alone: a book never translated into it is left out.
   """
   booksNotHeld: [AuthorWork!]!
 

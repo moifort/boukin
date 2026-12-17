@@ -68,7 +68,8 @@ export type AuthorPage = {
   /** The author's works as readers of the reader's language find them.
    *  Absent while it awaits the model, as `awaitingCatalogue` says. */
   bibliography: AuthorBibliography | undefined
-  /** The bibliography's books outside any saga the reader does not hold. */
+  /** The bibliography's books outside any saga the reader does not hold,
+   *  published in the reader's language: an untranslated one is left out. */
   booksNotHeld: AuthorWork[]
 }
 
@@ -161,7 +162,11 @@ export namespace AuthorUseCase {
       sagas: inPageOrder(sagas),
       books: standaloneBooksOf(shelved.books),
       bibliography,
-      booksNotHeld: bibliography ? worksNotHeldOf(bibliography, shelved.books) : [],
+      booksNotHeld: bibliography
+        ? worksNotHeldOf(bibliography, shelved.books).filter(
+            (work) => (work.language ?? language) === language,
+          )
+        : [],
     }
   }
 

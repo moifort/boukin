@@ -442,15 +442,18 @@ describe('an author’s page', () => {
     ])
     expect(coverSearches).toEqual(['Warbreaker'])
     expect(String(first?.bibliography?.series[0]?.coverUrl)).toBe(editionCovers['9782352945055'])
-    expect(first?.booksNotHeld.map((work) => work.coverUrl && String(work.coverUrl))).toEqual([
-      covers.Warbreaker,
-      shelfCovers['Le Rythme de la guerre'],
+    expect(
+      first?.bibliography?.books.map((work) => work.coverUrl && String(work.coverUrl)),
+    ).toEqual([covers.Warbreaker, shelfCovers['Le Rythme de la guerre'], undefined])
+    expect(first?.bibliography?.books.map((work) => work.isbn13)).toEqual([
+      undefined,
+      undefined,
       undefined,
     ])
-    expect(first?.booksNotHeld.map((work) => work.isbn13)).toEqual([
-      undefined,
-      undefined,
-      undefined,
+    // Never translated into French: not offered to a French reader.
+    expect(first?.booksNotHeld.map((work) => String(work.title))).toEqual([
+      'Le Rythme de la guerre',
+      'Arcanum illimité',
     ])
   })
 

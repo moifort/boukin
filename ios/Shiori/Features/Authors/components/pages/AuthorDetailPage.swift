@@ -204,13 +204,14 @@ struct AuthorDetailPage: View {
 
     private func discoveries(_ page: AuthorPage) -> [PosterRow.Item] {
         let author = page.author.name
+        // Books only, never recordings: an announced audio volume is not offered here.
         let announced: [PosterRow.Item] = page.sagas.compactMap { saga in
-            guard let release = saga.nextRelease else { return nil }
+            guard !saga.isAudio, let release = saga.nextRelease else { return nil }
             let book = Book(
                 id: "announced-\(saga.id)",
                 title: release.title,
                 authors: [author],
-                format: saga.isAudio ? .audiobook : .book,
+                format: .book,
                 coverURL: release.coverURL,
                 status: .toRead
             )
@@ -236,9 +237,7 @@ struct AuthorDetailPage: View {
                 book: book,
                 label: PosterLabel(
                     caption: work.publishedIn.map { String($0) } ?? "",
-                    dimming: PosterLabel.setAsideDimming,
-                    // An edition the reader's language never had, as a bookshop marks it.
-                    cornerTag: work.language.flatMap { $0.isForeign ? $0.code : nil }
+                    dimming: PosterLabel.setAsideDimming
                 ),
                 open: { send(.openWork(work)) }
             )

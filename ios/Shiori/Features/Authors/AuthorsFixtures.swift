@@ -53,8 +53,6 @@ extension AuthorPage {
         books: [.preview],
         booksNotHeld: [
             AuthorWork(title: "Le Prince bâtard", publishedIn: 2013, coverURL: nil, language: .fr),
-            // Never translated: tagged with its language on the rail.
-            AuthorWork(title: "The Wilful Princess and the Piebald Prince", publishedIn: 2013, coverURL: nil, language: .en),
         ]
     )
 }
