@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book
 
+import com.polyforms.shiori.features.book.components.pages.BookCompletion
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
