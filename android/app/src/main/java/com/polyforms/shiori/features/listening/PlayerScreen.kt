@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -17,11 +18,13 @@ import com.polyforms.shiori.features.listening.components.pages.PlayerAction
 import com.polyforms.shiori.features.listening.components.pages.PlayerPage
 import com.polyforms.shiori.features.listening.components.pages.PlayerPageItem
 import com.polyforms.shiori.shared.isCancellation
+import kotlinx.coroutines.launch
 
 /** The full-screen player, on the app's one [AudiblePlayer]. */
 @Composable
 fun PlayerScreen(player: AudiblePlayer, onOpenBook: (String) -> Unit) {
     val closePlayer = LocalClosePlayer.current
+    val scope = rememberCoroutineScope()
     // What follows the title playing, asked again whenever it changes.
     var queue by remember { mutableStateOf<List<ListeningQueueEntry>?>(null) }
     val item = playerPageItem(player, queue)
@@ -44,6 +47,10 @@ fun PlayerScreen(player: AudiblePlayer, onOpenBook: (String) -> Unit) {
                 closePlayer?.invoke()
             }
             is PlayerAction.Play -> player.play(action.title)
+            is PlayerAction.Reorder -> {
+                queue = action.entries
+                scope.launch { player.reorder(action.entries) }
+            }
         }
     }
     LaunchedEffect(player.title?.asin) {

@@ -129,6 +129,8 @@ class AudiblePlayer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val positions = ListeningPositions(store)
     private val lastTitle = LastListenedTitle(store)
+    /** The order the reader gave "À suivre", kept on the phone. */
+    private val queueOrder = ListeningQueueOrder(store)
     private var isOnline = true
 
     /**
@@ -321,7 +323,35 @@ class AudiblePlayer(
      * What follows the title playing, in the order the player will take it: the queue the
      * full-screen player lists.
      */
-    suspend fun upNext(): List<ListeningQueueEntry> = title?.asin?.let { client.queue(it) } ?: emptyList()
+    suspend fun upNext(): List<ListeningQueueEntry> = title?.asin?.let { queue(after = it) } ?: emptyList()
+
+    /**
+     * The queue the server answers, in the order the reader gave it on this phone; an order the
+     * server has not taken yet is sent again first.
+     */
+    private suspend fun queue(after: String): List<ListeningQueueEntry> {
+        val pending = queueOrder.pending
+        if (pending != null && runCatching { client.order(pending) }.isSuccess) queueOrder.setPending(null)
+        return queueOrder.applied(client.queue(after))
+    }
+
+    /**
+     * The queue as the reader dragged it: kept on the phone at once, so it holds offline and across
+     * launches, and "En cours" on the server, the title playing first, then the queue's titles under
+     * way; a title of the pile keeps its status. Sent again at the next look at the queue if it fails.
+     */
+    suspend fun reorder(entries: List<ListeningQueueEntry>) {
+        queueOrder.save(entries)
+        // The title playing leads "En cours": the queue is what comes after it, and a book the order
+        // leaves out falls to the end.
+        val queued = ListeningQueueOrder.readingPart(entries).mapNotNull { it.title.bookID }
+        val bookIds = title?.bookID?.let { playing -> listOf(playing) + queued.filter { it != playing } } ?: queued
+        queueOrder.setPending(bookIds)
+        if (runCatching { client.order(bookIds) }.isSuccess) queueOrder.setPending(null)
+    }
+
+    /** A title played next, from its book's page or its cover's menu: first in the queue here too. */
+    fun queuedNext(asin: String) = queueOrder.putFirst(asin)
 
     /**
      * Pause in `minutes`, or turn the timer off when that choice is the one set. Set while paused,
@@ -556,7 +586,7 @@ class AudiblePlayer(
         elapsed = duration
         saveNow()
         scope.launch {
-            val next = runCatching { client.queue(playback.asin).firstOrNull()?.title }.getOrNull()
+            val next = runCatching { queue(after = playback.asin).firstOrNull()?.title }.getOrNull()
             if (this@AudiblePlayer.playback?.asin == playback.asin && next != null) play(next)
         }
     }

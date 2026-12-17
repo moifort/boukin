@@ -78,12 +78,15 @@ data class ListeningQueueEntry(
     val title: ListeningTitle,
     /** Whole percent heard, on a recording under way; null on the pile. */
     val heard: Int?,
+    /** In "En cours", heard yet or not: what the reader's order ranks on the server. A title of the pile is not. */
+    val isUnderWay: Boolean = false,
 ) {
     val id: String get() = title.asin
 
     companion object {
         fun of(book: Book): ListeningQueueEntry? = ListeningTitle.of(book)?.let {
-            ListeningQueueEntry(it, if (book.status == ReadingStatus.READING) book.listeningProgress else null)
+            val underWay = book.status == ReadingStatus.READING
+            ListeningQueueEntry(it, if (underWay) book.listeningProgress else null, underWay)
         }
     }
 }

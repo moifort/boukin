@@ -217,6 +217,9 @@ class BookViewModel(
         }
     }
 
+    /** Plays it next: first in the listening order, its status unmoved — a book under way leads "En cours", one on the pile stays there. */
+    suspend fun queueNext() = mutate { client.queueNext(bookId) }
+
     suspend fun setFavorite(favorite: Boolean) = mutate(showing = { it.copy(favorite = favorite) }) { client.setFavorite(bookId, favorite) }
 
     suspend fun setRecommendation(recommendation: BookRecommendation?): Boolean = guarded { client.setRecommendation(bookId, recommendation) }

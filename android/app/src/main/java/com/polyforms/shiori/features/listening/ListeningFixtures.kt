@@ -36,8 +36,8 @@ val ListeningQueuePreviews: List<ListeningQueueEntry> = listOf(
     queueEntry("projet-derniere-chance", "Projet Dernière Chance", "Andy Weir", "9780593135204"),
     queueEntry("nom-du-vent", "Le Nom du vent", "Chronique du tueur de roi · Tome 1", "9780756404741"),
     queueEntry("assasynth", "Journal d'un AssaSynth", "Martha Wells", "9780765397539"),
-    queueEntry("trois-corps", "Le Problème à trois corps", "Le Problème à trois corps · Tome 1", "9780765382030"),
+    queueEntry("trois-corps", "Le Problème à trois corps", "Le Problème à trois corps · Tome 1", "9780765382030", heard = 8),
 )
 
 private fun queueEntry(asin: String, title: String, subtitle: String, isbn: String, heard: Int? = null) =
-    ListeningQueueEntry(ListeningTitle(asin, title, subtitle, "https://covers.openlibrary.org/b/isbn/$isbn-L.jpg"), heard)
+    ListeningQueueEntry(ListeningTitle(asin, title, subtitle, "https://covers.openlibrary.org/b/isbn/$isbn-L.jpg"), heard, isUnderWay = heard != null)

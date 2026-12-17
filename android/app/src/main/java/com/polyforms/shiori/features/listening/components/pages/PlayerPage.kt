@@ -1,5 +1,20 @@
 package com.polyforms.shiori.features.listening.components.pages
 
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -129,6 +144,9 @@ sealed interface PlayerAction {
 
     /** A book of the queue, played in place of this one. */
     data class Play(val title: ListeningTitle) : PlayerAction
+
+    /** The queue as the reader dragged it. */
+    data class Reorder(val entries: List<ListeningQueueEntry>) : PlayerAction
 }
 
 /** What the full-screen player draws. */
@@ -292,10 +310,15 @@ fun PlayerPage(item: PlayerPageItem, queueProgress: Float = 0f, onAction: (Playe
                 // Only there once pulled; its rows play only once it is wholly up.
                 if (progress > 0f) {
                     Box(Modifier.graphicsLayer { alpha = progress }.unread(progress < 1f).nestedScroll(listPull)) {
-                        QueueList(item.queue, progress == 1f) {
-                            setQueueOpen(false)
-                            onAction(PlayerAction.Play(it))
-                        }
+                        QueueList(
+                            item.queue,
+                            progress == 1f,
+                            onPlay = {
+                                setQueueOpen(false)
+                                onAction(PlayerAction.Play(it))
+                            },
+                            onReorder = { onAction(PlayerAction.Reorder(it)) },
+                        )
                     }
                 } else {
                     Spacer(Modifier)
@@ -420,7 +443,12 @@ private fun QueueHeader(enabled: Boolean, onClose: () -> Unit) {
 }
 
 @Composable
-private fun QueueList(queue: List<ListeningQueueEntry>?, enabled: Boolean, onPlay: (ListeningTitle) -> Unit) {
+private fun QueueList(
+    queue: List<ListeningQueueEntry>?,
+    enabled: Boolean,
+    onPlay: (ListeningTitle) -> Unit,
+    onReorder: (List<ListeningQueueEntry>) -> Unit,
+) {
     when {
         queue == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 2.5.dp)
@@ -430,30 +458,173 @@ private fun QueueList(queue: List<ListeningQueueEntry>?, enabled: Boolean, onPla
             title = L("Rien à suivre"),
             message = L("Les livres audio en cours et à lire s'enchaîneront ici, une fois ce livre fini."),
         )
-        else -> LazyColumn(Modifier.fillMaxSize()) {
-            items(queue, key = { it.id }) { entry -> QueueRow(entry, enabled) { onPlay(entry.title) } }
+        else -> ArrangeableQueue(queue, enabled, onPlay, onReorder)
+    }
+}
+
+/** Every row of the queue is this tall: a held title moves one place for each row its finger travels. */
+private val QueueRowHeight = 76.dp
+
+/** How close to an edge of the list a finger holding a title scrolls it. */
+private val AutoScrollZone = 70.dp
+
+/**
+ * The queue, each title held by its grip moving up and down the list, the others making room; a
+ * finger near the top or the foot of the list scrolls it that way, faster the closer it is, and
+ * the held title rides along to its new place.
+ */
+@Composable
+private fun ArrangeableQueue(
+    queue: List<ListeningQueueEntry>,
+    enabled: Boolean,
+    onPlay: (ListeningTitle) -> Unit,
+    onReorder: (List<ListeningQueueEntry>) -> Unit,
+) {
+    val density = LocalDensity.current
+    val rowPx = with(density) { QueueRowHeight.toPx() }
+    val zonePx = with(density) { AutoScrollZone.toPx() }
+    val haptics = LocalHapticFeedback.current
+    val list = rememberLazyListState()
+    val current by rememberUpdatedState(queue)
+    val reorder by rememberUpdatedState(onReorder)
+    // The queue as it stands under the finger, the title it holds, and how far it travelled.
+    var arranged by remember { mutableStateOf(queue) }
+    var dragged by remember { mutableStateOf<String?>(null) }
+    var travel by remember { mutableFloatStateOf(0f) }
+    var startIndex by remember { mutableIntStateOf(0) }
+    var startScroll by remember { mutableFloatStateOf(0f) }
+    var startFinger by remember { mutableFloatStateOf(0f) }
+    var listHeight by remember { mutableIntStateOf(0) }
+    fun scrolled(): Float = list.firstVisibleItemIndex * rowPx + list.firstVisibleItemScrollOffset
+    fun follow() {
+        val id = dragged ?: return
+        val target = (startIndex + ((travel + scrolled() - startScroll) / rowPx).roundToInt()).coerceIn(0, arranged.lastIndex)
+        val at = arranged.indexOfFirst { it.id == id }
+        if (at >= 0 && at != target) {
+            arranged = arranged.toMutableList().apply { add(target, removeAt(at)) }
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        }
+    }
+    // A finger near an edge scrolls the list, a little more each frame the closer it is.
+    LaunchedEffect(dragged) {
+        while (dragged != null) {
+            val finger = startFinger + travel
+            val speed = when {
+                finger < zonePx -> -(zonePx - finger.coerceAtLeast(0f)) / zonePx * 14f
+                finger > listHeight - zonePx -> (finger.coerceAtMost(listHeight.toFloat()) - (listHeight - zonePx)) / zonePx * 14f
+                else -> 0f
+            }
+            if (speed != 0f) {
+                list.scrollBy(speed)
+                follow()
+            }
+            withFrameNanos { }
+        }
+    }
+    val shown = if (dragged == null) queue else arranged
+    LazyColumn(Modifier.fillMaxSize().onSizeChanged { listHeight = it.height }, state = list, userScrollEnabled = dragged == null) {
+        itemsIndexed(shown, key = { _, entry -> entry.id }) { index, entry ->
+            val isDragged = dragged == entry.id
+            val lift by animateFloatAsState(if (isDragged) 1f else 0f, label = "queue-lift")
+            QueueRow(
+                entry,
+                enabled,
+                isDragged = isDragged,
+                modifier = Modifier
+                    .then(if (isDragged) Modifier else Modifier.animateItem())
+                    .zIndex(if (isDragged) 1f else 0f)
+                    .graphicsLayer {
+                        translationY = if (isDragged) travel + scrolled() - startScroll - (index - startIndex) * rowPx else 0f
+                        scaleX = 1f + 0.03f * lift
+                        scaleY = 1f + 0.03f * lift
+                        shadowElevation = 18.dp.toPx() * lift
+                        shape = RoundedCornerShape(14.dp)
+                    },
+                canMoveUp = index > 0,
+                canMoveDown = index < shown.lastIndex,
+                onMove = { step ->
+                    val moved = current.toMutableList()
+                    val at = moved.indexOfFirst { it.id == entry.id }
+                    val to = (at + step).coerceIn(0, moved.lastIndex)
+                    if (at >= 0 && at != to) reorder(moved.apply { add(to, removeAt(at)) })
+                },
+                grip = Modifier.pointerInput(entry.id) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            arranged = current
+                            startIndex = current.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
+                            startScroll = scrolled()
+                            startFinger = startIndex * rowPx - startScroll + offset.y
+                            travel = 0f
+                            dragged = entry.id
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onDragEnd = {
+                            if (arranged.map { it.id } != current.map { it.id }) reorder(arranged)
+                            dragged = null
+                            travel = 0f
+                        },
+                        onDragCancel = {
+                            dragged = null
+                            travel = 0f
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            travel += amount.y
+                            follow()
+                        },
+                    )
+                },
+            ) { onPlay(entry.title) }
         }
     }
 }
 
+/**
+ * A title of the queue: touched, it plays; held by its grip, it moves up and down the list. The
+ * title on top, the subtitle under it, both against the cover's top; the share heard, on a title
+ * under way, right after the title, which gives way first.
+ */
 @Composable
-private fun QueueRow(entry: ListeningQueueEntry, enabled: Boolean, onPlay: () -> Unit) {
-    Row(
-        Modifier
+private fun QueueRow(
+    entry: ListeningQueueEntry,
+    enabled: Boolean,
+    isDragged: Boolean,
+    modifier: Modifier,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMove: (Int) -> Unit,
+    grip: Modifier,
+    onPlay: () -> Unit,
+) {
+    Box(
+        modifier
             .fillMaxWidth()
-            .height(76.dp)
-            .tappable(enabled, onPlay)
-            .semantics(mergeDescendants = true) { contentDescription = L("Écouter %@", entry.title.title) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .height(QueueRowHeight)
+            .then(if (isDragged) Modifier.background(Color(0xFF3A3A3C).copy(alpha = 0.92f), RoundedCornerShape(14.dp)) else Modifier),
     ) {
-        PlayerArtwork(entry.title.coverURL, 56.dp, cornerRadius = 6.dp)
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            Column(Modifier.align(Alignment.CenterStart), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) {
+        Row(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .tappable(enabled, onPlay)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = L("Écouter %@", entry.title.title)
+                    customActions = buildList {
+                        if (canMoveUp) add(CustomAccessibilityAction(L("Monter")) { onMove(-1); true })
+                        if (canMoveDown) add(CustomAccessibilityAction(L("Descendre")) { onMove(1); true })
+                    }
+                }
+                .padding(start = if (isDragged) 12.dp else 0.dp, top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            PlayerArtwork(entry.title.coverURL, 56.dp, cornerRadius = 6.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         entry.title.title,
-                        Modifier.weight(1f),
+                        Modifier.weight(1f, fill = false),
                         style = Shiori.type.body.copy(fontWeight = FontWeight.SemiBold),
                         color = Color.White,
                         maxLines = 1,
@@ -465,8 +636,15 @@ private fun QueueRow(entry: ListeningQueueEntry, enabled: Boolean, onPlay: () ->
                     Text(it, style = Shiori.type.subheadline, color = White70, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.14f)))
         }
+        // Three lines at the end of the row: a finger on them lifts the title and drags it where it should play.
+        Box(Modifier.width(44.dp).fillMaxHeight().then(grip).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.DragHandle, null, Modifier.size(22.dp), tint = Color.White.copy(alpha = if (isDragged) 1f else 0.45f))
+        }
+    }
+    if (!isDragged) {
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 70.dp).fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.14f)))
+    }
     }
 }
 

@@ -148,7 +148,12 @@ data class NextStep(val title: String, val symbol: String, val status: ReadingSt
  * The play button of an Audible audiobook, as the player words it: "Écouter", "Reprendre",
  * "Pause". The player (Lot 7) maps its own state onto it; the page only draws it.
  */
-data class HeroListening(val title: String, val symbol: String)
+data class HeroListening(
+    val title: String,
+    val symbol: String,
+    /** Neither playing nor finished: a long press offers « À la suite ». */
+    val isQueueable: Boolean = false,
+)
 
 /** The reader's own book: its hero, synopsis, saga, facts, awaited editions and comments. */
 @Composable
@@ -185,6 +190,8 @@ fun BookPage(
      */
     listening: HeroListening? = null,
     onListen: () -> Unit = {},
+    /** Plays the audiobook next, first in the player's "À suivre": on a long press of the play button, for a book not playing nor finished. */
+    onQueueNext: (() -> Unit)? = null,
     /** The audiobook is kept on the phone: a tag in the hero says so. */
     isDownloaded: Boolean = false,
     /** "Partager avec un ami": a round paper plane at the end of the hero, on a book read and shared, for a reader with a friend. Null draws none. */
@@ -240,7 +247,18 @@ fun BookPage(
                 when {
                     // The play button stands for the status: the edit form changes a status set
                     // by mistake.
-                    listening != null -> HeroButton(listening.title, listening.symbol, prominent = true, height = HERO_BUTTON_HEIGHT, onClick = onListen)
+                    listening != null -> HeroButton(
+                        listening.title,
+                        listening.symbol,
+                        prominent = true,
+                        menu = if (onQueueNext != null && listening.isQueueable) {
+                            listOf(MenuEntry.Item(L("À la suite"), "text.line.first.and.arrowtriangle.forward") { onQueueNext() })
+                        } else {
+                            emptyList()
+                        },
+                        height = HERO_BUTTON_HEIGHT,
+                        onClick = onListen,
+                    )
                     book.tracksPages -> HeroButton(L("Progression"), "bookmark.fill", prominent = true, menu = statusEntries, height = HERO_BUTTON_HEIGHT, onClick = onOpenProgress)
                     step != null -> HeroButton(step.title, step.symbol, prominent = true, menu = statusEntries, height = HERO_BUTTON_HEIGHT) { onSetStatus(step.status) }
                     else -> HeroButton(book.status.label, book.status.symbol, prominent = true, menu = statusEntries, menuOnTap = true, height = HERO_BUTTON_HEIGHT) {}

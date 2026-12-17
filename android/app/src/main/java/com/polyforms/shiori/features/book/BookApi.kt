@@ -4,6 +4,7 @@ import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.graphql.AddBookMutation
 import com.polyforms.shiori.graphql.BookCoverChoicesQuery
 import com.polyforms.shiori.graphql.BookQuery
+import com.polyforms.shiori.graphql.QueueListeningNextMutation
 import com.polyforms.shiori.graphql.BookFriendOpinionsQuery
 import com.polyforms.shiori.graphql.FriendBookOpinionsQuery
 import com.polyforms.shiori.shared.account.AvatarColor
@@ -356,6 +357,13 @@ object BookApi {
 
     suspend fun setHidden(id: String, hidden: Boolean): Book =
         GraphQLClient.perform(SetBookHiddenMutation(id, hidden), DataChange.BookChange(id)).setBookHidden.bookDetail.asBook
+
+    /** First in the listening order: it plays next, its status unmoved. */
+    suspend fun queueNext(id: String): Book {
+        // The showcase keeps no server: the book stays as it shows.
+        if (Showcase.isOn) ShowcaseData.book(id)?.let { return it }
+        return GraphQLClient.perform(QueueListeningNextMutation(id), DataChange.BookChange(id)).queueListeningNext.bookDetail.asBook
+    }
 
     suspend fun setFavorite(id: String, favorite: Boolean): Book =
         GraphQLClient.perform(SetBookFavoriteMutation(id, favorite), DataChange.BookChange(id)).setBookFavorite.bookDetail.asBook
