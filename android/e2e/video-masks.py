@@ -105,5 +105,11 @@ for a, b, what in spans:
 with open(os.path.join(run, 'masks.txt'), 'w') as out:
     for a, b, what in merged:
         out.write(f'{a:.1f} {"end" if b == float("inf") else f"{b:.1f}"} {what}\n')
-if merged:
-    print('+'.join(f'between(t\\,{a:.1f}\\,{"1e9" if b == float("inf") else f"{b:.1f}"})' for a, b, _ in merged))
+
+# ffmpeg evaluates a flat sum as a left-deep tree. Long runs exceed its expression
+# depth limit, so combine adjacent spans in pairs until a single expression remains.
+terms = [f'between(t\\,{a:.1f}\\,{"1e9" if b == float("inf") else f"{b:.1f}"})' for a, b, _ in merged]
+while len(terms) > 1:
+    terms = ['(' + '+'.join(terms[i:i + 2]) + ')' for i in range(0, len(terms), 2)]
+if terms:
+    print(terms[0])
