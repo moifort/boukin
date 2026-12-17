@@ -22,10 +22,6 @@
  "%@ / mois": {
   "en": "%@ / month"
  },
- "%@ : %@ ★ en moyenne, sur %lld livres seulement.": {
-  "fr": "%1$@ : %2$@ ★ en moyenne, sur %3$lld livres seulement.",
-  "en": "%1$@: %2$@ ★ on average, over only %3$lld books."
- },
  "%@ : %lld livres": {
   "fr": "%1$@ : %2$lld livres",
   "en": "%1$@: %2$lld books"
@@ -100,6 +96,9 @@
  "%@ le lit en ce moment": {
   "en": "%@ is reading it"
  },
+ "%@ n'a encore aucune envie.": {
+  "en": "%@ has no wishes yet."
+ },
  "%@ ne partage encore aucun livre avec vous.": {
   "en": "%@ isn't sharing any books with you yet."
  },
@@ -131,10 +130,6 @@
  "%@ · %@": {
   "fr": "%1$@ · %2$@",
   "en": "%1$@ · %2$@"
- },
- "%@ · %lld sur la pile": {
-  "fr": "%1$@ · %2$lld sur la pile",
-  "en": "%1$@ · %2$lld on the pile"
  },
  "%@ · Tome %lld": {
   "fr": "%1$@ · Tome %2$lld",
@@ -218,12 +213,6 @@
    "other": "%lld days free"
   }
  },
- "%lld jours par livre": {
-  "en": {
-   "one": "%lld day per book",
-   "other": "%lld days per book"
-  }
- },
  "%lld livre(s) ajouté(s), %lld mis à jour.": {
   "fr": "%1$lld livre(s) ajouté(s), %2$lld mis à jour.",
   "en": "%1$lld book(s) added, %2$lld updated."
@@ -265,6 +254,9 @@
    "other": "%lld books found"
   }
  },
+ "%lld livres, %@ sur 5": {
+  "en": "%lld books, %@ out of 5"
+ },
  "%lld lus · %lld en cours · %lld à lire · %lld abandonnés": {
   "fr": "%1$lld lus · %2$lld en cours · %3$lld à lire · %4$lld abandonnés",
   "en": "%lld read · %lld reading · %lld to read · %lld dropped"
@@ -290,12 +282,6 @@
  "%lld pages": {
   "en": "%lld pages"
  },
- "%lld pages en moyenne": {
-  "en": {
-   "one": "%lld page on average",
-   "other": "%lld pages on average"
-  }
- },
  "%lld restantes": {
   "en": "%lld left"
  },
@@ -311,10 +297,6 @@
  "%lld sur %lld": {
   "fr": "%1$lld sur %2$lld",
   "en": "%1$lld of %2$lld"
- },
- "%lld sur %lld commencés": {
-  "fr": "%1$lld sur %2$lld commencés",
-  "en": "%1$lld of %2$lld started"
  },
  "%lld sur %lld lus": {
   "fr": "%1$lld sur %2$lld lus",
@@ -372,12 +354,6 @@
  },
  "%lld ›": {
   "en": "%lld ›"
- },
- "%lld%%": {
-  "en": "%lld%%"
- },
- "%lld%% de vos lectures": {
-  "en": "%lld%% of your reading"
  },
  "%lld%% écouté": {
   "en": "%lld%% listened"
@@ -503,6 +479,12 @@
  },
  "Afficher l'identifiant": {
   "en": "Show account ID"
+ },
+ "Afficher le nombre de livres": {
+  "en": "Show book counts"
+ },
+ "Afficher les pourcentages": {
+  "en": "Show percentages"
  },
  "Afficher à nouveau": {
   "en": "Show again"
@@ -663,6 +645,9 @@
  "Aucun de vos livres audio n'est lu par %@.": {
   "en": "None of your audiobooks is narrated by %@."
  },
+ "Aucun genre renseigné": {
+  "en": "No genres assigned"
+ },
  "Aucun jour facturé": {
   "en": "No billed day"
  },
@@ -731,9 +716,6 @@
  },
  "Aucun tome de %@ n'est encore sorti en livre audio.": {
   "en": "No volume of %@ is out as an audiobook yet."
- },
- "Aucun tome n'est encore paru dans cette édition.": {
-  "en": "No volume is out in this edition yet."
  },
  "Aucun tome ouvert": {
   "en": "No volume open"
@@ -999,14 +981,8 @@
  "Cette sortie n'est plus annoncée.": {
   "en": "This release is no longer announced."
  },
- "Cette série est déjà chez vous dans cette édition.": {
-  "en": "You already have this series in this edition."
- },
  "Cette version de Boukin n'est plus compatible avec le serveur. La dernière version est disponible sur l'App Store.": {
   "en": "This version of Boukin is no longer compatible with the server. The latest version is available on the App Store."
- },
- "Cette édition": {
-  "en": "This edition"
  },
  "Chap. %lld · %@": {
   "fr": "Chap. %1$lld · %2$@",
@@ -1346,6 +1322,9 @@
  "Des découvertes sur mesure": {
   "en": "Discoveries made for you"
  },
+ "Descendre": {
+  "en": "Move Down"
+ },
  "Deux livres": {
   "en": "Two books"
  },
@@ -1378,9 +1357,6 @@
  },
  "Durée": {
   "en": "Duration"
- },
- "Déceptions": {
-  "en": "Letdowns"
  },
  "Décocher": {
   "en": "Untick"
@@ -1457,17 +1433,8 @@
  "Effacer": {
   "en": "Clear"
  },
- "En anglais": {
-  "en": "In English"
- },
- "En audio": {
-  "en": "As audiobook"
- },
  "En cours": {
   "en": "Reading"
- },
- "En français": {
-  "en": "In French"
  },
  "En vue": {
   "en": "In sight"
@@ -1604,6 +1571,9 @@
  "Goodreads réserve cette page à l'ordinateur. Si son site mobile s'affiche, touchez aA › Version pour ordinateur. Depuis Fichiers, Partager › Boukin fonctionne aussi.": {
   "en": "Goodreads keeps this page for computers. If its mobile site shows, tap aA › Request Desktop Website. From Files, Share › Boukin works too."
  },
+ "Goûts": {
+  "en": "Tastes"
+ },
  "Guetter la sortie audio": {
   "en": "Watch for the audiobook"
  },
@@ -1618,9 +1588,6 @@
  },
  "Gérer l’abonnement": {
   "en": "Manage Subscription"
- },
- "Habitudes": {
-  "en": "Habits"
  },
  "Hari Seldon": {
   "en": "Hari Seldon"
@@ -1984,14 +1951,8 @@
  "Le numéro de hors-série doit être un nombre entre 1 et 200.": {
   "en": "The spin-off number must be between 1 and 200."
  },
- "Le pavé": {
-  "en": "The doorstopper"
- },
- "Le plus abandonné": {
-  "en": "Most dropped"
- },
- "Le plus dévoré": {
-  "en": "Most devoured"
+ "Le plus abandonné, %@, %lld sur %lld commencés": {
+  "en": "Most often abandoned, %@, %lld of %lld started"
  },
  "Le pourcentage lu, et les livres finis.": {
   "en": "How far you've read, and the books you finished."
@@ -2069,6 +2030,12 @@
  "Les offres ne sont pas disponibles pour le moment.": {
   "en": "Plans aren’t available right now."
  },
+ "Les plus longs, %@, %lld pages en moyenne": {
+  "en": "Longest books, %@, %lld pages on average"
+ },
+ "Les plus vite lus, %@, %lld jours en moyenne": {
+  "en": "Fastest reads, %@, %lld days on average"
+ },
  "Les prochaines arrivent en %@": {
   "en": "The next ones arrive in %@"
  },
@@ -2102,6 +2069,9 @@
  "Liste d'envies": {
   "en": "Wishlist"
  },
+ "Liste d'envies de %@": {
+  "en": "%@'s wishlist"
+ },
  "Liste d'envies indisponible": {
   "en": "Wishlist unavailable"
  },
@@ -2119,12 +2089,6 @@
  },
  "Livre audio": {
   "en": "Audiobook"
- },
- "Livre audio, en anglais": {
-  "en": "Audiobook, in English"
- },
- "Livre audio, en français": {
-  "en": "Audiobook, in French"
  },
  "Livre indisponible": {
   "en": "Book unavailable"
@@ -2279,6 +2243,9 @@
  "Moins": {
   "en": "Less"
  },
+ "Monter": {
+  "en": "Move Up"
+ },
  "Métriques indisponibles": {
   "en": "Metrics unavailable"
  },
@@ -2382,9 +2349,6 @@
  "Note de la série : %@ sur %lld": {
   "fr": "Note de la série : %1$@ sur %2$lld",
   "en": "Series rating: %1$@ out of %2$lld"
- },
- "Note moyenne": {
-  "en": "Average rating"
  },
  "Note moyenne %@": {
   "en": "Average rating %@"
@@ -2793,8 +2757,11 @@
  "Publication": {
   "en": "Publication"
  },
- "Pépite sous-explorée": {
-  "en": "Underexplored gem"
+ "Pépite": {
+  "en": "Hidden gem"
+ },
+ "Pépite, %@": {
+  "en": "Hidden gem, %@"
  },
  "Qu'en avez-vous pensé ?": {
   "en": "What did you think?"
@@ -2853,8 +2820,8 @@
  "Reconnectez votre compte pour que votre bibliothèque Kindle continue de vous suivre.": {
   "en": "Reconnect your account so your Kindle library keeps following you."
  },
- "Records par genre": {
-  "en": "Records by genre"
+ "Records": {
+  "en": "Records"
  },
  "Reculer de 30 secondes": {
   "en": "Back 30 seconds"
@@ -3255,9 +3222,6 @@
  "Série": {
   "en": "Series"
  },
- "Série ajoutée": {
-  "en": "Series added"
- },
  "Série en coup de cœur": {
   "en": "Favourite series"
  },
@@ -3318,9 +3282,6 @@
  "Terminés récemment": {
   "en": "Recently finished"
  },
- "Terres inexplorées": {
-  "en": "Uncharted lands"
- },
  "The Primal Hunter": {
   "en": "The Primal Hunter"
  },
@@ -3369,6 +3330,9 @@
  },
  "Tomes": {
   "en": "Volumes"
+ },
+ "Tomes de la série en chargement": {
+  "en": "Series volumes loading"
  },
  "Touchez l'étoile sélectionnée pour retirer la note.": {
   "en": "Tap the selected star to remove the rating."
@@ -3501,9 +3465,6 @@
  },
  "Utilisateurs": {
   "en": "Users"
- },
- "Valeurs sûres": {
-  "en": "Safe bets"
  },
  "Valider": {
   "en": "Confirm"
@@ -3670,9 +3631,6 @@
  "Votre progression": {
   "en": "Your progress"
  },
- "Votre signature": {
-  "en": "Your signature"
- },
  "Vous": {
   "en": "You"
  },
@@ -3720,6 +3678,12 @@
  },
  "^[%lld livre attendu](inflect: true)": {
   "en": "^[%lld book awaited](inflect: true)"
+ },
+ "abandon": {
+  "en": "abandoned"
+ },
+ "abandons": {
+  "en": "abandoned"
  },
  "ajouté aujourd'hui": {
   "en": "added today"
@@ -3784,9 +3748,6 @@
  "favoris": {
   "en": "favourites"
  },
- "genres explorés": {
-  "en": "genres explored"
- },
  "guetté": {
   "en": "watched"
  },
@@ -3799,14 +3760,17 @@
  "jamais": {
   "en": "never"
  },
+ "jour": {
+  "en": "day"
+ },
+ "jours": {
+  "en": "days"
+ },
  "le %@": {
   "en": "on %@"
  },
  "livre lu en %@": {
   "en": "book read in %@"
- },
- "livres lus": {
-  "en": "books read"
  },
  "livres lus en %@": {
   "en": "books read in %@"
@@ -3832,6 +3796,9 @@
  "moyenne": {
   "en": "average"
  },
+ "page": {
+  "en": "page"
+ },
  "page %lld": {
   "en": "page %lld"
  },
@@ -3841,9 +3808,6 @@
  },
  "pages": {
   "en": "pages"
- },
- "papier": {
-  "en": "print"
  },
  "puis %@ par an": {
   "en": "then %@ a year"
@@ -3897,17 +3861,20 @@
  "À compléter": {
   "en": "To Complete"
  },
- "À creuser": {
-  "en": "Worth digging"
- },
  "À découvrir": {
   "en": "To Discover"
+ },
+ "À explorer": {
+  "en": "To explore"
  },
  "À finir": {
   "en": "To finish"
  },
  "À jour chaque nuit": {
   "en": "Updated every night"
+ },
+ "À la suite": {
+  "en": "Play Next"
  },
  "À la une": {
   "en": "Featured"
