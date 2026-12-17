@@ -24,6 +24,16 @@ TOOLS=/opt/outils
 
 export JAVA_HOME=${JAVA_HOME:-$TOOLS/jre21}
 export PATH=$TOOLS/android/bin:$TOOLS/maestro/bin:$JAVA_HOME/bin:$PATH
+# Maestro compares screenshots through Java AWT (waitForAnimationToEnd). Inherited from the
+# container, DISPLAY=:99 points AWT at an Xvfb that may not be running, and the first comparison
+# then fails the flow ("Can't connect to X11 window server"). No window is ever drawn: headless.
+# Each Maestro session also writes its driver APK (60 to 120 MB) to Java's temp directory and
+# does not always delete it; /tmp is a small tmpfs, so the temp directory is on disk, and what a
+# run left there is deleted (never what a run still going, which holds the phone, is writing).
+unset DISPLAY
+JAVA_TMP=$E2E_DATA/java-tmp
+mkdir -p "$JAVA_TMP" && find "$JAVA_TMP" -mindepth 1 -mmin +180 -delete
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Djava.awt.headless=true -Djava.io.tmpdir=$JAVA_TMP"
 export ANDROID_SERIAL=$SERIAL
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
