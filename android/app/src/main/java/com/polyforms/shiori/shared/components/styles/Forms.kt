@@ -107,7 +107,7 @@ fun PlainTextField(
             minLines = minLines,
             maxLines = maxLines,
             keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType),
-            keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
+            keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions(onDone = { onDone() }),
         )
     }
 }

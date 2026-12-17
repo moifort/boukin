@@ -14,6 +14,8 @@ import com.polyforms.shiori.features.import.components.pages.ImportSourcePage
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.AmazonSignInSheet
+import com.polyforms.shiori.shared.platform.NavigationStack
+import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.platform.currentNavigator
@@ -21,7 +23,7 @@ import kotlinx.coroutines.launch
 
 /** An Amazon source's import, connected: sign-in, sync, the books to pick. */
 @Composable
-fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(source: ImportSource, client: AmazonSourceClient<Account, Item>, onImported: () -> Unit) {
+private fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(source: ImportSource, client: AmazonSourceClient<Account, Item>, onClose: () -> Unit) {
     // In the phone's scheme, as on iOS.
     com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
@@ -59,7 +61,7 @@ fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(source: Impo
                                     val imported = viewModel.importSelected()
                                     if (imported.isNotEmpty()) {
                                         navigator.pop()
-                                        onImported()
+                                        onClose()
                                     }
                                 }
                                 ScreenBar(title = L("Choisir des livres"))
@@ -72,7 +74,7 @@ fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(source: Impo
             } else {
                 ImportConnectPage(source, viewModel.marketplace, { viewModel.marketplace = it }, viewModel.isLoading) { scope.launch { viewModel.startSignIn() } }
             }
-            ScreenBar(title = source.label)
+            ScreenBar(title = source.label, onClose = onClose)
         }
         viewModel.signIn?.let { login ->
             AmazonSignInSheet(login, onCode = { code -> scope.launch { viewModel.finishSignIn(code) } }, onCancel = viewModel::cancelSignIn)
@@ -82,7 +84,13 @@ fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(source: Impo
 }
 
 @Composable
-fun AudibleImportScreen(onImported: () -> Unit) = AmazonImportScreen(ImportSource.AUDIBLE, ImportApi, onImported)
-
-@Composable
-fun KindleImportScreen(onImported: () -> Unit) = AmazonImportScreen(ImportSource.KINDLE, KindleApi, onImported)
+fun AmazonImportSheet(source: ImportSource, onDismiss: () -> Unit) {
+    ShioriSheet(onDismiss) { dismiss ->
+        NavigationStack {
+            when (source) {
+                ImportSource.AUDIBLE -> AmazonImportScreen(source, ImportApi, dismiss)
+                ImportSource.KINDLE -> AmazonImportScreen(source, KindleApi, dismiss)
+            }
+        }
+    }
+}

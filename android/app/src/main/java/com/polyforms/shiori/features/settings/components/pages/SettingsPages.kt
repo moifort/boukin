@@ -387,7 +387,7 @@ fun FeedbackSheet(onDismiss: () -> Unit, onSend: (FeedbackKind, String) -> Unit)
                     Text(L("Merci, votre message nous aide à améliorer l'application."), style = Shiori.type.subheadline, color = colors.secondaryLabel, textAlign = TextAlign.Center)
                 }
             } else {
-                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     SegmentedControl(FeedbackKind.entries, kind, { if (it == FeedbackKind.BUG) L("Problème") else L("Suggestion") }, { kind = it }, Modifier.padding(horizontal = 16.dp))
                     FormSection {
                         PlainTextField(

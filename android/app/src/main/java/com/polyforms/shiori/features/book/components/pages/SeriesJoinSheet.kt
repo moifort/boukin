@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,7 +73,7 @@ fun SeriesJoinSheet(book: Book, loadVocabulary: suspend () -> BookVocabulary?, o
         )
         FormSection(
             footer = problem ?: L("Choisissez une série de votre bibliothèque pour y ranger ce livre avec les autres tomes, ou nommez-en une nouvelle."),
-            modifier = Modifier.padding(vertical = 12.dp),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                 Icon(Symbol("square.stack"), null, Modifier.size(22.dp), tint = colors.secondaryLabel)

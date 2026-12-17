@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,7 +69,7 @@ fun GenreEditSheet(book: Book, loadSubgenres: suspend () -> List<String>, onDism
             } else {
                 L("Séparez les sous-genres par des virgules, trois au plus ; le premier est celui qui s'affiche dans la liste.")
             },
-            modifier = Modifier.padding(vertical = 12.dp),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         ) {
             MenuPicker(
                 genre,

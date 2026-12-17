@@ -31,6 +31,7 @@ import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.ShioriSheet
+import com.polyforms.shiori.shared.platform.NavigationStack
 import com.polyforms.shiori.shared.platform.currentNavigator
 import com.polyforms.shiori.shared.reportError
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,8 @@ private sealed interface Step {
 fun GoodreadsImportScreen(mode: GoodreadsImportMode = GoodreadsImportMode.SETTINGS, file: Uri? = null, onFinished: (started: Boolean) -> Unit) {
     // In the phone's scheme, as on iOS; the reading of the file stays dark (GoodreadsReadingPage).
     com.polyforms.shiori.shared.components.styles.ShioriTheme {
-        GoodreadsImport(mode, file, onFinished)
+        // The list of books belongs above the import, including when a file opened the app.
+        NavigationStack { GoodreadsImport(mode, file, onFinished) }
     }
 }
 
@@ -191,6 +193,6 @@ fun GoodreadsSourceScreen(onClose: () -> Unit) {
     }
     Box(Modifier.fillMaxSize()) {
         GoodreadsSourcePage(summary, isLoading, onImport = { importing = true }, onHowTo = { importing = true })
-        ScreenBar(title = "Goodreads", onBack = onClose)
+        ScreenBar(title = "Goodreads", onClose = onClose)
     }
 }

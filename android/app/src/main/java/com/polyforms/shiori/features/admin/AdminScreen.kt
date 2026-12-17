@@ -137,7 +137,7 @@ private object AdminFormat {
 
 /** The admin's month, read from the server each time the page opens. */
 @Composable
-fun AdminScreen() {
+fun AdminScreen(onClose: () -> Unit) {
     var metrics by remember { mutableStateOf<AdminMetrics?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
@@ -159,7 +159,7 @@ fun AdminScreen() {
             }
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
-        ScreenBar(shown?.let { monthTitle(it.month) } ?: L("Admin"))
+        ScreenBar(shown?.let { monthTitle(it.month) } ?: L("Admin"), onClose = onClose)
     }
 }
 

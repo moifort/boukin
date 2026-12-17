@@ -92,8 +92,8 @@ fun FieldEditSheet(book: Book, field: BookField, onDismiss: () -> Unit, onSave: 
         BookField.FINISHED_AT -> pickedInstant().takeIf { it != original }?.let { BookCorrection(finishedAt = it) } ?: BookCorrection()
         else -> field.fact?.correction(text, book) ?: BookCorrection()
     }
-    LaunchedEffect(Unit) { if (!field.isDate) focus.requestFocus() }
     ShioriSheet(onDismiss) { dismiss ->
+        LaunchedEffect(field) { if (!field.isDate) focus.requestFocus() }
         suspend fun save() {
             val failure = onSave(correction())
             if (failure != null) error = failure else dismiss()

@@ -23,9 +23,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.polyforms.shiori.BuildConfig
 import com.polyforms.shiori.features.auth.AuthSession
 import com.polyforms.shiori.features.auth.LocalAuthSession
-import com.polyforms.shiori.features.import.AudibleImportScreen
+import com.polyforms.shiori.features.import.AmazonImportSheet
 import com.polyforms.shiori.features.import.ImportSource
-import com.polyforms.shiori.features.import.KindleImportScreen
+import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.features.onboarding.LocalAccount
 import com.polyforms.shiori.features.onboarding.OnboardingApi
 import com.polyforms.shiori.features.settings.components.pages.ChangelogPage
@@ -58,6 +58,8 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
     val store = LocalSubscriptionStore.current
     val session = LocalAuthSession.current
     val account = LocalAccount.current
+    var source by remember { mutableStateOf<ImportSource?>(null) }
+    var goodreads by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(PushRegistrar.authorization() == NotificationAuthorization.DENIED) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { blocked = PushRegistrar.authorization() == NotificationAuthorization.DENIED }
@@ -72,25 +74,22 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
                     }
                 }
                 SettingsHomeAction.ShowFeedback -> feedback = true
-                is SettingsHomeAction.OpenSource -> navigator.push {
-                    when (action.source) {
-                        ImportSource.AUDIBLE -> AudibleImportScreen { navigator.pop() }
-                        ImportSource.KINDLE -> KindleImportScreen { navigator.pop() }
-                    }
-                }
-                SettingsHomeAction.OpenGoodreads -> navigator.push {
-                    com.polyforms.shiori.features.goodreads.GoodreadsSourceScreen { navigator.pop() }
-                }
+                is SettingsHomeAction.OpenSource -> source = action.source
+                SettingsHomeAction.OpenGoodreads -> goodreads = true
             }
         }
         ScreenBar(title = L("Réglages"), onClose = onClose)
+    }
+    source?.let { AmazonImportSheet(it) { source = null } }
+    if (goodreads) ShioriSheet({ goodreads = false }) { dismiss ->
+        com.polyforms.shiori.features.goodreads.GoodreadsSourceScreen(dismiss)
     }
     if (feedback) FeedbackSheet({ feedback = false }, ::sendFeedback)
 }
 
 /** The account page, connected: the subscription from the store and its sheet. */
 @Composable
-fun ProfileSettingsScreen() {
+fun ProfileSettingsScreen(onClose: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val session = LocalAuthSession.current
     val account = LocalAccount.current
@@ -145,14 +144,14 @@ fun ProfileSettingsScreen() {
                 }
             }
         }
-        ScreenBar(title = L("Profil"))
+        ScreenBar(title = L("Profil"), onClose = onClose)
     }
     if (premium) PremiumSheet(PremiumTrigger.DISCOVER) { premium = false }
 }
 
 /** The alerts page, connected: the server's switches and the phone's permission. */
 @Composable
-fun NotificationSettingsScreen() {
+fun NotificationSettingsScreen(onClose: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var settings by remember { mutableStateOf<NotificationSettings?>(null) }
@@ -196,7 +195,7 @@ fun NotificationSettingsScreen() {
                 )
             }
         }
-        ScreenBar(title = L("Notifications"))
+        ScreenBar(title = L("Notifications"), onClose = onClose)
     }
 }
 

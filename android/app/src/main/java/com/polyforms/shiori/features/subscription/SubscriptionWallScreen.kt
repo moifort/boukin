@@ -17,7 +17,7 @@ import com.polyforms.shiori.features.subscription.components.pages.SubscriptionW
 import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
-import com.polyforms.shiori.shared.platform.FullScreenCover
+import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.shell.CoverVeil
 import com.polyforms.shiori.shared.track
@@ -63,7 +63,7 @@ fun SubscriptionWallScreen() {
             )
         }
     }
-    if (showsAccount) FullScreenCover(onDismiss = { showsAccount = false }) { ProfileSettingsScreen() }
+    if (showsAccount) ShioriSheet(onDismiss = { showsAccount = false }) { dismiss -> ProfileSettingsScreen(onClose = dismiss) }
     store.errorMessage?.let { message ->
         ShioriAlert(store.errorTitle, message, onDismiss = { store.errorMessage = null })
     }

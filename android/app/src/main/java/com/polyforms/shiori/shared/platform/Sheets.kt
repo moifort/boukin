@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,16 +49,21 @@ import kotlinx.coroutines.launch
 fun ShioriSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val dismiss: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
+    val dismiss: () -> Unit = {
+        scope.launch {
+            state.hide()
+            if (!state.isVisible) onDismiss()
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
         containerColor = Shiori.colors.groupedBackground,
         shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp),
         dragHandle = null,
-        contentWindowInsets = { WindowInsets(0) },
     ) {
-        // A sheet rises over the tab bar: only the system navigation is under its foot.
+        // Material consumes the IME and system bars here, including when a short sheet grows.
+        // The tab bar stays behind the sheet.
         androidx.compose.runtime.CompositionLocalProvider(LocalBottomCovered provides null) {
             Column(Modifier.fillMaxWidth().statusBarsPadding()) { content(dismiss) }
         }
@@ -69,7 +78,10 @@ fun FullScreenCover(onDismiss: () -> Unit, content: @Composable () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalBottomCovered provides null) {
-            Box(Modifier.fillMaxSize().background(Shiori.colors.background)) { content() }
+            val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+            AnimatedVisibility(shown, enter = slideInVertically(initialOffsetY = { it })) {
+                Box(Modifier.fillMaxSize().background(Shiori.colors.background).imePadding()) { content() }
+            }
         }
     }
 }

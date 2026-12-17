@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,7 +67,7 @@ fun RecommendationSheet(current: BookRecommendation?, onDismiss: () -> Unit, onS
             leading = { ToolbarIconButton(L("Annuler"), "xmark") { dismiss() } },
             trailing = { AsyncToolbarButton(L("Enregistrer"), "checkmark", prominent = true, enabled = edited != current) { save(edited) } },
         )
-        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             FormSection {
                 FormRow {
                     Icon(Symbol("person.badge.plus"), null, Modifier.size(20.dp), tint = colors.secondaryLabel)

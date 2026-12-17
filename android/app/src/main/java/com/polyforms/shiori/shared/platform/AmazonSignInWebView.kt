@@ -58,7 +58,7 @@ fun AmazonSignInWebView(login: AmazonLogin, modifier: Modifier = Modifier, onCod
 }
 
 /**
- * The sign-in page in a full-screen cover, with a way out. [source] names the library it signs in
+ * The sign-in page in a sheet, with a way out. [source] names the library it signs in
  * to, so the reader knows which one Amazon's page is for; [subtitle] gives the store and the step
  * during the onboarding.
  */
@@ -69,10 +69,10 @@ fun AmazonSignInSheet(login: AmazonLogin, onCode: (String) -> Unit, onCancel: ()
         ImportSource.KINDLE -> L("Connexion Kindle")
         null -> L("Connexion Amazon")
     }
-    FullScreenCover(onCancel) {
+    ShioriSheet(onCancel) { dismiss ->
         Column(Modifier.fillMaxSize().background(Shiori.colors.background)) {
             Box(Modifier.statusBarsPadding()) {
-                SheetBar(title, subtitle, leading = { ToolbarIconButton(L("Annuler"), "xmark", onClick = onCancel) })
+                SheetBar(title, subtitle, leading = { ToolbarIconButton(L("Annuler"), "xmark", onClick = dismiss) })
             }
             AmazonSignInWebView(login, Modifier.fillMaxSize(), onCode)
         }

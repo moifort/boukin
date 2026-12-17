@@ -78,9 +78,9 @@ fun FinishedBookSheet(
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(Unit) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     LaunchedEffect(Unit) { if (!book.hidden) friends = runCatching { loadFriends() }.getOrDefault(emptyList()) }
-    ShioriSheet(onCancel) { _ ->
+    ShioriSheet(onCancel) { dismiss ->
         SheetBar(
-            leading = { ToolbarIconButton(L("Annuler"), "xmark", onClick = onCancel) },
+            leading = { ToolbarIconButton(L("Annuler"), "xmark", onClick = dismiss) },
             trailing = { ToolbarIconButton(L("Marquer lu"), "checkmark", prominent = true) { onDone(if (rating == 0.0) null else rating, picked.toList()) } },
         )
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).navigationBarsPadding().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {

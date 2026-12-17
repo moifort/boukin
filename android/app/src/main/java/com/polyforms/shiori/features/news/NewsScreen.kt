@@ -1,10 +1,6 @@
 package com.polyforms.shiori.features.news
 
 import com.polyforms.shiori.features.news.components.pages.NarratedRecordingPage
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -13,8 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.LocalAppRouter
 import com.polyforms.shiori.LocalTabIsShown
 import com.polyforms.shiori.features.authors.AuthorScreen
@@ -29,10 +23,7 @@ import com.polyforms.shiori.features.news.components.pages.NewsPage
 import com.polyforms.shiori.features.settings.NotificationSettingsScreen
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.DataChanges
-import com.polyforms.shiori.shared.L
-import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
-import com.polyforms.shiori.shared.platform.FullScreenCover
-import com.polyforms.shiori.shared.platform.NavigationStack
+import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.shared.platform.Navigator
 import com.polyforms.shiori.shared.platform.currentNavigator
 import kotlinx.coroutines.launch
@@ -95,14 +86,7 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
             scope.launch { viewModel.loadAlerts() }
             Unit
         }
-        FullScreenCover(close) {
-            NavigationStack {
-                Box(Modifier.fillMaxSize()) {
-                    NotificationSettingsScreen()
-                    Box(Modifier.statusBarsPadding().padding(16.dp)) { ToolbarIconButton(L("Fermer"), "xmark", onClick = close) }
-                }
-            }
-        }
+        ShioriSheet(close) { dismiss -> NotificationSettingsScreen(onClose = dismiss) }
     }
 }
 

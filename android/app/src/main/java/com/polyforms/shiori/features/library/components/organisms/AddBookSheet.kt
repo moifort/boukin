@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -78,7 +77,6 @@ fun AddBookSheet(
 ) {
     val scope = rememberCoroutineScope()
     val titleFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (focusesTitle) runCatching { titleFocus.requestFocus() } }
     val colors = Shiori.colors
     var title by remember { mutableStateOf("") }
     var search by remember { mutableStateOf<TitleSearch>(TitleSearch.Idle) }
@@ -110,6 +108,7 @@ fun AddBookSheet(
         }
     }
     ShioriSheet(onDismiss) { dismiss ->
+        LaunchedEffect(focusesTitle) { if (focusesTitle) titleFocus.requestFocus() }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(36.dp).clip(CircleShape).background(colors.secondaryGroupedBackground).plainClickable { dismiss() }, contentAlignment = Alignment.Center) {
@@ -166,7 +165,6 @@ fun AddBookSheet(
                     else -> Unit
                 }
             }
-            Spacer(Modifier.size(12.dp))
         }
     }
 }

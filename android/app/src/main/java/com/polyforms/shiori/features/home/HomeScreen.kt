@@ -40,10 +40,10 @@ import com.polyforms.shiori.features.home.components.organisms.FinishedBookSheet
 import com.polyforms.shiori.features.home.components.pages.HomeAction
 import com.polyforms.shiori.features.home.components.pages.HomeHeader
 import com.polyforms.shiori.features.home.components.pages.HomePage
-import com.polyforms.shiori.features.import.AudibleImportScreen
+import com.polyforms.shiori.features.import.AmazonImportSheet
 import com.polyforms.shiori.features.import.BackgroundSync
 import com.polyforms.shiori.features.import.ImportSource
-import com.polyforms.shiori.features.import.KindleImportScreen
+import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.features.onboarding.LocalAccount
 import com.polyforms.shiori.features.series.SeriesScreen
 import com.polyforms.shiori.shared.platform.AccountSettingsButton
@@ -57,6 +57,8 @@ import com.polyforms.shiori.shared.platform.currentNavigator
 import kotlinx.coroutines.launch
 
 private sealed interface HomeSheet {
+    data class Source(val source: ImportSource) : HomeSheet
+    data object Admin : HomeSheet
     data class Finished(val book: Book) : HomeSheet
     data class Progress(val book: Book) : HomeSheet
 }
@@ -108,16 +110,6 @@ fun HomeScreen(
         }
     }
 
-    fun connect(source: ImportSource) = navigator.push {
-        when (source) {
-            ImportSource.AUDIBLE -> AudibleImportScreen { navigator.pop() }
-            ImportSource.KINDLE -> KindleImportScreen { navigator.pop() }
-        }
-        // The import lands through the change notice, as every write does; a connection alone
-        // does not, and takes its prompt off the hero once the page is left.
-        DisposableEffect(Unit) { onDispose { scope.launch { viewModel.load() } } }
-    }
-
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
         val dashboard = viewModel.dashboard
         val error = viewModel.errorMessage
@@ -143,7 +135,7 @@ fun HomeScreen(
                             com.polyforms.shiori.features.library.ShareListsButton()
                             AccountSettingsButton()
                         }
-                    }) { navigator.push { AdminScreen() } }
+                    }) { sheet = HomeSheet.Admin }
                 },
             ) { action ->
                 when (action) {
@@ -159,7 +151,7 @@ fun HomeScreen(
                     is HomeAction.RateLastFinished -> scope.launch { viewModel.rate(action.book, action.stars) }
                     HomeAction.Scan -> router.showAddSheet = true
                     HomeAction.ScanShelf -> router.opensShelf = true
-                    is HomeAction.ConnectSource -> connect(action.source)
+                    is HomeAction.ConnectSource -> sheet = HomeSheet.Source(action.source)
                     HomeAction.ImportGoodreads -> importingGoodreads = true
                     is HomeAction.Listen -> player?.press(action.state, action.book)
                     is HomeAction.OpenRelease -> when (val release = action.release) {
@@ -176,8 +168,8 @@ fun HomeScreen(
                     is HomeAction.SeeRelease -> viewModel.see(action.release)
                     is HomeAction.UnseeRelease -> viewModel.unsee(action.release)
                     is HomeAction.OpenPrompt -> when (action.prompt) {
-                        HomePrompt.AUDIBLE -> connect(ImportSource.AUDIBLE)
-                        HomePrompt.KINDLE -> connect(ImportSource.KINDLE)
+                        HomePrompt.AUDIBLE -> sheet = HomeSheet.Source(ImportSource.AUDIBLE)
+                        HomePrompt.KINDLE -> sheet = HomeSheet.Source(ImportSource.KINDLE)
                         HomePrompt.FRIENDS -> invite()
                     }
                     is HomeAction.DismissPrompt -> viewModel.dismiss(action.prompt)
@@ -206,6 +198,12 @@ fun HomeScreen(
     }
 
     when (val shown = sheet) {
+        HomeSheet.Admin -> ShioriSheet({ sheet = null }) { dismiss -> AdminScreen(onClose = dismiss) }
+        is HomeSheet.Source -> AmazonImportSheet(shown.source) {
+            sheet = null
+            // A connection alone sends no data change, but takes its prompt off the hero.
+            scope.launch { viewModel.load() }
+        }
         is HomeSheet.Finished -> FinishedBookSheet(shown.book, onDone = { stars, friendIds ->
             sheet = null
             scope.launch {
