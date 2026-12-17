@@ -259,6 +259,8 @@ fun BoxScope.ScrollAwayBar(
 @Composable
 fun BoxScope.PushedScrollAwayBar(
     state: ScrollAwayState,
+    /** The list the page belongs to, under its title. */
+    subtitle: String? = null,
     pinned: @Composable RowScope.() -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
@@ -268,6 +270,7 @@ fun BoxScope.PushedScrollAwayBar(
         showsAccount = false,
         onBack = navigator?.let { nav -> { nav.pop() } },
         pinned = pinned,
+        subtitle = subtitle,
     )
 }
 

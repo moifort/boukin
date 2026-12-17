@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist.components.pages
 
+import androidx.compose.material3.CircularProgressIndicator
 import com.polyforms.shiori.shared.platform.PullToRefreshSurface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,8 @@ fun WishlistSeriesPage(
     series: List<WishlistSeries>,
     genres: List<BookGenre>,
     selectedGenre: BookGenre?,
+    /** While the list loads: with nothing yet, the spinner rather than its empty state. */
+    isLoading: Boolean = false,
     onAction: suspend (WishlistSeriesAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -79,7 +82,8 @@ fun WishlistSeriesPage(
         }
         if (series.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState("square.stack", L("Aucune série"), L("Aucune série ne correspond à ces filtres."))
+                // A list not read yet says nothing of being empty: the spinner.
+                if (isLoading) CircularProgressIndicator() else EmptyState("square.stack", L("Aucune série"), L("Aucune série ne correspond à ces filtres."))
             }
         }
     }

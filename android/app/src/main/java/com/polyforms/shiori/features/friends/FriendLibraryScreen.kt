@@ -43,6 +43,8 @@ fun FriendLibraryScreen(
     friendName: String,
     /** The status the view opens on, as the friend's statistics ask for their books read or their pile; null for every one. */
     initialStatus: ReadingStatus? = null,
+    /** Opened from the friend's « Pile à lire » row. */
+    opensPile: Boolean = false,
     client: FriendsClient = FriendsClient.live,
 ) {
     // The view opens on its status and every format: that query's last first page is read now, so the first frame carries it.
@@ -121,7 +123,11 @@ fun FriendLibraryScreen(
         if (sharesNothing) {
             EmptyState("book.pages", L("Aucun livre"), L("Aucun livre n'a été ajouté à cette bibliothèque."), Modifier.align(Alignment.Center))
         }
-        PushedScrollAwayBar(bar) { MosaicStatusMenu(status) { status = it } }
+        // Opened from the « Pile à lire » row: the list it belongs to, under the title, as the
+        // reader's own pile and wishlist « Livres » say it.
+        PushedScrollAwayBar(bar, subtitle = if (opensPile && status == ReadingStatus.TO_READ) L("Pile à lire") else null) {
+            MosaicStatusMenu(status) { status = it }
+        }
     }
     model.addFailed?.let { ShioriAlert(L("Ajout impossible"), it, onDismiss = { model.addFailed = null }) }
 }

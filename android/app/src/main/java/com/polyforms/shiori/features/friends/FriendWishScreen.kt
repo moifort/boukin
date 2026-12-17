@@ -1,0 +1,163 @@
+package com.polyforms.shiori.features.friends
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.features.discover.DiscoverClient
+import com.polyforms.shiori.features.discover.ReleaseDescriber
+import com.polyforms.shiori.features.discover.ReleaseItem
+import com.polyforms.shiori.features.discover.ReleaseSaga
+import com.polyforms.shiori.features.discover.components.organisms.filled
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
+import com.polyforms.shiori.features.friends.components.pages.FriendWishPage
+import com.polyforms.shiori.features.wishlist.Wish
+import com.polyforms.shiori.features.wishlist.release
+import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.BookOrigin
+import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.shared.account.AccountAvatar
+import com.polyforms.shiori.shared.components.molecules.TakenState
+import com.polyforms.shiori.shared.isCancellation
+import com.polyforms.shiori.shared.platform.ShioriAlert
+import com.polyforms.shiori.shared.platform.currentNavigator
+import com.polyforms.shiori.shared.reportError
+
+/**
+ * A book on a friend's wishlist, on its own page: its description, asked for when it opens — the
+ * shared one, already paid when the friend opened it — and what the reader makes of it: on their
+ * pile, read already, or on their own wishlist. The friend's list is never theirs to change.
+ */
+class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: String, private val client: DiscoverClient) {
+    private val describer = ReleaseDescriber(wish.release) { client.describe(ReleaseItem.FriendWish(friendId, wish.id)) }
+
+    /** The wish as the friend's list drew it, then as the server described it. */
+    val shown: Book get() = describer.release.book("wish-${wish.id}")
+    val storeURL: String? get() = describer.release.storeURL
+    val isDescribing: Boolean get() = describer.isDescribing
+
+    suspend fun describe() = describer.describe()
+
+    /** Its saga's row, read once the server names the saga. */
+    val saga = ReleaseSaga(client::sagaVolumes, client::cataloguedSagaVolumes)
+
+    /** The saga the server names on it, which its description may only bring: the row is read again when it changes. */
+    val namedSeriesId: String? get() = describer.release.series?.id
+
+    suspend fun loadSaga() = saga.load(shown)
+
+    /** What the "+" made of it, said in its capsule. */
+    var taken by mutableStateOf<TakenState?>(null)
+        private set
+
+    /** On the reader's own wishlist, from "Envie". */
+    var isWished by mutableStateOf(false)
+        private set
+
+    /** Bumped on each refusal: the hero's buttons shake. */
+    var refusals by mutableIntStateOf(0)
+        private set
+
+    /** Why an action failed, for the alert; null once read. */
+    var actionError by mutableStateOf<String?>(null)
+
+    /** The book put on the shelf and the wish made here, which a second tap takes back. */
+    private var bookAdded: String? = null
+    private var wishId: String? = null
+
+    /** The book as it lands on the reader's side: what the page showed of it, recommended by the friend whose list it came from. */
+    private fun draft(status: ReadingStatus): BookDraft =
+        wish.draft(status).filled(shown).copy(origin = BookOrigin(BookOrigin.Kind.FRIEND, friendName = friendName))
+
+    /** "+": on the pile or among the books read; "Liste d'envies" wishes it. */
+    suspend fun add(addition: UnownedBookAddition) {
+        if (addition == UnownedBookAddition.WISHLIST) return toggleWish()
+        val isAudio = wish.format == BookFormat.AUDIOBOOK
+        val read = addition == UnownedBookAddition.READ
+        try {
+            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ))
+            taken = if (read) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    /** The capsule pressed again: the book leaves the shelf. */
+    suspend fun undoAdd() {
+        try {
+            bookAdded?.let { client.deleteBook(it) }
+            bookAdded = null
+            taken = null
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    /** "Envie": onto the reader's own wishlist, recommended by the friend, or off it again. */
+    suspend fun toggleWish() {
+        try {
+            val id = wishId
+            if (id != null) {
+                client.removeWish(id)
+                wishId = null
+                isWished = false
+            } else {
+                wishId = client.wish(draft(ReadingStatus.TO_READ), Wish.Origin.FRIEND, friendName)
+                isWished = true
+            }
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    private fun refused(error: Throwable) {
+        if (isCancellation(error)) throw error
+        refusals += 1
+        actionError = reportError(error)
+    }
+}
+
+/**
+ * A book on a friend's wishlist, connected: opened from their « Liste d'envies ». Describes it as it
+ * opens; what the reader makes of it stays on the page, which can take it back.
+ */
+@Composable
+fun FriendWishScreen(
+    wish: Wish,
+    friendId: String,
+    friendName: String,
+    friendAvatar: AccountAvatar,
+    client: DiscoverClient = DiscoverClient.live,
+) {
+    val viewModel = remember(friendId, wish.id) { FriendWishViewModel(wish, friendId, friendName, client) }
+    val navigator = currentNavigator
+    LaunchedEffect(Unit) { viewModel.describe() }
+    LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    FriendWishPage(
+        wish = viewModel.wish,
+        friendName = viewModel.friendName,
+        friendAvatar = friendAvatar,
+        shown = viewModel.shown,
+        storeURL = viewModel.storeURL,
+        isDescribing = viewModel.isDescribing,
+        taken = viewModel.taken,
+        isWished = viewModel.isWished,
+        refusals = viewModel.refusals,
+        onAdd = viewModel::add,
+        onUndo = viewModel::undoAdd,
+        onToggleWish = viewModel::toggleWish,
+        sagaVolumes = viewModel.saga.volumes,
+        isCataloguingSaga = viewModel.saga.isCataloguing,
+        sagaCurrentId = viewModel.saga.currentId,
+        onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },
+        onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },
+        onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
+    )
+    viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
+}

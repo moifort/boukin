@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.graphql.FriendWishesQuery
+import com.polyforms.shiori.features.wishlist.Wish
+import com.polyforms.shiori.features.wishlist.WishlistFixtures
+import com.polyforms.shiori.features.wishlist.asDomain
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.series.asSeries
 import com.polyforms.shiori.graphql.AcceptFriendInvitationMutation
@@ -55,6 +59,12 @@ object FriendsApi {
      * cover per book, counted in the device time zone as the reader's own. Null for somebody who
      * is no longer a friend.
      */
+    /** A friend's wishlist, the latest wished first: what their "Liste d'envies" draws. Empty for somebody no longer a friend. */
+    suspend fun wishes(friendId: String): List<Wish> {
+        if (Showcase.isOn) return WishlistFixtures.wishes
+        return GraphQLClient.fetch(FriendWishesQuery(friendId)).friendWishes.orEmpty().map { it.wishFields.asDomain }
+    }
+
     suspend fun statistics(friendId: String): FriendStatistics? {
         if (Showcase.isOn) return FriendStatistics(com.polyforms.shiori.DebugFixtures.dashboard, HomeFixtures.readingYears)
         val statistics = GraphQLClient.fetch(FriendStatisticsQuery(friendId, ZoneId.systemDefault().id)).friendStatistics ?: return null

@@ -159,6 +159,8 @@ fun UnownedBookPage(
     onChooseCover: (() -> Unit)? = null,
     /** The friend the book was wished for or awaited at: their first name over their word on it. */
     recommendedBy: String? = null,
+    /** What the bar says beside its buttons: whose list a friend's wish is on. */
+    barTag: (@Composable () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     // What the "+" says while its choice is on its way: drawn at once, as if the server had said
@@ -318,6 +320,7 @@ fun UnownedBookPage(
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
         ScreenBar {
+            barTag?.invoke()
             if (onChooseCover != null) UnownedBookActionsMenu(onChooseCover, onRemoveFromList = onRemoveFromList)
         }
         GeneratingPillHost(isDescribing)

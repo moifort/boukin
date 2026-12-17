@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.wishlist.components.pages
 
+import androidx.compose.material3.CircularProgressIndicator
+import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.platform.PullToRefreshSurface
 import com.polyforms.shiori.shared.components.molecules.CoverFoot
 import com.polyforms.shiori.shared.components.styles.Symbol
@@ -105,6 +107,14 @@ fun WishlistBooksPage(
     genres: List<BookGenre>,
     selectedGenre: BookGenre?,
     available: Boolean? = null,
+    /** "Retirer" on a cover's long press; a friend's list offers none. */
+    dropsWishes: Boolean = true,
+    /** What the page says with nothing to show; null says no filter matches. */
+    emptyMessage: String? = null,
+    /** While the list loads: a list with nothing yet shows a spinner, never its empty state. */
+    isLoading: Boolean = false,
+    /** Why a list with nothing yet could not be read; its retry is a refresh. */
+    errorMessage: String? = null,
     onAction: suspend (WishlistBooksAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -145,7 +155,7 @@ fun WishlistBooksPage(
                     val state = (entry as? WishlistEntry.OfEdition)?.edition?.wishlistCaption
                     WishContextMenuBox(
                         onOpen = { send(WishlistBooksAction.Open(entry)) },
-                        onDrop = { send(WishlistBooksAction.Drop(entry)) },
+                        onDrop = if (dropsWishes) ({ send(WishlistBooksAction.Drop(entry)) }) else null,
                         modifier = Modifier.semantics(mergeDescendants = true) {
                             // The grey is read out too: "Indisponible", then what the foot says, then
                             // where it came from, which a genre at the foot leaves unsaid.
@@ -160,7 +170,11 @@ fun WishlistBooksPage(
         }
         if (months.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState("bookmark", L("Aucune envie"), L("Aucun livre ne correspond à ces filtres."))
+                when {
+                    isLoading -> CircularProgressIndicator()
+                    errorMessage != null -> FailureState(L("Liste d'envies indisponible"), errorMessage) { onAction(WishlistBooksAction.Refresh) }
+                    else -> EmptyState("bookmark", L("Aucune envie"), emptyMessage ?: L("Aucun livre ne correspond à ces filtres."))
+                }
             }
         }
     }
