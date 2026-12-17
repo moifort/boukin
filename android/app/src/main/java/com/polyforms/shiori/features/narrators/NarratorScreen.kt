@@ -53,10 +53,10 @@ fun NarratorScreen(key: String, name: String, client: NarratorsClient = Narrator
     LaunchedEffect(key) { DataChanges.notices.collect { viewModel.load() } }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        NarratorDetailPage(viewModel.page, viewModel.isLoading, viewModel.errorMessage) { action ->
+        NarratorDetailPage(viewModel.page, viewModel.isLoading, viewModel.errorMessage, name = name) { action ->
             when (action) {
                 is NarratorAction.OpenBook -> navigator.push {
-                    BookScreen(action.book.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } })
+                    BookScreen(action.book.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } }, seed = action.book)
                 }
                 is NarratorAction.OpenSeries -> navigator.push { SeriesScreen(action.seriesId) }
                 is NarratorAction.Menu -> quick(action.book, action.action)

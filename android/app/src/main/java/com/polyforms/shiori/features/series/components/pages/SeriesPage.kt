@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.polyforms.shiori.shared.platform.pageEndRoom
@@ -145,6 +146,8 @@ fun SeriesPage(
     isHeardEdition: Boolean = false,
     /** The saga's name as the screen knows it before any catalogue. */
     name: String = "",
+    /** What the card or the book that opened the saga knew of it: the hero stands on it while the first answer is on its way. */
+    opening: SeriesOpening? = null,
     onAction: suspend (SeriesAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -152,6 +155,14 @@ fun SeriesPage(
         scope.launch { onAction(action) }
     }
     when {
+        // Its name, author and covers on the first frame, a loader where the capsule and the stars will stand.
+        isLoading && series == null && owned.isEmpty() && opening != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            SeriesHero(opening.name, opening.author, SeriesFan.of(opening.covers, 0)) {
+                Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(26.dp), color = Color.White, strokeWidth = 2.5.dp)
+                }
+            }
+        }
         isLoading && series == null && owned.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         series != null -> Catalogue(series, owned, opinion, language, friend, isFollowed, addingTitle, releases, takenFormat, announcedVolume, unownedVolume, onAction, ::act)
         // A recording with nothing out yet — the audiobook awaited — is not a failure: the saga read

@@ -91,7 +91,7 @@ fun FriendsScreen(friendRequest: String?, welcomedFriend: String?, client: Frien
                 is FriendsAction.OpenBook -> navigator.push {
                     FriendBookScreen(action.entry.friendId, action.entry.book.id, action.entry.friendName ?: L("Un lecteur"))
                 }
-                is FriendsAction.OpenMyBook -> navigator.push { BookScreen(action.book.id) }
+                is FriendsAction.OpenMyBook -> navigator.push { BookScreen(action.book.id, seed = action.book) }
                 is FriendsAction.OpenLibrary -> navigator.push { FriendLibraryScreen(action.friend.userId, action.friend.displayName) }
                 is FriendsAction.OpenSeries -> navigator.push { FriendSeriesListScreen(action.friend.userId, action.friend.displayName) }
                 is FriendsAction.OpenPile -> navigator.push {

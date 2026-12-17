@@ -109,7 +109,7 @@ fun ScanScreen(
                     launch { on.loadAwaitable(action.language, action.format) }
                     launch { on.loadSagaVolumes(action.language) }
                 }
-                is ScanReviewAction.OpenOwnedCopy -> navigator.push { BookScreen(action.book.id) }
+                is ScanReviewAction.OpenOwnedCopy -> navigator.push { BookScreen(action.book.id, seed = action.book) }
                 is ScanReviewAction.OpenLacking -> open(action.volume)
             }
         }

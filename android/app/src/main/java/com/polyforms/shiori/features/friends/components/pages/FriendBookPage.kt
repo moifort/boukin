@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.graphics.graphicsLayer
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -121,6 +123,8 @@ fun FriendBookPage(
     opinions: FriendOpinions = FriendOpinions(),
     /** The volumes the friend shares of the book's saga, in reading order, this one among them. Empty while they load: the row holds the book alone. */
     sagaVolumes: List<Book> = emptyList(),
+    /** Opened on the cover that was tapped: the hero stands, and what the reader may do with the book waits for the book itself. */
+    isCompleting: Boolean = false,
     onAction: suspend (FriendBookAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -138,11 +142,12 @@ fun FriendBookPage(
             onOpenNarrator = { act(FriendBookAction.OpenNarrator(it)) },
         ) {
             Row(
-                Modifier.horizontalScroll(rememberScrollState()),
+                // Whether the reader holds it already is not known yet.
+                Modifier.horizontalScroll(rememberScrollState()).graphicsLayer { alpha = if (isCompleting) 0f else 1f },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FriendBookAddMenu(
+                if (!isCompleting) FriendBookAddMenu(
                     formats,
                     owned,
                     awaitable,
@@ -169,8 +174,11 @@ fun FriendBookPage(
                 }
             }
         }
+        if (isCompleting) {
+            Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
         Column(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = pageEndRoom()),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = pageEndRoom()).graphicsLayer { alpha = if (isCompleting) 0f else 1f },
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             book.synopsis?.takeIf { it.isNotEmpty() }?.let { BookSynopsisBlock(it) }

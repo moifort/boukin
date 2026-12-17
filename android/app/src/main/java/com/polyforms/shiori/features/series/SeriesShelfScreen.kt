@@ -41,8 +41,8 @@ fun SeriesShelfScreen(filter: SeriesShelfFilter = SeriesShelfFilter.ALL, client:
             viewModel.errorMessage,
         ) { action ->
             when (action) {
-                is SeriesShelfAction.OpenSeries -> navigator.push { SeriesScreen(action.series.seriesId) }
-                is SeriesShelfAction.OpenBook -> navigator.push { BookScreen(action.book.id) }
+                is SeriesShelfAction.OpenSeries -> navigator.push { SeriesScreen(action.series.seriesId, opening = SeriesOpening.of(action.series)) }
+                is SeriesShelfAction.OpenBook -> navigator.push { BookScreen(action.book.id, seed = action.book) }
                 is SeriesShelfAction.OpenVolume -> navigator.push { AnnouncedVolumeScreen(action.volume.saga, action.volume.volume) }
                 is SeriesShelfAction.SelectFormat, is SeriesShelfAction.SelectStatus -> Unit
                 is SeriesShelfAction.SelectFilter -> viewModel.filter = action.filter
@@ -67,7 +67,7 @@ fun SetAsideSeriesScreen(client: SeriesClient = SeriesClient.live) {
         SetAsideSeriesPage(
             viewModel.setAside,
             viewModel.isLoading,
-            onOpen = { navigator.push { SeriesScreen(it.seriesId) } },
+            onOpen = { navigator.push { SeriesScreen(it.seriesId, opening = SeriesOpening.of(it)) } },
             onFollow = { scope.launch { viewModel.follow(it) } },
         )
         PushedScrollAwayBar(bar)

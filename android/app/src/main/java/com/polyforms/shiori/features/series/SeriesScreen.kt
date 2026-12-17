@@ -46,7 +46,14 @@ private enum class SeriesSheet { RATE, MERGE, VOLUME_COUNT, EDIT, GENRE }
 
 /** A saga, the reader's or a friend's copy of it. */
 @Composable
-fun SeriesScreen(seriesId: String, proposal: SeriesProposal? = null, friend: SeriesFriend? = null, client: SeriesClient = SeriesClient.live) {
+fun SeriesScreen(
+    seriesId: String,
+    proposal: SeriesProposal? = null,
+    friend: SeriesFriend? = null,
+    client: SeriesClient = SeriesClient.live,
+    /** What its opener knew of the saga, drawn while the first answer comes. */
+    opening: SeriesOpening? = null,
+) {
     val scope = rememberCoroutineScope()
     val viewModel = remember(seriesId, friend) { SeriesViewModel(seriesId, proposal, friend, client, scope) }
     val navigator = currentNavigator
@@ -73,6 +80,7 @@ fun SeriesScreen(seriesId: String, proposal: SeriesProposal? = null, friend: Ser
             owned = viewModel.owned,
             opinion = viewModel.opinion,
             isLoading = viewModel.isLoading,
+            opening = opening,
             errorMessage = viewModel.errorMessage.takeIf { viewModel.series == null },
             language = viewModel.language,
             friend = viewModel.friend,
@@ -89,9 +97,9 @@ fun SeriesScreen(seriesId: String, proposal: SeriesProposal? = null, friend: Ser
                 is SeriesAction.OpenBook -> navigator.push {
                     val f = viewModel.friend
                     if (f != null) {
-                        FriendBookScreen(f.id, action.book.id, f.name)
+                        FriendBookScreen(f.id, action.book.id, f.name, seed = action.book)
                     } else {
-                        BookScreen(action.book.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } })
+                        BookScreen(action.book.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } }, seed = action.book)
                     }
                 }
                 SeriesAction.Rate -> sheet = SeriesSheet.RATE

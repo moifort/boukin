@@ -88,7 +88,7 @@ fun FriendLibraryScreen(
         ) { action ->
             when (action) {
                 is BookShelfAction.OpenBook -> model.rows.firstOrNull { it.id == action.book.id }?.let { row ->
-                    navigator.push { FriendBookScreen(friendId, row.id, friendName, onAdded = { model.markOwned(row.id) }) }
+                    navigator.push { FriendBookScreen(friendId, row.id, friendName, onAdded = { model.markOwned(row.id) }, seed = row.book) }
                 }
                 is BookShelfAction.SelectStatus -> status = action.status
                 is BookShelfAction.SelectFormat -> format = action.format

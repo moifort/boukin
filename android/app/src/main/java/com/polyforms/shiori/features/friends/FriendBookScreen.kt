@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import com.polyforms.shiori.features.book.FriendOpinions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -59,10 +60,29 @@ internal fun railVolumes(book: Book, volumes: List<Book>): List<Book> {
     return if (kept.any { it.id == book.id }) kept else emptyList()
 }
 
-class FriendBookViewModel(val friendId: String, val bookId: String, private val client: FriendsClient, private val scope: CoroutineScope) {
+class FriendBookViewModel(
+    val friendId: String,
+    val bookId: String,
+    private val client: FriendsClient,
+    private val scope: CoroutineScope,
+    /** The friend's book as the list that opened the page holds it. */
+    seed: Book? = null,
+) {
     private val cache = SnapshotCache("friend-book-$friendId-$bookId", 1, FriendBook.serializer())
 
-    var entry by mutableStateOf(cache.read())
+    /**
+     * The page opened on the cover that was tapped, as the friend's shelf lists it, while the book
+     * itself is on its way: its hero stands, and nothing that depends on the rest is offered yet.
+     */
+    var isPartial by mutableStateOf(false)
+        private set
+
+    var entry by mutableStateOf(
+        cache.read() ?: seed?.takeIf { it.id == bookId && it.authors.isNotEmpty() }?.let {
+            isPartial = true
+            FriendBook(it, inLibrary = false)
+        },
+    )
         private set
     var isLoading by mutableStateOf(true)
         private set
@@ -94,11 +114,17 @@ class FriendBookViewModel(val friendId: String, val bookId: String, private val 
         try {
             val fetched = client.book(friendId, bookId)
             entry = fetched
+            // Whatever the server answers is the whole book.
+            isPartial = false
             if (fetched != null) scope.launch(Dispatchers.IO) { cache.write(fetched) } else cache.forget()
         } catch (error: Throwable) {
             if (!isCancellation(error)) {
                 val message = reportError(error)
-                if (entry == null) errorMessage = message
+                if (entry == null || isPartial) {
+                    entry = null
+                    isPartial = false
+                    errorMessage = message
+                }
             }
         }
         isLoading = false
@@ -221,9 +247,11 @@ fun FriendBookScreen(
     /** Opened from the friend's recommendation: their words lead the comments. */
     isRecommended: Boolean = false,
     client: FriendsClient = FriendsClient.live,
+    /** The cover that was tapped, as the friend's list holds it: the hero stands on it while the book comes. */
+    seed: Book? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val viewModel = remember(friendId, bookId) { FriendBookViewModel(friendId, bookId, client, scope) }
+    val viewModel = remember(friendId, bookId) { FriendBookViewModel(friendId, bookId, client, scope, seed) }
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.load() }
     LaunchedEffect(Unit) { viewModel.loadAudio() }
@@ -250,10 +278,11 @@ fun FriendBookScreen(
                 friendId = viewModel.friendId,
                 opinions = viewModel.opinions,
                 sagaVolumes = viewModel.sagaVolumes,
+                isCompleting = viewModel.isPartial,
             ) { action ->
                 when (action) {
                     FriendBookAction.OpenSeries -> entry.book.series?.let { series ->
-                        navigator.push { SeriesScreen(series.id, friend = SeriesFriend(friendId, friendName)) }
+                        navigator.push { SeriesScreen(series.id, friend = SeriesFriend(friendId, friendName), opening = SeriesOpening.of(entry.book)) }
                     }
                     // Offered as Découvrir offers a friend's loved author.
                     is FriendBookAction.OpenVolume -> navigator.push { FriendBookScreen(friendId, action.volume.id, friendName, client = client) }

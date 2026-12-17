@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home.components.pages
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import com.polyforms.shiori.features.home.components.organisms.RecommendationTake
 import com.polyforms.shiori.features.friends.ReceivedRecommendation
 import com.polyforms.shiori.shared.platform.pageEndRoom
@@ -87,7 +88,7 @@ import com.polyforms.shiori.PreviewSurface
 sealed interface HomeAction {
     data class ShowLibrary(val request: LibraryRequest) : HomeAction
     data class ShowSeries(val request: SeriesRequest) : HomeAction
-    data class OpenSeries(val id: String) : HomeAction
+    data class OpenSeries(val id: String, val opening: SeriesOpening? = null) : HomeAction
     data class OpenBook(val book: Book) : HomeAction
     data object ShowStatistics : HomeAction
     data class FinishBook(val book: Book) : HomeAction
@@ -316,7 +317,7 @@ fun HomePage(
                 }
                 if (dashboard.series.isNotEmpty()) {
                     Section(L("Séries en cours"), onTitle = { onAction(HomeAction.ShowSeries(SeriesRequest(state = SeriesState.IN_PROGRESS))) }) {
-                        SeriesCardRail(dashboard.series.map { series -> SeriesRailCard(series, releaseTag(series.id, releases)) { onAction(HomeAction.OpenSeries(series.id)) } })
+                        SeriesCardRail(dashboard.series.map { series -> SeriesRailCard(series, releaseTag(series.id, releases)) { onAction(HomeAction.OpenSeries(series.id, SeriesOpening.of(series))) } })
                     }
                 }
             }
@@ -348,7 +349,7 @@ private fun ReadingRow(dashboard: Dashboard, listeningState: (Book) -> Listening
                         onOpen = { onAction(HomeAction.OpenBook(book)) },
                         onFinish = { onAction(HomeAction.FinishBook(book)) },
                         onProgress = { onAction(HomeAction.RecordProgress(book)) },
-                        onOpenSeries = book.series?.let { series -> { onAction(HomeAction.OpenSeries(series.id)) } },
+                        onOpenSeries = book.series?.let { series -> { onAction(HomeAction.OpenSeries(series.id, SeriesOpening.of(book))) } },
                         listening = listeningState(book),
                         onListen = { listeningState(book)?.let { onAction(HomeAction.Listen(book, it)) } },
                         isDownloaded = isDownloaded(book),

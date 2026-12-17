@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.runtime.Composable
 import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.authors.AuthorListOrder
@@ -32,7 +33,8 @@ sealed interface LibraryDestination {
     ) : LibraryDestination
     data class SeriesShelf(val filter: SeriesShelfFilter = SeriesShelfFilter.ALL) : LibraryDestination
     data object SetAsideSeries : LibraryDestination
-    data class Series(val id: String) : LibraryDestination
+    /** A saga, and what its opener knew of it: drawn while its first answer comes. */
+    data class Series(val id: String, val opening: SeriesOpening? = null) : LibraryDestination
     /** The authors, in the order asked: Découvrir opens them on "Préférés". */
     data class Authors(val order: AuthorListOrder = AuthorListOrder.RECENT) : LibraryDestination
     data class Author(val author: AuthorDestination) : LibraryDestination
@@ -57,7 +59,7 @@ sealed interface LibraryDestination {
 @Composable
 fun LibraryDestinationScreen(destination: LibraryDestination, client: LibraryClient = LibraryClient.live) {
     when (destination) {
-        is LibraryDestination.BookPage -> BookScreen(destination.book.id)
+        is LibraryDestination.BookPage -> BookScreen(destination.book.id, seed = destination.book)
         // The pile has its own page; every other shelf of the reader's books opens "Livres", narrowed.
         is LibraryDestination.Shelf -> if (destination.shelf == BookShelf.TO_READ && destination.status == null) {
             PileScreen(destination.view, client)
@@ -66,7 +68,7 @@ fun LibraryDestinationScreen(destination: LibraryDestination, client: LibraryCli
         }
         is LibraryDestination.SeriesShelf -> SeriesShelfScreen(destination.filter)
         LibraryDestination.SetAsideSeries -> SetAsideSeriesScreen()
-        is LibraryDestination.Series -> SeriesScreen(destination.id)
+        is LibraryDestination.Series -> SeriesScreen(destination.id, opening = destination.opening)
         is LibraryDestination.Authors -> AuthorShelfScreen(destination.order)
         is LibraryDestination.Author -> AuthorScreen(destination.author.key, destination.author.name)
         is LibraryDestination.Narrators -> NarratorShelfScreen(destination.order, library = client)

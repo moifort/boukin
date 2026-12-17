@@ -28,6 +28,10 @@ class BookViewModel(
     private val client: BookClient,
     private val scope: CoroutineScope,
     caching: Boolean = true,
+    /** The book as the list that opened the page holds it: with no snapshot of an earlier visit, the page opens on it rather than on a loader. */
+    seed: Book? = null,
+    /** The book as a Home card holds it: its hero and nothing of what the reader set on it, so the heart waits for the record. */
+    card: Book? = null,
 ) {
     @Serializable
     data class Snapshot(val book: Book, val sagaVolumes: List<SeriesStripItem>)
@@ -51,6 +55,29 @@ class BookViewModel(
         private set
     var isDescribing by mutableStateOf(false)
         private set
+
+    /**
+     * The page opened on the row that was tapped — its cover, title, author and status — while the
+     * rest of the record is on its way: what the row does not carry is drawn as placeholders, and
+     * nothing that would write a partial record back is offered.
+     */
+    var isPartial by mutableStateOf(false)
+        private set
+
+    /** The page opened on a card that does not say whether the book is a favourite: until the record comes, the heart would be a guess. */
+    var awaitsFavorite by mutableStateOf(false)
+        private set
+
+    /** The description was asked for and refused: the page stops announcing it, and the next opening asks again. */
+    private var describeFailed by mutableStateOf(false)
+
+    /** What of the book the page still waits for: the record behind the row it opened on, or the AI's description of a shelf book. */
+    val completion: BookCompletion?
+        get() = when {
+            isPartial -> BookCompletion.LOADING
+            isDescribing || (book?.awaitingDescription == true && !describeFailed) -> BookCompletion.DESCRIBING
+            else -> null
+        }
     var offer by mutableStateOf(EditionOffer())
         private set
     /** How many volumes of the saga the reader holds, as the row has them. */
@@ -74,21 +101,38 @@ class BookViewModel(
     private val awaiting = mutableMapOf<ReleaseFormat, Deferred<AwaitedEdition?>>()
 
     init {
-        cache?.read()?.let {
-            book = it.book
-            sagaVolumes = it.sagaVolumes
+        val snapshot = cache?.read()
+        when {
+            snapshot != null -> {
+                book = snapshot.book
+                sagaVolumes = snapshot.sagaVolumes
+            }
+            seed != null && seed.id == bookId && seed.isWholeRow -> {
+                book = seed
+                isPartial = true
+            }
+            card != null && card.id == bookId && card.authors.isNotEmpty() -> {
+                book = card
+                isPartial = true
+                awaitsFavorite = true
+            }
         }
     }
 
     private fun keepSnapshot() {
         val cache = cache ?: return
         val book = book ?: return
+        // A row's worth of a book is not what the page showed: never kept.
+        if (isPartial) return
         val snapshot = Snapshot(book, sagaVolumes)
         scope.launch(Dispatchers.IO) { cache.write(snapshot) }
     }
 
     private fun show(book: Book?) {
         this.book = book
+        // Whatever the server answers is the whole record.
+        isPartial = false
+        awaitsFavorite = false
         keepSnapshot()
     }
 
@@ -100,7 +144,17 @@ class BookViewModel(
             show(fetched)
             if (fetched == null) cache?.forget()
         } catch (error: Exception) {
-            if (book == null) errorMessage = reportError(error) else reportError(error)
+            // Over a row's worth of the book the failure is said: half a page with nothing coming
+            // would read as a book with no facts.
+            if (book == null || isPartial) {
+                if (isPartial) {
+                    book = null
+                    isPartial = false
+                }
+                errorMessage = reportError(error)
+            } else {
+                reportError(error)
+            }
         }
         isLoading = false
     }
@@ -144,6 +198,7 @@ class BookViewModel(
             return true
         } catch (error: Exception) {
             reportError(error)
+            describeFailed = true
             return false
         } finally {
             isDescribing = false

@@ -53,7 +53,7 @@ fun HomeStatisticsScreen(dashboard: Dashboard?, onShowLibrary: (LibraryRequest) 
                 when (action) {
                     is StatisticsAction.ShowLibrary -> onShowLibrary(action.request)
                     StatisticsAction.OpenGenres -> navigator.push { GenreInsightsScreen(model) }
-                    is StatisticsAction.OpenBook -> navigator.push { BookScreen(action.book.id) }
+                    is StatisticsAction.OpenBook -> navigator.push { BookScreen(action.book.id, card = action.book) }
                 }
             }
         } else {

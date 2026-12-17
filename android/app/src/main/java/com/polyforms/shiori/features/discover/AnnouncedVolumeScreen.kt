@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -275,9 +276,9 @@ fun AnnouncedVolumeScreen(
             AnnouncedVolumeAction.UndoAdd -> viewModel.undoAdd()
             AnnouncedVolumeAction.ToggleWish -> viewModel.toggleWish()
             is AnnouncedVolumeAction.AwaitEdition -> viewModel.awaitEdition(action.format)
-            AnnouncedVolumeAction.OpenSaga -> navigator.push { SeriesScreen(saga.series.seriesId) }
+            AnnouncedVolumeAction.OpenSaga -> navigator.push { SeriesScreen(saga.series.seriesId, opening = SeriesOpening.of(saga.series)) }
             AnnouncedVolumeAction.ToggleFollowed -> scope.launch { viewModel.toggleFollowed() }
-            is AnnouncedVolumeAction.OpenVolume -> navigator.push { BookScreen(action.book.id) }
+            is AnnouncedVolumeAction.OpenVolume -> navigator.push { BookScreen(action.book.id, seed = action.book) }
             is AnnouncedVolumeAction.OpenLacking -> navigator.push { AnnouncedVolumeScreen(saga, action.volume, linksToSaga) }
         }
     }

@@ -149,8 +149,8 @@ fun HomeScreen(
                 when (action) {
                     is HomeAction.ShowLibrary -> router.openLibrary(action.request)
                     is HomeAction.ShowSeries -> router.openSeries(action.request)
-                    is HomeAction.OpenSeries -> navigator.push { SeriesScreen(action.id) }
-                    is HomeAction.OpenBook -> navigator.push { BookScreen(action.book.id) }
+                    is HomeAction.OpenSeries -> navigator.push { SeriesScreen(action.id, opening = action.opening) }
+                    is HomeAction.OpenBook -> navigator.push { BookScreen(action.book.id, card = action.book) }
                     HomeAction.ShowStatistics -> navigator.push {
                         HomeStatisticsScreen(viewModel.dashboard, { router.openLibrary(it) }, viewModel.statistics)
                     }
