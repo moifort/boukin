@@ -1,0 +1,169 @@
+package com.polyforms.shiori.features.authors
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.polyforms.shiori.features.authors.components.pages.AuthorWorkPage
+import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.features.discover.DiscoverClient
+import com.polyforms.shiori.features.discover.ReleaseDescriber
+import com.polyforms.shiori.features.discover.ReleaseFormat
+import com.polyforms.shiori.features.discover.ReleaseItem
+import com.polyforms.shiori.features.discover.ReleaseSaga
+import com.polyforms.shiori.features.discover.components.organisms.filled
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
+import com.polyforms.shiori.features.wishlist.Wish
+import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.BookOrigin
+import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.shared.components.molecules.TakenState
+import com.polyforms.shiori.shared.isCancellation
+import com.polyforms.shiori.shared.platform.ShioriAlert
+import com.polyforms.shiori.shared.platform.currentNavigator
+import com.polyforms.shiori.shared.reportError
+
+/**
+ * A book an author's page offers to discover, on its own page: its description, asked for when it
+ * opens — shared by every reader, paid the first time anybody opens it — and what the reader makes
+ * of it: on their pile, read already, or on their wishlist.
+ */
+class AuthorWorkViewModel(val work: AuthorWork, item: ReleaseItem, author: String, private val client: DiscoverClient) {
+    val author: String = work.author ?: author
+    private val describer = ReleaseDescriber(work.release(author)) { client.describe(item) }
+
+    /** The work as the rail drew it, then as the server described it. */
+    val shown: Book get() = describer.release.book("work-${work.id}")
+    val storeURL: String? get() = describer.release.storeURL
+    val isDescribing: Boolean get() = describer.isDescribing
+
+    suspend fun describe() = describer.describe()
+
+    /** Its saga's row, read once the server names the saga. */
+    val saga = ReleaseSaga(client::sagaVolumes, client::cataloguedSagaVolumes)
+    val namedSeriesId: String? get() = describer.release.series?.id
+
+    suspend fun loadSaga() = saga.load(shown)
+
+    var taken by mutableStateOf<TakenState?>(null)
+        private set
+    var isWished by mutableStateOf(false)
+        private set
+    var refusals by mutableIntStateOf(0)
+        private set
+    var actionError by mutableStateOf<String?>(null)
+
+    /** Whether something was added from here: the author's page reloads on the way back, the work then off its rail. */
+    var changedLibrary = false
+        private set
+    private var bookAdded: String? = null
+    private var wishId: String? = null
+    private val isAudio get() = work.format == ReleaseFormat.AUDIOBOOK
+
+    /** The book as it lands on the reader's side: what the page showed of it, found on its author's or narrator's page. */
+    private fun draft(status: ReadingStatus): BookDraft {
+        val shown = shown
+        return BookDraft(
+            title = shown.title,
+            authors = listOf(author),
+            format = if (isAudio) BookFormat.AUDIOBOOK else BookFormat.BOOK,
+            media = if (isAudio) emptyList() else BookDraft(shown.title).media,
+            language = shown.language ?: work.language,
+            isbn13 = shown.isbn13,
+            coverURL = shown.coverURL,
+            status = status,
+            // A saga's first volume joins the saga the Series tab and the saga screen know.
+            series = shown.series ?: work.series,
+            origin = BookOrigin(BookOrigin.Kind.AUTHOR),
+        ).filled(shown)
+    }
+
+    suspend fun add(addition: UnownedBookAddition) {
+        if (addition == UnownedBookAddition.WISHLIST) return toggleWish()
+        val read = addition == UnownedBookAddition.READ
+        try {
+            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ))
+            changedLibrary = true
+            taken = if (read) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    suspend fun undoAdd() {
+        try {
+            bookAdded?.let { client.deleteBook(it) }
+            bookAdded = null
+            taken = null
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    suspend fun toggleWish() {
+        try {
+            val id = wishId
+            if (id != null) {
+                client.removeWish(id)
+                wishId = null
+                isWished = false
+            } else {
+                wishId = client.wish(draft(ReadingStatus.TO_READ), Wish.Origin.AUTHOR, author)
+                isWished = true
+            }
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    private fun refused(error: Throwable) {
+        if (isCancellation(error)) throw error
+        refusals += 1
+        actionError = reportError(error)
+    }
+}
+
+/**
+ * A book an author's page offers to discover, or a recording a narrator's page does, connected:
+ * opened from its « À découvrir » rail. Describes it as it opens; what the reader makes of it stays
+ * on the page, which can take it back.
+ */
+@Composable
+fun AuthorWorkScreen(
+    work: AuthorWork,
+    item: ReleaseItem,
+    author: String,
+    client: DiscoverClient = DiscoverClient.live,
+    /** Called on the way back when something was added from here. */
+    onChanged: () -> Unit = {},
+) {
+    val viewModel = remember(item) { AuthorWorkViewModel(work, item, author, client) }
+    val navigator = currentNavigator
+    LaunchedEffect(Unit) { viewModel.describe() }
+    LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    DisposableEffect(Unit) { onDispose { if (viewModel.changedLibrary) onChanged() } }
+    AuthorWorkPage(
+        shown = viewModel.shown,
+        storeURL = viewModel.storeURL,
+        isDescribing = viewModel.isDescribing,
+        taken = viewModel.taken,
+        isWished = viewModel.isWished,
+        refusals = viewModel.refusals,
+        onAdd = viewModel::add,
+        onUndo = viewModel::undoAdd,
+        onToggleWish = viewModel::toggleWish,
+        sagaVolumes = viewModel.saga.volumes,
+        isCataloguingSaga = viewModel.saga.isCataloguing,
+        sagaCurrentId = viewModel.saga.currentId,
+        onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },
+        onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },
+        onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
+    )
+    viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
+}

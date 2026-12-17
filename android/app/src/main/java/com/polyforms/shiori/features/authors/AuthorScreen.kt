@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.features.discover.ReleaseItem
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.shared.components.styles.IconGesture
 import com.polyforms.shiori.shared.components.styles.iconGesture
@@ -18,7 +19,6 @@ import com.polyforms.shiori.features.authors.components.organisms.PersonActionsM
 import com.polyforms.shiori.features.authors.components.organisms.PersonMenuAction
 import com.polyforms.shiori.features.authors.components.pages.AuthorAction
 import com.polyforms.shiori.features.authors.components.pages.AuthorDetailPage
-import com.polyforms.shiori.features.authors.components.pages.AuthorWorkPage
 import com.polyforms.shiori.features.authors.components.pages.PersonEditSheet
 import com.polyforms.shiori.features.authors.components.pages.PortraitPickerSheet
 import com.polyforms.shiori.features.book.BookScreen
@@ -68,12 +68,13 @@ fun AuthorScreen(
                 is AuthorAction.OpenSeries -> navigator.push { SeriesScreen(action.seriesId, action.proposal) }
                 is AuthorAction.OpenVolume -> navigator.push { AnnouncedVolumeScreen(action.volume.saga, action.volume.volume) }
                 is AuthorAction.OpenWork -> navigator.push {
-                    val author = viewModel.page?.author?.name ?: viewModel.name
-                    AuthorWorkPage(action.work, author, viewModel.adding == action.work.id) {
-                        // Nothing to wait for: the page closes at once and the book goes onto the pile behind it.
-                        scope.launch { viewModel.add(action.work, author, AuthorShelfFormat.PRINT) }
-                        navigator.pop()
-                    }
+                    AuthorWorkScreen(
+                        action.work,
+                        ReleaseItem.AuthorWork(key, action.work.title),
+                        viewModel.page?.author?.name ?: viewModel.name,
+                        // Taken from here, it leaves the rail.
+                        onChanged = { scope.launch { viewModel.load() } },
+                    )
                 }
                 is AuthorAction.Menu -> quick(action.book, action.action)
                 AuthorAction.Refresh -> viewModel.load()

@@ -223,28 +223,25 @@ fun PersonHero(
 private fun discoveries(page: AuthorPage, send: (AuthorAction) -> Unit): List<PosterRowItem> {
     val author = page.author.name
     val dimming = PosterLabel.SET_ASIDE_DIMMING
+    // Books only, never recordings: an announced audio volume is not offered here.
     val announced = page.sagas.mapNotNull { saga ->
+        if (saga.isAudio) return@mapNotNull null
         val release = saga.nextRelease ?: return@mapNotNull null
         val book = Book(
             id = "announced-${saga.id}",
             title = release.title,
             authors = listOf(author),
-            format = if (saga.isAudio) BookFormat.AUDIOBOOK else BookFormat.BOOK,
+            format = BookFormat.BOOK,
             coverURL = release.coverURL,
             status = ReadingStatus.TO_READ,
         )
         PosterRowItem(book, PosterLabel(ReleaseDateText.short(release.date), dimming = dimming)) { send(announcedAction(release, saga)) }
     }
+    // Books only: a saga is offered by its first volume, whose page shows the saga.
     val sagas = page.sagasNotHeld.map { saga ->
-        val book = Book(
-            id = "saga-${saga.id}",
-            title = saga.name,
-            authors = listOf(author),
-            format = if (saga.isAudio) BookFormat.AUDIOBOOK else BookFormat.BOOK,
-            coverURL = saga.coverURL,
-            status = ReadingStatus.TO_READ,
-        )
-        PosterRowItem(book, PosterLabel(L("Série"), dimming = dimming)) { send(AuthorAction.OpenSeries(saga.id, saga.proposal)) }
+        val work = saga.firstVolume
+        val book = Book(id = "saga-${saga.id}", title = work.title, authors = listOf(author), coverURL = work.coverURL, status = ReadingStatus.TO_READ)
+        PosterRowItem(book, PosterLabel(L("Tome 1"), dimming = dimming)) { send(AuthorAction.OpenWork(work)) }
     }
     val works = page.booksNotHeld.map { work ->
         val book = Book(id = "work-${work.id}", title = work.title, authors = listOf(author), coverURL = work.coverURL, status = ReadingStatus.TO_READ)

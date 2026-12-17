@@ -22,7 +22,7 @@ class NarratorViewModel(
     private val scope: CoroutineScope,
     caching: Boolean = true,
 ) {
-    private val cache = if (caching) SnapshotCache("narrator-$key", 1, NarratorPage.serializer()) else null
+    private val cache = if (caching) SnapshotCache("narrator-$key", 2, NarratorPage.serializer()) else null
 
     var page by mutableStateOf(cache?.read())
         private set

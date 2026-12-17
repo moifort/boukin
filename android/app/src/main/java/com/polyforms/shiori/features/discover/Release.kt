@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.graphql.type.NarratorWorkReleaseInput
+import com.polyforms.shiori.graphql.type.AuthorWorkReleaseInput
 import com.polyforms.shiori.graphql.type.FriendWishReleaseInput
 import com.polyforms.shiori.features.book.CoverChoice
 import com.polyforms.shiori.features.book.coverChoiceOf
@@ -168,6 +170,12 @@ sealed interface ReleaseItem {
     data class SagaVolume(val seriesId: String, val number: Int) : ReleaseItem
     data class Wish(val id: String) : ReleaseItem
 
+    /** A book an author's page offers to discover, by the author's key and its title in the bibliography of the reader's language. */
+    data class AuthorWork(val authorKey: String, val title: String) : ReleaseItem
+
+    /** A recording a narrator's page offers, as its rail lists it. */
+    data class NarratorWork(val narratorKey: String, val title: String) : ReleaseItem
+
     /** A book on a friend's wishlist: described as the reader's own wishes are, the friendship checked by the server. */
     data class FriendWish(val friendId: String, val id: String) : ReleaseItem
 }
@@ -180,6 +188,8 @@ private val ReleaseItem.input: ReleaseItemInput
         is ReleaseItem.SagaVolume -> ReleaseItemInput(sagaVolume = Optional.present(SagaVolumeReleaseInput(number = number, seriesId = seriesId)))
         is ReleaseItem.Wish -> ReleaseItemInput(wishId = Optional.present(id))
         is ReleaseItem.FriendWish -> ReleaseItemInput(friendWish = Optional.present(FriendWishReleaseInput(friendId = friendId, wishId = id)))
+        is ReleaseItem.AuthorWork -> ReleaseItemInput(authorWork = Optional.present(AuthorWorkReleaseInput(authorKey = authorKey, title = title)))
+        is ReleaseItem.NarratorWork -> ReleaseItemInput(narratorWork = Optional.present(NarratorWorkReleaseInput(narratorKey = narratorKey, title = title)))
     }
 
 /** The release's own requests: its description, and the covers any reader may pick for it. */

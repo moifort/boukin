@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.shared.asDomain
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.book.Change
 import com.polyforms.shiori.features.series.SeriesApi
@@ -116,6 +117,6 @@ val AuthorPageFields.asDomain: AuthorPage
             AuthorSeries(s.id, s.name, s.audio, s.author, s.volumeCount, s.firstVolumeTitle, s.coverUrl)
         },
         books = books.map { it.bookSummary.asBook },
-        booksNotHeld = booksNotHeld.map { AuthorWork(it.title, it.publishedIn, it.coverUrl) },
+        booksNotHeld = booksNotHeld.map { AuthorWork(it.title, it.publishedIn, it.coverUrl, it.language?.asDomain) },
         isAwaitingCatalogue = awaitingCatalogue,
     )

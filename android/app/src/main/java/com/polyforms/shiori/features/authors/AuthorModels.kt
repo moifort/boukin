@@ -2,6 +2,11 @@
 
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.features.discover.AwaitedState
+import com.polyforms.shiori.features.discover.Release
+import com.polyforms.shiori.shared.VolumeKind
+import com.polyforms.shiori.shared.SeriesMembership
+import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.features.book.Change
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.series.SeriesProposal
@@ -53,11 +58,47 @@ data class AuthorSeries(
     val coverURL: String?,
 ) {
     val proposal: SeriesProposal get() = SeriesProposal(name, author)
+
+    /** The saga as the rail offers it: its first volume, a book like the others, whose page shows the saga. */
+    val firstVolume: AuthorWork
+        get() = AuthorWork(firstVolumeTitle ?: name, null, coverURL, series = SeriesMembership(id, name, 1, VolumeKind.MAIN))
 }
 
+/**
+ * A book the author wrote outside any saga that the reader does not hold in any language — its edition
+ * in the reader's language —, a saga's first volume, or a recording a narrator's page offers.
+ */
 @Serializable
-data class AuthorWork(val title: String, val publishedIn: Int?, val coverURL: String?) {
+data class AuthorWork(
+    val title: String,
+    val publishedIn: Int?,
+    /** The cover of that edition. Null draws the placeholder. */
+    val coverURL: String?,
+    /** The language of that edition, tagged on a narrator's rail when it is not the reader's. */
+    val language: BookLanguage? = null,
+    /** The saga it starts, for the first volume of a saga the reader holds nothing of: its page shows the saga's row. */
+    val series: SeriesMembership? = null,
+    /** Who wrote it, on a narrator's page, where the works are not one author's. Null on an author's page. */
+    val author: String? = null,
+    /** Heard rather than read: a narrator's recording. Null is a book. */
+    val format: ReleaseFormat? = null,
+) {
     val id: String get() = title
+
+    /** The work as the rail drew it, until the server describes it for its page. */
+    fun release(author: String): Release = Release(
+        key = "author-work-$author-$title",
+        title = title,
+        authors = listOf(this.author ?: author),
+        format = if (format == ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else BookFormat.BOOK,
+        releaseFormat = format ?: ReleaseFormat.BOOK,
+        language = language,
+        state = AwaitedState.AVAILABLE,
+        watched = false,
+        coverURL = coverURL,
+        series = series,
+        firstPublishedIn = publishedIn,
+    )
 }
 
 /** What a person's page shows of them, from the catalogue. */

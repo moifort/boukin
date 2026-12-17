@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.narrators
 
+import com.polyforms.shiori.shared.asDomain
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.authors.AuthorListOrder
 import com.polyforms.shiori.features.authors.PersonCorrection
@@ -79,4 +80,17 @@ val NarratorPageFields.asDomain: NarratorPage
         deathYear = catalogue?.deathYear,
         biography = catalogue?.biography,
         isAwaitingCatalogue = awaitingCatalogue,
+        recordingsNotHeld = recordingsNotHeld.map { recording ->
+            com.polyforms.shiori.features.authors.AuthorWork(
+                title = recording.title,
+                publishedIn = recording.publishedIn,
+                coverURL = recording.coverUrl,
+                language = recording.language?.asDomain,
+                series = recording.seriesId?.let { id ->
+                    recording.seriesName?.let { com.polyforms.shiori.shared.SeriesMembership(id, it, recording.volume, com.polyforms.shiori.shared.VolumeKind.MAIN) }
+                },
+                author = recording.author,
+                format = com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK,
+            )
+        },
     )
