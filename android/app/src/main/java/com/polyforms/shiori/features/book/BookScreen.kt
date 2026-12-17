@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.key
@@ -86,9 +87,13 @@ fun BookScreen(
     onChanged: (Book) -> Unit = {},
     onDeleted: (String) -> Unit = {},
     client: BookClient = BookClient.live,
+    /** The row the page was opened from, as a list holds it: drawn on the first frame — cover, title, author, status — while the record comes. */
+    seed: Book? = null,
+    /** The book as a Home card holds it: its hero, and nothing of what the reader set on it. */
+    card: Book? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val viewModel = remember(bookId) { BookViewModel(bookId, client, scope) }
+    val viewModel = remember(bookId) { BookViewModel(bookId, client, scope, seed = seed, card = card) }
     val navigator = currentNavigator
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var composingNote by remember { mutableStateOf(false) }
@@ -127,8 +132,9 @@ fun BookScreen(
     LaunchedEffect(bookId) {
         RecentlyViewed().remember(bookId)
         viewModel.load()
-        viewModel.loadSagaVolumes()
+        // The description first: it is what names a shelf book's saga.
         if (viewModel.describeIfAwaiting()) viewModel.book?.let(onChanged)
+        viewModel.loadSagaVolumes()
     }
     LaunchedEffect(bookId) { viewModel.loadOffer() }
     LaunchedEffect(bookId) { viewModel.loadFriendOpinions() }
@@ -164,7 +170,7 @@ fun BookScreen(
                     refusals = viewModel.refusals,
                     onSetStatus = { status -> run { viewModel.setStatus(status) } },
                     onRate = { sheet = Sheet.Rating },
-                    onOpenSeries = { book.series?.let { s -> navigator.push { SeriesScreen(s.id) } } },
+                    onOpenSeries = { book.series?.let { s -> navigator.push { SeriesScreen(s.id, opening = SeriesOpening.of(book)) } } },
                     onEdit = { sheet = Sheet.Edit },
                     onEditGenre = { sheet = Sheet.Genre },
                     onEditRecommendation = { sheet = Sheet.Recommendation },
@@ -175,7 +181,7 @@ fun BookScreen(
                         if (item is SeriesStripItem.Owned && item.book.id == book.id) SeriesStripItem.Owned(book) else item
                     },
                     isCataloguingSaga = viewModel.isCataloguingSaga,
-                    onOpenVolume = { volume -> navigator.push { BookScreen(volume.id, client = client) } },
+                    onOpenVolume = { volume -> navigator.push { BookScreen(volume.id, client = client, seed = volume) } },
                     onOpenAuthor = { author -> navigator.push { AuthorScreen(author.key, author.name) } },
                     onOpenNarrator = { narrator -> navigator.push { NarratorScreen(narrator.key, narrator.name) } },
                     awaited = viewModel.offer.awaited,
@@ -203,6 +209,7 @@ fun BookScreen(
                     onRecommendToFriend = if (canRecommend(book)) ({ openRecommendToFriend() }) else null,
                     hasRecommended = hasRecommended,
                     friendOpinions = viewModel.friendOpinions,
+                    completion = viewModel.completion,
                 )
                 // Back puts the note away, as cancelling it does.
                 BackHandler(enabled = composingNote) { composingNote = false }
@@ -238,7 +245,8 @@ fun BookScreen(
         GeneratingPillHost(viewModel.isDescribing)
         ScreenBar {
             book?.let { current ->
-                Box {
+                // A card does not say whether the book is a favourite: the heart waits for the record.
+                if (!viewModel.awaitsFavorite) Box {
                     ToolbarIconButton(
                         if (current.favorite) L("Retirer des favoris") else L("Ajouter aux favoris"),
                         if (current.favorite) "heart.fill" else "heart",
@@ -250,7 +258,8 @@ fun BookScreen(
                         }
                     }
                 }
-                BookActionsMenu(current, viewModel.offer, canRecommend = canRecommend(current)) { action ->
+                // The menu edits, shares and deletes the whole record: not over the row's worth the page opened on.
+                if (!viewModel.isPartial) BookActionsMenu(current, viewModel.offer, canRecommend = canRecommend(current)) { action ->
                     when (action) {
                         BookMenuAction.Edit -> sheet = Sheet.Edit
                         BookMenuAction.ChooseCover -> sheet = Sheet.Cover

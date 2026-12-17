@@ -67,7 +67,7 @@ fun FriendsEmptyInvite(myShelf: FriendProfile?, isInviting: Boolean, onInvite: s
         Box(Modifier.fillMaxWidth()) {
             // iOS's 760 points raised by 300, under the bar's room [top].
             CoverBackdrop(shown.firstOrNull()?.book?.coverURL, Modifier.backdropFrame(top + 460.dp), fadeHeight = 160.dp, ground = ground)
-            ShioriTheme(dark = true) {
+            ShioriTheme(dark = Shiori.colors.isDark) {
                 Column(Modifier.fillMaxWidth().padding(top = top).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(
                         Modifier.padding(top = 24.dp).clearAndSetSemantics {},

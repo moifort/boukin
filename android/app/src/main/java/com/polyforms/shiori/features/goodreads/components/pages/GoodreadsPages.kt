@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.goodreads.components.pages
 
+import com.polyforms.shiori.shared.components.styles.actionForeground
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
@@ -90,7 +91,7 @@ private fun GoodreadsLogo(size: Dp, tile: Dp? = null, corner: Dp = 16.dp) {
 @Composable
 private fun WideButton(title: String, glass: Boolean = false, enabled: Boolean = true, working: Boolean = false, onClick: () -> Unit) {
     ActionButton(onClick, Modifier.fillMaxWidth(), fill = if (glass) ActionFill.GLASS else ActionFill.WHITE, height = 50.dp, spansWidth = true, enabled = enabled, working = working) {
-        Text(title, style = actionLabelStyle(50.dp), color = if (glass) Color.White else Color.Black, maxLines = 1)
+        Text(title, style = actionLabelStyle(50.dp), color = actionForeground(if (glass) ActionFill.GLASS else ActionFill.WHITE), maxLines = 1)
     }
 }
 
@@ -204,6 +205,8 @@ fun GoodreadsExplainPage(onChooseFile: () -> Unit, onOpenGoodreads: () -> Unit) 
 /** The file being read, as the checklist the onboarding ends on. */
 @Composable
 fun GoodreadsReadingPage(preview: GoodreadsPreview?) {
+    // Dark in both schemes: the reading draws over a veiled wall of covers.
+    com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
     Box(Modifier.fillMaxSize()) {
         CoverWall()
         CoverVeil(covering = true)
@@ -215,6 +218,7 @@ fun GoodreadsReadingPage(preview: GoodreadsPreview?) {
             PreparationChecklist(readingLines(preview))
             Text(L("L'aperçu s'ouvre dès la comparaison faite. Les couvertures se cherchent ensuite en arrière-plan."), style = Shiori.type.footnote, color = Color.White.copy(alpha = 0.6f), textAlign = TextAlign.Center, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp))
         }
+    }
     }
 }
 
@@ -446,7 +450,7 @@ fun GoodreadsProgressPage(covers: List<Book>, done: Int, total: Int, progress: F
             covers.take(5).forEachIndexed { index, book -> BookCover(book, width = 70.dp, showsFormatBadge = false, modifier = Modifier.rotate((index - 2) * 6f)) }
         }
         Text(L("%lld sur %lld", done, total), style = Shiori.type.largeTitle, color = Shiori.colors.label, modifier = Modifier.padding(top = 36.dp))
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), color = Color.White, trackColor = Shiori.colors.tertiaryFill)
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), color = Shiori.colors.label, trackColor = Shiori.colors.tertiaryFill)
         Text(L("Vos livres arrivent dans la bibliothèque au fil de l'import. Vous pouvez fermer cet écran : l'import continue."), style = Shiori.type.subheadline, color = Shiori.colors.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
     }
 }

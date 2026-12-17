@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -138,7 +139,7 @@ fun PileSeriesScreen(view: ShelvesView = ShelvesView(), initialGenre: BookGenre?
             viewModel.isLoading,
         ) { action ->
             when (action) {
-                is PileSeriesAction.Open -> navigator.push { SeriesScreen(action.series.seriesId) }
+                is PileSeriesAction.Open -> navigator.push { SeriesScreen(action.series.seriesId, opening = SeriesOpening.of(action.series)) }
                 is PileSeriesAction.SelectGenre -> genre = action.genre
             }
         }

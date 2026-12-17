@@ -463,6 +463,36 @@ fun DebugPreviews(name: String) {
                 takenFormat = BookFormat.MANGA,
                 announcedVolume = { null },
             ) {}
+            // A page opened on what the list knew of it, its answer on its way.
+            "book-loading" -> BookPage(
+                BookFixtures.previewPaper.copy(publisher = null, firstPublishedIn = null, isbn13 = null, pageCount = null, genre = null, synopsis = null, addedAt = null, startedAt = null),
+                isSaving = false,
+                onSetStatus = {},
+                onRate = {},
+                onOpenSeries = {},
+                onEdit = {},
+                onEditGenre = {},
+                onEditRecommendation = {},
+                onEditNote = {},
+                onEditField = {},
+                completion = com.polyforms.shiori.features.book.components.pages.BookCompletion.LOADING,
+            )
+            "series-opening" -> com.polyforms.shiori.features.series.components.pages.SeriesPage(
+                series = null,
+                owned = emptyList(),
+                opinion = null,
+                isLoading = true,
+                errorMessage = null,
+                language = null,
+                friend = null,
+                isFollowed = true,
+                addingTitle = null,
+                releases = null,
+                takenFormat = BookFormat.MANGA,
+                announcedVolume = { null },
+                opening = com.polyforms.shiori.features.series.SeriesOpening("Frieren", "Kanehito Yamada", DebugFixtures.reading.take(3)),
+            ) {}
+            "author-loading" -> com.polyforms.shiori.features.authors.components.pages.AuthorDetailPage(null, isLoading = true, errorMessage = null, name = "Robin Hobb") {}
             "authors" -> DebugPreviewGround {
                 com.polyforms.shiori.features.authors.components.pages.PersonShelfPage(
                     "Auteurs", "Auteurs indisponibles", "Aucun auteur préféré", "",
@@ -514,7 +544,7 @@ private fun ComponentsPreview() {
                 com.polyforms.shiori.shared.components.styles.ActionLabel("Continuer", null, 50.dp)
             }
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                com.polyforms.shiori.shared.components.organisms.SiriOrb(size = 220.dp)
+                com.polyforms.shiori.shared.components.organisms.GrenatOrb(size = 220.dp)
             }
         }
         ConfirmationHost(hud) { hud = null }

@@ -60,10 +60,10 @@ fun AuthorScreen(
     LaunchedEffect(key) { DataChanges.notices.collect { viewModel.load() } }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        AuthorDetailPage(viewModel.page, viewModel.isLoading, viewModel.errorMessage) { action ->
+        AuthorDetailPage(viewModel.page, viewModel.isLoading, viewModel.errorMessage, name = name) { action ->
             when (action) {
                 is AuthorAction.OpenBook -> navigator.push {
-                    BookScreen(action.book.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } })
+                    BookScreen(action.book.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } }, seed = action.book)
                 }
                 is AuthorAction.OpenSeries -> navigator.push { SeriesScreen(action.seriesId, action.proposal) }
                 is AuthorAction.OpenVolume -> navigator.push { AnnouncedVolumeScreen(action.volume.saga, action.volume.volume) }

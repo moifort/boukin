@@ -68,7 +68,7 @@ fun FriendStatisticsScreen(friend: Friend, client: FriendsClient = FriendsClient
                         is StatisticsAction.ShowLibrary -> (action.request.filter as? LibraryFilter.Status)?.let { filter ->
                             navigator.push { FriendLibraryScreen(friend.userId, friend.displayName, initialStatus = filter.status) }
                         }
-                        is StatisticsAction.OpenBook -> navigator.push { FriendBookScreen(friend.userId, action.book.id, friend.displayName) }
+                        is StatisticsAction.OpenBook -> navigator.push { FriendBookScreen(friend.userId, action.book.id, friend.displayName, seed = action.book) }
                         StatisticsAction.OpenGenres -> Unit
                     }
                 }

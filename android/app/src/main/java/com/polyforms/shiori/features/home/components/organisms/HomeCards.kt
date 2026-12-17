@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import com.polyforms.shiori.shared.components.styles.pageInk
+import com.polyforms.shiori.shared.components.styles.heroInk
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
@@ -220,8 +222,8 @@ internal fun Modifier.risingAbove(rise: androidx.compose.ui.unit.Dp): Modifier =
 /** The Home while the month's discoveries are being chosen: a turning ring over the wash. */
 @Composable
 fun HomeSearchingHero(month: String, bookCount: Int, backdropCover: String?) {
-    // Drawn dark in either appearance, as iOS forces `.colorScheme(.dark)` on it.
-    ShioriTheme(dark = true) {
+    // In the page's scheme, as the hero it stands in for.
+    ShioriTheme(dark = Shiori.colors.isDark) {
     // Turns 240° a second, read only while drawing; still with animations off.
     val clock = com.polyforms.shiori.shared.components.styles.rememberEffectClock()
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -268,17 +270,17 @@ fun HomeSearchingHero(month: String, bookCount: Int, backdropCover: String?) {
             Text(
                 MonthlyDiscoveries.badge(month),
                 style = Shiori.type.footnote.copy(fontWeight = FontWeight.SemiBold),
-                color = Color.White,
-                modifier = Modifier.padding(top = 18.dp).background(Color.White.copy(alpha = 0.16f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+                color = heroInk(),
+                modifier = Modifier.padding(top = 18.dp).background(pageInk(0.16f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
             )
             Text(
                 MonthlyDiscoveries.arrivingTitle(month),
                 style = Shiori.type.title.copy(fontWeight = FontWeight.Bold),
-                color = Color.White,
+                color = heroInk(),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 10.dp),
             )
-            Text(L("D’après vos %lld livres", bookCount), style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 6.dp))
+            Text(L("D’après vos %lld livres", bookCount), style = Shiori.type.subheadline, color = heroInk(0.85f), modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

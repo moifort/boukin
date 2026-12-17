@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import com.polyforms.shiori.shared.components.styles.pageInk
+import com.polyforms.shiori.shared.components.styles.heroInk
 import java.time.Instant
 import com.polyforms.shiori.shared.components.styles.ActionFill
 import com.polyforms.shiori.shared.book.PosterLabel
@@ -303,8 +305,9 @@ fun HomeHeroCarousel(
     backdropCover: String?,
     discoveryMonth: String,
 ) {
-    // Drawn dark in either appearance, as iOS forces `.colorScheme(.dark)` on it.
-    ShioriTheme(dark = true) {
+    // In the page's scheme: white over the covers' darkened colours in dark, the page's ink over
+    // their pale wash in light.
+    ShioriTheme(dark = Shiori.colors.isDark) {
     val pager = rememberPagerState { items.size }
     val topHeights = remember { mutableStateMapOf<String, Dp>() }
     val seen = remember { mutableStateMapOf<String, Boolean>() }
@@ -534,7 +537,7 @@ private fun HeroPagerDots(count: Int, pager: PagerState, modifier: Modifier = Mo
         repeat(count) { page ->
             val on = page == pager.currentPage
             val width by animateDpAsState(if (on) 22.dp else 7.dp, Motion.snappy(), label = "dot")
-            Box(Modifier.size(width, dotsHeight).background(Color.White.copy(alpha = if (on) 0.95f else 0.4f), CircleShape))
+            Box(Modifier.size(width, dotsHeight).background(pageInk(if (on) 0.95f else 0.4f), CircleShape))
         }
     }
 }
@@ -551,8 +554,8 @@ private fun Badge(text: String) {
     Text(
         text,
         style = Shiori.type.footnote.copy(fontWeight = FontWeight.SemiBold),
-        color = Color.White,
-        modifier = Modifier.background(Color.White.copy(alpha = 0.16f), CircleShape).border(0.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+        color = heroInk(),
+        modifier = Modifier.background(pageInk(0.16f), CircleShape).border(0.5.dp, pageInk(0.28f), CircleShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -584,8 +587,8 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
         Column(Modifier.weight(1f)) {
             Row(
                 Modifier
-                    .background(Color.White.copy(alpha = 0.16f), CircleShape)
-                    .border(0.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                    .background(pageInk(0.16f), CircleShape)
+                    .border(0.5.dp, pageInk(0.28f), CircleShape)
                     .padding(start = 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -594,16 +597,16 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
                 Text(
                     L("Conseillé par %@", recommendation.friendName),
                     style = Shiori.type.footnote.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White,
+                    color = heroInk(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(recommendation.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+            Text(recommendation.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
             Text(
                 recommendation.authors.joinToString(", "),
                 style = Shiori.type.subheadline,
-                color = Color.White.copy(alpha = 0.85f),
+                color = heroInk(0.85f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 5.dp),
@@ -611,10 +614,10 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
             Text(
                 L("Je te le conseille."),
                 style = Shiori.type.subheadline,
-                color = Color.White,
+                color = heroInk(),
                 modifier = Modifier
                     .padding(start = 6.dp, top = 10.dp)
-                    .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                    .background(pageInk(0.16f), RoundedCornerShape(18.dp))
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             )
         }
@@ -645,12 +648,12 @@ private fun PageTop(
         BookCover(cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsFormatBadge = false, isBound = true)
         Column(Modifier.weight(1f).padding(end = if (leavesRoom) 58.dp else 0.dp)) {
             Badge(badge)
-            Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+            Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
             if (meta.isNotEmpty()) {
-                Text(meta, style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                Text(meta, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
             }
             if (!reason.isNullOrEmpty()) {
-                Text(reason, style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
+                Text(reason, style = Shiori.type.subheadline, color = heroInk(0.7f), modifier = Modifier.padding(top = 8.dp))
             }
             if (whyChosen != null) SuggestionWhyLine(whyChosen, Modifier.padding(top = 10.dp))
             val isAudio = cover.format == BookFormat.AUDIOBOOK
@@ -675,11 +678,11 @@ private fun RateLastTop(book: Book, month: String, given: Double?, onRate: (Doub
         BookCover(book, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)), showsFormatBadge = false, isBound = true)
         Column(Modifier.weight(1f)) {
             Badge(MonthlyDiscoveries.title(month))
-            Text(book.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+            Text(book.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
             if (meta.isNotEmpty()) {
-                Text(meta, style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                Text(meta, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
             }
-            Text(L("Qu'en avez-vous pensé ?"), style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
+            Text(L("Qu'en avez-vous pensé ?"), style = Shiori.type.subheadline, color = heroInk(0.7f), modifier = Modifier.padding(top = 8.dp))
             // Five stars, each its own 40 dp target: tapped, the stars up to it fill and the rating
             // leaves for the server.
             Row(Modifier.padding(top = 6.dp).offset(x = (-8).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -694,7 +697,7 @@ private fun RateLastTop(book: Book, month: String, given: Double?, onRate: (Doub
                             .plainClickable { onRate(star.toDouble()) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Symbol(if (isOn) "star.fill" else "star"), null, Modifier.size(26.dp), tint = Color.White)
+                        Icon(Symbol(if (isOn) "star.fill" else "star"), null, Modifier.size(26.dp), tint = heroInk())
                     }
                 }
             }
@@ -708,8 +711,8 @@ private fun ClosingTop(mark: StackMark, badge: String, title: String, line: Stri
         DoneStack(mark, Modifier.size(coverWidth, coverHeight))
         Column(Modifier.weight(1f)) {
             Badge(badge)
-            Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White, modifier = Modifier.padding(top = 10.dp))
-            Text(line, style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(top = 8.dp))
+            Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), modifier = Modifier.padding(top = 10.dp))
+            Text(line, style = Shiori.type.subheadline, color = heroInk(0.75f), modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -733,8 +736,8 @@ fun DoneStack(mark: StackMark, modifier: Modifier = Modifier, scale: Float = 0.8
     fun Blank(modifier: Modifier) {
         Box(
             modifier.size(coverSize.first * scale, coverSize.second * scale)
-                .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.06f))), shape)
-                .border(1.dp, Color.White.copy(alpha = 0.24f), shape),
+                .background(Brush.linearGradient(listOf(pageInk(0.2f), pageInk(0.06f))), shape)
+                .border(1.dp, pageInk(0.24f), shape),
         )
     }
     Box(modifier, contentAlignment = Alignment.Center) {
@@ -745,8 +748,8 @@ fun DoneStack(mark: StackMark, modifier: Modifier = Modifier, scale: Float = 0.8
             // where SwiftUI's shadow of a cover this clear barely shows.
             Blank(Modifier)
             when (mark) {
-                is StackMark.Symbol -> Icon(Symbol(mark.name), null, Modifier.size(40.dp * scale), tint = Color.White.copy(alpha = 0.92f))
-                is StackMark.Logo -> Icon(painterResource(mark.drawable), null, Modifier.size(60.dp * scale), tint = Color.White.copy(alpha = 0.92f))
+                is StackMark.Symbol -> Icon(Symbol(mark.name), null, Modifier.size(40.dp * scale), tint = heroInk(0.92f))
+                is StackMark.Logo -> Icon(painterResource(mark.drawable), null, Modifier.size(60.dp * scale), tint = heroInk(0.92f))
             }
         }
     }

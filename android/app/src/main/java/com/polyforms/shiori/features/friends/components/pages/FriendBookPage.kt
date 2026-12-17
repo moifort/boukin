@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import com.polyforms.shiori.shared.components.styles.actionFill
+import com.polyforms.shiori.shared.components.styles.heroInk
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.graphics.graphicsLayer
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -121,6 +125,8 @@ fun FriendBookPage(
     opinions: FriendOpinions = FriendOpinions(),
     /** The volumes the friend shares of the book's saga, in reading order, this one among them. Empty while they load: the row holds the book alone. */
     sagaVolumes: List<Book> = emptyList(),
+    /** Opened on the cover that was tapped: the hero stands, and what the reader may do with the book waits for the book itself. */
+    isCompleting: Boolean = false,
     onAction: suspend (FriendBookAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -138,11 +144,12 @@ fun FriendBookPage(
             onOpenNarrator = { act(FriendBookAction.OpenNarrator(it)) },
         ) {
             Row(
-                Modifier.horizontalScroll(rememberScrollState()),
+                // Whether the reader holds it already is not known yet.
+                Modifier.horizontalScroll(rememberScrollState()).graphicsLayer { alpha = if (isCompleting) 0f else 1f },
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FriendBookAddMenu(
+                if (!isCompleting) FriendBookAddMenu(
                     formats,
                     owned,
                     awaitable,
@@ -159,18 +166,21 @@ fun FriendBookPage(
                     // White, as every mark on glass, and said in words: the heart alone read as a
                     // button to heart it oneself.
                     GlassChip(L("Coup de cœur de %@", friendName)) {
-                        Icon(Symbol("heart.fill"), null, Modifier.size(18.dp), tint = Color.White)
-                        Text(L("Coup de cœur"), style = Shiori.type.headline, color = Color.White, maxLines = 1)
+                        Icon(Symbol("heart.fill"), null, Modifier.size(18.dp), tint = heroInk())
+                        Text(L("Coup de cœur"), style = Shiori.type.headline, color = heroInk(), maxLines = 1)
                     }
                 } else if (rating != null) {
                     GlassChip(L("Noté %lld sur 5 par %@", rating.toInt(), friendName)) {
-                        RatingStars(rating, size = 13.dp, monochrome = true, tint = Color.White)
+                        RatingStars(rating, size = 13.dp, monochrome = true, tint = heroInk())
                     }
                 }
             }
         }
+        if (isCompleting) {
+            Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
         Column(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = pageEndRoom()),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = pageEndRoom()).graphicsLayer { alpha = if (isCompleting) 0f else 1f },
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             book.synopsis?.takeIf { it.isNotEmpty() }?.let { BookSynopsisBlock(it) }
@@ -235,7 +245,7 @@ private fun GlassChip(description: String, content: @Composable RowScope.() -> U
     Row(
         Modifier
             .defaultMinSize(52.dp, 52.dp)
-            .glassOnDark(CircleShape)
+            .actionFill(com.polyforms.shiori.shared.components.styles.ActionFill.GLASS, CircleShape)
             .padding(horizontal = 14.dp)
             .clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),

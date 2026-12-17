@@ -118,7 +118,7 @@ class ReleaseSaga(
     /** The page a release's saga row opens, pushed over the release's page. */
     fun open(destination: Destination?, navigator: Navigator) {
         when (destination) {
-            is Destination.Volume -> navigator.push { BookScreen(destination.book.id) }
+            is Destination.Volume -> navigator.push { BookScreen(destination.book.id, seed = destination.book) }
             is Destination.Lacking -> discovery?.let { saga -> navigator.push { AnnouncedVolumeScreen(saga, destination.volume) } }
             is Destination.Saga -> navigator.push { SeriesScreen(destination.seriesId, destination.proposal) }
             null -> Unit

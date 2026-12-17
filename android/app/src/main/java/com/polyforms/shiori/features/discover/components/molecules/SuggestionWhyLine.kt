@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.molecules
 
+import com.polyforms.shiori.shared.components.styles.heroInk
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +73,7 @@ fun SuggestionWhyLine(suggestion: Suggestion, modifier: Modifier = Modifier) {
             SuggestionWhy.fallback(suggestion.short, suggestion.reason),
             modifier,
             style = Shiori.type.subheadline,
-            color = Color.White.copy(alpha = 0.85f),
+            color = heroInk(0.85f),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
@@ -87,13 +88,14 @@ fun SuggestionWhyLine(suggestion: Suggestion, modifier: Modifier = Modifier) {
     }
     val sentence = L("Parce que vous avez aimé %@", names)
     // The titles in semibold and brighter than the sentence around them.
+    val titleInk = Shiori.colors.label.copy(alpha = 0.95f)
     val text = buildAnnotatedString {
         append(sentence)
         var from = 0
         titles.forEach { title ->
             val at = sentence.indexOf(title, from)
             if (at >= 0) {
-                addStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.95f)), at, at + title.length)
+                addStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = titleInk), at, at + title.length)
                 from = at + title.length
             }
         }
@@ -108,7 +110,7 @@ fun SuggestionWhyLine(suggestion: Suggestion, modifier: Modifier = Modifier) {
             text,
             Modifier.weight(1f).clearAndSetSemantics {},
             style = Shiori.type.footnote,
-            color = Color.White.copy(alpha = 0.7f),
+            color = heroInk(0.7f),
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
         )

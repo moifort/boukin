@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.components.molecules
 
+import com.polyforms.shiori.shared.components.styles.actionForeground
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -102,7 +103,7 @@ fun ActionToggle(
                 Symbol(symbol),
                 null,
                 Modifier.size(if (size >= 44.dp) 22.dp else 15.dp).iconGesture(gesture, turns),
-                tint = if (on) Color.Black else Color.White,
+                tint = actionForeground(if (on) ActionFill.WHITE else ActionFill.GLASS),
             )
         }
     }

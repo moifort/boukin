@@ -167,7 +167,7 @@ private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShel
         // iOS's 760 points raised by 300: what is left of it below the bar.
         CoverBackdrop(backdrop, Modifier.backdropFrame(top + 460.dp), fadeHeight = 160.dp, ground = ground)
         Column(Modifier.fillMaxWidth().padding(top = top + 4.dp, bottom = pageEndRoom()), verticalArrangement = Arrangement.spacedBy(30.dp)) {
-            ShioriTheme(dark = true) {
+            ShioriTheme(dark = Shiori.colors.isDark) {
                 // Over the rails, so a welcome's confetti fall in front of them.
                 Column(Modifier.zIndex(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     FriendAvatarPicker(

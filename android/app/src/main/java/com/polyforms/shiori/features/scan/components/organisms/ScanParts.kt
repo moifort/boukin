@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.EmptyStateAction
-import com.polyforms.shiori.shared.components.organisms.SiriOrb
+import com.polyforms.shiori.shared.components.organisms.GrenatOrb
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.components.styles.plainClickable
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,16 +75,19 @@ fun Shutter(size: Dp = 72.dp, onClick: () -> Unit) {
 @Composable
 fun ScanAnalyzingPage() = AIWaitPage(L("Analyse de la couverture"))
 
-/** The AI at work: Siri's orb on black, what is being read in white under it. */
+/**
+ * The AI at work on a cover, a shared link, a chosen title or a shelf: the garnet orb on black,
+ * what is being read in white under it, raised by the bar's height to sit in the middle.
+ */
 @Composable
 fun AIWaitPage(title: String) {
     Column(
-        Modifier.fillMaxSize().background(Color.Black),
+        Modifier.fillMaxSize().background(Color.Black).padding(bottom = 44.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(34.dp, Alignment.CenterVertically),
     ) {
-        SiriOrb()
-        Text(title, style = Shiori.type.headline, color = Color.White)
+        GrenatOrb()
+        Text(title, Modifier.padding(horizontal = 16.dp), style = Shiori.type.headline, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import com.polyforms.shiori.shared.components.styles.actionFill
+import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.polyforms.shiori.shared.platform.pageEndRoom
@@ -145,6 +147,8 @@ fun SeriesPage(
     isHeardEdition: Boolean = false,
     /** The saga's name as the screen knows it before any catalogue. */
     name: String = "",
+    /** What the card or the book that opened the saga knew of it: the hero stands on it while the first answer is on its way. */
+    opening: SeriesOpening? = null,
     onAction: suspend (SeriesAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -152,6 +156,14 @@ fun SeriesPage(
         scope.launch { onAction(action) }
     }
     when {
+        // Its name, author and covers on the first frame, a loader where the capsule and the stars will stand.
+        isLoading && series == null && owned.isEmpty() && opening != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            SeriesHero(opening.name, opening.author, SeriesFan.of(opening.covers, 0)) {
+                Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(26.dp), color = Shiori.colors.label, strokeWidth = 2.5.dp)
+                }
+            }
+        }
         isLoading && series == null && owned.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         series != null -> Catalogue(series, owned, opinion, language, friend, isFollowed, addingTitle, releases, takenFormat, announcedVolume, unownedVolume, onAction, ::act)
         // A recording with nothing out yet — the audiobook awaited — is not a failure: the saga read
@@ -435,19 +447,22 @@ private fun BlankPoster(caption: String) {
 private fun ProgressCapsule(read: Int, total: Int, modifier: Modifier = Modifier, /** An audio saga is listened to: TalkBack says so. */ isAudio: Boolean = false) {
     val fraction = if (total > 0) minOf(read, total).toFloat() / total else 0f
     val number = NumberFormat.getIntegerInstance()
+    // The page's ink inverted on its solid fill, as the solid action buttons: black in light, white in dark.
+    val fill = Shiori.colors.label.copy(alpha = 1f)
+    val ink = Shiori.colors.background.copy(alpha = 1f)
     Row(
         modifier
             .clearAndSetSemantics { contentDescription = if (isAudio) L("%lld tomes écoutés sur %lld", read, total) else L("%lld tomes lus sur %lld", read, total) }
-            .height(50.dp).shadow(11.dp, CircleShape).clip(CircleShape).background(Color.White).padding(start = 20.dp, end = 18.dp),
+            .height(50.dp).shadow(11.dp, CircleShape).clip(CircleShape).background(fill).padding(start = 20.dp, end = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(1f).widthIn(min = 40.dp).height(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.16f))) {
-            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.Black, CircleShape))
+        Box(Modifier.weight(1f).widthIn(min = 40.dp).height(6.dp).clip(CircleShape).background(ink.copy(alpha = 0.16f))) {
+            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(ink, CircleShape))
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(number.format(read), style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.Black)
-            Text("/${number.format(total)}", style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.Black.copy(alpha = 0.5f), modifier = Modifier.padding(bottom = 2.dp))
+            Text(number.format(read), style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = ink)
+            Text("/${number.format(total)}", style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = ink.copy(alpha = 0.5f), modifier = Modifier.padding(bottom = 2.dp))
         }
     }
 }
@@ -458,21 +473,23 @@ private fun RatingCapsule(opinion: SeriesOpinion?, isFriend: Boolean, onRate: ()
     val favorite = opinion?.favorite == true
     val shows = if (isFriend) rating != null || favorite else rating != null || !favorite
     if (!shows) return
+    // Glass carries the page's ink.
+    val ink = Shiori.colors.label.copy(alpha = 1f)
     Row(
-        Modifier.height(50.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))
+        Modifier.height(50.dp).clip(CircleShape).actionFill(com.polyforms.shiori.shared.components.styles.ActionFill.GLASS, CircleShape)
             .then(if (!isFriend) Modifier.plainClickable(onClick = onRate) else Modifier)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
-            rating != null -> Box(Modifier.iconGesture(IconGesture.HOP, rating)) { RatingStars(rating, size = 14.dp, monochrome = true, tint = Color.White) }
+            rating != null -> Box(Modifier.iconGesture(IconGesture.HOP, rating)) { RatingStars(rating, size = 14.dp, monochrome = true, tint = ink) }
             !isFriend -> {
-                Icon(Symbol("star"), null, Modifier.size(16.dp), tint = Color.White)
-                Text(L("Noter"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+                Icon(Symbol("star"), null, Modifier.size(16.dp), tint = ink)
+                Text(L("Noter"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = ink)
             }
         }
-        if (isFriend && favorite) Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(16.dp), tint = Color.White)
+        if (isFriend && favorite) Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(16.dp), tint = ink)
     }
 }
 

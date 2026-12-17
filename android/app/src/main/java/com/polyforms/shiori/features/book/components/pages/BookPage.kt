@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.shared.components.styles.refusalShake
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentSize
@@ -100,6 +101,15 @@ import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 
 /** The fields a date or number tile edits on its own. */
+/** What of a book its page is still waiting for. */
+enum class BookCompletion {
+    /** Opened on the row that was tapped: the rest of the record is being read. */
+    LOADING,
+
+    /** A book added from a shelf photo, which the AI is describing. */
+    DESCRIBING,
+}
+
 enum class BookField {
     PUBLISHER, FIRST_PUBLISHED_IN, PAGE_COUNT, ISBN13, ADDED_AT, STARTED_AT, FINISHED_AT;
 
@@ -201,7 +211,10 @@ fun BookPage(
     /** What the reader's friends said of the story, set among the reader's own note at the foot of the page. Nobody until it arrives. */
     friendOpinions: FriendOpinions = FriendOpinions(),
     contentPadding: PaddingValues = PaddingValues(),
+    /** What of the book is still on its way, drawn as placeholders where it will stand. Null once the page holds everything. */
+    completion: BookCompletion? = null,
 ) {
+    val loading = completion == BookCompletion.LOADING
     val scroll = rememberScrollState()
     val haptics = LocalHapticFeedback.current
     var revealNote by remember { mutableStateOf(0) }
@@ -267,14 +280,18 @@ fun BookPage(
                 Box(Modifier.onGloballyPositioned { ratingCentre = it.boundsInParent().center }) {
                     if (rating != null) {
                         HeroButton(null, null, height = HERO_BUTTON_HEIGHT, content = {
-                            Box(Modifier.iconGesture(IconGesture.HOP, rating)) { RatingStars(rating, size = 15.dp, monochrome = true, tint = Color.White) }
+                            Box(Modifier.iconGesture(IconGesture.HOP, rating)) { RatingStars(rating, size = 15.dp, monochrome = true, tint = actionForeground(ActionFill.GLASS)) }
                         }, onClick = onRate)
                     } else {
                         HeroButton(L("Noter"), "star", height = HERO_BUTTON_HEIGHT, onClick = onRate)
                     }
                 }
+                // The row that opened the page does not say whether a note exists: writing one now
+                // could replace it.
                 HeroButton(null, "text.bubble", height = HERO_BUTTON_HEIGHT, isRound = true, contentDescription = L("Remarques")) {
-                    if (book.note == null) onEditNote() else revealNote++
+                    if (!loading) {
+                        if (book.note == null) onEditNote() else revealNote++
+                    }
                 }
                 // The paper plane that recommends the book to a friend: on glass, filled white once
                 // sent from here, still there to send it to another. It slides in as the book becomes read.
@@ -320,8 +337,9 @@ fun BookPage(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                RowHeader(L("Informations"), detail = L("modifier"), action = onEdit)
-                FactGrid(listOf(FactGroup(dayTiles(book, onEditField), 3), FactGroup(factTiles(book, onEdit, onEditGenre, onEditField))), book.storeFactLinks)
+                // The form over a row's worth of the book would save its blanks.
+                RowHeader(L("Informations"), detail = L("modifier"), action = if (loading) ({}) else onEdit)
+                FactGrid(listOf(FactGroup(dayTiles(book, onEditField, loading), 3), FactGroup(factTiles(book, onEdit, onEditGenre, onEditField, completion))), book.storeFactLinks)
             }
             val found = awaited.filter { it.state != AwaitedState.UNANNOUNCED }
             if (found.isNotEmpty()) {
@@ -379,37 +397,40 @@ fun BookPage(
     }
 }
 
-private fun dayTiles(book: Book, onEditField: (BookField) -> Unit): List<FactTile> {
+/** The reading's days; the row that opened the page carries none of the three. */
+private fun dayTiles(book: Book, onEditField: (BookField) -> Unit, loading: Boolean): List<FactTile> {
     fun day(date: Instant?) = date?.let { DateText.dayMonthShort(DateText.local(it)) }
     fun edit(field: BookField): (() -> Unit)? = if (field.isEditable(book)) ({ onEditField(field) }) else null
     return listOf(
-        FactTile("addedAt", L("Ajouté"), day(book.addedAt), placeholder = "—", action = edit(BookField.ADDED_AT)),
-        FactTile("startedAt", L("Commencé"), day(book.startedAt), placeholder = "—", action = edit(BookField.STARTED_AT)),
-        FactTile("finishedAt", L("Terminé"), day(book.finishedAt), placeholder = "—", action = edit(BookField.FINISHED_AT)),
+        FactTile("addedAt", L("Ajouté"), day(book.addedAt), placeholder = "—", action = edit(BookField.ADDED_AT), isPending = loading),
+        FactTile("startedAt", L("Commencé"), day(book.startedAt), placeholder = "—", action = edit(BookField.STARTED_AT), isPending = loading),
+        FactTile("finishedAt", L("Terminé"), day(book.finishedAt), placeholder = "—", action = edit(BookField.FINISHED_AT), isPending = loading),
     )
 }
 
-private fun factTiles(book: Book, onEdit: () -> Unit, onEditGenre: () -> Unit, onEditField: (BookField) -> Unit): List<FactTile> = buildList {
+private fun factTiles(book: Book, onEdit: () -> Unit, onEditGenre: () -> Unit, onEditField: (BookField) -> Unit, completion: BookCompletion?): List<FactTile> = buildList {
+    // A fact the page does not hold yet and is about to.
+    fun pending(value: Any?) = value == null && completion != null
     add(
         FactTile(
             "genre", L("Genre"), book.genre?.label, chips = book.subgenres, isWide = true,
             // A shelf book the AI has not described yet: its page comes.
             placeholder = if (book.awaitingDescription) L("Fiche IA à venir") else L("Non renseigné"),
-            showsChevron = true, action = onEditGenre,
+            showsChevron = true, action = onEditGenre, isPending = pending(book.genre),
         ),
     )
-    add(FactTile("format", L("Format"), book.formatFactValue, action = onEdit))
-    add(FactTile("publisher", L("Éditeur"), book.publisher, action = onEdit))
-    add(FactTile("firstPublishedIn", L("Parution"), book.firstPublishedIn?.toString(), action = { onEditField(BookField.FIRST_PUBLISHED_IN) }))
+    add(FactTile("format", L("Format"), book.formatFactValue, action = if (completion == BookCompletion.LOADING) null else onEdit))
+    add(FactTile("publisher", L("Éditeur"), book.publisher, action = onEdit, isPending = pending(book.publisher)))
+    add(FactTile("firstPublishedIn", L("Parution"), book.firstPublishedIn?.toString(), action = { onEditField(BookField.FIRST_PUBLISHED_IN) }, isPending = pending(book.firstPublishedIn)))
     val duration = book.durationLabel
     if (duration != null) {
         add(FactTile("duration", L("Durée"), duration))
     } else {
-        add(FactTile("pageCount", L("Pages"), book.pageCount?.toString(), action = { onEditField(BookField.PAGE_COUNT) }))
+        add(FactTile("pageCount", L("Pages"), book.pageCount?.toString(), action = { onEditField(BookField.PAGE_COUNT) }, isPending = pending(book.pageCount)))
     }
     val year = book.editionYear
     if (BookFact.EDITION_YEAR.applies(book) && year != null) add(FactTile("editionYear", L("Année d'édition"), year.toString(), action = onEdit))
-    if (book.format != BookFormat.AUDIOBOOK) add(FactTile("isbn13", L("ISBN"), book.isbn13, monospaced = true, fitsOneLine = true, action = { onEditField(BookField.ISBN13) }))
+    if (book.format != BookFormat.AUDIOBOOK) add(FactTile("isbn13", L("ISBN"), book.isbn13, monospaced = true, fitsOneLine = true, action = { onEditField(BookField.ISBN13) }, isPending = pending(book.isbn13)))
     // Read only: how the book arrived is not the reader's to correct.
     book.origin?.let { add(FactTile("origin", L("Origine"), it.label)) }
 }
@@ -441,7 +462,7 @@ fun HeroButton(
     var expanded by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val foreground = if (prominent) Color.Black else Color.White
+    val foreground = actionForeground(if (prominent) ActionFill.WHITE else ActionFill.GLASS)
     val large = height >= 46.dp
     Box {
         Row(

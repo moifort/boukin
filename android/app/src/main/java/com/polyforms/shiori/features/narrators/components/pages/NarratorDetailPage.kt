@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.narrators.components.pages
 
+import com.polyforms.shiori.features.authors.components.organisms.PersonLoadingHero
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,12 +58,21 @@ private const val TWO_ROWS_FROM = 6
 /** A narrator: portrait, biography and figures, then the sagas and books they read. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NarratorDetailPage(page: NarratorPage?, isLoading: Boolean, errorMessage: String?, onAction: suspend (NarratorAction) -> Unit) {
+fun NarratorDetailPage(
+    page: NarratorPage?,
+    isLoading: Boolean,
+    errorMessage: String?,
+    /** Who the page is about, as its opener named them: the hero stands on it while the page loads. */
+    name: String = "",
+    onAction: suspend (NarratorAction) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     fun send(action: NarratorAction) {
         scope.launch { onAction(action) }
     }
     when {
+        // Opened by name: the hero is there on the first frame.
+        isLoading && page == null && name.isNotEmpty() -> PersonLoadingHero(name)
         isLoading && page == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         page != null -> {
             var refreshing by remember { mutableStateOf(false) }

@@ -55,9 +55,8 @@ private sealed interface Step {
  */
 @Composable
 fun GoodreadsImportScreen(mode: GoodreadsImportMode = GoodreadsImportMode.SETTINGS, file: Uri? = null, onFinished: (started: Boolean) -> Unit) {
-    // Drawn on black like the onboarding it starts from, as on iOS: its white and glass
-    // buttons vanish on a light page.
-    com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
+    // In the phone's scheme, as on iOS; the reading of the file stays dark (GoodreadsReadingPage).
+    com.polyforms.shiori.shared.components.styles.ShioriTheme {
         GoodreadsImport(mode, file, onFinished)
     }
 }

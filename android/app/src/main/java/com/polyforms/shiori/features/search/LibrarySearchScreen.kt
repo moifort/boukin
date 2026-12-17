@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.search
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,11 +40,11 @@ fun LibrarySearchScreen(index: LibrarySearchIndex = LibrarySearchIndex.shared, c
             when (action) {
                 is SearchAction.OpenBook -> {
                     viewModel.opened()
-                    navigator.push { BookScreen(action.book.id) }
+                    navigator.push { BookScreen(action.book.id, seed = action.book) }
                 }
                 is SearchAction.OpenSeries -> {
                     viewModel.opened()
-                    navigator.push { SeriesScreen(action.hit.id) }
+                    navigator.push { SeriesScreen(action.hit.id, opening = SeriesOpening(action.hit.name, action.hit.authors.joinToString(", "), action.hit.books.take(3))) }
                 }
                 SearchAction.ToggleFavorites -> viewModel.toggleFavorites()
                 is SearchAction.Select -> viewModel.select(action.status)

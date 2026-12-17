@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors.components.pages
 
+import com.polyforms.shiori.features.authors.components.organisms.PersonLoadingHero
 import com.polyforms.shiori.shared.book.backdropFrame
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import com.polyforms.shiori.features.discover.DiscoveryVolume
@@ -92,12 +93,21 @@ private const val TWO_ROWS_FROM = 6
 /** An author: portrait, origin, biography and figures, then their sagas, books and what to discover. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AuthorDetailPage(page: AuthorPage?, isLoading: Boolean, errorMessage: String?, onAction: suspend (AuthorAction) -> Unit) {
+fun AuthorDetailPage(
+    page: AuthorPage?,
+    isLoading: Boolean,
+    errorMessage: String?,
+    /** Who the page is about, as its opener named them: the hero stands on it while the page loads. */
+    name: String = "",
+    onAction: suspend (AuthorAction) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     fun send(action: AuthorAction) {
         scope.launch { onAction(action) }
     }
     when {
+        // Opened by name: the hero is there on the first frame.
+        isLoading && page == null && name.isNotEmpty() -> PersonLoadingHero(name)
         isLoading && page == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         page != null -> {
             var refreshing by remember { mutableStateOf(false) }

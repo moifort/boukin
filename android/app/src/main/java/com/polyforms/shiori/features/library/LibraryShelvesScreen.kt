@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.platform.ScrollAwayBar
@@ -67,7 +68,7 @@ fun LibraryShelvesScreen(
                 is LibraryShelvesAction.OpenBook -> open(LibraryDestination.BookPage(action.book))
                 is LibraryShelvesAction.OpenShelf -> open(LibraryDestination.Shelf(action.shelf, viewModel.view, formats = viewModel.formats, genres = viewModel.shelves.genres.map { it.genre }))
                 LibraryShelvesAction.OpenSeriesShelf -> open(LibraryDestination.SeriesShelf())
-                is LibraryShelvesAction.OpenSeries -> open(LibraryDestination.Series(action.series.seriesId))
+                is LibraryShelvesAction.OpenSeries -> open(LibraryDestination.Series(action.series.seriesId, SeriesOpening.of(action.series)))
                 LibraryShelvesAction.OpenAuthors -> open(LibraryDestination.Authors())
                 is LibraryShelvesAction.OpenAuthor -> open(LibraryDestination.Author(AuthorDestination(action.author)))
                 LibraryShelvesAction.OpenNarrators -> open(LibraryDestination.Narrators())

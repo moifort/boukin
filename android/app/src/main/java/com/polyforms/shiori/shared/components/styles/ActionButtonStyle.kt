@@ -102,7 +102,8 @@ fun Modifier.pressEffect(isPressed: Boolean, depth: Float = 0.92f): Modifier {
 }
 
 /**
- * Solid white, or glass: the fill an action button stands on. Both fills are always in place, one
+ * The page's ink, or glass: the fill an action button stands on — white in dark, black in light, the
+ * label the page's ink inverted; glass carries the ink itself. Both fills are always in place, one
  * of them faded out, so a button that turns from glass to white (or back) keeps its identity: the
  * change is animated, and a button that changes size on the way morphs its shape rather than
  * swapping one capsule for another.
@@ -110,12 +111,24 @@ fun Modifier.pressEffect(isPressed: Boolean, depth: Float = 0.92f): Modifier {
 @Composable
 fun Modifier.actionFill(fill: ActionFill, shape: androidx.compose.ui.graphics.Shape, isRaised: Boolean = false): Modifier {
     val white by animateFloatAsState(if (fill == ActionFill.WHITE) 1f else 0f, tween(250), label = "actionFill")
+    val colors = Shiori.colors
+    val ink = colors.label.copy(alpha = 1f)
+    // Glass: a dark frost in dark, a pale one in light, as iOS's glass follows the scheme.
+    val glass = if (colors.isDark) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.55f)
+    val rim = if (colors.isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.08f)
     return this
         .then(if (isRaised && fill == ActionFill.WHITE) Modifier.shadow(11.dp, shape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f)) else Modifier)
         .clip(shape)
-        .background(Color.White.copy(alpha = 0.2f * (1f - white)), shape)
-        .border(0.5.dp, Color.White.copy(alpha = 0.25f * (1f - white)), shape)
-        .background(Color.White.copy(alpha = white), shape)
+        .background(glass.copy(alpha = glass.alpha * (1f - white)), shape)
+        .border(0.5.dp, rim.copy(alpha = rim.alpha * (1f - white)), shape)
+        .background(ink.copy(alpha = white), shape)
+}
+
+/** The label's colour on a fill: the page's ink inverted on the solid one, the ink itself on glass. */
+@Composable
+fun actionForeground(fill: ActionFill): Color {
+    val colors = Shiori.colors
+    return if (fill == ActionFill.WHITE) colors.background.copy(alpha = 1f) else colors.label.copy(alpha = 1f)
 }
 
 /** Glass over a page or a cover, whose label is white: the dark glass, in both schemes. */
@@ -163,7 +176,9 @@ fun ActionButton(
         side < 46.dp -> 12.dp
         else -> 20.dp
     }
-    val foreground by animateColorAsState(if (fill == ActionFill.WHITE) Color.Black else Color.White, tween(250), label = "actionForeground")
+    // The page's ink inverted on the solid fill, the ink itself on glass: white and black in dark,
+    // black and white in light.
+    val foreground by animateColorAsState(actionForeground(fill), tween(250), label = "actionForeground")
     val shown = workingShown ?: rememberWorkingShown(working)
     val ringShown = shown && !isBare
     // Working, a capsule contracts into a circle of its own height: its fill morphs, the ring takes the label's place.

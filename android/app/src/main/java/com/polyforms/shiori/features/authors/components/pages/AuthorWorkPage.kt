@@ -48,7 +48,7 @@ fun AuthorWorkPage(work: AuthorWork, author: String, isAdding: Boolean, onAdd: s
                 // White over the cover's colours, as on iOS and as a book page's hero: the
                 // backdrop runs under the button, whose white would vanish on a light page.
                 CoverBackdrop(work.coverURL, Modifier.matchParentSize())
-                com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
+                com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = com.polyforms.shiori.shared.components.styles.Shiori.colors.isDark) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     PosterCover(
                         Book(id = "work-${work.id}", title = work.title, authors = listOf(author), coverURL = work.coverURL, status = ReadingStatus.TO_READ),

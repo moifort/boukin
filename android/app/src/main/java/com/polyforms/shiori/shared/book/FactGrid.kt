@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.book
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +59,12 @@ data class FactTile(
     /** The chevron's symbol: up and down for a tile that opens a menu of values. */
     val chevronSymbol: String = "chevron.right",
     val action: (() -> Unit)? = null,
+    /**
+     * The value is on its way — the record is still loading, or the AI is writing it: a grey bar
+     * stands where it will, and the tile answers no tap, rather than "Non renseigné" over a fact
+     * about to be known.
+     */
+    val isPending: Boolean = false,
 )
 
 /** A store a book is found in, drawn as a full-width row under the tiles. */
@@ -100,7 +107,7 @@ fun FactGrid(groups: List<FactGroup>, links: List<FactLink> = emptyList()) {
                             .weight(weight)
                             .fillMaxHeight()
                             .background(colors.secondaryGroupedBackground)
-                            .then(if (tile.action != null) Modifier.clickable(onClick = tile.action) else Modifier)
+                            .then(if (tile.action != null && !tile.isPending) Modifier.clickable(onClick = tile.action) else Modifier)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -109,7 +116,10 @@ fun FactGrid(groups: List<FactGroup>, links: List<FactLink> = emptyList()) {
                             style = Shiori.type.footnote.copy(letterSpacing = 0.3.sp),
                             color = colors.secondaryLabel,
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (tile.isPending) {
+                            // As wide as a short value, at the value's own height.
+                            Box(Modifier.padding(vertical = 3.dp).size(width = 84.dp, height = 16.dp).background(colors.tertiaryLabel.copy(alpha = 0.35f), RoundedCornerShape(4.dp)))
+                        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 val style: TextStyle = when {
                                     tile.value == null -> Shiori.type.body

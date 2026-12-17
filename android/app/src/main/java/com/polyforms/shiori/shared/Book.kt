@@ -330,6 +330,14 @@ data class Book(
     val shelvedAt: Instant? = null,
     val statusChangedAt: Instant? = null,
 ) {
+    /**
+     * Whether this is a library row as the server lists it, fit to open the book's page on while
+     * the record loads. A cover drawn for a strip or a card — a saga's volume, a tile made up for a
+     * release — names no author and may guess the rest: a page opened on it would say "Auteur
+     * inconnu" of a book whose author is known.
+     */
+    val isWholeRow: Boolean get() = authors.isNotEmpty() && shelvedAt != null
+
     /** The stars a row draws: the book's own rating, else its saga's. */
     val shownRating: Double? get() = rating ?: seriesRating
 

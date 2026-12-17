@@ -22,8 +22,8 @@ import kotlinx.coroutines.launch
 /** An Amazon source's import, connected: sign-in, sync, the books to pick. */
 @Composable
 fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(source: ImportSource, client: AmazonSourceClient<Account, Item>, onImported: () -> Unit) {
-    // Drawn dark, as on iOS and as the Goodreads import is: its white and glass buttons vanish on a light page.
-    com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
+    // In the phone's scheme, as on iOS.
+    com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
         val viewModel = remember(source) { AmazonImportViewModel(source, client) }
         val navigator = currentNavigator

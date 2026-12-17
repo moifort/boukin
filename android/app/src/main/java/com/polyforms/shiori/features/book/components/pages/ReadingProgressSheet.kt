@@ -64,8 +64,8 @@ fun ReadingProgressSheet(
     onDismiss: () -> Unit,
     onSave: suspend (page: Int?, status: ReadingStatus?) -> String?,
 ) {
-    // Drawn dark, as on iOS and as the Goodreads import is: its white and glass buttons vanish on a light page.
-    com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
+    // In the scheme of the page it opens over, as on iOS.
+    com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = com.polyforms.shiori.shared.components.styles.Shiori.colors.isDark) {
         var digits by remember { mutableStateOf(current?.toString() ?: "") }
         var pristine by remember { mutableStateOf(true) }
         var saving by remember { mutableStateOf(false) }

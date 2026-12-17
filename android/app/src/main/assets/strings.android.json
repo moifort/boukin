@@ -68,70 +68,10 @@
  "Goodreads réserve cette page à l'ordinateur. Si son site mobile s'affiche, touchez ⋮ › Version pour ordinateur. Depuis Fichiers, Partager › Shiori fonctionne aussi.": {
   "en": "Goodreads keeps this page for computers. If its mobile site shows, tap ⋮ › Desktop site. From Files, Share › Shiori works too."
  },
- "%@ : %@ ★ en moyenne, sur %lld livres seulement.": {
-  "fr": "%1$@ : %2$@ ★ en moyenne, sur %3$lld livres seulement.",
-  "en": "%1$@: %2$@ ★ on average, over only %3$lld books."
+ "Suivant": {
+  "en": "Next"
  },
- "%@ · %lld sur la pile": {
-  "fr": "%1$@ · %2$lld sur la pile",
-  "en": "%1$@ · %2$lld on the pile"
- },
- "%lld jours par livre": {
-  "en": {
-   "one": "%lld day per book",
-   "other": "%lld days per book"
-  }
- },
- "%lld pages en moyenne": {
-  "en": {
-   "one": "%lld page on average",
-   "other": "%lld pages on average"
-  }
- },
- "%lld sur %lld commencés": {
-  "fr": "%1$lld sur %2$lld commencés",
-  "en": "%1$lld of %2$lld started"
- },
- "%lld%% de vos lectures": {
-  "en": "%lld%% of your reading"
- },
- "Déceptions": {
-  "en": "Letdowns"
- },
- "Habitudes": {
-  "en": "Habits"
- },
- "Le pavé": {
-  "en": "The doorstopper"
- },
- "Le plus abandonné": {
-  "en": "Most dropped"
- },
- "Le plus dévoré": {
-  "en": "Most devoured"
- },
- "Pépite sous-explorée": {
-  "en": "Underexplored gem"
- },
- "Records par genre": {
-  "en": "Records by genre"
- },
- "Terres inexplorées": {
-  "en": "Uncharted lands"
- },
- "Valeurs sûres": {
-  "en": "Safe bets"
- },
- "Votre signature": {
-  "en": "Your signature"
- },
- "genres explorés": {
-  "en": "genres explored"
- },
- "livres lus": {
-  "en": "books read"
- },
- "À creuser": {
-  "en": "Worth digging"
+ "Précédent": {
+  "en": "Previous"
  }
 }

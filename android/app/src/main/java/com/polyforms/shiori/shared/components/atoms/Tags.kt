@@ -129,9 +129,9 @@ fun LanguageTag(language: BookLanguage) {
 /** A white bar on a cover, how far the reader got. */
 @Composable
 fun ProgressBar(fraction: Double, width: Dp = 40.dp) {
-    Box(Modifier.size(width, 4.dp).background(Color.White.copy(alpha = 0.3f), CircleShape)) {
+    Box(Modifier.size(width, 4.dp).background(Shiori.colors.label.copy(alpha = 0.3f), CircleShape)) {
         Box(
-            Modifier.size(width * fraction.coerceIn(0.0, 1.0).toFloat(), 4.dp).background(Color.White, CircleShape),
+            Modifier.size(width * fraction.coerceIn(0.0, 1.0).toFloat(), 4.dp).background(Shiori.colors.label.copy(alpha = 1f), CircleShape),
         )
     }
 }
