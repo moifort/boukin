@@ -45,3 +45,22 @@ struct FriendShelfRails: View {
         }
     }
 }
+
+#Preview("One friend") {
+    ScrollView {
+        VStack(alignment: .leading, spacing: 30) {
+            FriendShelfRails(
+                shelf: FriendsShelf.preview.narrowed(to: [Friend.previews[0].userId]),
+                friends: Friend.previews, isOne: true, onSeeAll: { _ in }
+            ) { _ in }
+        }
+    }
+}
+
+#Preview("Every friend") {
+    ScrollView {
+        VStack(alignment: .leading, spacing: 30) {
+            FriendShelfRails(shelf: .preview, friends: Friend.previews, isOne: false) { _ in }
+        }
+    }
+}

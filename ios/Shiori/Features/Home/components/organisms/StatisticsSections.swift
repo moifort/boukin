@@ -144,3 +144,22 @@ struct StatisticsSections: View {
             }
         }
     }}
+
+#Preview("Everything") {
+    ScrollView {
+        StatisticsSections(dashboard: .preview, years: ReadingYear.preview, onOpenBook: { _ in })
+    }
+    .background(.black)
+    .environment(\.colorScheme, .dark)
+}
+
+#Preview("A friend's bars") {
+    ScrollView {
+        StatisticsSections(
+            dashboard: .preview, years: ReadingYear.preview, onOpenBook: { _ in },
+            booksOnly: true, parts: .chart
+        )
+    }
+    .background(.black)
+    .environment(\.colorScheme, .dark)
+}
