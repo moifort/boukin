@@ -1,0 +1,23 @@
+# The scan fallback opens the title field with the keyboard up. The preview searches an
+# empty fixture. Reaching the search button by touch fails if the keyboard covers the sheet.
+appId: ${APP_ID}
+name: Add a title above the keyboard
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      preview: "add-title"
+- extendedWaitUntil:
+    visible: "Ajouter un livre"
+    timeout: 15000
+- inputText: "Dune"
+- extendedWaitUntil:
+    visible: "Rechercher"
+    timeout: 5000
+- takeScreenshot: screens/ajout-clavier
+- tapOn: "Rechercher"
+- extendedWaitUntil:
+    visible: "Aucun livre trouvé.*"
+    timeout: 5000
+- launchApp:
+    stopApp: true

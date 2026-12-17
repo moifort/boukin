@@ -19,7 +19,7 @@ name: Avatar changé
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "LUS EN .*"
+    visible: "Réglages"
     timeout: 20000
 # The home's avatar no longer draws A's initials.
 - assertNotVisible:

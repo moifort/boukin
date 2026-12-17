@@ -1,7 +1,9 @@
 # Android end-to-end tests
 
 Every night the test Pixel 8, plugged into pi6, plays Shiori's main journeys against
-**production** with two test Google accounts. Routine: `e2e-nightly` of the stack lib; task
+**production** with two test Google accounts. The run leaves the system animation scales
+alone so the app opens its sheets and rotates its loaders just as it does outside the run.
+Routine: `e2e-nightly` of the stack lib; task
 `shiori-e2e-android` on pi6, started by the end of the Android catch-up (fallback 7:00).
 
 ## What is tested
@@ -36,6 +38,7 @@ Every night the test Pixel 8, plugged into pi6, plays Shiori's main journeys aga
 | `70-finish-and-recommend` | a book finished and recommended from the Library |
 | `71-statistics-links` | the Statistics' links: the pile, and a book of one year |
 | `72-silence-all-notifications` | every alert silenced, then back on |
+| `76-sheet-keyboard` | the title field focused on opening, its search button tapped above the keyboard against an empty fixture |
 | monkey | 3,000 random events in the e2e app, seed = the date |
 | `end/90-delete-account` | A deleted from the app |
 

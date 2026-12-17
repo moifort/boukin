@@ -85,8 +85,8 @@ fun DebugPreviews(name: String) {
             "statistics" -> com.polyforms.shiori.features.home.HomeStatisticsScreen(DebugFixtures.dashboard, {}, previewStatistics())
             "genres" -> com.polyforms.shiori.features.home.GenreInsightsScreen(previewStatistics())
             "launch" -> com.polyforms.shiori.shared.shell.LaunchCurtain()
-            "add" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
-                com.polyforms.shiori.features.library.components.organisms.AddBookSheet({ emptyList() }, {}) {}
+            "add", "add-title" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
+                com.polyforms.shiori.features.library.components.organisms.AddBookSheet({ emptyList() }, {}, focusesTitle = name == "add-title") {}
             }
             "review" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
                 com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
