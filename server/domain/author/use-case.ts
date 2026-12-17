@@ -132,14 +132,16 @@ export namespace AuthorUseCase {
       (offered ? unshelvedAuthorOf<Book>(key, offered, new Date()) : undefined)
     if (!shelved) return undefined
     const [found, sagas] = await Promise.all([
-      waitForCatalogue ? catalogueOf(shelved, language) : storedCatalogueOf(shelved),
+      waitForCatalogue
+        ? catalogueOf(shelved, language).then((entry) => ({ entry, unasked: false }))
+        : storedCatalogueOf(shelved),
       SeriesUseCase.followedAmong(userId, new Set(shelved.seriesIds)),
     ])
-    const awaitingCatalogue = found === 'unasked'
-    const catalogue = found === 'unasked' ? undefined : found
+    const awaitingCatalogue = found.unasked
+    const catalogue = found.unasked ? undefined : found.entry
     const hearted = await AuthorQuery.favoriteKeys(userId)
     return {
-      author: { ...shelved, portraitUrl: catalogue?.portraitUrl, favorite: hearted.has(key) },
+      author: { ...shelved, portraitUrl: found.entry?.portraitUrl, favorite: hearted.has(key) },
       catalogue,
       awaitingCatalogue,
       sagas: inPageOrder(sagas),
@@ -261,21 +263,26 @@ export namespace AuthorUseCase {
     language: Language,
   ): Promise<Author | undefined> => {
     const stored = await storedCatalogueOf(shelved)
-    return stored === 'unasked' ? askTheWeb(shelved, language) : stored
+    return stored.unasked ? askTheWeb(shelved, language) : stored.entry
   }
 
-  /** The stored catalogue, as `catalogueOf` reads it, without asking the
-   *  model: `unasked` when building one is what would come next — for an entry
-   *  holding only a face set by hand too, unless the model already failed on
-   *  the author. */
+  /** The stored entry, as `catalogueOf` reads it, without asking the model:
+   *  `unasked` when building the catalogue is what would come next — for an
+   *  entry holding only a face set by hand too, unless the model already
+   *  failed on the author. The entry comes back either way, so that face is
+   *  drawn before the catalogue is built. */
   const storedCatalogueOf = async (
     shelved: ShelvedAuthor<Book>,
-  ): Promise<Author | undefined | 'unasked'> => {
+  ): Promise<{ entry: Author | undefined; unasked: boolean }> => {
     const known = await AuthorQuery.byKey(shelved.key)
     if (known && !holdsOnlyAFace(known))
-      return isPortraitWorthSeeking(known, new Date()) ? AuthorCommand.seekPortrait(known) : known
-    if (await AuthorQuery.lastMiss(shelved.key)) return known
-    return 'unasked'
+      return {
+        entry: isPortraitWorthSeeking(known, new Date())
+          ? await AuthorCommand.seekPortrait(known)
+          : known,
+        unasked: false,
+      }
+    return { entry: known, unasked: !(await AuthorQuery.lastMiss(shelved.key)) }
   }
 
   const askTheWeb = async (
