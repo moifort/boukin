@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.features.home.components.pages.GenreInsightsPage
+import com.polyforms.shiori.features.home.components.pages.GenreMeasureButton
+import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import androidx.compose.ui.graphics.Color
 import com.polyforms.shiori.features.home.components.pages.StatisticsAction
 import com.polyforms.shiori.features.home.components.pages.StatisticsPage
@@ -25,12 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.book.BookScreen
-import com.polyforms.shiori.features.home.components.organisms.FormatsCard
-import com.polyforms.shiori.features.home.components.organisms.GenreRadar
-import com.polyforms.shiori.features.home.components.organisms.GenreRecordsCard
-import com.polyforms.shiori.features.home.components.organisms.GenreSignatureCard
-import com.polyforms.shiori.features.home.components.organisms.TasteMap
-import com.polyforms.shiori.features.home.components.organisms.UnexploredGenresCard
 import com.polyforms.shiori.features.library.LibraryRequest
 import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
@@ -67,25 +64,6 @@ fun HomeStatisticsScreen(dashboard: Dashboard?, onShowLibrary: (LibraryRequest) 
     }
 }
 
-/** What the reader's genres say of them. */
-@Composable
-fun GenreInsightsPage(insights: GenreInsights) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(top = 56.dp, bottom = pageEndRoom()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        GenreRadar(insights.shares)
-        GenreSignatureCard(insights.readCount, insights.shares)
-        if (insights.formats.isNotEmpty()) FormatsCard(insights.formats)
-        val average = insights.averageRating
-        if (insights.tastes.size >= 3 && average != null) TasteMap(insights.tastes, average, insights.gem)
-        if (insights.longest != null || insights.fastest != null || insights.mostDropped != null) {
-            GenreRecordsCard(insights.longest, insights.fastest, insights.mostDropped)
-        }
-        if (insights.unexplored.isNotEmpty()) UnexploredGenresCard(insights.unexplored)
-    }
-}
-
 /**
  * The genre page: opens on the figures it showed last and hands them to [GenreInsightsPage],
  * refreshed on opening. Reloads on any write, as the dashboard does — the server works them out
@@ -93,16 +71,25 @@ fun GenreInsightsPage(insights: GenreInsights) {
  */
 @Composable
 fun GenreInsightsScreen(model: StatisticsViewModel) {
+    var percentages by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { model.loadGenres() }
+    // The covers come from the statistics' years, read already when the page is opened from there.
+    LaunchedEffect(Unit) { if (model.years == null) model.loadYears() }
     LaunchedEffect(Unit) { DataChanges.notices.collect { model.loadGenres() } }
-    Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        val shown = model.genres
-        val failure = model.genresError
-        when {
-            shown != null -> GenreInsightsPage(shown)
-            failure != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FailureState(L("Genres indisponibles"), failure) { model.loadGenres() } }
-            else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+    // Dark in both schemes: the statistics' wall continues behind the genres.
+    ShioriTheme(dark = true) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            val shown = model.genres
+            val failure = model.genresError
+            when {
+                shown != null -> GenreInsightsPage(shown, model.years?.flatMap { it.books }.orEmpty(), percentages)
+                failure != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FailureState(L("Genres indisponibles"), failure) { model.loadGenres() } }
+                else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            }
+            ScreenBar(title = L("Genres lus")) {
+                val readCount = shown?.readCount ?: 0
+                if (readCount > 0) GenreMeasureButton(readCount, percentages) { percentages = !percentages }
+            }
         }
-        ScreenBar(title = L("Genres lus"))
     }
 }

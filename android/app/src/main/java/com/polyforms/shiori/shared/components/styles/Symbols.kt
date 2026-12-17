@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.components.styles
 
+import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Shield
@@ -349,11 +350,12 @@ fun Symbol(name: String): ImageVector = when (name) {
     "pause.fill" -> Icons.Filled.Pause
     "backward.end.fill" -> Icons.Filled.SkipPrevious
     "forward.end.fill" -> Icons.Filled.SkipNext
-    "hare" -> Icons.Outlined.Speed
+    "hare", "hare.fill" -> Icons.Outlined.Speed
     "lock" -> Icons.Outlined.Lock
     "moon" -> Icons.Outlined.Bedtime
     "person.badge.minus" -> Icons.Outlined.PersonRemove
     "shield" -> Icons.Outlined.Shield
     "text.line.first.and.arrowtriangle.forward" -> Icons.AutoMirrored.Outlined.PlaylistPlay
+    "percent" -> Icons.Outlined.Percent
     else -> Icons.Outlined.Circle
 }
