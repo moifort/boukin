@@ -37,7 +37,7 @@ struct ReleaseWidget: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(16)
             .background {
-                if entry.frosted { WidgetMist(book: first).opacity(0.55) }
+                WidgetMist(book: first).opacity(0.55)
             }
             .background(alignment: .topTrailing) {
                 WidgetCover(book: first).frame(width: 78, height: 120)

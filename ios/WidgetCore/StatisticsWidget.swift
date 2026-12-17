@@ -53,7 +53,7 @@ struct StatisticsWidget: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(16)
         .background(alignment: .topLeading) {
-            if entry.frosted {
+            if entry.variation == .a {
                 Ellipse().fill(.pink.opacity(0.2)).frame(width: 128, height: 85).blur(radius: 28)
             }
         }

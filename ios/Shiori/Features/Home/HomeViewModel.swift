@@ -25,10 +25,11 @@ final class HomeViewModel {
     }
 
     private let widgetOwner: String?
+    private var dashboardAt = Date.distantPast
 
     private func publishWidgets() {
         guard let widgetOwner, let dashboard else { return }
-        WidgetPublisher.refresh(dashboard, releases: releases, discoveries: discoveries, owner: widgetOwner)
+        WidgetPublisher.refresh(dashboard, dashboardAt: dashboardAt, releases: releases, discoveries: discoveries, owner: widgetOwner)
     }
 
     private let client: HomeClient
@@ -166,7 +167,9 @@ final class HomeViewModel {
         async let releases = Self.fetchReleases(client)
         async let recommended = try? client.recommendations()
         do {
+            let started = Date.now
             let fetched = try await fetchTop()
+            dashboardAt = started
             // Over figures already on screen, the cards change in place rather
             // than the whole page redrawing at once.
             withAnimation(dashboard == nil ? nil : .smooth) { dashboard = fetched }

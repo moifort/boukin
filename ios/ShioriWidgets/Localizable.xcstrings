@@ -1,22 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        }
-      }
-    },
     "%lld %%" : {
       "localizations" : {
         "en" : {
@@ -225,22 +209,6 @@
         }
       }
     },
-    "Aucune écoute en cours" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No audiobook in progress"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune écoute en cours"
-          }
-        }
-      }
-    },
     "Aujourd’hui" : {
       "localizations" : {
         "en" : {
@@ -317,38 +285,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Boukin"
-          }
-        }
-      }
-    },
-    "Chapitre" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chapter"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chapitre"
-          }
-        }
-      }
-    },
-    "Chapitre %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chapter %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chapitre %lld"
           }
         }
       }
@@ -477,22 +413,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En cours"
-          }
-        }
-      }
-    },
-    "Flou derrière le texte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blur behind text"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flou derrière le texte"
           }
         }
       }
@@ -641,22 +561,6 @@
         }
       }
     },
-    "Marque-page" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bookmark"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marque-page"
-          }
-        }
-      }
-    },
     "Mes lectures de %@" : {
       "localizations" : {
         "en" : {
@@ -801,38 +705,6 @@
         }
       }
     },
-    "Pleine image" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Full cover"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pleine image"
-          }
-        }
-      }
-    },
-    "Pochette" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cover"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pochette"
-          }
-        }
-      }
-    },
     "Prochaines sorties" : {
       "localizations" : {
         "en" : {
@@ -881,18 +753,18 @@
         }
       }
     },
-    "Reprenez votre écoute et changez de position." : {
+    "Retrouvez le dernier livre que vous avez lu ou écouté." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resume listening and skip forward or back."
+            "value" : "Pick up the last book you read or listened to."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reprenez votre écoute et changez de position."
+            "value" : "Retrouvez le dernier livre que vous avez lu ou écouté."
           }
         }
       }
@@ -909,22 +781,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retrouvez vos lectures de l’année."
-          }
-        }
-      }
-    },
-    "Retrouvez votre page et mettez à jour votre progression." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Find your page and update your progress."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retrouvez votre page et mettez à jour votre progression."
           }
         }
       }
@@ -1069,22 +925,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "pages"
-          }
-        }
-      }
-    },
-    "sur %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "of %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sur %@"
           }
         }
       }

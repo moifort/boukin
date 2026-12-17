@@ -1,7 +1,7 @@
 import Foundation
 
 enum ShelfKind: String, CaseIterable, Sendable {
-    case reading, pile, audio, releases, statistics, overview
+    case reading, pile, releases, statistics, overview
     var identifier: String { "Boukin." + rawValue }
 }
 
@@ -30,14 +30,14 @@ struct WidgetAudio: Codable, Equatable, Sendable {
     var playing = false
     var elapsed: Double = 0
     var duration: Double = 0
-    var chapter: Int?
-    var chapterElapsed: Double = 0
-    var chapterLength: Double = 0
     var updated = Date.now
+    /// Restoring a paused player or fetching artwork is not a new listening.
+    var listenedAt: Date?
 }
 
 struct WidgetShelf: Codable, Equatable, Sendable {
     var reading: [WidgetBook] = []
+    var dashboardAt: Date?
     var pile: [WidgetBook] = []
     var pileCount = 0
     var releases: [WidgetBook] = []
@@ -50,6 +50,23 @@ struct WidgetShelf: Codable, Equatable, Sendable {
     var months: [Int] = []
     var finished: [WidgetBook] = []
     var audio: WidgetAudio?
+
+    /// The dashboard already orders both formats by activity. Only actual
+    /// playback since that request can put another title ahead of its first.
+    func merging(_ player: WidgetAudio?) -> Self {
+        guard var player, let asin = player.book.asin else { return self }
+        let sameRecording = audio?.book.asin == asin
+        let newer = (player.listenedAt ?? .distantPast) > (dashboardAt ?? .distantPast)
+        guard newer || (sameRecording && player.duration > 0) else { return self }
+        var result = self
+        if sameRecording, let current = audio {
+            player.book.id = current.book.id
+            if player.book.cover == nil { player.book.cover = current.book.cover }
+        }
+        result.reading = []
+        result.audio = player
+        return result
+    }
 
     func current(at date: Date, offset: Int) -> Self {
         var result = self
@@ -101,8 +118,9 @@ enum WidgetFiles {
 
     static func shelf() -> WidgetShelf? {
         guard var shelf = read(WidgetShelf.self, "shelf") else { return nil }
-        if let player = read(WidgetAudio.self, "audio") { shelf.audio = player }
-        return shelf
+        // Previous snapshots kept a separate audio pick regardless of recency.
+        if shelf.dashboardAt == nil, !shelf.reading.isEmpty { shelf.audio = nil }
+        return shelf.merging(read(WidgetAudio.self, "audio"))
     }
 
     static var offset: Int { UserDefaults(suiteName: group)?.integer(forKey: "pileOffset") ?? 0 }

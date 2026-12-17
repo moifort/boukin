@@ -7,7 +7,11 @@ struct OverviewWidget: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let book = entry.reading {
+            if let audio = shelf.audio {
+                AudioWidget(entry: entry, audio: audio)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { WidgetCover(book: audio.book, radius: 0, backdrop: true) }
+            } else if let book = shelf.reading.first {
                 Link(destination: WidgetRoute(.progress, book.id).url) {
                     HStack(spacing: 15) {
                         WidgetCover(book: book).aspectRatio(0.65, contentMode: .fit).shadow(radius: 5, y: 4)
@@ -30,7 +34,7 @@ struct OverviewWidget: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background {
                         WidgetCover(book: book, radius: 0, backdrop: true)
-                        if entry.frosted { WidgetMist(book: book) }
+                        WidgetMist(book: book)
                     }.clipped()
                 }
             } else {
@@ -43,7 +47,7 @@ struct OverviewWidget: View {
                     Spacer()
                     if shelf.pile.count > 1 { ShuffleWidgetButton() }
                 }
-                .background { if entry.frosted, let first = shelf.pile.first { WidgetMist(book: first) } }
+                .background { if let first = shelf.pile.first { WidgetMist(book: first) } }
                 if shelf.pile.isEmpty { Text("La pile est vide").foregroundStyle(.secondary).frame(maxHeight: .infinity) }
                 else { WidgetRow(books: shelf.pile) }
             }

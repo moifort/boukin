@@ -7,7 +7,6 @@ struct BoukinWidgets: WidgetBundle {
     var body: some Widget {
         ShelfWidget<ReadingOptions>()
         ShelfWidget<PileOptions>()
-        ShelfWidget<AudioOptions>()
         ShelfWidget<ReleaseOptions>()
         ShelfWidget<StatisticsOptions>()
         ShelfWidget<OverviewOptions>()
@@ -52,7 +51,8 @@ private struct ShelfProvider<Options: ShelfOptions>: AppIntentTimelineProvider {
             }
             return Timeline(entries: [start] + entries, policy: .atEnd)
         }
-        let change = Options.kind == .audio ? start.date.addingTimeInterval(900) : next
+        let showsAudio = Options.kind == .reading || (Options.kind == .overview && start.variation == .a)
+        let change = showsAudio && start.shelf?.audio?.playing == true ? min(next, start.date.addingTimeInterval(900)) : next
         return Timeline(entries: [start], policy: .after(change))
     }
 
@@ -60,6 +60,6 @@ private struct ShelfProvider<Options: ShelfOptions>: AppIntentTimelineProvider {
         let date = Date.now
         let shelf = preview ? WidgetShelf.sample(at: date) : WidgetFiles.shelf()?.current(at: date, offset: WidgetFiles.offset)
         return ShelfEntry(date: date, kind: Options.kind, variation: context.family == .systemMedium ? .c : options.variation,
-                          blur: options.blur, selected: options.selected, shelf: shelf)
+                          shelf: shelf)
     }
 }

@@ -297,9 +297,12 @@ A refresh that fails over a snapshot on screen is reported, never shown.
 
 ## Home Screen widgets
 
-`ShioriWidgets` embeds six WidgetKit configurations. Each small widget has two
-styles, each medium widget has one, and the large widget has two. The intents
-hide settings that do not apply to the selected family and style.
+`ShioriWidgets` embeds five WidgetKit configurations. The reading widget has
+one layout per size and switches between pages and playback. It and the large
+overview follow the first entry in the dashboard’s activity order. A newer
+local listening position can take precedence until the next dashboard fetch.
+Restoring a paused player does not change the order. The other small widgets
+and the large widget have two styles each. Text over artwork uses permanent blur.
 
 `WidgetCore` belongs to both targets. The app writes atomic snapshots to
 `Library/Caches/BoukinWidgets` in `group.com.polyforms.shiori.app`. The snapshots

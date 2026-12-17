@@ -20,7 +20,7 @@ enum WidgetPublisher {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    static func refresh(_ dashboard: Dashboard, releases: [HomeRelease], discoveries: MonthlyDiscoveries?, owner: String) {
+    static func refresh(_ dashboard: Dashboard, dashboardAt: Date, releases: [HomeRelease], discoveries: MonthlyDiscoveries?, owner: String) {
         guard owner == reader else { return }
         publishing?.cancel()
         publishing = Task {
@@ -38,18 +38,23 @@ enum WidgetPublisher {
                                       page: book.currentPage, pages: book.pageCount,
                                       percentage: book.pageProgress ?? book.listeningProgress, asin: book.audibleAsin)
                 }
-                shelf.reading = dashboard.reading.filter(\.tracksPages).map { tile($0) }
+                shelf.dashboardAt = dashboardAt
+                if let latest = dashboard.reading.first {
+                    let book = tile(latest)
+                    if latest.format == .audiobook {
+                        let duration = Double(latest.durationMinutes ?? 0) * 60
+                        shelf.audio = WidgetAudio(book: book, elapsed: duration * Double(latest.listeningProgress ?? 0) / 100,
+                                                  duration: duration, updated: .distantPast)
+                    } else {
+                        shelf.reading = [book]
+                    }
+                }
                 shelf.pile = dashboard.toRead.map { tile($0) }
                 shelf.pileCount = dashboard.toReadCount
                 shelf.year = dashboard.currentYear
                 shelf.read = dashboard.readThisYear
                 shelf.pages = dashboard.pagesThisYear
                 shelf.hours = dashboard.hoursThisYear
-                if let book = dashboard.reading.first(where: { ListeningTitle(book: $0) != nil }) {
-                    let duration = Double(book.durationMinutes ?? 0) * 60
-                    shelf.audio = WidgetAudio(book: tile(book), elapsed: duration * Double(book.listeningProgress ?? 0) / 100,
-                                              duration: duration, updated: .distantPast)
-                }
                 let calendar = Calendar(identifier: .gregorian)
                 shelf.releases = releases.compactMap { release -> WidgetBook? in
                     guard let raw = release.date, raw.count == 10 else { return nil }
@@ -98,7 +103,7 @@ enum WidgetPublisher {
                 try Task.checkCancellation()
                 var requested = Set<String>()
                 if installed.contains(ShelfKind.reading.identifier) || installed.contains(ShelfKind.overview.identifier) {
-                    requested.formUnion(shelf.reading.map(\.id))
+                    if let id = (shelf.audio?.book ?? shelf.reading.first)?.id { requested.insert(id) }
                 }
                 if installed.contains(ShelfKind.pile.identifier) || installed.contains(ShelfKind.overview.identifier) {
                     requested.formUnion(shelf.pile.map(\.id))
@@ -109,16 +114,18 @@ enum WidgetPublisher {
                 if installed.contains(ShelfKind.releases.identifier) {
                     requested.formUnion(shelf.releases.prefix(10).map(\.id))
                 }
-                if installed.contains(ShelfKind.audio.identifier), let id = shelf.audio?.book.id {
-                    requested.insert(id)
-                }
                 if stats { requested.formUnion(shelf.finished.map(\.id)) }
                 let ready = await thumbnails(shelf, covers: covers, requested: requested)
                 guard !Task.isCancelled, owner == reader else { return }
-                if WidgetFiles.read(WidgetShelf.self, "shelf") != ready {
-                    try WidgetFiles.save(ready, "shelf")
-                    WidgetCenter.shared.reloadAllTimelines()
-                }
+                var previous = WidgetFiles.read(WidgetShelf.self, "shelf")
+                guard previous != ready else { return }
+                // A fresh dashboard supersedes older playback even when its
+                // cards are unchanged. Only reload if the visible data changed.
+                let player = WidgetFiles.read(WidgetAudio.self, "audio")
+                previous = previous?.merging(player)
+                previous?.dashboardAt = ready.dashboardAt
+                try WidgetFiles.save(ready, "shelf")
+                if previous != ready.merging(player) { WidgetCenter.shared.reloadAllTimelines() }
             } catch {
                 if !isCancellation(error) { _ = reportError(error) }
             }
@@ -166,12 +173,15 @@ enum WidgetPublisher {
     static func publishAudio(_ player: AudiblePlayer) {
         guard WidgetPlayback.active === player, let owner = reader else { return }
         audioTask?.cancel()
-        let kind = ShelfKind.audio.identifier
+        func reloadReading() {
+            WidgetCenter.shared.reloadTimelines(ofKind: ShelfKind.reading.identifier)
+            WidgetCenter.shared.reloadTimelines(ofKind: ShelfKind.overview.identifier)
+        }
         guard let title = player.title else {
             if let file = WidgetFiles.folder?.appending(path: "audio"), FileManager.default.fileExists(atPath: file.path) {
                 do { try FileManager.default.removeItem(at: file) } catch { _ = reportError(error) }
             }
-            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+            reloadReading()
             return
         }
         let progress = player.progress
@@ -179,8 +189,7 @@ enum WidgetPublisher {
                               subtitle: title.subtitle ?? "", asin: title.asin)
         var audio = WidgetAudio(book: book, playing: player.isPlaying,
                                 elapsed: progress.elapsed, duration: progress.duration,
-                                chapter: progress.chapterNumber, chapterElapsed: progress.chapterElapsed,
-                                chapterLength: progress.chapter?.length ?? progress.duration)
+                                listenedAt: player.widgetActivity)
         audioTask = Task {
             if let url = title.coverURL { audio.book.cover = await thumbnail(url, size: 360) }
             if audio.book.cover == nil, let previous = WidgetFiles.shelf()?.audio, previous.book.asin == title.asin {
@@ -189,7 +198,7 @@ enum WidgetPublisher {
             guard !Task.isCancelled, owner == reader else { return }
             do {
                 try WidgetFiles.save(audio, "audio")
-                WidgetCenter.shared.reloadTimelines(ofKind: kind)
+                reloadReading()
             } catch { _ = reportError(error) }
         }
     }

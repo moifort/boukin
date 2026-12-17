@@ -3929,22 +3929,6 @@
         }
       }
     },
-    "Aucune écoute en cours" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No audiobook in progress"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune écoute en cours"
-          }
-        }
-      }
-    },
     "Audible" : {
       "localizations" : {
         "en" : {
@@ -5189,22 +5173,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Chap. %1$lld · %2$@"
-          }
-        }
-      }
-    },
-    "Chapitre %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chapter %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chapitre %lld"
           }
         }
       }
@@ -20513,22 +20481,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "soit %@ par mois"
-          }
-        }
-      }
-    },
-    "sur %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "of %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sur %@"
           }
         }
       }

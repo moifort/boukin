@@ -8,14 +8,7 @@ struct ShelfEntry: TimelineEntry {
     var date: Date
     var kind: ShelfKind
     var variation: WidgetVariation
-    var blur = true
-    var selected: String?
     var shelf: WidgetShelf?
-
-    var reading: WidgetBook? {
-        shelf?.reading.first(where: { $0.id == selected }) ?? shelf?.reading.first
-    }
-    var frosted: Bool { blur && variation == .a }
 }
 
 struct ShelfWidgetView: View {
@@ -26,7 +19,10 @@ struct ShelfWidgetView: View {
             if let shelf = entry.shelf {
                 switch entry.kind {
                 case .reading:
-                    if let book = entry.reading {
+                    if let audio = shelf.audio {
+                        AudioWidget(entry: entry, audio: audio)
+                            .widgetURL(WidgetRoute(.audio, audio.book.id).url)
+                    } else if let book = shelf.reading.first {
                         ReadingWidget(entry: entry, book: book)
                             .widgetURL(WidgetRoute(.book, book.id).url)
                     } else { empty("Aucune lecture en cours", "book") }
@@ -35,11 +31,6 @@ struct ShelfWidgetView: View {
                         PileWidget(entry: entry, shelf: shelf, first: first)
                             .widgetURL(entry.variation == .b ? WidgetRoute(.book, first.id).url : WidgetRoute(.pile).url)
                     } else { empty("La pile est vide", "bookmark") }
-                case .audio:
-                    if let audio = shelf.audio {
-                        AudioWidget(entry: entry, audio: audio)
-                            .widgetURL(WidgetRoute(.audio, audio.book.id).url)
-                    } else { empty("Aucune écoute en cours", "headphones") }
                 case .releases:
                     if let first = shelf.releases.first {
                         ReleaseWidget(entry: entry, books: shelf.releases, first: first)
@@ -51,7 +42,7 @@ struct ShelfWidgetView: View {
                 case .overview:
                     if entry.variation == .a {
                         OverviewWidget(entry: entry, shelf: shelf)
-                            .widgetURL(WidgetRoute(.home).url)
+                            .widgetURL(shelf.audio.map { WidgetRoute(.audio, $0.book.id).url } ?? WidgetRoute(.home).url)
                     } else if let choice = shelf.discoveries.first {
                         DiscoveryWidget(entry: entry, shelf: shelf, choice: choice)
                             .widgetURL(WidgetRoute(.discovery, choice.id).url)

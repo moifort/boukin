@@ -8,8 +8,7 @@ struct ReadingWidget: View {
 
     var body: some View {
         Group {
-            switch entry.variation {
-            case .a:
+            if entry.variation == .a {
                 VStack(alignment: .leading, spacing: 5) {
                     Spacer()
                     if let percent = book.percent {
@@ -25,21 +24,10 @@ struct ReadingWidget: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .background {
-                    WidgetCover(book: book, radius: 0, blur: entry.frosted)
+                    WidgetCover(book: book, radius: 0, blur: true)
                     LinearGradient(colors: [.clear, .clear, .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
                 }
-            case .b:
-                VStack(spacing: 10) {
-                    WidgetCover(book: book).aspectRatio(0.65, contentMode: .fit).shadow(radius: 7, y: 5)
-                    pageLine
-                }
-                .padding(15)
-                .background { WidgetCover(book: book, radius: 0, backdrop: true) }
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: "bookmark.fill").font(.title).foregroundStyle(.red)
-                        .padding(.trailing, 16).offset(y: -5)
-                }
-            case .c:
+            } else {
                 HStack(spacing: 14) {
                     WidgetCover(book: book, radius: 0).aspectRatio(0.65, contentMode: .fit)
                     VStack(alignment: .leading, spacing: 5) {
@@ -104,7 +92,7 @@ struct PileWidget: View {
                     .font(.subheadline.bold())
                     .labelStyle(PileLabel())
                     .frame(maxWidth: .infinity)
-                    .background { if entry.frosted { WidgetMist(book: first) } }
+                    .background { WidgetMist(book: first) }
             }
             .padding(17)
             .background(LinearGradient(colors: [.orange.opacity(0.17), .clear], startPoint: .top, endPoint: .bottom))

@@ -3,7 +3,7 @@ import Foundation
 
 extension WidgetShelf {
     /// Only for gallery previews. Installed widgets never substitute sample books.
-    static func sample(at now: Date) -> WidgetShelf {
+    static func sample(at now: Date, listening: Bool = false) -> WidgetShelf {
         #if WIDGET_EXTENSION
         let bundle = Bundle.main
         #else
@@ -20,7 +20,6 @@ extension WidgetShelf {
         var dune = book("dune", "Dune", "Frank Herbert")
         dune.page = 412
         dune.pages = 664
-        result.reading = [dune]
         var choice = book("dernier-meurtre", "Dernier meurtre au bout du monde", "Stuart Turton")
         choice.reason = String(localized: "Une île, un meurtre et 107 heures pour sauver les derniers humains.")
         result.pile = [choice, book("trois-corps", "Le Problème à trois corps", "Liu Cixin"),
@@ -28,8 +27,11 @@ extension WidgetShelf {
         result.pileCount = 18
         var audio = book("hyperion-audio-03", "Endymion", "Dan Simmons")
         audio.asin = audio.id
-        result.audio = WidgetAudio(book: audio, elapsed: 36180, duration: 78600,
-                                   chapter: 12, chapterElapsed: 1122, chapterLength: 1678)
+        if listening {
+            result.audio = WidgetAudio(book: audio, elapsed: 36180, duration: 78600)
+        } else {
+            result.reading = [dune]
+        }
         result.releases = [book("frieren-14", "Frieren", String(localized: "Tome 14"), days: 3),
                            book("dcc-06", "Dungeon Crawler Carl", String(localized: "Tome 6"), days: 6),
                            book("one-piece-114", "One Piece", String(localized: "Tome 114"), days: 22)]

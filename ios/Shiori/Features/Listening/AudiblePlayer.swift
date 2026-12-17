@@ -131,6 +131,7 @@ final class AudiblePlayer {
     /// The stream once played: a failure after that is an expired signed link
     /// rather than a refusal, and asking for a fresh licence fixes it once.
     private var hasPlayed = false
+    private(set) var widgetActivity: Date?
     private var hasRetried = false
     private var artwork: MPMediaItemArtwork?
     /// The steps of the play under way, timed: see `PlayTrace`.
@@ -197,6 +198,7 @@ final class AudiblePlayer {
         teardownStream()
         widgetSkip = 0
         self.title = title
+        widgetActivity = nil
         lastTitle.value = title
         phase = .loading
         elapsed = 0
@@ -414,6 +416,7 @@ final class AudiblePlayer {
     /// once per tap.
     func seek(to seconds: TimeInterval) {
         let target = min(max(0, seconds), max(0, duration - 1))
+        if phase == .ready || (phase == .waiting && duration > 0) { widgetActivity = .now }
         guard phase == .ready else {
             // No stream to move: the rebuilt one starts there.
             if phase == .waiting, duration > 0 {
@@ -940,6 +943,7 @@ final class AudiblePlayer {
             return
         }
         if isPlaying, Date.now.timeIntervalSince(lastSaveAt) >= Self.saveInterval {
+            widgetActivity = .now
             WidgetPublisher.publishAudio(self)
             saveNow(periodic: true)
         }
@@ -1203,6 +1207,7 @@ final class AudiblePlayer {
     /// change of state, not on every tick: the system runs the clock itself
     /// from the elapsed time and the rate.
     private func updateNowPlaying() {
+        if isPlaying { widgetActivity = .now }
         WidgetPublisher.publishAudio(self)
         guard let title else { return }
         var info: [String: Any] = [

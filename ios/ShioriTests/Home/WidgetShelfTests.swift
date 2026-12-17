@@ -19,6 +19,39 @@ struct WidgetShelfTests {
         #expect(updated.finished.isEmpty && updated.months.isEmpty)
     }
 
+    @Test func currentReadingFollowsActivityAcrossFormats() {
+        let page = WidgetBook(id: "book", title: "Dune", page: 112)
+        let recording = WidgetBook(id: "audio", title: "Endymion", asin: "asin")
+        let now = Date.now
+        var shelf = WidgetShelf(reading: [page], dashboardAt: now)
+        var player = WidgetAudio(book: recording, elapsed: 12, duration: 60)
+
+        // Opening the app restores a paused player, without a new listening.
+        #expect(shelf.merging(player) == shelf)
+        player.listenedAt = now.addingTimeInterval(-1)
+        #expect(shelf.merging(player) == shelf)
+
+        player.listenedAt = now.addingTimeInterval(1)
+        #expect(shelf.merging(player).audio == player)
+        #expect(shelf.merging(player).reading.isEmpty)
+
+        // A later page takes the same widget back, even after an artwork update.
+        shelf.dashboardAt = now.addingTimeInterval(2)
+        player.updated = now.addingTimeInterval(3)
+        #expect(shelf.merging(player) == shelf)
+        #expect(WidgetShelf(dashboardAt: shelf.dashboardAt).merging(player).audio == nil)
+    }
+
+    @Test func matchingPlayerKeepsTheLibraryLinkAndCover() {
+        let book = WidgetBook(id: "library", title: "Endymion", cover: Data([1]), asin: "asin")
+        let shelf = WidgetShelf(dashboardAt: .now, audio: WidgetAudio(book: book))
+        let player = WidgetAudio(book: WidgetBook(id: "asin", title: book.title, asin: book.asin),
+                                 elapsed: 42, duration: 3600)
+        let current = shelf.merging(player)
+        #expect(current.audio?.book == book)
+        #expect(current.audio?.elapsed == 42)
+    }
+
     @Test func pileCanShrinkBetweenShuffles() {
         let a = WidgetBook(id: "a", title: "A")
         let b = WidgetBook(id: "b", title: "B")
