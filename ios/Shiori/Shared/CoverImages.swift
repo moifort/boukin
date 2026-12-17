@@ -53,6 +53,12 @@ enum CoverImages {
         memory.object(forKey: memoryKey(key(for: url), maxPixelSize))
     }
 
+    /// Preparing the widget gallery before the reader has installed any
+    /// widgets should never initiate downloads.
+    static func hasLocalCopy(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: file(for: key(for: url)).path)
+    }
+
     /// The image from memory, else from disk, else from the network — decoded
     /// off the main thread, its longest side brought down to `maxPixelSize`
     /// when one is given.

@@ -6,9 +6,10 @@ import SwiftUI
 final class HomeViewModel {
     /// - Parameter caching: off in tests, which must neither read nor leave
     ///   a snapshot on disk.
-    init(client: HomeClient, caching: Bool = true, seenStore: SeenReleases = SeenReleases()) {
+    init(client: HomeClient, caching: Bool = true, seenStore: SeenReleases = SeenReleases(), widgetOwner: String? = nil) {
         self.client = client
         self.caching = caching
+        self.widgetOwner = widgetOwner
         self.seenStore = seenStore
         seenReleases = seenStore.all
         if caching {
@@ -21,6 +22,13 @@ final class HomeViewModel {
         dashboard = cache?.read()
         releases = releasesCache?.read() ?? []
         discoveries = discoveriesCache?.read()
+    }
+
+    private let widgetOwner: String?
+
+    private func publishWidgets() {
+        guard let widgetOwner, let dashboard else { return }
+        WidgetPublisher.refresh(dashboard, releases: releases, discoveries: discoveries, owner: widgetOwner)
     }
 
     private let client: HomeClient
@@ -163,6 +171,7 @@ final class HomeViewModel {
             // than the whole page redrawing at once.
             withAnimation(dashboard == nil ? nil : .smooth) { dashboard = fetched }
             loaded = true
+            publishWidgets()
             if let cache { Task.detached { cache.write(fetched) } }
             // The shelf is known: a month without its selection gets one made.
             Task { await lookUpDiscoveriesIfDue() }
@@ -246,6 +255,7 @@ final class HomeViewModel {
     private func keep(releases: [HomeRelease]?) {
         guard let releases else { return }
         withAnimation(.smooth) { self.releases = releases }
+        publishWidgets()
         if let cache = releasesCache { Task.detached { cache.write(releases) } }
     }
 
@@ -298,6 +308,7 @@ final class HomeViewModel {
 
     private func show(_ found: MonthlyDiscoveries) {
         withAnimation(.smooth) { discoveries = keepingTaken(found) }
+        publishWidgets()
         if let cache = discoveriesCache { Task.detached { cache.write(found) } }
     }
 
@@ -418,7 +429,8 @@ final class HomeViewModel {
             }
             .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : $0.0.name.localizedStandardCompare($1.0.name) == .orderedAscending }
             .map(\.0)
-        let dated = Array((recent + upcoming).prefix(releasesShown))
+        // Keep upcoming dates available even after a busy month of releases.
+        let dated = Array(recent.prefix(releasesShown)) + upcoming.prefix(releasesShown)
         return Self.withFavouriteAuthorsNews(dated, announced: sources.announced, today: today)
     }
 

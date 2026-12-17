@@ -295,6 +295,32 @@ read, a friend's Livres (one file per friend and filter) and Séries, and the re
 file per language).
 A refresh that fails over a snapshot on screen is reported, never shown.
 
+## Home Screen widgets
+
+`ShioriWidgets` embeds six WidgetKit configurations. Each small widget has two
+styles, each medium widget has one, and the large widget has two. The intents
+hide settings that do not apply to the selected family and style.
+
+`WidgetCore` belongs to both targets. The app writes atomic snapshots to
+`Library/Caches/BoukinWidgets` in `group.com.polyforms.shiori.app`. The snapshots
+contain text and resized covers. Authentication and signed URLs stay in the app.
+`WidgetPublisher` refreshes after home and player changes and clears the snapshots
+when the account changes. Only an installed statistics widget requests the monthly
+counts and the eighteen most recent covers through `WidgetReadingYear`.
+
+The app handles `shiori://widget/` links after authentication. Audio intents
+run in the app process and use the same player as the listening screen.
+The pile's shuffle offset lives in the group defaults.
+
+Debug launch arguments `widgets-reading`, `widgets-audio`, `widgets-stats` and
+`widgets-large` render the widget views with gallery samples. Add `widgets-light`
+or `widgets-empty` for the other states. These previews leave the shared shelf alone.
+Check the installed extension separately in the system widget gallery.
+
+Archive signing uses the `Shiori Widgets App Store` profile for
+`com.polyforms.shiori.app.widgets` with the same app group as the app. The upload
+workflow installs it from the base64 GitHub secret `IOS_WIDGETS_PROVISION_PROFILE`.
+
 ## Covers
 
 `CoverImages` (`Shared/CoverImages.swift`) caches covers in memory and on disk, **keyed by

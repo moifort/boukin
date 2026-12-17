@@ -195,6 +195,7 @@ final class AudiblePlayer {
         trace.begin("play \(title.asin)", traceState)
         saveNow()
         teardownStream()
+        widgetSkip = 0
         self.title = title
         lastTitle.value = title
         phase = .loading
@@ -378,6 +379,20 @@ final class AudiblePlayer {
             restart()
             armPlayWatchdog()
         }
+    }
+
+    /// A tap from the home screen may arrive before the restored stream
+    /// knows its position. Apply the offset once the licence supplies it.
+    private var widgetSkip: TimeInterval = 0
+
+    func skipFromWidget(by seconds: TimeInterval, in book: ListeningTitle) {
+        if title == nil {
+            lastTitle.value = book
+            prepare(book)
+        }
+        guard title?.asin == book.asin else { return }
+        if phase == .loading { widgetSkip += seconds }
+        else { skip(by: seconds) }
     }
 
     func skip(by seconds: TimeInterval) {
@@ -567,7 +582,9 @@ final class AudiblePlayer {
         player.volume = 1
         teardownStream()
         title = nil
+        widgetSkip = 0
         lastTitle.value = nil
+        WidgetPublisher.publishAudio(self)
         playback = nil
         isPlaying = false
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -769,6 +786,11 @@ final class AudiblePlayer {
                 duration = seconds
             }
             phase = .ready
+            if widgetSkip != 0 {
+                elapsed = min(max(0, elapsed + widgetSkip), max(0, duration - 1))
+                widgetSkip = 0
+                saveNow()
+            }
             let start = CMTime(seconds: elapsed, preferredTimescale: 1000)
             let autoplay = resumesOnReconnect
             let seekStarted = ContinuousClock.now
@@ -918,6 +940,7 @@ final class AudiblePlayer {
             return
         }
         if isPlaying, Date.now.timeIntervalSince(lastSaveAt) >= Self.saveInterval {
+            WidgetPublisher.publishAudio(self)
             saveNow(periodic: true)
         }
     }
@@ -1180,6 +1203,7 @@ final class AudiblePlayer {
     /// change of state, not on every tick: the system runs the clock itself
     /// from the elapsed time and the rate.
     private func updateNowPlaying() {
+        WidgetPublisher.publishAudio(self)
         guard let title else { return }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title.title,

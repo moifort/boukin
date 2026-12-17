@@ -18,6 +18,7 @@ struct AuthRoot: View {
     /// App-scoped: it listens to `Transaction.updates` for the whole lifetime of
     /// the app, so a renewal landing mid-session is picked up wherever the user is.
     @State private var subscriptions = SubscriptionStore()
+    @State private var widgetRoute: WidgetRoute?
     /// An invitation the reader tapped, held until there is a screen to ask on.
     @State private var invitationRequest: InvitationRequest?
     /// A Goodreads export handed over by "Ouvrir dans Boukin", held until the
@@ -91,7 +92,9 @@ struct AuthRoot: View {
             // `device-capture.sh --batch`: the next screen, without another launch.
             if ShowcaseSwitch.shared.open(url) { return }
             #endif
-            if let code = InvitationLink.code(from: url) {
+            if let route = WidgetRoute(url: url) {
+                widgetRoute = route
+            } else if let code = InvitationLink.code(from: url) {
                 invitationRequest = InvitationRequest(code: code)
             } else if url.isFileURL, url.pathExtension.lowercased() == "csv" {
                 goodreadsFile = GoodreadsFile(url: url)
@@ -189,7 +192,7 @@ struct AuthRoot: View {
             ZStack {
                 // Kept running out of sight: the checklist's last line is its
                 // dashboard loading.
-                ContentView(invitation: $invitationRequest)
+                ContentView(invitation: $invitationRequest, widgetRoute: $widgetRoute, widgetOwner: isShowcase ? nil : accountID)
                     .opacity(preparation.isActive ? 0 : 1)
                     // Opened on its memory, the network out of reach: said once, in the
                     // middle, gone by itself.

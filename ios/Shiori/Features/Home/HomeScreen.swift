@@ -22,6 +22,7 @@ struct HomeScreen: View {
     /// moment it comes back.
     @State private var invitation: FriendInvitation?
 
+    @Binding private var widgetRoute: WidgetRoute?
     @State private var viewModel: HomeViewModel
     /// What the dashboard opened: pushed over it on a phone, beside it on an
     /// unfolded iPhone Duo, as Mail shows a message beside its inbox.
@@ -70,6 +71,8 @@ struct HomeScreen: View {
     @State private var bar = ScrollBarState(isCalled: false)
 
     init(
+        widgetRoute: Binding<WidgetRoute?> = .constant(nil),
+        widgetOwner: String? = nil,
         onShowSeries: @escaping (SeriesRequest) -> Void,
         onShowLibrary: @escaping (LibraryRequest) -> Void,
         onScan: @escaping () -> Void,
@@ -77,12 +80,38 @@ struct HomeScreen: View {
         client: HomeClient = .live,
         friendsClient: FriendsClient = .live
     ) {
+        _widgetRoute = widgetRoute
         self.onShowSeries = onShowSeries
         self.onShowLibrary = onShowLibrary
         self.onScan = onScan
         self.onScanShelf = onScanShelf
         self.friendsClient = friendsClient
-        _viewModel = State(initialValue: HomeViewModel(client: client))
+        _viewModel = State(initialValue: HomeViewModel(client: client, widgetOwner: widgetOwner))
+    }
+
+    private func openWidget(_ request: WidgetRoute) {
+        detail = nil
+        let dashboard = viewModel.dashboard
+        switch request.destination {
+        case .statistics: detail = .statistics
+        case .audio, .progress, .book:
+            let books = (dashboard?.reading ?? []) + (dashboard?.toRead ?? [])
+            guard let book = books.first(where: { $0.id == request.item }) else { return }
+            if request.destination == .progress, book.tracksPages { progressBook = book }
+            else { detail = .book(book) }
+        case .release:
+            guard let release = viewModel.releases.first(where: { $0.id == request.item }) else { return }
+            switch release {
+            case .volume(let volume): detail = .release(volume)
+            case .awaited(let edition): detail = .awaited(edition)
+            case .announced(let news): detail = .upcoming(news)
+            }
+        case .discovery:
+            if let suggestion = viewModel.discoveries?.suggestions.first(where: { $0.id == request.item }) {
+                detail = .discovery(suggestion)
+            }
+        case .home, .pile: break
+        }
     }
 
     var body: some View {
@@ -94,8 +123,14 @@ struct HomeScreen: View {
         } detail: { detail in
             detailContent(detail)
         }
-        // And every time a write lands anywhere: the figures behind this screen
-        // are rebuilt by the server on each one, and the tab may be showing.
+        .task(id: widgetRoute) {
+            guard let request = widgetRoute else { return }
+            if viewModel.dashboard == nil { await viewModel.load() }
+            guard !Task.isCancelled else { return }
+            widgetRoute = nil
+            openWidget(request)
+        }
+        // Refresh the figures after a write from any tab.
         .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
             Task { await viewModel.load() }
         }

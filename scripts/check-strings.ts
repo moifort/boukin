@@ -29,6 +29,7 @@ const ios = join(import.meta.dir, '../ios')
 const CATALOGUES = [
   { path: join(ios, 'Shiori/Localizable.xcstrings'), product: 'Shiori.build' },
   { path: join(ios, 'ShioriShare/Localizable.xcstrings'), product: 'ShioriShare.build' },
+  { path: join(ios, 'ShioriWidgets/Localizable.xcstrings'), product: 'ShioriWidgets.build' },
 ]
 
 type Unit = { stringUnit?: { state: string; value: string }; variations?: unknown }

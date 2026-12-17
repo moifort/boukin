@@ -31,6 +31,7 @@ final class AuthSession {
 
     init() {
         user = Auth.auth().currentUser
+        if user == nil { WidgetPublisher.clear() }
         report(user)
         handle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             Task { @MainActor in
@@ -38,7 +39,7 @@ final class AuthSession {
                 // However the session ended — the sign-out button, the account
                 // deleted, or a dead session dropped by the API client — the
                 // next reader starts clean.
-                if self.user != nil, user == nil { self.forgetAccount() }
+                if self.user != nil, self.user?.uid != user?.uid { self.forgetAccount() }
                 self.user = user
                 self.report(user)
             }
@@ -72,6 +73,8 @@ final class AuthSession {
     /// handed the page the last reader shared.
     private func forgetAccount() {
         appleGivenName = nil
+        WidgetPlayback.clear()
+        WidgetPublisher.clear()
         SnapshotCaches.clear()
         LibrarySearchIndex.shared.forget()
         RecentSearches().clear()

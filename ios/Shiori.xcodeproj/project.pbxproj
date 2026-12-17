@@ -14,6 +14,7 @@
 		BF85BBF12F990504004F8A34 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = FB0E01242F5072C10074B393 /* FirebaseAuth */; };
 		BF85BBF22F990504004F8A34 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = FB0E01262F5072C10074B393 /* FirebaseAnalytics */; };
 		E30000BB0000000000000001 /* ShioriShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E30000030000000000000001 /* ShioriShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E50000BB0000000000000001 /* ShioriWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E50000030000000000000001 /* ShioriWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,6 +39,13 @@
 			remoteGlobalIDString = E30000060000000000000001;
 			remoteInfo = ShioriShare;
 		};
+		E50000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000090000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E50000060000000000000001;
+			remoteInfo = ShioriWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -48,6 +56,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				E30000BB0000000000000001 /* ShioriShare.appex in Embed Foundation Extensions */,
+				E50000BB0000000000000001 /* ShioriWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -59,6 +68,7 @@
 		E10000030000000000000001 /* Shiori.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Shiori.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E20000030000000000000001 /* ShioriUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShioriUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E30000030000000000000001 /* ShioriShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShioriShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E50000030000000000000001 /* ShioriWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShioriWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E40000030000000000000001 /* ShioriTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShioriTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -66,7 +76,9 @@
 		E10000050000000000000002 /* Shiori */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (E100000A0000000000000001 /* Exceptions for "Shiori" folder in "Shiori" target */, ); explicitFileTypes = {}; explicitFolders = (); path = Shiori; sourceTree = "<group>"; };
 		E20000050000000000000001 /* ShioriUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = ShioriUITests; sourceTree = "<group>"; };
 		E30000050000000000000001 /* ShioriShare */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (E3000000A0000000000000BB /* Exceptions for "ShioriShare" folder in "ShioriShare" target */, ); explicitFileTypes = {}; explicitFolders = (); path = ShioriShare; sourceTree = "<group>"; };
+		E50000050000000000000001 /* ShioriWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (E5000000A0000000000000BB /* Exceptions for "ShioriWidgets" folder in "ShioriWidgets" target */, ); explicitFileTypes = {}; explicitFolders = (); path = ShioriWidgets; sourceTree = "<group>"; };
 		E40000050000000000000001 /* ShioriTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = ShioriTests; sourceTree = "<group>"; };
+		E50000050000000000000002 /* WidgetCore */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = WidgetCore; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -83,6 +95,13 @@
 				Info.plist,
 			);
 			target = E30000060000000000000001 /* ShioriShare */;
+		};
+		E5000000A0000000000000BB /* Exceptions for "ShioriWidgets" folder in "ShioriWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E50000060000000000000001 /* ShioriWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -114,6 +133,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E50000040000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E40000040000000000000001 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -131,6 +157,8 @@
 				E10000050000000000000002 /* Shiori */,
 				E20000050000000000000001 /* ShioriUITests */,
 				E30000050000000000000001 /* ShioriShare */,
+				E50000050000000000000001 /* ShioriWidgets */,
+				E50000050000000000000002 /* WidgetCore */,
 				E40000050000000000000001 /* ShioriTests */,
 				E10000050000000000000009 /* Products */,
 			);
@@ -142,6 +170,7 @@
 				E10000030000000000000001 /* Shiori.app */,
 				E20000030000000000000001 /* ShioriUITests.xctest */,
 				E30000030000000000000001 /* ShioriShare.appex */,
+				E50000030000000000000001 /* ShioriWidgets.appex */,
 				E40000030000000000000001 /* ShioriTests.xctest */,
 			);
 			name = Products;
@@ -163,9 +192,11 @@
 			);
 			dependencies = (
 				E30000090000000000000001 /* PBXTargetDependency */,
+				E50000090000000000000001 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				E10000050000000000000002 /* Shiori */,
+				E50000050000000000000002 /* WidgetCore */,
 			);
 			name = Shiori;
 			packageProductDependencies = (
@@ -221,6 +252,27 @@
 			productReference = E30000030000000000000001 /* ShioriShare.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		E50000060000000000000001 /* ShioriWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E50000080000000000000001 /* Build configuration list for PBXNativeTarget "ShioriWidgets" */;
+			buildPhases = (
+				E50000070000000000000001 /* Sources */,
+				E50000040000000000000001 /* Frameworks */,
+				E50000070000000000000002 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E50000050000000000000001 /* ShioriWidgets */,
+				E50000050000000000000002 /* WidgetCore */,
+			);
+			name = ShioriWidgets;
+			productName = ShioriWidgets;
+			productReference = E50000030000000000000001 /* ShioriWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		E40000060000000000000001 /* ShioriTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E40000080000000000000001 /* Build configuration list for PBXNativeTarget "ShioriTests" */;
@@ -262,6 +314,9 @@
 					E30000060000000000000001 = {
 						CreatedOnToolsVersion = 16.0;
 					};
+					E50000060000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 					E40000060000000000000001 = {
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = E10000060000000000000001;
@@ -295,6 +350,7 @@
 				E10000060000000000000001 /* Shiori */,
 				E20000060000000000000001 /* ShioriUITests */,
 				E30000060000000000000001 /* ShioriShare */,
+				E50000060000000000000001 /* ShioriWidgets */,
 				E40000060000000000000001 /* ShioriTests */,
 			);
 		};
@@ -316,6 +372,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E30000070000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E50000070000000000000002 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -353,6 +416,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E50000070000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E40000070000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -372,6 +442,11 @@
 			isa = PBXTargetDependency;
 			target = E30000060000000000000001 /* ShioriShare */;
 			targetProxy = E30000010000000000000001 /* PBXContainerItemProxy */;
+		};
+		E50000090000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E50000060000000000000001 /* ShioriWidgets */;
+			targetProxy = E50000010000000000000001 /* PBXContainerItemProxy */;
 		};
 		E40000090000000000000001 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -650,6 +725,36 @@
 			};
 			name = Debug;
 		};
+		E5000000A000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShioriWidgets/ShioriWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 46C337T7YN;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ShioriWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.polyforms.shiori.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 		E3000000A000000000000002 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -668,6 +773,38 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.polyforms.shiori.app.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		E5000000A000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShioriWidgets/ShioriWidgets.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				PROVISIONING_PROFILE_SPECIFIER = "Shiori Widgets App Store";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 46C337T7YN;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_EXTENSION";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ShioriWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.polyforms.shiori.app.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -759,6 +896,15 @@
 			buildConfigurations = (
 				E3000000A000000000000001 /* Debug */,
 				E3000000A000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E50000080000000000000001 /* Build configuration list for PBXNativeTarget "ShioriWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E5000000A000000000000001 /* Debug */,
+				E5000000A000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

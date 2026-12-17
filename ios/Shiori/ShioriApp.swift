@@ -30,7 +30,15 @@ struct ShioriApp: App {
                 // their device while the tests run. An empty screen does neither.
                 Color.clear
             } else {
+                #if DEBUG
+                if let page = WidgetGallery.requested {
+                    WidgetGallery(page: page)
+                } else {
+                    AuthRoot()
+                }
+                #else
                 AuthRoot()
+                #endif
             }
         }
     }

@@ -177,3 +177,17 @@ fragment TastePlace on GenreTaste {
   readCount
   averageRating
 }
+
+# Requested only when a statistics widget is installed. A separate operation
+# keeps the home working while the server rolls out the mosaic fields.
+query WidgetReadingYear($timeZone: TimeZone!) {
+  dashboard(timeZone: $timeZone) {
+    currentYear
+    booksPerMonth
+    recentFinishes {
+      id
+      title
+      coverUrl
+    }
+  }
+}

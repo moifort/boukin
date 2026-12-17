@@ -169,9 +169,10 @@ jobs:
         env:
           IOS_PROVISION_PROFILE: ${{ secrets.IOS_PROVISION_PROFILE }}
           IOS_SHARE_PROVISION_PROFILE: ${{ secrets.IOS_SHARE_PROVISION_PROFILE }}
+          IOS_WIDGETS_PROVISION_PROFILE: ${{ secrets.IOS_WIDGETS_PROVISION_PROFILE }}
         run: |
           set -euo pipefail
-          # Two bundles, two profiles: the app and the share extension are signed
+          # The app and its share and widget extensions are signed
           # separately, and an archive missing either one fails at export with a
           # message that does not name the profile it wanted.
           PROFILES_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
@@ -195,6 +196,7 @@ jobs:
           }
           install_profile IOS_PROVISION_PROFILE "$IOS_PROVISION_PROFILE"
           install_profile IOS_SHARE_PROVISION_PROFILE "$IOS_SHARE_PROVISION_PROFILE"
+          install_profile IOS_WIDGETS_PROVISION_PROFILE "$IOS_WIDGETS_PROVISION_PROFILE"
 
       - name: Archive (Release, manual signing with the installed cert and profile)
         run: |

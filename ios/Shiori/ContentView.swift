@@ -33,6 +33,9 @@ struct ContentView: View {
     /// An invitation the reader arrived on by tapping a link, owned by
     /// `AuthRoot` so that it survives signing in, and cleared once taken up.
     @Binding var invitation: InvitationRequest?
+    @Binding var widgetRoute: WidgetRoute?
+    let widgetOwner: String?
+    @State private var homeRoute: WidgetRoute?
     /// The friend an invitation just joined, celebrated on the Amis tab.
     @State private var welcomedFriend: String?
     /// Whether the showcase played its welcome already.
@@ -83,7 +86,7 @@ struct ContentView: View {
     @State private var backgroundedAt: Date?
     /// The Audible player: one for the whole app, so the title plays on
     /// whatever tab is open.
-    @State private var player = AudiblePlayer(restoresLastTitle: !Self.isShowcase)
+    @State private var player = Self.isShowcase ? AudiblePlayer() : WidgetPlayback.player()
     @State private var showPlayer = false
     /// The book the player's three dots asked for, pushed on the tab in front
     /// once the player has closed.
@@ -213,6 +216,21 @@ struct ContentView: View {
             // the Amis tab opens on the friend arriving among the others.
             // Once signed in and past onboarding — `AuthRoot` holds it until
             // this view exists.
+            .onChange(of: widgetRoute, initial: true) { _, route in
+                guard let route else { return }
+                widgetRoute = nil
+                showPlayer = false
+                switch route.destination {
+                case .pile:
+                    libraryMode = LibraryRequest(filter: .status(.toRead))
+                    selectedTab = .library
+                case .audio where player.title != nil:
+                    showPlayer = true
+                default:
+                    selectedTab = .home
+                    homeRoute = route
+                }
+            }
             .task(id: invitation) {
                 guard let request = invitation else { return }
                 invitation = nil
@@ -420,6 +438,8 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             Tab(TabSelection.home.label, systemImage: TabSelection.home.symbol, value: .home) {
                 HomeScreen(
+                    widgetRoute: $homeRoute,
+                    widgetOwner: widgetOwner,
                     onShowSeries: { request in
                         seriesMode = request
                         selectedTab = .library
