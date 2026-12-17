@@ -12,11 +12,11 @@ import com.google.firebase.auth.FirebaseAuth
 import com.polyforms.shiori.features.discover.MonthlyDiscoveries
 import com.polyforms.shiori.features.listening.AudiblePlayer
 import com.polyforms.shiori.features.listening.AudiblePlayers
-import com.polyforms.shiori.features.listening.ListeningTitle
 import com.polyforms.shiori.graphql.WidgetReadingYearQuery
 import com.polyforms.shiori.shared.AppContext
 import com.polyforms.shiori.shared.AppScope
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.CoverImages
 import com.polyforms.shiori.shared.GraphQLClient
 import com.polyforms.shiori.shared.L
@@ -62,7 +62,7 @@ object WidgetPublisher {
         }
     }
 
-    fun refresh(dashboard: Dashboard, releases: List<HomeRelease>, discoveries: MonthlyDiscoveries?, owner: String) {
+    fun refresh(dashboard: Dashboard, dashboardAt: Long?, releases: List<HomeRelease>, discoveries: MonthlyDiscoveries?, owner: String) {
         if (owner != WidgetFiles.reader || Showcase.isOn) return
         publishing?.cancel()
         publishing = publish {
@@ -87,12 +87,14 @@ object WidgetPublisher {
                 val series = book.series
                 if (series?.volume != null) item.copy(title = series.name, subtitle = L("Tome %lld", series.volume)) else item
             }.sortedBy { it.date }
-            val audio = dashboard.reading.firstOrNull { ListeningTitle.of(it) != null }?.let {
+            val latest = dashboard.reading.firstOrNull()
+            val audio = latest?.takeIf { it.format == BookFormat.AUDIOBOOK }?.let {
                 val duration = (it.durationMinutes ?: 0) * 60.0
                 WidgetAudio(tile(it), elapsed = duration * (it.listeningProgress ?: 0) / 100, duration = duration)
             }
             var shelf = WidgetShelf(
-                reading = dashboard.reading.filter { it.tracksPages }.map { tile(it) },
+                dashboardAt = dashboardAt,
+                reading = if (latest != null && audio == null) listOf(tile(latest)) else emptyList(),
                 audio = audio,
                 pile = dashboard.toRead.map { tile(it) },
                 pileCount = dashboard.toReadCount,
@@ -124,8 +126,10 @@ object WidgetPublisher {
             }
 
             val requested = buildList {
-                if (ShelfKind.READING in installed || overview) addAll(shelf.reading)
-                if (ShelfKind.AUDIO in installed) audio?.let { add(it.book) }
+                if (ShelfKind.READING in installed || overview) {
+                    addAll(shelf.reading)
+                    audio?.let { add(it.book) }
+                }
                 if (ShelfKind.PILE in installed || overview) addAll(shelf.pile)
                 if (overview) addAll(shelf.discoveries)
                 if (ShelfKind.RELEASES in installed) addAll(shelf.releases.take(10))
@@ -157,20 +161,23 @@ object WidgetPublisher {
                 playing = player.isPlaying && player.phase == AudiblePlayer.Phase.Ready,
                 elapsed = progress.elapsed,
                 duration = progress.duration,
-                chapter = progress.chapterNumber,
-                chapterElapsed = progress.chapterElapsed,
-                chapterLength = progress.chapter?.length ?: progress.duration,
+                listenedAt = player.widgetActivity,
                 updated = System.currentTimeMillis(),
             )
         }
         audioTask?.cancel()
         audioTask = publish {
             val pictures = mutableMapOf<String, ByteArray>()
-            if (audio != null && title?.coverURL != null) {
-                thumbnail(title.coverURL, 300, true)?.let { pictures[audio.book.id] = it }
+            if (audio != null && title?.coverURL != null && !WidgetFiles.hasCover(owner, audio.book.id)) {
+                val manager = GlanceAppWidgetManager(AppContext.get())
+                val installed = manager.getGlanceIds(ReadingWidget::class.java).isNotEmpty() ||
+                    manager.getGlanceIds(OverviewWidget::class.java).isNotEmpty()
+                thumbnail(title.coverURL, 300, installed)?.let { pictures[audio.book.id] = it }
             }
-            WidgetFiles.save(owner, pictures) { it?.copy(player = audio) }
-            reloadWidgets(ShelfKind.AUDIO)
+            WidgetFiles.save(owner, pictures) { previous ->
+                previous?.copy(player = audio) ?: audio?.listenedAt?.let { WidgetSnapshot(owner, WidgetShelf(), audio) }
+            }
+            reloadWidgets(ShelfKind.READING, ShelfKind.OVERVIEW)
         }
     }
 

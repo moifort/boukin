@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
      *  is open, with [OPEN_NEWS], or shown by the system while it is closed, which hands the
      *  activity FCM's own extras. */
     private fun route(intent: Intent) {
-        intent.data?.let(WidgetRoute::parse)?.let {
+        intent.data?.let { WidgetRoute.parse(it) }?.let {
             widgetRoutes.tryEmit(it)
             intent.data = null
             return

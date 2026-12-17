@@ -35,7 +35,6 @@ internal data class ShelfEntry(
 internal fun ShelfKind.widget(): GlanceAppWidget = when (this) {
     ShelfKind.READING -> ReadingWidget()
     ShelfKind.PILE -> PileWidget()
-    ShelfKind.AUDIO -> AudioWidget()
     ShelfKind.RELEASES -> ReleaseWidget()
     ShelfKind.STATISTICS -> StatisticsWidget()
     ShelfKind.OVERVIEW -> OverviewWidget()
@@ -63,7 +62,7 @@ abstract class ShelfWidget(private val kind: ShelfKind) : GlanceAppWidget() {
         val entries = revision.map { if (it == start) initial else WidgetFiles.entry(kind) }
         provideContent {
             val entry = entries.collectAsState(initial).value
-            ShelfWidgetView(entry, currentState(secondStyle) == true, currentState(selectedBook))
+            ShelfWidgetView(entry, currentState(secondStyle) == true)
         }
     }
 }
@@ -74,7 +73,7 @@ internal val pink = Color(0xFFFF628A)
 internal val mint = Color(0xFF67E7D7)
 
 @Composable
-internal fun ShelfWidgetView(entry: ShelfEntry, second: Boolean, selected: String? = null) {
+internal fun ShelfWidgetView(entry: ShelfEntry, second: Boolean) {
     val wide = LocalSize.current.width >= 268.dp
     val shelf = entry.shelf
     GlanceTheme(colors = palette) {
@@ -82,14 +81,13 @@ internal fun ShelfWidgetView(entry: ShelfEntry, second: Boolean, selected: Strin
             if (shelf == null) {
                 EmptyShelf(L("Ouvrez Boukin pour retrouver vos livres."))
             } else {
-                val reading = shelf.reading.firstOrNull { it.id == selected } ?: shelf.reading.firstOrNull()
+                val reading = shelf.reading.firstOrNull()
                 when (entry.kind) {
-                    ShelfKind.READING -> if (reading != null) {
-                        ReadingCard(entry, reading, wide, second)
-                    } else EmptyShelf(L("Aucune lecture en cours"))
-                    ShelfKind.AUDIO -> if (shelf.audio != null) {
-                        AudioCard(entry, shelf.audio, wide, second)
-                    } else EmptyShelf(L("Aucune écoute en cours"))
+                    ShelfKind.READING -> when {
+                        shelf.audio != null -> AudioCard(entry, shelf.audio, wide)
+                        reading != null -> ReadingCard(entry, reading, wide)
+                        else -> EmptyShelf(L("Aucune lecture en cours"))
+                    }
                     ShelfKind.PILE -> if (shelf.pile.isEmpty()) EmptyShelf(L("La pile est vide"), "pile")
                         else PileCard(entry, shelf, wide, second)
                     ShelfKind.RELEASES -> if (shelf.releases.isEmpty()) EmptyShelf(L("Aucune sortie datée"))

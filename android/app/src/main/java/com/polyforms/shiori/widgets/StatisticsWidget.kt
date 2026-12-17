@@ -36,7 +36,7 @@ internal fun StatisticsCard(entry: ShelfEntry, shelf: WidgetShelf, wide: Boolean
                         Label(L("pages"), 11)
                     }
                     Column(GlanceModifier.defaultWeight()) {
-                        Label(L("%lld h", shelf.hours), 22, mint)
+                        Label(shelf.hours.grouped() + " h", 22, mint)
                         Label(L("écoutées"), 11)
                     }
                 }

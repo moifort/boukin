@@ -72,7 +72,10 @@ internal object WidgetFiles {
         if (previous?.owner != owner && folder.exists()) clear()
         val snapshot = transform(previous?.takeIf { it.owner == owner }) ?: return@locked
         covers.mkdirs()
-        pictures.forEach { (id, jpeg) -> cover(id).replace(jpeg) }
+        pictures.forEach { (id, jpeg) ->
+            val target = cover(id)
+            if (!target.isFile || !target.readBytes().contentEquals(jpeg)) target.replace(jpeg)
+        }
         file.replace(json.encodeToString(snapshot).toByteArray())
         val keep = with(snapshot.shelf) {
             (reading + pile + releases + discoveries + finished + listOfNotNull(audio?.book, snapshot.player?.book))
@@ -97,6 +100,10 @@ internal object WidgetFiles {
         return File(covers, "$name.jpg")
     }
 
+    suspend fun hasCover(owner: String, id: String): Boolean = locked {
+        owner == reader && read()?.owner == owner && cover(id).isFile
+    }
+
     suspend fun shuffle(): Boolean = locked {
         val count = read()?.takeIf { it.owner == reader }?.shelf?.pile?.size ?: 0
         if (count < 2) return@locked false
@@ -110,12 +117,11 @@ internal object WidgetFiles {
         val shelf = read()?.takeIf { it.owner == reader }?.visible?.current(now, preferences.getInt("pileOffset", 0))
         val books = if (shelf == null) emptyList() else with(shelf) {
             when (kind) {
-                ShelfKind.READING -> reading
-                ShelfKind.AUDIO -> listOfNotNull(audio?.book)
+                ShelfKind.READING -> reading + listOfNotNull(audio?.book)
                 ShelfKind.PILE -> pile.take(4)
                 ShelfKind.RELEASES -> releases.take(3)
                 ShelfKind.STATISTICS -> finished.take(18)
-                ShelfKind.OVERVIEW -> reading + pile.take(4) + discoveries
+                ShelfKind.OVERVIEW -> reading + listOfNotNull(audio?.book) + pile.take(4) + discoveries
             }
         }
         val images = mutableMapOf<String, Bitmap>()

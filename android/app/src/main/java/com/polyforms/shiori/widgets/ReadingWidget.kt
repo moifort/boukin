@@ -16,7 +16,7 @@ class ReadingWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-internal fun ReadingCard(entry: ShelfEntry, book: WidgetBook, wide: Boolean, second: Boolean, overview: Boolean = false) {
+internal fun ReadingCard(entry: ShelfEntry, book: WidgetBook, wide: Boolean, overview: Boolean = false) {
     val percent = book.percent
     val page = when {
         book.page == null -> if (overview) L("Progression") else L("En cours")
@@ -26,12 +26,7 @@ internal fun ReadingCard(entry: ShelfEntry, book: WidgetBook, wide: Boolean, sec
     val frame = GlanceModifier.fillMaxSize()
     Box(frame.open(if (overview) "progress" else "book", book), contentAlignment = Alignment.BottomStart) {
         Cover(entry, book, frame, backdrop = true)
-        if (!wide && second) {
-            Column(frame.background(Color(0xB0000000)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Cover(entry, book, GlanceModifier.width(64.dp).defaultWeight())
-                Label(page, 12)
-            }
-        } else if (!wide) {
+        if (!wide) {
             Column(GlanceModifier.fillMaxWidth().background(Color(0xB8000000)).padding(10.dp)) {
                 if (percent == null) Label(book.title, 15, lines = 2) else Label(L("%lld %%", percent), 30)
                 val left = if (book.pages != null && book.page != null) book.pages - book.page else 0

@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.math.roundToInt
 
-enum class ShelfKind { READING, PILE, AUDIO, RELEASES, STATISTICS, OVERVIEW }
+enum class ShelfKind { READING, PILE, RELEASES, STATISTICS, OVERVIEW }
 
 @Serializable
 data class WidgetBook(
@@ -33,15 +33,15 @@ data class WidgetAudio(
     val playing: Boolean = false,
     val elapsed: Double = 0.0,
     val duration: Double = 0.0,
-    val chapter: Int? = null,
-    val chapterElapsed: Double = 0.0,
-    val chapterLength: Double = 0.0,
     val updated: Long = 0,
+    /** Epoch milliseconds of a play or seek. Loading a paused title does not count. */
+    val listenedAt: Long? = null,
 )
 
 @Serializable
 data class WidgetShelf(
     val reading: List<WidgetBook> = emptyList(),
+    val dashboardAt: Long? = null,
     val pile: List<WidgetBook> = emptyList(),
     val pileCount: Int = 0,
     val releases: List<WidgetBook> = emptyList(),
@@ -55,7 +55,16 @@ data class WidgetShelf(
     val finished: List<WidgetBook> = emptyList(),
     val audio: WidgetAudio? = null,
 ) {
-    fun merging(player: WidgetAudio?): WidgetShelf = if (player == null) this else copy(audio = player)
+    /** The dashboard orders both formats. Only newer listening can replace its first title. */
+    fun merging(player: WidgetAudio?): WidgetShelf {
+        val asin = player?.book?.asin ?: return this
+        val matching = audio?.book?.takeIf { it.asin == asin }
+        val newer = (player.listenedAt ?: Long.MIN_VALUE) > (dashboardAt ?: Long.MIN_VALUE)
+        if (!newer && (matching == null || player.duration <= 0)) return this
+        // The dashboard id also identifies the local thumbnail and the book detail link.
+        val book = if (matching == null) player.book else player.book.copy(id = matching.id)
+        return copy(reading = emptyList(), audio = player.copy(book = book))
+    }
 
     fun current(at: Instant, offset: Int, zone: ZoneId = ZoneId.systemDefault()): WidgetShelf {
         val today = at.atZone(zone).toLocalDate()

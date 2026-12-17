@@ -189,6 +189,8 @@ class AudiblePlayer(
      */
     private var hasPlayed = false
     private var widgetSkip = 0.0
+    internal var widgetActivity: Long? = null
+        private set
     private var hasRetried = false
     private var controller: ListenableFuture<MediaController>? = null
 
@@ -210,6 +212,7 @@ class AudiblePlayer(
      */
     private fun prepare(title: ListeningTitle) {
         this.title = title
+        widgetActivity = null
         widgetSkip = 0.0
         phase = Phase.Loading
         loadingSince = Instant.now()
@@ -233,6 +236,7 @@ class AudiblePlayer(
         saveNow()
         teardownStream()
         this.title = title
+        widgetActivity = null
         widgetSkip = 0.0
         lastTitle.value = title
         phase = Phase.Loading
@@ -297,16 +301,18 @@ class AudiblePlayer(
         isBuffering = false
         if (exoBuilt) exo.pause()
         if (phase != Phase.Ready) isPlaying = false
+        if (phase == Phase.Waiting) WidgetPublisher.publishAudio(this)
         saveNow()
     }
 
     /** On a cold start the licence supplies the position to skip from. */
     fun skipFromWidget(title: ListeningTitle, seconds: Double) {
-        if (this.title?.asin != title.asin || phase is Phase.Failed) {
-            play(title)
-            pause()
+        if (this.title == null) {
+            lastTitle.value = title
+            prepare(title)
         }
-        if (phase == Phase.Ready) skip(seconds) else widgetSkip += seconds
+        if (this.title?.asin != title.asin) return
+        if (phase == Phase.Loading) widgetSkip += seconds else skip(seconds)
     }
 
     fun skip(seconds: Double) = seek(elapsed + seconds)
@@ -322,10 +328,13 @@ class AudiblePlayer(
      * have settled, not once per tap.
      */
     fun seek(seconds: Double) {
-        if (phase != Phase.Ready) return
+        if (phase != Phase.Ready && !(phase == Phase.Waiting && duration > 0)) return
         val target = min(max(0.0, seconds), max(0.0, duration - 1))
+        isPositionKnown = true
         elapsed = target
+        widgetActivity = System.currentTimeMillis()
         WidgetPublisher.publishAudio(this)
+        if (phase == Phase.Waiting) return
         if (exoBuilt) exo.seekTo((target * 1000).toLong())
         seekSaveJob?.cancel()
         seekSaveJob = scope.launch {
@@ -483,6 +492,7 @@ class AudiblePlayer(
      */
     fun showPreview(title: ListeningTitle, playback: Playback, playing: Boolean = true) {
         this.title = title
+        widgetActivity = null
         widgetSkip = 0.0
         this.playback = playback
         isShowingPreview = true
@@ -538,6 +548,7 @@ class AudiblePlayer(
         phase = Phase.Waiting
         isPlaying = resumesOnReconnect
         isBuffering = false
+        WidgetPublisher.publishAudio(this)
         waitingRetryJob?.cancel()
         if (!isOnline) return
         waitingRetryJob = scope.launch {
@@ -680,6 +691,7 @@ class AudiblePlayer(
         if (isPlaying == playing && isBuffering == buffering) return
         isPlaying = playing
         isBuffering = buffering
+        if (playing) widgetActivity = System.currentTimeMillis()
         WidgetPublisher.publishAudio(this)
         // A stall in the middle of a listening is watched as a play is: rebuilt if the sound does
         // not come back.
@@ -840,6 +852,7 @@ class AudiblePlayer(
             return
         }
         if (isPlaying && Duration.between(lastSaveAt, Instant.now()).seconds >= SAVE_INTERVAL) {
+            widgetActivity = System.currentTimeMillis()
             WidgetPublisher.publishAudio(this)
             saveNow(periodic = true)
         }

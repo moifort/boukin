@@ -43,9 +43,11 @@ class HomeViewModel(
     private val seenStore: SeenReleases = SeenReleases(),
     private val widgetOwner: String? = null,
 ) {
+    private var dashboardAt: Long? = null
+
     private fun publishWidgets() {
         val owner = widgetOwner ?: return
-        WidgetPublisher.refresh(dashboard ?: return, releases, discoveries, owner)
+        WidgetPublisher.refresh(dashboard ?: return, dashboardAt, releases, discoveries, owner)
     }
 
     private val cache = if (caching) SnapshotCache("dashboard", 5, Dashboard.serializer()) else null
@@ -140,7 +142,9 @@ class HomeViewModel(
         val fetchedReleases = async { fetchReleases() }
         val recommended = async { runCatching { client.recommendations() }.getOrNull() }
         try {
+            val started = System.currentTimeMillis()
             val fetched = fetchTop()
+            dashboardAt = started
             dashboard = fetched
             loaded = true
             publishWidgets()

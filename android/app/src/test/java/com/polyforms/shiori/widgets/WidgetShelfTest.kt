@@ -45,4 +45,27 @@ class WidgetShelfTest {
         val shelf = WidgetShelf(reading = listOf(a), pile = listOf(b), audio = WidgetAudio(a, elapsed = 12.5))
         assertEquals(shelf, Json.decodeFromString<WidgetShelf>(Json.encodeToString(shelf)))
     }
+
+    @Test fun onlyNewListeningCanOvertakeTheDashboard() {
+        val shelf = WidgetShelf(reading = listOf(a), dashboardAt = 100L)
+        val restored = WidgetAudio(b.copy(asin = "recording"), elapsed = 12.0, duration = 60.0, updated = 110L)
+        assertEquals(shelf, shelf.merging(restored))
+        assertEquals(shelf, shelf.merging(restored.copy(listenedAt = 100L)))
+        val playing = restored.copy(listenedAt = 101L)
+        assertEquals(playing, shelf.merging(playing).audio)
+        assertTrue(shelf.merging(playing).reading.isEmpty())
+        val laterPage = shelf.copy(dashboardAt = 102L)
+        assertEquals(laterPage, laterPage.merging(playing.copy(updated = 120L)))
+        val empty = WidgetShelf(dashboardAt = 102L)
+        assertEquals(empty, empty.merging(playing))
+    }
+
+    @Test fun matchingRecordingKeepsLibraryLinkAndThumbnailKey() {
+        val book = b.copy(asin = "recording")
+        val shelf = WidgetShelf(audio = WidgetAudio(book), dashboardAt = 100L)
+        val restored = WidgetAudio(book.copy(id = "recording"), elapsed = 42.0, duration = 3600.0)
+        assertEquals(restored.copy(book = book), shelf.merging(restored).audio)
+        assertEquals(shelf, shelf.merging(restored.copy(duration = 0.0)))
+        assertEquals(shelf, shelf.merging(restored.copy(book = b, listenedAt = 101L)))
+    }
 }

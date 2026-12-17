@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.*
@@ -13,13 +12,8 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import com.polyforms.shiori.shared.L
 
-class AudioWidget : ShelfWidget(ShelfKind.AUDIO)
-class AudioWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget = AudioWidget()
-}
-
 @Composable
-internal fun AudioCard(entry: ShelfEntry, audio: WidgetAudio, wide: Boolean, second: Boolean) {
+internal fun AudioCard(entry: ShelfEntry, audio: WidgetAudio, wide: Boolean) {
     val book = audio.book
     val delta = if (audio.playing) (entry.now.toEpochMilli() - audio.updated).coerceAtLeast(0) / 1000.0 else 0.0
     val elapsed = minOf(audio.duration, audio.elapsed + delta)
@@ -33,24 +27,13 @@ internal fun AudioCard(entry: ShelfEntry, audio: WidgetAudio, wide: Boolean, sec
     val frame = GlanceModifier.fillMaxSize()
     Box(frame.open("audio", book), contentAlignment = Alignment.BottomStart) {
         Cover(entry, book, frame, backdrop = true)
-        if (!wide && second) {
-            Column(frame.background(Color(0xDB171729)).padding(10.dp)) {
-                Label(audio.chapter?.let { L("Chapitre %lld", it) } ?: L("Livre audio"), 12, mint)
-                Label(book.title, 14, lines = 2)
-                Spacer(GlanceModifier.defaultWeight())
-                if (audio.chapterLength > 0) Meter(((audio.chapterElapsed + delta) / audio.chapterLength).toFloat())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Label(remaining, 10, modifier = GlanceModifier.defaultWeight())
-                    Control(audio)
-                }
-            }
-        } else if (!wide) {
+        if (!wide) {
             Row(GlanceModifier.fillMaxWidth().background(Color(0xBD000000)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
                     Label(book.title, 13, lines = 2)
                     Label(remaining, 10)
                 }
-                Control(audio)
+                if (book.asin != null) Control(audio) else Label("♫", 20)
             }
         } else {
             Row(frame.background(Color(0xC4000000)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {

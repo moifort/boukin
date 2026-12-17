@@ -18,7 +18,8 @@ class OverviewWidgetReceiver : GlanceAppWidgetReceiver() {
 internal fun OverviewCard(entry: ShelfEntry, shelf: WidgetShelf, reading: WidgetBook?) {
     Column(GlanceModifier.fillMaxSize()) {
         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {
-            if (reading != null) ReadingCard(entry, reading, wide = true, second = false, overview = true)
+            if (shelf.audio != null) AudioCard(entry, shelf.audio, wide = true)
+            else if (reading != null) ReadingCard(entry, reading, wide = true, overview = true)
             else EmptyShelf(L("Aucune lecture en cours"))
         }
         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {

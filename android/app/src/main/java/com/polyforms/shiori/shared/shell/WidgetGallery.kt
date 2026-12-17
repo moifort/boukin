@@ -51,7 +51,10 @@ fun WidgetGallery(page: String) {
                 book.id to context.assets.open("widget-samples/" + book.id + ".jpg").use { requireNotNull(BitmapFactory.decodeStream(it)) }
             }
             val shelf = WidgetShelf(
-                reading = listOf(dune), audio = WidgetAudio(recording, elapsed = 36180.0, duration = 78600.0, chapter = 12),
+                reading = if (page == "widgets-audio" || page == "widgets-stats") emptyList() else listOf(dune),
+                audio = if (page == "widgets-audio" || page == "widgets-stats") {
+                    WidgetAudio(recording, elapsed = 36180.0, duration = 78600.0)
+                } else null,
                 pile = pile, pileCount = 18, releases = releases, discoveries = discoveries, finished = books,
                 year = today.year, read = 57, pages = 18240, hours = 40, months = listOf(3, 5, 4, 7, 2, 4, 5, 8, 4, 6, 5, 4),
             )
@@ -63,11 +66,11 @@ fun WidgetGallery(page: String) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (page) {
             "widgets-reading" -> {
-                Family(entry, L("En cours"))
+                Family(entry, L("Lecture en cours"))
                 Family(entry.copy(kind = ShelfKind.PILE), L("Pile à lire"))
             }
             "widgets-audio" -> {
-                Family(entry.copy(kind = ShelfKind.AUDIO), L("Livre audio"))
+                Family(entry, L("Lecture en cours"))
                 Family(entry.copy(kind = ShelfKind.RELEASES), L("Prochaines sorties"))
             }
             "widgets-stats" -> {
@@ -86,7 +89,10 @@ private fun Family(entry: ShelfEntry, title: String) {
     Text(title)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(entry, Modifier.weight(1f).height(154.dp))
-        Card(entry, Modifier.weight(1f).height(154.dp), second = true)
+        if (entry.kind != ShelfKind.READING) Card(entry, Modifier.weight(1f).height(154.dp), second = true)
+        else Box(Modifier.weight(1f).height(154.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Text(if (entry.shelf?.audio == null) L("Livre") else L("Livre audio"))
+        }
     }
     Card(entry, Modifier.fillMaxWidth().height(154.dp))
 }
