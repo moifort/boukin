@@ -1,7 +1,5 @@
 package com.polyforms.shiori.features.series
 
-import com.polyforms.shiori.features.scan.heardSaga
-import com.polyforms.shiori.features.scan.SeriesEdition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
