@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -96,16 +97,15 @@ fun StatisticsWall(
         val cached = remember(key) { if (covers.isEmpty()) null else CoverWallRender.cached(key) }
         var drawn by remember { mutableStateOf<CoverWallRender.Images?>(null) }
         LaunchedEffect(key) {
-            if (covers.isEmpty()) {
+            if (covers.isEmpty() || cached != null) {
                 drawn = null
                 return@LaunchedEffect
             }
-            if (cached != null) return@LaunchedEffect
             // A wall already on screen gives way to the new one smoothly.
             CoverWallRender.images(context, covers, width, height, density)?.let { drawn = it }
         }
-        val shown = drawn ?: cached
-        Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+        val shown = if (covers.isEmpty()) null else cached ?: drawn
+        Box(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics {}) {
             if (shown == null) CoverWallShapes(width, height)
             // A wall drawn now fades in over the shapes or the wall before it; one already drawn,
             // found in memory or on disk, stands at once.

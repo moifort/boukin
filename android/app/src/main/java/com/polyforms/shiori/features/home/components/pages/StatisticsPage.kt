@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -153,8 +154,11 @@ fun StatisticsSections(
     val booksRead = years?.flatMap { it.books } ?: emptyList()
     Column {
         if (StatisticsPart.CHART in parts) {
-            Box(Modifier.padding(top = 24.dp)) {
-                booksRead.firstNotNullOfOrNull { it.coverURL }?.let { Tint(it) }
+            Box {
+                // Only the chart sets the section height. Its tint extends behind adjacent content.
+                booksRead.firstNotNullOfOrNull { it.coverURL }?.let { url ->
+                    Box(Modifier.matchParentSize().wrapContentHeight(Alignment.Top, unbounded = true)) { Tint(url) }
+                }
                 StatisticsChart(
                     dashboard.currentYear,
                     dashboard.booksPerYear,
@@ -162,6 +166,7 @@ fun StatisticsSections(
                     dashboard.hoursPerMonth,
                     !booksOnly && dashboard.hasAudiobooks,
                     !booksOnly && dashboard.hasPrintedBooks,
+                    modifier = Modifier.padding(top = 24.dp),
                 )
             }
         }
