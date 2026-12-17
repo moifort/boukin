@@ -66,7 +66,7 @@ struct FriendDetailPage: View {
         }
         .animation(.smooth, value: friend == nil)
         .background(.black)
-        // Dark in both schemes, as the statistics it ends on.
+        // Dark in both schemes: its statistics are drawn white on black.
         .environment(\.colorScheme, .dark)
         // The name stays the page's title for the Back button's history, but
         // the bar does not show it: the hero says it, as on an author's page.
