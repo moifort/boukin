@@ -29,6 +29,11 @@ import com.polyforms.shiori.features.listening.playerAccessory
 import com.polyforms.shiori.features.home.HomeScreen
 import com.polyforms.shiori.features.library.AddBookFlow
 import com.polyforms.shiori.features.library.LibraryRequest
+import com.polyforms.shiori.features.library.LibraryFilter
+import com.polyforms.shiori.features.listening.LocalAudiblePlayer
+import com.polyforms.shiori.features.listening.LocalPlayerPresentation
+import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.widgets.WidgetRoute
 import com.polyforms.shiori.features.library.LibraryTab
 import com.polyforms.shiori.features.series.SeriesRequest
 import com.polyforms.shiori.features.news.NewsScreen
@@ -83,6 +88,7 @@ class AppRouter {
 
     /** The empty home's « Scanner une étagère »: the shelf scan straight away, the add sheet's gate kept. */
     var opensShelf by mutableStateOf(false)
+    var homeRoute by mutableStateOf<WidgetRoute?>(null)
     var libraryRequest by mutableStateOf<LibraryRequest?>(null)
     var seriesRequest by mutableStateOf<SeriesRequest?>(null)
     var invitation by mutableStateOf<InvitationRequest?>(null)
@@ -124,7 +130,7 @@ val LocalTabIsShown = compositionLocalOf { true }
  * away while a page scrolls down; the search waits, hidden, as on iOS, until it finds a new home.
  */
 @Composable
-fun ContentView(router: AppRouter = remember { AppRouter() }) {
+fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: String? = null) {
     val navigators = remember { TabSelection.entries.associateWith { Navigator() } }
     val holder = rememberSaveableStateHolder()
     val fold = remember { TabBarFold() }
@@ -140,6 +146,29 @@ fun ContentView(router: AppRouter = remember { AppRouter() }) {
 
     CompositionLocalProvider(LocalAppRouter provides router) {
     PlayerHost {
+    val player = LocalAudiblePlayer.current
+    val presentation = LocalPlayerPresentation.current
+    LaunchedEffect(router) {
+        MainActivity.widgetRoutes.collect { route ->
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+            MainActivity.widgetRoutes.resetReplayCache()
+            router.homeRoute = null
+            presentation?.isOpen = false
+            when {
+                route.destination == "pile" -> {
+                    navigators.getValue(TabSelection.LIBRARY).popToRoot()
+                    router.seriesRequest = null
+                    router.openLibrary(LibraryRequest(filter = LibraryFilter.Status(ReadingStatus.TO_READ)))
+                }
+                route.destination == "audio" && player?.title != null -> presentation?.isOpen = true
+                else -> {
+                    navigators.getValue(TabSelection.HOME).popToRoot()
+                    router.selectedTab = TabSelection.HOME
+                    router.homeRoute = route
+                }
+            }
+        }
+    }
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
         PushRegistrar.pendingAnswer?.complete(granted)
     }
@@ -204,7 +233,7 @@ fun ContentView(router: AppRouter = remember { AppRouter() }) {
                         CompositionLocalProvider(LocalTabIsShown provides visible) {
                         NavigationStack(navigators.getValue(tab), active = visible) {
                             when (tab) {
-                                TabSelection.HOME -> HomeScreen()
+                                TabSelection.HOME -> HomeScreen(widgetOwner = widgetOwner)
                                 TabSelection.LIBRARY -> LibraryTab()
                                 TabSelection.NEWS -> NewsScreen()
                                 TabSelection.FRIENDS -> FriendsScreen(router.friendRequest, router.welcomedFriend) {

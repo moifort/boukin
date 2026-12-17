@@ -39,7 +39,8 @@ object Strings {
             val text = context.assets.open(name).bufferedReader().use { it.readText() }
             Json.parseToJsonElement(text).jsonObject.mapValues { it.value.jsonObject }
         }.getOrDefault(emptyMap())
-        table = read("strings.json") + read("strings.android.json")
+        // Widget styles live only in the extension catalogue. Give generated keys precedence.
+        table = read("widget-options.json") + read("strings.json") + read("strings.android.json")
     }
 
     fun format(key: String, args: Array<out Any?>): String {

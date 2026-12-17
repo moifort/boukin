@@ -182,6 +182,9 @@
  "%lld": {
   "en": "%lld"
  },
+ "%lld %%": {
+  "en": "%lld%%"
+ },
  "%lld ans": {
   "en": "%lld years"
  },
@@ -203,6 +206,10 @@
  },
  "%lld favoris": {
   "en": "%lld favorites"
+ },
+ "%lld h %lld restantes": {
+  "fr": "%1$lld h %2$lld restantes",
+  "en": "%1$lld h %2$lld min left"
  },
  "%lld jours": {
   "en": "%lld days"
@@ -241,6 +248,10 @@
  },
  "%lld livres datés": {
   "en": "%lld books dated"
+ },
+ "%lld livres en %@": {
+  "fr": "%1$lld livres en %2$@",
+  "en": "%1$lld books in %2$@"
  },
  "%lld livres importés": {
   "en": "%lld books imported"
@@ -281,6 +292,9 @@
  },
  "%lld pages": {
   "en": "%lld pages"
+ },
+ "%lld pages restantes": {
+  "en": "%lld pages left"
  },
  "%lld restantes": {
   "en": "%lld left"
@@ -732,14 +746,23 @@
  "Aucune donnée de votre compte n'est restée dans Boukin.": {
   "en": "No data from your account stayed in Boukin."
  },
+ "Aucune découverte ce mois-ci": {
+  "en": "No pick this month"
+ },
  "Aucune envie": {
   "en": "Nothing on your wishlist"
  },
  "Aucune idée cadeau": {
   "en": "No gift ideas"
  },
+ "Aucune lecture en cours": {
+  "en": "No book in progress"
+ },
  "Aucune session": {
   "en": "No sessions"
+ },
+ "Aucune sortie datée": {
+  "en": "No upcoming release dates"
  },
  "Aucune série": {
   "en": "No series"
@@ -778,6 +801,9 @@
   "en": "Audio awaited"
  },
  "Aujourd'hui": {
+  "en": "Today"
+ },
+ "Aujourd’hui": {
   "en": "Today"
  },
  "Aussi ce mois-ci": {
@@ -857,6 +883,9 @@
  },
  "Bienvenue dans Boukin": {
   "en": "Welcome to Boukin"
+ },
+ "Bilan de lecture": {
+  "en": "Reading stats"
  },
  "Bilbo": {
   "en": "Bilbo"
@@ -1214,6 +1243,9 @@
  "Continuer avec Kindle": {
   "en": "Continue with Kindle"
  },
+ "Contrôler le livre audio": {
+  "en": "Control audiobook playback"
+ },
  "Copier": {
   "en": "Copy"
  },
@@ -1271,6 +1303,9 @@
  "Dans %@": {
   "en": "In %@"
  },
+ "Dans %lld jours": {
+  "en": "In %lld days"
+ },
  "Dans Boukin": {
   "en": "In Boukin"
  },
@@ -1300,6 +1335,9 @@
  },
  "De votre bibliothèque": {
   "en": "From your library"
+ },
+ "Demain": {
+  "en": "Tomorrow"
  },
  "Depuis %@": {
   "en": "Since %@"
@@ -1358,6 +1396,9 @@
  "Durée": {
   "en": "Duration"
  },
+ "Décalage en secondes": {
+  "en": "Skip in seconds"
+ },
  "Décocher": {
   "en": "Untick"
  },
@@ -1372,6 +1413,9 @@
  },
  "Découverte de %@": {
   "en": "%@’s discovery"
+ },
+ "Découverte du mois": {
+  "en": "Pick of the month"
  },
  "Découverte d’%@": {
   "en": "%@’s discovery"
@@ -1825,6 +1869,12 @@
  "Jour": {
   "en": "Day"
  },
+ "Jour J": {
+  "en": "Today"
+ },
+ "J−%lld": {
+  "en": "%lld days"
+ },
  "Kaladin": {
   "en": "Kaladin"
  },
@@ -1899,6 +1949,9 @@
  },
  "La page de connexion est celle d'Amazon : votre mot de passe ne passe jamais par Boukin. L'import ne consomme aucun scan.": {
   "en": "The sign-in page is Amazon’s: your password never goes through Boukin. Importing doesn’t use any scans."
+ },
+ "La pile est vide": {
+  "en": "Your reading list is empty"
  },
  "La position d'écoute, et les livres finis.": {
   "en": "Where you are in each book, and the ones you finished."
@@ -2225,6 +2278,9 @@
  "Mes idées cadeaux 🎁": {
   "en": "My gift ideas 🎁"
  },
+ "Mes lectures de %@": {
+  "en": "My books in %@"
+ },
  "Mes lectures des 12 derniers mois 📚": {
   "en": "My reads of the last 12 months 📚"
  },
@@ -2254,6 +2310,9 @@
  },
  "Monter": {
   "en": "Move Up"
+ },
+ "Mélanger la pile": {
+  "en": "Shuffle reading list"
  },
  "Métriques indisponibles": {
   "en": "Metrics unavailable"
@@ -2464,6 +2523,9 @@
  },
  "Ouvre le lecteur": {
   "en": "Opens the player"
+ },
+ "Ouvrez Boukin pour retrouver vos livres.": {
+  "en": "Open Boukin to see your books."
  },
  "Ouvrez la page d'export": {
   "en": "Open the export page"
@@ -3325,6 +3387,15 @@
  "Tome 1": {
   "en": "Volume 1"
  },
+ "Tome 114": {
+  "en": "Volume 114"
+ },
+ "Tome 14": {
+  "en": "Volume 14"
+ },
+ "Tome 6": {
+  "en": "Volume 6"
+ },
  "Tomes": {
   "en": "Volumes"
  },
@@ -3459,6 +3530,9 @@
  },
  "Une série a besoin d'un nom.": {
   "en": "A series needs a name."
+ },
+ "Une île, un meurtre et 107 heures pour sauver les derniers humains.": {
+  "en": "An island, a murder and 107 hours to save the last people on Earth."
  },
  "Utilisateurs": {
   "en": "Users"
@@ -3780,6 +3854,9 @@
  },
  "livres": {
   "en": "books"
+ },
+ "livres lus": {
+  "en": "books read"
  },
  "livres lus en %@": {
   "en": "books read in %@"

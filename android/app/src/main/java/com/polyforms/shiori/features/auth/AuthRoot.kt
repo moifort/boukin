@@ -119,7 +119,7 @@ fun AuthRoot() {
                                 OnboardingScreen(onCompleted = { _, _ -> librariesPending = false }, startsAtLibraries = true)
                             }
                         } else Box(Modifier.fillMaxSize()) {
-                            ContentView()
+                            androidx.compose.runtime.key(accountID) { ContentView(widgetOwner = accountID.takeUnless { showcase }) }
                             // Opened on its memory, the network out of reach: said once, in the
                             // middle, gone by itself.
                             ConfirmationHost(if (curtainLifted) gate.offlineNotice else null) { gate.offlineNotice = null }

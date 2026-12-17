@@ -40,6 +40,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.polyforms.shiori.features.home.WidgetPublisher
 import com.polyforms.shiori.shared.ApiError
 import com.polyforms.shiori.shared.DataChange
 import com.polyforms.shiori.shared.DataChanges
@@ -146,7 +147,8 @@ class AudiblePlayer(
     private var waitingRetryJob: Job? = null
 
     /** Shown by [showPreview], with no stream behind it: nothing to rebuild. */
-    private var isShowingPreview = false
+    internal var isShowingPreview = false
+        private set
 
     /** Watches, after each play, that the sound really comes. */
     private var watchdogJob: Job? = null
@@ -186,6 +188,9 @@ class AudiblePlayer(
      * refusal, and asking for a fresh licence fixes it once.
      */
     private var hasPlayed = false
+    private var widgetSkip = 0.0
+    internal var widgetActivity: Long? = null
+        private set
     private var hasRetried = false
     private var controller: ListenableFuture<MediaController>? = null
 
@@ -207,6 +212,8 @@ class AudiblePlayer(
      */
     private fun prepare(title: ListeningTitle) {
         this.title = title
+        widgetActivity = null
+        widgetSkip = 0.0
         phase = Phase.Loading
         loadingSince = Instant.now()
         resumesOnReconnect = false
@@ -229,6 +236,8 @@ class AudiblePlayer(
         saveNow()
         teardownStream()
         this.title = title
+        widgetActivity = null
+        widgetSkip = 0.0
         lastTitle.value = title
         phase = Phase.Loading
         elapsed = 0.0
@@ -292,7 +301,18 @@ class AudiblePlayer(
         isBuffering = false
         if (exoBuilt) exo.pause()
         if (phase != Phase.Ready) isPlaying = false
+        if (phase == Phase.Waiting) WidgetPublisher.publishAudio(this)
         saveNow()
+    }
+
+    /** On a cold start the licence supplies the position to skip from. */
+    fun skipFromWidget(title: ListeningTitle, seconds: Double) {
+        if (this.title == null) {
+            lastTitle.value = title
+            prepare(title)
+        }
+        if (this.title?.asin != title.asin) return
+        if (phase == Phase.Loading) widgetSkip += seconds else skip(seconds)
     }
 
     fun skip(seconds: Double) = seek(elapsed + seconds)
@@ -308,9 +328,13 @@ class AudiblePlayer(
      * have settled, not once per tap.
      */
     fun seek(seconds: Double) {
-        if (phase != Phase.Ready) return
+        if (phase != Phase.Ready && !(phase == Phase.Waiting && duration > 0)) return
         val target = min(max(0.0, seconds), max(0.0, duration - 1))
+        isPositionKnown = true
         elapsed = target
+        widgetActivity = System.currentTimeMillis()
+        WidgetPublisher.publishAudio(this)
+        if (phase == Phase.Waiting) return
         if (exoBuilt) exo.seekTo((target * 1000).toLong())
         seekSaveJob?.cancel()
         seekSaveJob = scope.launch {
@@ -436,6 +460,12 @@ class AudiblePlayer(
         seek(max(floor, elapsed - seconds))
     }
 
+    internal fun forgetTitle() {
+        playback = null
+        widgetSkip = 0.0
+        stop()
+    }
+
     /** Stop listening: the position is saved and the accessory goes. */
     fun stop() {
         saveNow()
@@ -453,6 +483,7 @@ class AudiblePlayer(
         stopListeningForShakes()
         controller?.let(MediaController::releaseFuture)
         controller = null
+        WidgetPublisher.publishAudio(this)
     }
 
     /**
@@ -461,6 +492,8 @@ class AudiblePlayer(
      */
     fun showPreview(title: ListeningTitle, playback: Playback, playing: Boolean = true) {
         this.title = title
+        widgetActivity = null
+        widgetSkip = 0.0
         this.playback = playback
         isShowingPreview = true
         phase = Phase.Ready
@@ -515,6 +548,7 @@ class AudiblePlayer(
         phase = Phase.Waiting
         isPlaying = resumesOnReconnect
         isBuffering = false
+        WidgetPublisher.publishAudio(this)
         waitingRetryJob?.cancel()
         if (!isOnline) return
         waitingRetryJob = scope.launch {
@@ -615,6 +649,10 @@ class AudiblePlayer(
                     Player.STATE_READY -> if (phase != Phase.Ready) {
                         if (duration <= 0 && player.duration != C.TIME_UNSET) duration = player.duration / 1000.0
                         phase = Phase.Ready
+                        if (widgetSkip != 0.0) {
+                            skip(widgetSkip)
+                            widgetSkip = 0.0
+                        } else WidgetPublisher.publishAudio(this@AudiblePlayer)
                     }
                     Player.STATE_ENDED -> finished()
                     else -> Unit
@@ -653,6 +691,8 @@ class AudiblePlayer(
         if (isPlaying == playing && isBuffering == buffering) return
         isPlaying = playing
         isBuffering = buffering
+        if (playing) widgetActivity = System.currentTimeMillis()
+        WidgetPublisher.publishAudio(this)
         // A stall in the middle of a listening is watched as a play is: rebuilt if the sound does
         // not come back.
         if (buffering && resumesOnReconnect) armPlayWatchdog()
@@ -811,7 +851,11 @@ class AudiblePlayer(
             saveNow()
             return
         }
-        if (isPlaying && Duration.between(lastSaveAt, Instant.now()).seconds >= SAVE_INTERVAL) saveNow(periodic = true)
+        if (isPlaying && Duration.between(lastSaveAt, Instant.now()).seconds >= SAVE_INTERVAL) {
+            widgetActivity = System.currentTimeMillis()
+            WidgetPublisher.publishAudio(this)
+            saveNow(periodic = true)
+        }
     }
 
     // Observation
@@ -1006,6 +1050,13 @@ private class WidevineKeys(private val client: ListeningClient, private val asin
 /** The app's one player, created at its first use and kept as long as the process lives. */
 object AudiblePlayers {
     @Volatile private var player: AudiblePlayer? = null
+
+    internal fun isAppPlayer(candidate: AudiblePlayer) = candidate === player
+
+    fun forgetAccount(context: Context) {
+        player?.forgetTitle()
+        LastListenedTitle(KeyValueStore.Preferences(context)).value = null
+    }
 
     fun app(context: Context): AudiblePlayer = player ?: synchronized(this) {
         player ?: AudiblePlayer(context.applicationContext, restoresLastTitle = true).also { player = it }

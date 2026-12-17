@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.polyforms.shiori.features.friends.InvitationLink
+import com.polyforms.shiori.widgets.WidgetRoute
 import com.polyforms.shiori.shared.PushRegistrar
 import kotlinx.coroutines.flow.MutableSharedFlow
 import com.polyforms.shiori.shared.Showcase
@@ -43,6 +44,11 @@ class MainActivity : ComponentActivity() {
      *  is open, with [OPEN_NEWS], or shown by the system while it is closed, which hands the
      *  activity FCM's own extras. */
     private fun route(intent: Intent) {
+        intent.data?.let { WidgetRoute.parse(it) }?.let {
+            widgetRoutes.tryEmit(it)
+            intent.data = null
+            return
+        }
         if (PushRegistrar.isTappedAlert(intent)) PushRegistrar.openNews.tryEmit(Unit)
         intent.data?.let(InvitationLink::code)?.let { invitations.tryEmit(it) }
         if (intent.type in CSV_TYPES) {
@@ -72,6 +78,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val OPEN_NEWS = "openNews"
+        val widgetRoutes = MutableSharedFlow<WidgetRoute>(replay = 1, extraBufferCapacity = 1)
 
         private val CSV_TYPES = setOf("text/csv", "text/comma-separated-values")
 

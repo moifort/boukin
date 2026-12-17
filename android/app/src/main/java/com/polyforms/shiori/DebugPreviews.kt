@@ -55,6 +55,7 @@ fun DebugPreviews(name: String) {
     if (name.startsWith("end-")) return PageEndPreview(name.removePrefix("end-"))
     NavigationStack {
         when (name) {
+            "widgets-reading", "widgets-audio", "widgets-stats", "widgets-large" -> com.polyforms.shiori.shared.shell.WidgetGallery(name)
             "book" -> BookPage(
                 BookFixtures.previewPaper,
                 isSaving = false,

@@ -25,7 +25,9 @@ class ShioriApplication : Application(), SingletonImageLoader.Factory {
         // The launch curtain's covers, decoded while the rest starts, ready for its first frame.
         com.polyforms.shiori.shared.shell.LaunchCovers.preload(this)
         Strings.load(this)
-        FirebaseApp.initializeApp(this)
+        FirebaseApp.initializeApp(this)?.let {
+            com.polyforms.shiori.features.home.WidgetPublisher.observeAccount(com.google.firebase.auth.FirebaseAuth.getInstance(it))
+        }
         Analytics.start(this)
         com.polyforms.shiori.shared.PushRegistrar.createChannel(this)
         startSentry()

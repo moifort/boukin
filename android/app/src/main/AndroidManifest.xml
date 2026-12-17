@@ -63,6 +63,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="shiori" android:host="invite" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="shiori" android:host="widget" />
+            </intent-filter>
             <!-- A Goodreads library export, opened or shared from Files or a browser's downloads. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -99,5 +105,60 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+        <activity android:name=".widgets.WidgetOptions" android:exported="true" android:theme="@android:style/Theme.Material.Dialog.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widgets.ReadingWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_reading">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_reading" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PileWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_pile">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pile" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ReleaseWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_release">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_release" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.StatisticsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_statistics">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_statistics" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.OverviewWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_overview">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_overview" />
+        </receiver>
     </application>
 </manifest>
