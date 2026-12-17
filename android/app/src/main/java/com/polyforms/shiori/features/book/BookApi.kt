@@ -79,6 +79,11 @@ data class BookDraft(
     val language: BookLanguage? = null,
     val coverURL: String? = null,
     val series: SeriesMembership? = null,
+    /**
+     * Who recommended it: on a scan, whoever posted the shared screenshot. Not part of the new book's
+     * input: it is recorded once the book exists, as the book page records it.
+     */
+    val recommendation: BookRecommendation? = null,
     val status: ReadingStatus = ReadingStatus.TO_READ,
     val startedAt: Instant? = null,
     val finishedAt: Instant? = null,

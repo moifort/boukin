@@ -138,6 +138,14 @@ class ScanViewModel(
                     reportError(failed)
                 }
             }
+            draft.recommendation?.let { recommendation ->
+                try {
+                    book = client.recommend(book.id, recommendation)
+                } catch (failed: Exception) {
+                    // The book is in: only who recommended it is missing, which its page records in one tap.
+                    reportError(failed)
+                }
+            }
             if (draft.rating > 0 || draft.favorite) {
                 try {
                     if (draft.rating > 0) book = client.rate(book.id, draft.rating)
