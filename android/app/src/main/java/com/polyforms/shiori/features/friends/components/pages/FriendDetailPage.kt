@@ -53,7 +53,6 @@ import com.polyforms.shiori.shared.grouped
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.ZoneId
 
 /** Everything a friend's page can ask for. */
 sealed interface FriendAction {
@@ -140,7 +139,7 @@ private fun Content(
                 Portrait(avatar, friend.displayName)
                 Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(friend.displayName, style = Shiori.type.title, color = Color.White, textAlign = TextAlign.Center)
-                    val since = DateText.monthLongYear(LocalDate.ofInstant(friend.since, ZoneId.systemDefault()))
+                    val since = DateText.monthLongYear(DateText.local(friend.since))
                     Text(L("Amis depuis %@", since), style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.75f))
                 }
                 Figures(friend, statistics, Modifier.padding(horizontal = 20.dp).padding(top = 4.dp))
