@@ -1,0 +1,53 @@
+# One friend's own rows under « Séries » (catch-up bd4895b3): B's « Pile à lire » opens B's
+# « Livres » on « À lire », subtitled « Pile à lire »; B's « Liste d'envies » opens the wishlist
+# « Livres » over B's wishes, read-only (no « Retirer », no « Partager »); B's « Statistiques ».
+# Reads only: no cover is opened (a wish's page may describe its book or build its series'
+# catalogue), so no paid call.
+appId: ${APP_ID}
+name: Pile, envies et statistiques de l'ami B
+---
+- runFlow: common/home.yaml
+- runFlow:
+    file: common/tab.yaml
+    env:
+      TAB: "Amis"
+- extendedWaitUntil:
+    visible: "E2E-B"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Pile à lire"
+    direction: DOWN
+- tapOn: "Pile à lire"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      SCREEN: ami-pile
+      LOADED: "(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre) [0-9]{4}|Aucun.*"
+- assertVisible: "Pile à lire"
+- back
+- extendedWaitUntil:
+    visible: "Liste d'envies"
+    timeout: 10000
+- tapOn: "Liste d'envies"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      SCREEN: ami-envies
+      LOADED: "(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre) [0-9]{4}|.*n'a encore aucune envie.*"
+- assertVisible: "Liste d'envies"
+- assertNotVisible: "Retirer"
+- assertNotVisible: "Partager"
+- back
+- extendedWaitUntil:
+    visible: "Statistiques"
+    timeout: 10000
+- tapOn: "Statistiques"
+- runFlow:
+    file: common/shot.yaml
+    env:
+      SCREEN: ami-statistiques
+      LOADED: "STATISTIQUES|Livres lus, année par année"
+- back
+- extendedWaitUntil:
+    visible: "E2E-B"
+    timeout: 10000
