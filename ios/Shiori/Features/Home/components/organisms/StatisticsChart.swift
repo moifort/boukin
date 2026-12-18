@@ -35,6 +35,8 @@ struct StatisticsChart: View {
     var hasAudiobooks = true
     /// A library of recordings only has no pages to chart, likewise.
     var hasPrintedBooks = true
+    /// How tall the bars stand: a friend's page draws them shorter.
+    var barHeight: CGFloat = 84
 
     /// Books first, the one measure every library has; the choice survives a
     /// relaunch, so a reader who listens finds the hours every time.
@@ -181,7 +183,7 @@ struct StatisticsChart: View {
                         if bar.value > 0 {
                             Capsule()
                                 .fill(.white.opacity(index == recordIndex ? 1 : 0.55))
-                                .frame(height: risen ? max(8, 84 * CGFloat(bar.value) / CGFloat(peak)) : 0)
+                                .frame(height: risen ? max(8, barHeight * CGFloat(bar.value) / CGFloat(peak)) : 0)
                                 .opacity(risen ? 1 : 0)
                                 // Each bar a beat after the one before it.
                                 .animation(
@@ -190,7 +192,7 @@ struct StatisticsChart: View {
                                 )
                         }
                     }
-                    .frame(width: 8, height: 84)
+                    .frame(width: 8, height: barHeight)
                     Text(bar.label)
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white.opacity(index == recordIndex ? 0.95 : 0.5))

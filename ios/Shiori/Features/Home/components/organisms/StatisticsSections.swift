@@ -18,6 +18,10 @@ struct StatisticsSections: View {
     var parts: Parts = .all
     /// Every year at once, without « Voir plus »: where the years end the page.
     var showsAllYears = false
+    /// The room above the bars: a friend's page sets them close under its hero.
+    var chartTopPadding: CGFloat = 24
+    /// How tall the bars stand: a friend's page draws them shorter.
+    var chartBarHeight: CGFloat = 84
 
     struct Parts: OptionSet {
         let rawValue: Int
@@ -41,9 +45,10 @@ struct StatisticsSections: View {
                 pagesPerMonth: dashboard.pagesPerMonth,
                 hoursPerMonth: dashboard.hoursPerMonth,
                 hasAudiobooks: !booksOnly && dashboard.hasAudiobooks,
-                hasPrintedBooks: !booksOnly && dashboard.hasPrintedBooks
+                hasPrintedBooks: !booksOnly && dashboard.hasPrintedBooks,
+                barHeight: chartBarHeight
             )
-            .padding(.top, 24)
+            .padding(.top, chartTopPadding)
             .background(alignment: .top) { tint }
             }
 

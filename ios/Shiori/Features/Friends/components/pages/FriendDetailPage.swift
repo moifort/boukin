@@ -89,11 +89,14 @@ struct FriendDetailPage: View {
     private func content(_ friend: Friend) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
-                hero(friend)
-                if let statistics {
-                    statisticsParts(statistics, .chart)
+                // The bars sit close between the figures and the rows.
+                VStack(alignment: .leading, spacing: 20) {
+                    hero(friend)
+                    if let statistics {
+                        statisticsParts(statistics, .chart)
+                    }
+                    links
                 }
-                links
                 if !friendsOfFriend.isEmpty {
                     FriendsOfFriendRail(name: friend.displayName, people: friendsOfFriend) {
                         send(.openFriend($0))
@@ -124,7 +127,9 @@ struct FriendDetailPage: View {
             booksOnly: true,
             parts: parts,
             // The years end the page: all of them, nothing to unfold.
-            showsAllYears: true
+            showsAllYears: true,
+            chartTopPadding: 4,
+            chartBarHeight: 52
         )
         .transition(.opacity)
     }
