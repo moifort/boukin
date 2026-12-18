@@ -64,16 +64,19 @@ onFlowComplete:
       - tapOn:
           text: "E2E-A"
           above: "Lecture en cours"
+# A's books on its pile, through the « Sur sa pile » rail's title: the « Livres » row of a
+# friend's page whose years' bars span many years does not respond (reported, 1309a4b7).
 - scrollUntilVisible:
-    element: "Livres"
+    element: "Sur sa pile"
     direction: DOWN
-- tapOn: "Livres"
-# The mosaic's covers carry no title (reported): among A's recordings, the newest one B sees is
-# 22/11/63, taken from B tonight, not the hidden recording the edit flow made after it.
-- runFlow:
-    file: common/books-format.yaml
-    env:
-      FORMAT: "Livres audio"
+    centerElement: true
+- tapOn: "Sur sa pile"
+# The mosaic's covers carry no title (reported): the newest book of A's pile B sees is 22/11/63,
+# taken from B tonight, not the hidden recording the edit flow made after it. (A pile of one
+# format shows no format to pick.)
+- extendedWaitUntil:
+    visible: "\\S+ 20\\d\\d"
+    timeout: 15000
 - runFlow: common/open-first-cover.yaml
 - extendedWaitUntil:
     visible: "22/11/63.*"

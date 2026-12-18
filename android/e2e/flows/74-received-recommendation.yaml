@@ -18,19 +18,19 @@ onFlowComplete:
     file: common/pick-account.yaml
     env:
       ACCOUNT: "shiori.e2e.b@gmail.com"
-# A book of B's Statistics' years that A neither holds nor wishes for (Solo Leveling when this
-# was written): the friend-books flow wishes one of B's newest for A, and a recommendation A
-# already wishes for is not put forward on its home. B's library is a fixed copy, so the same
+# A book of B's Statistics' years that A neither holds nor wishes for (Chasseur d'épaves): the
+# friend-books flow wishes one of B's newest for A, and a recommendation A already wishes for is
+# not put forward on its home. B's library is a fixed copy, so the same
 # cover comes up every night.
 - tapOn: "LUS EN .*"
 - scrollUntilVisible:
     element: "2025"
     direction: DOWN
     centerElement: true
-- tapOn:
-    rightOf: "46"
-    below: "2026"
-    index: 0
+# The first cover of 2025, by its title: the years' covers carry it now (they were tapped by
+# position, below "2026" and right of "46", until the section was sized from its chart,
+# 4760f89a). Not in A's Goodreads export.
+- tapOn: "Chasseur d'épaves"
 - extendedWaitUntil:
     visible: "Plus d'actions"
     timeout: 15000
@@ -46,8 +46,10 @@ onFlowComplete:
       - tapOn: "E2E-A"
       - takeScreenshot: screens/b-conseille-a-a
       - tapOn: "Envoyer"
+      # « Conseillé à E2E-A » stays 1.4 s, less than a tap can take to return: the sheet closing
+      # itself is what is waited for.
       - extendedWaitUntil:
-          visible: "Conseillé à E2E-A"
+          notVisible: "Annuler"
           timeout: 15000
 - runFlow:
     when:

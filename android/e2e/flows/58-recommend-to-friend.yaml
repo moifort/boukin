@@ -32,7 +32,16 @@ name: Livre conseillé à l'ami B
       - tapOn: "E2E-B"
       - takeScreenshot: screens/conseiller-ami
       - tapOn: "Envoyer"
+      # « Conseillé à E2E-B » stays 1.4 s before the sheet closes itself, less than a tap can take
+      # to return (missed on 2026-12-18): what is checked is what lasts, B shown « Déjà conseillé »
+      # when the sheet is opened again.
       - extendedWaitUntil:
-          visible: "Conseillé à E2E-B"
+          notVisible: "Annuler"
+          timeout: 15000
+      - tapOn: "Plus d'actions"
+      - tapOn: "Partager avec un ami"
+      - extendedWaitUntil:
+          visible: "Déjà conseillé"
           timeout: 15000
       - takeScreenshot: screens/conseille-a-b
+      - tapOn: "Annuler"
