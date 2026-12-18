@@ -78,6 +78,7 @@ import { newBooksCaughtUp } from '~/system/migration/migrations/073-new-books-ca
 import { authorBibliographiesByLanguage } from '~/system/migration/migrations/074-author-bibliographies-by-language'
 import { booksCaughtUpOnDecember18 } from '~/system/migration/migrations/075-books-caught-up-2026-12-18'
 import { illustratedPortraits } from '~/system/migration/migrations/076-illustrated-portraits'
+import { portraitChoices } from '~/system/migration/migrations/077-portrait-choices'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -153,4 +154,5 @@ export const migrations: Migration[] = [
   authorBibliographiesByLanguage,
   booksCaughtUpOnDecember18,
   illustratedPortraits,
+  portraitChoices,
 ]
