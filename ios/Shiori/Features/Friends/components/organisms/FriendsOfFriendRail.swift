@@ -42,17 +42,6 @@ struct FriendsOfFriendRail: View {
             }
             .scrollIndicators(.hidden)
         }
-        .confirmationDialog(
-            Text("Inviter \(inviting?.displayName ?? "") à partager vos bibliothèques ?"),
-            isPresented: Binding(get: { inviting != nil }, set: { if !$0 { inviting = nil } }),
-            titleVisibility: .visible,
-            presenting: inviting
-        ) { person in
-            Button("Envoyer l’invitation") { onInvite(person) }
-                .accessibilityIdentifier("friend-of-friend-invite")
-        } message: { _ in
-            Text("Une notification lui proposera de partager vos bibliothèques.")
-        }
         .onAppear { if let shownInviting { inviting = shownInviting } }
     }
 
@@ -60,6 +49,18 @@ struct FriendsOfFriendRail: View {
         VStack(spacing: 6) {
             AccountAvatarView(avatar: person.avatar, firstName: person.firstName, size: Self.size)
                 .overlay(alignment: .bottomTrailing) { badge(person) }
+                // Asked over the avatar touched, its popover pointing at it.
+                .confirmationDialog(
+                    Text("Inviter \(person.displayName) ?"),
+                    isPresented: Binding(
+                        get: { inviting?.id == person.id },
+                        set: { if !$0, inviting?.id == person.id { inviting = nil } }
+                    ),
+                    titleVisibility: .visible
+                ) {
+                    Button("Envoyer l’invitation") { onInvite(person) }
+                        .accessibilityIdentifier("friend-of-friend-invite")
+                }
             Text(person.displayName)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.white)

@@ -9981,18 +9981,18 @@
         }
       }
     },
-    "Inviter %@ à partager vos bibliothèques ?" : {
+    "Inviter %@ ?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invite %@ to share your libraries?"
+            "value" : "Invite %@?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inviter %@ à partager vos bibliothèques ?"
+            "value" : "Inviter %@ ?"
           }
         }
       }
@@ -19653,22 +19653,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une invitation vous attend"
-          }
-        }
-      }
-    },
-    "Une notification lui proposera de partager vos bibliothèques." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A notification will offer to share your libraries."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une notification lui proposera de partager vos bibliothèques."
           }
         }
       }
