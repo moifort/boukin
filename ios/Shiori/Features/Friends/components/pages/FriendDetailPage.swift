@@ -34,6 +34,8 @@ struct FriendDetailPage: View {
     let errorMessage: String?
     /// The people they share with, the reader aside; empty draws no rail.
     var friendsOfFriend: [FriendOfFriend] = []
+    /// The showcase's: the friend of a friend whose invitation is being confirmed.
+    var shownInviting: FriendOfFriend?
     let onAction: (FriendAction) async -> Void
 
     private static let portraitSize: CGFloat = 160
@@ -105,7 +107,8 @@ struct FriendDetailPage: View {
                         name: friend.displayName,
                         people: friendsOfFriend,
                         onOpen: { send(.openFriend($0)) },
-                        onInvite: { send(.inviteFriend($0)) }
+                        onInvite: { send(.inviteFriend($0)) },
+                        shownInviting: shownInviting
                     )
                     .padding(.top, 10)
                     .transition(.opacity)

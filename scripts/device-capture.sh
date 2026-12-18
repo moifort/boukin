@@ -27,13 +27,13 @@
 #              | kindle-library | audible-library | kindle-source | audible-source
 #              | scan-analyzing | shelf-detecting | title-searching
 #              | review | add-sheet | scan-no-result | scan-failed | shelf-checklist
-#              | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | annex-volume | narrated-recording | reading-progress
+#              | settings-blocked | notifications | notifications-blocked | settings-free | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | annex-volume | narrated-recording | reading-progress
 #              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
 #              | onboarding-audible-connected | onboarding-audible-failed | onboarding-amazon
 #              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books
 #              | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion | awaited-series | series-undated
 #              | announced-volume-out | announced-volume-out-audio
-#              | statistics | statistics-first | genres | genres-first | friend-page | friend-pile | friend-wishlist | friend-wish | friends-one | friends-empty | friends-many
+#              | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-wishlist | friend-wish | friends-one | friends-empty | friends-many
 #              | friends-five | friends-nine | friends-ten
 #              recommending to a friend: recommend-book | recommend-book-sent | recommend-sheet
 #              | recommend-sent | recommend-finished | friend-book-recommended
@@ -75,12 +75,12 @@ screen_flag() {
       | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep | player-queue \
       | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
       | scan-analyzing | shelf-detecting | title-searching \
-      | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free | avatar-picker \
+      | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications | notifications-blocked | settings-free | changelog | profile | profile-free | avatar-picker \
       | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
       | onboarding-audible-failed | onboarding-amazon \
       | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
-      | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-page | friend-pile | friend-wishlist | friend-wish | friends-one | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
+      | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-wishlist | friend-wish | friends-one | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
       | friend-book-recommended | book-friend-comments | friend-book-comments | books | books-pile | books-genre | books-genre-empty \
       | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard)

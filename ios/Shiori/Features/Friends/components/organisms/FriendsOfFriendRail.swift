@@ -10,6 +10,9 @@ struct FriendsOfFriendRail: View {
     let people: [FriendOfFriend]
     let onOpen: (FriendOfFriend) -> Void
     var onInvite: (FriendOfFriend) -> Void = { _ in }
+    /// The showcase's: the person whose invitation is being confirmed, the
+    /// dialog open on the first frame.
+    var shownInviting: FriendOfFriend?
 
     @State private var inviting: FriendOfFriend?
 
@@ -21,7 +24,7 @@ struct FriendsOfFriendRail: View {
                 .padding(.horizontal, 20)
                 .accessibilityLabel(Text("Les amis de \(name)"))
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 16) {
+                HStack(alignment: .top, spacing: 16) {
                     ForEach(people) { person in
                         if person.mutual {
                             Button { onOpen(person) } label: { cell(person) }
@@ -50,6 +53,7 @@ struct FriendsOfFriendRail: View {
         } message: { _ in
             Text("Une notification lui proposera de partager vos bibliothèques.")
         }
+        .onAppear { if let shownInviting { inviting = shownInviting } }
     }
 
     private func cell(_ person: FriendOfFriend) -> some View {
@@ -72,6 +76,7 @@ struct FriendsOfFriendRail: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(width: Self.size + 12)

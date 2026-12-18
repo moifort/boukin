@@ -16,14 +16,14 @@ struct ShowcaseScreen: View {
         "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
         "scan-analyzing", "shelf-detecting", "title-searching",
-        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
+        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -599,11 +599,14 @@ struct ShowcaseScreen: View {
                     shortUid: "a1b2c3d4", isDeletingAccount: false, errorMessage: nil
                 ) { _ in }
             }
-        case "notifications-blocked":
-            // The notifications page once the phone has refused them.
+        case "notifications", "notifications-blocked":
+            // The notifications page, every alert on, or once the phone has
+            // refused them.
             NavigationStack {
                 NotificationSettingsPage(
-                    settings: .preview, blocked: true, errorMessage: nil, saving: false
+                    settings: name == "notifications"
+                        ? NotificationSettings(enabled: Set(AlertKind.allCases), deviceCount: 1) : .preview,
+                    blocked: name == "notifications-blocked", errorMessage: nil, saving: false
                 ) { _ in }
             }
         case "preparation":
@@ -1006,15 +1009,23 @@ struct ShowcaseScreen: View {
                     .modifier(ShowcaseGenreEnd())
                 }
             } }
-        case "friend-page":
-            // Pushed over the Amis tab, as the avatar's "Voir la fiche" opens it.
+        case "friend-page", "friend-page-invite", "friend-page-invited":
+            // Pushed over the Amis tab, as the avatar's "Voir la fiche" opens it;
+            // `friend-page-invite` asks to invite Margaux, `friend-page-invited`
+            // shows her invited (both with -showcase-anchor bottom).
             inTab(.friends) { NavigationStack(path: .constant([0])) {
                 Color.clear.navigationDestination(for: Int.self) { _ in
+                    let people = FriendOfFriend.previews.map { person in
+                        var person = person
+                        if name == "friend-page-invited", person.id == "margaux" { person.invited = true }
+                        return person
+                    }
                     FriendDetailPage(
                         name: Self.camille.displayName, avatar: Self.camille.avatar, friend: Self.camille,
                         backdropURL: Showcase.readingYears.lazy.flatMap(\.books).compactMap(\.coverURL).first,
                         statistics: FriendStatistics(dashboard: Showcase.dashboard, years: Showcase.readingYears),
-                        isLoading: false, errorMessage: nil, friendsOfFriend: FriendOfFriend.previews
+                        isLoading: false, errorMessage: nil, friendsOfFriend: people,
+                        shownInviting: name == "friend-page-invite" ? people.first { $0.id == "margaux" } : nil
                     ) { _ in }
                 }
             } }
