@@ -74,6 +74,17 @@ name: Tour des écrans principaux (showcase)
 - assertVisible: "Voir la fiche d’Hugo"
 - tapOn: "Léa"
 - assertVisible: ".*Dune.*"
+- tapOn:
+    id: "friend-page"
+- extendedWaitUntil:
+    visible: "Amis depuis .*"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "friend-wishlist"
+    direction: DOWN
+- takeScreenshot: screens/amis-fiche
+- runFlow: ../common/back.yaml
 - tapOn: "Accueil"
 - tapOn: "Réglages"
 - takeScreenshot: screens/reglages-complets
