@@ -577,7 +577,7 @@ enum AvatarColor {
 }
 
 """
-A hero of a classic novel a reader may wear as an avatar.
+A literary character a reader may wear as an avatar.
 
 The portraits are drawn for the app and bundled in it; the server keeps only the name. Classics of the public domain sit beside characters of recent books. A build that does not know a newer hero draws the initials instead.
 """
@@ -585,14 +585,29 @@ enum AvatarHero {
   """The portrait of `adamsberg`."""
   ADAMSBERG
 
+  """The portrait of `algernon`."""
+  ALGERNON
+
   """The portrait of `alice`."""
   ALICE
+
+  """The portrait of `annaKarenina`."""
+  ANNA_KARENINA
+
+  """The portrait of `arthur`."""
+  ARTHUR
 
   """The portrait of `arthurDent`."""
   ARTHUR_DENT
 
   """The portrait of `arya`."""
   ARYA
+
+  """The portrait of `asterix`."""
+  ASTERIX
+
+  """The portrait of `benvenuto`."""
+  BENVENUTO
 
   """The portrait of `bilbo`."""
   BILBO
@@ -606,14 +621,38 @@ enum AvatarHero {
   """The portrait of `carl`."""
   CARL
 
+  """The portrait of `chani`."""
+  CHANI
+
+  """The portrait of `cheshireCat`."""
+  CHESHIRE_CAT
+
+  """The portrait of `clarice`."""
+  CLARICE
+
+  """The portrait of `cleopatra`."""
+  CLEOPATRA
+
   """The portrait of `creature`."""
   CREATURE
 
   """The portrait of `daneel`."""
   DANEEL
 
+  """The portrait of `dantes`."""
+  DANTES
+
+  """The portrait of `dartagnan`."""
+  DARTAGNAN
+
+  """The portrait of `denna`."""
+  DENNA
+
   """The portrait of `donut`."""
   DONUT
+
+  """The portrait of `dorianGray`."""
+  DORIAN_GRAY
 
   """The portrait of `dorothy`."""
   DOROTHY
@@ -624,14 +663,59 @@ enum AvatarHero {
   """The portrait of `dupin`."""
   DUPIN
 
+  """The portrait of `elea`."""
+  ELEA
+
+  """The portrait of `elizabethBennet`."""
+  ELIZABETH_BENNET
+
   """The portrait of `ender`."""
   ENDER
+
+  """The portrait of `esmeralda`."""
+  ESMERALDA
+
+  """The portrait of `fatherBrown`."""
+  FATHER_BROWN
+
+  """The portrait of `fitz`."""
+  FITZ
+
+  """The portrait of `fool`."""
+  FOOL
+
+  """The portrait of `fox`."""
+  FOX
+
+  """The portrait of `frodo`."""
+  FRODO
+
+  """The portrait of `galadriel`."""
+  GALADRIEL
 
   """The portrait of `gandalf`."""
   GANDALF
 
+  """The portrait of `gaston`."""
+  GASTON
+
   """The portrait of `geralt`."""
   GERALT
+
+  """The portrait of `goku`."""
+  GOKU
+
+  """The portrait of `grace`."""
+  GRACE
+
+  """The portrait of `guts`."""
+  GUTS
+
+  """The portrait of `haddock`."""
+  HADDOCK
+
+  """The portrait of `hamlet`."""
+  HAMLET
 
   """The portrait of `harry`."""
   HARRY
@@ -648,8 +732,17 @@ enum AvatarHero {
   """The portrait of `invisibleMan`."""
   INVISIBLE_MAN
 
+  """The portrait of `janeEyre`."""
+  JANE_EYRE
+
+  """The portrait of `jeanValjean`."""
+  JEAN_VALJEAN
+
   """The portrait of `kaladin`."""
   KALADIN
+
+  """The portrait of `katia`."""
+  KATIA
 
   """The portrait of `katniss`."""
   KATNISS
@@ -657,11 +750,26 @@ enum AvatarHero {
   """The portrait of `kvothe`."""
   KVOTHE
 
+  """The portrait of `lecter`."""
+  LECTER
+
+  """The portrait of `lightYagami`."""
+  LIGHT_YAGAMI
+
   """The portrait of `lisbeth`."""
   LISBETH
 
+  """The portrait of `littlePrince`."""
+  LITTLE_PRINCE
+
   """The portrait of `lockeLamora`."""
   LOCKE_LAMORA
+
+  """The portrait of `luckyLuke`."""
+  LUCKY_LUKE
+
+  """The portrait of `luffy`."""
+  LUFFY
 
   """The portrait of `luoJi`."""
   LUO_JI
@@ -672,23 +780,83 @@ enum AvatarHero {
   """The portrait of `maigret`."""
   MAIGRET
 
+  """The portrait of `marple`."""
+  MARPLE
+
   """The portrait of `marvin`."""
   MARVIN
+
+  """The portrait of `matilda`."""
+  MATILDA
 
   """The portrait of `merlin`."""
   MERLIN
 
+  """The portrait of `mongo`."""
+  MONGO
+
+  """The portrait of `monkeyKing`."""
+  MONKEY_KING
+
+  """The portrait of `mordecai`."""
+  MORDECAI
+
+  """The portrait of `morgan`."""
+  MORGAN
+
+  """The portrait of `mulan`."""
+  MULAN
+
   """The portrait of `murderbot`."""
   MURDERBOT
+
+  """The portrait of `nami`."""
+  NAMI
+
+  """The portrait of `naruto`."""
+  NARUTO
+
+  """The portrait of `nausicaa`."""
+  NAUSICAA
 
   """The portrait of `nemo`."""
   NEMO
 
+  """The portrait of `nicholai`."""
+  NICHOLAI
+
+  """The portrait of `nighteyes`."""
+  NIGHTEYES
+
+  """The portrait of `obelix`."""
+  OBELIX
+
   """The portrait of `paulAtreides`."""
   PAUL_ATREIDES
 
+  """The portrait of `penelope`."""
+  PENELOPE
+
+  """The portrait of `peterPan`."""
+  PETER_PAN
+
+  """The portrait of `phantom`."""
+  PHANTOM
+
+  """The portrait of `pippi`."""
+  PIPPI
+
   """The portrait of `poirot`."""
   POIROT
+
+  """The portrait of `portia`."""
+  PORTIA
+
+  """The portrait of `quixote`."""
+  QUIXOTE
+
+  """The portrait of `raven`."""
+  RAVEN
 
   """The portrait of `reacher`."""
   REACHER
@@ -699,17 +867,38 @@ enum AvatarHero {
   """The portrait of `rouletabille`."""
   ROULETABILLE
 
+  """The portrait of `sailorMoon`."""
+  SAILOR_MOON
+
+  """The portrait of `scheherazade`."""
+  SCHEHERAZADE
+
   """The portrait of `seldon`."""
   SELDON
 
   """The portrait of `shrike`."""
   SHRIKE
 
+  """The portrait of `smurfette`."""
+  SMURFETTE
+
+  """The portrait of `spirou`."""
+  SPIROU
+
   """The portrait of `timeTraveller`."""
   TIME_TRAVELLER
 
+  """The portrait of `tintin`."""
+  TINTIN
+
   """The portrait of `tyrion`."""
   TYRION
+
+  """The portrait of `ulysses`."""
+  ULYSSES
+
+  """The portrait of `vaelin`."""
+  VAELIN
 
   """The portrait of `vin`."""
   VIN
@@ -722,6 +911,9 @@ enum AvatarHero {
 
   """The portrait of `watney`."""
   WATNEY
+
+  """The portrait of `winston`."""
+  WINSTON
 
   """The portrait of `yeWenjie`."""
   YE_WENJIE
@@ -1497,7 +1689,7 @@ input ChangeAvatarInput {
   """The colour the initials of the first name are drawn on."""
   color: AvatarColor
 
-  """A hero of a classic novel, from the portraits the app bundles."""
+  """A literary character, from the portraits the app bundles."""
   hero: AvatarHero
 
   """
@@ -1522,14 +1714,15 @@ type ChangelogEntry {
   version: String!
 }
 
-"""
-What the onboarding wizard collects.
-
-Only a first name, so the app can address the reader. Vinarium also sizes a cellar grid here; a library has no shape to declare up front.
-"""
+"""The reader’s first name and optional portrait at signup."""
 input CompleteOnboardingInput {
   """The reader's first name."""
   firstName: PersonName!
+
+  """
+  The portrait selected at signup. Omit for a random hero. Ignored on rename.
+  """
+  hero: AvatarHero
 }
 
 """Where a book copied from a friend's shelf lands on the reader's own."""

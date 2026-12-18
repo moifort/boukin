@@ -2,20 +2,23 @@ import CoreImage
 import SwiftUI
 import UIKit
 
-/// A hero of a novel a reader may wear as an avatar: classics of the public
-/// domain beside characters of recent books, each drawn from its book's own
-/// description rather than from any adaptation. The portraits are bundled in
-/// the app; the server keeps only the name.
+/// Portraits are bundled with the app. Their identifiers also persist in
+/// profiles and launch snapshots, independently of the localized captions.
 enum AvatarHero: String, Codable, CaseIterable, Identifiable, Sendable {
-    case alice, dorothy, merlin, dracula
-    case nemo, creature, timeTraveller, invisibleMan
-    case holmes, lupin, dupin, rouletabille
-    case carl, donut, daneel, seldon, yeWenjie, luoJi, shrike, paulAtreides, murderbot, rocky
-    case gandalf, kvothe, vin, lockeLamora, violet, geralt
-    case lisbeth, poirot, maigret, reacher
-    case bilbo, tyrion, arya, harry, hermione, kaladin
-    case ender, watney, katniss, arthurDent, marvin, breq
-    case adamsberg, harryHole, wallander, bosch
+    case ulysses, penelope, scheherazade, monkeyKing, mulan, merlin, arthur, morgan
+    case quixote, elizabethBennet, janeEyre, jeanValjean, esmeralda, dantes, annaKarenina, dartagnan
+    case littlePrince, fox, alice, cheshireCat, dorothy, peterPan, pippi, matilda
+    case tintin, haddock, asterix, obelix, luckyLuke, gaston, spirou, smurfette
+    case goku, naruto, luffy, nami, sailorMoon, nausicaa, guts, lightYagami
+    case harry, hermione, gandalf, bilbo, frodo, galadriel, arya, tyrion
+    case geralt, kvothe, vin, kaladin, lockeLamora, violet, carl, donut
+    case dracula, creature, invisibleMan, dorianGray, phantom, raven, nemo, timeTraveller
+    case holmes, lupin, poirot, marple, maigret, dupin, rouletabille, fatherBrown
+    case lisbeth, adamsberg, harryHole, wallander, bosch, reacher, clarice, lecter
+    case paulAtreides, chani, seldon, daneel, yeWenjie, luoJi, shrike, breq
+    case katniss, ender, watney, rocky, murderbot, arthurDent, marvin, winston
+    case mongo, katia, mordecai, fitz, fool, nighteyes, denna, vaelin
+    case benvenuto, algernon, portia, grace, elea, nicholai, hamlet, cleopatra
 
     var id: String { rawValue }
 
@@ -34,54 +37,118 @@ enum AvatarHero: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var name: LocalizedStringResource {
         switch self {
-        case .alice: "Alice"
-        case .dorothy: "Dorothy"
+        case .ulysses: "Ulysse"
+        case .penelope: "Pénélope"
+        case .scheherazade: "Shéhérazade"
+        case .monkeyKing: "Sun Wukong"
+        case .mulan: "Mulan"
         case .merlin: "Merlin"
-        case .dracula: "Dracula"
-        case .nemo: "Nemo"
-        case .creature: "La Créature"
-        case .timeTraveller: "Le Voyageur"
-        case .invisibleMan: "L'Homme invisible"
-        case .holmes: "Sherlock Holmes"
-        case .lupin: "Arsène Lupin"
-        case .dupin: "Dupin"
-        case .rouletabille: "Rouletabille"
-        case .carl: "Carl"
-        case .donut: "Donut"
-        case .daneel: "Daneel Olivaw"
-        case .seldon: "Hari Seldon"
-        case .yeWenjie: "Ye Wenjie"
-        case .luoJi: "Luo Ji"
-        case .shrike: "Le Gritche"
-        case .paulAtreides: "Paul Atréides"
-        case .murderbot: "AssaSynth"
-        case .rocky: "Rocky"
+        case .arthur: "Arthur"
+        case .morgan: "Morgane"
+        case .quixote: "Don Quichotte"
+        case .elizabethBennet: "Elizabeth Bennet"
+        case .janeEyre: "Jane Eyre"
+        case .jeanValjean: "Jean Valjean"
+        case .esmeralda: "Esmeralda"
+        case .dantes: "Edmond Dantès"
+        case .annaKarenina: "Anna Karénine"
+        case .dartagnan: "D’Artagnan"
+        case .littlePrince: "Le Petit Prince"
+        case .fox: "Le Renard"
+        case .alice: "Alice"
+        case .cheshireCat: "Le Chat du Cheshire"
+        case .dorothy: "Dorothy"
+        case .peterPan: "Peter Pan"
+        case .pippi: "Fifi Brindacier"
+        case .matilda: "Matilda"
+        case .tintin: "Tintin"
+        case .haddock: "Haddock"
+        case .asterix: "Astérix"
+        case .obelix: "Obélix"
+        case .luckyLuke: "Lucky Luke"
+        case .gaston: "Gaston Lagaffe"
+        case .spirou: "Spirou"
+        case .smurfette: "Schtroumpfette"
+        case .goku: "Son Goku"
+        case .naruto: "Naruto"
+        case .luffy: "Luffy"
+        case .nami: "Nami"
+        case .sailorMoon: "Sailor Moon"
+        case .nausicaa: "Nausicaä"
+        case .guts: "Guts"
+        case .lightYagami: "Light Yagami"
+        case .harry: "Cerf de Harry"
+        case .hermione: "Loutre d’Hermione"
         case .gandalf: "Gandalf"
+        case .bilbo: "Bilbo"
+        case .frodo: "Frodon"
+        case .galadriel: "Galadriel"
+        case .arya: "Arya"
+        case .tyrion: "Tyrion"
+        case .geralt: "Geralt"
         case .kvothe: "Kvothe"
         case .vin: "Vin"
+        case .kaladin: "Kaladin"
         case .lockeLamora: "Locke Lamora"
         case .violet: "Violet"
-        case .geralt: "Geralt"
-        case .lisbeth: "Lisbeth Salander"
+        case .carl: "Carl"
+        case .donut: "Princesse Donut"
+        case .dracula: "Dracula"
+        case .creature: "La Créature"
+        case .invisibleMan: "L'Homme invisible"
+        case .dorianGray: "Dorian Gray"
+        case .phantom: "Le Fantôme"
+        case .raven: "Le Corbeau"
+        case .nemo: "Nemo"
+        case .timeTraveller: "Le Voyageur"
+        case .holmes: "Sherlock Holmes"
+        case .lupin: "Arsène Lupin"
         case .poirot: "Hercule Poirot"
+        case .marple: "Miss Marple"
         case .maigret: "Maigret"
-        case .reacher: "Jack Reacher"
-        case .bilbo: "Bilbo"
-        case .tyrion: "Tyrion"
-        case .arya: "Arya"
-        case .harry: "Harry Potter"
-        case .hermione: "Hermione"
-        case .kaladin: "Kaladin"
-        case .ender: "Ender"
-        case .watney: "Mark Watney"
-        case .katniss: "Katniss"
-        case .arthurDent: "Arthur Dent"
-        case .marvin: "Marvin"
-        case .breq: "Breq"
+        case .dupin: "Dupin"
+        case .rouletabille: "Rouletabille"
+        case .fatherBrown: "Père Brown"
+        case .lisbeth: "Lisbeth Salander"
         case .adamsberg: "Adamsberg"
         case .harryHole: "Harry Hole"
         case .wallander: "Wallander"
         case .bosch: "Harry Bosch"
+        case .reacher: "Jack Reacher"
+        case .clarice: "Clarice Starling"
+        case .lecter: "Hannibal Lecter"
+        case .paulAtreides: "Paul Atréides"
+        case .chani: "Chani"
+        case .seldon: "Hari Seldon"
+        case .daneel: "Daneel Olivaw"
+        case .yeWenjie: "Ye Wenjie"
+        case .luoJi: "Luo Ji"
+        case .shrike: "Le Gritche"
+        case .breq: "Breq"
+        case .katniss: "Katniss"
+        case .ender: "Ender"
+        case .watney: "Mark Watney"
+        case .rocky: "Rocky"
+        case .murderbot: "AssaSynth"
+        case .arthurDent: "Arthur Dent"
+        case .marvin: "Marvin"
+        case .winston: "Winston Smith"
+        case .mongo: "Mongo"
+        case .katia: "Katia Grim"
+        case .mordecai: "Mordecai"
+        case .fitz: "Fitz"
+        case .fool: "Le Fou"
+        case .nighteyes: "Œil-de-Nuit"
+        case .denna: "Denna"
+        case .vaelin: "Vaelin Al Sorna"
+        case .benvenuto: "Benvenuto"
+        case .algernon: "Algernon"
+        case .portia: "Portia"
+        case .grace: "Ryland Grace"
+        case .elea: "Éléa"
+        case .nicholai: "Nicholai Hel"
+        case .hamlet: "Hamlet"
+        case .cleopatra: "Cléopâtre"
         }
     }
 
@@ -119,47 +186,82 @@ enum AvatarHero: String, Codable, CaseIterable, Identifiable, Sendable {
         return Color(red: Double(pixel[0]) / 255, green: Double(pixel[1]) / 255, blue: Double(pixel[2]) / 255)
     }
 
-    /// The first twelve, from books in the public domain.
-    var isClassic: Bool {
-        switch self {
-        case .alice, .dorothy, .merlin, .dracula, .nemo, .creature, .timeTraveller, .invisibleMan,
-             .holmes, .lupin, .dupin, .rouletabille: true
-        default: false
-        }
-    }
-
-    var shelf: Shelf {
-        switch self {
-        case .alice, .dorothy, .merlin, .dracula,
-             .gandalf, .kvothe, .vin, .lockeLamora, .violet, .geralt, .carl, .donut,
-             .bilbo, .tyrion, .arya, .harry, .hermione, .kaladin: .fantasy
-        case .nemo, .creature, .timeTraveller, .invisibleMan,
-             .daneel, .seldon, .yeWenjie, .luoJi, .shrike, .paulAtreides, .murderbot, .rocky,
-             .ender, .watney, .katniss, .arthurDent, .marvin, .breq: .scienceFiction
-        case .holmes, .lupin, .dupin, .rouletabille, .lisbeth, .poirot, .maigret, .reacher,
-             .adamsberg, .harryHole, .wallander, .bosch: .crime
-        }
-    }
-
-    /// The rows of the picker, as Netflix groups its profiles by show.
     enum Shelf: CaseIterable, Identifiable {
-        case fantasy, scienceFiction, crime
+        case dungeon, fantasy, scienceFiction, legends, classics, childhood, comics, manga, gothic, crime
 
         var id: Self { self }
 
         var title: LocalizedStringResource {
             switch self {
+            case .dungeon: "Dungeon Crawler Carl"
             case .fantasy: "Fantasy"
             case .scienceFiction: "Science-fiction"
+            case .legends: "Mythes et légendes"
+            case .classics: "Grands classiques"
+            case .childhood: "Jeunesse"
+            case .comics: "Bande dessinée"
+            case .manga: "Manga"
+            case .gothic: "Fantastique"
             case .crime: "Polar"
             }
         }
 
-        /// The heroes of recent books first, the ones a reader knows best; the
-        /// classics after.
         var heroes: [AvatarHero] {
-            let shelved = AvatarHero.allCases.filter { $0.shelf == self }
-            return shelved.filter { !$0.isClassic } + shelved.filter(\.isClassic)
+            switch self {
+            case .dungeon:
+                [
+                    .carl, .donut, .mongo, .katia, .mordecai,
+                ]
+            case .fantasy:
+                [
+                    .kvothe, .denna, .fitz, .fool, .nighteyes, .vaelin,
+                    .benvenuto, .geralt, .vin, .kaladin, .lockeLamora, .violet,
+                    .gandalf, .bilbo, .frodo, .galadriel, .arya, .tyrion,
+                    .harry, .hermione,
+                ]
+            case .scienceFiction:
+                [
+                    .rocky, .grace, .shrike, .seldon, .daneel, .yeWenjie,
+                    .luoJi, .portia, .paulAtreides, .chani, .murderbot, .breq,
+                    .katniss, .ender, .watney, .winston, .arthurDent, .marvin,
+                    .elea, .algernon, .nemo, .timeTraveller,
+                ]
+            case .legends:
+                [
+                    .ulysses, .penelope, .scheherazade, .monkeyKing, .mulan, .merlin,
+                    .arthur, .morgan,
+                ]
+            case .classics:
+                [
+                    .quixote, .elizabethBennet, .janeEyre, .jeanValjean, .esmeralda, .dantes,
+                    .annaKarenina, .dartagnan, .hamlet, .cleopatra,
+                ]
+            case .childhood:
+                [
+                    .littlePrince, .fox, .alice, .cheshireCat, .dorothy, .peterPan,
+                    .pippi, .matilda,
+                ]
+            case .comics:
+                [
+                    .tintin, .haddock, .asterix, .obelix, .luckyLuke, .gaston,
+                    .spirou, .smurfette,
+                ]
+            case .manga:
+                [
+                    .goku, .naruto, .luffy, .nami, .sailorMoon, .nausicaa,
+                    .guts, .lightYagami,
+                ]
+            case .gothic:
+                [
+                    .dracula, .creature, .invisibleMan, .dorianGray, .phantom, .raven,
+                ]
+            case .crime:
+                [
+                    .holmes, .lupin, .poirot, .marple, .maigret, .dupin,
+                    .rouletabille, .fatherBrown, .lisbeth, .adamsberg, .harryHole, .wallander,
+                    .bosch, .reacher, .clarice, .lecter, .nicholai,
+                ]
+            }
         }
     }
 }

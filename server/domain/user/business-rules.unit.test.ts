@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { promptsToShow } from '~/domain/user/business-rules'
+import { promptsToShow, randomHero } from '~/domain/user/business-rules'
+import { AVATAR_HEROES } from '~/domain/user/types'
 
 const nothingSetUp = {
   audibleConnected: false,
@@ -35,4 +36,9 @@ describe('the prompts the home hero shows', () => {
       }),
     ).toEqual([])
   })
+})
+
+test('the random portrait comes from the full catalogue', () => {
+  expect(AVATAR_HEROES).toHaveLength(112)
+  expect(AVATAR_HEROES).toContain(randomHero())
 })

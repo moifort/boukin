@@ -67,8 +67,8 @@ export namespace UserUseCase {
   // (QuotaCommand.grantPremiumWelcome) are the only one-off grant.
   export const completeOnboarding = (
     userId: UserId,
-    input: { firstName: PersonName; language: Language },
-  ) => UserCommand.completeOnboarding(userId, input.firstName, input.language)
+    input: { firstName: PersonName; language: Language; hero?: AvatarHero },
+  ) => UserCommand.completeOnboarding(userId, input.firstName, input.language, input.hero)
 
   // The signed-in reader, as the app asks at each launch. A profile written
   // before the language field takes the app's now: one write, once. A profile

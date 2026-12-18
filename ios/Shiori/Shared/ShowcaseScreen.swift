@@ -16,7 +16,7 @@ struct ShowcaseScreen: View {
         "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
         "scan-analyzing", "shelf-detecting", "title-searching",
-        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "premium-spent",
+        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
@@ -584,6 +584,10 @@ struct ShowcaseScreen: View {
             // Réglages → Version et nouveautés, from the preview notes.
             NavigationStack {
                 ChangelogPage(entries: ChangelogEntry.previews, isLoading: false, errorMessage: nil) {}
+            }
+        case "avatar-picker":
+            Color.clear.sheet(isPresented: .constant(true)) {
+                AvatarPickerSheet(current: .hero(.carl), firstName: "Thibaut") { _ in }
             }
         case "profile", "profile-free":
             // The account page, its subscription row a subscriber's or, for

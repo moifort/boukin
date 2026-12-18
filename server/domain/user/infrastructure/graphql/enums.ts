@@ -3,7 +3,7 @@ import { AVATAR_COLORS, AVATAR_HEROES, type HOME_PROMPTS } from '~/domain/user/t
 
 export const AvatarHeroEnum = builder.enumType('AvatarHero', {
   description:
-    'A hero of a classic novel a reader may wear as an avatar.\n\n' +
+    'A literary character a reader may wear as an avatar.\n\n' +
     'The portraits are drawn for the app and bundled in it; the server keeps only ' +
     'the name. Classics of the public domain sit beside characters of recent books. ' +
     'A build that does not know a newer hero draws the initials instead.',

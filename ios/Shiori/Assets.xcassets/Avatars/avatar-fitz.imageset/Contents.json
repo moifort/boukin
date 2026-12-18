@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "fitz.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

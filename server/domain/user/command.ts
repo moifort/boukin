@@ -1,7 +1,8 @@
 import type { Language } from '~/domain/shared/language'
 import type { PersonName, UserId } from '~/domain/shared/types'
+import { randomHero } from '~/domain/user/business-rules'
 import * as repository from '~/domain/user/infrastructure/repository'
-import type { Avatar, HomePrompt, UserProfile } from '~/domain/user/types'
+import type { Avatar, AvatarHero, HomePrompt, UserProfile } from '~/domain/user/types'
 
 export namespace UserCommand {
   // Persist the profile that marks onboarding done, in the language the app is
@@ -12,6 +13,7 @@ export namespace UserCommand {
     userId: UserId,
     firstName: PersonName,
     language: Language,
+    hero?: AvatarHero,
   ): Promise<UserProfile> => {
     // Memoized per request: the auth gate already read it.
     const profile = await repository.findProfile(userId)
@@ -20,6 +22,8 @@ export namespace UserCommand {
         userId,
         firstName,
         onboardingCompletedAt: new Date(),
+        avatar: { kind: 'hero', hero: hero ?? randomHero() },
+        portraitAssigned: true,
         language,
       })
     await repository.renameProfile(userId, firstName)

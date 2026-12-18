@@ -21,10 +21,8 @@ struct OnboardingScreen: View {
     @Environment(SubscriptionStore.self) private var subscriptions
     @State private var step: OnboardingOrder.Step = .firstName
     @State private var firstName = ""
-    /// Their initials on a colour drawn at random, which the reader keeps or
-    /// changes: iOS hands the iCloud photo to no app, and bare slate looks like
-    /// an account nobody set up.
-    @State private var avatar: AccountAvatar = .tinted(AvatarColor.allCases.randomElement() ?? .blue)
+    /// A single suggestion per wizard, kept unless the reader chooses another avatar.
+    @State private var avatar: AccountAvatar = .hero(AvatarHero.allCases.randomElement() ?? .carl)
     @State private var isSaving = false
     @State private var errorMessage: String?
     /// Which libraries the reader asked to connect.
@@ -216,16 +214,19 @@ struct OnboardingScreen: View {
         onCompleted(firstName.trimmingCharacters(in: .whitespacesAndNewlines), avatar)
     }
 
-    /// After the profile exists, which the avatar hangs off. A failure here
-    /// costs the reader nothing they cannot redo from the profile settings, so
-    /// it is reported and the wizard moves on with the initials.
-    private func keepAvatar() async {
-        guard avatar != .initials else { return }
+    /// Photos and initials use the existing avatar mutation. If that fails,
+    /// display the portrait already persisted on the profile.
+    private func keepAvatar(saved: AccountAvatar) async {
+        if case .hero = avatar {
+            avatar = saved
+            return
+        }
+        guard avatar != saved else { return }
         do {
             avatar = try await client.changeAvatar(avatar)
         } catch {
             _ = reportError(error)
-            avatar = .initials
+            avatar = saved
         }
     }
 
@@ -235,9 +236,9 @@ struct OnboardingScreen: View {
         isSaving = true
         defer { isSaving = false }
         do {
-            try await client.complete(name)
+            let saved = try await client.complete(name, avatar)
             track(.onboardingCompleted)
-            await keepAvatar()
+            await keepAvatar(saved: saved)
             OnboardingLibrariesPending.set(true, for: session.user?.uid)
             withAnimation { step = OnboardingOrder.afterProfile(isPremium: subscriptions.isPremium) }
         } catch {

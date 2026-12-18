@@ -3,8 +3,8 @@ import Foundation
 /// What the onboarding asks of the server and of the background passes, as
 /// closures: `.live` goes through the APIs, a test or a preview builds its own.
 struct OnboardingClient: Sendable {
-    /// Saves the first name.
-    var complete: @Sendable (_ firstName: String) async throws -> Void
+    /// Saves the first name and returns the portrait on the new profile.
+    var complete: @Sendable (_ firstName: String, _ avatar: AccountAvatar) async throws -> AccountAvatar
     /// Keeps the avatar the reader chose, and answers what the server keeps.
     var changeAvatar: @Sendable (AccountAvatar) async throws -> AccountAvatar
     var startSignIn: @Sendable (ImportSource, AmazonMarketplace) async throws -> AmazonLogin
@@ -17,7 +17,7 @@ struct OnboardingClient: Sendable {
 
 extension OnboardingClient {
     static let live = OnboardingClient(
-        complete: { try await OnboardingAPI.completeOnboarding(firstName: $0) },
+        complete: { try await OnboardingAPI.completeOnboarding(firstName: $0, avatar: $1) },
         changeAvatar: { try await OnboardingAPI.changeAvatar($0) },
         startSignIn: { source, marketplace in
             switch source {
@@ -40,7 +40,7 @@ extension OnboardingClient {
 
     /// Accepts everything and starts nothing.
     static let preview = OnboardingClient(
-        complete: { _ in },
+        complete: { _, avatar in avatar },
         changeAvatar: { $0 },
         startSignIn: { _, _ in throw CancellationError() },
         completeSignIn: { _, _ in },

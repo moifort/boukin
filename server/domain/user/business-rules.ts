@@ -1,7 +1,10 @@
+import { sample } from 'lodash-es'
 import type { UserId } from '~/domain/shared/types'
-import { HOME_PROMPTS, type HomePrompt } from '~/domain/user/types'
+import { AVATAR_HEROES, type AvatarHero, HOME_PROMPTS, type HomePrompt } from '~/domain/user/types'
 import { ObjectPath } from '~/system/object-store/primitives'
 import type { ObjectPath as ObjectPathValue } from '~/system/object-store/types'
+
+export const randomHero = (): AvatarHero => sample(AVATAR_HEROES) ?? AVATAR_HEROES[0]
 
 /** Where a reader's avatar photos live in the bucket, derived from the owner
  *  and never chosen by the caller. */

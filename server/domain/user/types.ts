@@ -2,11 +2,7 @@ import type { Language } from '~/domain/shared/language'
 import type { PersonName, UserId } from '~/domain/shared/types'
 import type { ObjectPath } from '~/system/object-store/types'
 
-// The heroes a reader may wear as an avatar, drawn for the app and bundled in
-// it: the server keeps only the name. Classics from the public domain sit beside
-// characters of recent books, each drawn from its book's own description rather
-// than from any adaptation. A new hero is appended, never renamed: installed
-// builds draw the names they know.
+// The apps bundle the illustrations. Keep every identifier stable for installed builds.
 export const AVATAR_HEROES = [
   'alice',
   'dorothy',
@@ -56,6 +52,70 @@ export const AVATAR_HEROES = [
   'harryHole',
   'wallander',
   'bosch',
+  'ulysses',
+  'penelope',
+  'scheherazade',
+  'monkeyKing',
+  'mulan',
+  'arthur',
+  'morgan',
+  'quixote',
+  'elizabethBennet',
+  'janeEyre',
+  'jeanValjean',
+  'esmeralda',
+  'dantes',
+  'annaKarenina',
+  'dartagnan',
+  'littlePrince',
+  'fox',
+  'cheshireCat',
+  'peterPan',
+  'pippi',
+  'matilda',
+  'tintin',
+  'haddock',
+  'asterix',
+  'obelix',
+  'luckyLuke',
+  'gaston',
+  'spirou',
+  'smurfette',
+  'goku',
+  'naruto',
+  'luffy',
+  'nami',
+  'sailorMoon',
+  'nausicaa',
+  'guts',
+  'lightYagami',
+  'frodo',
+  'galadriel',
+  'dorianGray',
+  'phantom',
+  'raven',
+  'marple',
+  'fatherBrown',
+  'clarice',
+  'lecter',
+  'chani',
+  'winston',
+  'mongo',
+  'katia',
+  'mordecai',
+  'fitz',
+  'fool',
+  'nighteyes',
+  'denna',
+  'vaelin',
+  'benvenuto',
+  'algernon',
+  'portia',
+  'grace',
+  'elea',
+  'nicholai',
+  'hamlet',
+  'cleopatra',
 ] as const
 export type AvatarHero = (typeof AVATAR_HEROES)[number]
 
@@ -87,6 +147,8 @@ export type UserProfile = {
   onboardingCompletedAt: Date
   admin?: boolean
   avatar?: Avatar
+  /** Set once when a reader receives a portrait, even if they later choose initials. */
+  portraitAssigned?: boolean
   /** The home prompts the reader said they are not interested in. Absent on
    *  every profile written before them: none turned down. */
   dismissedPrompts?: HomePrompt[]

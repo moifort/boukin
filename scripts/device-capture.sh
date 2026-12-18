@@ -27,7 +27,7 @@
 #              | kindle-library | audible-library | kindle-source | audible-source
 #              | scan-analyzing | shelf-detecting | title-searching
 #              | review | add-sheet | scan-no-result | scan-failed | shelf-checklist
-#              | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | annex-volume | narrated-recording | reading-progress
+#              | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | annex-volume | narrated-recording | reading-progress
 #              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
 #              | onboarding-audible-connected | onboarding-audible-failed | onboarding-amazon
 #              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books
@@ -75,7 +75,7 @@ screen_flag() {
       | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep | player-queue \
       | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
       | scan-analyzing | shelf-detecting | title-searching \
-      | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free \
+      | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | notifications-blocked | settings-free | changelog | profile | profile-free | avatar-picker \
       | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
       | onboarding-audible-failed | onboarding-amazon \
@@ -89,9 +89,9 @@ screen_flag() {
   esac
 }
 
-# What a launch reads once and a link cannot change.
+# The picker sheet inherits the launch appearance. Reopen it for each scheme.
 needs_own_launch() {
-  case "$1" in premium-member | premium-member-store) return 0 ;; *) return 1 ;; esac
+  case "$1" in avatar-picker | premium-member | premium-member-store) return 0 ;; *) return 1 ;; esac
 }
 
 BATCH_DIR=""

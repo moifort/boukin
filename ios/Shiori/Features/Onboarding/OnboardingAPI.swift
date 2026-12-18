@@ -40,15 +40,21 @@ enum OnboardingAPI {
         )
     }
 
-    /// Finishes onboarding: saves the profile. Vinarium also sizes a
-    /// cellar grid here; a library has no shape to declare up front, so a first
-    /// name is all this asks for.
-    static func completeOnboarding(firstName: String) async throws {
-        let input = ShioriGraphQL.CompleteOnboardingInput(firstName: firstName)
-        _ = try await GraphQLHelpers.perform(
+    /// Persist the suggested or selected hero together with the first name.
+    static func completeOnboarding(firstName: String, avatar: AccountAvatar) async throws -> AccountAvatar {
+        var input = ShioriGraphQL.CompleteOnboardingInput(firstName: firstName)
+        if case let .hero(hero) = avatar {
+            input.hero = .some(GraphQLEnum(rawValue: hero.graphQLName))
+        }
+        let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.CompleteOnboardingMutation(input: input),
             changesLibrary: false
+        )
+        return accountAvatar(
+            hero: data.completeOnboarding.avatarHero?.rawValue,
+            color: data.completeOnboarding.avatarColor?.rawValue,
+            url: data.completeOnboarding.avatarUrl
         )
     }
 

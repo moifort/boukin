@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "obelix.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

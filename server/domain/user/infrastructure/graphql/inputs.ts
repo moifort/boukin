@@ -2,11 +2,13 @@ import { builder } from '~/domain/shared/graphql/builder'
 import { AvatarColorEnum, AvatarHeroEnum } from '~/domain/user/infrastructure/graphql/enums'
 
 export const CompleteOnboardingInput = builder.inputType('CompleteOnboardingInput', {
-  description:
-    'What the onboarding wizard collects.\n\n' +
-    'Only a first name, so the app can address the reader. Vinarium also sizes a ' +
-    'cellar grid here; a library has no shape to declare up front.',
+  description: 'The reader’s first name and optional portrait at signup.',
   fields: (t) => ({
+    hero: t.field({
+      type: AvatarHeroEnum,
+      required: false,
+      description: 'The portrait selected at signup. Omit for a random hero. Ignored on rename.',
+    }),
     firstName: t.field({
       type: 'PersonName',
       required: true,
@@ -24,7 +26,7 @@ export const ChangeAvatarInput = builder.inputType('ChangeAvatarInput', {
     hero: t.field({
       type: AvatarHeroEnum,
       required: false,
-      description: 'A hero of a classic novel, from the portraits the app bundles.',
+      description: 'A literary character, from the portraits the app bundles.',
     }),
     color: t.field({
       type: AvatarColorEnum,

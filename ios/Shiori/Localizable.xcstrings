@@ -2761,6 +2761,22 @@
         }
       }
     },
+    "Algernon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algernon"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algernon"
+          }
+        }
+      }
+    },
     "Alice" : {
       "localizations" : {
         "en" : {
@@ -2917,6 +2933,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Analyse de la couverture"
+          }
+        }
+      }
+    },
+    "Anna Karénine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anna Karenina"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anna Karénine"
           }
         }
       }
@@ -3145,6 +3177,22 @@
         }
       }
     },
+    "Arthur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arthur"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arthur"
+          }
+        }
+      }
+    },
     "Arthur Dent" : {
       "localizations" : {
         "en" : {
@@ -3189,6 +3237,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AssaSynth"
+          }
+        }
+      }
+    },
+    "Astérix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asterix"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Astérix"
           }
         }
       }
@@ -4345,6 +4409,38 @@
         }
       }
     },
+    "Bande dessinée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comics"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bande dessinée"
+          }
+        }
+      }
+    },
+    "Benvenuto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benvenuto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benvenuto"
+          }
+        }
+      }
+    },
     "Bibliothèque" : {
       "localizations" : {
         "en" : {
@@ -5033,6 +5129,22 @@
         }
       }
     },
+    "Cerf de Harry" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harry’s stag"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerf de Harry"
+          }
+        }
+      }
+    },
     "Ces séries ne sont plus suivies : elles n'apparaissent ni dans « Séries à continuer », ni dans les sorties, ni sur l'accueil. Leurs tomes restent dans la bibliothèque." : {
       "localizations" : {
         "en" : {
@@ -5157,6 +5269,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette version de Boukin n'est plus compatible avec le serveur. La dernière version est disponible sur l'App Store."
+          }
+        }
+      }
+    },
+    "Chani" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chani"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chani"
           }
         }
       }
@@ -5525,6 +5653,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez une série de votre bibliothèque pour y ranger ce livre avec les autres tomes. Un hors-série — préquelle, nouvelle, guide — se range à part, sous son propre numéro. Videz le nom pour le sortir de sa série."
+          }
+        }
+      }
+    },
+    "Clarice Starling" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clarice Starling"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clarice Starling"
+          }
+        }
+      }
+    },
+    "Cléopâtre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleopatra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléopâtre"
           }
         }
       }
@@ -6873,6 +7033,22 @@
         }
       }
     },
+    "Denna" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denna"
+          }
+        }
+      }
+    },
     "Depuis %@" : {
       "localizations" : {
         "en" : {
@@ -7113,6 +7289,22 @@
         }
       }
     },
+    "Don Quichotte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don Quixote"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don Quichotte"
+          }
+        }
+      }
+    },
     "Donnez des étoiles ou un cœur à vos lectures pour recevoir vos livres du mois" : {
       "localizations" : {
         "en" : {
@@ -7129,18 +7321,18 @@
         }
       }
     },
-    "Donut" : {
+    "Dorian Gray" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Donut"
+            "value" : "Dorian Gray"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Donut"
+            "value" : "Dorian Gray"
           }
         }
       }
@@ -7173,6 +7365,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dracula"
+          }
+        }
+      }
+    },
+    "Dungeon Crawler Carl" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dungeon Crawler Carl"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dungeon Crawler Carl"
           }
         }
       }
@@ -7609,6 +7817,22 @@
         }
       }
     },
+    "D’Artagnan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’Artagnan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’Artagnan"
+          }
+        }
+      }
+    },
     "D’après vos %lld livres" : {
       "localizations" : {
         "en" : {
@@ -7625,6 +7849,22 @@
         }
       }
     },
+    "Edmond Dantès" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edmond Dantès"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edmond Dantès"
+          }
+        }
+      }
+    },
     "Effacer" : {
       "localizations" : {
         "en" : {
@@ -7637,6 +7877,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Effacer"
+          }
+        }
+      }
+    },
+    "Elizabeth Bennet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elizabeth Bennet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elizabeth Bennet"
           }
         }
       }
@@ -7829,6 +8085,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erreur serveur (%lld)"
+          }
+        }
+      }
+    },
+    "Esmeralda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esmeralda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esmeralda"
           }
         }
       }
@@ -8073,6 +8345,22 @@
         }
       }
     },
+    "Fifi Brindacier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pippi Longstocking"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fifi Brindacier"
+          }
+        }
+      }
+    },
     "Filtre" : {
       "localizations" : {
         "en" : {
@@ -8085,6 +8373,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filtre"
+          }
+        }
+      }
+    },
+    "Fitz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitz"
           }
         }
       }
@@ -8117,6 +8421,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Formats"
+          }
+        }
+      }
+    },
+    "Frodon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frodo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frodon"
           }
         }
       }
@@ -8185,6 +8505,22 @@
         }
       }
     },
+    "Galadriel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galadriel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galadriel"
+          }
+        }
+      }
+    },
     "Gandalf" : {
       "localizations" : {
         "en" : {
@@ -8197,6 +8533,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gandalf"
+          }
+        }
+      }
+    },
+    "Gaston Lagaffe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gaston Lagaffe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gaston Lagaffe"
           }
         }
       }
@@ -8425,6 +8777,22 @@
         }
       }
     },
+    "Grands classiques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classics"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grands classiques"
+          }
+        }
+      }
+    },
     "Guetter la sortie audio" : {
       "localizations" : {
         "en" : {
@@ -8489,6 +8857,22 @@
         }
       }
     },
+    "Guts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guts"
+          }
+        }
+      }
+    },
     "Gérer l’abonnement" : {
       "localizations" : {
         "en" : {
@@ -8501,6 +8885,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gérer l’abonnement"
+          }
+        }
+      }
+    },
+    "Haddock" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haddock"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haddock"
+          }
+        }
+      }
+    },
+    "Hamlet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hamlet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hamlet"
+          }
+        }
+      }
+    },
+    "Hannibal Lecter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hannibal Lecter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hannibal Lecter"
           }
         }
       }
@@ -8553,22 +8985,6 @@
         }
       }
     },
-    "Harry Potter" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Harry Potter"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Harry Potter"
-          }
-        }
-      }
-    },
     "Hercule Poirot" : {
       "localizations" : {
         "en" : {
@@ -8581,22 +8997,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hercule Poirot"
-          }
-        }
-      }
-    },
-    "Hermione" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hermione"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hermione"
           }
         }
       }
@@ -9645,6 +10045,22 @@
         }
       }
     },
+    "Jane Eyre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jane Eyre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jane Eyre"
+          }
+        }
+      }
+    },
     "Je n'ai pas aimé, %@/5" : {
       "localizations" : {
         "en" : {
@@ -9689,6 +10105,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je te le conseille."
+          }
+        }
+      }
+    },
+    "Jean Valjean" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jean Valjean"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jean Valjean"
+          }
+        }
+      }
+    },
+    "Jeunesse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Children’s books"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeunesse"
           }
         }
       }
@@ -9753,6 +10201,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaladin"
+          }
+        }
+      }
+    },
+    "Katia Grim" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katia Grim"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katia Grim"
           }
         }
       }
@@ -10253,6 +10717,70 @@
         }
       }
     },
+    "Le Chat du Cheshire" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cheshire Cat"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Chat du Cheshire"
+          }
+        }
+      }
+    },
+    "Le Corbeau" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Raven"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Corbeau"
+          }
+        }
+      }
+    },
+    "Le Fantôme" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Phantom"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Fantôme"
+          }
+        }
+      }
+    },
+    "Le Fou" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Fool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Fou"
+          }
+        }
+      }
+    },
     "Le Gritche" : {
       "localizations" : {
         "en" : {
@@ -10265,6 +10793,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le Gritche"
+          }
+        }
+      }
+    },
+    "Le Petit Prince" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Little Prince"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Petit Prince"
+          }
+        }
+      }
+    },
+    "Le Renard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Fox"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Renard"
           }
         }
       }
@@ -11017,6 +11577,22 @@
         }
       }
     },
+    "Light Yagami" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light Yagami"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light Yagami"
+          }
+        }
+      }
+    },
     "Ligne %lld" : {
       "localizations" : {
         "en" : {
@@ -11433,6 +12009,22 @@
         }
       }
     },
+    "Loutre d’Hermione" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hermione’s otter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loutre d’Hermione"
+          }
+        }
+      }
+    },
     "Lu" : {
       "localizations" : {
         "en" : {
@@ -11525,6 +12117,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lu par Thibault de Montalembert"
+          }
+        }
+      }
+    },
+    "Lucky Luke" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lucky Luke"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lucky Luke"
+          }
+        }
+      }
+    },
+    "Luffy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luffy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luffy"
           }
         }
       }
@@ -11785,6 +12409,22 @@
         }
       }
     },
+    "Matilda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matilda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matilda"
+          }
+        }
+      }
+    },
     "Me prévenir" : {
       "localizations" : {
         "en" : {
@@ -11993,6 +12633,22 @@
         }
       }
     },
+    "Miss Marple" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miss Marple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miss Marple"
+          }
+        }
+      }
+    },
     "Modifie la page où vous en êtes" : {
       "localizations" : {
         "en" : {
@@ -12073,6 +12729,22 @@
         }
       }
     },
+    "Mongo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mongo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mongo"
+          }
+        }
+      }
+    },
     "Monter" : {
       "localizations" : {
         "en" : {
@@ -12085,6 +12757,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Monter"
+          }
+        }
+      }
+    },
+    "Mordecai" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mordecai"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mordecai"
+          }
+        }
+      }
+    },
+    "Morgane" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgan le Fay"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgane"
+          }
+        }
+      }
+    },
+    "Mulan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulan"
+          }
+        }
+      }
+    },
+    "Mythes et légendes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Myths and legends"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mythes et légendes"
           }
         }
       }
@@ -12169,6 +12905,22 @@
         }
       }
     },
+    "Nami" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nami"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nami"
+          }
+        }
+      }
+    },
     "Narrateur" : {
       "localizations" : {
         "en" : {
@@ -12249,6 +13001,22 @@
         }
       }
     },
+    "Naruto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naruto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naruto"
+          }
+        }
+      }
+    },
     "Nationalité" : {
       "localizations" : {
         "en" : {
@@ -12261,6 +13029,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nationalité"
+          }
+        }
+      }
+    },
+    "Nausicaä" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nausicaä"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nausicaä"
           }
         }
       }
@@ -12469,6 +13253,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ni connexion ni mot de passe"
+          }
+        }
+      }
+    },
+    "Nicholai Hel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicholai Hel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicholai Hel"
           }
         }
       }
@@ -13045,6 +13845,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Obélix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obelix"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obélix"
           }
         }
       }
@@ -13801,6 +14617,22 @@
         }
       }
     },
+    "Peter Pan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peter Pan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peter Pan"
+          }
+        }
+      }
+    },
     "Peut-être déjà chez vous" : {
       "localizations" : {
         "en" : {
@@ -14169,6 +15001,22 @@
         }
       }
     },
+    "Portia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portia"
+          }
+        }
+      }
+    },
     "Portrait" : {
       "localizations" : {
         "en" : {
@@ -14389,6 +15237,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Primés"
+          }
+        }
+      }
+    },
+    "Princesse Donut" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Princess Donut"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Princesse Donut"
           }
         }
       }
@@ -14821,6 +15685,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Publication"
+          }
+        }
+      }
+    },
+    "Père Brown" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Father Brown"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Père Brown"
+          }
+        }
+      }
+    },
+    "Pénélope" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penelope"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pénélope"
           }
         }
       }
@@ -15817,6 +16713,22 @@
         }
       }
     },
+    "Ryland Grace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ryland Grace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ryland Grace"
+          }
+        }
+      }
+    },
     "Récemment" : {
       "localizations" : {
         "en" : {
@@ -16037,6 +16949,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sa note et ses commentaires seront perdus. Cette action est définitive."
+          }
+        }
+      }
+    },
+    "Sailor Moon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sailor Moon"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sailor Moon"
           }
         }
       }
@@ -16329,6 +17257,22 @@
         }
       }
     },
+    "Schtroumpfette" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smurfette"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schtroumpfette"
+          }
+        }
+      }
+    },
     "Science-fiction" : {
       "localizations" : {
         "en" : {
@@ -16489,6 +17433,22 @@
         }
       }
     },
+    "Shéhérazade" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheherazade"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shéhérazade"
+          }
+        }
+      }
+    },
     "Signaler un problème ou proposer une idée" : {
       "localizations" : {
         "en" : {
@@ -16501,6 +17461,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signaler un problème ou proposer une idée"
+          }
+        }
+      }
+    },
+    "Son Goku" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son Goku"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son Goku"
           }
         }
       }
@@ -16777,6 +17753,22 @@
         }
       }
     },
+    "Spirou" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spirou"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spirou"
+          }
+        }
+      }
+    },
     "Statistiques" : {
       "localizations" : {
         "en" : {
@@ -16885,6 +17877,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sujet"
+          }
+        }
+      }
+    },
+    "Sun Wukong" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sun Wukong"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sun Wukong"
           }
         }
       }
@@ -17605,6 +18613,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Théâtre"
+          }
+        }
+      }
+    },
+    "Tintin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tintin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tintin"
           }
         }
       }
@@ -18361,6 +19385,22 @@
         }
       }
     },
+    "Ulysse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odysseus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ulysse"
+          }
+        }
+      }
+    },
     "Un ami" : {
       "localizations" : {
         "en" : {
@@ -18597,6 +19637,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utilisateurs"
+          }
+        }
+      }
+    },
+    "Vaelin Al Sorna" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaelin Al Sorna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaelin Al Sorna"
           }
         }
       }
@@ -19733,6 +20789,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wikipédia"
+          }
+        }
+      }
+    },
+    "Winston Smith" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Winston Smith"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Winston Smith"
           }
         }
       }
@@ -21173,6 +22245,22 @@
         }
       }
     },
+    "Éléa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléa"
+          }
+        }
+      }
+    },
     "Étagère" : {
       "localizations" : {
         "en" : {
@@ -21421,6 +22509,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "écoutés"
+          }
+        }
+      }
+    },
+    "Œil-de-Nuit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nighteyes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Œil-de-Nuit"
           }
         }
       }

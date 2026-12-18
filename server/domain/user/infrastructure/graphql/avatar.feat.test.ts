@@ -141,3 +141,30 @@ describe('changing the avatar', () => {
     expect(fake.data('users', reader)).toBeNull()
   })
 })
+
+describe('the first portrait', () => {
+  const signup = (hero?: string) =>
+    graphql({
+      schema,
+      source:
+        'mutation Signup($input: CompleteOnboardingInput!) { completeOnboarding(input: $input) { avatarHero } }',
+      contextValue: { event: { headers: new Headers() }, userId: reader },
+      variableValues: { input: { firstName: 'Alix', hero } },
+    })
+
+  test('keeps the offered portrait and ignores another draw on rename', async () => {
+    const result = await signup('NIGHTEYES')
+    expect(result.errors).toBeUndefined()
+    expect(result.data).toEqual({ completeOnboarding: { avatarHero: 'NIGHTEYES' } })
+    expect((await signup('CARL')).data).toEqual(result.data)
+    expect(me(await change({ hero: 'KATIA' })).avatarHero).toBe('KATIA')
+    expect(me(await change({})).avatarHero).toBeNull()
+  })
+
+  test('assigns a random portrait when an older client supplies none', async () => {
+    const result = await signup()
+    expect(result.errors).toBeUndefined()
+    expect(result.data).toEqual({ completeOnboarding: { avatarHero: expect.any(String) } })
+    expect(fake.data('users', reader)?.portraitAssigned).toBe(true)
+  })
+})

@@ -25,6 +25,9 @@ mutation CompleteOnboarding($input: CompleteOnboardingInput!) {
     userId
     firstName
     onboardingCompleted
+    avatarHero
+    avatarColor
+    avatarUrl
   }
 }
 

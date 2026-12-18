@@ -30,6 +30,7 @@ builder.mutationField('completeOnboarding', (t) =>
     resolve: async (_root, { input }, { userId, event }) => {
       await UserUseCase.completeOnboarding(userId, {
         firstName: input.firstName,
+        hero: input.hero ?? undefined,
         language: languageOf(event),
       })
       return UserQuery.me(userId)

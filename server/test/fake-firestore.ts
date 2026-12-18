@@ -131,10 +131,9 @@ export const createFakeFirestore = () => {
   // Resolve a document write the way Firestore does: FieldValue.delete removes
   // the field, FieldValue.increment sentinels add to the stored number
   // (`operand` is the transform's runtime field), nested maps recurse, and a
-  // merge keeps whatever the write does not name. Only direct ref.set and
-  // ref.update support this — no production code sends
-  // transforms through a batch or a transaction.
-  const resolveWrite = (existing: Doc | undefined, data: Doc, merge: boolean): Doc => {
+  // merge set keeps unnamed nested fields. An update instead replaces
+  // a named map as a whole, leaving other top-level fields alone.
+  const resolveWrite = (existing: Doc | undefined, data: Doc, merge: boolean | 'update'): Doc => {
     const result: Doc = merge ? { ...(existing ?? {}) } : {}
     for (const [key, value] of Object.entries(data)) {
       const current = merge ? existing?.[key] : undefined
@@ -153,7 +152,7 @@ export const createFakeFirestore = () => {
         !(value instanceof Date) &&
         !Array.isArray(value)
       ) {
-        result[key] = resolveWrite(current as Doc | undefined, value as Doc, merge)
+        result[key] = resolveWrite(current as Doc | undefined, value as Doc, merge === true)
       } else {
         result[key] = value
       }
@@ -206,7 +205,7 @@ export const createFakeFirestore = () => {
           throw new Error(`NOT_FOUND: no document to update at ${collection}/${id}`)
         }
         directWrites.push({ type: 'update', collection, id })
-        docsOf(collection).set(id, resolveWrite(existing, data, true))
+        docsOf(collection).set(id, resolveWrite(existing, data, 'update'))
       },
       delete: async () => {
         directWrites.push({ type: 'delete', collection, id })
@@ -396,7 +395,7 @@ export const createFakeFirestore = () => {
                 `NOT_FOUND: no document to update at ${op.ref.collectionPath}/${op.ref.id}`,
               )
             }
-            docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, true))
+            docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, 'update'))
           } else docsOf(op.ref.collectionPath).delete(op.ref.id)
         }
         batch.commits += 1
