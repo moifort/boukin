@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The rails of a friends' shelf: what they are reading, what they hearted,
+/// The rails below the current reading: what friends hearted,
 /// what they finished, what waits on their pile. A rail with nothing in it is
 /// not drawn. With more than one friend shown, each cover says whose it is.
 struct FriendShelfRails: View {
@@ -14,11 +14,10 @@ struct FriendShelfRails: View {
     let onOpen: (FriendsShelfEntry) -> Void
 
     var body: some View {
-        rail("Lecture en cours", shelf.reading, context: .recent, opens: .status(.reading))
         // The title says they are hearted: the foot names the genre instead.
         rail("Derniers coups de cœur", shelf.favorites, context: .genre, opens: .loved)
-        rail("Terminés récemment", shelf.finished, context: .read, opens: .status(.read))
         rail(isOne ? "Sur sa pile" : "Sur leur pile", shelf.pile, context: .pile, opens: .status(.toRead))
+        rail("Terminés récemment", shelf.finished, context: .read, opens: .status(.read))
     }
 
     @ViewBuilder

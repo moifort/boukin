@@ -48,6 +48,45 @@ struct FriendsTabViewModelTests {
         #expect(calls.all.last == "camille")
     }
 
+    @Test func aFailedSwitchNeverPairsAnotherReadersBookWithTheSelectedProfile() async {
+        var client = FriendsClient.preview
+        client.friendsShelf = { ids in
+            guard ids.isEmpty else { throw Boom() }
+            return FriendsShelf.preview
+        }
+        let viewModel = FriendsViewModel(client: client, caching: false)
+        await viewModel.load()
+
+        await viewModel.toggle("camille")
+        #expect(viewModel.shelf.reading.count == 2)
+        #expect(viewModel.shelf == FriendsShelf.preview.narrowed(to: ["camille"]))
+
+        await viewModel.show(only: "leo")
+        #expect(viewModel.soleFriend?.userId == "leo")
+        #expect(viewModel.shelf == FriendsShelf.preview.narrowed(to: ["leo"]))
+
+        await viewModel.toggle("leo")
+        #expect(viewModel.shelf == FriendsShelf.preview)
+    }
+
+    @Test func aFriendWhoStoppedSharingLeavesTheRemainingReadersBooks() async {
+        let friendsNow = Box(Friend.previews)
+        var client = FriendsClient.preview
+        client.friends = { friendsNow.value }
+        client.friendsShelf = { ids in
+            let visible = friendsNow.value.map(\.userId).filter { ids.isEmpty || ids.contains($0) }
+            return visible.isEmpty ? FriendsShelf() : FriendsShelf.preview.narrowed(to: visible)
+        }
+        let viewModel = FriendsViewModel(client: client, caching: false)
+        await viewModel.load()
+        await viewModel.toggle("camille")
+        friendsNow.value = [Friend.previews[1]]
+        await viewModel.load()
+
+        #expect(viewModel.soleFriend?.userId == "leo")
+        #expect(viewModel.shelf == FriendsShelf.preview.narrowed(to: ["leo"]))
+    }
+
     @Test func pickingAnotherFriendReplacesThePick() async {
         let calls = Calls()
         var client = FriendsClient.preview
@@ -140,6 +179,7 @@ struct FriendsTabViewModelTests {
 
         #expect(calls.all == ["camille"])
         #expect(!viewModel.friends.contains { $0.userId == "camille" })
+        #expect(!viewModel.shelf.reading.contains { $0.friendId == "camille" })
         #expect(viewModel.selected == nil)
         #expect(viewModel.errorMessage == nil)
     }

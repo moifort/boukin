@@ -39,7 +39,7 @@ struct FriendsScreen: View {
                 soleFriend: viewModel.soleFriend,
                 myShelf: viewModel.myShelf,
                 hasNoFriend: viewModel.hasNoFriend,
-                isWaiting: viewModel.isEmpty && !viewModel.loaded && viewModel.loadFailed == nil,
+                isWaiting: !viewModel.hasNoFriend && viewModel.shelf.isEmpty && viewModel.isLoading,
                 loadFailed: viewModel.isEmpty ? viewModel.loadFailed : nil,
                 isInviting: viewModel.isInviting,
                 welcomed: welcomed

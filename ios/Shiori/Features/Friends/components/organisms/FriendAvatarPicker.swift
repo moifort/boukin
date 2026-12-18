@@ -49,7 +49,7 @@ struct FriendAvatarPicker: View {
 
     private var showsAll: Bool { items.count > 1 }
     private var isGrid: Bool { items.count > Self.oneRowLimit }
-    private var size: CGFloat { isGrid ? 44 : 62 }
+    private var size: CGFloat { isGrid ? 44 : 49 }
 
     var body: some View {
         ScrollViewReader { reader in
@@ -64,7 +64,7 @@ struct FriendAvatarPicker: View {
                             }
                         }
                     } else {
-                        HStack(alignment: .top, spacing: 14) {
+                        HStack(alignment: .top, spacing: 2) {
                             ForEach(ids, id: \.self) { place($0) }
                         }
                     }
@@ -178,7 +178,7 @@ struct FriendAvatarPicker: View {
     ) -> some View {
         VStack(spacing: 5) {
             disc()
-                .opacity(isFaded ? 0.4 : 1)
+                .opacity(isFaded ? 0.78 : 1)
                 .padding(isGrid ? 3 : 4)
                 .background {
                     if isPicked {

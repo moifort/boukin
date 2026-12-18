@@ -743,12 +743,12 @@ export const FriendsShelfType = builder.objectRef<FriendsShelf>('FriendsShelf').
   description:
     'The friends’ page: what the chosen friends are reading, have hearted, have finished ' +
     'and mean to read. Each rail holds every chosen friend’s books together, the most ' +
-    'recent first, twenty at most. A book marked "do not share" is never among them.',
+    'recent first, twenty at most except with `allReading`. A book marked "do not share" is never among them.',
   fields: (t) => ({
     reading: t.field({
       type: [FriendsShelfEntryType],
       description:
-        'In progress, one book per friend — the one they last touched —, the most recently active first.',
+        'In progress, newest start first. With several friends, one each unless `allReading` is set.',
       resolve: (shelf) => shelf.reading,
     }),
     favorites: t.field({
