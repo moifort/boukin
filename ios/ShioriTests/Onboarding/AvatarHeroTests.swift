@@ -4,6 +4,11 @@ import UIKit
 
 @MainActor
 struct AvatarHeroTests {
+    @Test func fantasyStartsWithDungeonCrawlerCarl() {
+        let portraits: [AvatarHero] = [.carl, .donut, .mongo, .katia, .mordecai]
+        #expect(AvatarHero.Shelf.fantasy.heroes.starts(with: portraits))
+    }
+
     @Test func everyPortraitIsOfferedOnceAndMatchesTheSchema() {
         let offered = AvatarHero.Shelf.allCases.flatMap(\.heroes)
         #expect(offered.count == AvatarHero.allCases.count)

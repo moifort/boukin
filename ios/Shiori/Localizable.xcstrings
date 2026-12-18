@@ -7369,22 +7369,6 @@
         }
       }
     },
-    "Dungeon Crawler Carl" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dungeon Crawler Carl"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dungeon Crawler Carl"
-          }
-        }
-      }
-    },
     "Dupin" : {
       "localizations" : {
         "en" : {

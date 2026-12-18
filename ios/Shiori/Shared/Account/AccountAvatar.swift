@@ -187,13 +187,12 @@ enum AvatarHero: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     enum Shelf: CaseIterable, Identifiable {
-        case dungeon, fantasy, scienceFiction, legends, classics, childhood, comics, manga, gothic, crime
+        case fantasy, scienceFiction, legends, classics, childhood, comics, manga, gothic, crime
 
         var id: Self { self }
 
         var title: LocalizedStringResource {
             switch self {
-            case .dungeon: "Dungeon Crawler Carl"
             case .fantasy: "Fantasy"
             case .scienceFiction: "Science-fiction"
             case .legends: "Mythes et légendes"
@@ -208,12 +207,9 @@ enum AvatarHero: String, Codable, CaseIterable, Identifiable, Sendable {
 
         var heroes: [AvatarHero] {
             switch self {
-            case .dungeon:
-                [
-                    .carl, .donut, .mongo, .katia, .mordecai,
-                ]
             case .fantasy:
                 [
+                    .carl, .donut, .mongo, .katia, .mordecai,
                     .kvothe, .denna, .fitz, .fool, .nighteyes, .vaelin,
                     .benvenuto, .geralt, .vin, .kaladin, .lockeLamora, .violet,
                     .gandalf, .bilbo, .frodo, .galadriel, .arya, .tyrion,
