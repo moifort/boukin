@@ -13,7 +13,14 @@ name: Bibliothèque de l'ami B vue par le lecteur iOS
 - extendedWaitUntil:
     visible: "E2E-B|Shiori Test B"
     timeout: 20000
+- tapOn: "E2E-B|Shiori Test B"
+- extendedWaitUntil:
+    visible:
+      id: "friend-page"
+    timeout: 20000
 - takeScreenshot: screens/amis-rails
+- tapOn:
+    id: "friend-page"
 - scrollUntilVisible:
     element: "Livres"
     direction: DOWN

@@ -1271,6 +1271,40 @@ describe("the friends' page", () => {
     })
   })
 
+  test('the carousel includes every shared reading, beyond both preview limits', async () => {
+    await befriend()
+    await befriendCarol()
+    for (let n = 1; n <= 21; n++) {
+      setSystemTime(new Date(Date.UTC(2026, 8, n)))
+      await addBook(alice, `title: "Volume ${n}", status: READING`)
+    }
+    setSystemTime(new Date('2026-09-22T10:00:00Z'))
+    await addBook(carol, 'title: "Silo", status: READING')
+    const hidden = await addBook(alice, 'title: "Private", status: READING')
+    await as(alice)(`mutation { setBookHidden(id: "${hidden}", hidden: true) { id } }`)
+    setSystemTime()
+
+    const all = await as(bob)(
+      '{ friendsShelf(allReading: true) { reading { friendId book { title } } } }',
+    )
+    expect(all.errors).toBeUndefined()
+    expect(all.data?.friendsShelf).toEqual({
+      reading: [
+        { friendId: 'carol', book: { title: 'Silo' } },
+        ...Array.from({ length: 21 }, (_, index) => ({
+          friendId: 'alice',
+          book: { title: `Volume ${21 - index}` },
+        })),
+      ],
+    })
+    const alone = await as(bob)(
+      '{ friendsShelf(friendIds: ["alice"], allReading: true) { reading { friendId } } }',
+    )
+    expect(alone.data?.friendsShelf).toEqual({
+      reading: Array.from({ length: 21 }, () => ({ friendId: 'alice' })),
+    })
+  })
+
   // "Derniers coups de cœur" full of one friend, "Terminés récemment" of
   // another: with every friend shown, each rail is one book per friend.
   test('gives every rail one book per friend, the most recent first', async () => {

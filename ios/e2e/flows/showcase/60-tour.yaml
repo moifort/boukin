@@ -61,7 +61,30 @@ name: Tour des écrans principaux (showcase)
     file: ../common/shot.yaml
     env:
       SCREEN: amis
-      LOADED: "Lecture en cours|Derniers coups de cœur|Terminés récemment|Lire, c.est mieux à plusieurs"
+      LOADED: "Voir la fiche de Léa"
+- swipe:
+    from:
+      id: "friend-reading-book"
+    direction: UP
+- assertVisible: "Voir la fiche d’Hugo"
+- tapOn: "Léa"
+- tapOn: "Lecture suivante"
+- assertVisible: ".*Dune.*"
+- tapOn: "Tous"
+- assertVisible: "Voir la fiche d’Hugo"
+- tapOn: "Léa"
+- assertVisible: ".*Dune.*"
+- tapOn:
+    id: "friend-page"
+- extendedWaitUntil:
+    visible: "Amis depuis .*"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "friend-wishlist"
+    direction: DOWN
+- takeScreenshot: screens/amis-fiche
+- runFlow: ../common/back.yaml
 - tapOn: "Accueil"
 - tapOn: "Réglages"
 - takeScreenshot: screens/reglages-complets

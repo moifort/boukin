@@ -47,7 +47,7 @@ query FriendWishes($userId: UserId!) {
 # The Amis tab: the chosen friends' books, each rail every friend together.
 # No friend chosen means every friend.
 query FriendsShelf($friendIds: [UserId!]) {
-  friendsShelf(friendIds: $friendIds) {
+  friendsShelf(friendIds: $friendIds, allReading: true) {
     reading {
       ...FriendsShelfEntryRow
     }

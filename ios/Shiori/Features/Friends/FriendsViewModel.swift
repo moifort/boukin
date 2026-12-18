@@ -21,7 +21,10 @@ final class FriendsViewModel {
         self.caching = caching
         friendsCache = caching ? SnapshotCache<[Friend]>("friends-tab-friends", version: 1) : nil
         friends = friendsCache?.read() ?? []
-        if let shelf = shelfCache(for: nil)?.read() { self.shelf = shelf }
+        if let snapshot = shelfCache(for: nil)?.read(), !friends.isEmpty {
+            everyone = snapshot.narrowed(to: friends.map(\.userId))
+            shelf = everyone
+        }
     }
 
     private let client: FriendsClient
@@ -32,6 +35,9 @@ final class FriendsViewModel {
     /// The friend picked. Nil means every friend.
     private(set) var selected: String?
     private(set) var shelf = FriendsShelf()
+    /// A first visit to a friend's filter can use their books from "Tous"
+    /// while the full rails load, even after visiting a different friend.
+    private var everyone = FriendsShelf()
     /// The reader's own shelf, for the page without a friend: what their
     /// friends will see of them.
     private(set) var myShelf: FriendProfile?
@@ -74,23 +80,28 @@ final class FriendsViewModel {
     /// over a page already on screen says nothing.
     func load() async {
         isLoading = true
-        defer { isLoading = false }
         generation += 1
         let current = generation
+        defer { if current == generation { isLoading = false } }
         let pick = selected
         do {
             async let fetchedFriends = client.friends()
             async let fetchedShelf = client.friendsShelf(pick.map { [$0] } ?? [])
             let (newFriends, newShelf) = try await (fetchedFriends, fetchedShelf)
             guard current == generation else { return }
+            if let pick, !newFriends.contains(where: { $0.userId == pick }) {
+                // This reply only covers the departed friend. Reload the
+                // remaining readers together, as the picker now shows them.
+                friends = newFriends
+                await select(nil)
+                return
+            }
             withAnimation(isEmpty ? nil : .smooth) {
                 friends = newFriends
-                // A friend gone since drops out of the pick, and an only
-                // friend is picked without being chosen: a second one arriving
+                // An only friend is picked implicitly. A second one arriving
                 // later finds the page on everyone.
-                selected = newFriends.count < 2 || !newFriends.contains(where: { $0.userId == selected })
-                    ? nil
-                    : selected
+                if newFriends.count < 2 { selected = nil }
+                if selected == nil { everyone = newShelf }
                 shelf = newShelf
             }
             loaded = true
@@ -98,7 +109,7 @@ final class FriendsViewModel {
             write(friends: newFriends, shelf: newShelf, for: pick)
             if newFriends.isEmpty { await loadMyShelf() }
         } catch {
-            guard !isCancellation(error) else { return }
+            guard current == generation, !isCancellation(error) else { return }
             let message = reportError(error)
             if isEmpty { loadFailed = message }
         }
@@ -110,20 +121,24 @@ final class FriendsViewModel {
     func toggle(_ friendId: String) async {
         // The only friend cannot be let go: there is nobody else to show.
         guard friends.count > 1 else { return }
-        selected = selected == friendId ? nil : friendId
-        if let cached = shelfCache(for: selected)?.read() {
-            withAnimation(.smooth) { shelf = cached }
-        }
-        await load()
+        await select(selected == friendId ? nil : friendId)
     }
 
     /// One friend alone, asked for from another tab: the pick is that
     /// friend, whatever was picked before.
     func show(only friendId: String) async {
         guard selected != friendId else { return }
-        selected = friendId
-        if let cached = shelfCache(for: selected)?.read() {
-            withAnimation(.smooth) { shelf = cached }
+        await select(friendId)
+    }
+
+    /// The hero and its profile button must already agree during a switch,
+    /// even if the request fails and this is the first visit to this pick.
+    private func select(_ pick: String?) async {
+        let cached = pick.flatMap { shelfCache(for: $0)?.read() }
+        let visible = friends.map(\.userId).filter { pick == nil || $0 == pick }
+        withAnimation(.smooth) {
+            selected = pick
+            shelf = visible.isEmpty ? FriendsShelf() : (cached ?? everyone).narrowed(to: visible)
         }
         await load()
     }
@@ -144,9 +159,13 @@ final class FriendsViewModel {
     func remove(_ friendId: String) async {
         do {
             try await client.remove(friendId)
+            generation += 1
+            isLoading = false
             withAnimation(.smooth) {
                 friends.removeAll { $0.userId == friendId }
+                everyone = friends.isEmpty ? FriendsShelf() : everyone.narrowed(to: friends.map(\.userId))
                 if selected == friendId || friends.count < 2 { selected = nil }
+                if selected == nil { shelf = everyone }
             }
             NotificationCenter.default.post(name: .shioriDataDidChange, object: nil)
         } catch {
@@ -167,7 +186,7 @@ final class FriendsViewModel {
     private func shelfCache(for pick: String?) -> SnapshotCache<FriendsShelf>? {
         guard caching else { return nil }
         let key = pick ?? "all"
-        return SnapshotCache<FriendsShelf>("friends-tab-shelf-\(key)", version: 1)
+        return SnapshotCache<FriendsShelf>("friends-tab-shelf-\(key)", version: 2)
     }
 
     private func write(friends: [Friend], shelf: FriendsShelf, for pick: String?) {

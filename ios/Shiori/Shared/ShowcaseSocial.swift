@@ -175,6 +175,7 @@ extension Showcase {
             book.status = status
             book.favorite = hearted
             book.shelvedAt = daysAgo(days)
+            if status == .reading { book.startedAt = daysAgo(days) }
             if status == .read { book.finishedAt = daysAgo(days) }
             // No avatar on the book, as the server's shelf rows carry none:
             // the page draws the friends row's.
@@ -187,6 +188,7 @@ extension Showcase {
             reading: [
                 entry("lea", shared("furtifs"), days: 2, status: .reading),
                 entry("hugo", shared("frieren-14"), days: 4, status: .reading),
+                entry("lea", shared("dune"), days: 6, status: .reading),
                 entry("camille", shared("monte-cristo"), days: 9, status: .reading),
             ],
             favorites: [

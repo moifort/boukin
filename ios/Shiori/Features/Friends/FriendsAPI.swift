@@ -445,9 +445,6 @@ enum FriendsAPI {
         return (data.friendWishes ?? []).map { Wish(fields: $0.fragments.wishFields) }
     }
 
-    /// A friend's statistics, from the books they share: their figures and
-    /// the years they read, a cover per book, counted in the device time zone
-    /// as the reader's own. Nil for somebody who is no longer a friend.
     /// The people a friend shares with, the reader aside; empty for a stranger.
     static func friendsOf(friendId: String) async throws -> [FriendOfFriend] {
         #if DEBUG
@@ -469,7 +466,16 @@ enum FriendsAPI {
         }
     }
 
+    /// A friend's statistics, from the books they share: their figures and
+    /// the years they read, a cover per book, counted in the device time zone
+    /// as the reader's own. Nil for somebody who is no longer a friend.
     static func statistics(friendId: String) async throws -> FriendStatistics? {
+        #if DEBUG
+        if Showcase.isOn {
+            guard !Showcase.isAlone, Showcase.friends.contains(where: { $0.userId == friendId }) else { return nil }
+            return FriendStatistics(dashboard: Showcase.dashboard, years: Showcase.readingYears)
+        }
+        #endif
         let data = try await GraphQLHelpers.fetch(
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.FriendStatisticsQuery(userId: friendId, timeZone: TimeZone.current.identifier)

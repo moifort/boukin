@@ -6889,6 +6889,22 @@
         }
       }
     },
+    "Depuis %lld jours" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started %lld days ago"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis %lld jours"
+          }
+        }
+      }
+    },
     "Depuis Goodreads" : {
       "localizations" : {
         "en" : {
@@ -6901,6 +6917,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depuis Goodreads"
+          }
+        }
+      }
+    },
+    "Depuis hier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since yesterday"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis hier"
           }
         }
       }
@@ -7545,22 +7577,6 @@
         }
       }
     },
-    "Détails" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Details"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Détails"
-          }
-        }
-      }
-    },
     "Dév. perso" : {
       "localizations" : {
         "en" : {
@@ -7653,6 +7669,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En cours"
+          }
+        }
+      }
+    },
+    "En cours · %lld sur %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading · %1$lld of %2$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours · %1$lld sur %2$lld"
           }
         }
       }
@@ -10633,6 +10665,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lecture impossible"
+          }
+        }
+      }
+    },
+    "Lecture précédente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture précédente"
+          }
+        }
+      }
+    },
+    "Lecture suivante" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture suivante"
           }
         }
       }
@@ -18645,6 +18709,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voir la fiche"
+          }
+        }
+      }
+    },
+    "Voir la fiche de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View %@’s profile"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir la fiche de %@"
+          }
+        }
+      }
+    },
+    "Voir la fiche d’%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View %@’s profile"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir la fiche d’%@"
           }
         }
       }

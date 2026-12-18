@@ -131,9 +131,17 @@ builder.queryFields((t) => ({
         required: false,
         description: 'The friends chosen on the page; none means every friend.',
       }),
+      allReading: t.arg.boolean({
+        required: false,
+        description: 'Include every shared book in progress, without the preview limits.',
+      }),
     },
     resolve: (_root, args, context) =>
-      FriendshipUseCase.friendsShelf(context.userId, args.friendIds ?? []),
+      FriendshipUseCase.friendsShelf(
+        context.userId,
+        args.friendIds ?? [],
+        args.allReading ?? false,
+      ),
   }),
 
   myShelf: t.field({

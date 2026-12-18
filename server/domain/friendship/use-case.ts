@@ -77,7 +77,7 @@ import { WishUseCase } from '~/domain/wish/use-case'
  *  would take a page of its own, and the point of the screen is the handful at
  *  the top of it. */
 const SHELF_SHOWN = 30
-/** How many books each rail of the friends' page carries, every friend together. */
+/** How many books a preview rail carries, every friend together. */
 const FRIENDS_RAIL_SHOWN = 20
 
 /** One saga a friend is reading, as their own books describe it.
@@ -313,8 +313,9 @@ export namespace FriendshipUseCase {
 
   /** The friends' page: what the chosen friends are reading, have hearted,
    *  have finished and mean to read, each rail their books together, the most
-   *  recent first. With several friends shown, each rail carries one book per
-   *  friend, their most recent. No friend chosen means every friend; an id that is not a
+   *  recent first. The reading carousel asks for all books in progress. Preview
+   *  rails show one book per friend when several friends are shown.
+   *  No friend chosen means every friend. An id that is not a
    *  friend is left out, so a stranger's shelf never comes through.
    *
    *  Reads each chosen friend's shared books once — the cost of one
@@ -322,24 +323,29 @@ export namespace FriendshipUseCase {
   export const friendsShelf = async (
     userId: UserId,
     friendIds: readonly UserId[] = [],
+    allReading = false,
   ): Promise<FriendsShelf> => {
     const everyone = await FriendshipQuery.friendsOf(userId)
     const chosen =
       friendIds.length === 0 ? everyone : everyone.filter((id) => friendIds.includes(id))
+    const readingLimit = allReading ? Number.POSITIVE_INFINITY : FRIENDS_RAIL_SHOWN
     const [owned, shelves] = await Promise.all([
       BookQuery.shelfKeys(userId),
-      Promise.all(chosen.map((friendId) => sharedShelfOf(friendId, FRIENDS_RAIL_SHOWN))),
+      Promise.all(
+        chosen.map((friendId) => sharedShelfOf(friendId, FRIENDS_RAIL_SHOWN, readingLimit)),
+      ),
     ])
     const names = new Map(shelves.map((shelf) => [shelf.userId, shelf.firstName]))
     const mark = markedBy((book) => ownsStory(owned, book))
     const rail = (
       list: (shelf: FriendProfile) => FriendBook[],
       dateOf: (book: FriendBook) => Date | undefined,
+      limit = FRIENDS_RAIL_SHOWN,
     ): FriendsShelfEntry[] =>
       mergedRail(
         shelves.map((shelf) => ({ friendId: shelf.userId, books: list(shelf) })),
         dateOf,
-        FRIENDS_RAIL_SHOWN,
+        limit,
       ).map(({ friendId, book }) => ({
         friendId,
         friendName: names.get(friendId),
@@ -353,7 +359,9 @@ export namespace FriendshipUseCase {
       dateOf: (book: FriendBook) => Date | undefined,
     ) => rail((shelf) => (oneEach ? mostRecentOf(list(shelf), dateOf) : list(shelf)), dateOf)
     return {
-      reading: railOf((shelf) => shelf.reading, railDates.reading),
+      reading: allReading
+        ? rail((shelf) => shelf.reading, railDates.reading, readingLimit)
+        : railOf((shelf) => shelf.reading, railDates.reading),
       favorites: railOf((shelf) => shelf.favorites, railDates.favorites),
       finished: railOf((shelf) => shelf.finished, railDates.finished),
       pile: railOf((shelf) => shelf.pile, railDates.pile),
@@ -918,11 +926,12 @@ const sagaRatingsOf = async (ownerId: UserId): Promise<Map<SagaKey, StarRating>>
 
 /** One reader's shelf as it is shared: what they are reading, most recently
  *  active first; their pile, newest first; their hearts; their sagas. At most
- *  `shown` of each list of books when given. Whether the viewer owns each
+ *  `shown` per list, with a separate limit for books in progress. Whether the viewer owns each
  *  book is left to `marked`, so the two reads can run side by side. */
 const sharedShelfOf = async (
   ownerId: UserId,
   shown = Number.POSITIVE_INFINITY,
+  readingLimit = shown,
 ): Promise<FriendProfile> => {
   const [books, favoriteSagas, ratings, names, figures] = await Promise.all([
     BookQuery.shared(ownerId),
@@ -937,7 +946,7 @@ const sharedShelfOf = async (
   const reading = books
     .filter((book) => book.status === 'reading')
     .sort(shelfOrder)
-    .slice(0, shown)
+    .slice(0, readingLimit)
   const pile = books
     .filter((book) => book.status === 'to-read')
     .sort((left, right) => right.addedAt.getTime() - left.addedAt.getTime())

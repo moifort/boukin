@@ -2770,7 +2770,7 @@ input FriendWishReleaseInput {
 }
 
 """
-The friends’ page: what the chosen friends are reading, have hearted, have finished and mean to read. Each rail holds every chosen friend’s books together, the most recent first, twenty at most. A book marked "do not share" is never among them.
+The friends’ page: what the chosen friends are reading, have hearted, have finished and mean to read. Each rail holds every chosen friend’s books together, the most recent first, twenty at most except with `allReading`. A book marked "do not share" is never among them.
 """
 type FriendsShelf {
   """Hearted, the most recently hearted first."""
@@ -2783,7 +2783,7 @@ type FriendsShelf {
   pile: [FriendsShelfEntry!]!
 
   """
-  In progress, one book per friend — the one they last touched —, the most recently active first.
+  In progress, newest start first. With several friends, one each unless `allReading` is set.
   """
   reading: [FriendsShelfEntry!]!
 }
@@ -5021,6 +5021,9 @@ type Query {
   No `friendIds`, or an empty list, means every friend. An id that is not a friend is left out, so a stranger’s shelf never comes through. A book marked "do not share" appears nowhere here.
   """
   friendsShelf(
+    """Include every shared book in progress, without the preview limits."""
+    allReading: Boolean
+
     """The friends chosen on the page; none means every friend."""
     friendIds: [UserId!]
   ): FriendsShelf!

@@ -7,7 +7,7 @@ enum FriendsAction {
     case openMyBook(FriendBook)
     /// One friend's "Livres", under what the rail tapped shows.
     case openLibrary(Friend, FriendShelfFilter)
-    /// A friend's own page, from their row or their avatar's long press.
+    /// A friend's own page, from their current reading or their avatar's long press.
     case openFriend(Friend)
     case invite
     /// A friend's avatar held, "Retirer" chosen and confirmed.
@@ -15,26 +15,13 @@ enum FriendsAction {
     case refresh
 }
 
-/// The Amis tab, as the Library tab lays itself out: the friends' avatars at
-/// the top, which narrow the whole page — nobody picked shows every friend,
-/// one tapped narrows it to that friend alone, and an only friend stands
-/// picked — then, for one friend, the row of their page, and the rails: what
-/// they are reading, what they hearted, what they finished, what waits on
-/// their pile. A rail with nothing in it is not drawn. One friend shown, a
-/// rail's title opens their "Livres" on what it shows; with every friend
-/// shown, each cover says whose it is.
-///
-/// Nobody shown sharing a book — a friend who added none, or keeps every one
-/// to themselves — the rows and rails give way to an empty state: the rows
-/// would only open empty pages.
-///
-/// Without a friend, the page invites one: the reader's avatar among empty
-/// places, and what their friends will see of their shelf.
+/// The avatars filter both the reading carousel and the shelves beneath it.
+/// With nobody picked, the book in view determines whose page opens.
 struct FriendsPage: View {
     let friends: [Friend]
     let selected: String?
     let shelf: FriendsShelf
-    /// The one friend picked, whose page the row opens and whose "Livres" the rails' titles open.
+    /// The one friend whose "Livres" the rails’ titles open.
     let soleFriend: Friend?
     /// The reader's own shelf, for the page without a friend.
     let myShelf: FriendProfile?
@@ -45,6 +32,16 @@ struct FriendsPage: View {
     /// The friend an invitation just joined, welcomed in the avatars' row.
     var welcomed: String? = nil
     let onAction: (FriendsAction) async -> Void
+
+    /// Remember the visible book per pick, including "Tous". A refresh can
+    /// reorder or remove books, so positions are entry IDs rather than offsets.
+    @State private var positions: [String?: String] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var readingIndex: Int {
+        guard let id = positions[selected] else { return 0 }
+        return shelf.reading.firstIndex { $0.id == id } ?? 0
+    }
 
     var body: some View {
         Group {
@@ -76,32 +73,47 @@ struct FriendsPage: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
-                VStack(alignment: .leading, spacing: 16) {
-                    FriendAvatarPicker(
-                        items: friends.map { .init(id: $0.userId, name: $0.displayName, avatar: $0.avatar) },
-                        selected: selected,
-                        welcomed: welcomed,
-                        onOpen: { id in
-                            if let friend = friends.first(where: { $0.userId == id }) {
-                                Task { await onAction(.openFriend(friend)) }
-                            }
-                        },
-                        onRemove: { id in Task { await onAction(.remove(id)) } }
-                    ) { id in Task { await onAction(.toggle(id)) } }
-                    .accessibilityIdentifier("friends-avatars")
-                    if let soleFriend, !sharesNothing {
-                        // Their page: their books, series, pile, wishlist and statistics.
-                        // The avatar above already names them.
-                        LibraryLinkRow(symbol: "person.crop.circle", title: String(localized: "Détails")) {
-                            Task { await onAction(.openFriend(soleFriend)) }
+                FriendAvatarPicker(
+                    items: friends.map { .init(id: $0.userId, name: $0.displayName, avatar: $0.avatar) },
+                    selected: selected,
+                    welcomed: welcomed,
+                    onOpen: { id in
+                        if let friend = friends.first(where: { $0.userId == id }) {
+                            Task { await onAction(.openFriend(friend)) }
                         }
-                        .accessibilityIdentifier("friend-page")
-                        .padding(.horizontal, 20)
-                        .transition(.opacity)
-                    }
-                }
+                    },
+                    onRemove: { id in Task { await onAction(.remove(id)) } }
+                ) { id in Task { await onAction(.toggle(id)) } }
+                .accessibilityIdentifier("friends-avatars")
                 // Over the rails, so a welcome's confetti fall in front of them.
                 .zIndex(1)
+                if !shelf.reading.isEmpty {
+                    let index = readingIndex
+                    FriendReadingHero(
+                        entries: shelf.reading, index: index,
+                        owner: friends.first { $0.userId == shelf.reading[index].friendId },
+                        onTurn: { positions[selected] = $0 },
+                        onOpen: { entry in Task { await onAction(.openBook(entry)) } },
+                        onProfile: { friend in Task { await onAction(.openFriend(friend)) } }
+                    )
+                    .id(selected)
+                    .transition(.opacity)
+                } else if !isWaiting, !friends.isEmpty, !sharesNothing || soleFriend != nil {
+                    VStack(spacing: 14) {
+                        if !sharesNothing {
+                            Label("Aucune lecture en cours", systemImage: "book")
+                                .font(.headline)
+                                .foregroundStyle(.heroSecondary)
+                        }
+                        if let soleFriend {
+                            FriendProfileButton(friend: soleFriend) {
+                                Task { await onAction(.openFriend(soleFriend)) }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .transition(.opacity)
+                }
                 if sharesNothing {
                     nothingShared
                         .padding(.top, 60)
@@ -112,13 +124,13 @@ struct FriendsPage: View {
             }
             .padding(.top, 4)
             .padding(.bottom, 32)
-            .animation(.smooth, value: selected)
+            .animation(reduceMotion ? nil : .smooth, value: selected)
             .animation(.smooth, value: sharesNothing)
             .background(alignment: .top) {
                 CoverBackdrop(url: backdropURL, fadeHeight: 160, ground: Color(.systemBackground))
                     .frame(height: 760)
                     .offset(y: -300)
-                    .animation(.smooth, value: backdropURL)
+                    .animation(reduceMotion ? nil : .smooth, value: backdropURL)
             }
         }
     }
@@ -162,10 +174,10 @@ struct FriendsPage: View {
         }
     }
 
-    /// The colours under the avatars: the first book in progress, or the
-    /// first of any rail.
+    /// The colours under the avatars follow the book in view.
     private var backdropURL: URL? {
-        (shelf.reading.first ?? shelf.favorites.first ?? shelf.finished.first ?? shelf.pile.first)?.book.book.coverURL
+        if !shelf.reading.isEmpty { return shelf.reading[readingIndex].book.book.coverURL }
+        return (shelf.favorites.first ?? shelf.pile.first ?? shelf.finished.first)?.book.book.coverURL
     }
 }
 
