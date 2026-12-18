@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -37,7 +38,6 @@ object PushRegistrar {
      *  high-importance one takes a new id and this one is removed. */
     private const val FORMER_CHANNEL = "alerts"
     private var currentToken: String? = null
-    private var asked = false
 
     /** The answer the permission prompt owes. */
     var pendingAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
@@ -60,24 +60,47 @@ object PushRegistrar {
 
     private val context: Context get() = AppContext.get()
     private val isReady: Boolean get() = FirebaseApp.getApps(context).isNotEmpty()
+    private val prefs get() = context.getSharedPreferences("push", Context.MODE_PRIVATE)
+    private var asked: Boolean
+        get() = prefs.getBoolean("asked", false)
+        set(value) { prefs.edit().putBoolean("asked", value).apply() }
 
     fun authorization(): NotificationAuthorization {
         val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-        if (Build.VERSION.SDK_INT < 33) return if (enabled) NotificationAuthorization.AUTHORIZED else NotificationAuthorization.DENIED
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val granted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        return authorizationStatus(Build.VERSION.SDK_INT, enabled, granted, asked)
+    }
+
+    internal fun authorizationStatus(
+        sdkInt: Int,
+        enabled: Boolean,
+        granted: Boolean,
+        asked: Boolean,
+    ): NotificationAuthorization {
+        if (sdkInt < 33) return if (enabled) NotificationAuthorization.AUTHORIZED else NotificationAuthorization.DENIED
         return when {
             granted && enabled -> NotificationAuthorization.AUTHORIZED
-            asked || !enabled -> NotificationAuthorization.DENIED
+            // On Android 13+, areNotificationsEnabled() is false until POST_NOTIFICATIONS is
+            // granted: only a granted-then-disabled toggle or a prior refusal means DENIED.
+            granted || asked -> NotificationAuthorization.DENIED
             else -> NotificationAuthorization.NOT_DETERMINED
         }
     }
+
+    /** One kind replaces its last alert when tagged; untagged alerts keep their own id. */
+    internal fun notificationId(tag: String?, messageId: String?): Int =
+        if (tag != null) 0 else messageId.hashCode()
 
     suspend fun requestPermission(): Boolean {
         if (Showcase.isOn) return true
         val granted = when (authorization()) {
             NotificationAuthorization.AUTHORIZED -> true
             NotificationAuthorization.DENIED -> false
-            NotificationAuthorization.NOT_DETERMINED -> (requester?.invoke() ?: false).also { asked = true }
+            NotificationAuthorization.NOT_DETERMINED -> {
+                val prompt = requester ?: return false
+                prompt().also { asked = true }
+            }
         }
         if (granted) refreshRegistration()
         return granted
@@ -94,6 +117,7 @@ object PushRegistrar {
 
     suspend fun register(token: String) {
         currentToken = token
+        if (!isReady || FirebaseAuth.getInstance().currentUser == null) return
         try {
             NotificationsApi.registerDevice(token)
         } catch (error: Exception) {
@@ -126,9 +150,11 @@ class ShioriMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val notification = message.notification ?: return
+        val id = PushRegistrar.notificationId(notification.tag, message.messageId)
+        val requestCode = notification.tag?.hashCode() ?: id
         val open = PendingIntent.getActivity(
             this,
-            0,
+            requestCode,
             Intent(this, MainActivity::class.java)
                 .putExtra(MainActivity.OPEN_NEWS, true)
                 .putExtra("link", message.data["link"])
@@ -146,7 +172,7 @@ class ShioriMessagingService : FirebaseMessagingService() {
             .build()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED || Build.VERSION.SDK_INT < 33) {
             // One kind replaces its last alert, as the server's tag asks; the iOS thread.
-            NotificationManagerCompat.from(this).notify(notification.tag, message.messageId.hashCode(), shown)
+            NotificationManagerCompat.from(this).notify(notification.tag, id, shown)
         }
     }
 }
