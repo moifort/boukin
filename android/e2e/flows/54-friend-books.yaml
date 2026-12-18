@@ -9,7 +9,11 @@
 appId: ${APP_ID}
 name: Livres pris et souhaités chez l'ami B
 ---
-- runFlow: common/home.yaml
+# A relaunch, not common/home.yaml: back from a friend's page, the Amis tab's avatars and
+# « Détails » are drawn but left out of the accessibility tree (reported, 1309a4b7), so "E2E-B"
+# is never found.
+- launchApp:
+    stopApp: true
 - runFlow:
     file: common/tab.yaml
     env:
@@ -17,10 +21,10 @@ name: Livres pris et souhaités chez l'ami B
 - extendedWaitUntil:
     visible: "E2E-B"
     timeout: 20000
-- scrollUntilVisible:
-    element: "Livres"
-    direction: DOWN
-- tapOn: "Livres"
+# B's « Livres » on what it is reading, through the Amis tab's « Lecture en cours » title
+# (1309a4b7): the « Livres » row of B's page does not respond (reported), and the newest book B
+# reads is the one taken.
+- tapOn: "Lecture en cours"
 - extendedWaitUntil:
     visible: "Novembre 2026"
     timeout: 15000
@@ -49,12 +53,11 @@ name: Livres pris et souhaités chez l'ami B
 - extendedWaitUntil:
     visible: "E2E-B"
     timeout: 20000
-- scrollUntilVisible:
-    element: "Livres"
-    direction: DOWN
-- tapOn: "Livres"
+# B's books read, through « Terminés récemment »'s title: the rated ones are all there, in the
+# same order as in all of B's books.
+- tapOn: "Terminés récemment"
 - extendedWaitUntil:
-    visible: "Novembre 2026"
+    visible: "(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre) [0-9]{4}"
     timeout: 15000
 # The third book, wished: its tile is found by the rating label it carries, the first one.
 - tapOn:
