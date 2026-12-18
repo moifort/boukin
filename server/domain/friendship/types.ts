@@ -19,6 +19,9 @@ export type Invitation = {
   userId: UserId
   createdAt: Date
   expiresAt: Date
+  /** The friends of friends it was sent to by a push, each once: asking again
+   *  for the same person while it stands sends nothing more. */
+  sentTo?: UserId[]
 }
 
 /** Two readers who share their libraries.
@@ -47,14 +50,17 @@ export type Friend = {
 }
 
 /** Somebody a friend shares with, as the friend's page shows them: their
- *  first name and the hero or colour they wear. Their id travels only when
- *  they are the reader's friend too, whose page the reader may open. */
+ *  first name and the hero or colour they wear. Their id opens their page when
+ *  they are the reader's friend too, and names whom to invite when not; it
+ *  opens nothing else, every read of a library checking the friendship. */
 export type FriendOfFriend = {
-  userId?: UserId
+  userId: UserId
   firstName?: string
   avatar?: Avatar
   /** Also the reader's friend. */
   mutual: boolean
+  /** Sent the reader's standing invitation already. */
+  invited: boolean
 }
 
 /** What a friend said of a story the reader also keeps: their stars, their

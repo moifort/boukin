@@ -348,8 +348,17 @@ export const FriendOfFriendType = builder.objectRef<FriendOfFriend>('FriendOfFri
     userId: t.field({
       type: 'UserId',
       nullable: true,
-      description: 'Theirs only when they are the reader’s friend too, whose page opens.',
-      resolve: (person) => person.userId ?? null,
+      description:
+        'Opens their page when they are the reader’s friend too, names whom to invite when ' +
+        'not. Never null since the invitation; nullable for the builds that read it as a ' +
+        'friend’s mark.',
+      resolve: (person) => person.userId,
+    }),
+    invited: t.boolean({
+      description:
+        'The reader’s standing invitation was sent to them already. Always false for a ' +
+        'friend of the reader.',
+      resolve: (person) => person.invited,
     }),
     firstName: t.string({
       nullable: true,

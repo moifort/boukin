@@ -379,3 +379,26 @@ export const opinionsOf = (
     }
   })
 }
+
+/** The push a friend of a friend receives with the reader's invitation: the
+ *  reader's first name over a line naming the friend they share, in the
+ *  recipient's language. */
+export const invitationAlertOf = (
+  language: string,
+  senderName: string | undefined,
+  sharedFriendName: string | undefined,
+): { title: string; body: string } => {
+  if (language === 'fr')
+    return {
+      title: senderName ?? 'Un lecteur',
+      body: sharedFriendName
+        ? `Je t’invite à partager nos bibliothèques. Nous avons ${sharedFriendName} en commun.`
+        : 'Je t’invite à partager nos bibliothèques.',
+    }
+  return {
+    title: senderName ?? 'A reader',
+    body: sharedFriendName
+      ? `Let’s share our libraries. We both know ${sharedFriendName}.`
+      : 'Let’s share our libraries.',
+  }
+}

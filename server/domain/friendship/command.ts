@@ -36,6 +36,11 @@ export namespace FriendshipCommand {
     })
   }
 
+  /** Remember that the invitation went to a friend of a friend, so asking
+   *  again for them while it stands sends nothing more. */
+  export const recordSent = (invitation: Invitation, to: UserId): Promise<Invitation> =>
+    repository.saveInvitation({ ...invitation, sentTo: [...(invitation.sentTo ?? []), to] })
+
   /** Take an invitation up.
    *
    *  The code is spent on success: it opened the library it was meant to open,

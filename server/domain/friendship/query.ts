@@ -1,5 +1,5 @@
 import * as repository from '~/domain/friendship/infrastructure/repository'
-import type { Friendship } from '~/domain/friendship/types'
+import type { Friendship, Invitation } from '~/domain/friendship/types'
 import type { UserId } from '~/domain/shared/types'
 
 export namespace FriendshipQuery {
@@ -15,4 +15,11 @@ export namespace FriendshipQuery {
    *  somebody else's books goes through this. */
   export const areFriends = async (userId: UserId, otherId: UserId): Promise<boolean> =>
     (await friendsOf(userId)).includes(otherId)
+
+  /** The reader's invitation still standing, if they have one. */
+  export const standingInvitationOf = async (
+    userId: UserId,
+    now = new Date(),
+  ): Promise<Invitation | undefined> =>
+    (await repository.findInvitationsBy(userId)).find((invitation) => invitation.expiresAt > now)
 }

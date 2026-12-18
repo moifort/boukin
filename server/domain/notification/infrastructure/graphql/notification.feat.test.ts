@@ -27,6 +27,7 @@ describe('the notification settings', () => {
         { kind: 'DIGEST', enabled: true },
         { kind: 'DISCOVERIES', enabled: true },
         { kind: 'RECOMMENDATION', enabled: true },
+        { kind: 'INVITATION', enabled: true },
       ],
       deviceCount: 0,
     })
@@ -50,6 +51,7 @@ describe('the notification settings', () => {
         { kind: 'DIGEST', enabled: true },
         { kind: 'DISCOVERIES', enabled: true },
         { kind: 'RECOMMENDATION', enabled: true },
+        { kind: 'INVITATION', enabled: true },
       ],
     })
   })

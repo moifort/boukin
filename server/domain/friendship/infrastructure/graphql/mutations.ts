@@ -61,6 +61,34 @@ builder.mutationFields((t) => ({
     },
   }),
 
+  inviteFriendOfFriend: t.boolean({
+    description:
+      'Send the reader’s invitation to somebody a friend shares with, by a push that ' +
+      'opens it, in their language.\n\n' +
+      'It is the invitation `inviteFriend` answers, standing a week; it goes to each ' +
+      'person once while it stands, so asking again sends nothing more and answers true. ' +
+      'Fails with `NOT_FOUND` when the friend is not the reader’s or the person not the ' +
+      'friend’s, and `BAD_USER_INPUT` for the reader’s own friend or the reader.',
+    args: {
+      friendId: t.arg({ type: 'UserId', required: true, description: 'The friend they share' }),
+      userId: t.arg({ type: 'UserId', required: true, description: 'Whom to invite' }),
+    },
+    resolve: async (_root, args, context) => {
+      const outcome = await FriendshipUseCase.inviteFriendOfFriend(
+        context.userId,
+        args.friendId,
+        args.userId,
+        await languageOfReader(context),
+      )
+      return match(outcome)
+        .with('sent', () => true)
+        .with('not-friends', () => notFound('Friend not found'))
+        .with('not-found', () => notFound('Not a friend of that friend'))
+        .with('already-friends', () => badUserInput('Already your friend'))
+        .exhaustive()
+    },
+  }),
+
   removeFriend: t.boolean({
     description:
       'Stop sharing libraries with somebody.\n\n' +

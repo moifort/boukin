@@ -3,8 +3,8 @@ import { builder } from '~/domain/shared/graphql/builder'
 export const AlertKindEnum = builder.enumType('AlertKind', {
   description:
     'An alert the reader can switch off; every one starts on. Each says ' +
-    'something new for the reader: a book coming out, the month’s discoveries made, or a ' +
-    'book a friend recommends.',
+    'something new for the reader: a book coming out, the month’s discoveries made, a ' +
+    'book a friend recommends, or a friend of a friend inviting them.',
   values: {
     TRANSLATION: {
       value: 'translation',
@@ -22,6 +22,11 @@ export const AlertKindEnum = builder.enumType('AlertKind', {
     RECOMMENDATION: {
       value: 'recommendation',
       description: 'A book a friend finished and recommended to the reader, the moment it is sent.',
+    },
+    INVITATION: {
+      value: 'invitation',
+      description:
+        'A friend of a friend sending their invitation to share libraries, the moment it is sent.',
     },
   } as const,
 })

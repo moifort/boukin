@@ -13,7 +13,19 @@ mock.module('~/system/object-store', () => ({
   objectStore: () => ({ downloadUrl: async () => 'https://fake.store/cover' }),
 }))
 
+const pushed: { title: string; body: string; link?: string }[] = []
+mock.module('~/system/apns', () => ({
+  Apns: {
+    send: async (_device: unknown, message: { title: string; body: string; link?: string }) => {
+      pushed.push(message)
+      return 'sent'
+    },
+  },
+}))
+
 const { FriendshipUseCase } = await import('~/domain/friendship/use-case')
+const { NotificationCommand } = await import('~/domain/notification/command')
+const { DeviceToken } = await import('~/domain/notification/primitives')
 
 const reader = 'reader' as UserId
 const friend = 'friend' as UserId
@@ -258,7 +270,7 @@ describe('a friend’s friends', () => {
       since: yesterday,
     })
 
-  test('the reader’s own friends first, carrying their id; the others nameless of id', async () => {
+  test('the reader’s own friends first, then the others, each with the id to reach them by', async () => {
     befriend(friend, third)
     befriend(friend, stranger)
     befriend(reader, third)
@@ -276,13 +288,70 @@ describe('a friend’s friends', () => {
     const people = await FriendshipUseCase.friendsOfFriend(reader, friend)
 
     expect(people).toEqual([
-      { userId: third, firstName: 'Zoé', avatar: { kind: 'hero', hero: 'alice' }, mutual: true },
-      { firstName: 'Alex', mutual: false },
+      {
+        userId: third,
+        firstName: 'Zoé',
+        avatar: { kind: 'hero', hero: 'alice' },
+        mutual: true,
+        invited: false,
+      },
+      { userId: stranger, firstName: 'Alex', mutual: false, invited: false },
     ])
   })
 
   test('a stranger’s friends are refused', async () => {
     befriend(stranger, third)
     expect(await FriendshipUseCase.friendsOfFriend(reader, stranger)).toBe('not-friends')
+  })
+})
+
+describe('inviting a friend’s friend', () => {
+  const margaux = 'margaux' as UserId
+  const stranger = 'stranger' as UserId
+
+  beforeEach(async () => {
+    pushed.length = 0
+    fake.seed('friendships', 'friend--margaux', {
+      id: 'friend--margaux',
+      userIds: [friend, margaux],
+      since: yesterday,
+    })
+    fake.seed('users', reader, { userId: reader, firstName: 'Alix' })
+    fake.seed('users', margaux, { userId: margaux, firstName: 'Margaux', language: 'en' })
+    await NotificationCommand.registerDevice(margaux, DeviceToken('ab'.repeat(32)), 'production')
+  })
+
+  test('pushes the reader’s invitation once, in the recipient’s language, opening it', async () => {
+    expect(await FriendshipUseCase.inviteFriendOfFriend(reader, friend, margaux, 'fr', now)).toBe(
+      'sent',
+    )
+    expect(await FriendshipUseCase.inviteFriendOfFriend(reader, friend, margaux, 'fr', now)).toBe(
+      'sent',
+    )
+
+    expect(pushed).toHaveLength(1)
+    expect(pushed[0].title).toBe('Alix')
+    expect(pushed[0].body).toBe('Let’s share our libraries. We both know Camille.')
+    expect(pushed[0].link).toMatch(/^shiori:\/\/invite\/[A-Z0-9]{8}$/)
+    const people = await FriendshipUseCase.friendsOfFriend(reader, friend, now)
+    expect(people).toContainEqual(expect.objectContaining({ userId: margaux, invited: true }))
+  })
+
+  test('refuses a stranger’s friends, a stranger, and the reader’s own friend', async () => {
+    fake.seed('friendships', 'margaux--stranger', {
+      id: 'margaux--stranger',
+      userIds: [margaux, stranger],
+      since: yesterday,
+    })
+    expect(await FriendshipUseCase.inviteFriendOfFriend(reader, margaux, stranger, 'fr', now)).toBe(
+      'not-friends',
+    )
+    expect(await FriendshipUseCase.inviteFriendOfFriend(reader, friend, stranger, 'fr', now)).toBe(
+      'not-found',
+    )
+    expect(await FriendshipUseCase.inviteFriendOfFriend(reader, friend, reader, 'fr', now)).toBe(
+      'already-friends',
+    )
+    expect(pushed).toEqual([])
   })
 })

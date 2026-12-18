@@ -245,7 +245,7 @@ builder.queryFields((t) => ({
     description:
       'The people a friend shares with, the reader aside: the reader’s own friends among ' +
       'them first, then the others, each group by first name. A first name and an avatar ' +
-      'each, never a photo; an id only for the reader’s own friends. Null for a stranger.',
+      'each, never a photo, and the id to open or invite them by. Null for a stranger.',
     args: { userId: t.arg({ type: 'UserId', required: true, description: 'The friend' }) },
     resolve: async (_root, args, context) => {
       const people = await FriendshipUseCase.friendsOfFriend(context.userId, args.userId)
