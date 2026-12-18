@@ -68,7 +68,10 @@ name: Tour des écrans principaux (showcase)
     direction: UP
 - assertVisible: "Voir la fiche d’Hugo"
 - tapOn: "Léa"
-- tapOn: "Lecture suivante"
+- swipe:
+    from:
+      id: "friend-reading-book"
+    direction: UP
 - assertVisible: ".*Dune.*"
 - tapOn: "Tous"
 - assertVisible: "Voir la fiche d’Hugo"

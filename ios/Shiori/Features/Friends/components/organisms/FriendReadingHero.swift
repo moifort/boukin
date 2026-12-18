@@ -42,6 +42,14 @@ struct FriendReadingHero: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("friend-reading-book")
+                    .accessibilityActions {
+                        if hasPrevious {
+                            Button("Lecture précédente") { turn(-1) }
+                        }
+                        if hasNext {
+                            Button("Lecture suivante") { turn(1) }
+                        }
+                    }
                     if let owner {
                         FriendProfileButton(friend: owner) { onProfile(owner) }
                     }
@@ -61,7 +69,7 @@ struct FriendReadingHero: View {
                 }
             ))
             .overlay(alignment: .trailing) {
-                if entries.count > 1 { controls.offset(x: 16) }
+                if entries.count > 1 { pageIndicator }
             }
             .padding(.horizontal, 20)
         }
@@ -130,31 +138,18 @@ struct FriendReadingHero: View {
         }
     }
 
-    private var controls: some View {
-        VStack(spacing: 0) {
-            Button { turn(-1) } label: {
-                Image(systemName: "chevron.up").frame(width: 40, height: 44).contentShape(.rect)
+    private var pageIndicator: some View {
+        // Bound the dots even when every friend is shown.
+        let start = max(0, min(index - 2, entries.count - 5))
+        return VStack(spacing: 5) {
+            ForEach(start..<min(start + 5, entries.count), id: \.self) { position in
+                Capsule()
+                    .fill(.primary.opacity(position == index ? 1 : 0.35))
+                    .frame(width: 6, height: position == index ? 20 : 6)
             }
-            .accessibilityLabel("Lecture précédente")
-            .disabled(!hasPrevious)
-            // Bound the dots even when every friend is shown.
-            let start = max(0, min(index - 2, entries.count - 5))
-            VStack(spacing: 5) {
-                ForEach(start..<min(start + 5, entries.count), id: \.self) { position in
-                    Capsule()
-                        .fill(.primary.opacity(position == index ? 1 : 0.35))
-                        .frame(width: 6, height: position == index ? 20 : 6)
-                }
-            }
-            .accessibilityHidden(true)
-            Button { turn(1) } label: {
-                Image(systemName: "chevron.down").frame(width: 40, height: 44).contentShape(.rect)
-            }
-            .accessibilityLabel("Lecture suivante")
-            .disabled(!hasNext)
         }
-        .font(.caption.weight(.bold))
-        .buttonStyle(.plain)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func turn(_ step: Int) {
