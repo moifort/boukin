@@ -100,6 +100,17 @@ struct AuthRoot: View {
                 goodreadsFile = GoodreadsFile(url: url)
             }
         }
+        // A friend of a friend's invitation, tapped in its notification.
+        .onReceive(NotificationCenter.default.publisher(for: .shioriOpenInvitation)) { _ in
+            if let code = PushRegistrar.shared.takePendingInvitation() {
+                invitationRequest = InvitationRequest(code: code)
+            }
+        }
+        .onAppear {
+            if let code = PushRegistrar.shared.takePendingInvitation() {
+                invitationRequest = InvitationRequest(code: code)
+            }
+        }
         // Only once the reader is in: the onboarding offers Goodreads itself.
         .fullScreenCover(item: route == .ready ? $goodreadsFile : .constant(nil)) { file in
             GoodreadsImportScreen(mode: .settings, file: file.url) { _ in goodreadsFile = nil }

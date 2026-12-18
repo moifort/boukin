@@ -279,7 +279,13 @@ query FriendFriends($userId: UserId!) {
     avatarHero
     avatarColor
     mutual
+    invited
   }
+}
+
+# Sends the reader's invitation to somebody a friend shares with, by a push.
+mutation InviteFriendOfFriend($friendId: UserId!, $userId: UserId!) {
+  inviteFriendOfFriend(friendId: $friendId, userId: $userId)
 }
 
 # A friend's statistics page, drawn as the reader's own: their figures and the

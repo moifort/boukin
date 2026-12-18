@@ -196,7 +196,7 @@ extension FriendOfFriend {
     static let previews: [FriendOfFriend] = [
         FriendOfFriend(id: "lea", userId: "lea", firstName: "Léa", avatarHero: "HERMIONE", mutual: true),
         FriendOfFriend(id: "hugo", userId: "hugo", firstName: "Hugo", avatarColor: "green", mutual: true),
-        FriendOfFriend(id: "other-2", firstName: "Margaux", avatarHero: "ARYA", mutual: false),
-        FriendOfFriend(id: "other-3", firstName: "Paul", avatarColor: "orange", mutual: false),
+        FriendOfFriend(id: "margaux", userId: "margaux", firstName: "Margaux", avatarHero: "ARYA", mutual: false),
+        FriendOfFriend(id: "paul", userId: "paul", firstName: "Paul", avatarColor: "orange", mutual: false, invited: true),
     ]
 }

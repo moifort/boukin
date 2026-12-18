@@ -20,6 +20,7 @@ struct FriendScreen: View {
     @State private var openBook: Book?
     @State private var route: FriendsRoute?
     @State private var openFriend: FriendPageDestination?
+    @State private var inviteError: String?
 
     var body: some View {
         FriendDetailPage(
@@ -38,6 +39,8 @@ struct FriendScreen: View {
             case let .openFriend(person):
                 guard let userId = person.userId else { return }
                 openFriend = FriendPageDestination(friendId: userId, name: person.displayName, avatar: person.avatar)
+            case let .inviteFriend(person):
+                await invite(person)
             default:
                 guard let friend else { return }
                 switch action {
@@ -50,12 +53,39 @@ struct FriendScreen: View {
             }
         }
         .task { await load() }
+        .alert(
+            "Invitation non envoyée",
+            isPresented: Binding(get: { inviteError != nil }, set: { if !$0 { inviteError = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(inviteError ?? "")
+        }
         .navigationDestination(item: $route) { FriendsRouteDestination(route: $0) }
         .pushesDetail(item: $openFriend) { person in
             FriendScreen(friendId: person.friendId, name: person.name, avatar: person.avatar, client: client)
         }
         .pushesDetail(item: $openBook) { book in
             FriendBookScreen(friendId: friendId, bookId: book.id, friendName: friend?.displayName ?? name, seed: book)
+        }
+    }
+
+    /// Sends the reader's invitation, said under their name at once and taken
+    /// back when the server refuses it.
+    private func invite(_ person: FriendOfFriend) async {
+        guard let userId = person.userId,
+              let index = friendsOfFriend.firstIndex(where: { $0.id == person.id }) else { return }
+        withAnimation(.smooth) { friendsOfFriend[index].invited = true }
+        do {
+            try await client.inviteFriendOfFriend(friendId, userId)
+        } catch {
+            guard !isCancellation(error) else { return }
+            withAnimation(.smooth) {
+                if let index = friendsOfFriend.firstIndex(where: { $0.id == person.id }) {
+                    friendsOfFriend[index].invited = false
+                }
+            }
+            inviteError = reportError(error)
         }
     }
 

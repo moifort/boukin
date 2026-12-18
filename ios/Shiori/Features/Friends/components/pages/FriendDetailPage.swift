@@ -10,6 +10,9 @@ enum FriendAction {
     case openWishlist
     /// One of their friends who is the reader's too.
     case openFriend(FriendOfFriend)
+    /// One of their friends who is not the reader's: send them the reader's
+    /// invitation.
+    case inviteFriend(FriendOfFriend)
     case refresh
 }
 
@@ -98,9 +101,12 @@ struct FriendDetailPage: View {
                     links
                 }
                 if !friendsOfFriend.isEmpty {
-                    FriendsOfFriendRail(name: friend.displayName, people: friendsOfFriend) {
-                        send(.openFriend($0))
-                    }
+                    FriendsOfFriendRail(
+                        name: friend.displayName,
+                        people: friendsOfFriend,
+                        onOpen: { send(.openFriend($0)) },
+                        onInvite: { send(.inviteFriend($0)) }
+                    )
                     .padding(.top, 10)
                     .transition(.opacity)
                 }

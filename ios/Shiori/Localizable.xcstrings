@@ -8041,6 +8041,22 @@
         }
       }
     },
+    "Envoie une invitation à partager vos bibliothèques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends an invitation to share your libraries"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie une invitation à partager vos bibliothèques"
+          }
+        }
+      }
+    },
     "Envoyer" : {
       "localizations" : {
         "en" : {
@@ -8053,6 +8069,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envoyer"
+          }
+        }
+      }
+    },
+    "Envoyer l’invitation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send the invitation"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer l’invitation"
           }
         }
       }
@@ -9869,6 +9901,38 @@
         }
       }
     },
+    "Invitation envoyée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation sent"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation envoyée"
+          }
+        }
+      }
+    },
+    "Invitation non envoyée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation not sent"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation non envoyée"
+          }
+        }
+      }
+    },
     "Invitation refusée" : {
       "localizations" : {
         "en" : {
@@ -9885,6 +9949,22 @@
         }
       }
     },
+    "Invitations d'amis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Friend invitations"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitations d'amis"
+          }
+        }
+      }
+    },
     "Inviter" : {
       "localizations" : {
         "en" : {
@@ -9897,6 +9977,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inviter"
+          }
+        }
+      }
+    },
+    "Inviter %@ à partager vos bibliothèques ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite %@ to share your libraries?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter %@ à partager vos bibliothèques ?"
           }
         }
       }
@@ -19557,6 +19653,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une invitation vous attend"
+          }
+        }
+      }
+    },
+    "Une notification lui proposera de partager vos bibliothèques." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A notification will offer to share your libraries."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une notification lui proposera de partager vos bibliothèques."
           }
         }
       }

@@ -35,6 +35,8 @@ struct FriendsClient: Sendable {
     var statistics: @Sendable (_ friendId: String) async throws -> FriendStatistics? = { _ in nil }
     /// The people a friend shares with, at the foot of their page.
     var friendsOf: @Sendable (_ friendId: String) async throws -> [FriendOfFriend] = { _ in [] }
+    /// Sends the reader's invitation to one of them, by a push.
+    var inviteFriendOfFriend: @Sendable (_ friendId: String, _ userId: String) async throws -> Void = { _, _ in }
     /// What the friends said of a friend's book, and the reader's own note.
     var opinions: @Sendable (_ friendId: String, _ bookId: String) async throws -> FriendOpinions = { _, _ in
         FriendOpinions()
@@ -65,6 +67,7 @@ extension FriendsClient {
         wishes: { try await FriendsAPI.wishes(friendId: $0) },
         statistics: { try await FriendsAPI.statistics(friendId: $0) },
         friendsOf: { try await FriendsAPI.friendsOf(friendId: $0) },
+        inviteFriendOfFriend: { try await FriendsAPI.inviteFriendOfFriend(friendId: $0, userId: $1) },
         opinions: { try await BookAPI.friendBookOpinions(friendId: $0, bookId: $1) },
         sagaVolumes: { try await FriendsAPI.sagaVolumes(friendId: $0, seriesId: $1) }
     )

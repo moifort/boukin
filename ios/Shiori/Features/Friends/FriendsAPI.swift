@@ -10,6 +10,8 @@ struct FriendOfFriend: Identifiable, Hashable, Sendable {
     var avatarColor: String?
     /// Also the reader's friend.
     var mutual: Bool
+    /// Sent the reader's invitation already.
+    var invited = false
 
     var avatar: AccountAvatar {
         if let hero = avatarHero.flatMap(AvatarHero.init(graphQLName:)) { return .hero(hero) }
@@ -461,7 +463,8 @@ enum FriendsAPI {
                 firstName: person.firstName,
                 avatarHero: person.avatarHero?.rawValue,
                 avatarColor: person.avatarColor?.rawValue,
-                mutual: person.mutual
+                mutual: person.mutual,
+                invited: person.invited
             )
         }
     }
@@ -656,6 +659,19 @@ enum FriendsAPI {
     }
 
     @discardableResult
+    /// Sends the reader's invitation to somebody a friend shares with, by a
+    /// push that opens it on their phone.
+    static func inviteFriendOfFriend(friendId: String, userId: String) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
+        _ = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.InviteFriendOfFriendMutation(friendId: friendId, userId: userId),
+            changesLibrary: false
+        )
+    }
+
     static func remove(userId: String) async throws -> Bool {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,

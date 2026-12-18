@@ -1,8 +1,8 @@
 import Foundation
 
 /// The alerts a reader can switch off; every one starts on. Each says something
-/// new: a book coming out, the month's discoveries made, or a book a friend
-/// recommends.
+/// new: a book coming out, the month's discoveries made, a book a friend
+/// recommends, or a friend of a friend inviting the reader.
 enum AlertKind: CaseIterable, Identifiable, Sendable {
     /// Stored as `translation` for what it first announced: a new volume of a
     /// saga the reader follows, the day it comes out.
@@ -13,6 +13,8 @@ enum AlertKind: CaseIterable, Identifiable, Sendable {
     case discoveries
     /// A book a friend finished and recommended to the reader.
     case recommendation
+    /// A friend of a friend sending their invitation to share libraries.
+    case invitation
     var id: Self { self }
 
     var title: String {
@@ -21,6 +23,7 @@ enum AlertKind: CaseIterable, Identifiable, Sendable {
         case .digest: String(localized: "Nouveauté hebdomadaire")
         case .discoveries: String(localized: "Découvertes du mois")
         case .recommendation: String(localized: "Conseils d'amis")
+        case .invitation: String(localized: "Invitations d'amis")
         }
     }
 
@@ -30,6 +33,7 @@ enum AlertKind: CaseIterable, Identifiable, Sendable {
         case .digest: "calendar"
         case .discoveries: "sparkles"
         case .recommendation: "paperplane"
+        case .invitation: "person.badge.plus"
         }
     }
 
@@ -39,6 +43,7 @@ enum AlertKind: CaseIterable, Identifiable, Sendable {
         case .digest: .digest
         case .discoveries: .discoveries
         case .recommendation: .recommendation
+        case .invitation: .invitation
         }
     }
 
@@ -48,6 +53,7 @@ enum AlertKind: CaseIterable, Identifiable, Sendable {
         case .digest: self = .digest
         case .discoveries: self = .discoveries
         case .recommendation: self = .recommendation
+        case .invitation: self = .invitation
         }
     }
 }

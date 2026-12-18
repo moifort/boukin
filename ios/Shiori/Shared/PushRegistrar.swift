@@ -7,6 +7,9 @@ extension Notification.Name {
     /// « Voir ma bibliothèque » at the end of a flow shown over a tab: the
     /// flow closes and the Library tab comes forward.
     static let shioriOpenLibrary = Notification.Name("ShioriOpenLibrary")
+    /// A friend of a friend's invitation was tapped: the app opens on it, its
+    /// code taken from `PushRegistrar.takePendingInvitation()`.
+    static let shioriOpenInvitation = Notification.Name("ShioriOpenInvitation")
 }
 
 /// Where the app meets APNs: asking permission, handing the device token to
@@ -23,6 +26,15 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
     /// The token APNs last handed this device, to forget on sign-out.
     private var currentToken: String?
     private var waitingForToken: CheckedContinuation<Void, Never>?
+    /// An invitation tapped before the app's root was there to hear it: a
+    /// notification that launched the app.
+    private var pendingInvitation: String?
+
+    /// The invitation a tap launched the app on, handed over once.
+    func takePendingInvitation() -> String? {
+        defer { pendingInvitation = nil }
+        return pendingInvitation
+    }
 
     /// Whether the reader allows notifications at all.
     func authorizationStatus() async -> UNAuthorizationStatus {
@@ -111,8 +123,17 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         nonisolated(unsafe) let completionHandler = completionHandler
+        // An invitation opens itself; every other alert opens the Actu tab.
+        let code = (response.notification.request.content.userInfo["link"] as? String)
+            .flatMap(URL.init(string:))
+            .flatMap(InvitationLink.code(from:))
         DispatchQueue.main.async {
-            NotificationCenter.default.post(name: .shioriOpenNews, object: nil)
+            if let code {
+                MainActor.assumeIsolated { PushRegistrar.shared.pendingInvitation = code }
+                NotificationCenter.default.post(name: .shioriOpenInvitation, object: nil)
+            } else {
+                NotificationCenter.default.post(name: .shioriOpenNews, object: nil)
+            }
             completionHandler()
         }
     }
