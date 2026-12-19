@@ -20,13 +20,15 @@ export const saveChart = async (chart: AcclaimedChart): Promise<void> => {
     .set(withoutAbsentFields({ ...chart, books: chart.books.map(withoutAbsentFields) }))
 }
 
-// Private: one document per reader and book turned down.
+// Private: one document per reader and book turned down, read once per
+// request: « Populaires » and the month's discoveries both leave them out.
 const dismissals = oneDocumentPerUserAndKey({
   collection: () =>
     db()
       .collection('acclaimed-dismissals')
       .withConverter(genericDataConverter<AcclaimedDismissal>()),
   keyOf: (dismissal) => dismissal.key,
+  cacheTag: 'acclaimed-dismissals',
 })
 
 export const {

@@ -276,10 +276,29 @@ describe('the month’s discoveries', () => {
     const before = fake.queryReads
     expect(titles(await read('2026-10-20T09:00:00Z'))).toHaveLength(6)
     expect(prompts).toHaveLength(1)
-    // The sagas' opinions, the dismissals, the awaited editions and the wishes
-    // are four queries (the library is served from the cross-request cache);
-    // the queue one get, the watches and descriptions getAlls.
-    expect(fake.queryReads - before).toBe(4)
+    // The sagas' opinions, the dismissals, the awaited editions, the wishes and
+    // what « Populaires » and the prizes turned down are six queries (the
+    // library is served from the cross-request cache; Découvrir's other
+    // sections share the last four); the queue one get, the watches and
+    // descriptions getAlls.
+    expect(fake.queryReads - before).toBe(6)
+  })
+
+  test('leaves out a book turned down in « Populaires » or the prizes', async () => {
+    fake.seed('acclaimed-dismissals', `${reader}~silo--hugh-howey`, {
+      userId: reader,
+      key: 'silo--hugh-howey',
+      dismissedAt: october,
+    })
+    fake.seed('award-dismissals', `${reader}~hyperion--dan-simmons`, {
+      userId: reader,
+      key: 'hyperion--dan-simmons',
+      dismissedAt: october,
+    })
+    const shown = titles(await look())
+    expect(shown).not.toContain('Silo')
+    expect(shown).not.toContain('Hypérion')
+    expect(shown).toContain('Ilium')
   })
 
   test('a dismissal lets the next one in and is told to the model next month', async () => {

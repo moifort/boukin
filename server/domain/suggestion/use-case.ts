@@ -1,3 +1,4 @@
+import { AcclaimedQuery } from '~/domain/acclaimed/query'
 import {
   awaitableFormatsOf,
   editionWatchKeyOf,
@@ -6,6 +7,8 @@ import {
 } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import type { AwaitedEditionId } from '~/domain/awaited-edition/types'
+import { AwardQuery } from '~/domain/award/query'
+import { shelfKeyOf } from '~/domain/book/copies'
 import { BookQuery } from '~/domain/book/query'
 import type { Book, ShelfBook } from '~/domain/book/types'
 import { todayOf } from '~/domain/discovery/business-rules'
@@ -256,25 +259,32 @@ type Library = {
   dismissals: Dismissal[]
   awaited: Awaited<ReturnType<typeof AwaitedEditionQuery.byUser>>
   wishes: Wish[]
+  /** The keys of the books turned down in « Populaires » and the prizes:
+   *  `shelfKeyOf(title, author)`, the book in either of its titles. */
+  turnedDownElsewhere: Set<string>
 }
 
 /** What the selection is made from and checked against. */
 const libraryOf = async (userId: UserId): Promise<Library> => {
-  const [books, opinions, dismissals, awaited, wishes] = await Promise.all([
-    BookQuery.shelf(userId),
-    SeriesOpinionQuery.all(userId),
-    SuggestionQuery.dismissals(userId),
-    AwaitedEditionQuery.byUser(userId),
-    WishQuery.byUser(userId),
-  ])
-  return { books, opinions, dismissals, awaited, wishes }
+  const [books, opinions, dismissals, awaited, wishes, popularDismissed, prizesDismissed] =
+    await Promise.all([
+      BookQuery.shelf(userId),
+      SeriesOpinionQuery.all(userId),
+      SuggestionQuery.dismissals(userId),
+      AwaitedEditionQuery.byUser(userId),
+      WishQuery.byUser(userId),
+      AcclaimedQuery.dismissedKeys(userId),
+      AwardQuery.dismissedKeys(userId),
+    ])
+  const turnedDownElsewhere = new Set<string>([...popularDismissed, ...prizesDismissed])
+  return { books, opinions, dismissals, awaited, wishes, turnedDownElsewhere }
 }
 
-/** The suggestions the reader neither holds, dismissed nor awaits in any
- *  format. */
+/** The suggestions the reader neither holds, dismissed here or elsewhere in
+ *  Découvrir nor awaits in any format. */
 const keptOf = (
   candidates: readonly Suggestion[],
-  { books, dismissals, awaited, wishes }: Library,
+  { books, dismissals, awaited, wishes, turnedDownElsewhere }: Library,
   language: Language,
 ): Suggestion[] => {
   const dismissed = new Set(dismissals.map((dismissal) => dismissal.key))
@@ -284,6 +294,9 @@ const keptOf = (
     (suggestion) =>
       !RELEASE_FORMATS.some((candidate) =>
         awaitedKeys.has(watchKeyOf(suggestion, candidate, language)),
+      ) &&
+      ![suggestion.title, suggestion.originalTitle].some((title) =>
+        turnedDownElsewhere.has(shelfKeyOf(title, suggestion.authors[0])),
       ),
   )
 }
