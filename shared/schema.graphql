@@ -1274,6 +1274,11 @@ type Book {
   """
   origin: BookOrigin
   pageCount: PageCount
+
+  """
+  What readers make of the book, as its record holds it: Audible’s rating for a recording an Audible import brought, Amazon’s most rated edition for any other. Null until found — ask `bookPublicRating` once the page is open — and on a book no store rates.
+  """
+  publicRating: PublicRating
   publisher: Publisher
 
   """One to five whole stars. Null until the reader rates it."""
@@ -4884,6 +4889,17 @@ input ProposedSagaInput {
 }
 
 """
+What readers make of a book, as Amazon rates the most rated edition a search of its title and author lists — every format of an edition pooled, as Amazon pools them. About the book, never the reader: the same on a recording and on the printed edition.
+"""
+type PublicRating {
+  """How many readers rated it: what the average stands on."""
+  count: Int!
+
+  """The average, out of five, to one decimal: 4.7."""
+  stars: Float!
+}
+
+"""
 The publisher of this edition, 1 to 200 characters. Example: "DAW Books".
 """
 scalar Publisher
@@ -4980,6 +4996,11 @@ type Query {
   What the page of one of the reader’s own books offers to await in the app’s language. Null for a book that is not theirs.
   """
   bookEditionOffer(bookId: BookId!): EditionOffer
+
+  """
+  What readers make of a book of the library, for the line under its author: what its record holds, else looked up once — Amazon’s search for its title, first author and language, about a second, four at most — and written on the record for good. Asked by the page once open, so the page never waits on a store. Null when the reader does not own the book, or no store rates it.
+  """
+  bookPublicRating(id: BookId!): PublicRating
 
   """
   The friends one of the reader’s books has been recommended to, for the picker to grey. Empty for a book the reader does not have.
@@ -5522,6 +5543,13 @@ type Query {
     """A subgenre pill of the genre page, matched whatever its case"""
     subgenre: Subgenre
   ): Pile!
+
+  """
+  What readers make of a book, for the line under its author on its page. Named by title, first author and language rather than by a record, so a book the reader does not hold — a wish, a suggestion, a scan being checked — is rated as well as one of theirs. Give the original title and language when the page knows them: a translation then shows what the book's own readers think.
+  
+  Looked up once for every reader and kept for good; the first reader to open a book waits for Amazon's search, about a second, four at most. Null when no store rated a book of that title, or none could be asked: the page then draws no line.
+  """
+  publicRating(author: AuthorName, language: BookLanguage!, title: BookTitle!): PublicRating
 
   """
   This month’s scan allowance for the signed-in account. The scan screen reads it to show what is left, and the paywall to explain what a subscription lifts.
@@ -6092,6 +6120,11 @@ type ScanResult {
   Who posted the image, when it is a screenshot of a social network or a video platform: the handle as shown (`@lecturesdelea`) or the channel. Null on a plain cover photo and when it was not legible. The app offers it as the recommender.
   """
   postedBy: PersonName
+
+  """
+  What readers make of the book, as Amazon rates its most rated edition: looked up while the reader checks the scan, kept for good, and written on the book `addBook` then records. Null when nothing was recognized or no store rates it.
+  """
+  publicRating: PublicRating
   publisher: Publisher
   recognized: Boolean!
   series: ScannedSeries

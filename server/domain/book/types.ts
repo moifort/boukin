@@ -1,6 +1,7 @@
 import type { Brand } from 'ts-brand'
 import type { AudibleAsin } from '~/domain/audible/types'
 import type { KindleAsin } from '~/domain/kindle/types'
+import type { PublicRating } from '~/domain/public-rating/types'
 import type { SagaKey, SeriesId, SeriesName, VolumeKind, VolumeNumber } from '~/domain/series/types'
 import type {
   AuthorName,
@@ -510,6 +511,11 @@ export type Book = {
   coverSoughtAt?: Date
   status: ReadingStatus
   rating?: StarRating
+  /** What readers make of the book, written once: Audible's rating for a
+   *  recording an Audible import brought, Amazon's most rated edition for any
+   *  other, found when the book is scanned or its page first opens. Absent
+   *  until then, and on a book no store rates. */
+  publicRating?: PublicRating
   /** A book the reader keeps close. Always on five stars: the heart is the top
    *  of the scale, given with them and taken back with them. */
   favorite?: boolean

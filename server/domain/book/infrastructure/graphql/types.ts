@@ -27,6 +27,7 @@ import type {
   ShelfVocabulary,
 } from '~/domain/book/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
+import { PublicRatingType } from '~/domain/public-rating/infrastructure/graphql/types'
 import { isHeldVolumeForthcoming } from '~/domain/series/business-rules'
 import { VolumeKindEnum } from '~/domain/series/infrastructure/graphql/enums'
 import { SeriesQuery } from '~/domain/series/query'
@@ -224,6 +225,16 @@ export const BookType = builder.objectRef<BookView>('Book').implement({
         book.audibleAsin
           ? ((await AudibleQuery.recordingUrlOf(book.userId, book.audibleAsin)) ?? null)
           : null,
+    }),
+    publicRating: t.field({
+      type: PublicRatingType,
+      nullable: true,
+      description:
+        'What readers make of the book, as its record holds it: Audible’s rating for a ' +
+        'recording an Audible import brought, Amazon’s most rated edition for any other. ' +
+        'Null until found — ask `bookPublicRating` once the page is open — and on a book ' +
+        'no store rates.',
+      resolve: (book) => book.publicRating ?? null,
     }),
     audibleAsin: t.field({
       type: 'AudibleAsin',

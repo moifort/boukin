@@ -68,6 +68,7 @@ const shared = new Set([
   'kindle-titles',
   'narrator-watches',
   'narrators',
+  'public-ratings',
   'release-descriptions',
   'releases',
   'saga-watches',

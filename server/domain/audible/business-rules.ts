@@ -30,6 +30,7 @@ import type {
 } from '~/domain/book/types'
 import { watchKeyOf } from '~/domain/discovery/business-rules'
 import type { WatchedSaga } from '~/domain/discovery/types'
+import type { PublicRating } from '~/domain/public-rating/types'
 import { isAudioSeries, SeriesName, seriesKeyOf, VolumeNumber } from '~/domain/series/primitives'
 import type { SagaKey, VolumeNumber as VolumeNumberValue } from '~/domain/series/types'
 import { plainTextOf } from '~/domain/shared/plain-text'
@@ -97,6 +98,7 @@ export const importableFrom = (
     listenedMinutes: listenedMinutesOf(heard),
     listenedAt: listenedMinutesOf(heard) === undefined ? undefined : heard?.lastUpdatedAt,
     addedAt: purchaseDateOf(item),
+    publicRating: publicRatingOf(item),
     alreadyInLibrary: keepsCopyOf(owned, {
       title,
       author: authors[0],
@@ -148,7 +150,16 @@ export const bookFrom = (importable: ImportableBook): NewBook => ({
   listenedAt: importable.listenedAt,
   narrators: importable.narrators,
   audibleAsin: importable.asin,
+  publicRating: importable.publicRating,
 })
+
+/** Audible's overall rating of a title, to one decimal as its store shows it.
+ *  Absent when nobody rated it: a zero would read as a panned book. */
+export const publicRatingOf = (item: AudibleItem): PublicRating | undefined => {
+  const overall = item.rating?.overallDistribution
+  if (!overall || overall.numRatings <= 0 || overall.averageRating <= 0) return undefined
+  return { stars: Math.round(overall.averageRating * 10) / 10, count: overall.numRatings }
+}
 
 /** The roles Audible tags inside a contributor's own name, as they reach us.
  *

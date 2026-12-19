@@ -7,6 +7,8 @@ import {
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
 import { DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
+import { PublicRatingType } from '~/domain/public-rating/infrastructure/graphql/types'
+import { PublicRatingUseCase } from '~/domain/public-rating/use-case'
 import type {
   DetectedBook,
   DetectedBox,
@@ -124,6 +126,25 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
         'platform: the handle as shown (`@lecturesdelea`) or the channel. Null on a plain ' +
         'cover photo and when it was not legible. The app offers it as the recommender.',
       resolve: (result) => result.postedBy ?? null,
+    }),
+    publicRating: t.field({
+      type: PublicRatingType,
+      nullable: true,
+      description:
+        'What readers make of the book, as Amazon rates its most rated edition: looked up ' +
+        'while the reader checks the scan, kept for good, and written on the book `addBook` ' +
+        'then records. Null when nothing was recognized or no store rates it.',
+      resolve: async (result) =>
+        result.title === ''
+          ? null
+          : ((await PublicRatingUseCase.ratingOf(
+              {
+                title: result.title,
+                author: result.authors[0],
+                language: result.language ?? DEFAULT_BOOK_LANGUAGE,
+              },
+              new Date(),
+            )) ?? null),
     }),
     coverUrl: t.field({
       type: 'CoverUrl',

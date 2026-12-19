@@ -15,6 +15,8 @@ import '~/domain/series/infrastructure/graphql/types'
 
 // Book domain (the reader own library)
 import '~/domain/book/infrastructure/graphql/enums'
+// What readers make of a book: a type the book draws, shared, no reader in it.
+import '~/domain/public-rating/infrastructure/graphql/types'
 import '~/domain/book/infrastructure/graphql/types'
 import '~/domain/book/infrastructure/graphql/inputs'
 import '~/domain/book/infrastructure/graphql/queries'
@@ -43,6 +45,9 @@ import '~/domain/narrator/infrastructure/graphql/mutations'
 // The Library tab's entry screen: its rails of books, series and authors. After
 // the three domains it draws.
 import '~/domain/library/infrastructure/graphql/queries'
+
+// What readers make of a book, as Amazon rates it: shared, no reader in it.
+import '~/domain/public-rating/infrastructure/graphql/queries'
 
 // Analytics (the home dashboard, read from a view the book writes keep fresh).
 // After book and series: it borrows their scalars and the Genre enum.

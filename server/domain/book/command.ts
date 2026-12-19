@@ -51,6 +51,7 @@ import type {
 } from '~/domain/book/types'
 import { DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
 import type { KindleAsin } from '~/domain/kindle/types'
+import type { PublicRating } from '~/domain/public-rating/types'
 import type { SagaKey, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
 import { PersonName } from '~/domain/shared/primitives'
 import { favoriteAfterRating, ratingUnderHeart } from '~/domain/shared/rating'
@@ -94,6 +95,9 @@ export type NewBook = {
   /** The Audible title the record stands for. Only an import supplies it, and it
    *  is what lets the nightly sync find this very book again. */
   audibleAsin?: AudibleAsin
+  /** What readers make of the book: Audible's rating for an Audible import,
+   *  the rating a scan or the book's page already found for any other. */
+  publicRating?: PublicRating
   /** The Kindle title the record stands for. Only a Kindle import supplies it,
    *  and it is what lets the nightly Kindle sync find this very book again. */
   kindleAsin?: KindleAsin
@@ -215,6 +219,7 @@ const recordOf = (userId: UserId, input: NewBook, now: Date): Book => {
     isbn13: input.isbn13,
     language: input.language ?? DEFAULT_BOOK_LANGUAGE,
     audibleAsin: input.audibleAsin,
+    publicRating: input.publicRating,
     kindleAsin: input.kindleAsin,
     kindleCoverUrl: input.kindleCoverUrl,
     // The scan keyed the saga from the format it read off the cover; the
@@ -329,6 +334,18 @@ export namespace BookCommand {
     )
     await WishCommand.forgetHeld(userId, [book], batch)
     return book
+  }
+
+  /** Write what readers make of the book, found once: nothing else of the
+   *  record moves, not even `updatedAt` — no reader wrote anything. */
+  export const notePublicRating = async (
+    userId: UserId,
+    bookId: BookId,
+    publicRating: PublicRating,
+  ): Promise<Book | 'not-found'> => {
+    const book = await repository.findById(userId, bookId)
+    if (!book) return 'not-found'
+    return repository.save({ ...book, publicRating })
   }
 
   /** Fold a book arriving on another medium into the record the reader already

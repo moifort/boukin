@@ -12,6 +12,7 @@ import type {
   Synopsis,
   TaggedSubgenre,
 } from '~/domain/book/types'
+import type { PublicRating } from '~/domain/public-rating/types'
 import type { AudibleAsin, AuthorName, BookTitle, UserId, Year } from '~/domain/shared/types'
 
 // The ASIN is a shared brand: books, releases and awaited editions carry it.
@@ -172,6 +173,10 @@ export type ImportableBook = {
    *  addition date, so a purchase from 2019 sits in 2019 and not on import
    *  night. Absent for a title Amazon dates neither way. */
   addedAt?: Date
+  /** What Audible's listeners make of the recording, carried onto the book as its
+   *  public rating: the one an import has at hand, so no store is asked. Absent on
+   *  a title nobody rated. */
+  publicRating?: PublicRating
   alreadyInLibrary: boolean
   /** The reader deleted this title's book from Shiori. Still on offer, but not
    *  ticked for them: they took it out once. */

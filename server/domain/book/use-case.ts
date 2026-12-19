@@ -37,6 +37,9 @@ import type {
 } from '~/domain/book/types'
 import { DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
+import { PublicRatingQuery } from '~/domain/public-rating/query'
+import type { PublicRating } from '~/domain/public-rating/types'
+import { PublicRatingUseCase } from '~/domain/public-rating/use-case'
 import { QuotaQuery } from '~/domain/quota/query'
 import { releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
@@ -167,6 +170,18 @@ const withCatalogueFacts = async (userId: UserId, book: NewBook): Promise<NewBoo
   }
 }
 
+/** A book as a store's search names it: its title, first author and edition
+ *  language. */
+const ratedBookOf = (book: Pick<NewBook, 'title' | 'authors' | 'language'>) => ({
+  title: book.title,
+  author: book.authors?.[0],
+  language: book.language ?? DEFAULT_BOOK_LANGUAGE,
+})
+
+/** The rating a scan or a page already found for a book being added: read off
+ *  the shared lookup, no store asked, so an addition never waits on Amazon. */
+const ratingKeptFor = (book: NewBook) => PublicRatingQuery.kept(ratedBookOf(book))
+
 export namespace BookUseCase {
   /** A book as its page opens: one that still draws the stand-in has its cover
    *  sought then, from the free sources alone (Amazon — by the Kindle title's ASIN
@@ -225,7 +240,11 @@ export namespace BookUseCase {
    *  Kindle title, the Kindle copy of a paperback — joins that record rather
    *  than landing beside it: paper or screen, it is one book. */
   export const add = async (userId: UserId, input: NewBook) => {
-    const [named] = await SeriesUseCase.filedAfterCatalogues([input])
+    const [catalogued] = await SeriesUseCase.filedAfterCatalogues([input])
+    const named = {
+      ...catalogued,
+      publicRating: catalogued.publicRating ?? (await ratingKeptFor(catalogued)),
+    }
     const format = named.format ?? 'book'
     // A recording joins nothing, so the library is not read for it.
     const joined =
@@ -246,6 +265,23 @@ export namespace BookUseCase {
       if (book === 'not-found') throw new Error('a book just read from the library is gone')
       return book
     })
+  }
+
+  /** What readers make of a book of the library: the rating its record holds,
+   *  else looked up once — the shared lookup a scan or a page may already have
+   *  made, else Amazon's search — and written on the record, never asked again.
+   *  Undefined when no store rates it. Asked by its page after it opened, so
+   *  the page never waits on a store. */
+  export const publicRatingOf = async (
+    userId: UserId,
+    bookId: BookId,
+  ): Promise<PublicRating | undefined> => {
+    const book = await BookQuery.byId(userId, bookId)
+    if (!book) return undefined
+    if (book.publicRating) return book.publicRating
+    const rating = await PublicRatingUseCase.ratingOf(ratedBookOf(book))
+    if (rating) await BookCommand.notePublicRating(userId, book.id, rating)
+    return rating
   }
 
   /** A book the reader adds from a screen of the app — typed, taken from a

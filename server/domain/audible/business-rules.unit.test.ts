@@ -170,6 +170,38 @@ describe('reading one Audible title', () => {
   })
 })
 
+describe('what listeners make of a title', () => {
+  const rated = (averageRating: number, numRatings: number) =>
+    anItem({
+      rating: {
+        numReviews: 0,
+        overallDistribution: {
+          averageRating,
+          displayAverageRating: String(averageRating),
+          displayStars: averageRating,
+          numRatings,
+          numFiveStarRatings: 0,
+          numFourStarRatings: 0,
+          numThreeStarRatings: 0,
+          numTwoStarRatings: 0,
+          numOneStarRatings: 0,
+        },
+      },
+    })
+
+  test('carries Audible’s rating onto the book, to one decimal', () => {
+    const importable = importableFrom(rated(4.6789, 2_140), noneOwned)
+
+    expect(importable?.publicRating).toEqual({ stars: 4.7, count: 2_140 })
+    expect(importable && bookFrom(importable).publicRating).toEqual({ stars: 4.7, count: 2_140 })
+  })
+
+  test('leaves a title nobody rated without one', () => {
+    expect(importableFrom(rated(0, 0), noneOwned)?.publicRating).toBeUndefined()
+    expect(importableFrom(anItem(), noneOwned)?.publicRating).toBeUndefined()
+  })
+})
+
 describe('who a title is credited to', () => {
   // Audible files every contributor under `authors` and tags the role inside the
   // name. Left alone, a translated novel shows "Danusia Stok - translator" on the

@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
+import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
+
+mock.module('~/system/firebase', () => ({ db: fakeDb }))
+
+const { PublicRatingUseCase } = await import('~/domain/public-rating/use-case')
+
+const day = (n: number) => new Date(Date.UTC(2026, 11, n))
+
+const page = (title: string, stars: string, count: string) =>
+  `<div data-component-type="s-search-result"><h2 aria-label="${title}"></h2>` +
+  `<span class="a-icon-alt">${stars} out of 5 stars</span><a aria-label="${count} ratings"></a></div>`
+
+/** Answers each store's search from the map; a store not in it turns the
+ *  search away, as Amazon's robot check does. */
+const stores = (answers: Record<string, string>) =>
+  spyOn(globalThis, 'fetch').mockImplementation((async (input: string | URL | Request) => {
+    const store = new URL(String(input)).hostname.replace('www.', '')
+    const html = answers[store]
+    return html === undefined
+      ? new Response('', { status: 503 })
+      : new Response(html, { status: 200 })
+  }) as typeof fetch)
+
+const hailMary = { title: 'Project Hail Mary', author: 'Andy Weir', language: 'en' as const }
+
+let fake = resetFakeFirestore()
+
+beforeEach(() => {
+  fake = resetFakeFirestore()
+})
+
+afterEach(() => {
+  ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
+})
+
+describe('what readers make of a book', () => {
+  test('is the most rated edition the store of its language lists', async () => {
+    stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
+
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+      stars: 4.7,
+      count: 290_159,
+    })
+  })
+
+  // Every reader who opens the book reads the one lookup: the store is asked
+  // once, ever.
+  test('is looked up once, for every reader and for good', async () => {
+    const fetched = stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
+    await PublicRatingUseCase.ratingOf(hailMary, day(1))
+    await PublicRatingUseCase.ratingOf(hailMary, new Date(Date.UTC(2030, 0, 1)))
+    expect(fetched).toHaveBeenCalledTimes(1)
+  })
+
+  test('falls back on amazon.com when the store of its language turns the search away', async () => {
+    stores({ 'amazon.com': page('Gagner la guerre', '4.6', '1,615') })
+
+    expect(
+      await PublicRatingUseCase.ratingOf(
+        { title: 'Gagner la guerre', author: 'Jean-Philippe Jaworski', language: 'fr' },
+        day(1),
+      ),
+    ).toEqual({ stars: 4.6, count: 1_615 })
+  })
+
+  // A store that could not be asked says nothing of the book: it is asked
+  // again the next day rather than never.
+  test('tries again the next day when no store answers', async () => {
+    const fetched = stores({})
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toBeUndefined()
+    await PublicRatingUseCase.ratingOf(hailMary, day(1))
+    expect(fetched).toHaveBeenCalledTimes(1)
+    fetched.mockRestore()
+
+    stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(2))).toEqual({
+      stars: 4.7,
+      count: 290_159,
+    })
+  })
+
+  test('is nothing when no store rates a book of that title', async () => {
+    stores({ 'amazon.com': page('Artemis', '4.2', '429') })
+
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toBeUndefined()
+  })
+
+  test('reads one document while kept', async () => {
+    stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
+    await PublicRatingUseCase.ratingOf(hailMary, day(1))
+    const before = fake.docReads
+
+    await PublicRatingUseCase.ratingOf(hailMary, day(2))
+    expect(fake.docReads - before).toBe(1)
+  })
+})

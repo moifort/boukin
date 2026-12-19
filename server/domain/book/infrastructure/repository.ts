@@ -129,6 +129,7 @@ const SHELF_FIELDS = [
   'coverSoughtAt',
   'status',
   'rating',
+  'publicRating',
   'favorite',
   'favoritedAt',
   'ratedAt',
