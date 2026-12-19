@@ -362,6 +362,10 @@ struct Book: Identifiable, Hashable, Codable, Sendable {
     /// The recording's ASIN, for an audiobook imported from a linked Audible
     /// account: what the Audible player plays. Nil on anything else.
     var audibleAsin: String?
+    /// What readers make of the book itself, as the store of its original
+    /// language rates its most rated printing: the same on its recording and
+    /// on every translation. Nil while unknown, and on a book not out.
+    var communityRating: CommunityRating?
     /// Where the book is bought on amazon.fr, carrying Shiori's Associates
     /// tag: the Kindle title, the edition its ISBN names, or a search. Only
     /// the book's own screen and a friend's carry it.

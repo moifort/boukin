@@ -57,6 +57,9 @@ struct BookHero<Actions: View>: View {
     /// The text's height and the cover's, to tell whether the text climbs
     /// past the calendar leaf.
     @State private var identityHeight: CGFloat = 0
+    @Environment(\.communityRatingSource) private var communityRatingSource
+    /// What the source answered for a book its record does not rate yet.
+    @State private var lookedUpRating: CommunityRating?
     @State private var coverHeight: CGFloat = 0
 
     /// The calendar leaf's side and the gap the text keeps from it.
@@ -140,6 +143,7 @@ struct BookHero<Actions: View>: View {
             .padding(.trailing, besideLeaf)
             authorLine
             narratorLine
+            communityLine
             detailLine
                 .padding(.top, 5)
             if let status {
@@ -237,6 +241,25 @@ struct BookHero<Actions: View>: View {
             } else {
                 line
             }
+        }
+    }
+
+    /// What readers make of the book, under who wrote and who reads it: the
+    /// stars as a row draws them, then the average and how many rated it.
+    @ViewBuilder private var communityLine: some View {
+        Group {
+            if let rating = book.shownCommunityRating ?? lookedUpRating {
+                CommunityRatingLine(rating: rating)
+                    .padding(.top, 2)
+                    .transition(.opacity)
+            }
+        }
+        .task(id: CommunityRatingAsk(book: book)) {
+            guard book.shownCommunityRating == nil, let communityRatingSource else { return }
+            lookedUpRating = nil
+            let rating = await communityRatingSource(book)
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth) { lookedUpRating = rating }
         }
     }
 
@@ -396,3 +419,19 @@ extension BookState {
     }
 }
 
+
+/// What names a book for its rating: another title, author or language is
+/// another question.
+private struct CommunityRatingAsk: Hashable {
+    let id: String
+    let title: String
+    let author: String?
+    let language: BookLanguage?
+
+    init(book: Book) {
+        id = book.id
+        title = book.title
+        author = book.authors.first
+        language = book.language
+    }
+}

@@ -62,6 +62,7 @@ struct AuthRoot: View {
         .environment(\.accountFirstName, gate.firstName)
         .environment(\.accountAvatar, gate.avatar)
         .environment(\.showAccountAvatar, ShowAccountAvatar { gate.showAvatar($0) })
+        .environment(\.communityRatingSource, .named)
         .task {
             guard !isShowcase else { return }
             await supportGate.check()

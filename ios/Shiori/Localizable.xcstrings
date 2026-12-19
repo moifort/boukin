@@ -13529,6 +13529,22 @@
         }
       }
     },
+    "Note des lecteurs : %@ sur 5, %lld notes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readers' rating: %1$@ out of 5, %2$lld ratings"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note des lecteurs : %1$@ sur 5, %2$lld notes"
+          }
+        }
+      }
+    },
     "Note moyenne %@" : {
       "localizations" : {
         "en" : {

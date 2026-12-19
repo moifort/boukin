@@ -217,6 +217,7 @@ extension ShioriGraphQL.BookDetail {
             listeningProgress: listeningProgress.map { Int($0) },
             audibleURL: audibleUrl.flatMap(URL.init(string:)),
             audibleAsin: audibleAsin,
+            communityRating: publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) },
             amazonURL: URL(string: amazonUrl),
             isbn13: isbn13,
             language: language?.asDomain,

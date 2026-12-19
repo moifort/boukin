@@ -32,6 +32,9 @@ struct ScannedBook {
     /// a video platform: the handle as shown, or the channel. Nil on a plain
     /// cover photo, and when it was not legible.
     var postedBy: String?
+    /// What readers make of the book, as the scan found it. Nil when no
+    /// store rates it.
+    var communityRating: CommunityRating?
 
     /// The draft the review screen edits and `addBook` persists.
     ///
@@ -58,7 +61,8 @@ struct ScannedBook {
             language: BookLanguage.presumed(scanned: language, isbn13: isbn13),
             coverURL: coverURL,
             series: series,
-            recommendation: postedBy.map { BookRecommendation(recommenderName: $0) }
+            recommendation: postedBy.map { BookRecommendation(recommenderName: $0) },
+            communityRating: communityRating
         )
     }
 }
@@ -220,7 +224,8 @@ extension ScannedBook {
                 book.isbn13 = copy.isbn13
                 return book
             },
-            postedBy: result.postedBy
+            postedBy: result.postedBy,
+            communityRating: result.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
         )
     }
 }

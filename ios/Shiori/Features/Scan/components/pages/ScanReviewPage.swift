@@ -631,6 +631,7 @@ private extension BookDraft {
             genre: genre,
             subgenres: subgenres,
             pageCount: pageCount,
+            communityRating: communityRating,
             isbn13: isbn13,
             language: language,
             series: series,
@@ -642,8 +643,9 @@ private extension BookDraft {
     /// Lands a correction made on the review page. The saga is never part of
     /// one: it is the server's answer, and stays as the scan resolved it.
     mutating func apply(_ correction: BookCorrection) {
-        if let title = correction.title { self.title = title }
-        if let authors = correction.authors { self.authors = authors }
+        // Another title or author is another book: its rating is asked again.
+        if let title = correction.title, title != self.title { self.title = title; communityRating = nil }
+        if let authors = correction.authors, authors != self.authors { self.authors = authors; communityRating = nil }
         if let format = correction.format { self.format = format }
         if let media = correction.media { self.media = media }
         if let change = correction.publisher { publisher = change.value }

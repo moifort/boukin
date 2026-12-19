@@ -133,6 +133,12 @@ fragment BookDetail on Book {
   narratorKeys
   audibleUrl
   audibleAsin
+  # What readers make of the book, as its record holds it: null until the
+  # page asks `BookPublicRating`.
+  publicRating {
+    stars
+    count
+  }
   amazonUrl
   language
   isbn13
@@ -214,5 +220,23 @@ query BookSagaCatalogue($seriesId: SeriesId!, $proposed: ProposedSagaInput) {
 mutation QueueListeningNext($id: BookId!) {
   queueListeningNext(id: $id) {
     ...BookDetail
+  }
+}
+
+# What readers make of a book of the library, looked up once and written on
+# its record: asked by its page once open, when the record holds none.
+query BookPublicRating($id: BookId!) {
+  bookPublicRating(id: $id) {
+    stars
+    count
+  }
+}
+
+# What readers make of any book, named rather than owned: a wish, a
+# suggestion, a friend's book.
+query PublicRating($title: BookTitle!, $author: AuthorName, $language: BookLanguage!) {
+  publicRating(title: $title, author: $author, language: $language) {
+    stars
+    count
   }
 }

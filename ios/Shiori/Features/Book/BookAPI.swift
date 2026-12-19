@@ -20,6 +20,37 @@ enum BookAPI {
         return data.book?.fragments.bookDetail.asBook
     }
 
+    /// What readers make of a book of the library, looked up once and written
+    /// on its record.
+    static func publicRating(bookId: String) async throws -> CommunityRating? {
+        #if DEBUG
+        if Showcase.isOn { return nil }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.BookPublicRatingQuery(id: bookId)
+        )
+        return data.bookPublicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+    }
+
+    /// What readers make of any book, named by its title, first author and
+    /// language. Nil for a book with no title yet.
+    static func publicRating(of book: Book) async throws -> CommunityRating? {
+        #if DEBUG
+        if Showcase.isOn { return nil }
+        #endif
+        guard !book.title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.PublicRatingQuery(
+                title: book.title,
+                author: GraphQLHelpers.graphQLNullable(book.authors.first),
+                language: LibraryAPI.graphQLLanguage(book.language ?? .fr)
+            )
+        )
+        return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+    }
+
     /// What the reader's friends said of the story this book tells, and the
     /// day the reader's own note was written: read apart from the book, after
     /// it, so the page draws first.
@@ -439,6 +470,9 @@ struct BookDraft {
     /// Not part of the new book's input: it is recorded once the book exists,
     /// as the book page records it.
     var recommendation: BookRecommendation?
+    /// What readers make of the book, as the scan found it: shown on the
+    /// review, never sent — the server writes the rating it keeps.
+    var communityRating: CommunityRating?
     var status: ReadingStatus = .toRead
     /// The reading dates the reader set on the scan review. Only those the
     /// status carries are sent — a start from reading on, a finish once read —

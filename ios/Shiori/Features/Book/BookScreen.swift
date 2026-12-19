@@ -196,6 +196,8 @@ struct BookScreen: View {
                 )
             }
         }
+        // The reader's own book: the rating found is written on its record.
+        .environment(\.communityRatingSource, .owned)
         .onPreferenceChange(TwoPagesShownKey.self) { isSpread = $0 }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
