@@ -24,7 +24,7 @@ struct ShowcaseScreen: View {
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-loved", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-loved", "friend-loved-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -55,6 +55,13 @@ struct ShowcaseScreen: View {
                 )
             }
         }
+    }()
+
+    /// A friend's shelf that holds no book.
+    private static let emptyFriendShelf: FriendsClient = {
+        var client = FriendsClient.preview
+        client.libraryPage = { _, _, _, _, _ in ([], false) }
+        return client
     }()
 
     /// A friend's wishlist: the showcase wishes, without whom they came from.
@@ -1057,6 +1064,16 @@ struct ShowcaseScreen: View {
             inTab(.friends) { NavigationStack(path: .constant([0])) {
                 Color.clear.navigationDestination(for: Int.self) { _ in
                     FriendLibraryScreen(friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .loved)
+                }
+            } }
+        case "friend-loved-empty":
+            // A friend's "Coups de cœur" with no book: the empty state.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    FriendLibraryScreen(
+                        friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .loved,
+                        client: Self.emptyFriendShelf
+                    )
                 }
             } }
         case "friend-wishlist":

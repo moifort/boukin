@@ -64,8 +64,9 @@ function flatten(value: unknown, keys: Record<string, true> = {}): Record<string
  * another configuration's older copy of a file since changed. A Release build
  * files them badly besides, a whole batch's strings under one file. Read
  * them all and the strings the code dropped come back into the catalogue. So
- * only the folder of the last build is read (its `SwiftFileList` is written
- * on every build), and in it only the files that build compiled.
+ * only the folder of the last build is read, and in it only the files that
+ * build compiled. The last build is the folder holding the newest
+ * `.stringsdata`: an incremental build leaves its `SwiftFileList` untouched.
  */
 async function extractionOf(product: string): Promise<string[]> {
   const name = basename(product, '.build')
@@ -76,7 +77,14 @@ async function extractionOf(product: string): Promise<string[]> {
     }),
   )
   const dated = await Promise.all(
-    lists.map(async (list) => ({ list, modified: (await stat(list)).mtimeMs })),
+    lists.map(async (list) => {
+      const folder = dirname(list)
+      const extracted = await Array.fromAsync(new Glob('*.stringsdata').scan({ cwd: folder }))
+      const times = await Promise.all(
+        extracted.map(async (file) => (await stat(join(folder, file))).mtimeMs),
+      )
+      return { list, modified: Math.max((await stat(list)).mtimeMs, ...times) }
+    }),
   )
   const last = dated.sort((a, b) => b.modified - a.modified)[0]?.list
   if (!last) return []

@@ -3401,6 +3401,22 @@
         }
       }
     },
+    "Aucun livre de cette bibliothèque n'est encore un coup de cœur." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No book in this library is a favourite yet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun livre de cette bibliothèque n'est encore un coup de cœur."
+          }
+        }
+      }
+    },
     "Aucun livre de la bibliothèque n'a ce statut." : {
       "localizations" : {
         "en" : {
@@ -3829,6 +3845,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune série"
+          }
+        }
+      }
+    },
+    "Aucune série de cette bibliothèque n'est encore un coup de cœur." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No series in this library is a favourite yet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune série de cette bibliothèque n'est encore un coup de cœur."
           }
         }
       }
@@ -19509,6 +19541,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toutes les séries"
+          }
+        }
+      }
+    },
+    "Toutes vos séries sont suivies." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All your series are followed."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes vos séries sont suivies."
           }
         }
       }

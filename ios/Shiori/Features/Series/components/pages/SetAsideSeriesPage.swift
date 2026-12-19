@@ -35,7 +35,16 @@ struct SetAsideSeriesPage: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Non suivies")
         .overlay {
-            if series.isEmpty, isLoading { ProgressView() }
+            if series.isEmpty, isLoading {
+                ProgressView()
+            } else if series.isEmpty {
+                EmptyState(
+                    systemImage: "square.stack",
+                    title: "Aucune série",
+                    message: "Toutes vos séries sont suivies."
+                )
+                .transition(.opacity)
+            }
         }
     }
 }

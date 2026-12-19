@@ -44,6 +44,8 @@ struct BookMosaicPage: View {
     /// Whether the favourites alone are kept; nil where the menu offers no
     /// such choice, on a friend's shelf, which offers no share either.
     var favorite: Bool?
+    /// A friend's shelf opened on their favourites, which has no toggle.
+    var isLovedShelf = false
     let isLoading: Bool
     let errorMessage: String?
     let hasMore: Bool
@@ -91,13 +93,24 @@ struct BookMosaicPage: View {
                 } else if sections.isEmpty, let errorMessage {
                     EmptyState.failure("Bibliothèque indisponible", message: errorMessage) { onAction(.refresh) }
                         .padding(.top, 60)
-                } else if sections.isEmpty, favorite == true {
-                    EmptyState(
-                        systemImage: "heart",
-                        title: "Aucun coup de cœur",
-                        message: "Les livres que vous aimez s'afficheront ici."
-                    )
+                } else if sections.isEmpty, favorite == true || isLovedShelf {
+                    Group {
+                        if ownedByReader != nil {
+                            EmptyState(
+                                systemImage: "heart",
+                                title: "Aucun coup de cœur",
+                                message: "Aucun livre de cette bibliothèque n'est encore un coup de cœur."
+                            )
+                        } else {
+                            EmptyState(
+                                systemImage: "heart",
+                                title: "Aucun coup de cœur",
+                                message: "Les livres que vous aimez s'afficheront ici."
+                            )
+                        }
+                    }
                     .padding(.top, 60)
+                    .transition(.opacity)
                 } else if sections.isEmpty, selectedGenre != nil {
                     // A genre with no book under the status chosen.
                     EmptyState(systemImage: "book.closed", title: "Aucun livre")
@@ -111,6 +124,34 @@ struct BookMosaicPage: View {
                         message: "Aucun livre de la bibliothèque n'a ce statut."
                     )
                     .padding(.top, 60)
+                } else if sections.isEmpty, selectedFormat != nil {
+                    // A format pill that keeps nothing.
+                    EmptyState(
+                        systemImage: "books.vertical",
+                        title: "Aucun livre",
+                        message: "Aucun livre ne correspond à ces filtres."
+                    )
+                    .padding(.top, 60)
+                    .transition(.opacity)
+                } else if sections.isEmpty {
+                    // No filter, and nothing on the shelf: never a blank page.
+                    Group {
+                        if ownedByReader != nil {
+                            EmptyState(
+                                systemImage: "book.pages",
+                                title: "Aucun livre",
+                                message: "Aucun livre n'a été ajouté à cette bibliothèque."
+                            )
+                        } else {
+                            EmptyState(
+                                systemImage: "book.pages",
+                                title: "Votre bibliothèque est vide",
+                                message: "Scannez la couverture d'un livre pour commencer."
+                            )
+                        }
+                    }
+                    .padding(.top, 60)
+                    .transition(.opacity)
                 }
                 ForEach(sections) { section in
                     Text(section.title)

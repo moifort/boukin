@@ -142,6 +142,26 @@ struct SeriesShelfPage: View {
                     .padding(.top, 40)
                     .transition(.opacity)
                 }
+                if series.isEmpty, !statuses.isEmpty, selectedStatus != .all || selectedFormat != nil, !isLoading {
+                    // A friend's status or format that keeps nothing.
+                    if selectedStatus == .loved {
+                        EmptyState(
+                            systemImage: "heart",
+                            title: "Aucun coup de cœur",
+                            message: "Aucune série de cette bibliothèque n'est encore un coup de cœur."
+                        )
+                        .padding(.top, 40)
+                        .transition(.opacity)
+                    } else {
+                        EmptyState(
+                            systemImage: selectedStatus.symbol,
+                            title: "Aucune série",
+                            message: "Aucune série ne correspond à ces filtres."
+                        )
+                        .padding(.top, 40)
+                        .transition(.opacity)
+                    }
+                }
                 LazyVGrid(columns: columns, spacing: 13) {
                     ForEach(series) { saga in
                         SeriesShowCard(

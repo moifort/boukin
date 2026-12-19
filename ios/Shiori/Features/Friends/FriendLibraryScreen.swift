@@ -58,25 +58,13 @@ struct FriendLibraryScreen: View {
             formats: formats,
             selectedFormat: format,
             selectedStatus: status,
+            isLovedShelf: loved,
             isLoading: model.loadedQuery != query && model.errorMessage == nil,
             errorMessage: model.loadedQuery != query || model.rows.isEmpty ? model.errorMessage : nil,
             hasMore: model.hasMore,
             loadMoreFailed: model.loadMoreFailed,
             onAction: handle
         )
-        // A status chosen draws its own empty state; a library with no book
-        // at all says so here, as the friend's "Séries" does.
-        .overlay {
-            if sharesNothing {
-                EmptyState(
-                    systemImage: "book.pages",
-                    title: "Aucun livre",
-                    message: "Aucun livre n'a été ajouté à cette bibliothèque."
-                )
-                .transition(.opacity)
-            }
-        }
-        .animation(.smooth, value: sharesNothing)
         // Opened from the « Pile à lire » row: the list it belongs to, under
         // the title, as the reader's own pile and wishlist « Livres » say it.
         .scrollAwayBar(
@@ -115,12 +103,6 @@ struct FriendLibraryScreen: View {
     }
 
     private var books: [Book] { model.rows.map(\.book) }
-
-    /// The whole library loaded, unfiltered, and empty.
-    private var sharesNothing: Bool {
-        status == nil && !loved && format == nil && model.loadedQuery == query
-            && model.rows.isEmpty && model.errorMessage == nil
-    }
 
     private func handle(_ action: BookShelfAction) {
         switch action {
