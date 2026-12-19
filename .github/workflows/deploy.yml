@@ -100,7 +100,6 @@ jobs:
         run: bun scripts/deprecations.ts check-floor
 
       - name: Cache sentry-cli
-        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
         uses: actions/cache@v6
         with:
           path: ~/.local/share/sentry-cli

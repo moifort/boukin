@@ -86,6 +86,8 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       MARKETING: ${{ inputs.marketing_version }}
+      # Secrets cannot appear in a step's `if`: the job says whether one is set.
+      HAS_GCP_WIF: ${{ secrets.GCP_WIF_PROVIDER != '' }}
       BUILD: ${{ needs.check.outputs.build }}
     steps:
       - uses: actions/checkout@v7
@@ -168,7 +170,7 @@ jobs:
 
       - name: Authenticate to GCS CI cache
         id: gcs-auth
-        if: ${{ vars.GCP_PROJECT_ID != '' && secrets.GCP_WIF_PROVIDER != '' }}
+        if: ${{ vars.GCP_PROJECT_ID != '' && env.HAS_GCP_WIF == 'true' }}
         continue-on-error: true
         uses: google-github-actions/auth@v3
         with:
@@ -304,7 +306,6 @@ jobs:
           fi
 
       - name: Cache sentry-cli
-        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
         uses: actions/cache@v6
         with:
           path: ~/.local/share/sentry-cli
