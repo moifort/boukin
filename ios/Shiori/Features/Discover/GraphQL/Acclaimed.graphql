@@ -1,0 +1,28 @@
+# Découvrir's « Populaires »: what the store charts of the reader's genres
+# acclaim, in the app's language, that the reader does not keep.
+query AcclaimedBooks {
+  acclaimedBooks {
+    ...AcclaimedBookFields
+  }
+}
+
+fragment AcclaimedBookFields on AcclaimedBook {
+  id
+  key
+  format
+  genre
+  stars
+  ratingsCount
+  wishableFormats
+  release {
+    ...ReleaseFields
+  }
+}
+
+mutation DismissAcclaimedBook($key: String!) {
+  dismissAcclaimedBook(key: $key)
+}
+
+mutation ReconsiderAcclaimedBook($key: String!) {
+  reconsiderAcclaimedBook(key: $key)
+}

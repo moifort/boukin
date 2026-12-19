@@ -339,7 +339,7 @@ struct NewsShelves: Hashable, Sendable {
             case .narrator:
                 return NewsShelfItem(card: card, caption: announcedCaption(release.date, calendar: calendar), person: release.narrator)
             }
-        case .suggestion, .award:
+        case .suggestion, .award, .acclaimed:
             return NewsShelfItem(card: card, caption: NewsCardText.label(card, long: false))
         }
     }
@@ -386,7 +386,7 @@ extension NewsShelfItem {
             case .awaited: return release.date == nil ? String(localized: "En vue") : String(localized: "À paraître")
             case .author, .narrator: return String(localized: "Annoncé")
             }
-        case .suggestion, .award:
+        case .suggestion, .award, .acclaimed:
             return caption
         }
     }
@@ -402,7 +402,7 @@ extension NewsShelfItem {
         case let .released(item): Self.isoDay(item.day)
         case let .upcoming(release): release.date
         case let .friend(move): Self.isoDay(move.lead.at)
-        case .suggestion, .award: nil
+        case .suggestion, .award, .acclaimed: nil
         }
     }
 

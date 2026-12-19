@@ -20,11 +20,13 @@ struct AuthorWorkScreen: View {
         item: ReleaseItem,
         author: String,
         client: DiscoverClient = .live,
+        origin: BookOrigin.Kind = .author,
+        wishOrigin: Wish.Origin = .author,
         onChanged: @escaping () -> Void = {}
     ) {
         self.onChanged = onChanged
         _viewModel = State(initialValue: AuthorWorkViewModel(
-            work: work, item: item, author: author, client: client
+            work: work, item: item, author: author, client: client, origin: origin, wishOrigin: wishOrigin
         ))
     }
 

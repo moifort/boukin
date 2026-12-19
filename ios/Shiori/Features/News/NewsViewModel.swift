@@ -29,6 +29,8 @@ final class NewsViewModel {
     /// "Prix littéraires" and "Sorties et découvertes".
     private(set) var awardSections: [AwardSection] = []
     private(set) var suggestions: [Suggestion] = []
+    /// « Populaires », in the server's order.
+    private(set) var acclaimed: [AcclaimedBook] = []
     /// Discoveries and winners turned down: gone from the page at once.
     private(set) var dismissed: Set<String> = []
     private(set) var isLoading = false
@@ -72,6 +74,7 @@ final class NewsViewModel {
         var awardSections: [AwardSection] = []
         var suggestions: [Suggestion] = []
         var wishlistReleases: [UpcomingRelease] = []
+        var acclaimed: [AcclaimedBook] = []
     }
 
     /// The last news on disk. Bump the version whenever one of these types
@@ -83,7 +86,7 @@ final class NewsViewModel {
     init(client: NewsClient, caching: Bool = true) {
         self.client = client
         defaults = caching ? .standard : nil
-        cache = caching ? SnapshotCache<Snapshot>("news", version: 5) : nil
+        cache = caching ? SnapshotCache<Snapshot>("news", version: 6) : nil
         friendsSeenAt = defaults?.object(forKey: Self.friendsSeenKey) as? Date
         ringsSeenAt = friendsSeenAt
         if let snapshot = cache?.read() {
@@ -94,6 +97,7 @@ final class NewsViewModel {
             awardSections = snapshot.awardSections
             suggestions = snapshot.suggestions
             wishlistReleases = snapshot.wishlistReleases
+            acclaimed = snapshot.acclaimed
         }
     }
 
@@ -108,6 +112,7 @@ final class NewsViewModel {
             wishlist: wishlistReleases,
             suggestions: suggestions,
             awards: awardSections,
+            acclaimed: acclaimed,
             dismissed: dismissed,
             now: now
         )
@@ -185,7 +190,7 @@ final class NewsViewModel {
         defer { if token == generation { isLoading = false } }
         let client = client
         async let silenced = client.alertsSilenced()
-        let (first, dated, voices, year, winners, discoveries, wishlist) = await fetchOpening()
+        let (first, dated, voices, year, winners, discoveries, wishlist, charts) = await fetchOpening()
         guard token == generation else { return }
         // Over news already on screen, what changed slides into place rather
         // than the whole page redrawing at once.
@@ -203,6 +208,7 @@ final class NewsViewModel {
             if case let .success(winners) = winners { awardSections = winners }
             if case let .success(discoveries) = discoveries { suggestions = discoveries }
             if case let .success(wishlist) = wishlist { wishlistReleases = wishlist }
+            if case let .success(charts) = charts { acclaimed = charts }
         }
         if case let .failure(error) = winners, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = discoveries, !isCancellation(error) { reportError(error) }
@@ -213,6 +219,7 @@ final class NewsViewModel {
         if case let .failure(error) = dated, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = year, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = wishlist, !isCancellation(error) { reportError(error) }
+        if case let .failure(error) = charts, !isCancellation(error) { reportError(error) }
         hasLoaded = true
         if case .success = first { saveSnapshot() }
         alertsSilenced = await silenced
@@ -335,6 +342,9 @@ final class NewsViewModel {
             var draft = format.map { winner.draft.wished(as: $0) } ?? winner.draft
             draft.coverURL = winner.coverURL
             await wish(key: card.key) { [draft] in try await $0.wishDiscovery(draft, .award) }
+        case let .acclaimed(book):
+            let draft = format.map { book.draft.wished(as: $0) } ?? book.draft
+            await wish(key: card.key) { try await $0.wishDiscovery(draft, .discovery) }
         }
     }
 
@@ -372,6 +382,8 @@ final class NewsViewModel {
         case let .award(winner):
             guard let key = winner.key else { return }
             write = { try await client.dismissWinner(key) }
+        case let .acclaimed(book):
+            write = { try await client.dismissAcclaimed(book.key) }
         default:
             return
         }
@@ -392,6 +404,8 @@ final class NewsViewModel {
         case let .award(winner):
             guard let key = winner.key else { return }
             write = { try await client.reconsiderWinner(key) }
+        case let .acclaimed(book):
+            write = { try await client.reconsiderAcclaimed(book.key) }
         default:
             return
         }
@@ -427,6 +441,9 @@ final class NewsViewModel {
             draft.coverURL = winner.coverURL
             let taken = draft.taken(as: format, status == .read ? .read : .toRead)
             add = { try await client.addReleased(taken) }
+        case let .acclaimed(book):
+            let taken = book.draft.taken(as: format, status == .read ? .read : .toRead)
+            add = { try await client.addReleased(taken) }
         }
         var bookId: String?
         if await perform({ bookId = try await add() }) {
@@ -461,6 +478,9 @@ final class NewsViewModel {
         case let .award(winner):
             let draft = winner.draft
             write = { try await client.awaitReleased(draft, format, .award) }
+        case let .acclaimed(book):
+            let draft = book.draft
+            write = { try await client.awaitReleased(draft, format, .discovery) }
         }
         var editionId: String?
         if await perform({ editionId = try await write() }) {
@@ -516,7 +536,8 @@ final class NewsViewModel {
             narratorNews: narratorNews,
             awardSections: awardSections,
             suggestions: suggestions,
-            wishlistReleases: wishlistReleases
+            wishlistReleases: wishlistReleases,
+            acclaimed: acclaimed
         )
         Task.detached { cache.write(snapshot) }
     }
@@ -529,7 +550,8 @@ final class NewsViewModel {
         yearReleases: Result<[UpcomingRelease], Error>,
         awards: Result<[AwardSection], Error>,
         discoveries: Result<[Suggestion], Error>,
-        wishlist: Result<[UpcomingRelease], Error>
+        wishlist: Result<[UpcomingRelease], Error>,
+        acclaimed: Result<[AcclaimedBook], Error>
     )
 
     /// The opening in one request, which reads the library once for every
@@ -543,12 +565,12 @@ final class NewsViewModel {
                 return (
                     .success(found.feed), .success(found.upcoming), .success(found.narratorNews),
                     .success(found.yearReleases), .success(found.awards), .success(found.discoveries),
-                    .success(found.wishlistReleases)
+                    .success(found.wishlistReleases), .success(found.acclaimed)
                 )
             case let .failure(error) where !GraphQLHelpers.answeredWithErrors(error):
                 return (
                     .failure(error), .failure(error), .failure(error), .failure(error), .failure(error), .failure(error),
-                    .failure(error)
+                    .failure(error), .failure(error)
                 )
             case .failure:
                 break
@@ -561,7 +583,8 @@ final class NewsViewModel {
         async let prizes = capture { try await client.awards() }
         async let picks = capture { try await client.discoveries() }
         async let wishlist = capture { try await client.wishlistReleases() }
-        return await (page, upcoming, narrated, released, prizes, picks, wishlist)
+        async let charts = capture { try await client.acclaimed() }
+        return await (page, upcoming, narrated, released, prizes, picks, wishlist, charts)
     }
 
     private func capture<T: Sendable>(_ work: @Sendable () async throws -> T) async -> Result<T, Error> {

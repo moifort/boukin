@@ -11545,22 +11545,6 @@
         }
       }
     },
-    "Les prochaines sorties de vos séries, de vos auteurs et de vos livres guettés s'afficheront ici." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upcoming releases from your series, authors and awaited books will show up here."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les prochaines sorties de vos séries, de vos auteurs et de vos livres guettés s'afficheront ici."
-          }
-        }
-      }
-    },
     "Les séries de vos livres apparaîtront ici." : {
       "localizations" : {
         "en" : {
@@ -13705,38 +13689,6 @@
         }
       }
     },
-    "Nouveau livre" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New book"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouveau livre"
-          }
-        }
-      }
-    },
-    "Nouveau roman" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New novel"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouveau roman"
-          }
-        }
-      }
-    },
     "Nouveauté hebdomadaire" : {
       "localizations" : {
         "en" : {
@@ -15045,6 +14997,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Polar"
+          }
+        }
+      }
+    },
+    "Populaires" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popular"
           }
         }
       }
@@ -16549,22 +16517,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revenus Premium"
-          }
-        }
-      }
-    },
-    "Rien d'annoncé pour l'instant" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing announced yet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien d'annoncé pour l'instant"
           }
         }
       }
@@ -21729,22 +21681,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "puis %@ par an"
-          }
-        }
-      }
-    },
-    "sans titre" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "untitled"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sans titre"
           }
         }
       }

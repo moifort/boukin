@@ -7,8 +7,16 @@ import SwiftUI
 @MainActor
 @Observable
 final class AuthorWorkViewModel {
-    init(work: AuthorWork, item: ReleaseItem, author: String, client: DiscoverClient) {
+    /// - Parameters:
+    ///   - origin: what the book added from here says brought it.
+    ///   - wishOrigin: what its wish says brought it.
+    init(
+        work: AuthorWork, item: ReleaseItem, author: String, client: DiscoverClient,
+        origin: BookOrigin.Kind = .author, wishOrigin: Wish.Origin = .author
+    ) {
         self.work = work
+        self.origin = origin
+        self.wishOrigin = wishOrigin
         self.author = work.author ?? author
         self.client = client
         saga = ReleaseSaga(sagaVolumes: client.sagaVolumes, cataloguedSagaVolumes: client.cataloguedSagaVolumes)
@@ -17,6 +25,8 @@ final class AuthorWorkViewModel {
 
     let work: AuthorWork
     let author: String
+    private let origin: BookOrigin.Kind
+    private let wishOrigin: Wish.Origin
     private let client: DiscoverClient
     private let describer: ReleaseDescriber
 
@@ -61,7 +71,7 @@ final class AuthorWorkViewModel {
         draft.status = status
         // A saga's first volume joins the saga the Series tab and the saga screen know.
         draft.series = shown.series ?? work.series
-        draft.origin = BookOrigin(.author)
+        draft.origin = BookOrigin(origin)
         return draft.filled(from: shown)
     }
 
@@ -99,7 +109,7 @@ final class AuthorWorkViewModel {
                 self.wishId = nil
                 withAnimation(.snappy) { isWished = false }
             } else {
-                wishId = try await client.wish(draft(status: .toRead), .author, author)
+                wishId = try await client.wish(draft(status: .toRead), wishOrigin, author)
                 withAnimation(.snappy) { isWished = true }
             }
         } catch {

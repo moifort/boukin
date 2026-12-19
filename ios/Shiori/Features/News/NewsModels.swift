@@ -210,4 +210,6 @@ struct NewsOpening: Sendable {
     let discoveries: [Suggestion]
     /// What the wish list rail shows, in its order.
     var wishlistReleases: [UpcomingRelease] = []
+    /// « Populaires », in the server's order.
+    var acclaimed: [AcclaimedBook] = []
 }

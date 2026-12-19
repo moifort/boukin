@@ -182,3 +182,35 @@ extension UpcomingRelease {
         String((Calendar.current.component(.year, from: .now)) + yearsAhead)
     }
 }
+
+extension AcclaimedBook {
+    /// A chart's book as the rail draws it, its cover Amazon's.
+    private static func preview(
+        _ key: String, _ title: String, _ author: String, genre: BookGenre, stars: Double, count: Int,
+        isbn13: String, image: String
+    ) -> AcclaimedBook {
+        AcclaimedBook(
+            id: "\(key)~book~fr", key: key, format: .book, genre: genre, stars: stars, ratingsCount: count,
+            release: Release(
+                key: "\(key)~book~fr", title: title, authors: [author], releaseFormat: .book, language: .fr,
+                state: .available, watched: false, isbn13: isbn13,
+                coverURL: URL(string: "https://images-eu.ssl-images-amazon.com/images/I/\(image).jpg")
+            )
+        )
+    }
+
+    static let previews: [AcclaimedBook] = [
+        preview(
+            "hunger-games--suzanne-collins", "Hunger Games", "Suzanne Collins", genre: .scienceFiction,
+            stars: 4.7, count: 3284, isbn13: "9782266182690", image: "61hyHdy9w0L"
+        ),
+        preview(
+            "nous-qui-avons-connu-solange--marie-vareille", "Nous qui avons connu Solange", "Marie Vareille",
+            genre: .literaryFiction, stars: 4.7, count: 4755, isbn13: "9782080476418", image: "81-Rb42FsYL"
+        ),
+        preview(
+            "foret-sombre--cixin-liu", "La Forêt sombre", "Cixin Liu", genre: .scienceFiction,
+            stars: 4.7, count: 2232, isbn13: "9782330195250", image: "41Es7lNk0tL"
+        ),
+    ]
+}

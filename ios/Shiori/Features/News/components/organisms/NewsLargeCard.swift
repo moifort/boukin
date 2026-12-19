@@ -257,6 +257,7 @@ struct NewsCardButtons: View {
         switch card {
         case let .suggestion(suggestion): suggestion.wishableFormats
         case let .award(winner): winner.wishableFormats
+        case let .acclaimed(book): book.wishable
         case .upcoming: [card.cover.format == .audiobook ? .audiobook : .book]
         case let .friend(move): move.lead.wishableFormats ?? [.book]
         case .released: [card.cover.format == .audiobook ? .audiobook : .book]

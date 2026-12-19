@@ -1,7 +1,8 @@
 # The Actu tab's opening in one request, so the reader's library is read once
 # for all of it rather than once a section: the friends' first page, what is
 # announced, what came out this year, the narrators', the prizes' winners in
-# print and the month's discoveries as they stand — read, never made here.
+# print, the books the store charts acclaim and the month's discoveries as they
+# stand — read, never made here.
 query NewsOpening($limit: Int!) {
   newsFeed(limit: $limit) {
     ...NewsFeedPage
@@ -20,6 +21,9 @@ query NewsOpening($limit: Int!) {
   }
   awardSections(format: BOOK) {
     ...AwardSectionFields
+  }
+  acclaimedBooks {
+    ...AcclaimedBookFields
   }
   monthlyDiscoveries(format: BOOK, lookUp: false) {
     ...MonthlyDiscoveriesFields

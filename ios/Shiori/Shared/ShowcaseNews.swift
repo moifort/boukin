@@ -13,8 +13,30 @@ extension Showcase {
             yearReleases: newsReleased,
             narratorNews: [newsNarrator],
             awards: newsAwards,
-            discoveries: monthlyDiscoveries.suggestions
+            discoveries: monthlyDiscoveries.suggestions,
+            acclaimed: newsAcclaimed
         )
+    }
+
+    /// « Populaires »: what the store charts of the reader's genres acclaim,
+    /// the board's books.
+    private static var newsAcclaimed: [AcclaimedBook] {
+        func book(
+            _ slug: String, _ title: String, _ author: String, _ genre: BookGenre, _ stars: Double, _ count: Int
+        ) -> AcclaimedBook {
+            AcclaimedBook(
+                id: "\(slug)~book~fr", key: slug, format: .book, genre: genre, stars: stars, ratingsCount: count,
+                release: Release(
+                    key: "\(slug)~book~fr", title: title, authors: [author], releaseFormat: .book, language: .fr,
+                    state: .available, watched: false, coverURL: cover(slug)
+                )
+            )
+        }
+        return [
+            book("projet-derniere-chance", local("Projet Dernière Chance", "Project Hail Mary"), "Andy Weir", .scienceFiction, 4.8, 9412),
+            book("trois-corps", local("Le Problème à trois corps", "The Three-Body Problem"), "Liu Cixin", .scienceFiction, 4.6, 3127),
+            book("demain-et-demain", local("Demain, et demain, et demain", "Tomorrow, and Tomorrow, and Tomorrow"), "Gabrielle Zevin", .literaryFiction, 4.6, 2871),
+        ]
     }
 
     /// What the friends did lately: each friend's latest move a book of its

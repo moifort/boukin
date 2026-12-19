@@ -26,8 +26,6 @@ enum NewsAction {
     /// A large card's pill: the friend on the Amis tab, alone, or the
     /// author's or the narrator's page.
     case openPerson(NewsPersonTarget)
-    /// "Sorties à venir ›": everything announced, a month at a time.
-    case openUpcoming
     case openAlerts
     case refresh
 }
@@ -105,7 +103,7 @@ struct NewsPage: View {
     /// days, the friends' other moves — does not fill it.
     private var isBlank: Bool {
         let shelves = agenda.shelves
-        return agenda.prizes.isEmpty && shelves.upcoming.isEmpty && shelves.loves.isEmpty
+        return agenda.prizes.isEmpty && agenda.acclaimed.isEmpty && shelves.upcoming.isEmpty && shelves.loves.isEmpty
             && shelves.authors.isEmpty && shelves.narrators.isEmpty
     }
 
@@ -113,23 +111,27 @@ struct NewsPage: View {
     /// rail shown.
     private var backdropCard: NewsCard? {
         let shelves = agenda.shelves
-        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? shelves.loves.first?.card
+        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? agenda.acclaimed.first ?? shelves.loves.first?.card
             ?? shelves.authors.first?.card ?? shelves.narrators.first?.card
     }
 
-    /// What is to come, the prizes, the friends' favourites, then the
-    /// favourite authors and narrators, each left out when it holds nothing.
+    /// What is to come, the prizes, what the store charts acclaim, the
+    /// friends' favourites, then the favourite authors and narrators, each
+    /// left out when it holds nothing.
     @ViewBuilder
     private var shelves: some View {
         let shelves = agenda.shelves
         if !shelves.upcoming.isEmpty {
             NewsShelf(
-                title: "Sorties à venir", items: shelves.upcoming, onMore: { act(.openUpcoming) },
-                wished: wished, datesInBox: true, onAction: onAction
+                title: "Sorties à venir", items: shelves.upcoming, wished: wished, datesInBox: true, onAction: onAction
             )
         }
         if !agenda.prizes.isEmpty {
             NewsPrizesSlider(cards: agenda.prizes, wished: wished, onAction: onAction)
+        }
+        if !agenda.acclaimed.isEmpty {
+            NewsPrizesSlider(title: "Populaires", cards: agenda.acclaimed, wished: wished, onAction: onAction)
+                .accessibilityIdentifier("discover-acclaimed")
         }
         if !shelves.loves.isEmpty {
             NewsShelf(title: "Coups de cœur des amis", items: shelves.loves, wished: wished, onAction: onAction)
@@ -159,7 +161,7 @@ private struct NewsAgendaLead: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            NewsAgendaCover(book: card.cover, width: coverWidth)
+            NewsAgendaCover(book: card.cover, width: coverWidth, caption: coverCaption)
             VStack(alignment: .leading, spacing: 0) {
                 NewsCardEmblem(card: card)
                 // As the "En cours" card: who wrote it over the title, the
@@ -168,16 +170,23 @@ private struct NewsAgendaLead: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(1)
-                    .padding(.top, 4)
+                    // Nothing over a popular book's author: flush with the top.
+                    .padding(.top, card.isAcclaimed ? 0 : 4)
                 Text(card.cover.title)
                     .font(.title3.weight(.bold))
                     .lineLimit(1)
+                // A popular book's readers, as its page says them.
+                if case let .acclaimed(book) = card {
+                    CommunityRatingLine(rating: CommunityRating(stars: book.stars, count: book.ratingsCount))
+                        .padding(.top, 4)
+                }
                 Spacer(minLength: 8)
                 NewsCardButtons(card: card, isWished: isWished, wishes: wishes, onAction: onAction)
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 14)
+            .padding(.top, card.isAcclaimed ? 8 : 14)
+            .padding(.bottom, 14)
             .padding(.trailing, 14)
         }
         // Every large card of the page stands at one height, whatever its
@@ -189,6 +198,12 @@ private struct NewsAgendaLead: View {
         .saturation(wishes.isTurnedDown(card) ? 0 : 1)
         .animation(.smooth, value: wishes.isTurnedDown(card))
     }
+
+    /// The line on the cover's foot: an acclaimed book's genre, "SF".
+    private var coverCaption: String? {
+        if case let .acclaimed(book) = card { return book.genre.shortLabel }
+        return nil
+    }
 }
 
 /// A cover filling its card's height on the leading side, cropped at its
@@ -196,6 +211,9 @@ private struct NewsAgendaLead: View {
 private struct NewsAgendaCover: View {
     let book: Book
     let width: CGFloat
+    /// A line on the cover's foot, over its blur, as the "En cours" card
+    /// says how long a book has waited.
+    var caption: String?
 
     var body: some View {
         Color.clear
@@ -204,7 +222,14 @@ private struct NewsAgendaCover: View {
             .overlay(alignment: .top) {
                 // The card's whole height, as the "En cours" card stretches its
                 // cover: at its 2:3 alone it stopped short of the foot.
-                BookCover(book: book, width: width, showsFormatBadge: false, minHeight: NewsLargeCard.height, cornerRadius: 0)
+                if let caption {
+                    PosterCover(
+                        book: book, label: PosterLabel(caption: caption), width: width,
+                        showsEditionTags: false, corner: 0, height: NewsLargeCard.height
+                    )
+                } else {
+                    BookCover(book: book, width: width, showsFormatBadge: false, minHeight: NewsLargeCard.height, cornerRadius: 0)
+                }
             }
             .clipped()
             .accessibilityHidden(true)
@@ -237,7 +262,10 @@ private struct NewsCardEmblem: View {
     let card: NewsCard
 
     var body: some View {
-        if case let .award(winner) = card, !winner.mentions.isEmpty {
+        if case .acclaimed = card {
+            // Its rating stands under its title: no emblem over it.
+            EmptyView()
+        } else if case let .award(winner) = card, !winner.mentions.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
                     ForEach(winner.mentions.prefix(2), id: \.self) { AwardLaurels(mention: $0, compact: true) }
@@ -250,20 +278,22 @@ private struct NewsCardEmblem: View {
     }
 }
 
-// MARK: - Prix de l'année
+// MARK: - Prix de l'année, Populaires
 
-/// The year's prizes, one winner a page: the day's large card, its cover the
+/// A rail of large cards, one book a page — the year's prizes, what the
+/// store charts acclaim: the day's large card, its cover the
 /// card's height, the prize between its laurels — both, when it won two —
 /// "+ Ajouter" and the closed eye; the next card peeks at the edge,
 /// which says enough that more follow.
 struct NewsPrizesSlider: View {
+    var title: LocalizedStringKey = "Prix de l'année"
     let cards: [NewsCard]
     var wished: NewsWishes = []
     let onAction: (NewsAction) async -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            NewsShelfHeader(title: "Prix de l'année")
+            NewsShelfHeader(title: title)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(cards) { card in
@@ -406,6 +436,7 @@ enum NewsCardText {
         case .released(.narrator): "mic.fill"
         case .suggestion: "sparkles"
         case .award: "laurel.leading"
+        case .acclaimed: "star.fill"
         case .friend: "person.2.fill"
         }
     }
@@ -427,6 +458,8 @@ enum NewsCardText {
             return long ? "\(mention.award.name) \(mention.year)" : "\(mention.award.stripName) \(mention.year)"
         case let .friend(move):
             return friend(move, long: long)
+        case let .acclaimed(book):
+            return book.genre.shortLabel
         }
     }
 
@@ -495,7 +528,8 @@ private struct NewsPagePreview: View {
             upcoming: ReleaseCalendar(releases: UpcomingRelease.previews, now: .now).dated,
             announced: UpcomingRelease.previews,
             suggestions: MonthlyDiscoveries.preview.suggestions,
-            awards: AwardSection.previews
+            awards: AwardSection.previews,
+            acclaimed: AcclaimedBook.previews
         )
     }
 

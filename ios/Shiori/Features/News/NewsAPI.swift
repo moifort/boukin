@@ -33,7 +33,8 @@ enum NewsAPI {
             awards: data.awardSections.map { AwardSection(fields: $0.fragments.awardSectionFields) },
             discoveries: MonthlyDiscoveries(fields: data.monthlyDiscoveries.fragments.monthlyDiscoveriesFields)
                 .suggestions,
-            wishlistReleases: data.wishlistReleases.compactMap { release(from: $0.fragments.upcomingReleaseFields) }
+            wishlistReleases: data.wishlistReleases.compactMap { release(from: $0.fragments.upcomingReleaseFields) },
+            acclaimed: data.acclaimedBooks.map { AcclaimedBook(fields: $0.fragments.acclaimedBookFields) }
         )
     }
 

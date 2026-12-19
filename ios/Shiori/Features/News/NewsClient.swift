@@ -50,6 +50,11 @@ struct NewsClient: Sendable {
     /// The eye pressed again on a discovery, or its greyed "+ Ajouter".
     var reconsiderSuggestion: @Sendable (_ id: String) async throws -> Void = { _ in }
     var reconsiderWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
+    /// « Populaires », asked alone when the opening fails.
+    var acclaimed: @Sendable () async throws -> [AcclaimedBook] = { [] }
+    /// "Pas intéressé" on an acclaimed book, and its eye pressed again.
+    var dismissAcclaimed: @Sendable (_ key: String) async throws -> Void = { _ in }
+    var reconsiderAcclaimed: @Sendable (_ key: String) async throws -> Void = { _ in }
     /// A book taken from a card, its "À lire" or "Lu" capsule pressed.
     var deleteBook: @Sendable (_ id: String) async throws -> Void = { _ in }
 }
@@ -84,6 +89,9 @@ extension NewsClient {
         dismissWinner: { try await AwardsAPI.dismiss(key: $0) },
         reconsiderSuggestion: { try await SuggestionsAPI.reconsider(id: $0) },
         reconsiderWinner: { try await AwardsAPI.reconsider(key: $0) },
+        acclaimed: { try await AcclaimedAPI.books() },
+        dismissAcclaimed: { try await AcclaimedAPI.dismiss(key: $0) },
+        reconsiderAcclaimed: { try await AcclaimedAPI.reconsider(key: $0) },
         deleteBook: { try await BookAPI.delete(id: $0) }
     )
 
@@ -103,6 +111,7 @@ extension NewsClient {
         alertsSilenced: { false },
         awards: { AwardSection.previews },
         discoveries: { MonthlyDiscoveries.preview.suggestions },
-        wishlistReleases: { UpcomingRelease.wishlistPreviews }
+        wishlistReleases: { UpcomingRelease.wishlistPreviews },
+        acclaimed: { AcclaimedBook.previews }
     )
 }

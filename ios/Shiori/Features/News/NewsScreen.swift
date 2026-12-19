@@ -62,12 +62,15 @@ struct NewsScreen: View {
             LibraryDestinationScreen(destination: destination)
         case let .release(release):
             UpcomingReleaseScreen(release: release)
-        case .upcoming:
-            NewsUpcomingScreen(releases: viewModel.releases)
         case let .suggestion(suggestion):
             SuggestionScreen(suggestion: suggestion)
         case let .award(winner):
             AwardWinnerScreen(winner: winner)
+        case let .acclaimed(book):
+            AuthorWorkScreen(
+                work: book.work, item: .acclaimedBook(key: book.key, format: book.format),
+                author: book.authors.first ?? "", origin: .discover, wishOrigin: .discovery
+            )
         case let .recording(card, news):
             NarratedRecordingPage(
                 card: card,
@@ -93,7 +96,6 @@ struct NewsScreen: View {
         case let .openPerson(.friend(friendId)): onShowFriend(friendId)
         case let .openPerson(.author(author)): open(.author(author))
         case let .openPerson(.narrator(narrator)): open(.narrator(narrator))
-        case .openUpcoming: open(.upcoming)
         case .openAlerts: showsAlerts = true
         case .refresh: await viewModel.load()
         }
@@ -113,6 +115,7 @@ struct NewsScreen: View {
         case let .released(.narrator(news, _)): open(.recording(card, news))
         case let .suggestion(suggestion): open(.suggestion(suggestion))
         case let .award(winner): open(.award(winner))
+        case let .acclaimed(book): open(.acclaimed(book))
         }
     }
 
@@ -127,10 +130,10 @@ private enum NewsDetail: Identifiable {
     case narrator(NarratorDestination)
     case library(LibraryDestination)
     case release(UpcomingRelease)
-    /// Everything announced, from "Sorties à venir ›".
-    case upcoming
     case suggestion(Suggestion)
     case award(AwardWinner)
+    /// A book of « Populaires », on the page a book offered to discover opens on.
+    case acclaimed(AcclaimedBook)
     /// A narrator's recording, out lately.
     case recording(NewsCard, NarratorNews)
 
@@ -138,26 +141,14 @@ private enum NewsDetail: Identifiable {
         switch self {
         case let .library(destination): "library-\(destination.id)"
         case let .release(release): "release-\(release.id)"
-        case .upcoming: "upcoming"
         case let .friendBook(event): "friend-book-\(event.id)"
         case let .author(author): "author-\(author.id)"
         case let .narrator(narrator): "narrator-\(narrator.id)"
         case let .suggestion(suggestion): "suggestion-\(suggestion.id)"
         case let .award(winner): "award-\(winner.id)"
+        case let .acclaimed(book): "acclaimed-\(book.id)"
         case let .recording(_, news): "recording-\(news.id)"
         }
-    }
-}
-
-/// Everything announced, a month at a time; a row opens the page its card
-/// opens, pushed over the list.
-private struct NewsUpcomingScreen: View {
-    let releases: [UpcomingRelease]
-    @State private var opened: UpcomingRelease?
-
-    var body: some View {
-        UpcomingReleasesPage(releases: releases) { opened = $0 }
-            .pushesDetail(item: $opened) { UpcomingReleaseScreen(release: $0) }
     }
 }
 

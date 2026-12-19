@@ -9,6 +9,8 @@ enum NewsCard: Identifiable, Hashable, Sendable {
     case upcoming(UpcomingRelease)
     case suggestion(Suggestion)
     case award(AwardWinner)
+    /// A book the store charts of one of the reader's genres acclaim.
+    case acclaimed(AcclaimedBook)
 
     var id: String {
         switch self {
@@ -17,6 +19,7 @@ enum NewsCard: Identifiable, Hashable, Sendable {
         case let .upcoming(release): "upcoming-\(release.id)"
         case let .suggestion(suggestion): "suggestion-\(suggestion.id)"
         case let .award(winner): "award-\(winner.id)"
+        case let .acclaimed(book): "acclaimed-\(book.id)"
         }
     }
 
@@ -42,6 +45,7 @@ enum NewsCard: Identifiable, Hashable, Sendable {
         case let .upcoming(release): release.cover
         case let .suggestion(suggestion): suggestion.cover
         case let .award(winner): winner.cover
+        case let .acclaimed(book): book.cover
         }
     }
 
@@ -89,9 +93,15 @@ enum NewsCard: Identifiable, Hashable, Sendable {
         return release.source == .saga || release.source == .awaited
     }
 
+    /// A popular book of the store charts.
+    var isAcclaimed: Bool {
+        if case .acclaimed = self { return true }
+        return false
+    }
+
     var isDismissable: Bool {
         switch self {
-        case .suggestion, .award: true
+        case .suggestion, .award, .acclaimed: true
         default: false
         }
     }
@@ -126,6 +136,9 @@ struct NewsAgenda: Hashable, Sendable {
     /// The winners crowned this year, the latest prize first; none hides the
     /// section.
     let prizes: [NewsCard]
+    /// « Populaires »: what the store charts of the reader's genres acclaim,
+    /// one genre after the other; none hides the rail.
+    var acclaimed: [NewsCard] = []
     /// The rails under the agenda: friends' favourites, series, authors,
     /// narrators, wishes.
     let shelves: NewsShelves
@@ -141,7 +154,9 @@ struct NewsAgenda: Hashable, Sendable {
     /// release is announced for is in the strip.
     static let pastDays = 30
 
-    var isEmpty: Bool { days.isEmpty && headlines.isEmpty && prizes.isEmpty && shelves == .empty }
+    var isEmpty: Bool {
+        days.isEmpty && headlines.isEmpty && prizes.isEmpty && acclaimed.isEmpty && shelves == .empty
+    }
 
     /// The day the page opens on: today when it holds news, else the nearest
     /// day that does, the one to come on a tie.
@@ -157,6 +172,7 @@ struct NewsAgenda: Hashable, Sendable {
         today: Date,
         headlines: [NewsShelfItem],
         prizes: [NewsCard],
+        acclaimed: [NewsCard] = [],
         shelves: NewsShelves = .empty,
         hasFriends: Bool
     ) {
@@ -164,6 +180,7 @@ struct NewsAgenda: Hashable, Sendable {
         self.today = today
         self.headlines = headlines
         self.prizes = prizes
+        self.acclaimed = acclaimed
         self.shelves = shelves
         self.hasFriends = hasFriends
     }
@@ -187,6 +204,7 @@ struct NewsAgenda: Hashable, Sendable {
         wishlist: [UpcomingRelease] = [],
         suggestions: [Suggestion],
         awards: [AwardSection],
+        acclaimed: [AcclaimedBook] = [],
         dismissed: Set<String> = [],
         now: Date = .now,
         calendar: Calendar = .current
@@ -228,6 +246,7 @@ struct NewsAgenda: Hashable, Sendable {
             .filter { $0.mentions.first?.year == year }
             .map(NewsCard.award)
             .filter { !dismissed.contains($0.key) }
+        self.acclaimed = acclaimed.map(NewsCard.acclaimed).filter { !dismissed.contains($0.key) }
         shelves = NewsShelves(
             released: released, moves: moves, upcoming: announced ?? upcoming, wishlist: wishlist,
             today: today, calendar: calendar
