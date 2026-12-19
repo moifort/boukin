@@ -88,9 +88,9 @@ struct FriendBookPage: View {
                 }
                 VStack(alignment: .leading, spacing: 28) {
                     synopsis
+                    series
                     facts
                     awaitedBlock
-                    series
                     comments
                 }
                 .opacity(isCompleting ? 0 : 1)
