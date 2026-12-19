@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/node'
+import * as Sentry from '@sentry/bun'
 import { consola } from 'consola'
 
 /** What a log line carries besides its message: the error that caused it, and

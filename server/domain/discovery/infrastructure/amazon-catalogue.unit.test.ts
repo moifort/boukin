@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
-import * as Sentry from '@sentry/node'
+import * as Sentry from '@sentry/bun'
 import type { Isbn13 } from '~/domain/book/types'
 import { amazonEditionOf } from '~/domain/discovery/infrastructure/amazon-catalogue'
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
-import * as Sentry from '@sentry/node'
+import * as Sentry from '@sentry/bun'
 import { seriesIdOf } from '~/domain/series/primitives'
 import type { UserId } from '~/domain/shared/types'
 import { SpendCapReached } from '~/system/gemini/spend-cap'

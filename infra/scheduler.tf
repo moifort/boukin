@@ -19,7 +19,7 @@ resource "google_cloud_scheduler_job" "refresh_admin_metrics" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/refresh-metrics"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/refresh-metrics"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url
@@ -56,7 +56,7 @@ resource "google_cloud_scheduler_job" "sync_audible_libraries" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/sync-audible"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/sync-audible"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url
@@ -90,7 +90,7 @@ resource "google_cloud_scheduler_job" "sync_kindle_libraries" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/sync-kindle"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/sync-kindle"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url
@@ -120,7 +120,7 @@ resource "google_cloud_scheduler_job" "refresh_discover" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/refresh-discover"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/refresh-discover"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url
@@ -149,7 +149,7 @@ resource "google_cloud_scheduler_job" "watch_award_winners" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/watch-award-winners"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/watch-award-winners"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url
@@ -177,7 +177,7 @@ resource "google_cloud_scheduler_job" "watch_store_charts" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/watch-store-charts"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/watch-store-charts"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url
@@ -205,7 +205,7 @@ resource "google_cloud_scheduler_job" "send_release_alerts" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/send-release-alerts"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/send-release-alerts"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url
@@ -233,7 +233,7 @@ resource "google_cloud_scheduler_job" "send_release_digest" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/send-release-digest"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/send-release-digest"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url
@@ -265,7 +265,7 @@ resource "google_cloud_scheduler_job" "generate_discoveries" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/generate-discoveries"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/generate-discoveries"
     oidc_token {
       service_account_email = google_service_account.admin_invoker.email
       audience              = local.self_url

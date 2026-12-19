@@ -45,7 +45,7 @@ resource "google_cloud_tasks_queue" "goodreads_covers" {
 
     uri_override {
       scheme                    = "HTTPS"
-      host                      = trimprefix(google_cloudfunctions2_function.server.service_config[0].uri, "https://")
+      host                      = trimprefix(google_cloud_run_v2_service.server.uri, "https://")
       uri_override_enforce_mode = "ALWAYS"
       path_override {
         path = "/admin/seek-goodreads-covers"

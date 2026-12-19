@@ -4,8 +4,8 @@ output "project_id" {
 }
 
 output "function_url" {
-  value       = google_cloudfunctions2_function.server.service_config[0].uri
-  description = "HTTPS URL of the Cloud Function (Gen 2)"
+  value       = google_cloud_run_v2_service.server.uri
+  description = "HTTPS URL of the Cloud Run service"
 }
 
 output "admin_audience" {
@@ -42,4 +42,14 @@ output "wif_provider" {
 output "attachments_bucket" {
   value       = google_storage_bucket.attachments.name
   description = "Private bucket holding the cover and avatar photos."
+}
+
+output "ci_cache_bucket" {
+  value       = google_storage_bucket.ci_cache.name
+  description = "Private GCS bucket holding ephemeral CI build caches."
+}
+
+output "ci_cache_sa_email" {
+  value       = google_service_account.ci_cache.email
+  description = "Least-privilege service account used by CI workflows to read/write the cache bucket."
 }

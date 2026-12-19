@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
-import * as Sentry from '@sentry/node'
+import * as Sentry from '@sentry/bun'
 import { CoverUrl } from '~/domain/book/primitives'
 import { coverOf } from '~/domain/suggestion/infrastructure/catalogue'
 

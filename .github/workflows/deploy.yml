@@ -1,18 +1,21 @@
 name: Deploy
 
-# Every push to main redeploys, as on Vinarium, except one that touches only the
-# landing page, the docs or the captures: none of them reaches the backend, and
-# the Pages workflow publishes the site on its own. The backend is never applied
-# from a workstation: the Terraform state lives in GCS and this job is its only
-# writer.
+# Every push to main that touches backend, schema, dependencies or infra redeploys.
+# Mobile-only, site, and documentation pushes skip this workflow completely.
+# Routine code deploys push a thin Docker layer to Artifact Registry and update the
+# Cloud Run service directly (~35 s); pushes touching infra/ (or manual runs) also
+# reconcile Terraform against the GCS state.
 on:
   push:
     branches: [main]
     paths-ignore:
+      - 'ios/**'
+      - 'android/**'
       - 'site/**'
       - 'docs/**'
       - 'README.md'
       - 'CLAUDE.md'
+      - 'AGENTS.md'
   workflow_dispatch:
 
 permissions:
@@ -20,8 +23,7 @@ permissions:
   id-token: write   # required for Workload Identity Federation
 
 jobs:
-  # Nothing reaches production on red backend tests. A push that follows cancels
-  # these runs, which skips this deploy: the newer one ships both.
+  # Nothing reaches production on red backend tests.
   unit:
     uses: ./.github/workflows/test-unit.yml
   int:
@@ -33,22 +35,18 @@ jobs:
     name: 🚀 Backend
     needs: [unit, int, feat]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # The Terraform state takes a lock, so two applies at once do not interleave:
-    # the second one fails on the lock and its push never reaches production. Queue
-    # the runs instead of racing them, and never cancel one mid-apply — an interrupted
-    # apply leaves the state behind the infrastructure.
+    timeout-minutes: 15
+    # Serialize deploys so Terraform state locks and Cloud Run revisions never race,
+    # and never cancel an apply mid-flight.
     concurrency:
       group: deploy
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # sentry-cli reads the commit history to attach it to the release
+          fetch-depth: 0   # sentry-cli set-commits --local and infra diff read commit history
+          filter: blob:none
 
-      # A missing secret reaches Terraform as an empty string, not as null: an unset
-      # billing account would detach the project from billing.
-      # Fail before anything is applied.
       - name: Check the deploy secrets are set
         env:
           GCP_WIF_PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
@@ -74,13 +72,9 @@ jobs:
           done
           exit "$missing"
 
-      # Pinned to match package.json bun-types (1.4.5) and the test workflows.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: v1.17.3
 
       - name: Authenticate to Google Cloud (workload identity)
         uses: google-github-actions/auth@v3
@@ -88,13 +82,8 @@ jobs:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_DEPLOY_SA }}
 
-      # No changelog date-stamping: entries are versioned by hand at each iOS release
-      # with a "## <version> (YYYY.MM.DD)" heading in CHANGELOG.md / CHANGELOG.fr.md.
-
-      - name: Build the Nitro bundle (firebase preset)
+      - name: Build the Nitro bundle (bun preset)
         env:
-          # Baked into the bundle, so every error Sentry receives says which
-          # deploy produced it and which source maps decode it.
           SENTRY_RELEASE: shiori-node@${{ github.sha }}
         run: |
           bun install --frozen-lockfile
@@ -103,15 +92,19 @@ jobs:
           bun run generate:graphql
           bun run build
 
-      # The update screen sends every build below the floor to the App Store: a floor
-      # above the build on sale would block readers with nothing to install. Checked
-      # before anything is applied, so a bad floor never reaches the server.
       - name: Check the build floor is on the App Store
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: bun scripts/deprecations.ts check-floor
+
+      - name: Cache sentry-cli
+        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/sentry-cli
+          key: sentry-cli-3.8.2-${{ runner.os }}-${{ runner.arch }}
 
       - name: Upload the source maps to Sentry
         env:
@@ -121,93 +114,177 @@ jobs:
           SENTRY_RELEASE: shiori-node@${{ github.sha }}
         run: |
           set -euo pipefail
-          # Rollup bundles the backend into one minified file, so without these a
-          # stack trace reads "index.mjs:1:84210". Runs before the deploy because
-          # `sourcemaps inject` stamps debug ids into the very files being shipped.
           if [ -n "$SENTRY_AUTH_TOKEN" ]; then
-            # Pinned: since 2026-12-04 the installer defaults to v4, which ships `sentry`
-            # and no longer `sentry-cli`.
-            curl -sL https://sentry.io/get-cli/ | SENTRY_CLI_VERSION=3.8.2 bash
-            sentry-cli releases new "$SENTRY_RELEASE"
-            sentry-cli sourcemaps inject .output/server
-            sentry-cli sourcemaps upload --release "$SENTRY_RELEASE" .output/server
-            # Attaches the commits this deploy carries, which is what turns an
-            # issue into "introduced by <commit>". --local reads the git history
-            # rather than requiring the Sentry-GitHub integration.
-            sentry-cli releases set-commits "$SENTRY_RELEASE" --local --ignore-missing
-            sentry-cli releases finalize "$SENTRY_RELEASE"
+            SENTRY_BIN="$HOME/.local/share/sentry-cli/sentry-cli"
+            if [ ! -x "$SENTRY_BIN" ]; then
+              mkdir -p "$(dirname "$SENTRY_BIN")"
+              curl -sL https://sentry.io/get-cli/ | SENTRY_CLI_VERSION=3.8.2 INSTALL_DIR="$(dirname "$SENTRY_BIN")" bash
+            fi
+            "$SENTRY_BIN" releases new "$SENTRY_RELEASE"
+            "$SENTRY_BIN" sourcemaps inject .output/server
+            "$SENTRY_BIN" sourcemaps upload --release "$SENTRY_RELEASE" .output/server
+            "$SENTRY_BIN" releases set-commits "$SENTRY_RELEASE" --local --ignore-missing
+            "$SENTRY_BIN" releases finalize "$SENTRY_RELEASE"
           else
             echo "::warning::SENTRY_AUTH_TOKEN is unset — deploying without source maps"
           fi
-          # The maps themselves never ship: Terraform zips this directory as-is.
           find .output/server -name '*.map' -delete
 
+      - name: Authenticate Docker to Artifact Registry
+        run: |
+          set -euo pipefail
+          gcloud auth print-access-token \
+            | docker login -u oauth2accesstoken --password-stdin https://europe-west3-docker.pkg.dev
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Read the Bun version
+        id: bun-version
+        run: echo "version=$(tr -d '[:space:]' < .bun-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the Cloud Run container image
+        id: docker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: BUN_VERSION=${{ steps.bun-version.outputs.version }}
+          push: true
+          tags: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server:${{ github.sha }}
+          cache-from: type=registry,ref=europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server-cache:latest
+          cache-to: type=registry,ref=europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server-cache:latest,mode=max
+
+      # Run Terraform only when infra/firestore/workflow changed, on manual dispatch,
+      # or if the legacy Cloud Functions Gen 2 wrapper still needs detaching.
+      # Routine server code deploys update the Cloud Run image directly (~10 s).
+      - name: Decide whether Terraform apply is needed
+        id: plan-mode
+        env:
+          BEFORE: ${{ github.event.before }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          need_tf="false"
+          cf_exists="false"
+          if gcloud functions describe shiori-server --gen2 --region=europe-west3 --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+            cf_exists="true"
+            need_tf="true"
+            echo "Legacy Cloud Function Gen 2 detected — will detach and import into Cloud Run"
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -z "${BEFORE//0/}" ]; then
+            need_tf="true"
+          elif ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            need_tf="true"
+          elif git diff --name-only "$BEFORE" "$GITHUB_SHA" \
+            | grep -qE '^(infra/|firestore\.(rules|indexes\.json)$|\.github/workflows/deploy\.yml$)'; then
+            need_tf="true"
+          fi
+          echo "need_tf=$need_tf" >> "$GITHUB_OUTPUT"
+          echo "cf_exists=$cf_exists" >> "$GITHUB_OUTPUT"
+          echo "Deploy mode: terraform=$need_tf (detach_cf2=$cf_exists)"
+
+      - name: Detach legacy Cloud Functions Gen 2 wrapper (one-time, zero downtime)
+        if: steps.plan-mode.outputs.cf_exists == 'true'
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          gcloud functions detach shiori-server --region=europe-west3 --project="$GCP_PROJECT_ID" --quiet
+
+      - uses: hashicorp/setup-terraform@v4
+        if: steps.plan-mode.outputs.need_tf == 'true'
+        with:
+          terraform_version: v1.17.3
+
+      - name: Cache Terraform providers
+        if: steps.plan-mode.outputs.need_tf == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.terraform.d/plugin-cache
+          key: tf-plugins-${{ runner.os }}-${{ hashFiles('infra/versions.tf') }}
+
       - name: Materialize terraform.tfvars from GitHub secrets
+        if: steps.plan-mode.outputs.need_tf == 'true'
         run: |
           set -euo pipefail
           mkdir -p infra
-          # Apple .p8 — multiline, must be quoted properly
           printf '%s' "${{ secrets.APPLE_PRIVATE_KEY_P8 }}" > infra/apple.p8
           chmod 600 infra/apple.p8
-
-          # App Store Connect API .p8 (the same key release-ios.yml uploads with),
-          # for the admin metrics' sales reports. An empty file simply leaves
-          # the revenue figure unavailable.
           printf '%s' "${{ secrets.ASC_KEY_P8 }}" > infra/asc.p8
           chmod 600 infra/asc.p8
-
-          # APNs .p8, for the release alerts. An empty file leaves push off:
-          # the alerts are then only logged.
           printf '%s' "${{ secrets.APNS_KEY_P8 }}" > infra/apns.p8
           chmod 600 infra/apns.p8
 
           cat > infra/terraform.tfvars <<EOF
-          project_id             = "${{ vars.GCP_PROJECT_ID }}"
-          billing_account_id     = "${{ secrets.GCP_BILLING_ACCOUNT }}"
-          org_id                 = "${{ vars.GCP_ORG_ID }}"
-          region                 = "europe-west3"
-          firestore_location     = "eur3"
-          ios_bundle_id          = "${{ vars.IOS_BUNDLE_ID }}"
-          apple_team_id          = "${{ secrets.APPLE_TEAM_ID }}"
-          apple_services_id      = "${{ secrets.APPLE_SERVICES_ID }}"
-          apple_key_id           = "${{ secrets.APPLE_KEY_ID }}"
-          apple_private_key_path = "./apple.p8"
-          google_api_key         = "${{ secrets.GEMINI_API_KEY }}"
-          anthropic_api_key      = "${{ secrets.ANTHROPIC_API_KEY }}"
-          sentry_dsn             = "${{ secrets.SENTRY_DSN }}"
-          premium_user_ids       = "${{ vars.PREMIUM_USER_IDS }}"
-          premium_user_emails    = "${{ vars.PREMIUM_USER_EMAILS }}"
-          test_user_emails       = "${{ vars.TEST_USER_EMAILS }}"
-          asc_issuer_id          = "${{ secrets.ASC_ISSUER_ID }}"
-          asc_key_id             = "${{ secrets.ASC_KEY_ID }}"
-          asc_private_key_path   = "./asc.p8"
-          asc_vendor_number      = "${{ vars.ASC_VENDOR_NUMBER }}"
-          gcp_billing_table      = "${{ vars.GCP_BILLING_TABLE }}"
-          ga4_property_id        = "${{ vars.GA4_PROPERTY_ID }}"
-          apns_key_id            = "${{ secrets.APNS_KEY_ID }}"
-          apns_private_key_path  = "./apns.p8"
-          android_cert_sha1      = ${{ vars.ANDROID_CERT_SHA1 || '[]' }}
-          android_cert_sha256    = ${{ vars.ANDROID_CERT_SHA256 || '[]' }}
-          google_oauth_client_id = "${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}"
+          project_id                 = "${{ vars.GCP_PROJECT_ID }}"
+          billing_account_id         = "${{ secrets.GCP_BILLING_ACCOUNT }}"
+          org_id                     = "${{ vars.GCP_ORG_ID }}"
+          region                     = "europe-west3"
+          firestore_location         = "eur3"
+          ios_bundle_id              = "${{ vars.IOS_BUNDLE_ID }}"
+          apple_team_id              = "${{ secrets.APPLE_TEAM_ID }}"
+          apple_services_id          = "${{ secrets.APPLE_SERVICES_ID }}"
+          apple_key_id               = "${{ secrets.APPLE_KEY_ID }}"
+          apple_private_key_path     = "./apple.p8"
+          google_api_key             = "${{ secrets.GEMINI_API_KEY }}"
+          anthropic_api_key          = "${{ secrets.ANTHROPIC_API_KEY }}"
+          sentry_dsn                 = "${{ secrets.SENTRY_DSN }}"
+          premium_user_ids           = "${{ vars.PREMIUM_USER_IDS }}"
+          premium_user_emails        = "${{ vars.PREMIUM_USER_EMAILS }}"
+          test_user_emails           = "${{ vars.TEST_USER_EMAILS }}"
+          asc_issuer_id              = "${{ secrets.ASC_ISSUER_ID }}"
+          asc_key_id                 = "${{ secrets.ASC_KEY_ID }}"
+          asc_private_key_path       = "./asc.p8"
+          asc_vendor_number          = "${{ vars.ASC_VENDOR_NUMBER }}"
+          gcp_billing_table          = "${{ vars.GCP_BILLING_TABLE }}"
+          ga4_property_id            = "${{ vars.GA4_PROPERTY_ID }}"
+          apns_key_id                = "${{ secrets.APNS_KEY_ID }}"
+          apns_private_key_path      = "./apns.p8"
+          android_cert_sha1          = ${{ vars.ANDROID_CERT_SHA1 || '[]' }}
+          android_cert_sha256        = ${{ vars.ANDROID_CERT_SHA256 || '[]' }}
+          google_oauth_client_id     = "${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}"
           google_oauth_client_secret = "${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}"
           EOF
 
       - name: Terraform init + apply
+        if: steps.plan-mode.outputs.need_tf == 'true'
         working-directory: infra
+        env:
+          TF_PLUGIN_CACHE_DIR: /home/runner/.terraform.d/plugin-cache
+          SERVER_IMAGE: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server@${{ steps.docker.outputs.digest }}
         run: |
+          set -euo pipefail
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
           terraform init -input=false
-          terraform apply -auto-approve -input=false
+          terraform apply -auto-approve -input=false -var="server_image=${SERVER_IMAGE}"
+
+      - name: Roll out new Cloud Run revision (fast path)
+        if: steps.plan-mode.outputs.need_tf != 'true'
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          SERVER_IMAGE: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server@${{ steps.docker.outputs.digest }}
+        run: |
+          set -euo pipefail
+          gcloud run services update shiori-server \
+            --project="$GCP_PROJECT_ID" \
+            --region=europe-west3 \
+            --image="$SERVER_IMAGE" \
+            --quiet
 
       # /admin/* admits a Google ID token minted for the deploy account, for the
-      # function's own URL (infra/admin-callers.tf): the account mints one for
-      # itself through the IAM Credentials API. The first tries wait out the
-      # propagation of that grant on a deploy that has just made it.
+      # service's deterministic Cloud Run URL (infra/admin-callers.tf).
       - name: Run Firestore migrations
-        working-directory: infra
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          SA: ${{ secrets.GCP_DEPLOY_SA }}
         run: |
-          URL=$(terraform output -raw function_url)
-          AUDIENCE=$(terraform output -raw admin_audience)
-          SA=$(terraform output -raw deploy_sa_email)
+          set -euo pipefail
+          URL=$(gcloud run services describe shiori-server \
+            --project="$GCP_PROJECT_ID" \
+            --region=europe-west3 \
+            --format='value(status.url)')
+          PROJECT_NUMBER=$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')
+          AUDIENCE="https://shiori-server-${PROJECT_NUMBER}.europe-west3.run.app"
           TOKEN=""
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
             TOKEN=$(curl -fsS -X POST \

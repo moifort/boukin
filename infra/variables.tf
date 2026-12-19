@@ -212,3 +212,9 @@ variable "google_oauth_client_secret" {
   default     = ""
   sensitive   = true
 }
+
+variable "server_image" {
+  description = "Container image URI deployed to the Cloud Run service"
+  type        = string
+  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+}

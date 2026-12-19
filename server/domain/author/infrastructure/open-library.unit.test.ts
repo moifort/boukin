@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
-import * as Sentry from '@sentry/node'
+import * as Sentry from '@sentry/bun'
 import { openLibraryPortraitOf } from '~/domain/author/infrastructure/open-library'
 import { AuthorName } from '~/domain/shared/primitives'
 
