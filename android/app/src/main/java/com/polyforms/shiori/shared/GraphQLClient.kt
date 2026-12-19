@@ -13,15 +13,8 @@ import com.apollographql.apollo.network.okHttpClient
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.polyforms.shiori.BuildConfig
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -127,25 +120,14 @@ object GraphQLClient {
             .build()
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val inFlight = mutableMapOf<Any, Deferred<Any>>()
-    private val lock = Mutex()
+    private val shared = SharedRequests()
 
     /**
      * A query, network only. The same query with the same variables, asked while one is on its
      * way, shares that request.
      */
-    @Suppress("UNCHECKED_CAST")
-    suspend fun <D : Query.Data> fetch(query: Query<D>): D {
-        val key: Any = query
-        val shared = lock.withLock {
-            inFlight[key] ?: scope.async { unwrap(apollo.query(query).execute()) as Any }.also { deferred ->
-                inFlight[key] = deferred
-                deferred.invokeOnCompletion { scope.async { lock.withLock { inFlight.remove(key) } } }
-            }
-        }
-        return shared.await() as D
-    }
+    suspend fun <D : Query.Data> fetch(query: Query<D>): D =
+        shared.run(query) { unwrap(apollo.query(query).execute()) }
 
     /**
      * A mutation. `changesLibrary` false for a write that leaves the books as they were; `change`

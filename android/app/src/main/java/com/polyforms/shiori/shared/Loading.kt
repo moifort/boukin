@@ -5,8 +5,6 @@ package com.polyforms.shiori.shared
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** One page of a list the server cuts by cursor. */
@@ -17,35 +15,6 @@ data class CursorPage<Item>(val items: List<Item>, val hasMore: Boolean, val end
             val start = after?.let { a -> rows.indexOfFirst { cursor(it) == a }.takeIf { it >= 0 }?.plus(1) } ?: 0
             val page = rows.drop(start).take(limit)
             return CursorPage(page, start + page.size < rows.size, page.lastOrNull()?.let(cursor))
-        }
-    }
-}
-
-/** One load of each kind at a time; a load asked while one runs rides on it or reruns it. */
-class LoadGate<Kind> {
-    private val running = mutableSetOf<Kind>()
-    private val stale = mutableSetOf<Kind>()
-    private val mutex = Mutex()
-
-    fun isStale(kind: Kind): Boolean = kind in stale
-
-    suspend fun run(kind: Kind, again: Boolean, load: suspend () -> Unit) {
-        val started = mutex.withLock {
-            if (!running.add(kind)) {
-                if (again) stale.add(kind)
-                false
-            } else {
-                true
-            }
-        }
-        if (!started) return
-        try {
-            do {
-                mutex.withLock { stale.remove(kind) }
-                load()
-            } while (mutex.withLock { kind in stale })
-        } finally {
-            mutex.withLock { running.remove(kind) }
         }
     }
 }
