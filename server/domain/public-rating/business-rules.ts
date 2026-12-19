@@ -13,7 +13,12 @@ export const UNREACHABLE_KEPT_DAYS = 1
 
 /** The book's own key, whoever asks: its title, first author and language. */
 export const ratingKeyOf = (book: RatedBook): string =>
-  [slugify(book.title), book.author ? slugify(book.author) : '', book.language].join('--')
+  [
+    slugify(book.title),
+    book.author ? slugify(book.author) : '',
+    book.language,
+    ...(book.audio ? ['audio'] : []),
+  ].join('--')
 
 /** Whether a lookup still answers, or the store is to be asked again: a
  *  book is looked up once — its rating, or the absence of one, stands for

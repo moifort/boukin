@@ -172,10 +172,11 @@ const withCatalogueFacts = async (userId: UserId, book: NewBook): Promise<NewBoo
 
 /** A book as a store's search names it: its title, first author and edition
  *  language. */
-const ratedBookOf = (book: Pick<NewBook, 'title' | 'authors' | 'language'>) => ({
+const ratedBookOf = (book: Pick<NewBook, 'title' | 'authors' | 'language' | 'format'>) => ({
   title: book.title,
   author: book.authors?.[0],
   language: book.language ?? DEFAULT_BOOK_LANGUAGE,
+  audio: book.format === 'audiobook',
 })
 
 /** The rating a scan or a page already found for a book being added: read off

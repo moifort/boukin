@@ -427,11 +427,13 @@ private struct CommunityRatingAsk: Hashable {
     let title: String
     let author: String?
     let language: BookLanguage?
+    let format: BookFormat
 
     init(book: Book) {
         id = book.id
         title = book.title
         author = book.authors.first
         language = book.language
+        format = book.format
     }
 }

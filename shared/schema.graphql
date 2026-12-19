@@ -5549,7 +5549,16 @@ type Query {
   
   Looked up once for every reader and kept for good; the first reader to open a book waits for Amazon's search, about a second, four at most. Null when no store rated a book of that title, or none could be asked: the page then draws no line.
   """
-  publicRating(author: AuthorName, language: BookLanguage!, title: BookTitle!): PublicRating
+  publicRating(
+    author: AuthorName
+
+    """
+    AUDIOBOOK asks Audible’s listeners, Amazon’s readers standing in when Audible sells no such recording. Any other, or none, asks Amazon.
+    """
+    format: BookFormat
+    language: BookLanguage!
+    title: BookTitle!
+  ): PublicRating
 
   """
   This month’s scan allowance for the signed-in account. The scan screen reads it to show what is left, and the paywall to explain what a subscription lifts.
@@ -6122,7 +6131,7 @@ type ScanResult {
   postedBy: PersonName
 
   """
-  What readers make of the book, as Amazon rates its most rated edition: looked up while the reader checks the scan, kept for good, and written on the book `addBook` then records. Null when nothing was recognized or no store rates it.
+  What readers make of the book, as Amazon rates its most rated edition — a recording as Audible’s listeners rate it: looked up while the reader checks the scan, kept for good, and written on the book `addBook` then records. Null when nothing was recognized or no store rates it.
   """
   publicRating: PublicRating
   publisher: Publisher

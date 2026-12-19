@@ -131,7 +131,8 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
       type: PublicRatingType,
       nullable: true,
       description:
-        'What readers make of the book, as Amazon rates its most rated edition: looked up ' +
+        'What readers make of the book, as Amazon rates its most rated edition — a ' +
+        'recording as Audible’s listeners rate it: looked up ' +
         'while the reader checks the scan, kept for good, and written on the book `addBook` ' +
         'then records. Null when nothing was recognized or no store rates it.',
       resolve: async (result) =>
@@ -142,6 +143,7 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
                 title: result.title,
                 author: result.authors[0],
                 language: result.language ?? DEFAULT_BOOK_LANGUAGE,
+                audio: result.format === 'audiobook',
               },
               new Date(),
             )) ?? null),

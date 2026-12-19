@@ -233,9 +233,14 @@ query BookPublicRating($id: BookId!) {
 }
 
 # What readers make of any book, named rather than owned: a wish, a
-# suggestion, a friend's book.
-query PublicRating($title: BookTitle!, $author: AuthorName, $language: BookLanguage!) {
-  publicRating(title: $title, author: $author, language: $language) {
+# suggestion, a friend's book. A recording asks Audible's listeners.
+query PublicRating(
+  $title: BookTitle!
+  $author: AuthorName
+  $language: BookLanguage!
+  $format: BookFormat
+) {
+  publicRating(title: $title, author: $author, language: $language, format: $format) {
     stars
     count
   }

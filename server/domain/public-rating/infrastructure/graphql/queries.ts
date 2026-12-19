@@ -1,4 +1,4 @@
-import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
+import { BookFormatEnum, BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { BookUseCase } from '~/domain/book/use-case'
 import { PublicRatingType } from '~/domain/public-rating/infrastructure/graphql/types'
 import { PublicRatingUseCase } from '~/domain/public-rating/use-case'
@@ -34,12 +34,19 @@ builder.queryFields((t) => ({
       title: t.arg({ type: 'BookTitle', required: true }),
       author: t.arg({ type: 'AuthorName' }),
       language: t.arg({ type: BookLanguageEnum, required: true }),
+      format: t.arg({
+        type: BookFormatEnum,
+        description:
+          'AUDIOBOOK asks Audible’s listeners, Amazon’s readers standing in when Audible ' +
+          'sells no such recording. Any other, or none, asks Amazon.',
+      }),
     },
     resolve: async (_root, args) =>
       (await PublicRatingUseCase.ratingOf({
         title: args.title,
         author: args.author ?? undefined,
         language: args.language,
+        audio: args.format === 'audiobook',
       })) ?? null,
   }),
 }))

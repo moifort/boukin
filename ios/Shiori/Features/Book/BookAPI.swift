@@ -34,7 +34,8 @@ enum BookAPI {
     }
 
     /// What readers make of any book, named by its title, first author and
-    /// language. Nil for a book with no title yet.
+    /// language — of a recording, Audible's listeners. Nil for a book with no
+    /// title yet.
     static func publicRating(of book: Book) async throws -> CommunityRating? {
         #if DEBUG
         if Showcase.isOn { return nil }
@@ -45,7 +46,8 @@ enum BookAPI {
             query: ShioriGraphQL.PublicRatingQuery(
                 title: book.title,
                 author: GraphQLHelpers.graphQLNullable(book.authors.first),
-                language: LibraryAPI.graphQLLanguage(book.language ?? .fr)
+                language: LibraryAPI.graphQLLanguage(book.language ?? .fr),
+                format: .some(LibraryAPI.graphQLFormat(book.format))
             )
         )
         return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }

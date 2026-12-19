@@ -94,4 +94,47 @@ describe('what readers make of a book', () => {
     await PublicRatingUseCase.ratingOf(hailMary, day(2))
     expect(fake.docReads - before).toBe(1)
   })
+
+  describe('of a recording', () => {
+    const audible = (title: string, rating: number, count: number) =>
+      JSON.stringify({
+        products: [
+          {
+            title,
+            language: 'english',
+            rating: { overall_distribution: { average_rating: rating, num_ratings: count } },
+          },
+        ],
+      })
+    const recording = { ...hailMary, audio: true }
+
+    test('is what Audible’s listeners make of it', async () => {
+      stores({
+        'api.audible.com': audible('Project Hail Mary', 4.87, 319_399),
+        'amazon.com': page('Project Hail Mary', '4.7', '290,159'),
+      })
+
+      expect(await PublicRatingUseCase.ratingOf(recording, day(1))).toEqual({
+        stars: 4.9,
+        count: 319_399,
+      })
+      // The book keeps Amazon's readers: two questions, two lookups.
+      expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+        stars: 4.7,
+        count: 290_159,
+      })
+    })
+
+    test('is Amazon’s readers when Audible sells none of that title', async () => {
+      stores({
+        'api.audible.com': audible('Artemis', 4.4, 60_000),
+        'amazon.com': page('Project Hail Mary', '4.7', '290,159'),
+      })
+
+      expect(await PublicRatingUseCase.ratingOf(recording, day(1))).toEqual({
+        stars: 4.7,
+        count: 290_159,
+      })
+    })
+  })
 })

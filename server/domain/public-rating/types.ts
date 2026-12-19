@@ -16,6 +16,9 @@ export type RatedBook = {
   title: string
   author?: string
   language: BookLanguage
+  /** A recording: rated by Audible's listeners, Amazon's readers only when
+   *  Audible sells no such recording. */
+  audio?: boolean
 }
 
 /** What a search of the stores said of one book, kept for every reader:
