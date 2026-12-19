@@ -153,11 +153,12 @@ describe('the rail', () => {
       'Silo:science-fiction',
       'Projet Dernière Chance:science-fiction',
     ])
-    // The library, the dismissals, the wishes and the editions awaited (the
-    // last two shared with Découvrir's other sections); the profile the
-    // library's cache is checked against (the request's own, read for its
-    // language) and the one chart of the reader's genre.
-    expect(fake.queryReads - queriesBefore).toBe(4)
+    // The library, the dismissals, the wishes, the editions awaited and what
+    // the reader turned down among the month's discoveries and the prizes
+    // (all but the first two shared with Découvrir's other sections); the
+    // profile the library's cache is checked against (the request's own, read
+    // for its language) and the one chart of the reader's genre.
+    expect(fake.queryReads - queriesBefore).toBe(6)
     expect(fake.docReads - docsBefore).toBe(2)
   })
 
@@ -212,6 +213,22 @@ describe('the rail', () => {
     expect(
       (await AcclaimedUseCase.rail(reader, 'fr')).map(({ book }) => String(book.title)),
     ).toEqual(['Silo'])
+  })
+
+  test('leaves out a book turned down among the discoveries or the prizes', async () => {
+    fake.seed('suggestion-dismissals', `${reader}~pdc`, {
+      userId: reader,
+      key: 'pdc',
+      title: 'Projet Dernière Chance',
+      authors: ['Andy Weir'],
+      dismissedAt: now,
+    })
+    fake.seed('award-dismissals', `${reader}~silo--hugh-howey`, {
+      userId: reader,
+      key: 'silo--hugh-howey',
+      dismissedAt: now,
+    })
+    expect(await AcclaimedUseCase.rail(reader, 'fr')).toEqual([])
   })
 
   test('is empty for a reader with no genre read enough', async () => {

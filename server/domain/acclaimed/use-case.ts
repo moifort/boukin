@@ -12,12 +12,14 @@ import { forgetSessions, readChart } from '~/domain/acclaimed/infrastructure/ama
 import { AcclaimedQuery } from '~/domain/acclaimed/query'
 import type { AcclaimedKey, AcclaimedView, StoreChart } from '~/domain/acclaimed/types'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
+import { AwardQuery } from '~/domain/award/query'
 import { BookQuery } from '~/domain/book/query'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import type { ReleaseIdentity, ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
+import { SuggestionQuery } from '~/domain/suggestion/query'
 import { WishQuery } from '~/domain/wish/query'
 import { createLogger } from '~/system/logger'
 
@@ -49,14 +51,18 @@ export namespace AcclaimedUseCase {
    *  read enough. One read of the library, one of the dismissals, one per
    *  chart. */
   export const rail = async (userId: UserId, appLanguage: Language): Promise<AcclaimedView[]> => {
-    // The wishes and the editions awaited are read by Découvrir's other
-    // sections in the same request: no read of their own.
-    const [books, dismissed, wishes, awaited] = await Promise.all([
-      BookQuery.shelf(userId),
-      AcclaimedQuery.dismissedKeys(userId),
-      WishQuery.byUser(userId),
-      AwaitedEditionQuery.byUser(userId),
-    ])
+    // A book turned down anywhere in Découvrir is turned down here too: a
+    // month's discovery by its title and author, a prize winner by its key,
+    // which names the book as this rail's does.
+    const [books, dismissed, wishes, awaited, discoveriesDismissed, prizesDismissed] =
+      await Promise.all([
+        BookQuery.shelf(userId),
+        AcclaimedQuery.dismissedKeys(userId),
+        WishQuery.byUser(userId),
+        AwaitedEditionQuery.byUser(userId),
+        SuggestionQuery.dismissals(userId),
+        AwardQuery.dismissedKeys(userId),
+      ])
     const picked = chartsFor(readGenresOf(books), appLanguage)
     if (picked.length === 0) return []
     const charts = new Map(
@@ -70,8 +76,8 @@ export namespace AcclaimedUseCase {
         const kept = charts.get(chart.id)
         return kept ? [{ chart: kept, genre }] : []
       }),
-      [...books, ...wishes],
-      dismissed,
+      [...books, ...wishes, ...discoveriesDismissed],
+      new Set<string>([...dismissed, ...prizesDismissed]),
       appLanguage,
       new Set(awaited.map((edition) => edition.watchKey)),
     )

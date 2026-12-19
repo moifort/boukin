@@ -2,7 +2,6 @@ import { AcclaimedKey } from '~/domain/acclaimed/primitives'
 import type {
   AcclaimedBook,
   AcclaimedChart,
-  AcclaimedKey as AcclaimedKeyType,
   AcclaimedView,
   ChartedBook,
   StoreChart,
@@ -267,7 +266,7 @@ export const isKept = (book: AcclaimedBook, shelf: readonly ShelfBook[]): boolea
 export const railOf = (
   charts: readonly { chart: Pick<AcclaimedChart, 'books'>; genre: Genre }[],
   shelf: readonly ShelfBook[],
-  dismissed: ReadonlySet<AcclaimedKeyType>,
+  dismissed: ReadonlySet<string>,
   language: Language,
   awaited: ReadonlySet<string> = new Set(),
 ): AcclaimedView[] => {

@@ -2,6 +2,7 @@ import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import type { Dismissal, Suggestion, SuggestionQueue } from '~/domain/suggestion/types'
 import { db } from '~/system/firebase'
+import { evictFromRequestCache } from '~/system/request-cache'
 import {
   compositeId,
   deleteAllOwnedBy,
@@ -19,9 +20,12 @@ const queues = () =>
 const dismissalCollection = () =>
   db().collection('suggestion-dismissals').withConverter(genericDataConverter<Dismissal>())
 
+// Read once per request: the month's discoveries and « Populaires » both
+// leave them out.
 const dismissals = oneDocumentPerUserAndKey({
   collection: dismissalCollection,
   keyOf: (dismissal) => dismissal.key,
+  cacheTag: 'suggestion-dismissals',
 })
 
 export const findQueue = async (userId: UserId): Promise<SuggestionQueue | undefined> =>
@@ -54,8 +58,8 @@ export const dismissFromQueue = async (
   userId: UserId,
   key: string,
   dismissalOf: (suggestion: Suggestion, position: number) => Dismissal,
-): Promise<Dismissal | undefined> =>
-  transactionally(async (tx) => {
+): Promise<Dismissal | undefined> => {
+  const dismissed = await transactionally(async (tx) => {
     const ref = queues().doc(userId)
     const queue = (await tx.get(ref)).data()
     const position = queue?.suggestions.findIndex((candidate) => candidate.key === key) ?? -1
@@ -72,6 +76,10 @@ export const dismissFromQueue = async (
     )
     return dismissal
   })
+  // Written outside the shared list's own save: the request forgets the list.
+  evictFromRequestCache(`suggestion-dismissals:all:${userId}`)
+  return dismissed
+}
 
 /** Claims the day's generation: true when this caller may ask the model, the
  *  queue's date stamped in the same transaction so a second caller — the home

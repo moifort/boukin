@@ -15,11 +15,13 @@ export const saveWinners = async (found: FoundWinners): Promise<void> => {
   await awardWinners().doc(found.key).set(withoutAbsentFields(found))
 }
 
-// Private: one document per reader and novel turned down.
+// Private: one document per reader and novel turned down, read once per
+// request: the prizes and « Populaires » both leave them out.
 const dismissals = oneDocumentPerUserAndKey({
   collection: () =>
     db().collection('award-dismissals').withConverter(genericDataConverter<AwardDismissal>()),
   keyOf: (dismissal) => dismissal.key,
+  cacheTag: 'award-dismissals',
 })
 
 export const {
