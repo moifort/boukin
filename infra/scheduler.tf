@@ -159,13 +159,14 @@ resource "google_cloud_scheduler_job" "watch_award_winners" {
   depends_on = [google_project_service.apis]
 }
 
-# « Populaires »: the Amazon charts of every genre, read monthly (the 1st) — 14 charts, two
-# pages each, no model call.
+# « Populaires »: the Amazon charts of every genre, each read once a month — 14 charts, two
+# pages each, no model call. The pass runs daily: it asks only the charts not read yet this
+# month, so one Amazon turned away with a captcha is asked again the next morning.
 resource "google_cloud_scheduler_job" "watch_store_charts" {
   project   = google_project.this.project_id
   region    = var.region
   name      = "watch-store-charts"
-  schedule  = "15 6 1 * *"
+  schedule  = "15 6 * * *"
   time_zone = "Europe/Paris"
 
   attempt_deadline = "180s"

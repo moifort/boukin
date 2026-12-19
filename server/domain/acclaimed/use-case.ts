@@ -21,6 +21,9 @@ import { createLogger } from '~/system/logger'
 
 const logger = createLogger('acclaimed')
 
+const isSameMonth = (a: Date, b: Date) =>
+  a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth()
+
 /** A pause between two chart pages, so the pass reads like one person
  *  browsing rather than a burst Amazon turns away. */
 const PAUSE_BETWEEN_CHARTS_MS = 1500
@@ -96,16 +99,24 @@ export namespace AcclaimedUseCase {
   export const reconsider = (userId: UserId, key: AcclaimedKey) =>
     AcclaimedCommand.reconsider(userId, key)
 
-  /** The monthly pass: reads every store chart and keeps what it acclaims. No
-   *  model call: two pages of Amazon a chart, fourteen charts. A chart Amazon
-   *  turns away keeps what it held, and is read again the next month. */
+  /** The daily pass: reads each store chart not yet read this month and keeps
+   *  what it acclaims, so every chart is read once a month. No model call: two
+   *  pages of Amazon a chart, fourteen charts. A chart Amazon turns away keeps
+   *  what it held, and is asked again the next day. */
   export const watchCharts = async (
     now = new Date(),
     pauseMs = PAUSE_BETWEEN_CHARTS_MS,
   ): Promise<{ read: number; failed: number }> => {
     let read = 0
     let failed = 0
-    for (const [index, chart] of STORE_CHARTS.entries()) {
+    // A chart read this month stands; one Amazon turned away is asked again
+    // the next day, so a captcha costs a day rather than a month.
+    const kept = await AcclaimedQuery.chartsByIds(STORE_CHARTS.map((chart) => chart.id))
+    const readThisMonth = new Set(
+      kept.filter((chart) => isSameMonth(chart.readAt, now)).map((chart) => chart.id),
+    )
+    const due = STORE_CHARTS.filter((chart) => !readThisMonth.has(chart.id))
+    for (const [index, chart] of due.entries()) {
       if (index > 0 && pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs))
       const charted = await readChart(chart)
       if (charted === 'unreachable') {

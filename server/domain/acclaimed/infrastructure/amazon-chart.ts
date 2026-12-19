@@ -3,7 +3,7 @@ import { createLogger } from '~/system/logger'
 
 const logger = createLogger('amazon-chart')
 
-/** A chart page is read by the monthly pass, nobody waits on it. */
+/** A chart page is read by the daily chart pass, nobody waits on it. */
 const PAGE_TIMEOUT_MS = 10_000
 
 /** The two pages a chart lists its fifty best-sellers on. */

@@ -27,6 +27,7 @@ const { AcclaimedKey } = await import('~/domain/acclaimed/primitives')
 
 const reader = 'reader' as UserId
 const now = new Date(Date.UTC(2026, 11, 21, 6))
+const lastMonth = new Date(Date.UTC(2026, 10, 21, 6))
 let fake: FakeFirestore
 
 const shelve = (id: string, title: string, author: string, genre: string, status = 'read') =>
@@ -72,7 +73,7 @@ beforeEach(() => {
   shelve('four', 'Dune', 'Frank Herbert', 'science-fiction', 'to-read')
 })
 
-describe('the monthly chart pass', () => {
+describe('the daily chart pass', () => {
   test('keeps what each chart acclaims, and what it held when Amazon turns it away', async () => {
     stores = {
       'fr~science-fiction': [
@@ -87,7 +88,7 @@ describe('the monthly chart pass', () => {
       language: 'fr',
       genres: ['fantasy'],
       books: [],
-      readAt: now,
+      readAt: lastMonth,
     })
 
     const counts = await AcclaimedUseCase.watchCharts(now, 0)
@@ -97,6 +98,17 @@ describe('the monthly chart pass', () => {
     const sf = fake.data('acclaimed-charts', 'fr~science-fiction') as { books: { title: string }[] }
     expect(sf.books.map((book) => book.title)).toEqual(['Dune', 'Silo'])
     expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ books: [] })
+  })
+
+  test('asks again only the charts not read this month', async () => {
+    stores = { 'fr~fantasy': 'down' }
+    await AcclaimedUseCase.watchCharts(now, 0)
+    chartsAsked.length = 0
+
+    const counts = await AcclaimedUseCase.watchCharts(new Date(Date.UTC(2026, 11, 22, 6)), 0)
+
+    expect(chartsAsked).toEqual(['fr~fantasy'])
+    expect(counts).toEqual({ read: 0, failed: 1 })
   })
 })
 
