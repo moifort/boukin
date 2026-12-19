@@ -338,7 +338,7 @@ describe('awaiting a friend’s book', () => {
 })
 
 describe('an awaited edition’s release', () => {
-  test('draws in the calendar the cover its page’s description found', async () => {
+  test('draws on the wish the cover its page’s description found, and lists it nowhere else until announced', async () => {
     // Watched and found nowhere yet, as "La ragazza nella nebbia" on
     // 2026-11-14: the only cover is the one its page's description found.
     const key = 'wind-and-truth--brandon-sanderson--audiobook--fr'
@@ -375,7 +375,7 @@ describe('an awaited edition’s release', () => {
     expect(errors).toBeUndefined()
     expect(data).toEqual({
       wishlist: { awaited: [{ release: { coverUrl: 'https://covers.test/wind.jpg' } }] },
-      upcomingReleases: [{ source: 'AWAITED', coverUrl: 'https://covers.test/wind.jpg' }],
+      upcomingReleases: [],
     })
   })
 

@@ -52,8 +52,7 @@ export namespace NewsUseCase {
   }
 
   /** Everything announced across the sagas the reader follows, the authors they
-   *  hold and the editions they await — those still unannounced too, undated —
-   *  optionally in one format. Read off the
+   *  hold and the editions they await once announced, optionally in one format. Read off the
    *  release watches the scheduled passes keep: no web lookup happens here. */
   export const upcoming = async (
     userId: UserId,

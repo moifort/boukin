@@ -230,8 +230,9 @@ const awaitedRelease = (view: AwaitedEditionView, format: ReleaseFormat): Upcomi
  *  format, the soonest first and the undated last. A story announced both by
  *  its author's watch and by the reader's wait for it is listed once, the saga
  *  winning over the author and the author over the wait. `awaited` holds the
- *  editions the reader still waits for, the ones nothing announced yet
- *  included: they close the list undated. */
+ *  editions the reader still waits for: only the ones something announced are
+ *  listed, an undated one closing the list; a wait nothing announced yet stays
+ *  on the reader's wishes. */
 export const upcomingOf = (
   discoveries: readonly { format: ReleaseFormat; discovery: Discovery }[],
   narrated: readonly UpcomingRelease[] = [],
@@ -246,9 +247,10 @@ export const upcomingOf = (
       ...discovery.authors.flatMap((row) => authorRelease(row, format)),
     ]),
     // After the authors' rows, which already list the waits they announce:
-    // what is left are the waits of authors the reader does not hold, and
-    // the ones nothing announced yet.
-    ...awaited.map((view) => awaitedRelease(view, view.format)),
+    // what is left are the announced waits of authors the reader does not hold.
+    ...awaited.flatMap((view) =>
+      view.state === 'announced' ? [awaitedRelease(view, view.format)] : [],
+    ),
     // Last, so a recording the sagas, the authors or the reader's own waits
     // already announce is listed as they have it.
     ...narrated,

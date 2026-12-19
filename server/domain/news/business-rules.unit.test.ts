@@ -247,7 +247,7 @@ describe('the format of an upcoming release', () => {
     expect(formatsOf([], [row])).toEqual(['bande-dessinee'])
   })
 
-  test('lists the waits nothing announced yet, undated, and an announced one once', () => {
+  test('lists an announced wait once, undated or not, and leaves out what nothing announced', () => {
     const waiting = (
       id: string,
       title: string,
@@ -266,11 +266,15 @@ describe('the format of an upcoming release', () => {
     const releases = upcomingOf(
       [{ format: 'book', discovery: { sagas: [], authors: [row] } as unknown as Discovery }],
       [],
-      [announced, waiting('a2', 'Le Problème à trois corps', 'unannounced')],
+      [
+        announced,
+        waiting('a2', 'Le Problème à trois corps', 'unannounced'),
+        waiting('a3', 'La Forêt sombre', 'announced'),
+      ],
     )
     expect(releases.map(({ id, date }) => [id, date])).toEqual([
       ['awaited~a1', '2026-12-01'],
-      ['awaited~a2', undefined],
+      ['awaited~a3', undefined],
     ])
   })
 
