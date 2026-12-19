@@ -23,7 +23,7 @@ struct ShowcaseScreen: View {
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -1067,6 +1067,18 @@ struct ShowcaseScreen: View {
                 FriendsPage(
                     friends: Showcase.friendsWithAvatars, selected: Self.camille.userId,
                     shelf: Showcase.friendsShelf([Self.camille.userId]), soleFriend: Self.camille,
+                    myShelf: nil, hasNoFriend: false, isWaiting: false, loadFailed: nil, isInviting: false
+                ) { _ in }
+            } }
+        case "friends-between":
+            // The Amis tab narrowed to Camille between two books: her last
+            // finished one in the reading hero's place.
+            let hers = Showcase.friendsShelf([Self.camille.userId])
+            let shelf = FriendsShelf(favorites: hers.favorites, finished: hers.finished, pile: hers.pile)
+            inTab(.friends) { NavigationStack {
+                FriendsPage(
+                    friends: Showcase.friendsWithAvatars, selected: Self.camille.userId,
+                    shelf: shelf, soleFriend: Self.camille,
                     myShelf: nil, hasNoFriend: false, isWaiting: false, loadFailed: nil, isInviting: false
                 ) { _ in }
             } }
