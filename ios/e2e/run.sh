@@ -4,7 +4,7 @@
 # The counterpart of android/e2e/run.sh. pi6 starts it over SSH at night (see
 # ios/e2e/README.md); it also runs by hand from any checkout. It builds the e2e app (the Debug
 # build with the E2E condition, which signs the test readers in by email and password), boots
-# the one existing simulator through DeviceHub, runs the Maestro flows of ios/e2e/flows and
+# the hub's iPhone 17 through DeviceHub, runs the Maestro flows of ios/e2e/flows and
 # writes a report. No Claude in the loop.
 #
 # Usage: ios/e2e/run.sh [--no-build] [--showcase] [flow.yaml ...]
@@ -15,7 +15,7 @@
 # screenshots) and $E2E_DATA/screens/, every screen the flows captured.
 set -uo pipefail
 
-REPO=$(cd "$(dirname "$0")/../.." && pwd)
+REPO=${SHIORI_NIGHT_CHECKOUT:-$(cd "$(dirname "$0")/../.." && pwd)}
 # Locks live in the main checkout, shared by every worktree; the night clone (ssh-entry.sh) names
 # the working checkout, so a run and the development sessions see the same locks. The absolute
 # path: git answers a bare ".git" in a plain clone, which a cd from elsewhere cannot follow.
@@ -23,7 +23,6 @@ WORKING=${SHIORI_WORKING_CHECKOUT:-$(cd "$(git -C "$REPO" rev-parse --path-forma
 APP_ID=com.polyforms.shiori.app
 E2E_DATA=${E2E_DATA:-$HOME/.claude/taches-donnees/shiori-e2e-ios}
 SECRETS_ENV=${SHIORI_E2E_ENV:-$HOME/Code/.shiori-e2e.env}
-SIMULATOR=${E2E_SIMULATOR:-iPhone 17}
 DD=$REPO/build/dd
 DEVICE_HUB=/Applications/Xcode.app/Contents/Applications/DeviceHub.app
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -78,23 +77,27 @@ if grep -rlF 'shiori.e2e.a@gmail.com' "$REPO/ios/e2e/flows" >/dev/null; then
   abort "a flow names Android's reader shiori.e2e.a@gmail.com: iOS uses shiori.e2e.a+ios@gmail.com only ($(grep -rlF 'shiori.e2e.a@gmail.com' "$REPO/ios/e2e/flows" | tr '\n' ' '))"
 fi
 
-# 1. The simulator to this run alone: one simulator on this Mac, every session in turn.
+# 1. Reserve the hub's iPhone 17. A physical phone cannot run this simulator build.
 LOCK=$WORKING/build/ios-simulator.lock
 [ -n "$WORKING" ] && mkdir -p "$WORKING/build" || abort "cannot create the lock folder $WORKING/build"
-take_lock() { # <dir> <label> <max seconds>: mkdir lock, a dead owner's lock taken over
-  local dir=$1 label=$2 max=$3 waited=0 owner
-  until mkdir "$dir" 2>/dev/null; do
-    owner=$(sed -n 's/.*pid=\([0-9]*\).*/\1/p' "$dir/owner" 2>/dev/null | head -1)
-    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then rm -rf "$dir"; continue; fi
-    [ $waited -eq 0 ] && log "$label taken, waiting: $(tr '\n' ' ' <"$dir/owner" 2>/dev/null)"
-    [ $waited -ge "$max" ] && return 1
-    sleep 15
-    waited=$((waited + 15))
-  done
-  printf 'ios/e2e/run.sh pid=%s checkout=%s started=%s\n' $$ "$REPO" "$(date '+%Y-%m-%d %H:%M:%S')" >"$dir/owner"
-}
-take_lock "$LOCK" "the simulator" 1800 || abort "the simulator has been busy for 30 minutes: $(cat "$LOCK/owner" 2>/dev/null)"
+mkdir "$LOCK" 2>/dev/null || abort "hub iPhone 17 busy or lock unavailable"
 trap 'rm -rf "$LOCK"' EXIT
+printf 'ios/e2e/run.sh pid=%s checkout=%s started=%s\n' $$ "$REPO" "$(date '+%Y-%m-%d %H:%M:%S')" >"$LOCK/owner"
+
+# Match the hardware type too. Reject ambiguous runtimes and keep the same UDID throughout.
+hub_iphone_17() {
+  xcrun simctl list devices available -j | python3 -c '
+import json, sys
+matches = [d for devices in json.load(sys.stdin)["devices"].values() for d in devices
+           if d.get("isAvailable") and d.get("name") == "iPhone 17"
+           and d.get("deviceTypeIdentifier") == "com.apple.CoreSimulator.SimDeviceType.iPhone-17"]
+if len(matches) != 1 or not matches[0].get("udid"):
+    sys.exit(1)
+print(matches[0]["udid"], matches[0]["state"])'
+}
+target=$(hub_iphone_17) || abort "hub iPhone 17 missing or ambiguous"
+read -r udid state <<<"$target"
+case $state in Booted|Shutdown) ;; *) abort "hub iPhone 17 busy ($state)" ;; esac
 
 # 2. The e2e build: Debug plus the E2E condition, which compiles the email sign-in in. The
 # passwords are written into the gitignored E2ESecrets.swift from ~/Code/.shiori-e2e.env, so
@@ -142,10 +145,9 @@ enum E2ESecrets {
   [ -f "$REPO/ios/Shiori/GoogleService-Info.plist" ] || abort "ios/Shiori/GoogleService-Info.plist missing (copy it from the main checkout)"
   [ -f "$REPO/ios/Shiori/Shared/Secrets.swift" ] || abort "ios/Shiori/Shared/Secrets.swift missing (copy it from the main checkout)"
   ios_generate_graphql >>"$RUN/build.log" 2>&1 || abort "Apollo code generation failed (see build.log)"
-  destination=$(ios_simulator_id) || abort "no simulator named ${SHIORI_SIMULATOR:-iPhone 17}"
   log "building the e2e app (Debug + E2E)"
   build_start=$(date +%s)
-  ios_xcodebuild "$RUN/build.log" build -configuration Debug -destination "id=$destination" \
+  ios_xcodebuild "$RUN/build.log" build -configuration Debug -destination "id=$udid" \
     'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) E2E' CODE_SIGN_IDENTITY=-
   build_status=$?
   # ios_xcodebuild clears the EXIT trap it set for the slot: the simulator lock's comes back.
@@ -156,21 +158,9 @@ fi
 APP=$DD/Build/Products/Debug-iphonesimulator/Shiori.app
 [ -d "$APP" ] || abort "no e2e build at $APP (run without --no-build)"
 
-# 3. The simulator: whichever one is booted, else the existing one, booted with DeviceHub open
-# (a simulator booted without it has no display and SpringBoard crashes, 2026-11-09 and -12).
-udid=$(xcrun simctl list devices booted -j | python3 -c '
-import json, sys
-for runtime, devices in json.load(sys.stdin)["devices"].items():
-    for d in devices:
-        if d["state"] == "Booted" and "iPhone" in d["name"]: print(d["udid"]); sys.exit()')
-if [ -z "$udid" ]; then
-  udid=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-name = sys.argv[1]
-for runtime, devices in json.load(sys.stdin)["devices"].items():
-    for d in devices:
-        if d["name"] == name and d["isAvailable"]: print(d["udid"]); sys.exit()' "$SIMULATOR")
-  [ -n "$udid" ] || abort "no simulator named $SIMULATOR: none is created by this script"
+# 3. Recheck after the build. Never adopt a simulator another session started meanwhile.
+[ "$(hub_iphone_17)" = "$target" ] || abort "hub iPhone 17 changed during build"
+if [ "$state" = Shutdown ]; then
   open -g -a "$DEVICE_HUB" || abort "DeviceHub does not open: no GUI session?"
   sleep 3
   xcrun simctl boot "$udid" 2>>"$RUN/run.log" || abort "simulator $udid does not boot"
