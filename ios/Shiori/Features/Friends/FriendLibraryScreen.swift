@@ -50,7 +50,10 @@ struct FriendLibraryScreen: View {
     var body: some View {
         let ownedIds = Set(model.rows.lazy.compactMap { $0.inLibrary ? $0.id : nil })
         BookMosaicPage(
-            sections: model.loadedQuery == query ? ListSection.byMonth(books, on: \.shelvedAt) : [],
+            // Few favourites: by year, as the reader's own "Coups de cœur".
+            sections: model.loadedQuery != query ? []
+                : loved ? ListSection.byYear(books, on: \.shelvedAt)
+                : ListSection.byMonth(books, on: \.shelvedAt),
             ownedByReader: { ownedIds.contains($0.id) },
             formats: formats,
             selectedFormat: format,
