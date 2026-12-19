@@ -9,8 +9,14 @@ import {
 } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
+const signed: string[] = []
 mock.module('~/system/object-store', () => ({
-  objectStore: () => ({ downloadUrl: async () => 'https://fake.store/cover' }),
+  objectStore: () => ({
+    downloadUrl: async (path: string) => {
+      signed.push(path)
+      return 'https://fake.store/cover'
+    },
+  }),
 }))
 
 const pushed: { title: string; body: string; link?: string }[] = []
@@ -353,5 +359,69 @@ describe('inviting a friend’s friend', () => {
       'already-friends',
     )
     expect(pushed).toEqual([])
+  })
+})
+
+describe('the friends’ page', () => {
+  const saga = 'hyperion--dan-simmons'
+  const volume = (id: string, number: number, fields: Record<string, unknown> = {}) =>
+    fake.seed('books', id, {
+      id,
+      userId: friend,
+      title: `Hypérion ${number}`,
+      authors: ['Dan Simmons'],
+      format: 'book',
+      media: ['print'],
+      genre: 'science-fiction',
+      subgenres: [],
+      narrators: [],
+      language: 'fr',
+      status: 'read',
+      finishedAt: new Date(yesterday.getTime() - number * 86_400_000),
+      hidden: false,
+      addedAt: yesterday,
+      coverPath: `covers/${id}.jpg`,
+      series: { id: `${saga}~fr`, saga, name: 'Hypérion', volume: number, kind: 'main' },
+      ...fields,
+    })
+
+  beforeEach(() => {
+    signed.length = 0
+    fake.seed('users', friend, { userId: friend, firstName: 'Camille' })
+    fake.seed('series-opinions', `${friend}~${saga}`, {
+      userId: friend,
+      seriesId: saga,
+      favorite: true,
+    })
+    volume('v1', 1)
+    volume('v2', 2)
+    volume('v3', 3, { status: 'reading', startedAt: yesterday, finishedAt: undefined })
+    volume('v4', 4, { status: 'to-read', finishedAt: undefined })
+    volume('v5', 5, { finishedAt: undefined })
+  })
+
+  test('signs the covers its rails show, once each, and none of a hearted saga’s other volumes', async () => {
+    const shelf = await FriendshipUseCase.friendsShelf(reader)
+
+    expect(shelf.reading.map(({ book }) => String(book.id))).toEqual(['v3'])
+    expect(shelf.finished.map(({ book }) => String(book.id))).toEqual(['v1', 'v2'])
+    expect(shelf.pile.map(({ book }) => String(book.id))).toEqual(['v4'])
+    expect(shelf.reading[0]?.friendName).toBe('Camille')
+    expect(String(shelf.reading[0]?.book.coverUrl)).toBe('https://fake.store/cover')
+    expect([...signed].sort()).toEqual([
+      'covers/v1.jpg',
+      'covers/v2.jpg',
+      'covers/v3.jpg',
+      'covers/v4.jpg',
+    ])
+  })
+
+  test('reads nothing of a friend when none is chosen', async () => {
+    const before = fake.queryReads
+    const shelf = await FriendshipUseCase.friendsShelf(reader, ['stranger' as UserId])
+
+    expect(shelf).toEqual({ reading: [], favorites: [], finished: [], pile: [] })
+    expect(fake.queryReads - before).toBe(1)
+    expect(signed).toEqual([])
   })
 })
