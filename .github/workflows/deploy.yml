@@ -44,8 +44,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # sentry-cli set-commits --local and infra diff read commit history
-          filter: blob:none
+          # sentry-cli set-commits --local and the infra diff read the history. No partial
+          # clone: libgit2 in sentry-cli cannot fetch a missing blob and fails the deploy.
+          fetch-depth: 0
 
       - name: Check the deploy secrets are set
         env:
