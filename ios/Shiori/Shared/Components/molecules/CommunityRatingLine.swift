@@ -48,17 +48,6 @@ struct CommunityRatingSource: Equatable, Sendable {
     func callAsFunction(_ book: Book) async -> CommunityRating? { await rate(book) }
 
     static func == (_: Self, _: Self) -> Bool { true }
-
-    /// Any book, named by its title, first author and language: a wish, a
-    /// suggestion, a friend's book, a scan being checked.
-    static let named = CommunityRatingSource { book in
-        try? await BookAPI.publicRating(of: book)
-    }
-
-    /// A book of the reader's library: the rating found is written on it.
-    static let owned = CommunityRatingSource { book in
-        try? await BookAPI.publicRating(bookId: book.id)
-    }
 }
 
 extension Book {
