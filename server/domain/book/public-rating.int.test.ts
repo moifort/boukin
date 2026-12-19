@@ -20,7 +20,7 @@ const amazon = () =>
         '<div data-component-type="s-search-result"><h2 aria-label="Project Hail Mary"></h2>' +
           '<span>4.7 out of 5 stars</span><a aria-label="290,159 ratings"></a></div>',
         { status: 200 },
-      )) as typeof fetch,
+      )) as unknown as typeof fetch,
   )
 
 const hailMary = {
