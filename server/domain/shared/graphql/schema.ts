@@ -34,6 +34,10 @@ import '~/domain/series-opinion/infrastructure/graphql/types'
 import '~/domain/series-opinion/infrastructure/graphql/queries'
 import '~/domain/series-opinion/infrastructure/graphql/mutations'
 
+// What a reader says is wrong with a book page, kept for the nightly catch-up.
+// After book, whose BookFormat and BookLanguage enums it borrows.
+import '~/domain/data-report/infrastructure/graphql/mutations'
+
 // Authors (the Library tab's third shelf, derived from the books). After series
 // and series-opinion: an author row shows a saga as the Series tab draws it.
 import '~/domain/author/infrastructure/graphql/queries'

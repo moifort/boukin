@@ -1954,6 +1954,42 @@ type DashboardBook {
   title: BookTitle!
 }
 
+"""What a reader says is wrong with a book page."""
+enum DataProblem {
+  """The book belongs to a saga the page does not show."""
+  MISSING_SERIES
+
+  """Something else, said in `note`."""
+  OTHER
+
+  """The page describes another book."""
+  WRONG_BOOK
+
+  """The cover is not this book’s."""
+  WRONG_COVER
+
+  """A fact is wrong: genre, publisher, pages, date…"""
+  WRONG_DETAILS
+
+  """The page shows the wrong saga, or the wrong volume."""
+  WRONG_SERIES
+
+  """The summary is wrong."""
+  WRONG_SYNOPSIS
+}
+
+"""What a reader wrote of a problem on a book page, 1 to 1000 characters."""
+scalar DataReportNote
+
+"""
+Where the page was opened: a book of the reader's library, a friend's, or one nobody here holds (Découvrir, an author, a release, a wish).
+"""
+enum DataReportPlace {
+  DISCOVERY
+  FRIEND
+  LIBRARY
+}
+
 """
 A date and time serialized as an ISO 8601 string in UTC.
 
@@ -4332,6 +4368,18 @@ type Mutation {
   removeWish(id: WishId!): Boolean!
 
   """
+  Say a book page is wrong: what is wrong, and for `OTHER` what, in `note`. Kept for the nightly data catch-up, which looks the book up again, corrects what was wrong within the day and records what it found. Nothing on the page changes now.
+  """
+  reportDataError(
+    book: ReportedBookInput!
+
+    """Required with `OTHER`; optional otherwise."""
+    note: DataReportNote
+    place: DataReportPlace!
+    problem: DataProblem!
+  ): Boolean!
+
+  """
   Save where the reader stopped in a title, on Audible itself: the Audible app and every other player on the account resume there.
   
   Fails with `AUDIBLE_NOT_CONNECTED` and `AUDIBLE_UNAVAILABLE` as `startAudiblePlayback` does.
@@ -6091,6 +6139,26 @@ enum ReleaseSource {
 
   """The next volume of a saga they follow."""
   SAGA
+}
+
+"""
+The book as its page showed it when it was reported: the nightly catch-up starts from it, since the page may since have changed.
+"""
+input ReportedBookInput {
+  authors: [AuthorName!]!
+
+  """The record, for a book of a library: the reader's or a friend's."""
+  bookId: BookId
+  format: BookFormat
+  isbn13: Isbn13
+  language: BookLanguage
+  publisher: Publisher
+
+  """The shared release, for a book nobody here holds."""
+  releaseKey: String
+  seriesName: SeriesName
+  title: BookTitle!
+  volume: VolumeNumber
 }
 
 """

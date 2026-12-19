@@ -1,3 +1,4 @@
+import type { DataReportNote } from '~/domain/data-report/types'
 import SchemaBuilder from '@pothos/core'
 import { GraphQLScalarType } from 'graphql'
 import type { H3Event } from 'h3'
@@ -83,6 +84,7 @@ export const builder = new SchemaBuilder<{
     ListeningMinutes: { Input: ListeningMinutes; Output: ListeningMinutes }
     StarRating: { Input: StarRating; Output: StarRating }
     ReadingNote: { Input: ReadingNote; Output: ReadingNote }
+    DataReportNote: { Input: DataReportNote; Output: DataReportNote }
     RecommendationComment: { Input: RecommendationComment; Output: RecommendationComment }
     SeriesId: { Input: SeriesId; Output: SeriesId }
     SeriesName: { Input: SeriesName; Output: SeriesName }

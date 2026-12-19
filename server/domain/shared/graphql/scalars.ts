@@ -17,6 +17,7 @@ import {
   Subgenre,
   Synopsis,
 } from '~/domain/book/primitives'
+import { DataReportNote } from '~/domain/data-report/primitives'
 import { KindleAsin } from '~/domain/kindle/primitives'
 import { NarratorBiography, NarratorKey } from '~/domain/narrator/primitives'
 import { DeviceToken } from '~/domain/notification/primitives'
@@ -240,6 +241,12 @@ builder.scalarType('ReadingNote', {
     'it rather than storing an empty string.',
   serialize: (value) => value as string,
   parseValue: validatedParse('ReadingNote', ReadingNote),
+})
+
+builder.scalarType('DataReportNote', {
+  description: 'What a reader wrote of a problem on a book page, 1 to 1000 characters.',
+  serialize: (value) => value as string,
+  parseValue: validatedParse('DataReportNote', DataReportNote),
 })
 
 builder.scalarType('RecommendationComment', {

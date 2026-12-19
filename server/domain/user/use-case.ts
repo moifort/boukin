@@ -8,6 +8,7 @@ import { AwardCommand } from '~/domain/award/command'
 import { coverPrefixOf } from '~/domain/book/business-rules'
 import { BookCommand } from '~/domain/book/command'
 import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/command'
+import { DataReportCommand } from '~/domain/data-report/command'
 import { DiscoveryCommand } from '~/domain/discovery/command'
 import { EntitlementCommand } from '~/domain/entitlement/command'
 import { FriendshipCommand } from '~/domain/friendship/command'
@@ -145,6 +146,7 @@ export namespace UserUseCase {
       AuthorCommand.deleteFavoritesOf(userId),
       NarratorCommand.deleteFavoritesOf(userId),
       CatalogueCorrectionCommand.deleteAllForUser(userId),
+      DataReportCommand.deleteAllForUser(userId),
       FriendshipCommand.deleteAllForUser(userId),
       NotificationCommand.deleteForUser(userId),
       DiscoveryCommand.deleteForUser(userId),
