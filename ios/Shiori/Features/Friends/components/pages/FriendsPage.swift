@@ -98,6 +98,16 @@ struct FriendsPage: View {
                     )
                     .id(selected)
                     .transition(.opacity)
+                } else if let last = shelf.finished.first {
+                    FriendLastReadHero(
+                        entry: last,
+                        owner: friends.first { $0.userId == last.friendId },
+                        isOne: isOne,
+                        onOpen: { Task { await onAction(.openBook(last)) } },
+                        onProfile: { friend in Task { await onAction(.openFriend(friend)) } }
+                    )
+                    .id(selected)
+                    .transition(.opacity)
                 } else if !isWaiting, !friends.isEmpty, !sharesNothing || soleFriend != nil {
                     VStack(spacing: 14) {
                         if !sharesNothing {
@@ -174,10 +184,11 @@ struct FriendsPage: View {
         }
     }
 
-    /// The colours under the avatars follow the book in view.
+    /// The colours under the avatars follow the book in view: the one being
+    /// read, else the last one finished.
     private var backdropURL: URL? {
         if !shelf.reading.isEmpty { return shelf.reading[readingIndex].book.book.coverURL }
-        return (shelf.favorites.first ?? shelf.pile.first ?? shelf.finished.first)?.book.book.coverURL
+        return (shelf.finished.first ?? shelf.favorites.first ?? shelf.pile.first)?.book.book.coverURL
     }
 }
 
@@ -226,6 +237,17 @@ struct FriendsPage: View {
         FriendsPage(
             friends: [], selected: nil, shelf: FriendsShelf(), soleFriend: nil, myShelf: .preview,
             hasNoFriend: true, isWaiting: false, loadFailed: nil, isInviting: false
+        ) { _ in }
+    }
+}
+
+#Preview("Between two books") {
+    NavigationStack {
+        FriendsPage(
+            friends: Friend.previews, selected: "camille",
+            shelf: FriendsShelf(finished: FriendsShelf.preview.finished, pile: FriendsShelf.preview.pile),
+            soleFriend: Friend.previews[0], myShelf: nil,
+            hasNoFriend: false, isWaiting: false, loadFailed: nil, isInviting: false
         ) { _ in }
     }
 }

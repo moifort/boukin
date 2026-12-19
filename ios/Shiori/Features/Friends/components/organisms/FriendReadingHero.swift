@@ -120,7 +120,7 @@ struct FriendReadingHero: View {
                 .font(.subheadline)
                 .foregroundStyle(.heroSecondary)
                 .lineLimit(1)
-            Label(duration(book), systemImage: "clock")
+            Text(duration(book))
                 .font(.footnote.weight(.medium))
                 .lineLimit(1)
         }
