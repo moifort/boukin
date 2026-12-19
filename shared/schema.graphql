@@ -1,4 +1,44 @@
 """
+A book a store’s best-seller chart of one of the reader’s genres acclaims — rated highly by many of its readers — in the app’s language, that the reader does not keep. Read monthly off Amazon’s charts, shared by every reader.
+"""
+type AcclaimedBook {
+  format: ReleaseFormat!
+
+  """The reader’s genre whose chart lists it: what its cover’s foot names."""
+  genre: Genre!
+
+  """The edition’s shared watch: stable for a book, format and language."""
+  id: String!
+
+  """The book, whatever its format: what `dismissAcclaimedBook` turns down."""
+  key: String!
+
+  """How many of the store’s readers rated it."""
+  ratingsCount: Int!
+
+  """
+  Its edition as every list and its page show it, described or not: what to draw.
+  """
+  release: Release!
+
+  """The store readers’ average, out of five."""
+  stars: Float!
+
+  """
+  The formats it may be wished for in from its "+ Ajouter": the book always, its recording too when the chart lists a recording.
+  """
+  wishableFormats: [ReleaseFormat!]!
+}
+
+"""An acclaimed book’s edition in one format."""
+input AcclaimedBookReleaseInput {
+  format: ReleaseFormat!
+
+  """The book: `AcclaimedBook.key`."""
+  key: String!
+}
+
+"""
 What the bill says one day cost the project, credits (the free tier) included.
 """
 type AdminDailyCost {
@@ -4057,6 +4097,14 @@ type Mutation {
   disconnectKindle: Boolean!
 
   """
+  "Pas intéressé" on an acclaimed book: it leaves the reader’s « Populaires », in every format, until `reconsiderAcclaimedBook`.
+  """
+  dismissAcclaimedBook(
+    """`AcclaimedBook.key`."""
+    key: String!
+  ): Boolean!
+
+  """
   "Pas intéressé" on an award winner: it leaves the reader’s lists, in every format, until `reconsiderAwardWinner`.
   """
   dismissAwardWinner(
@@ -4216,6 +4264,12 @@ type Mutation {
   Recommend a book the reader finished to some of their friends, who are told by a push. Answers the friends it went to now: one who had it already is skipped, and pushed nothing. Fails with `NOT_FOUND` for a book the reader does not have, `NOT_RECOMMENDABLE` for one not read or marked "do not share", and `BAD_USER_INPUT` when a friend named is not one, or past fifty friends.
   """
   recommendBook(bookId: BookId!, friendIds: [UserId!]!): [UserId!]!
+
+  """A dismissal taken back: the acclaimed book is listed again."""
+  reconsiderAcclaimedBook(
+    """`AcclaimedBook.key`."""
+    key: String!
+  ): Boolean!
 
   """A dismissal taken back: the winner is listed again."""
   reconsiderAwardWinner(
@@ -4915,6 +4969,11 @@ enum PushEnvironment {
 }
 
 type Query {
+  """
+  Découvrir’s « Populaires »: the books the store charts of the genres the reader reads most acclaim — 4.6 stars or more from at least 300 readers, the book itself, no later volume — in the app’s language, that the reader neither keeps nor turned down, one genre after the other, ten at most. Empty when the reader reads no genre enough.
+  """
+  acclaimedBooks: [AcclaimedBook!]!
+
   """
   The app's monthly economics: costs, revenue, users and subscribers.
   
@@ -5996,9 +6055,10 @@ input ReleaseInput {
 }
 
 """
-What a list showed the release as, exactly one of: an edition the reader awaits, an award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s or a narrator’s page offers. The server knows the release from it; the device sends nothing of the book.
+What a list showed the release as, exactly one of: an edition the reader awaits, an award winner, a book a store chart acclaims, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s or a narrator’s page offers. The server knows the release from it; the device sends nothing of the book.
 """
 input ReleaseItemInput {
+  acclaimedBook: AcclaimedBookReleaseInput
   authorWork: AuthorWorkReleaseInput
   awaitedEditionId: AwaitedEditionId
   awardWinner: AwardWinnerReleaseInput

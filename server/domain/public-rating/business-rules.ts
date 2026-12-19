@@ -32,6 +32,10 @@ export const isLookupFresh = (lookup: RatingLookup, now: Date): boolean =>
 const NOT_THE_BOOK =
   /\b(collection|box(ed)? set|books? set|bundle|coffret|study guide|summary|r[ée]sum[ée]|manga)\b|\b\d+[- ]books?\b/i
 
+/** Whether a store's title is something else than the book: a boxed set, a
+ *  collection, a study guide. */
+export const isNotTheBook = (title: string): boolean => NOT_THE_BOOK.test(title)
+
 /** The title as a search result must hold it: before any subtitle, so
  *  "Heretical Fishing: A Cozy Guide…" finds "Heretical Fishing". */
 const searchedTitleOf = (title: string) => slugify(title.split(/\s*[:–—]\s+|\s+-\s+/)[0] ?? title)

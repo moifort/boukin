@@ -1,3 +1,4 @@
+import { AcclaimedCommand } from '~/domain/acclaimed/command'
 import { AnalyticsCommand } from '~/domain/analytics/command'
 import { AudibleCommand } from '~/domain/audible/command'
 import { AudibleQuery } from '~/domain/audible/query'
@@ -151,6 +152,7 @@ export namespace UserUseCase {
       WishCommand.deleteAllForUser(userId),
       RecommendationCommand.deleteAllForUser(userId),
       AwardCommand.deleteAllForUser(userId),
+      AcclaimedCommand.deleteAllForUser(userId),
       SuggestionCommand.deleteAllForUser(userId),
     ])
     await Promise.all([

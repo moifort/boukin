@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import type { ChartedBook, StoreChart } from '~/domain/acclaimed/types'
+import type { UserId } from '~/domain/shared/types'
+import {
+  fakeDb,
+  type FakeFirestore,
+  resetFakeFirestore,
+  startFakeRequest,
+} from '~/test/fake-firestore'
+
+mock.module('~/system/firebase', () => ({ db: fakeDb }))
+
+/** Stands in for Amazon: what each chart lists, or `down` when the chart is
+ *  turned away. */
+let stores: Record<string, ChartedBook[] | 'down'> = {}
+const chartsAsked: string[] = []
+mock.module('~/domain/acclaimed/infrastructure/amazon-chart', () => ({
+  readChart: async (chart: StoreChart) => {
+    chartsAsked.push(chart.id)
+    const listed = stores[chart.id] ?? []
+    return listed === 'down' ? 'unreachable' : listed
+  },
+}))
+
+const { AcclaimedUseCase } = await import('~/domain/acclaimed/use-case')
+const { AcclaimedKey } = await import('~/domain/acclaimed/primitives')
+
+const reader = 'reader' as UserId
+const now = new Date(Date.UTC(2026, 11, 21, 6))
+let fake: FakeFirestore
+
+const shelve = (id: string, title: string, author: string, genre: string, status = 'read') =>
+  fake.seed('books', id, {
+    id,
+    userId: reader,
+    title,
+    authors: [author],
+    format: 'book',
+    media: ['print'],
+    genre,
+    subgenres: [],
+    narrators: [],
+    language: 'fr',
+    status,
+    hidden: false,
+    addedAt: now,
+  })
+
+const charted = (
+  asin: string,
+  title: string,
+  author: string,
+  stars = 4.7,
+  count = 2000,
+): ChartedBook => ({
+  asin,
+  title,
+  author,
+  binding: 'Poche',
+  stars,
+  count,
+  imageUrl: `https://images-eu.ssl-images-amazon.com/images/I/${asin}._AC_UL300_.jpg`,
+})
+
+beforeEach(() => {
+  fake = resetFakeFirestore()
+  stores = {}
+  chartsAsked.length = 0
+  shelve('one', 'Fondation', 'Isaac Asimov', 'science-fiction')
+  shelve('two', 'Hypérion', 'Dan Simmons', 'science-fiction')
+  shelve('three', 'Ubik', 'Philip K. Dick', 'science-fiction')
+  shelve('four', 'Dune', 'Frank Herbert', 'science-fiction', 'to-read')
+})
+
+describe('the monthly chart pass', () => {
+  test('keeps what each chart acclaims, and what it held when Amazon turns it away', async () => {
+    stores = {
+      'fr~science-fiction': [
+        charted('2266320483', 'Dune - tome 1 : Dune', 'Frank Herbert'),
+        charted('2253183539', 'Silo (Silo, Tome 1)', 'Hugh Howey', 4.6, 2362),
+        charted('2253255297', 'La Voix de l’arbre', 'Bernard Werber', 4.4, 791),
+      ],
+      'fr~fantasy': 'down',
+    }
+    fake.seed('acclaimed-charts', 'fr~fantasy', {
+      id: 'fr~fantasy',
+      language: 'fr',
+      genres: ['fantasy'],
+      books: [],
+      readAt: now,
+    })
+
+    const counts = await AcclaimedUseCase.watchCharts(now, 0)
+
+    expect(chartsAsked).toHaveLength(14)
+    expect(counts).toEqual({ read: 13, failed: 1 })
+    const sf = fake.data('acclaimed-charts', 'fr~science-fiction') as { books: { title: string }[] }
+    expect(sf.books.map((book) => book.title)).toEqual(['Dune', 'Silo'])
+    expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ books: [] })
+  })
+})
+
+describe('the rail', () => {
+  beforeEach(async () => {
+    stores = {
+      'fr~science-fiction': [
+        charted('2266320483', 'Dune - tome 1 : Dune', 'Frank Herbert'),
+        charted('2253183539', 'Silo (Silo, Tome 1)', 'Hugh Howey', 4.6, 2362),
+        charted('B0B5KP9NCL', 'Projet Dernière Chance', 'Andy Weir', 4.6, 1592),
+      ],
+    }
+    await AcclaimedUseCase.watchCharts(now, 0)
+  })
+
+  test('offers what the charts of the reader’s genres acclaim that they do not keep', async () => {
+    startFakeRequest()
+    const [docsBefore, queriesBefore] = [fake.docReads, fake.queryReads]
+    const rail = await AcclaimedUseCase.rail(reader, 'fr')
+
+    expect(rail.map(({ book, genre }) => `${book.title}:${genre}`)).toEqual([
+      // Two equal averages: the one rated by the most readers first.
+      'Silo:science-fiction',
+      'Projet Dernière Chance:science-fiction',
+    ])
+    // The library and the dismissals; the profile the library's cache is
+    // checked against (the request's own, read for its language) and the one
+    // chart of the reader's genre.
+    expect(fake.queryReads - queriesBefore).toBe(2)
+    expect(fake.docReads - docsBefore).toBe(2)
+  })
+
+  test('leaves out what the reader turned down, until they take it back', async () => {
+    await AcclaimedUseCase.dismiss(reader, AcclaimedKey('silo--hugh-howey'))
+    expect(
+      (await AcclaimedUseCase.rail(reader, 'fr')).map(({ book }) => String(book.title)),
+    ).toEqual(['Projet Dernière Chance'])
+
+    await AcclaimedUseCase.reconsider(reader, AcclaimedKey('silo--hugh-howey'))
+    expect(await AcclaimedUseCase.rail(reader, 'fr')).toHaveLength(2)
+  })
+
+  test('is empty for a reader with no genre read enough', async () => {
+    expect(await AcclaimedUseCase.rail('newcomer' as UserId, 'fr')).toEqual([])
+  })
+
+  test('is never the English charts for a French reader', async () => {
+    expect(await AcclaimedUseCase.rail(reader, 'en')).toEqual([])
+  })
+
+  test('is described from a book the charts acclaim, never another', async () => {
+    expect(await AcclaimedUseCase.describe(reader, 'nothing--nobody', 'book', 'fr', now)).toBe(
+      'not-found',
+    )
+  })
+})

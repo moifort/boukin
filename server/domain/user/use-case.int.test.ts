@@ -49,12 +49,14 @@ const perReader: Record<string, (userId: UserId) => string> = {
   wishes: (userId) => `${userId}-wish`,
   recommendations: (userId) => `${userId}~friend~story`,
   'award-dismissals': (userId) => `${userId}~award`,
+  'acclaimed-dismissals': (userId) => `${userId}~acclaimed`,
   'suggestion-queues': (userId) => userId,
   'suggestion-dismissals': (userId) => `${userId}~book`,
 }
 
 // Shared by every reader and naming none: an account deletion leaves them.
 const shared = new Set([
+  'acclaimed-charts',
   'admin-metrics',
   'ai-usage',
   'author-misses',

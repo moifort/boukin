@@ -159,6 +159,33 @@ resource "google_cloud_scheduler_job" "watch_award_winners" {
   depends_on = [google_project_service.apis]
 }
 
+# « Populaires »: the Amazon charts of every genre, read monthly (the 1st) — 14 charts, two
+# pages each, no model call.
+resource "google_cloud_scheduler_job" "watch_store_charts" {
+  project   = google_project.this.project_id
+  region    = var.region
+  name      = "watch-store-charts"
+  schedule  = "15 6 1 * *"
+  time_zone = "Europe/Paris"
+
+  attempt_deadline = "180s"
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloudfunctions2_function.server.service_config[0].uri}/admin/watch-store-charts"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 # Pushes the volumes that came out to the readers who follow their saga and left
 # the alert on, once a morning. No model call: the hourly pass already holds the
 # dates, and a volume is pushed once, so a retry sends nothing twice.

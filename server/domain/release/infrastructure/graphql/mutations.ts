@@ -1,4 +1,5 @@
 import { match, P } from 'ts-pattern'
+import { AcclaimedUseCase } from '~/domain/acclaimed/use-case'
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { AwardUseCase } from '~/domain/award/use-case'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
@@ -19,6 +20,14 @@ import {
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
 import { SuggestionUseCase } from '~/domain/suggestion/use-case'
 import { WishUseCase } from '~/domain/wish/use-case'
+
+const AcclaimedBookReleaseInput = builder.inputType('AcclaimedBookReleaseInput', {
+  description: 'An acclaimed book’s edition in one format.',
+  fields: (t) => ({
+    key: t.string({ required: true, description: 'The book: `AcclaimedBook.key`.' }),
+    format: t.field({ type: ReleaseFormatEnum, required: true }),
+  }),
+})
 
 const AwardWinnerReleaseInput = builder.inputType('AwardWinnerReleaseInput', {
   description: 'An award winner’s edition in one format.',
@@ -76,11 +85,12 @@ const NarratorWorkReleaseInput = builder.inputType('NarratorWorkReleaseInput', {
 const ReleaseItemInput = builder.inputType('ReleaseItemInput', {
   description:
     'What a list showed the release as, exactly one of: an edition the reader awaits, an ' +
-    'award winner, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s or a narrator’s page offers. The server knows the release from it; the ' +
+    'award winner, a book a store chart acclaims, a discovery, a saga’s volume, a book wished for, one a friend wishes for, one an author’s or a narrator’s page offers. The server knows the release from it; the ' +
     'device sends nothing of the book.',
   fields: (t) => ({
     awaitedEditionId: t.field({ type: 'AwaitedEditionId', required: false }),
     awardWinner: t.field({ type: AwardWinnerReleaseInput, required: false }),
+    acclaimedBook: t.field({ type: AcclaimedBookReleaseInput, required: false }),
     suggestion: t.field({ type: SuggestionReleaseInput, required: false }),
     sagaVolume: t.field({ type: SagaVolumeReleaseInput, required: false }),
     wishId: t.field({ type: 'WishId', required: false }),
@@ -143,6 +153,7 @@ builder.mutationFields((t) => ({
       const named = [
         item.awaitedEditionId,
         item.awardWinner,
+        item.acclaimedBook,
         item.suggestion,
         item.sagaVolume,
         item.wishId,
@@ -162,6 +173,15 @@ builder.mutationFields((t) => ({
             context.userId,
             item.awardWinner.key,
             item.awardWinner.format,
+            language,
+          ),
+        )
+      if (item.acclaimedBook)
+        return answered(
+          await AcclaimedUseCase.describe(
+            context.userId,
+            item.acclaimedBook.key,
+            item.acclaimedBook.format,
             language,
           ),
         )
