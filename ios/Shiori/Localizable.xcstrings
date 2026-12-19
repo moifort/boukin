@@ -15001,18 +15001,50 @@
         }
       }
     },
-    "Populaires" : {
+    "Populaire · %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Populaires"
+            "value" : "Populaire · %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Popular"
+            "value" : "Popular · %@"
+          }
+        }
+      }
+    },
+    "Populaires d'%@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires d'%@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popular in %@"
+          }
+        }
+      }
+    },
+    "Populaires de %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires de %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popular in %@"
           }
         }
       }

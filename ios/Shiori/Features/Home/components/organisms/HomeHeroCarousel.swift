@@ -31,6 +31,9 @@ enum HomeHeroItem: Identifiable {
     case recommendation(ReceivedRecommendation)
     case release(HomeRelease)
     case discovery(Suggestion)
+    /// A book the store charts of the reader's genres make popular, after
+    /// the month's discoveries.
+    case popular(AcclaimedBook)
     /// Nothing on the shelf rated, so no selection made for the month,
     /// `YYYY-MM`.
     case needsRatings(String)
@@ -42,6 +45,7 @@ enum HomeHeroItem: Identifiable {
         case let .recommendation(recommendation): "recommendation-\(recommendation.id)"
         case let .release(release): "release-\(release.id)"
         case let .discovery(suggestion): "discovery-\(suggestion.id)"
+        case let .popular(book): "popular-\(book.id)"
         case let .needsRatings(month): "needs-ratings-\(month)"
         case let .prompt(prompt): "prompt-\(prompt.rawValue)"
         }
@@ -53,6 +57,9 @@ enum HomeHeroItem: Identifiable {
     /// How far back a release out stays in the carousel past the month it
     /// came out in: the week, so the turn of a month never drops yesterday's.
     static let recentWindow = 6
+    /// How many popular books follow the discoveries: the rail of Découvrir
+    /// holds the rest.
+    static let popularLimit = 3
 
     /// What came out first, the newest first: a day this week or this month,
     /// then what is announced for this month without a day. Then what comes
@@ -64,6 +71,7 @@ enum HomeHeroItem: Identifiable {
         recommendations: [ReceivedRecommendation] = [],
         releases: [HomeRelease],
         discoveries: [Suggestion],
+        popular: [AcclaimedBook] = [],
         needsRatingsMonth: String? = nil,
         seen: Set<HomeRelease.ID> = [],
         prompt: HomePrompt? = nil,
@@ -99,7 +107,8 @@ enum HomeHeroItem: Identifiable {
             ? needsRatingsMonth.map { [HomeHeroItem.needsRatings($0)] } ?? []
             : []
         return recommendations.map(HomeHeroItem.recommendation)
-            + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery) + done
+            + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery)
+            + popular.prefix(popularLimit).map(HomeHeroItem.popular) + done
             + (prompt.map { [HomeHeroItem.prompt($0)] } ?? [])
     }
 
@@ -164,6 +173,10 @@ struct HomeHeroCarousel: View {
     /// Asks the server, and says whether it took the choice: the buttons
     /// change only then.
     let onChoice: (Suggestion, DiscoveryChoice) async -> Bool
+    /// A popular book opened, on the page a book offered to discover opens on.
+    var onOpenPopular: (AcclaimedBook) -> Void = { _ in }
+    /// A choice from a popular book's buttons, answered as a discovery's.
+    var onPopularChoice: (AcclaimedBook, DiscoveryChoice) async -> Bool = { _, _ in true }
     /// What the reader decided about each discovery, which its buttons say
     /// until they leave the page and the line moves on.
     let choices: DiscoveryChoices
@@ -267,6 +280,7 @@ struct HomeHeroCarousel: View {
                         case let .recommendation(recommendation): recommendationPage(recommendation, id: item.id)
                         case let .release(release): releasePage(release, id: item.id)
                         case let .discovery(suggestion): discoveryPage(suggestion, id: item.id)
+                        case let .popular(book): popularPage(book, id: item.id)
                         case let .needsRatings(month):
                             if let book = lastFinished, book.rating == nil {
                                 rateLastPage(book, month: month, id: item.id)
@@ -287,6 +301,12 @@ struct HomeHeroCarousel: View {
         .scrollIndicators(.hidden)
         .scrollPosition(id: $current)
         #if DEBUG
+        .task {
+            guard Showcase.heroOpensOnPopular else { return }
+            // Once the pages are laid out: set at once, the pager ignores it.
+            try? await Task.sleep(for: .seconds(1))
+            current = items.first { if case .popular = $0 { true } else { false } }?.id
+        }
         // The App Store preview turns the pages itself.
         .onShowcaseDemo("hero-next") { _ in
             let shown = items.firstIndex { $0.id == (current ?? items.first?.id) } ?? 0
@@ -549,6 +569,43 @@ struct HomeHeroCarousel: View {
         }
     }
 
+    /// A popular book, as a discovery: its genre in the badge, the readers'
+    /// rating under its author as its page draws it.
+    private func popularPage(_ book: AcclaimedBook, id: HomeHeroItem.ID) -> some View {
+        page(
+            id: id,
+            cover: book.cover,
+            badge: String(localized: "Populaire · \(book.genre.shortLabel)"),
+            title: book.title,
+            meta: book.authors.joined(separator: ", "),
+            reason: nil,
+            rating: CommunityRating(stars: book.stars, count: book.ratingsCount),
+            isTurnedDown: choices.isTurnedDown(book),
+            onOpen: { onOpenPopular(book) }
+        ) {
+            ViewThatFits(in: .horizontal) {
+                popularButtons(book, look: .hero)
+                popularButtons(book, look: .round)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .controlSize(.large)
+        }
+    }
+
+    /// "Découvrir", white, then the book's own buttons on glass.
+    private func popularButtons(_ book: AcclaimedBook, look: DiscoveryButtons<AcclaimedBook>.Look) -> some View {
+        HStack(spacing: 12) {
+            Button { onOpenPopular(book) } label: {
+                Label("Découvrir", systemImage: "sparkles")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .buttonStyle(.heroProminent)
+            DiscoveryButtons(item: book, choices: choices, onChoice: onPopularChoice, look: look)
+        }
+    }
+
     /// "Découvrir", white, then the discovery's own buttons on glass.
     private func discoveryButtons(_ suggestion: Suggestion, look: DiscoveryButtons<Suggestion>.Look) -> some View {
         // No GlassEffectContainer: a menu opened from inside one loses a
@@ -768,6 +825,7 @@ struct HomeHeroCarousel: View {
         title: String,
         meta: String,
         reason: String?,
+        rating: CommunityRating? = nil,
         whyChosen: Suggestion? = nil,
         countdown: String? = nil,
         leafDate: String? = nil,
@@ -803,6 +861,10 @@ struct HomeHeroCarousel: View {
                             .foregroundStyle(Color.primary.opacity(0.85))
                             .lineLimit(2)
                             .padding(.top, 5)
+                    }
+                    if let rating {
+                        CommunityRatingLine(rating: rating)
+                            .padding(.top, 6)
                     }
                     // Always in full: the carousel grows to the longest.
                     if let reason, !reason.isEmpty {

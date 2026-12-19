@@ -151,6 +151,10 @@ enum Showcase {
     /// place of Frieren's volume, for the website's captures.
     static let heroIsTurton = ProcessInfo.processInfo.arguments.contains("-showcase-hero-turton")
 
+    /// `-showcase-hero-popular`: Accueil's hero opens on its first popular
+    /// book, for the captures of that page.
+    static let heroOpensOnPopular = ProcessInfo.processInfo.arguments.contains("-showcase-hero-popular")
+
     /// The editions the reader awaits, as Accueil's releases read them.
     static var heroAwaited: [AwaitedEdition] {
         guard heroIsTurton else { return [] }

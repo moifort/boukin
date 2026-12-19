@@ -35,6 +35,8 @@ enum HomeAction {
     /// A volume just out or announced, or a recording awaited.
     case openRelease(HomeRelease)
     case openDiscovery(Suggestion)
+    /// A popular book of the hero, on the page a book offered opens on.
+    case openPopular(AcclaimedBook)
     /// A release marked seen from the carousel's eye: no longer put forward.
     case seeRelease(HomeRelease)
     /// The eye pressed again: the release put forward again.
@@ -75,6 +77,8 @@ struct HomePage: View {
     var prompt: HomePrompt?
     /// The month's discoveries, chosen for the reader.
     var discoveries: MonthlyDiscoveries?
+    /// The popular books of the reader's genres, after the discoveries.
+    var popular: [AcclaimedBook] = []
     /// The month's selection is being made: a phone's hero waits on it.
     var isSearchingDiscoveries = false
     /// Whether the page has the Duo's inner screen to itself.
@@ -95,6 +99,8 @@ struct HomePage: View {
     /// the answer.
     var onDiscoveryChoice: (Suggestion, DiscoveryChoice) async -> Bool = { _, _ in true }
     var discoveryChoices = DiscoveryChoices()
+    /// A choice on a popular book of the carousel, answered as a discovery's.
+    var onPopularChoice: (AcclaimedBook, DiscoveryChoice) async -> Bool = { _, _ in true }
     /// A choice from a friend's recommendation's "+ Ajouter", or nil when it
     /// is taken back. Answers whether the server took it.
     var onTakeRecommendation: (ReceivedRecommendation, RecommendationTake?) async -> Bool = { _, _ in true }
@@ -147,6 +153,8 @@ struct HomePage: View {
                         onOpenRelease: { onAction(.openRelease($0)) },
                         onOpen: { onAction(.openDiscovery($0)) },
                         onChoice: onDiscoveryChoice,
+                        onOpenPopular: { onAction(.openPopular($0)) },
+                        onPopularChoice: onPopularChoice,
                         choices: discoveryChoices,
                         onSeeRelease: { onAction(.seeRelease($0)) },
                         onUnseeRelease: { onAction(.unseeRelease($0)) },
@@ -275,6 +283,7 @@ struct HomePage: View {
             recommendations: recommendations,
             releases: releases,
             discoveries: shownDiscoveries,
+            popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
             seen: seenReleases,
             prompt: prompt,
@@ -297,6 +306,7 @@ struct HomePage: View {
         releases: [HomeRelease],
         seenReleases: Set<HomeRelease.ID> = [],
         discoveries: MonthlyDiscoveries?,
+        popular: [AcclaimedBook] = [],
         isSearchingDiscoveries: Bool,
         isCompact: Bool,
         prompt: HomePrompt? = nil,
@@ -308,6 +318,7 @@ struct HomePage: View {
             recommendations: recommendations,
             releases: releases,
             discoveries: discoveries?.shownOnHome ?? [],
+            popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
             seen: seenReleases,
             prompt: prompt,

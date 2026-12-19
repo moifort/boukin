@@ -54,6 +54,13 @@ struct AcclaimedBook: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
+extension AcclaimedBook: Discovery {
+    /// In the app's language already: no other edition to await.
+    var awaitableFormats: [ReleaseFormat] { [] }
+    var wishableFormats: [ReleaseFormat] { wishable }
+    var awaitedEditionId: String? { nil }
+}
+
 enum AcclaimedAPI {
     /// "Pas intéressé": the book leaves the reader's « Populaires ».
     static func dismiss(key: String) async throws {

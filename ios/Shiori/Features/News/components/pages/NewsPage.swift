@@ -130,7 +130,10 @@ struct NewsPage: View {
             NewsPrizesSlider(cards: agenda.prizes, wished: wished, onAction: onAction)
         }
         if !agenda.acclaimed.isEmpty {
-            NewsPrizesSlider(title: "Populaires", cards: agenda.acclaimed, wished: wished, onAction: onAction)
+            NewsPrizesSlider(
+                title: LocalizedStringKey(NewsCardText.popularTitle()), cards: agenda.acclaimed, wished: wished,
+                onAction: onAction
+            )
                 .accessibilityIdentifier("discover-acclaimed")
         }
         if !shelves.loves.isEmpty {
@@ -499,6 +502,15 @@ enum NewsCardText {
             return String(localized: "hier")
         }
         return day.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    /// The popular rail's title, the month its charts were read in:
+    /// "Populaires de décembre", "Populaires d'avril".
+    static func popularTitle(now: Date = .now, locale: Locale = .current) -> String {
+        let month = now.formatted(.dateTime.month(.wide).locale(locale))
+        return month.first.map { "aeiouy".contains($0.lowercased()) } == true
+            ? String(localized: "Populaires d'\(month)")
+            : String(localized: "Populaires de \(month)")
     }
 
     /// The caption rule of every cover: `ReleaseDateText.short`.

@@ -14,13 +14,13 @@ extension Showcase {
             narratorNews: [newsNarrator],
             awards: newsAwards,
             discoveries: monthlyDiscoveries.suggestions,
-            acclaimed: newsAcclaimed
+            acclaimed: popularBooks
         )
     }
 
     /// « Populaires »: what the store charts of the reader's genres acclaim,
     /// the board's books.
-    private static var newsAcclaimed: [AcclaimedBook] {
+    static var popularBooks: [AcclaimedBook] {
         func book(
             _ slug: String, _ title: String, _ author: String, _ genre: BookGenre, _ stars: Double, _ count: Int
         ) -> AcclaimedBook {

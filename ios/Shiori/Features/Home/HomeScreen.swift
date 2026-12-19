@@ -319,6 +319,7 @@ struct HomeScreen: View {
             releases: viewModel.releases,
             seenReleases: viewModel.hiddenReleases,
             discoveries: viewModel.discoveries,
+            popular: viewModel.popular,
             isSearchingDiscoveries: viewModel.isSearchingDiscoveries,
             isCompact: true,
             prompt: viewModel.shownPrompt
@@ -361,6 +362,11 @@ struct HomeScreen: View {
                 choices: viewModel.discoveryChoices,
                 onChoice: viewModel.choose
             )
+        case let .popular(book):
+            AuthorWorkScreen(
+                work: book.work, item: .acclaimedBook(key: book.key, format: book.format),
+                author: book.authors.first ?? "", origin: .discover, wishOrigin: .discovery
+            )
         case let .recommendation(recommendation):
             // Adding the book posts `.shioriDataDidChange`, which already
             // reloads this screen (and closing reloads again), so `onAdded`
@@ -390,6 +396,8 @@ struct HomeScreen: View {
         switch detail {
         case .series: Task { await viewModel.load() }
         case .discovery: Task { await viewModel.loadDiscoveries() }
+        // Added from its page: the hero lets it go.
+        case .popular: Task { await viewModel.loadPopular() }
         // Added or wished from the friend's page: the hero lets it go.
         case .recommendation: Task { await viewModel.load() }
         case .book, .release, .awaited, .upcoming, .genres, .statistics: break
@@ -408,6 +416,7 @@ struct HomeScreen: View {
                     seenReleases: viewModel.hiddenReleases,
                     prompt: viewModel.shownPrompt,
                     discoveries: viewModel.discoveries,
+                    popular: viewModel.popular,
                     isSearchingDiscoveries: viewModel.isSearchingDiscoveries,
                     isSideBySide: isSplit && detail == nil,
                     isCompact: !isSplit,
@@ -415,6 +424,7 @@ struct HomeScreen: View {
                     onLeftTop: { bar.leaveTop($0) },
                     onDiscoveryChoice: viewModel.choose,
                     discoveryChoices: viewModel.discoveryChoices,
+                    onPopularChoice: viewModel.choose,
                     onTakeRecommendation: viewModel.take,
                     listeningState: { ListeningButtonState.of($0, player: player) },
                     isDownloaded: { book in
@@ -444,6 +454,7 @@ struct HomeScreen: View {
                     case let .openRelease(.awaited(edition)): detail = .awaited(edition)
                     case let .openRelease(.announced(release)): detail = .upcoming(release)
                     case let .openDiscovery(suggestion): detail = .discovery(suggestion)
+                    case let .openPopular(book): detail = .popular(book)
                     case let .seeRelease(release): viewModel.see(release)
                     case let .unseeRelease(release): viewModel.unsee(release)
                     case .openPrompt(.audible): openSource = .audible
@@ -503,6 +514,7 @@ private enum HomeDetail: Identifiable {
     /// A favourite author's news, opened as Actualités opens it.
     case upcoming(UpcomingRelease)
     case discovery(Suggestion)
+    case popular(AcclaimedBook)
     /// A friend's recommendation: their copy's page.
     case recommendation(ReceivedRecommendation)
     case genres
@@ -516,6 +528,7 @@ private enum HomeDetail: Identifiable {
         case let .awaited(edition): "awaited-\(edition.id)"
         case let .upcoming(release): "upcoming-\(release.id)"
         case let .discovery(suggestion): "discovery-\(suggestion.id)"
+        case let .popular(book): "popular-\(book.id)"
         case let .recommendation(recommendation): "recommendation-\(recommendation.id)"
         case .genres: "genres"
         case .statistics: "statistics"

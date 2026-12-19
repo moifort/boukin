@@ -20,6 +20,9 @@ query HomeOpening($timeZone: TimeZone!) {
   me {
     homePrompts
   }
+  acclaimedBooks {
+    ...AcclaimedBookFields
+  }
 }
 
 # A home prompt turned down from the hero's closed eye, or taken back.

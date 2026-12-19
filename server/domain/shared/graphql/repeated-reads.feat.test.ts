@@ -199,7 +199,8 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    expect(again.queryReads).toBe(5)
+    // One of them, the popular books the reader turned down.
+    expect(again.queryReads).toBe(6)
     expect(again.docReads).toBe(5)
   })
 

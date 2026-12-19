@@ -128,6 +128,8 @@ struct HomeOpening: Sendable {
     let discoveries: MonthlyDiscoveries
     /// What the hero asks the reader to set up, in the order it asks.
     var prompts: [HomePrompt] = []
+    /// The popular books of the reader's genres, which follow the discoveries.
+    var popular: [AcclaimedBook] = []
 }
 
 /// Something the home's hero asks the reader to set up until it is done or

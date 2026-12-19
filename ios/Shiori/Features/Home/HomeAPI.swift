@@ -32,7 +32,8 @@ enum HomeAPI {
             return HomeOpening(
                 dashboard: Showcase.dashboard,
                 discoveries: Showcase.monthlyDiscoveries,
-                prompts: Showcase.prompts
+                prompts: Showcase.prompts,
+                popular: Showcase.popularBooks
             )
         }
         #endif
@@ -45,7 +46,8 @@ enum HomeAPI {
             discoveries: MonthlyDiscoveries(fields: data.monthlyDiscoveries.fragments.monthlyDiscoveriesFields),
             // A prompt a newer server names and this build does not know is
             // left out.
-            prompts: data.me.homePrompts.compactMap { $0.value.flatMap { HomePrompt(rawValue: $0.rawValue.lowercased()) } }
+            prompts: data.me.homePrompts.compactMap { $0.value.flatMap { HomePrompt(rawValue: $0.rawValue.lowercased()) } },
+            popular: data.acclaimedBooks.map { AcclaimedBook(fields: $0.fragments.acclaimedBookFields) }
         )
     }
 

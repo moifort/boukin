@@ -88,6 +88,12 @@ final class HomeViewModel {
     private var recommendationTakes: [ReceivedRecommendation.ID: (RecommendationTake, String)] = [:]
     /// The month's discoveries, drawn as covers alone.
     private(set) var discoveries: MonthlyDiscoveries?
+    /// The popular books of the reader's genres, which follow the discoveries
+    /// on the hero, those the reader just took kept in place.
+    private(set) var popular: [AcclaimedBook] = []
+    /// The popular books the reader acted on from the hero: they stay on
+    /// screen until the reader leaves the page.
+    private var heldPopular: [AcclaimedBook] = []
     /// The month's selection is being made at the home's request: the first
     /// look of a month waits for the model, about a minute.
     private(set) var isLookingUpDiscoveries = false
@@ -243,6 +249,7 @@ final class HomeViewModel {
                 let top = try await opening()
                 discoveriesRead = true
                 show(top.discoveries)
+                show(popular: top.popular)
                 withAnimation(.smooth) { prompts = top.prompts }
                 return top.dashboard
             } catch where GraphQLHelpers.answeredWithErrors(error) {
@@ -250,6 +257,7 @@ final class HomeViewModel {
             }
         }
         Task { await loadDiscoveries() }
+        Task { await loadPopular() }
         return try await client.dashboard()
     }
 
@@ -260,6 +268,23 @@ final class HomeViewModel {
         withAnimation(.smooth) { self.releases = releases }
         publishWidgets()
         if let cache = releasesCache { Task.detached { cache.write(releases) } }
+    }
+
+    /// The popular books alone, kept as they were when they could not be read.
+    func loadPopular() async {
+        guard let found = try? await client.popular() else { return }
+        show(popular: found)
+    }
+
+    /// The line the server sent, with the books acted on since the page
+    /// opened kept where they stood.
+    private func show(popular found: [AcclaimedBook]) {
+        var books = found
+        for book in heldPopular where !books.contains(where: { $0.id == book.id }) {
+            let index = popular.firstIndex { $0.id == book.id } ?? books.count
+            books.insert(book, at: min(index, books.count))
+        }
+        withAnimation(.smooth) { popular = books }
     }
 
     /// The discoveries alone: read in the printed format, as Découvrir draws
@@ -327,6 +352,10 @@ final class HomeViewModel {
     func releaseTaken() async {
         heldReleases = []
         heldPrompts = []
+        if !heldPopular.isEmpty {
+            heldPopular = []
+            Task { await loadPopular() }
+        }
         guard !taken.isEmpty else { return }
         taken = []
         await loadDiscoveries()
@@ -560,6 +589,44 @@ final class HomeViewModel {
                 try await client.dismissSuggestion(suggestion.id, .notInterested)
             case .reconsider:
                 try await client.reconsiderSuggestion(suggestion.id)
+            }
+            return true
+        } catch {
+            actionError = reportError(error)
+            return false
+        }
+    }
+
+    /// The books put on the shelf or wished from a popular book's buttons,
+    /// which its capsule takes back.
+    private var popularBooks: [AcclaimedBook.ID: String] = [:]
+    private var popularWishes: [AcclaimedBook.ID: String] = [:]
+
+    /// A choice from a popular book's "+" or eye, as a discovery's: the book
+    /// stays on screen until the reader leaves the page.
+    func choose(_ book: AcclaimedBook, _ choice: DiscoveryChoice) async -> Bool {
+        if !heldPopular.contains(where: { $0.id == book.id }) { heldPopular.append(book) }
+        do {
+            switch choice {
+            case let .add(format):
+                popularBooks[book.id] = try await client.addBook(book.draft.taken(as: format, .toRead))
+            case let .alreadyRead(format):
+                popularBooks[book.id] = try await client.addBook(book.draft.taken(as: format, .read))
+            case let .wish(format):
+                popularWishes[book.id] = try await client.wish(book.draft.wished(as: format))
+            case .unwish:
+                if let wishId = popularWishes[book.id] { try await client.removeWish(wishId) }
+                popularWishes[book.id] = nil
+            case .undoAdd, .undoAlreadyRead:
+                if let bookId = popularBooks[book.id] { try await client.deleteBook(bookId) }
+                popularBooks[book.id] = nil
+            // In the app's language already: no edition to await.
+            case .await, .unawait:
+                break
+            case .notInterested:
+                try await client.dismissPopular(book.key)
+            case .reconsider:
+                try await client.reconsiderPopular(book.key)
             }
             return true
         } catch {

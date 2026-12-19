@@ -17,6 +17,11 @@ struct HomeClient: Sendable {
     var stopAwaiting: @Sendable (_ editionId: String) async throws -> Void
     /// A dismissal taken back from the carousel's red thumb.
     var reconsiderSuggestion: @Sendable (_ id: String) async throws -> Void = { _ in }
+    /// The popular books of the reader's genres, asked alone when the opening
+    /// fails; "Pas intéressé" on one, and its eye pressed again.
+    var popular: @Sendable () async throws -> [AcclaimedBook] = { [] }
+    var dismissPopular: @Sendable (_ key: String) async throws -> Void = { _ in }
+    var reconsiderPopular: @Sendable (_ key: String) async throws -> Void = { _ in }
     var genreInsights: @Sendable () async throws -> GenreInsights
     /// The years read, a cover per book: the statistics page's shelves.
     var readingYears: @Sendable () async throws -> [ReadingYear] = { [] }
@@ -73,6 +78,9 @@ extension HomeClient {
         dismissSuggestion: { try await SuggestionsAPI.dismiss(id: $0, reason: $1) },
         stopAwaiting: { try await AwaitedAPI.stop(id: $0) },
         reconsiderSuggestion: { try await SuggestionsAPI.reconsider(id: $0) },
+        popular: { try await AcclaimedAPI.books() },
+        dismissPopular: { try await AcclaimedAPI.dismiss(key: $0) },
+        reconsiderPopular: { try await AcclaimedAPI.reconsider(key: $0) },
         genreInsights: { try await HomeAPI.genreInsights() },
         readingYears: { try await HomeAPI.readingYears() },
         opening: { try await HomeAPI.opening() },
