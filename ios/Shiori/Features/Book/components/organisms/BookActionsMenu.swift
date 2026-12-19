@@ -27,9 +27,12 @@ struct BookActionsMenu: View {
     /// A book read and shared, for a reader with a friend: the menu offers
     /// to recommend it.
     var canRecommend = false
+    /// Where the page was opened, said with « Signaler une erreur ».
+    var reportPlace: DataReportPlace = .library
     let onAction: (BookMenuAction) -> Void
 
     @State private var confirmDelete = false
+    @State private var reporting: DataReportSubject?
 
     var body: some View {
         Menu {
@@ -105,6 +108,12 @@ struct BookActionsMenu: View {
                 .accessibilityIdentifier("book-drop")
             }
 
+            // Something on the page is wrong: the nightly catch-up looks again.
+            Button("Signaler une erreur", systemImage: "exclamationmark.bubble") {
+                reporting = DataReportSubject(book: book, place: reportPlace)
+            }
+            .accessibilityIdentifier("book-report-error")
+
             Button("Supprimer", systemImage: "trash", role: .destructive) {
                 confirmDelete = true
             }
@@ -114,6 +123,7 @@ struct BookActionsMenu: View {
         }
         .accessibilityLabel(Text("Plus d'actions"))
         .accessibilityIdentifier("book-detail-menu")
+        .dataReportSheet($reporting)
         // Attached to the menu: a dialog hung on the sheet's root would anchor
         // to the whole screen instead of the button that asked.
         .confirmationDialog(

@@ -69,7 +69,10 @@ struct SuggestionPage: View {
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                UnownedBookActionsMenu(onChooseCover: { act(.chooseCover) })
+                UnownedBookActionsMenu(
+                    onChooseCover: { act(.chooseCover) },
+                    report: DataReportSubject(book: shown, place: .discovery)
+                )
             }
         }
     }

@@ -1,0 +1,8 @@
+mutation ReportDataError(
+  $problem: DataProblem!
+  $note: DataReportNote
+  $place: DataReportPlace!
+  $book: ReportedBookInput!
+) {
+  reportDataError(problem: $problem, note: $note, place: $place, book: $book)
+}

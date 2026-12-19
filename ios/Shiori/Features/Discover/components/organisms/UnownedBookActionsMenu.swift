@@ -2,10 +2,14 @@ import SwiftUI
 
 /// The "…" in the corner of a book nobody here holds, as on a book of the
 /// library: what the page does not draw. A cover picked here is the book's
-/// for every reader; "Retirer de la liste", last and in red, takes a wish off
-/// the list once asked, as a book's "Supprimer" is.
+/// for every reader; « Signaler une erreur » sends what is wrong with the page
+/// to the nightly catch-up; "Retirer de la liste", last and in red, takes a
+/// wish off the list once asked, as a book's "Supprimer" is.
 struct UnownedBookActionsMenu<Extra: View>: View {
-    let onChooseCover: () -> Void
+    /// Nil draws no "Couverture".
+    let onChooseCover: (() -> Void)?
+    /// The book « Signaler une erreur » is about; nil draws no such line.
+    var report: DataReportSubject? = nil
     /// Nil draws no "Retirer de la liste".
     var onRemoveFromList: (() async -> Void)? = nil
     /// What a page adds over the cover: a discovery's eye, when "Guetter"
@@ -13,12 +17,21 @@ struct UnownedBookActionsMenu<Extra: View>: View {
     @ViewBuilder var extra: () -> Extra
 
     @State private var confirmsRemoval = false
+    @State private var reporting: DataReportSubject?
 
     var body: some View {
         Menu {
             extra()
-            Button("Couverture", systemImage: "photo", action: onChooseCover)
-                .accessibilityIdentifier("unowned-cover")
+            if let onChooseCover {
+                Button("Couverture", systemImage: "photo", action: onChooseCover)
+                    .accessibilityIdentifier("unowned-cover")
+            }
+            if let report {
+                Button("Signaler une erreur", systemImage: "exclamationmark.bubble") {
+                    reporting = report
+                }
+                .accessibilityIdentifier("unowned-report-error")
+            }
             if onRemoveFromList != nil {
                 Button("Retirer de la liste", systemImage: "bookmark.slash", role: .destructive) {
                     confirmsRemoval = true
@@ -30,6 +43,7 @@ struct UnownedBookActionsMenu<Extra: View>: View {
         }
         .accessibilityLabel(Text("Plus d'actions"))
         .accessibilityIdentifier("unowned-menu")
+        .dataReportSheet($reporting)
         // Attached to the menu, as a book's "Supprimer": the dialog rises from
         // the "…" that asked.
         .confirmationDialog(
@@ -48,8 +62,12 @@ struct UnownedBookActionsMenu<Extra: View>: View {
 }
 
 extension UnownedBookActionsMenu where Extra == EmptyView {
-    init(onChooseCover: @escaping () -> Void, onRemoveFromList: (() async -> Void)? = nil) {
-        self.init(onChooseCover: onChooseCover, onRemoveFromList: onRemoveFromList) { EmptyView() }
+    init(
+        onChooseCover: (() -> Void)?,
+        report: DataReportSubject? = nil,
+        onRemoveFromList: (() async -> Void)? = nil
+    ) {
+        self.init(onChooseCover: onChooseCover, report: report, onRemoveFromList: onRemoveFromList) { EmptyView() }
     }
 }
 
@@ -58,7 +76,11 @@ extension UnownedBookActionsMenu where Extra == EmptyView {
         Color.clear
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    UnownedBookActionsMenu(onChooseCover: {}, onRemoveFromList: {})
+                    UnownedBookActionsMenu(
+                        onChooseCover: {},
+                        report: DataReportSubject(book: .preview, place: .discovery),
+                        onRemoveFromList: {}
+                    )
                 }
             }
     }

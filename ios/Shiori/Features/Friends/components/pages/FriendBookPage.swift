@@ -104,6 +104,13 @@ struct FriendBookPage: View {
                     .accessibilityLabel(Text("Chez \(friendName)"))
                     .accessibilityIdentifier("friend-book-owner")
             }
+            // A friend's book has a page of its own to be wrong about.
+            ToolbarItem(placement: .primaryAction) {
+                UnownedBookActionsMenu(
+                    onChooseCover: nil,
+                    report: DataReportSubject(book: book, place: .friend)
+                )
+            }
         }
     }
 

@@ -7209,6 +7209,22 @@
         }
       }
     },
+    "Dites-nous ce qui ne va pas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell us what is wrong"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites-nous ce qui ne va pas"
+          }
+        }
+      }
+    },
     "Don Quichotte" : {
       "localizations" : {
         "en" : {
@@ -7989,6 +8005,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envies"
+          }
+        }
+      }
+    },
+    "Envoi impossible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't send"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi impossible"
           }
         }
       }
@@ -9817,6 +9849,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Informations"
+          }
+        }
+      }
+    },
+    "Informations fausses" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong details"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informations fausses"
           }
         }
       }
@@ -12425,6 +12473,54 @@
         }
       }
     },
+    "Mauvais livre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauvais livre"
+          }
+        }
+      }
+    },
+    "Mauvaise couverture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong cover"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauvaise couverture"
+          }
+        }
+      }
+    },
+    "Mauvaise série ou mauvais tome" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong series or volume"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauvaise série ou mauvais tome"
+          }
+        }
+      }
+    },
     "Me prévenir" : {
       "localizations" : {
         "en" : {
@@ -12485,6 +12581,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meilleur roman de fantasy"
+          }
+        }
+      }
+    },
+    "Merci, la fiche sera vérifiée et corrigée sous 24 heures." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thank you, the page will be checked and corrected within 24 hours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merci, la fiche sera vérifiée et corrigée sous 24 heures."
           }
         }
       }
@@ -15003,48 +15115,48 @@
     },
     "Populaire · %@" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Populaire · %@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Popular · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaire · %@"
           }
         }
       }
     },
     "Populaires d'%@" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Populaires d'%@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Popular in %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires d'%@"
           }
         }
       }
     },
     "Populaires de %@" : {
       "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Populaires de %@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Popular in %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires de %@"
           }
         }
       }
@@ -16937,6 +17049,22 @@
         }
       }
     },
+    "Résumé faux" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong summary"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumé faux"
+          }
+        }
+      }
+    },
     "Réécouter" : {
       "localizations" : {
         "en" : {
@@ -17481,6 +17609,22 @@
         }
       }
     },
+    "Signalement envoyé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report sent"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signalement envoyé"
+          }
+        }
+      }
+    },
     "Signaler un problème ou proposer une idée" : {
       "localizations" : {
         "en" : {
@@ -17493,6 +17637,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signaler un problème ou proposer une idée"
+          }
+        }
+      }
+    },
+    "Signaler une erreur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report an error"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler une erreur"
           }
         }
       }
@@ -18325,6 +18485,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Série favorite"
+          }
+        }
+      }
+    },
+    "Série manquante" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missing series"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Série manquante"
           }
         }
       }

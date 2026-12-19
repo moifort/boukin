@@ -35,6 +35,7 @@
 #              | announced-volume-out | announced-volume-out-audio
 #              | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many
 #              | friends-five | friends-nine | friends-ten
+#              reporting a wrong page: data-report | data-report-other | data-report-sent
 #              recommending to a friend: recommend-book | recommend-book-sent | recommend-sheet
 #              | recommend-sent | recommend-finished | friend-book-recommended
 #              "Livres": books | books-pile | books-genre | books-genre-empty
@@ -82,6 +83,7 @@ screen_flag() {
       | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
       | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
+      | data-report | data-report-other | data-report-sent \
       | friend-book-recommended | book-friend-comments | friend-book-comments | books | books-pile | books-genre | books-genre-empty \
       | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard)
       echo -showcase-screen ;;

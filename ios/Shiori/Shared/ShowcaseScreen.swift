@@ -20,6 +20,7 @@ struct ShowcaseScreen: View {
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
+        "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
@@ -740,6 +741,17 @@ struct ShowcaseScreen: View {
                         shownSent: name == "recommend-sent" ? Array(friends.prefix(1)) : nil,
                         shownPicked: Array(friends.prefix(1).map(\.id))
                     )
+                }
+        case "data-report", "data-report-other", "data-report-sent":
+            // « Signaler une erreur » over the book page it was asked from.
+            inTab(.library) { NavigationStack { BookPage(previewing: Showcase.featured) } }
+                .sheet(isPresented: .constant(true)) {
+                    DataReportSheet(
+                        shownProblem: name == "data-report-other" ? .other : .missingSeries,
+                        shownSent: name == "data-report-sent"
+                    ) { _, _ in }
+                    // A new state each screen: a link switching screens keeps the sheet.
+                    .id(name)
                 }
         case "recommend-finished":
             inTab(.home) { Color(.systemGroupedBackground) }

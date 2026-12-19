@@ -523,6 +523,8 @@ struct ContentView: View {
         // whatever tab is open; raised further when a title plays in its pill.
         .modifier(AIImportPill(bottomPadding: player.title == nil ? 64 : 120))
         .environment(\.playerBookRoute, playerBookRoute)
+        // « Signaler une erreur » sends for real once inside the app.
+        .environment(\.dataReporter, .live)
         // A book page starts a title from here.
         .environment(player)
     }

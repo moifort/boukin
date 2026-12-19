@@ -101,7 +101,8 @@ struct UnownedBookPage: View {
     /// the hero draws no bell: the wish is taken off here, not silenced.
     var onRemoveFromList: (() async -> Void)? = nil
     /// "Couverture" in the "…" of the bar: another cover picked for the book,
-    /// for every reader. Nil draws no "…".
+    /// for every reader. Nil draws no "Couverture"; the "…" stays for
+    /// « Signaler une erreur ».
     var onChooseCover: (() -> Void)? = nil
     /// The friend the book was wished for or awaited at: their first name,
     /// over their word on it under the facts, as a book's page draws who
@@ -149,10 +150,13 @@ struct UnownedBookPage: View {
                     ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onClose)
                 }
             }
-            if let onChooseCover {
-                ToolbarItem(placement: .primaryAction) {
-                    UnownedBookActionsMenu(onChooseCover: onChooseCover, onRemoveFromList: onRemoveFromList)
-                }
+            // Always there: « Signaler une erreur » holds for every book page.
+            ToolbarItem(placement: .primaryAction) {
+                UnownedBookActionsMenu(
+                    onChooseCover: onChooseCover,
+                    report: DataReportSubject(book: book, place: .discovery),
+                    onRemoveFromList: onRemoveFromList
+                )
             }
         }
     }
