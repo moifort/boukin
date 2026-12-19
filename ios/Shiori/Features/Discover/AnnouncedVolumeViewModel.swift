@@ -103,14 +103,17 @@ final class AnnouncedVolumeViewModel {
     /// reader's Audible account: it keeps its link to the title, as an import
     /// does. Without one, or when Audible sells none, it is added from its
     /// page, as a printed volume is.
-    func add(_ addition: UnownedBookAddition = .pile) async {
+    /// `format`: the menu's section; nil, the saga's.
+    func add(_ addition: UnownedBookAddition = .pile, _ format: BookFormat? = nil) async {
         let series = opened.saga.series
+        let format = format ?? opened.draft(from: shown).format
         if addition == .wishlist {
-            await toggleWish()
+            await addWish(in: format)
             return
         }
-        let state: TakenState = addition == .read ? .read(isAudio: series.isAudio) : .toRead(isAudio: series.isAudio)
-        if addition == .pile, series.isAudio {
+        let isAudio = format == .audiobook
+        let state: TakenState = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio)
+        if addition == .pile, isAudio, series.isAudio {
             do {
                 bookAdded = try await client.addAudibleVolume(series.seriesId, opened.volume.number)
                 took(state)
@@ -121,7 +124,7 @@ final class AnnouncedVolumeViewModel {
             }
         }
         do {
-            var draft = opened.draft(from: shown)
+            var draft = opened.draft(from: shown).carried(to: format)
             if addition == .read { draft.status = .read }
             bookAdded = try await client.addSuggestion(draft)
             took(state)
@@ -183,17 +186,28 @@ final class AnnouncedVolumeViewModel {
         }
     }
 
-    /// "Envies": onto the wishlist, or off it again.
-    func toggleWish() async {
+    /// "Ajouter aux envies": onto the wishlist in a format.
+    private func addWish(in format: BookFormat) async {
+        guard wishId == nil else { return }
         do {
-            if let wishId {
-                try await client.removeWish(wishId)
-                self.wishId = nil
-                isWished = false
-            } else {
-                wishId = try await client.wish(opened.draft(from: shown), .discovery, nil)
-                isWished = true
-            }
+            wishId = try await client.wish(opened.draft(from: shown).carried(to: format), .discovery, nil)
+            isWished = true
+        } catch {
+            refusals += 1
+            addFailed = reportError(error)
+        }
+    }
+
+    /// "Envies": onto the wishlist in the saga's format, or off it again.
+    func toggleWish() async {
+        guard let wishId else {
+            await addWish(in: opened.draft(from: shown).format)
+            return
+        }
+        do {
+            try await client.removeWish(wishId)
+            self.wishId = nil
+            isWished = false
         } catch {
             refusals += 1
             addFailed = reportError(error)

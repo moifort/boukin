@@ -69,6 +69,20 @@ extension BookDraft {
         return draft
     }
 
+    /// The draft moved to the other side of paper and recording: an
+    /// edition's ISBN, pages and publisher belong to the format described,
+    /// so they go; a manga stays a manga in « Livre ».
+    func carried(to format: BookFormat) -> BookDraft {
+        guard (format == .audiobook) != (self.format == .audiobook) else { return self }
+        var draft = self
+        draft.format = format
+        draft.media = format == .audiobook ? [] : [.print]
+        draft.isbn13 = nil
+        draft.pageCount = nil
+        draft.publisher = nil
+        return draft
+    }
+
     /// The book as it goes onto the wish list from a format's section: the
     /// recording, or the book whatever the draft was listed in. A manga
     /// wished from « Livre » stays a manga.

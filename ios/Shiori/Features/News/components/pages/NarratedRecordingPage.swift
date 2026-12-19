@@ -30,6 +30,14 @@ struct NarratedRecordingPage: View {
             onAdd: { addition in
                 await onAction(.add(card, addition == .read ? .read : .toRead, .audiobook))
             },
+            // « Livre » and « Livre audio », as every "+ Ajouter".
+            onAddInFormat: { addition, format in
+                switch addition {
+                case .pile: await onAction(.add(card, .toRead, format))
+                case .read: await onAction(.add(card, .read, format))
+                case .wishlist: await onAction(.wish(card, format == .audiobook ? .audiobook : .book))
+                }
+            },
             isWished: isWished,
             onToggleWish: {
                 await onAction(isWished ? .unwish(card) : .wish(card, .audiobook))

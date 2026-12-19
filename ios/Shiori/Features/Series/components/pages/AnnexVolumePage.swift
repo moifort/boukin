@@ -29,7 +29,8 @@ struct AnnexVolumePage: View {
     /// Pushed, Back closes it; in a sheet or a Duo's pane, its ✕.
     @Environment(\.detailClosing) private var closing
     @Environment(\.dismiss) private var dismiss
-    let onAdd: (ReadingStatus) async -> Void
+    /// The pile or the books read, in the format of the menu's section.
+    let onAdd: (ReadingStatus, BookFormat) async -> Void
 
     var body: some View {
         UnownedBookPage(
@@ -44,7 +45,7 @@ struct AnnexVolumePage: View {
             showsClose: closing.showsCloseButton,
             onClose: { closing.close(dismiss) },
             additions: [.pile, .read],
-            onAdd: { addition in await onAdd(addition == .read ? .read : .toRead) },
+            onAddInFormat: { addition, format in await onAdd(addition == .read ? .read : .toRead, format) },
             onToggleBell: {}
         )
     }
@@ -60,6 +61,6 @@ struct AnnexVolumePage: View {
                 author: "Pierce Brown",
                 format: .book
             )
-        ) { _ in }
+        ) { _, _ in }
     }
 }

@@ -808,7 +808,7 @@ struct ShowcaseScreen: View {
                         title: "Le Fils de l'aube", coverURL: nil, author: "Pierce Brown",
                         format: .book
                     )
-                ) { _ in }
+                ) { _, _ in }
             }
         case "narrated-recording":
             NavigationStack {

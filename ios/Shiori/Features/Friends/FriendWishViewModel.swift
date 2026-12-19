@@ -56,21 +56,22 @@ final class FriendWishViewModel {
 
     /// The book as it lands on the reader's side: what the page showed of it,
     /// recommended by the friend whose list it came from.
-    private func draft(status: ReadingStatus) -> BookDraft {
-        var draft = wish.draft(status: status).filled(from: shown)
+    private func draft(status: ReadingStatus, format: BookFormat) -> BookDraft {
+        var draft = wish.draft(status: status).filled(from: shown).carried(to: format)
         draft.origin = BookOrigin(.friend, friendName: friendName)
         return draft
     }
 
     /// "+": on the pile or among the books read; "Liste d'envies" wishes it.
-    func add(_ addition: UnownedBookAddition) async {
+    /// In the format of the menu's section.
+    func add(_ addition: UnownedBookAddition, _ format: BookFormat) async {
         if addition == .wishlist {
-            await toggleWish()
+            await addWish(in: format)
             return
         }
-        let isAudio = wish.format == .audiobook
+        let isAudio = format == .audiobook
         do {
-            bookAdded = try await client.addSuggestion(draft(status: addition == .read ? .read : .toRead))
+            bookAdded = try await client.addSuggestion(draft(status: addition == .read ? .read : .toRead, format: format))
             withAnimation(.snappy) { taken = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio) }
         } catch {
             refused(error)
@@ -88,18 +89,29 @@ final class FriendWishViewModel {
         }
     }
 
-    /// "Envie": onto the reader's own wishlist, recommended by the friend, or
-    /// off it again.
-    func toggleWish() async {
+    /// "Ajouter aux envies": onto the reader's own wishlist in a format,
+    /// recommended by the friend.
+    private func addWish(in format: BookFormat) async {
+        guard wishId == nil else { return }
         do {
-            if let wishId {
-                try await client.removeWish(wishId)
-                self.wishId = nil
-                withAnimation(.snappy) { isWished = false }
-            } else {
-                wishId = try await client.wish(draft(status: .toRead), .friend, friendName)
-                withAnimation(.snappy) { isWished = true }
-            }
+            wishId = try await client.wish(draft(status: .toRead, format: format), .friend, friendName)
+            withAnimation(.snappy) { isWished = true }
+        } catch {
+            refused(error)
+        }
+    }
+
+    /// The "Envie" capsule pressed again: off the wishlist; in the friend's
+    /// format when nothing is wished yet.
+    func toggleWish() async {
+        guard let wishId else {
+            await addWish(in: wish.draft(status: .toRead).format)
+            return
+        }
+        do {
+            try await client.removeWish(wishId)
+            self.wishId = nil
+            withAnimation(.snappy) { isWished = false }
         } catch {
             refused(error)
         }

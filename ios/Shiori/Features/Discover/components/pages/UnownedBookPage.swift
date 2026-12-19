@@ -242,8 +242,11 @@ struct UnownedBookPage: View {
         let everyFormat = onAddInFormat != nil
         return AddMenuSections(
             sections: AddMenuSection.of(
-                taken: additions.contains(.pile) ? [book.format] : [],
-                wishable: wishes ? (everyFormat ? ReleaseFormat.allCases : [format]) : [],
+                // Both formats where the menu takes every format: a section
+                // needs something to offer to be drawn.
+                taken: additions.contains(.pile) ? (everyFormat ? [book.format, book.format == .audiobook ? .book : .audiobook] : [book.format]) : [],
+                // A format still to come is awaited, not wished for.
+                wishable: wishes ? (everyFormat ? ReleaseFormat.allCases.filter { $0 == format || !awaitable.contains($0) } : [format]) : [],
                 awaitable: awaitable,
                 takesEveryFormat: everyFormat
             ),

@@ -4,8 +4,8 @@ import SwiftUI
 enum AnnouncedVolumeAction {
     case close
     /// On the pile, read already or on the wishlist, filed in its saga at
-    /// its number.
-    case add(UnownedBookAddition)
+    /// its number, in the format of the menu's section.
+    case add(UnownedBookAddition, BookFormat)
     /// The "+"'s capsule pressed again: off the shelf.
     case undoAdd
     /// "Envies": onto the wishlist, or off it.
@@ -68,7 +68,7 @@ struct AnnouncedVolumePage: View {
             showsClose: showsClose,
             onClose: { act(.close) },
             additions: [.pile, .read],
-            onAdd: { await onAction(.add($0)) },
+            onAddInFormat: { await onAction(.add($0, $1)) },
             isWished: isWished,
             onToggleWish: { await onAction(.toggleWish) },
             taken: taken,
