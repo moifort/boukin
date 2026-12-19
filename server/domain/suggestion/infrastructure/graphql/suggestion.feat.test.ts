@@ -27,6 +27,18 @@ mock.module('~/domain/suggestion/infrastructure/claude', () => ({
       },
     ]),
 }))
+// The catalogues and stores stay off the web: their answers and delays are the network's.
+mock.module('~/domain/scan/infrastructure/bnf', () => ({
+  bnfEditionsOf: async () => [],
+  bnfTranslationsOf: async () => [],
+}))
+mock.module('~/domain/book/infrastructure/amazon-cover', () => ({
+  amazonCoverOf: async () => undefined,
+  kindleCoverOf: async () => undefined,
+}))
+mock.module('~/domain/book/infrastructure/epagine-cover', () => ({
+  epagineCoverOf: async () => undefined,
+}))
 mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({
   coverOf: async () => 'https://covers.example/eiger.jpg',
 }))

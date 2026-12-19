@@ -23,6 +23,12 @@ mock.module('~/domain/book/infrastructure/amazon-cover', () => ({
 mock.module('~/domain/book/infrastructure/epagine-cover', () => ({
   epagineCoverOf: async () => undefined,
 }))
+// The translation of what is awaited is asked of the BnF before the web: never the
+// real catalogue, whose answer and delay are the network's.
+mock.module('~/domain/scan/infrastructure/bnf', () => ({
+  bnfEditionsOf: async () => [],
+  bnfTranslationsOf: async () => [],
+}))
 mock.module('~/system/object-store', () => ({
   objectStore: () => ({ downloadUrl: async () => 'https://fake.store/cover' }),
 }))
