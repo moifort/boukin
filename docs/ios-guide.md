@@ -408,6 +408,11 @@ USB): it costs the Mac no simulator, no gigabytes of RAM and no CPU, and shows t
 device. The simulator is the fallback, when the iPhone is not plugged in or another session
 holds it.
 
+Both `device-capture.sh` and `install-device.sh` first run `scripts/require-current-main.sh`,
+which refuses a checkout that lacks a commit of `origin/main`: the phone keeps the last build
+installed, and one cut from an older main takes back what main has shipped. Rebase, then
+capture.
+
 ```bash
 scripts/device-capture.sh home build/captures/home.png
 scripts/device-capture.sh library dark build/captures/library-dark.png

@@ -213,6 +213,9 @@ fi
 
 # --- Build and install --------------------------------------------------------
 
+# Never a build behind origin/main on the phone: it would take back what main shipped.
+scripts/require-current-main.sh
+
 if [ "${SKIP_BUILD:-}" != 1 ]; then
   step "Building (Debug, generic iOS device)"
   t=$(date +%s)

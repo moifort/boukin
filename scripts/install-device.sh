@@ -16,6 +16,8 @@ cd "$(dirname "$0")/.."
 DEVICE_ID="8F972B31-AA93-5250-B1BA-21912EF9733E" # TiPhone junior (iPhone 15 Pro)
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 
+scripts/require-current-main.sh
+
 echo "==> Building for the iPhone"
 if ! built=$(scripts/ios-build.sh device); then
   echo "$built" >&2
