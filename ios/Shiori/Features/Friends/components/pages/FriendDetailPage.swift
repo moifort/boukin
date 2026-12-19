@@ -4,6 +4,7 @@ import SwiftUI
 enum FriendAction {
     /// A cover of their statistics' years.
     case openBook(Book)
+    case openLoved
     case openLibrary
     case openSeries
     case openPile
@@ -145,9 +146,12 @@ struct FriendDetailPage: View {
 
     // MARK: - Rows
 
-    /// What the Amis tab's rows opened: their books, series, pile and wishlist.
+    /// What the Amis tab's rows opened: their favourites, books, series, pile
+    /// and wishlist.
     private var links: some View {
         VStack(spacing: 0) {
+            LibraryLinkRow(symbol: "heart", title: BookShelf.loved.title) { send(.openLoved) }
+                .accessibilityIdentifier("friend-loved")
             LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) { send(.openLibrary) }
             LibraryLinkRow(symbol: "square.stack", title: String(localized: "Séries")) { send(.openSeries) }
             LibraryLinkRow(symbol: "books.vertical", title: BookShelf.toRead.title) { send(.openPile) }

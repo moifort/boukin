@@ -44,6 +44,7 @@ struct FriendScreen: View {
             default:
                 guard let friend else { return }
                 switch action {
+                case .openLoved: route = .library(friend.userId, friend.displayName, .loved)
                 case .openLibrary: route = .library(friend.userId, friend.displayName, .all)
                 case .openSeries: route = .series(friend.userId, friend.displayName)
                 case .openPile: route = .pile(friend.userId, friend.displayName)
