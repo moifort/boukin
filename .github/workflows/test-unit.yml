@@ -28,7 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Pinned to match package.json bun-types (1.4.5) and avoid Bun 1.5.0 mock.module() regressions.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bunx nitro prepare
       - run: bun tsc --noEmit
@@ -44,7 +47,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Pinned to match package.json bun-types (1.4.5) and avoid Bun 1.5.0 mock.module() regressions.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
           node-version: 26

@@ -28,7 +28,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Pinned: Bun 1.5.0 re-evaluates modules depending on mock.module() across test files
+      # while keeping builder.ts cached, triggering duplicate Pothos typename errors.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bunx nitro prepare
       - run: bun test .feat.test
