@@ -21,6 +21,9 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
     private(set) var hasMore = false
     /// The query the rows on screen answer; nil before the first answer.
     private(set) var loadedQuery: String?
+    /// The query the server last answered, as opposed to a snapshot drawn:
+    /// coming back to it from a pushed page asks nothing again.
+    private var fetchedQuery: String?
     private(set) var errorMessage: String?
     private(set) var loadMoreFailed = false
     /// The rows being taken onto the reader's shelf, their "+" turning.
@@ -61,6 +64,14 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
         loadedQuery = query
     }
 
+    /// The query's first page, unless the rows on screen already answer it
+    /// from the server: the view reappearing after a pushed page keeps the
+    /// pages loaded since, and the reader where they were.
+    func loadOnAppear(query: String, fetch: Fetch) async {
+        guard fetchedQuery != query else { return }
+        await load(query: query, fetch: fetch)
+    }
+
     /// The first page of a new query. A cancellation — the reader switched
     /// view again — says nothing: the next request answers. Over rows already
     /// drawn for the query, the answer slides in and a failure says nothing.
@@ -76,6 +87,7 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
                 hasMore = page.hasMore
                 loadedQuery = query
             }
+            fetchedQuery = query
             if let cache = cache(query) {
                 let stored = Page(rows: page.rows, hasMore: page.hasMore)
                 Task.detached { cache.write(stored) }

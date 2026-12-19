@@ -41,6 +41,33 @@ struct FriendShelfListModelTests {
         #expect(model.hasMore == false)
     }
 
+    @Test func reappearingKeepsThePagesLoaded() async {
+        let asked = Calls()
+        let model = FriendShelfListModel<FriendBook>(ownedFlag: \.inLibrary)
+        await model.loadOnAppear(query: "all-all", fetch: Self.paged)
+        await model.loadMore(fetch: Self.paged)
+
+        await model.loadOnAppear(query: "all-all") { after in
+            asked.record(after ?? "nil")
+            return ([], false)
+        }
+
+        #expect(asked.all.isEmpty)
+        #expect(model.rows.map(\.id) == Self.books.map(\.id))
+    }
+
+    @Test func anotherQueryOnAppearAsksTheServer() async {
+        let model = FriendShelfListModel<FriendBook>(ownedFlag: \.inLibrary)
+        await model.loadOnAppear(query: "all-all", fetch: Self.paged)
+        await model.loadOnAppear(query: "read-all", fetch: Self.paged)
+        await model.loadMore(fetch: Self.paged)
+
+        await model.loadOnAppear(query: "all-all", fetch: Self.paged)
+
+        #expect(model.loadedQuery == "all-all")
+        #expect(model.rows.count == 3)
+    }
+
     @Test func failedNextPageTurnsIntoARetry() async {
         let model = FriendShelfListModel<FriendBook>(ownedFlag: \.inLibrary)
         await model.load(query: "all-all", fetch: Self.paged)

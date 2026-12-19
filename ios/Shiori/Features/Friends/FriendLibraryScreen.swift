@@ -81,8 +81,9 @@ struct FriendLibraryScreen: View {
             subtitle: loved ? String(localized: "Coups de cœur")
                 : opensPile && status == .toRead ? String(localized: "Pile à lire") : nil
         )
+        // Run again on the way back from a book: the pages loaded stay.
         .task(id: query) {
-            await model.load(query: query, fetch: fetch)
+            await model.loadOnAppear(query: query, fetch: fetch)
             noteFormats()
         }
         // Pushed, as a book opens from the reader's own library.
