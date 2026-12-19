@@ -1285,16 +1285,19 @@ export const releaseEditionOf = (seed: ReleaseSeed): ScanResult => ({
 
 /** A shown book's page: what the model described, over what the app and
  *  Audible already knew. The book stays the one the app showed — its title,
- *  format, edition, saga and cover — whatever the model says. Audible's facts
+ *  format, edition, saga and cover — whatever the model says. A saga the
+ *  description it replaces named stays when the new one names none: a
+ *  second answer that misses it does not take it from every reader. Audible's facts
  *  about its own recording win over the model's; the model's summary wins over
  *  Audible's blurb, which is marketing copy. */
 export const releaseDescriptionOf = (
   seed: ReleaseSeed,
   described: ScanResult,
   recording: AudibleRecording | undefined,
+  previous?: ScanResult,
 ): ReleaseDescription => {
   const heard = seed.format === 'audiobook'
-  const series = seed.series ?? described.series
+  const series = seed.series ?? described.series ?? previous?.series
   const language = seed.language ?? described.language
   const isbn13 = heard ? undefined : (seed.isbn13 ?? described.isbn13)
   const coverUrl = seed.coverUrl ?? recording?.coverUrl ?? described.coverUrl

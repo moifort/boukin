@@ -20,9 +20,10 @@ import type { Language } from '~/domain/shared/language'
 import type { AuthorName } from '~/domain/shared/types'
 import { slugify } from '~/utils/slug'
 
-/** How long a description made before the book was out serves before it is
- *  asked again: an announced book is described thinly, and grows a summary
- *  once it is out. One made after it came out is kept for good. */
+/** How long a description with no summary, made before the book was out,
+ *  serves before it is asked again: an announced book is described thinly,
+ *  and grows a summary once it is out. One with a summary, or made after the
+ *  book came out, is kept for good. */
 export const DESCRIPTION_KEPT_DAYS = 60
 
 /** The key a release is kept under: the book it is looked for from, by its
@@ -57,28 +58,30 @@ export const keptDescriptionOf = (
   return kept && kept.describedFrom === describedFromOf(seed) ? kept : undefined
 }
 
-/** Whether a kept description still serves as it is: for good once it was
- *  made after the book came out, since nothing about a book out changes; for
- *  `DESCRIPTION_KEPT_DAYS` otherwise, so that an announced book is described
- *  again once it is out. A date known only to the month or the year counts
- *  from its last day. */
+/** Whether a kept description still serves as it is: for good once it is
+ *  complete — it has a summary — or was made after the book came out, since
+ *  asking again only spends a search and may lose what the first answer
+ *  found; for `DESCRIPTION_KEPT_DAYS` otherwise, so that an announced book is
+ *  described again once it is out. A date known only to the month or the year
+ *  counts from its last day. */
 export const isDescriptionFresh = (
-  kept: Pick<KeptDescription, 'describedAt'>,
+  kept: Pick<KeptDescription, 'describedAt' | 'description'>,
   now: Date,
   releasedOn?: ReleaseDate,
 ): boolean =>
+  kept.description.book.synopsis !== undefined ||
   (releasedOn !== undefined &&
     kept.describedAt.toISOString().slice(0, 10) > lastDayOf(releasedOn)) ||
   now.getTime() - kept.describedAt.getTime() < DESCRIPTION_KEPT_DAYS * 86_400_000
 
 /** The release as one reader is shown it, in a list and on its page alike: the
  *  cover a reader picked by hand first, then the edition found, then what the app knew of the book, then what its page
- *  described. The book stays the one shown — its title, format, edition, saga
+ *  described, then the saga the release itself was looked for in. The book stays the one shown — its title, format, edition, saga
  *  and date — whatever the description says. A recording has no pages, and
  *  the ISBN of the print is not its own. */
 export const releaseViewOf = (
   shown: ReleaseShown,
-  release: Pick<Release, 'descriptions' | 'chosenCover' | 'translation'> | undefined,
+  release: Pick<Release, 'descriptions' | 'chosenCover' | 'translation' | 'series'> | undefined,
   appLanguage: Language,
   now: Date,
 ): ReleaseView => {
@@ -96,7 +99,8 @@ export const releaseViewOf = (
   const named =
     translated?.series ??
     shown.series ??
-    (book?.series ? { name: book.series.name, volume: book.series.volume } : undefined)
+    (book?.series ? { name: book.series.name, volume: book.series.volume } : undefined) ??
+    release?.series
   const author = seed.authors[0] ?? book?.authors[0]
   const series =
     named && seriesOfEdition(named, author, heard ? 'audiobook' : seed.format, shown.language)

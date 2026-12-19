@@ -87,6 +87,7 @@ export namespace ReleaseUseCase {
       seed,
       described,
       typeof heard === 'object' ? heard : undefined,
+      kept?.description.book,
     )
     return {
       release: await ReleaseCommand.keepDescription(identity, appLanguage, {

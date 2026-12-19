@@ -152,14 +152,14 @@ describe('a shown book’s page', () => {
     expect(fake.queryReads - queryReads).toBe(0)
   })
 
-  test('is described again in another language, and once sixty days have passed', async () => {
+  test('is described again in another language, never once complete', async () => {
     await DiscoveryUseCase.describeRelease(reader, volume, 'fr')
     await DiscoveryUseCase.describeRelease(reader, volume, 'en')
     expect(asked).toHaveLength(2)
 
-    const later = new Date(Date.now() + 61 * 86_400_000)
+    const later = new Date(Date.now() + 400 * 86_400_000)
     await DiscoveryUseCase.describeRelease(reader, volume, 'fr', later)
-    expect(asked).toHaveLength(3)
+    expect(asked).toHaveLength(2)
   })
 
   test('gives a recording Audible’s narrators and running time, and no pages', async () => {

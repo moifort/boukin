@@ -30,6 +30,7 @@ import {
   projectionsToRefreshOf,
   readersFollowingOf,
   recentReleasesOf,
+  releaseDescriptionOf,
   releasesOf,
   sagasByAuthorOf,
   sagasToListOnAudible,
@@ -1306,5 +1307,30 @@ describe('volumeCoverFoundOf', () => {
 
   test('writes nothing when the page found no cover', () => {
     expect(volumeCoverFoundOf(shown, {})).toBe(undefined)
+  })
+})
+
+describe('releaseDescriptionOf', () => {
+  const seed = {
+    title: 'La Pleureuse',
+    authors: ['Camilla Läckberg'],
+    format: 'book',
+    language: 'fr',
+  } as never
+  const series = { saga: 'fjallbacka', name: 'Fjällbacka', volume: 12, kind: 'main' } as never
+  const answered = { recognized: true, title: 'La Pleureuse', authors: [], subgenres: [] } as never
+
+  test('keeps the saga the description it replaces named, when the new one names none', () => {
+    const previous = { ...(answered as object), series } as never
+    expect(releaseDescriptionOf(seed, answered, undefined, previous).book.series).toBe(series)
+  })
+
+  test('takes the saga the new description names over the old one', () => {
+    const named = { ...(answered as object), series } as never
+    const older = {
+      ...(answered as object),
+      series: { ...(series as object), name: 'Autre' },
+    } as never
+    expect(releaseDescriptionOf(seed, named, undefined, older).book.series).toBe(series)
   })
 })

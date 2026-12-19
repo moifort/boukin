@@ -213,10 +213,32 @@ describe('releaseViewOf', () => {
   })
 
   test('still draws a stale description, and says it is to be asked again', () => {
-    const stale = kept(new Date(now.getTime() - 61 * DAY))
+    const { synopsis: _, ...book } = description.book
+    const stale = {
+      ...kept(new Date(now.getTime() - 61 * DAY)),
+      description: { ...description, book },
+    }
     const view = releaseViewOf(shown(), { descriptions: { fr: stale } }, 'fr', now)
-    expect(view.synopsis).toBe('Une adolescente disparaît.' as never)
+    expect(view.publisher).toBe('Longanesi' as never)
     expect(view.described).toBe(false)
+  })
+
+  test('keeps a complete description for good, however old', () => {
+    const old = kept(new Date(now.getTime() - 400 * DAY))
+    const view = releaseViewOf(shown(), { descriptions: { fr: old } }, 'fr', now)
+    expect(view.described).toBe(true)
+  })
+
+  // On 2026-12-19 « La Pleureuse » was described again without the saga the
+  // release itself was looked for in, and its page lost its row.
+  test('draws the saga the release was looked for in when nothing else names one', () => {
+    const series = {
+      name: 'Erica Falck et Patrik Hedström' as SeriesName,
+      volume: 12 as VolumeNumber,
+    }
+    const view = releaseViewOf(shown(), { descriptions: { fr: kept() }, series }, 'fr', now)
+    expect(view.series?.name).toBe(series.name)
+    expect(view.series?.volume).toBe(series.volume)
   })
 
   test('is not described without a description of the book shown', () => {
@@ -231,7 +253,8 @@ describe('releaseViewOf', () => {
 describe('isDescriptionFresh', () => {
   const day = 86_400_000
   const describedAt = new Date('2026-03-10T12:00:00Z')
-  const kept = { describedAt }
+  const { synopsis: _, ...thin } = description.book
+  const kept = { describedAt, description: { ...description, book: thin } }
   const later = new Date(describedAt.getTime() + (DESCRIPTION_KEPT_DAYS + 1) * day)
 
   test('keeps a description made after the book came out for good', () => {
@@ -250,6 +273,13 @@ describe('isDescriptionFresh', () => {
     expect(isDescriptionFresh(kept, later, '2026-03' as never)).toBe(false)
     expect(isDescriptionFresh(kept, later, '2026' as never)).toBe(false)
     expect(isDescriptionFresh(kept, later, '2026-03-10' as never)).toBe(false)
+  })
+
+  test('keeps a description with a summary for good', () => {
+    expect(isDescriptionFresh({ describedAt, description }, later)).toBe(true)
+    expect(isDescriptionFresh({ describedAt, description }, later, '2026-03-20' as never)).toBe(
+      true,
+    )
   })
 
   test('keeps the sixty days for a book with no date', () => {
