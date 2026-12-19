@@ -27,6 +27,7 @@ import type {
   BookMedium,
   ChosenCover,
   CoverChoice,
+  CoverUrl,
   PageCount,
   Publisher,
   ReadingNote,
@@ -36,12 +37,14 @@ import type {
   StarRating,
 } from '~/domain/book/types'
 import { DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
+import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/command'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
 import { PublicRatingQuery } from '~/domain/public-rating/query'
 import type { PublicRating } from '~/domain/public-rating/types'
 import { PublicRatingUseCase } from '~/domain/public-rating/use-case'
 import { QuotaQuery } from '~/domain/quota/query'
-import { releaseKeyOf } from '~/domain/release/business-rules'
+import { editionIdentityOf, releaseKeyOf } from '~/domain/release/business-rules'
+import { ReleaseCommand } from '~/domain/release/command'
 import { ReleaseQuery } from '~/domain/release/query'
 import { ScanCommand } from '~/domain/scan/command'
 import type { ScanResult } from '~/domain/scan/types'
@@ -431,12 +434,50 @@ export namespace BookUseCase {
   }
 
   /** Draw the book with the cover the reader picked. An address must serve an
-   *  image: a pasted link to a shop's page would leave the placeholder for good. */
-  export const chooseCover = async (userId: UserId, bookId: BookId, cover: ChosenCover) => {
+   *  image: a pasted link to a shop's page would leave the placeholder for good.
+   *  A cover picked from an address is also the edition's, for every reader:
+   *  every page that draws it — a discovery, a friend's wish, an author's
+   *  book — and every copy added from one. Other readers' own copies keep
+   *  theirs. */
+  export const chooseCover = async (
+    userId: UserId,
+    bookId: BookId,
+    cover: ChosenCover,
+    now = new Date(),
+  ) => {
     if (cover.source === 'url' && !(await isImageAt(cover.url))) return 'not-an-image' as const
-    return withAnalytics(userId, (batch) =>
-      BookCommand.chooseCover(userId, bookId, cover, undefined, batch),
+    const outcome = await withAnalytics(userId, (batch) =>
+      BookCommand.chooseCover(userId, bookId, cover, now, batch),
     )
+    if (typeof outcome !== 'string' && cover.source === 'url')
+      await shareCover(userId, outcome, cover.url, now)
+    return outcome
+  }
+
+  /** The cover a reader picked for their copy, written on its edition's
+   *  shared record and logged as theirs. A failure is logged, never the
+   *  reader's: their own copy is drawn with it already. */
+  const shareCover = async (userId: UserId, book: Book, url: CoverUrl, now: Date) => {
+    const identity = editionIdentityOf({
+      title: book.title,
+      author: book.authors[0],
+      format: book.format,
+      language: book.language ?? DEFAULT_BOOK_LANGUAGE,
+    })
+    try {
+      await ReleaseCommand.keep(identity)
+      const chosen = await ReleaseCommand.chooseCover(identity.key, url, now)
+      if (chosen === 'not-found') return
+      await CatalogueCorrectionCommand.record(
+        userId,
+        'release',
+        identity.key,
+        [{ field: 'cover', before: chosen.before ?? null, after: url }],
+        now,
+      )
+    } catch (error) {
+      logger.warn('edition cover not shared', { error, key: identity.key })
+    }
   }
 
   export const setStatus = (userId: UserId, bookId: BookId, status: ReadingStatus) =>

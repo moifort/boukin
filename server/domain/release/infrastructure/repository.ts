@@ -84,6 +84,17 @@ export const saveDescription = async (
   return saved
 }
 
+/** A release kept under its identity, created with the book it is of when
+ *  nobody kept it yet; one already kept is left as it is. */
+export const saveIdentity = async (identity: ReleaseIdentity): Promise<void> => {
+  const ref = releases().doc(identity.key)
+  await transactionally(async (tx) => {
+    if ((await tx.get(ref)).data()) return
+    tx.set(ref, withoutAbsentFields({ ...identity }))
+  })
+  evictFromRequestCache(cacheKeyOf(identity.key))
+}
+
 /** The cover a reader picked for a release, written over the one picked
  *  before, beside everything else the release holds. Answers the cover it
  *  replaced, or `not-found` when nothing is kept under the key: a release is

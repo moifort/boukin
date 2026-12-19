@@ -17,7 +17,7 @@ import type {
 import { seriesIdOf, seriesKeyOf } from '~/domain/series/primitives'
 import type { ReleaseDate, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { Language } from '~/domain/shared/language'
-import type { AuthorName } from '~/domain/shared/types'
+import type { AuthorName, BookTitle } from '~/domain/shared/types'
 import { slugify } from '~/utils/slug'
 
 /** How long a description with no summary, made before the book was out,
@@ -36,6 +36,29 @@ export const releaseKeyOf = (
   format: ReleaseFormat,
   language: BookLanguage,
 ): string => `${shelfKeyOf(title, author)}--${format}--${language}`
+
+/** A book as a page draws it: enough to name its edition. */
+export type EditionOfBook = {
+  title: BookTitle
+  author?: AuthorName
+  format: BookFormat
+  language: BookLanguage
+}
+
+/** The release of the edition a page draws — a book of the library, a
+ *  friend's, a recording, a saga's annex volume — under the key every list
+ *  showing that edition converges on. */
+export const editionIdentityOf = (edition: EditionOfBook): ReleaseIdentity => {
+  const format = edition.format === 'audiobook' ? 'audiobook' : 'book'
+  return {
+    key: releaseKeyOf(edition.title, edition.author, format, edition.language),
+    title: edition.title,
+    ...(edition.author ? { author: edition.author } : {}),
+    originalLanguage: edition.language,
+    format,
+    language: edition.language,
+  }
+}
 
 /** The release as a watch, when the web was ever searched for it. */
 export const watchOf = (release: Release | undefined): EditionWatch | undefined =>

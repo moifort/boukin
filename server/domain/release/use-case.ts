@@ -18,6 +18,8 @@ import {
   authorWorkReleaseOf,
   coverIsbnOf,
   describedFromOf,
+  editionIdentityOf,
+  type EditionOfBook,
   isDescriptionFresh,
   keptDescriptionOf,
   knownCoversOf,
@@ -209,6 +211,16 @@ export namespace ReleaseUseCase {
         : [],
     ])
     return releaseCoverChoicesOf(drawn, knownCoversOf(release), { ...byIsbn, otherEditions })
+  }
+
+  /** The shared record of the edition a page draws, kept bare when nobody
+   *  kept it yet, so its cover can be picked for every reader: a book of the
+   *  library, a friend's, a recording, a saga's annex volume. Answers its
+   *  key. One read and at most one write; free. */
+  export const editionOf = async (edition: EditionOfBook): Promise<string> => {
+    const identity = editionIdentityOf(edition)
+    await ReleaseCommand.keep(identity)
+    return identity.key
   }
 
   /** Draw a release with the cover a reader picked, for every reader: a

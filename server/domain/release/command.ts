@@ -22,6 +22,10 @@ export namespace ReleaseCommand {
     kept: KeptDescription,
   ): Promise<Release> => repository.saveDescription(identity, language, kept)
 
+  /** The shared record of an edition, created bare when nobody kept it yet. */
+  export const keep = (identity: ReleaseIdentity): Promise<void> =>
+    repository.saveIdentity(identity)
+
   /** The cover a reader picked for a release, for every reader. */
   export const chooseCover = (key: string, url: CoverUrl, at: Date = new Date()) =>
     repository.saveChosenCover(key, url, at)

@@ -2,6 +2,7 @@ import { match, P } from 'ts-pattern'
 import { AcclaimedUseCase } from '~/domain/acclaimed/use-case'
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { AwardUseCase } from '~/domain/award/use-case'
+import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { FriendshipUseCase } from '~/domain/friendship/use-case'
@@ -82,6 +83,18 @@ const NarratorWorkReleaseInput = builder.inputType('NarratorWorkReleaseInput', {
   }),
 })
 
+const EditionInput = builder.inputType('EditionInput', {
+  description:
+    'A book as a page draws it — a book of the library, a friend’s, a recording, a saga’s ' +
+    'annex volume — enough to name its edition.',
+  fields: (t) => ({
+    title: t.field({ type: 'BookTitle', required: true }),
+    author: t.field({ type: 'AuthorName', required: false }),
+    format: t.field({ type: ReleaseFormatEnum, required: true }),
+    language: t.field({ type: BookLanguageEnum, required: true }),
+  }),
+})
+
 const ReleaseItemInput = builder.inputType('ReleaseItemInput', {
   description:
     'What a list showed the release as, exactly one of: an edition the reader awaits, an ' +
@@ -111,6 +124,22 @@ const answered = (outcome: ReleaseView | DescribeRefusal | 'not-found') =>
     .exhaustive()
 
 builder.mutationFields((t) => ({
+  releaseOfEdition: t.field({
+    type: 'String',
+    description:
+      'The shared record of the edition a page draws, kept bare when nobody kept it yet, so ' +
+      '`releaseCoverChoices` and `chooseReleaseCover` can pick its cover for every reader. ' +
+      'Answers its `Release.key`. Free: one read, at most one write.',
+    args: { edition: t.arg({ type: EditionInput, required: true }) },
+    resolve: (_root, { edition }) =>
+      ReleaseUseCase.editionOf({
+        title: edition.title,
+        ...(edition.author ? { author: edition.author } : {}),
+        format: edition.format,
+        language: edition.language,
+      }),
+  }),
+
   chooseReleaseCover: t.field({
     type: 'CoverUrl',
     description:

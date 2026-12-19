@@ -131,3 +131,53 @@ describe('a cover picked for a book nobody here holds', () => {
     expect(book.chosenCover).toEqual({ source: 'url', url: picked })
   })
 })
+
+describe('a cover picked on a page the shared catalogue never saw', () => {
+  const edition = {
+    title: BookTitle('Piranesi'),
+    author: AuthorName('Susanna Clarke'),
+    format: 'book' as const,
+    language: 'fr' as const,
+  }
+
+  test('opens the edition’s release, bare, under the key every list converges on', async () => {
+    expect(await ReleaseUseCase.editionOf(edition)).toBe(key)
+
+    expect(await ReleaseUseCase.chooseCover(bob, key, picked)).toBe('chosen')
+    expect((await ReleaseQuery.byKeys([key])).get(key)).toMatchObject({
+      title: 'Piranesi',
+      format: 'book',
+      language: 'fr',
+      chosenCover: { url: picked },
+    })
+  })
+
+  test('leaves a release already kept as it is', async () => {
+    await release()
+    await ReleaseUseCase.chooseCover(alice, key, picked)
+
+    await ReleaseUseCase.editionOf(edition)
+
+    const kept = (await ReleaseQuery.byKeys([key])).get(key)
+    expect(kept?.chosenCover?.url).toBe(picked)
+    expect(kept?.originalLanguage).toBe('en')
+  })
+
+  test('on a copy of the library, is also its edition’s, for every reader', async () => {
+    const book = await BookUseCase.add(bob, {
+      title: BookTitle('Piranesi'),
+      authors: [AuthorName('Susanna Clarke')],
+      language: 'fr',
+    })
+
+    await BookUseCase.chooseCover(bob, book.id, { source: 'url', url: picked })
+
+    expect((await ReleaseQuery.byKeys([key])).get(key)?.chosenCover?.url).toBe(picked)
+    const added = await BookUseCase.add(alice, {
+      title: BookTitle('Piranesi'),
+      authors: [AuthorName('Susanna Clarke')],
+      language: 'fr',
+    })
+    expect(added.chosenCover).toEqual({ source: 'url', url: picked })
+  })
+})

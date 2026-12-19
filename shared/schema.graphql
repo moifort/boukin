@@ -2169,6 +2169,16 @@ enum DismissalReason {
 }
 
 """
+A book as a page draws it — a book of the library, a friend’s, a recording, a saga’s annex volume — enough to name its edition.
+"""
+input EditionInput {
+  author: AuthorName
+  format: ReleaseFormat!
+  language: BookLanguage!
+  title: BookTitle!
+}
+
+"""
 What a book’s page offers to await: its edition in the language of the app, in each format it may be awaited in, and the ones the reader awaits already.
 """
 type EditionOffer {
@@ -4348,6 +4358,11 @@ type Mutation {
   Remember a device to push alerts to. The app calls it on every launch with notifications allowed, so a token APNs rotated is picked up; registering the same token again only refreshes it.
   """
   registerDevice(environment: PushEnvironment!, token: DeviceToken!): NotificationSettings!
+
+  """
+  The shared record of the edition a page draws, kept bare when nobody kept it yet, so `releaseCoverChoices` and `chooseReleaseCover` can pick its cover for every reader. Answers its `Release.key`. Free: one read, at most one write.
+  """
+  releaseOfEdition(edition: EditionInput!): String!
 
   """
   Take a rating back. The book stays read, with its reading dates: withdrawing a judgment is not saying the reading never happened.
