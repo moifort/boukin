@@ -25,6 +25,7 @@ mock.module('~/domain/acclaimed/infrastructure/amazon-chart', () => ({
 
 const { AcclaimedUseCase } = await import('~/domain/acclaimed/use-case')
 const { editionWatchKeyOf } = await import('~/domain/awaited-edition/business-rules')
+const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 const { AcclaimedKey } = await import('~/domain/acclaimed/primitives')
 
 const reader = 'reader' as UserId
@@ -185,7 +186,10 @@ describe('the rail', () => {
   })
 
   test('leaves out a book whose edition the reader awaits, in any format', async () => {
-    const pdc = { title: 'Projet Dernière Chance', authors: ['Andy Weir'] }
+    const pdc = {
+      title: BookTitle('Projet Dernière Chance'),
+      authors: [AuthorName('Andy Weir')],
+    }
     fake.seed('awaited-editions', 'awaited-pdc', {
       id: 'awaited-pdc',
       userId: reader,
