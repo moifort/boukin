@@ -301,7 +301,7 @@ struct NewsAgendaTests {
         ).shelves.upcoming
 
         #expect(upcoming.map(\.id) == ["upcoming-witcherNext", "upcoming-authorNext", "upcoming-wishNext"])
-        #expect(upcoming.map(\.caption) == [String(localized: "Tome \(9)"), "", String(localized: "Annoncé")])
+        #expect(upcoming.map(\.caption) == ["", "", String(localized: "Annoncé")])
         #expect(upcoming.first?.day == "2026-11-14")
     }
 

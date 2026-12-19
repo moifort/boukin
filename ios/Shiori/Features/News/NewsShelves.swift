@@ -163,7 +163,8 @@ struct NewsShelves: Hashable, Sendable {
 
         // To come: a series' next volume once, an author's book, an edition
         // awaited; a narrator's recording is the narrators' rail's. The day
-        // is in the box on the cover, the volume alone in its foot.
+        // is in the box on the cover; what has none says "Annoncé" in its
+        // foot, a series' volume included, never its number.
         var seenComing = Set<String>()
         self.upcoming = Array(ahead
             .filter { $0.source != .narrator }
@@ -175,8 +176,7 @@ struct NewsShelves: Hashable, Sendable {
             .map { release in
                 NewsShelfItem(
                     card: .upcoming(release),
-                    caption: release.volume.map { String(localized: "Tome \($0)") }
-                        ?? (release.date == nil ? String(localized: "Annoncé") : "")
+                    caption: release.date == nil ? String(localized: "Annoncé") : ""
                 )
             })
 
