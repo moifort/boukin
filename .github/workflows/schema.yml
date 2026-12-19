@@ -7,12 +7,14 @@ on:
     branches: [main]
     paths:
       - 'shared/schema.graphql'
+      - 'scripts/deprecations.ts'
       - 'scripts/deprecations/**'
       - '.github/workflows/schema.yml'
   pull_request:
     branches: [main]
     paths:
       - 'shared/schema.graphql'
+      - 'scripts/deprecations.ts'
       - 'scripts/deprecations/**'
       - '.github/workflows/schema.yml'
 

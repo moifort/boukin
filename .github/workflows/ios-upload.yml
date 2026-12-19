@@ -266,6 +266,9 @@ jobs:
           # The log goes to a file as well: on failure its error lines become annotations
           # at the top of the run (scripts/xcode-errors.sh), where a truncated log view
           # cannot hide them. pipefail keeps xcodebuild's exit code through tee.
+          # The compilation cache replays what an earlier archive compiled. No prefix
+          # mapping here: the runner's paths are the same from one run to the next, and
+          # the dSYMs keep the real source paths sentry-cli --include-sources reads.
           mkdir -p build/logs "$RUNNER_TEMP/CompilationCache"
           xcodebuild -project ios/Shiori.xcodeproj -scheme Shiori \
             -destination 'generic/platform=iOS' \
@@ -279,12 +282,6 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             "COMPILATION_CACHE_CAS_PATH=$RUNNER_TEMP/CompilationCache" \
-            SWIFT_ENABLE_PREFIX_MAPPING=YES \
-            SWIFT_ENABLE_PROJECT_PREFIX_MAPPING=YES \
-            CLANG_ENABLE_PREFIX_MAPPING=YES \
-            CLANG_ENABLE_PROJECT_PREFIX_MAPPING=YES \
-            "SWIFT_OTHER_PREFIX_MAPPINGS=$RUNNER_TEMP/DerivedData=/^dd $GITHUB_WORKSPACE=/^wt $RUNNER_TEMP/SourcePackages=/^sp" \
-            "CLANG_OTHER_PREFIX_MAPPINGS=$RUNNER_TEMP/DerivedData=/^dd $GITHUB_WORKSPACE=/^wt $RUNNER_TEMP/SourcePackages=/^sp" \
             archive 2>&1 | tee "build/logs/archive.log" || {
             scripts/xcode-errors.sh "build/logs/archive.log" --annotate
             exit 1
