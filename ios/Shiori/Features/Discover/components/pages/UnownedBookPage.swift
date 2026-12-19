@@ -71,6 +71,11 @@ struct UnownedBookPage: View {
     /// What the "+" offers: one, it adds at once; more, it opens a menu.
     var additions: [UnownedBookAddition] = [.pile]
     var onAdd: (UnownedBookAddition) async -> Void = { _ in }
+    /// Set where the book may be taken or wished for in any format: the
+    /// menu then reads as every "+ Ajouter" does, « Livre » and « Livre
+    /// audio » each with its own "À lire" / "Déjà lu" and wish, and the
+    /// choice comes back with the format of its section.
+    var onAddInFormat: ((UnownedBookAddition, BookFormat) async -> Void)? = nil
     /// Whether the book is on the wishlist, once it is out: "+ Ajouter" then
     /// offers it and says "Envie" once there. Nil draws the "+" alone (a book
     /// wished for already).
@@ -234,11 +239,13 @@ struct UnownedBookPage: View {
     /// says may be awaited, in its format's section.
     private func menuSections(wishes: Bool) -> some View {
         let format: ReleaseFormat = book.format == .audiobook ? .audiobook : .book
+        let everyFormat = onAddInFormat != nil
         return AddMenuSections(
             sections: AddMenuSection.of(
                 taken: additions.contains(.pile) ? [book.format] : [],
-                wishable: wishes ? [format] : [],
-                awaitable: awaitable
+                wishable: wishes ? (everyFormat ? ReleaseFormat.allCases : [format]) : [],
+                awaitable: awaitable,
+                takesEveryFormat: everyFormat
             ),
             identifier: { row, section in
                 switch row {
@@ -249,6 +256,17 @@ struct UnownedBookPage: View {
                 }
             }
         ) { row, section in
+            if let onAddInFormat {
+                let taken = section.taken ?? section.format.bookFormat
+                let isAudio = taken == .audiobook
+                switch row {
+                case .take: send(taken: .toRead(isAudio: isAudio), added: true) { await onAddInFormat(.pile, taken) }
+                case .read, .reading: send(taken: .read(isAudio: isAudio), added: true) { await onAddInFormat(.read, taken) }
+                case .wish: send(taken: .wished) { await onAddInFormat(.wishlist, taken) }
+                case .await: send(taken: .awaited(section.format)) { await onAwait(section.format) }
+                }
+                return
+            }
             switch row {
             case .take: add(.pile)
             case .read, .reading: add(.read)

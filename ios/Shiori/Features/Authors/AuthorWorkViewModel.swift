@@ -63,8 +63,9 @@ final class AuthorWorkViewModel {
 
     /// The book as it lands on the reader's side: what the page showed of it,
     /// found on its author's page.
-    private func draft(status: ReadingStatus) -> BookDraft {
-        var draft = BookDraft(title: shown.title, authors: [author], format: work.format == .audiobook ? .audiobook : .book)
+    private func draft(status: ReadingStatus, format: BookFormat) -> BookDraft {
+        var draft = BookDraft(title: shown.title, authors: [author], format: format)
+        draft.media = format == .audiobook ? [] : [.print]
         draft.language = shown.language ?? work.language
         draft.isbn13 = shown.isbn13
         draft.coverURL = shown.coverURL
@@ -75,16 +76,18 @@ final class AuthorWorkViewModel {
         return draft.filled(from: shown)
     }
 
-    /// "+": on the pile or among the books read; "Liste d'envies" wishes it.
-    func add(_ addition: UnownedBookAddition) async {
+    /// "+": on the pile or among the books read, in the format of the menu's
+    /// section; "Ajouter aux envies" wishes it in that format.
+    func add(_ addition: UnownedBookAddition, _ format: BookFormat) async {
         if addition == .wishlist {
-            await toggleWish()
+            await wish(in: format)
             return
         }
+        let isAudio = format == .audiobook
         do {
-            bookAdded = try await client.addSuggestion(draft(status: addition == .read ? .read : .toRead))
+            bookAdded = try await client.addSuggestion(draft(status: addition == .read ? .read : .toRead, format: format))
             changedLibrary = true
-            withAnimation(.snappy) { taken = addition == .read ? .read(isAudio: false) : .toRead(isAudio: false) }
+            withAnimation(.snappy) { taken = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio) }
         } catch {
             refused(error)
         }
@@ -101,17 +104,31 @@ final class AuthorWorkViewModel {
         }
     }
 
-    /// "Liste d'envies": onto the reader's wishlist, or off it again.
-    func toggleWish() async {
+    /// The book's own format, as the page shows it.
+    private var ownFormat: BookFormat { work.format == .audiobook ? .audiobook : shown.format }
+
+    /// "Ajouter aux envies": onto the reader's wishlist in a format.
+    private func wish(in format: BookFormat) async {
+        guard wishId == nil else { return }
         do {
-            if let wishId {
-                try await client.removeWish(wishId)
-                self.wishId = nil
-                withAnimation(.snappy) { isWished = false }
-            } else {
-                wishId = try await client.wish(draft(status: .toRead), wishOrigin, author)
-                withAnimation(.snappy) { isWished = true }
-            }
+            wishId = try await client.wish(draft(status: .toRead, format: format), wishOrigin, author)
+            withAnimation(.snappy) { isWished = true }
+        } catch {
+            refused(error)
+        }
+    }
+
+    /// The "Envie" capsule pressed again: off the wishlist; in the book's
+    /// own format when nothing is wished yet.
+    func toggleWish() async {
+        guard let wishId else {
+            await wish(in: ownFormat)
+            return
+        }
+        do {
+            try await client.removeWish(wishId)
+            self.wishId = nil
+            withAnimation(.snappy) { isWished = false }
         } catch {
             refused(error)
         }

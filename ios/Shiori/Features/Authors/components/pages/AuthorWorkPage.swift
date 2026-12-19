@@ -17,7 +17,9 @@ struct AuthorWorkPage: View {
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
     var onClose: () -> Void = {}
-    let onAdd: (UnownedBookAddition) async -> Void
+    /// The pile, the books read or the wishlist, in the format of the
+    /// menu's section: « Livre » or « Livre audio ».
+    let onAdd: (UnownedBookAddition, BookFormat) async -> Void
     var onUndo: () async -> Void = {}
     let onToggleWish: () async -> Void
     /// Its saga's volumes, this book in its place; empty draws no row.
@@ -47,7 +49,7 @@ struct AuthorWorkPage: View {
             showsClose: showsClose,
             onClose: onClose,
             additions: [.pile, .read],
-            onAdd: onAdd,
+            onAddInFormat: onAdd,
             isWished: isWished,
             onToggleWish: onToggleWish,
             taken: taken,
@@ -77,7 +79,7 @@ struct AuthorWorkPage: View {
             storeURL: URL(string: "https://www.amazon.fr/dp/2355847844"),
             isDescribing: false,
             showsClose: false,
-            onAdd: { _ in },
+            onAdd: { _, _ in },
             onToggleWish: {}
         )
     }
@@ -91,7 +93,7 @@ struct AuthorWorkPage: View {
             storeURL: nil,
             isDescribing: true,
             showsClose: false,
-            onAdd: { _ in },
+            onAdd: { _, _ in },
             onToggleWish: {}
         )
     }
