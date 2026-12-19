@@ -24,6 +24,7 @@ mock.module('~/domain/acclaimed/infrastructure/amazon-chart', () => ({
 }))
 
 const { AcclaimedUseCase } = await import('~/domain/acclaimed/use-case')
+const { editionWatchKeyOf } = await import('~/domain/awaited-edition/business-rules')
 const { AcclaimedKey } = await import('~/domain/acclaimed/primitives')
 
 const reader = 'reader' as UserId
@@ -137,10 +138,11 @@ describe('the rail', () => {
       'Silo:science-fiction',
       'Projet Dernière Chance:science-fiction',
     ])
-    // The library and the dismissals; the profile the library's cache is
-    // checked against (the request's own, read for its language) and the one
-    // chart of the reader's genre.
-    expect(fake.queryReads - queriesBefore).toBe(2)
+    // The library, the dismissals, the wishes and the editions awaited (the
+    // last two shared with Découvrir's other sections); the profile the
+    // library's cache is checked against (the request's own, read for its
+    // language) and the one chart of the reader's genre.
+    expect(fake.queryReads - queriesBefore).toBe(4)
     expect(fake.docReads - docsBefore).toBe(2)
   })
 
@@ -152,6 +154,46 @@ describe('the rail', () => {
 
     await AcclaimedUseCase.reconsider(reader, AcclaimedKey('silo--hugh-howey'))
     expect(await AcclaimedUseCase.rail(reader, 'fr')).toHaveLength(2)
+  })
+
+  test('leaves out a book the reader holds in another format or wishes for', async () => {
+    fake.seed('books', 'silo-audio', {
+      id: 'silo-audio',
+      userId: reader,
+      title: 'Silo',
+      authors: ['Hugh Howey'],
+      format: 'audiobook',
+      media: [],
+      genre: 'science-fiction',
+      subgenres: [],
+      narrators: [],
+      language: 'fr',
+      status: 'read',
+      hidden: false,
+      addedAt: now,
+    })
+    fake.seed('wishes', 'wish-pdc', {
+      id: 'wish-pdc',
+      userId: reader,
+      title: 'Projet Dernière Chance',
+      authors: ['Andy Weir'],
+      format: 'book',
+      origin: 'discovery',
+      wishedAt: now,
+    })
+    expect(await AcclaimedUseCase.rail(reader, 'fr')).toEqual([])
+  })
+
+  test('leaves out a book whose edition the reader awaits, in any format', async () => {
+    const pdc = { title: 'Projet Dernière Chance', authors: ['Andy Weir'] }
+    fake.seed('awaited-editions', 'awaited-pdc', {
+      id: 'awaited-pdc',
+      userId: reader,
+      watchKey: editionWatchKeyOf(pdc, 'audiobook', 'fr'),
+    })
+    expect(
+      (await AcclaimedUseCase.rail(reader, 'fr')).map(({ book }) => String(book.title)),
+    ).toEqual(['Silo'])
   })
 
   test('is empty for a reader with no genre read enough', async () => {

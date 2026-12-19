@@ -11,7 +11,7 @@ import { editionWatchKeyOf } from '~/domain/awaited-edition/business-rules'
 import { keepsStory, shelfKeyOf } from '~/domain/book/copies'
 import { CoverUrl } from '~/domain/book/primitives'
 import type { Book, BookLanguage, Genre } from '~/domain/book/types'
-import type { ReleaseFormat } from '~/domain/discovery/types'
+import { RELEASE_FORMATS, type ReleaseFormat } from '~/domain/discovery/types'
 import { isNotTheBook } from '~/domain/public-rating/business-rules'
 import type { ReleaseShown } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
@@ -127,9 +127,10 @@ export const isLaterVolume = (title: string): boolean =>
 export const bookTitleOf = (title: string): string => {
   // A dash parts the series from its volume only when the volume follows:
   // "Hunger Games - Lever de soleil sur la moisson" is a title of its own.
-  // The edition's language, which the reader's own does not need: "Fourth
-  // Wing - Version française".
-  const bare = title.replace(/\s+[-–—]\s+(?:version|édition)\s+française\s*$/i, '')
+  // What names the edition goes, with all that follows it: "Fourth Wing -
+  // Version française: Fourth Wing, T1", "Harry Potter à l'école des sorciers
+  // - Édition illustrée".
+  const bare = title.replace(/\s+[-–—]\s+(?:version|[ée]dition)\b.*$/i, '')
   const series = /^(.+?)\s+-\s+(?:tome|t\.?|vol\.?|volume|book|livre)\s*\d/i.exec(bare)?.[1]
   return ((series ?? bare).split(/\s*[:–—]\s+|\s*\(/)[0] ?? bare).trim()
 }
@@ -253,24 +254,31 @@ export const chartsFor = (
 
 type ShelfBook = Pick<Book, 'title' | 'authors' | 'isbn13'>
 
-/** Whether the reader keeps the book, under any record and in any format. */
+/** Whether the reader keeps the book, or wishes for it, under any record and
+ *  in any format. */
 export const isKept = (book: AcclaimedBook, shelf: readonly ShelfBook[]): boolean =>
   (book.isbn13 !== undefined && shelf.some((kept) => kept.isbn13 === book.isbn13)) ||
   keepsStory(shelf, { title: book.title, author: book.authors[0] })
 
-/** The rail: the charts' books the reader neither keeps nor turned down, one
- *  genre after the other — the most read first — so no genre fills it alone,
- *  `RAIL_SIZE` at most. */
+/** The rail: the charts' books the reader neither keeps, wishes for, awaits
+ *  in any format nor turned down, one genre after the other — the most read
+ *  first — so no genre fills it alone, `RAIL_SIZE` at most. `shelf` holds the
+ *  books and the wishes, `awaited` the watch keys of the editions awaited. */
 export const railOf = (
   charts: readonly { chart: Pick<AcclaimedChart, 'books'>; genre: Genre }[],
   shelf: readonly ShelfBook[],
   dismissed: ReadonlySet<AcclaimedKeyType>,
   language: Language,
+  awaited: ReadonlySet<string> = new Set(),
 ): AcclaimedView[] => {
   const seen = new Set<string>()
+  const isAwaited = (book: AcclaimedBook) =>
+    RELEASE_FORMATS.some((format) => awaited.has(editionWatchKeyOf(book, format, language)))
   const queues = charts.map(({ chart, genre }) => ({
     genre,
-    books: chart.books.filter((book) => !dismissed.has(book.key) && !isKept(book, shelf)),
+    books: chart.books.filter(
+      (book) => !dismissed.has(book.key) && !isKept(book, shelf) && !isAwaited(book),
+    ),
   }))
   const rail: AcclaimedView[] = []
   for (let round = 0; rail.length < RAIL_SIZE; round += 1) {

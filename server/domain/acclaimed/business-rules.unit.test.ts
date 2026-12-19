@@ -160,6 +160,11 @@ describe('a chart’s title', () => {
     ['Project Hail Mary: A Novel', 'Project Hail Mary'],
     ['Projet Dernière Chance', 'Projet Dernière Chance'],
     ['Fourth Wing - Version française', 'Fourth Wing'],
+    ['Fourth Wing - Version française: Fourth Wing, T1', 'Fourth Wing'],
+    [
+      'Harry Potter et le prisonnier d’Azkaban - Édition illustrée interactive',
+      'Harry Potter et le prisonnier d’Azkaban',
+    ],
     ['La Quête d’Ewilan - Tome 1 : D’un monde à l’autre', 'La Quête d’Ewilan'],
     [
       'Hunger Games - Lever de soleil sur la moisson',

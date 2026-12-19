@@ -11,12 +11,14 @@ import { AcclaimedCommand } from '~/domain/acclaimed/command'
 import { forgetSessions, readChart } from '~/domain/acclaimed/infrastructure/amazon-chart'
 import { AcclaimedQuery } from '~/domain/acclaimed/query'
 import type { AcclaimedKey, AcclaimedView, StoreChart } from '~/domain/acclaimed/types'
+import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import { BookQuery } from '~/domain/book/query'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import type { ReleaseIdentity, ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
+import { WishQuery } from '~/domain/wish/query'
 import { createLogger } from '~/system/logger'
 
 const logger = createLogger('acclaimed')
@@ -43,9 +45,13 @@ export namespace AcclaimedUseCase {
    *  read enough. One read of the library, one of the dismissals, one per
    *  chart. */
   export const rail = async (userId: UserId, appLanguage: Language): Promise<AcclaimedView[]> => {
-    const [books, dismissed] = await Promise.all([
+    // The wishes and the editions awaited are read by Découvrir's other
+    // sections in the same request: no read of their own.
+    const [books, dismissed, wishes, awaited] = await Promise.all([
       BookQuery.shelf(userId),
       AcclaimedQuery.dismissedKeys(userId),
+      WishQuery.byUser(userId),
+      AwaitedEditionQuery.byUser(userId),
     ])
     const picked = chartsFor(readGenresOf(books), appLanguage)
     if (picked.length === 0) return []
@@ -60,9 +66,10 @@ export namespace AcclaimedUseCase {
         const kept = charts.get(chart.id)
         return kept ? [{ chart: kept, genre }] : []
       }),
-      books,
+      [...books, ...wishes],
       dismissed,
       appLanguage,
+      new Set(awaited.map((edition) => edition.watchKey)),
     )
   }
 
