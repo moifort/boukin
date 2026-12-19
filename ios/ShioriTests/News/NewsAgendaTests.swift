@@ -278,6 +278,33 @@ struct NewsAgendaTests {
         #expect(agenda.shelves.loves.map(\.id) == ["friend-loved"])
     }
 
+    @Test func theFavouritesLeaveOutWhatTheReaderHolds() {
+        var held = event("held", at: day("2026-11-09"))
+        held.inLibrary = true
+        let agenda = agenda(events: [event("loved", at: day("2026-11-08")), held])
+
+        #expect(agenda.shelves.loves.map(\.id) == ["friend-loved"])
+    }
+
+    @Test func whatIsToComeRunsSoonestFirstOneVolumeASeries() {
+        let ahead = [
+            followed("authorNext", .author, "2027-03"),
+            followed("witcherLater", .saga, "2027-01", series: "Le Sorceleur", volume: 10),
+            followed("witcherNext", .saga, "2026-11-14", series: "Le Sorceleur", volume: 9),
+            followed("voice", .narrator, "2026-11-20", narrator: "Bernard Gabay"),
+            followed("wishNext", .awaited, nil),
+            followed("gone", .awaited, "2026-11-08"),
+        ]
+        let upcoming = NewsAgenda(
+            released: [], events: [], upcoming: [], announced: ahead, suggestions: [], awards: [],
+            now: now, calendar: calendar
+        ).shelves.upcoming
+
+        #expect(upcoming.map(\.id) == ["upcoming-witcherNext", "upcoming-authorNext", "upcoming-wishNext"])
+        #expect(upcoming.map(\.caption) == [String(localized: "Tome \(9)"), "", String(localized: "Annoncé")])
+        #expect(upcoming.first?.day == "2026-11-14")
+    }
+
     @Test func aPersonsNameShortensToItsInitialAndLastName() {
         #expect(NewsPersonTile.shortName("Martha Wells") == "M. Wells")
         #expect(NewsPersonTile.shortName("Adrian Tchaikovsky") == "A. Tchaikovsky")

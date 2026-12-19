@@ -1361,22 +1361,6 @@
         }
       }
     },
-    "%lld nouvelles" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld new"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld nouvelles"
-          }
-        }
-      }
-    },
     "%lld pages" : {
       "localizations" : {
         "en" : {
@@ -1945,22 +1929,6 @@
         }
       }
     },
-    "1 nouvelle" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 new"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 nouvelle"
-          }
-        }
-      }
-    },
     "1 semaine offerte" : {
       "localizations" : {
         "en" : {
@@ -2217,22 +2185,6 @@
         }
       }
     },
-    "Actu" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "News"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actu"
-          }
-        }
-      }
-    },
     "Actualisation" : {
       "localizations" : {
         "en" : {
@@ -2245,38 +2197,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualisation"
-          }
-        }
-      }
-    },
-    "Actualité" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "News"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualité"
-          }
-        }
-      }
-    },
-    "Actualité indisponible" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "News unavailable"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualité indisponible"
           }
         }
       }
@@ -7593,6 +7513,22 @@
         }
       }
     },
+    "Découvrir indisponible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discover unavailable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrir indisponible"
+          }
+        }
+      }
+    },
     "Décrivez ce que vous faisiez et ce qui s'est passé." : {
       "localizations" : {
         "en" : {
@@ -10489,22 +10425,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L'URL doit commencer par https://."
-          }
-        }
-      }
-    },
-    "L'agenda" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agenda"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'agenda"
           }
         }
       }
@@ -17845,6 +17765,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sortie introuvable"
+          }
+        }
+      }
+    },
+    "Sorties à venir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming releases"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorties à venir"
           }
         }
       }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Actu tab, connected: owns the ViewModel, its loads, and what a
+/// The Découvrir tab, connected: owns the ViewModel, its loads, and what a
 /// tap opens. Draws `NewsPage`.
 ///
 /// What opens is what the app already has: a friend's book on its read-only
@@ -62,6 +62,8 @@ struct NewsScreen: View {
             LibraryDestinationScreen(destination: destination)
         case let .release(release):
             UpcomingReleaseScreen(release: release)
+        case .upcoming:
+            NewsUpcomingScreen(releases: viewModel.releases)
         case let .suggestion(suggestion):
             SuggestionScreen(suggestion: suggestion)
         case let .award(winner):
@@ -91,6 +93,7 @@ struct NewsScreen: View {
         case let .openPerson(.friend(friendId)): onShowFriend(friendId)
         case let .openPerson(.author(author)): open(.author(author))
         case let .openPerson(.narrator(narrator)): open(.narrator(narrator))
+        case .openUpcoming: open(.upcoming)
         case .openAlerts: showsAlerts = true
         case .refresh: await viewModel.load()
         }
@@ -124,6 +127,8 @@ private enum NewsDetail: Identifiable {
     case narrator(NarratorDestination)
     case library(LibraryDestination)
     case release(UpcomingRelease)
+    /// Everything announced, from "Sorties à venir ›".
+    case upcoming
     case suggestion(Suggestion)
     case award(AwardWinner)
     /// A narrator's recording, out lately.
@@ -133,6 +138,7 @@ private enum NewsDetail: Identifiable {
         switch self {
         case let .library(destination): "library-\(destination.id)"
         case let .release(release): "release-\(release.id)"
+        case .upcoming: "upcoming"
         case let .friendBook(event): "friend-book-\(event.id)"
         case let .author(author): "author-\(author.id)"
         case let .narrator(narrator): "narrator-\(narrator.id)"
@@ -140,6 +146,18 @@ private enum NewsDetail: Identifiable {
         case let .award(winner): "award-\(winner.id)"
         case let .recording(_, news): "recording-\(news.id)"
         }
+    }
+}
+
+/// Everything announced, a month at a time; a row opens the page its card
+/// opens, pushed over the list.
+private struct NewsUpcomingScreen: View {
+    let releases: [UpcomingRelease]
+    @State private var opened: UpcomingRelease?
+
+    var body: some View {
+        UpcomingReleasesPage(releases: releases) { opened = $0 }
+            .pushesDetail(item: $opened) { UpcomingReleaseScreen(release: $0) }
     }
 }
 

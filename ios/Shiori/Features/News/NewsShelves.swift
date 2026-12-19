@@ -57,16 +57,20 @@ enum NewsPersonTarget: Hashable {
     case narrator(NarratorDestination)
 }
 
-/// The shelves under Découvrir's agenda, each a rail of what one of the
-/// reader's follows brought: what each friend did last, the friends'
+/// The shelves of Découvrir, each a rail of what one of the reader's
+/// follows brought: what is to come, what each friend did last, the friends'
 /// favourites, the followed series, the favourite authors and narrators, the
 /// wish list. Each runs newest first, then what is to come soonest first.
 /// Pure: built from the same loads as the agenda.
 struct NewsShelves: Hashable, Sendable {
+    /// "Sorties à venir": what the followed series, the hearted authors and
+    /// the editions awaited announce, soonest first, the undated last — one
+    /// card per series, its next volume.
+    let upcoming: [NewsShelfItem]
     /// Each friend's latest move, however old, the most recent friend first.
     let activity: [NewsShelfItem]
-    /// The friends' coups de cœur, newest first, each book once, how long ago
-    /// in the foot.
+    /// The friends' coups de cœur the reader does not hold, newest first, each
+    /// book once, how long ago in the foot.
     let loves: [NewsShelfItem]
     /// One card per followed series: its volume out lately, else its next.
     let series: [NewsShelfItem]
@@ -82,12 +86,13 @@ struct NewsShelves: Hashable, Sendable {
     /// How many covers a shelf shows at most.
     static let limit = 10
 
-    static let empty = NewsShelves(activity: [], loves: [], series: [], authors: [], narrators: [], wishes: [])
+    static let empty = NewsShelves(upcoming: [], activity: [], loves: [], series: [], authors: [], narrators: [], wishes: [])
 
     init(
-        activity: [NewsShelfItem], loves: [NewsShelfItem], series: [NewsShelfItem], authors: [NewsShelfItem],
-        narrators: [NewsShelfItem], wishes: [NewsShelfItem]
+        upcoming: [NewsShelfItem] = [], activity: [NewsShelfItem], loves: [NewsShelfItem], series: [NewsShelfItem],
+        authors: [NewsShelfItem], narrators: [NewsShelfItem], wishes: [NewsShelfItem]
     ) {
+        self.upcoming = upcoming
         self.activity = activity
         self.loves = loves
         self.series = series
@@ -116,7 +121,7 @@ struct NewsShelves: Hashable, Sendable {
             .map { Self.friendItem($0, caption: Self.action($0.lead)) }
         var seenBooks = Set<String>()
         loves = moves
-            .filter { $0.lead.kind == .loved && seenBooks.insert($0.lead.bookId).inserted }
+            .filter { $0.lead.kind == .loved && !$0.lead.inLibrary && seenBooks.insert($0.lead.bookId).inserted }
             .prefix(Self.limit)
             .map { Self.friendItem($0, caption: Self.relative($0.lead.at, today: today, calendar: calendar), showsStars: false) }
         let out = released.sorted { $0.day > $1.day }
@@ -155,6 +160,25 @@ struct NewsShelves: Hashable, Sendable {
             ))
         }
         series = Array(seriesItems.prefix(Self.limit))
+
+        // To come: a series' next volume once, an author's book, an edition
+        // awaited; a narrator's recording is the narrators' rail's. The day
+        // is in the box on the cover, the volume alone in its foot.
+        var seenComing = Set<String>()
+        self.upcoming = Array(ahead
+            .filter { $0.source != .narrator }
+            .filter { release in
+                guard release.source == .saga else { return true }
+                return seenComing.insert(release.seriesName ?? release.id).inserted
+            }
+            .prefix(Self.limit)
+            .map { release in
+                NewsShelfItem(
+                    card: .upcoming(release),
+                    caption: release.volume.map { String(localized: "Tome \($0)") }
+                        ?? (release.date == nil ? String(localized: "Annoncé") : "")
+                )
+            })
 
         // Favourite authors: what they brought out lately, then what they
         // announced, the dated soonest first and the undated last — every

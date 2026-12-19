@@ -1,9 +1,9 @@
 #if DEBUG
 import Foundation
 
-/// Actu as the App Store shows it: every section filled — "À la une", the
-/// agenda's days back and ahead, the friends' moves, a narrator's new
-/// recording and the year's prizes — on the showcase's own covers, so no
+/// Découvrir as the App Store shows it: every section filled — what is to
+/// come, the year's prizes, the friends' favourites, a narrator's new
+/// recording — on the showcase's own covers, so no
 /// cover waits on the network.
 extension Showcase {
     static var newsOpening: NewsOpening {

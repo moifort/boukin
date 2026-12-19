@@ -9,6 +9,8 @@ struct NewsShelf: View {
     var onMore: (() -> Void)?
     /// The cards' books just wished for, by `NewsCard.key`.
     var wished: NewsWishes = []
+    /// On the rail of covers, each day in a leaf on the cover's corner.
+    var datesInBox = false
     let onAction: (NewsAction) async -> Void
 
     /// How many books a shelf still draws as large cards.
@@ -20,7 +22,7 @@ struct NewsShelf: View {
             if items.count <= Self.cardLimit {
                 NewsCardRow(items: items, wished: wished, onAction: onAction)
             } else {
-                NewsTileRow(items: items, onAction: onAction)
+                NewsTileRow(items: items, datesInBox: datesInBox, onAction: onAction)
             }
         }
     }

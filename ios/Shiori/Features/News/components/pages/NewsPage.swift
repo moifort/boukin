@@ -26,19 +26,17 @@ enum NewsAction {
     /// A large card's pill: the friend on the Amis tab, alone, or the
     /// author's or the narrator's page.
     case openPerson(NewsPersonTarget)
+    /// "Sorties à venir ›": everything announced, a month at a time.
+    case openUpcoming
     case openAlerts
     case refresh
 }
 
-/// The Découvrir tab, pure: an agenda of what the book world brought the
-/// reader. At the top "À la une", a rail of covers: the friends' coups de
-/// cœur and the releases of what the reader follows, out in the last twenty
-/// days or due in the next thirty; then a strip of the days that bring
-/// something, a month back and every announced day ahead, each with a dot per piece of
-/// news, over every day's covers in one rail the strip follows; then what each friend did
-/// last, the friends' coups de cœur, the year's prizes one winner a page, and
-/// a shelf per follow — the followed series, the favourite authors and
-/// narrators, the wish list. Every rail is left out when empty.
+/// The Découvrir tab, pure: only books the reader does not hold yet. What
+/// the follows announce, "Sorties à venir", each day in a leaf on its cover;
+/// the year's prizes, one winner a page; the friends' coups de cœur; the new
+/// books of the favourite authors and narrators. Every rail is left out when
+/// empty.
 struct NewsPage: View {
     let agenda: NewsAgenda
     /// The cards' books just wished for, by `NewsCard.key`.
@@ -48,19 +46,16 @@ struct NewsPage: View {
     let alertsSilenced: Bool
     let onAction: (NewsAction) async -> Void
 
-    /// The first day whose covers are on the agenda's rail.
-    @State private var lead = NewsAgendaLeadDay()
-
     private func act(_ action: NewsAction) {
         Task { await onAction(action) }
     }
 
     var body: some View {
         content
-            .navigationTitle("Actualité")
+            .navigationTitle("Découvrir")
             // The home's bar: the name on the left, the buttons on the right,
             // sent away together by scrolling down.
-            .scrollAwayBar(String(localized: "Actualité")) {
+            .scrollAwayBar(String(localized: "Découvrir")) {
                 ScrollBarButton(
                     title: "Notifications",
                     systemImage: alertsSilenced ? "bell.slash" : "bell"
@@ -72,13 +67,13 @@ struct NewsPage: View {
 
     @ViewBuilder
     private var content: some View {
-        if let errorMessage, agenda.isEmpty, !isLoading {
-            EmptyState.failure("Actualité indisponible", message: errorMessage) {
+        if let errorMessage, isBlank, !isLoading {
+            EmptyState.failure("Découvrir indisponible", message: errorMessage) {
                 await onAction(.refresh)
             }
-        } else if isLoading, agenda.isEmpty {
+        } else if isLoading, isBlank {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if agenda.isEmpty {
+        } else if isBlank {
             EmptyState(
                 systemImage: "sparkles",
                 title: "Rien de neuf pour l'instant",
@@ -87,34 +82,15 @@ struct NewsPage: View {
             .accessibilityIdentifier("news-empty")
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if !agenda.headlines.isEmpty {
-                            NewsShelf(title: "À la une", items: agenda.headlines, wished: wished, onAction: onAction)
-                                .padding(.bottom, 30)
-                        }
-                        if !agenda.days.isEmpty {
-                            NewsAgendaSection(
-                                days: agenda.days,
-                                today: agenda.today,
-                                opening: agenda.openingDay,
-                                lead: lead,
-                                wished: wished,
-                                onAction: onAction
-                            )
-                        }
-                    }
-                    // The first cover's colours run up under the title and
-                    // fade into the page.
-                    .background(alignment: .top) {
-                        NewsTopBackdrop(
-                            headlineCard: agenda.headlines.first?.card,
-                            days: agenda.days,
-                            openingDay: agenda.openingDay,
-                            lead: lead
-                        )
-                    }
+                VStack(alignment: .leading, spacing: 30) {
                     shelves
+                }
+                // The first cover's colours run up under the title and fade
+                // into the page.
+                .background(alignment: .top) {
+                    CoverBackdrop(url: backdropCard?.cover.coverURL, fadeHeight: 160, ground: Color(.systemBackground))
+                        .frame(height: 760)
+                        .offset(y: -300)
                 }
                 .padding(.bottom, 32)
             }
@@ -125,289 +101,49 @@ struct NewsPage: View {
         }
     }
 
-    /// The winners still to decide on. One wished for stays, "Dans vos
-    /// envies", so a second tap can take it back.
-    private var prizes: [NewsCard] { agenda.prizes }
+    /// Nothing in any rail: the news the page no longer draws — the past
+    /// days, the friends' other moves — does not fill it.
+    private var isBlank: Bool {
+        let shelves = agenda.shelves
+        return agenda.prizes.isEmpty && shelves.upcoming.isEmpty && shelves.loves.isEmpty
+            && shelves.authors.isEmpty && shelves.narrators.isEmpty
+    }
 
-    /// The friends, the prizes, then a rail per follow, each left out when it
-    /// holds nothing.
+    /// The cover whose colours run under the title: the first of the first
+    /// rail shown.
+    private var backdropCard: NewsCard? {
+        let shelves = agenda.shelves
+        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? shelves.loves.first?.card
+            ?? shelves.authors.first?.card ?? shelves.narrators.first?.card
+    }
+
+    /// What is to come, the prizes, the friends' favourites, then the
+    /// favourite authors and narrators, each left out when it holds nothing.
     @ViewBuilder
     private var shelves: some View {
         let shelves = agenda.shelves
-        if !shelves.activity.isEmpty {
-            NewsShelf(title: "Activité des amis", items: shelves.activity, wished: wished, onAction: onAction).padding(.top, 30)
+        if !shelves.upcoming.isEmpty {
+            NewsShelf(
+                title: "Sorties à venir", items: shelves.upcoming, onMore: { act(.openUpcoming) },
+                wished: wished, datesInBox: true, onAction: onAction
+            )
+        }
+        if !agenda.prizes.isEmpty {
+            NewsPrizesSlider(cards: agenda.prizes, wished: wished, onAction: onAction)
         }
         if !shelves.loves.isEmpty {
-            NewsShelf(title: "Coups de cœur des amis", items: shelves.loves, wished: wished, onAction: onAction).padding(.top, 30)
-        }
-        if !prizes.isEmpty {
-            NewsPrizesSlider(cards: prizes, wished: wished, onAction: onAction).padding(.top, 30)
-        }
-        if !shelves.series.isEmpty {
-            NewsSeriesRail(items: shelves.series, onAction: onAction).padding(.top, 30)
+            NewsShelf(title: "Coups de cœur des amis", items: shelves.loves, wished: wished, onAction: onAction)
         }
         if !shelves.authors.isEmpty {
             NewsShelf(title: "Auteurs préférés", items: shelves.authors, onMore: { act(.openLibrary(.authors(.loved))) }, wished: wished, onAction: onAction)
-                .padding(.top, 30)
         }
         if !shelves.narrators.isEmpty {
             NewsShelf(title: "Narrateurs préférés", items: shelves.narrators, onMore: { act(.openLibrary(.narrators(.loved))) }, wished: wished, onAction: onAction)
-                .padding(.top, 30)
-        }
-        if !shelves.wishes.isEmpty {
-            if shelves.wishes.count <= NewsShelf.cardLimit {
-                NewsShelf(title: "Liste d'envies", items: shelves.wishes, onMore: { act(.openLibrary(.wishlist)) }, wished: wished, onAction: onAction)
-                    .padding(.top, 30)
-            } else {
-                NewsWishesRail(items: shelves.wishes, onAction: onAction).padding(.top, 30)
-            }
         }
     }
 }
 
-// MARK: - L'agenda
-
-/// The first day whose covers are on the agenda's rail. Held in a class, and
-/// read only by the top backdrop: on `NewsPage`'s own state, every day crossed
-/// while scrolling the rail rebuilt the whole page and every shelf below it.
-@MainActor
-@Observable
-final class NewsAgendaLeadDay {
-    var day: Date?
-}
-
-/// The top backdrop of Actualité: reads `lead.day` on its own so scrolling the
-/// agenda's horizontal rail only re-evaluates the backdrop rather than every shelf.
-private struct NewsTopBackdrop: View {
-    let headlineCard: NewsCard?
-    let days: [NewsAgendaDay]
-    let openingDay: Date?
-    let lead: NewsAgendaLeadDay
-
-    var body: some View {
-        let day = days.first { $0.day == (lead.day ?? openingDay) }
-        CoverBackdrop(
-            url: (headlineCard ?? day?.cards.first)?.cover.coverURL,
-            fadeHeight: 160,
-            ground: Color(.systemBackground)
-        )
-        .frame(height: 760)
-        .offset(y: -300)
-        .animation(.smooth, value: day?.id)
-    }
-}
-
-/// The agenda: its title, the strip of the days that bring something — the
-/// month over the first leaf of each, a dot under each leaf for its news — and
-/// under the strip every day's covers in one rail, oldest first, with no end
-/// ahead — up to three, large cards as on the other shelves. The rail opens on the opening day's covers; as it scrolls, the days
-/// whose covers are on screen turn white in the strip, which follows it; a
-/// leaf brings the rail to its day.
-struct NewsAgendaSection: View {
-    let days: [NewsAgendaDay]
-    let today: Date
-    let opening: Date?
-    /// The first day on screen, for the backdrop's colours.
-    let lead: NewsAgendaLeadDay
-    /// The cards' books just wished for, by `NewsCard.key`.
-    var wished: NewsWishes = []
-    let onAction: (NewsAction) async -> Void
-
-    /// The days whose covers are on screen.
-    @State private var shown: Set<Date> = []
-    /// Whether the rail has been moved by the reader: until then it rests on
-    /// the opening day, whatever the first layout passes report.
-    @State private var isMoved = false
-    @State private var rail = ScrollPosition(idType: String.self)
-    @State private var strip = ScrollPosition(idType: Date.self)
-    @ScaledMetric(relativeTo: .caption2) private var monthSize: CGFloat = 11
-    /// The first leaf on screen, which says its month too.
-    @State private var firstLeaf: Date?
-
-    struct Entry: Identifiable {
-        let id: String
-        let day: Date
-        let item: NewsShelfItem
-    }
-
-    /// Every day's covers in a row, each keyed by its day so a card news on
-    /// two days keeps two places.
-    static func entries(_ days: [NewsAgendaDay]) -> [Entry] {
-        days.flatMap { day in
-            day.cards.map { card in
-                Entry(
-                    id: "\(Int(day.day.timeIntervalSinceReferenceDate))~\(card.id)",
-                    day: day.day,
-                    item: NewsShelves.item(card, calendar: .current)
-                )
-            }
-        }
-    }
-
-    var body: some View {
-        let entries = Self.entries(days)
-        let cardHeight = entries.count <= NewsShelf.cardLimit
-            ? NewsLargeCard.height(for: entries.map(\.item))
-            : NewsLargeCard.height
-        VStack(alignment: .leading, spacing: 10) {
-            Text("L'agenda")
-                .font(.title2.weight(.bold))
-                .foregroundStyle(Color.primary)
-                .padding(.horizontal, 20)
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                        VStack(alignment: .leading, spacing: 6) {
-                            // Over the month's first leaf, and over the first
-                            // leaf on screen: the strip scrolled, its month
-                            // stays said.
-                            Text(Self.opensMonth(index, in: days) || day.day == firstLeaf ? Self.month(day.day) : " ")
-                                .contentTransition(.opacity)
-                                .font(.system(size: monthSize, weight: .bold))
-                                .tracking(0.6)
-                                .foregroundStyle(.heroInk(0.6))
-                                .fixedSize()
-                                .frame(width: 45, alignment: .leading)
-                                .accessibilityHidden(true)
-                            NewsDayLeaf(day: day, isToday: day.day == today, isPicked: shown.contains(day.day)) {
-                                bring(day.day, entries: entries)
-                            }
-                        }
-                        .id(day.day)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .contentMargins(.horizontal, 20, for: .scrollContent)
-            .scrollPosition($strip)
-            .scrollIndicators(.hidden)
-            .onScrollTargetVisibilityChange(idType: Date.self, threshold: 0.6) { ids in
-                withAnimation(.smooth) { firstLeaf = ids.min() }
-            }
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: entries.count <= NewsShelf.cardLimit ? 12 : 13) {
-                    ForEach(entries) { entry in
-                        if entries.count <= NewsShelf.cardLimit {
-                            NewsLargeCard(
-                                item: entry.item, isWished: wished.isWished(entry.item),
-                                wishes: wished, height: cardHeight, onAction: onAction
-                            )
-                                .containerRelativeFrame(.horizontal) { width, _ in
-                                    SeriesReleaseCard.railWidth(width, count: entries.count)
-                                }
-                                .id(entry.id)
-                        } else {
-                            NewsPersonTile(item: entry.item) { Task { await onAction(.open(entry.item.card)) } }
-                                .id(entry.id)
-                        }
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .contentMargins(.horizontal, 20, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition($rail)
-            .scrollIndicators(.hidden)
-            .onScrollPhaseChange { _, phase in
-                if phase == .interacting { isMoved = true }
-            }
-            .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.5) { ids in
-                guard isMoved else { return }
-                let visible = Set(ids)
-                let onScreen = Set(entries.filter { visible.contains($0.id) }.map(\.day))
-                guard !onScreen.isEmpty, onScreen != shown else { return }
-                shown = onScreen
-                lead.day = onScreen.min()
-                if let first = onScreen.min() {
-                    withAnimation(.smooth) { strip.scrollTo(id: first, anchor: .leading) }
-                }
-            }
-            .padding(.top, 4)
-        }
-        .onAppear {
-            guard shown.isEmpty, let opening else { return }
-            shown = [opening]
-            lead.day = opening
-            strip.scrollTo(id: opening, anchor: .leading)
-            if let first = entries.first(where: { $0.day == opening }) {
-                rail.scrollTo(id: first.id, anchor: .leading)
-            }
-        }
-    }
-
-    /// Brings the rail to the day's first cover.
-    private func bring(_ day: Date, entries: [Entry]) {
-        guard let first = entries.first(where: { $0.day == day }) else { return }
-        isMoved = true
-        withAnimation(.smooth) { rail.scrollTo(id: first.id, anchor: .leading) }
-    }
-
-    /// Whether the leaf at `index` is the first of its month.
-    static func opensMonth(_ index: Int, in days: [NewsAgendaDay], calendar: Calendar = .current) -> Bool {
-        index == 0 || !calendar.isDate(days[index].day, equalTo: days[index - 1].day, toGranularity: .month)
-    }
-
-    /// "NOV.", over the month's first leaf.
-    static func month(_ day: Date) -> String {
-        day.formatted(.dateTime.month(.abbreviated)).localizedUppercase
-    }
-
-    /// "3 nouvelles", "1 nouvelle", for VoiceOver on the strip's leaf.
-    static func count(_ day: NewsAgendaDay) -> String {
-        let count = day.cards.count
-        return count == 1 ? String(localized: "1 nouvelle") : String(localized: "\(count) nouvelles")
-    }
-}
-
-/// One day of the strip: its weekday over its number on a light blur ringed
-/// in white, and under it a dot for each piece of news, three at most.
-private struct NewsDayLeaf: View {
-    let day: NewsAgendaDay
-    let isToday: Bool
-    let isPicked: Bool
-    let onPick: () -> Void
-
-    @ScaledMetric(relativeTo: .caption2) private var weekdaySize: CGFloat = 10
-
-    var body: some View {
-        Button(action: onPick) {
-            VStack(spacing: 6) {
-                VStack(spacing: 1) {
-                    Text(day.day.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "").localizedUppercase)
-                        .font(.system(size: weekdaySize, weight: .semibold))
-                        .foregroundStyle(isPicked ? AnyShapeStyle(Color(.systemBackground).opacity(0.6)) : AnyShapeStyle(Color.primary.opacity(0.8)))
-                    Text(day.day.formatted(.dateTime.day()))
-                        .font(.headline.weight(.bold))
-                        .monospacedDigit()
-                }
-                .foregroundStyle(isPicked ? Color(.systemBackground) : Color.primary)
-                .frame(width: 45, height: 58)
-                .background {
-                    if isPicked {
-                        RoundedRectangle(cornerRadius: 12).fill(Color.primary)
-                    } else {
-                        RoundedRectangle(cornerRadius: 12).fill(.ultraThinMaterial).opacity(0.5)
-                    }
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.primary.opacity(isPicked ? 0 : isToday ? 1 : 0.34), lineWidth: isToday ? 1.5 : 1)
-                }
-                HStack(spacing: 3) {
-                    ForEach(0..<min(day.cards.count, 3), id: \.self) { _ in
-                        Circle().fill(Color.primary).frame(width: 5, height: 5)
-                    }
-                }
-                .frame(height: 5)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))))
-        .accessibilityValue(Text(NewsAgendaSection.count(day)))
-        .accessibilityAddTraits(isPicked ? .isSelected : [])
-    }
-}
+// MARK: - Large cards
 
 /// A day's first news, large: its cover edge to edge on the leading side,
 /// over the cover's own colours the emblem of what brought it — the prize
@@ -740,39 +476,16 @@ enum NewsCardText {
 
 // MARK: - Previews
 
-extension NewsAgenda {
-    /// The agenda alone, its releases cut to the `cards` nearest the opening
-    /// day, for the previews of a short agenda.
-    func agendaOnly(cards: Int) -> NewsAgenda {
-        let opening = openingDay ?? today
-        let kept = days
-            .flatMap { day in day.cards.map { (day: day.day, card: $0) } }
-            .sorted { abs($0.day.timeIntervalSince(opening)) < abs($1.day.timeIntervalSince(opening)) }
-            .prefix(cards)
-        let short = Dictionary(grouping: kept, by: \.day)
-            .map { NewsAgendaDay(day: $0.key, cards: $0.value.map(\.card)) }
-            .sorted { $0.day < $1.day }
-        return NewsAgenda(days: short, today: today, headlines: [], prizes: [], hasFriends: true)
-    }
-}
-
 private struct NewsPagePreview: View {
     var events: [FeedEvent] = FeedEvent.previews + FeedEvent.sameStartPreviews
     var released = true
     var isLoading = false
     var errorMessage: String?
     var empty = false
-    /// Keeps only the agenda, cut to this many releases.
-    var agendaCards: Int?
 
     private var agenda: NewsAgenda {
         guard !empty else { return .empty() }
-        guard let agendaCards else { return full }
-        return full.agendaOnly(cards: agendaCards)
-    }
-
-    private var full: NewsAgenda {
-        NewsAgenda(
+        return NewsAgenda(
             released: NewsFeedLayout.released(
                 releases: released ? UpcomingRelease.releasedPreviews : [],
                 narrator: released ? [.preview] : [],
@@ -780,6 +493,7 @@ private struct NewsPagePreview: View {
             ),
             events: events,
             upcoming: ReleaseCalendar(releases: UpcomingRelease.previews, now: .now).dated,
+            announced: UpcomingRelease.previews,
             suggestions: MonthlyDiscoveries.preview.suggestions,
             awards: AwardSection.previews
         )
@@ -800,8 +514,6 @@ private struct NewsPagePreview: View {
 
 #Preview("Découvrir") { NewsPagePreview() }
 #Preview("Sans amis") { NewsPagePreview(events: []) }
-#Preview("Agenda, une sortie") { NewsPagePreview(agendaCards: 1) }
-#Preview("Agenda, trois sorties") { NewsPagePreview(agendaCards: 3) }
 #Preview("Vide") { NewsPagePreview(empty: true) }
 #Preview("Loading") { NewsPagePreview(isLoading: true, empty: true) }
 #Preview("Failed") { NewsPagePreview(errorMessage: "Le réseau est indisponible.", empty: true) }

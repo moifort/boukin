@@ -20,8 +20,8 @@ final class ScreenshotTest: XCTestCase {
     private var labels: [String: String] {
         language == "en"
             ? [
-                "Bibliothèque": "Library", "Découvrir": "Discover", "Actu": "News", "Amis": "Friends",
-                "Auteurs": "Authors", "Séries": "Series", "L'agenda": "Agenda", "Scanner": "Scan", "Accueil": "Home", "Vérifier": "Review", "Rechercher": "Search",
+                "Bibliothèque": "Library", "Découvrir": "Discover", "Amis": "Friends",
+                "Auteurs": "Authors", "Séries": "Series", "Sorties à venir": "Upcoming releases", "Scanner": "Scan", "Accueil": "Home", "Vérifier": "Review", "Rechercher": "Search",
                 "Premium annuel": "Premium Yearly",
             ]
             : [:]
@@ -122,9 +122,9 @@ final class ScreenshotTest: XCTestCase {
         _ = app.descendants(matching: .any)["series-progress"].waitForNonExistence(timeout: 5)
         closeDetail()
 
-        // Actu: what the book world brought, the friends' news under it.
-        try open("Actu")
-        try wait(app.staticTexts[label("L'agenda")])
+        // Découvrir: what is to come, the prizes, the friends' favourites.
+        try open("Découvrir")
+        try wait(app.staticTexts[label("Sorties à venir")])
         settle()
         save("05-discover")
         app.swipeUp()

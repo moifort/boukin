@@ -54,12 +54,12 @@ name: Tour des écrans principaux
             SCREEN: liste-envies
             LOADED: "Prochaines sorties|Disponibles|Conseillés par vos amis|Découvertes|Scannés|Pas encore annoncés|Aucune envie|Liste d'envies indisponible"
       - runFlow: common/back.yaml
-- tapOn: "Actu"
+- tapOn: "Découvrir"
 - runFlow:
     file: common/shot.yaml
     env:
       SCREEN: actu
-      LOADED: "À la une|L'agenda|Activité des amis|Coups de cœur des amis|Auteurs préférés|Narrateurs préférés|Liste d'envies|Rien de neuf pour l'instant|Actualité indisponible"
+      LOADED: "Sorties à venir|Prix de l'année|Coups de cœur des amis|Auteurs préférés|Narrateurs préférés|Rien de neuf pour l'instant|Découvrir indisponible"
 - tapOn: "Amis"
 - runFlow:
     file: common/shot.yaml

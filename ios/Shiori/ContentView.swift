@@ -9,7 +9,7 @@ enum TabSelection: Int, CaseIterable, Identifiable {
         switch self {
         case .home: String(localized: "Accueil")
         case .library: String(localized: "Bibliothèque")
-        case .news: String(localized: "Actu")
+        case .news: String(localized: "Découvrir")
         case .friends: String(localized: "Amis")
         case .scan: String(localized: "Scanner")
         }
@@ -20,7 +20,8 @@ enum TabSelection: Int, CaseIterable, Identifiable {
         case .home: "house"
         // An open book, as the Books app wears on its icon.
         case .library: "book"
-        case .news: "newspaper"
+        // What the app finds for the reader, as its AI features wear it.
+        case .news: "sparkles"
         case .friends: "person.2"
         // A plain plus: the sheet it opens adds a book many ways, not only
         // by photo, so a camera would promise too little.

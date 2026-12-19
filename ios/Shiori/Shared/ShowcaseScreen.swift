@@ -23,7 +23,7 @@ struct ShowcaseScreen: View {
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "agenda", "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -260,7 +260,7 @@ struct ShowcaseScreen: View {
         )
     }
 
-    /// "À la une" holding one card, a followed saga's next volume as a
+    /// "Sorties à venir" holding one card, a followed saga's next volume as a
     /// recording, twelve days ahead: the card a volume the reader keeps by its
     /// saga draws, with no "+ Ajouter".
     private static var seriesHeadline: NewsAgenda {
@@ -273,9 +273,12 @@ struct ShowcaseScreen: View {
             seriesName: "Dungeon Crawler Carl", volume: 6, author: nil, sagaRating: nil, sagaFavorite: true
         )
         return NewsAgenda(
-            days: [], today: .now,
-            headlines: [NewsShelves.item(.upcoming(release), calendar: .current)],
-            prizes: [], hasFriends: true
+            days: [], today: .now, headlines: [], prizes: [],
+            shelves: NewsShelves(
+                upcoming: [NewsShelfItem(card: .upcoming(release), caption: String(localized: "Tome 6"))],
+                activity: [], loves: [], series: [], authors: [], narrators: [], wishes: []
+            ),
+            hasFriends: true
         )
     }
 
@@ -1190,10 +1193,10 @@ struct ShowcaseScreen: View {
                     alertsSilenced: false, onAction: { _ in }
                 )
             } }
-        case "agenda", "news-full":
+        case "news-full":
             inTab(.news) { NavigationStack {
                 NewsPage(
-                    agenda: name == "agenda" ? Self.newsAgenda.agendaOnly(cards: 3) : Self.newsAgenda,
+                    agenda: Self.newsAgenda,
                     isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
                 )
             } }

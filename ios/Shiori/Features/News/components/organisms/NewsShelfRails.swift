@@ -53,13 +53,15 @@ struct NewsTileRail: View {
 /// The covers of a rail, side by side, scrolling sideways.
 struct NewsTileRow: View {
     let items: [NewsShelfItem]
+    /// Each cover's day in a small leaf on its top corner.
+    var datesInBox = false
     let onAction: (NewsAction) async -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 13) {
                 ForEach(items) { item in
-                    NewsPersonTile(item: item) { Task { await onAction(.open(item.card)) } }
+                    NewsPersonTile(item: item, datesInBox: datesInBox) { Task { await onAction(.open(item.card)) } }
                 }
             }
             .scrollTargetLayout()
@@ -118,10 +120,13 @@ struct NewsSeriesRail: View {
 /// One cover of a rail: the book as a poster, its news in the foot, and the
 /// person it is shown for — a friend's face and first name, an author's or a
 /// narrator's portrait and "M. Wells" — in a white pill on glass on its top
-/// corner. Nothing under the cover.
+/// corner. Nothing under the cover, and no language or "Audio" tag on it.
 struct NewsPersonTile: View {
     let item: NewsShelfItem
     var width: CGFloat = 102
+    /// The day in a small leaf on the top trailing corner, as the large
+    /// cards carry it.
+    var datesInBox = false
     let onOpen: () -> Void
 
     var body: some View {
@@ -131,11 +136,17 @@ struct NewsPersonTile: View {
                 // A discovery's reason is a whole title: two lines, never cut.
                 label: PosterLabel(caption: item.caption, rating: item.rating, captionLines: item.card.isSuggestion ? 2 : 1),
                 width: width,
+                showsEditionTags: false,
                 clearsTopPill: item.pillName != nil
             )
                 .overlay(alignment: .topLeading) {
                     if item.pillName != nil {
                         NewsPersonPill(item: item, maxWidth: width - 12).padding(6)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if datesInBox, let day = item.day {
+                        ReleaseDateBadge(date: day, onGlass: true, isCompact: true).padding(6)
                     }
                 }
                 .contentShape(.rect)
