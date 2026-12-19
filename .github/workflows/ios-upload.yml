@@ -92,8 +92,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # sentry-cli set-commits --local reads the history
-          filter: blob:none
+          # sentry-cli set-commits --local reads the history. No partial clone: libgit2 in
+          # sentry-cli cannot fetch a missing blob and fails the upload.
+          fetch-depth: 0
 
       - name: Select the latest final Xcode
         uses: maxim-lobanov/setup-xcode@v1
