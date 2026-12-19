@@ -3,7 +3,7 @@ import { isHeld } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { shelfKeysOf } from '~/domain/book/business-rules'
 import { BookQuery } from '~/domain/book/query'
-import type { BookFormat } from '~/domain/book/types'
+import { type BookFormat, DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
 import { narratorWatchKeyOf, todayOf } from '~/domain/discovery/business-rules'
 import { DiscoveryQuery } from '~/domain/discovery/query'
 import { RELEASE_FORMATS } from '~/domain/discovery/types'
@@ -25,6 +25,7 @@ import {
 } from '~/domain/news/business-rules'
 import type { FeedPage, NarratorNews, UpcomingRelease } from '~/domain/news/types'
 import { RecommendationUseCase } from '~/domain/recommendation/use-case'
+import { releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
@@ -109,8 +110,18 @@ export namespace NewsUseCase {
   /** The recordings the narrators the reader hearted lent their voice to
    *  in the last year, the newest first. Read off the shared narrator watches the
    *  quarterly pass keeps: no web lookup happens here. */
-  export const narratorNews = async (userId: UserId, now = new Date()): Promise<NarratorNews[]> =>
-    (await narratedOf(userId, now)).recent
+  export const narratorNews = async (userId: UserId, now = new Date()): Promise<NarratorNews[]> => {
+    const recent = (await narratedOf(userId, now)).recent
+    // The cover a reader picked on a recording's page is its edition's, for
+    // every reader, under the key that page names it by (`releaseOfEdition`).
+    const keyOf = (news: NarratorNews) =>
+      releaseKeyOf(news.title, news.authors[0], 'audiobook', news.language ?? DEFAULT_BOOK_LANGUAGE)
+    const picked = await ReleaseQuery.chosenCoversOf(recent.map(keyOf))
+    return recent.map((news) => {
+      const coverUrl = picked.get(keyOf(news))
+      return coverUrl ? { ...news, coverUrl } : news
+    })
+  }
 }
 
 /** The shared releases the entries are kept under, in one getAll — the ones

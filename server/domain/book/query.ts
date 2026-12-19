@@ -227,9 +227,9 @@ export namespace BookQuery {
 
   /** The address of the cover a book is drawn with wherever it shows — its
    *  owner's page, a friend's, a feed — from one rule (`coverSourcesOf`): the
-   *  one picked, the Kindle's, the photo, then the publisher's. Every reader of
-   *  a cover goes through here, so a friend never sees another cover than the
-   *  owner does. */
+   *  one picked, the Kindle's, the photo, then the publisher's. Another
+   *  reader is drawn the cover picked for its edition first
+   *  (`ReleaseQuery.drawnCoverOf`), when one was. */
   export const coverUrlOf = async (
     book: Pick<Book, 'chosenCover' | 'kindleCoverUrl' | 'coverPath' | 'publishedCoverUrl'>,
   ): Promise<string | undefined> => {

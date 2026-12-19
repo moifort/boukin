@@ -2,7 +2,15 @@ import type { AuthorWork } from '~/domain/author/types'
 import type { EditionWatch } from '~/domain/awaited-edition/types'
 import { type CoversFound, coverSourceOfAddress } from '~/domain/book/business-rules'
 import { shelfKeyOf } from '~/domain/book/copies'
-import type { BookFormat, BookLanguage, CoverChoice, CoverUrl, Isbn13 } from '~/domain/book/types'
+import {
+  type Book,
+  type BookFormat,
+  type BookLanguage,
+  type CoverChoice,
+  type CoverUrl,
+  DEFAULT_BOOK_LANGUAGE,
+  type Isbn13,
+} from '~/domain/book/types'
 import { lastDayOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat, ReleaseSeed } from '~/domain/discovery/types'
 import type {
@@ -59,6 +67,19 @@ export const editionIdentityOf = (edition: EditionOfBook): ReleaseIdentity => {
     language: edition.language,
   }
 }
+
+/** The key of the edition a reader's book is drawn under, as the page that
+ *  picks its cover names it: a book that records no language is taken in the
+ *  default one, as a new book takes its release's cover (`withReleaseCover`). */
+export const editionKeyOfBook = (
+  book: Pick<Book, 'title' | 'authors' | 'format' | 'language'>,
+): string =>
+  editionIdentityOf({
+    title: book.title,
+    ...(book.authors[0] ? { author: book.authors[0] } : {}),
+    format: book.format,
+    language: book.language ?? DEFAULT_BOOK_LANGUAGE,
+  }).key
 
 /** The release as a watch, when the web was ever searched for it. */
 export const watchOf = (release: Release | undefined): EditionWatch | undefined =>

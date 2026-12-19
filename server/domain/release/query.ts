@@ -1,3 +1,6 @@
+import { BookQuery } from '~/domain/book/query'
+import type { Book, BookId, CoverUrl } from '~/domain/book/types'
+import { editionKeyOfBook } from '~/domain/release/business-rules'
 import * as repository from '~/domain/release/infrastructure/repository'
 import type { Release } from '~/domain/release/types'
 
@@ -5,6 +8,43 @@ export namespace ReleaseQuery {
   /** The releases under these keys, in one getAll, keyed by theirs. */
   export const byKeys = async (keys: readonly string[]): Promise<Map<string, Release>> =>
     new Map((await repository.findReleases(keys)).map((release) => [release.key, release]))
+
+  /** The cover a reader picked for each edition, by its release key, for the
+   *  editions that have one. One getAll, shared with the request. */
+  export const chosenCoversOf = async (keys: readonly string[]): Promise<Map<string, CoverUrl>> => {
+    if (keys.length === 0) return new Map()
+    const releases = await byKeys([...new Set(keys)])
+    return new Map(
+      [...releases].flatMap(([key, release]) =>
+        release.chosenCover ? [[key, release.chosenCover.url] as const] : [],
+      ),
+    )
+  }
+
+  /** The cover a reader picked for each book's edition, by book id, for the
+   *  books whose edition has one: drawn over the owner's cover wherever
+   *  another reader sees the book. */
+  export const editionCoversOf = async (
+    books: readonly Pick<Book, 'id' | 'title' | 'authors' | 'format' | 'language'>[],
+  ): Promise<Map<BookId, CoverUrl>> => {
+    const keys = new Map(books.map((book) => [book.id, editionKeyOfBook(book)]))
+    const chosen = await chosenCoversOf([...keys.values()])
+    return new Map(
+      [...keys].flatMap(([id, key]) => {
+        const url = chosen.get(key)
+        return url ? [[id, url] as const] : []
+      }),
+    )
+  }
+
+  /** The address of the cover another reader's book is drawn with, in a feed
+   *  or a recommendation as on its page: the one picked for its edition, else
+   *  the one its owner draws (`BookQuery.coverUrlOf`). */
+  export const drawnCoverOf = async (
+    book: Pick<Book, 'id' | 'title' | 'authors' | 'format' | 'language'> &
+      Parameters<typeof BookQuery.coverUrlOf>[0],
+  ): Promise<string | undefined> =>
+    (await editionCoversOf([book])).get(book.id) ?? (await BookQuery.coverUrlOf(book))
 
   /** The releases found out on a day between `since` and `until`, both
    *  included, a month or a year among them. */

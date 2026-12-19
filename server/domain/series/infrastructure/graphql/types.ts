@@ -1,5 +1,8 @@
 import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import type { BookLanguage } from '~/domain/book/types'
+import { DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
+import { releaseKeyOf } from '~/domain/release/business-rules'
+import { ReleaseQuery } from '~/domain/release/query'
 import { splitBySpine } from '~/domain/series/business-rules'
 import { VolumeKindEnum } from '~/domain/series/infrastructure/graphql/enums'
 import { isAudioSeries } from '~/domain/series/primitives'
@@ -182,7 +185,7 @@ export const SeriesType = builder.objectRef<Series>('Series').implement({
     relatedWorks: t.field({
       type: [VolumeType],
       description: 'Prequels, spin-offs, novellas and companions — everything off the spine.',
-      resolve: (series) => splitBySpine(series).relatedWorks,
+      resolve: (series) => withPickedCovers(series, splitBySpine(series).relatedWorks),
     }),
     catalogedAt: t.field({ type: 'DateTime', resolve: (series) => series.catalogedAt }),
     provisional: t.boolean({
@@ -203,3 +206,18 @@ export const SeriesType = builder.objectRef<Series>('Series').implement({
     }),
   }),
 })
+
+/** The saga's annexes drawn, in its edition's language, with the cover a
+ *  reader picked on an annex's page (`releaseOfEdition`): the edition's own
+ *  cover for every reader, under the key that page names it by. One getAll. */
+const withPickedCovers = async (series: Series, volumes: Volume[]): Promise<Volume[]> => {
+  const language = series.language ?? DEFAULT_BOOK_LANGUAGE
+  const format = isAudioSeries(series.saga) ? 'audiobook' : 'book'
+  const keyOf = (volume: Volume) =>
+    releaseKeyOf(volume.titles?.[language] ?? volume.title, series.author, format, language)
+  const picked = await ReleaseQuery.chosenCoversOf(volumes.map(keyOf))
+  return volumes.map((volume) => {
+    const coverUrl = picked.get(keyOf(volume))
+    return coverUrl ? { ...volume, covers: { ...volume.covers, [language]: coverUrl } } : volume
+  })
+}

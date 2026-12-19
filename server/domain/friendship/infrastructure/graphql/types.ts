@@ -15,7 +15,6 @@ import {
   ReadingStatusEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
 import { SeriesMembershipType } from '~/domain/book/infrastructure/graphql/types'
-import { BookQuery } from '~/domain/book/query'
 import { FriendActivityKindEnum } from '~/domain/friendship/infrastructure/graphql/enums'
 import type {
   Friend,
@@ -38,6 +37,7 @@ import type {
   LovedAuthor,
 } from '~/domain/friendship/use-case'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
+import { ReleaseQuery } from '~/domain/release/query'
 import { SeriesStateEnum } from '~/domain/series/infrastructure/graphql/enums'
 import { isAudioSeries } from '~/domain/series/primitives'
 import { builder } from '~/domain/shared/graphql/builder'
@@ -334,9 +334,8 @@ export const FriendActivityType = builder.objectRef<SharedActivity>('FriendActiv
     format: t.field({ type: BookFormatEnum, resolve: (activity) => activity.book.format }),
     coverUrl: t.string({
       nullable: true,
-      description:
-        'The cover its owner’s page draws: the one they picked, else their photo, else the publisher’s.',
-      resolve: async ({ book }) => (await BookQuery.coverUrlOf(book)) ?? null,
+      description: 'The cover its page draws: the one picked for its edition, else its owner’s.',
+      resolve: async ({ book }) => (await ReleaseQuery.drawnCoverOf(book)) ?? null,
     }),
   }),
 })

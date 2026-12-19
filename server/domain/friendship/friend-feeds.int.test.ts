@@ -289,17 +289,19 @@ describe('the projections the feeds read', () => {
     // it shows, for their faces. `favorites` hits the cached `names` tier
     // (1 query, 3 friendships); `recommendations` needs the full shelf once,
     // upgrading the cache so a subsequent `recommendations` reads no book.
-    for (const [feed, faces, expectedQueries, expectedQueried] of [
-      [favorites, 0, 1, 3],
-      [recommendations, 3, 2, 3 + 2],
-      [recommendations, 3, 1, 3],
+    // Each cover drawn reads its edition's release, for a cover a reader
+    // picked there: one batch, one document per book shown.
+    for (const [feed, faces, editions, expectedQueries, expectedQueried] of [
+      [favorites, 0, 2, 1, 3],
+      [recommendations, 3, 6, 2, 3 + 2],
+      [recommendations, 3, 6, 1, 3],
     ] as const) {
       const before = { docs: fake.docReads, queries: fake.queryReads, queried: fake.queriedDocs }
       await inConcurrentFakeRequests<unknown>([feed])
 
       expect(fake.queryReads - before.queries).toBe(expectedQueries)
       expect(fake.queriedDocs - before.queried).toBe(expectedQueried)
-      expect(fake.docReads - before.docs).toBe(3 + 3 + 1 + faces)
+      expect(fake.docReads - before.docs).toBe(3 + 3 + 1 + faces + editions)
     }
   })
 

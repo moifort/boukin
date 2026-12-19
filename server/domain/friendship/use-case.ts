@@ -60,6 +60,7 @@ import type {
   FriendOpinion,
 } from '~/domain/friendship/types'
 import { NotificationUseCase } from '~/domain/notification/use-case'
+import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
 import type { DescribeRefusal } from '~/domain/release/use-case'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
@@ -427,9 +428,7 @@ export namespace FriendshipUseCase {
         Object.values(rails).flatMap((entries) => entries.map(({ book }) => [book.id, book])),
       ).values(),
     ]
-    const signed = new Map(
-      (await BookQuery.withSignedCovers(kept)).map((book) => [book.id, book] as const),
-    )
+    const signed = new Map((await withEditionCovers(kept)).map((book) => [book.id, book] as const))
     const entriesOf = (entries: readonly { friendId: UserId; book: ShelfBook }[]) =>
       entries.map(({ friendId, book }): FriendsShelfEntry => {
         const view = signed.get(book.id) ?? book
@@ -516,7 +515,9 @@ export namespace FriendshipUseCase {
       BookQuery.sharedById(friendId, bookId),
       BookQuery.shelfKeys(userId),
     ])
-    return book ? { ...book, inLibrary: ownsStory(owned, book) } : undefined
+    if (!book) return undefined
+    const [drawn] = await withEditionCoversOver([book])
+    return { ...(drawn ?? book), inLibrary: ownsStory(owned, book) }
   }
 
   /** A friend's wishlist — or the reader's own, previewed — the latest wished
@@ -579,7 +580,7 @@ export namespace FriendshipUseCase {
         )
       : shelvedOf(kept)
     const { books: shown, hasMore } = shelfPageOf(ordered, page.limit, page.after)
-    const signed = await BookQuery.withSignedCovers(shown)
+    const signed = await withEditionCovers(shown)
     return {
       books: signed.map((book) => ({ ...book, inLibrary: ownsStory(owned, book) })),
       hasMore,
@@ -626,7 +627,7 @@ export namespace FriendshipUseCase {
     const start = page.after ? sagas.findIndex(({ id }) => id === page.after) + 1 : 0
     const shown = sagas.slice(start, start + page.limit)
     const volumes = await Promise.all(
-      shown.map(({ saga }) => BookQuery.withSignedCovers(inReadingOrder(saga.books))),
+      shown.map(({ saga }) => withEditionCovers(inReadingOrder(saga.books))),
     )
     return {
       sagas: shown.map(({ saga }, index) =>
@@ -669,7 +670,7 @@ export namespace FriendshipUseCase {
       opinion?.favorite ? [[sagaKey, opinion.favoritedAt]] : [],
     )
     const ratings = seriesRatingsOf(opinion ? [opinion] : [])
-    const volumes = await BookQuery.withSignedCovers(inReadingOrder(saga.books))
+    const volumes = await withEditionCovers(inReadingOrder(saga.books))
     return friendSagaOf(
       saga,
       favorites,
@@ -706,7 +707,7 @@ export namespace FriendshipUseCase {
       hearts.map(async ({ friendId, favoritedAt, book, saga }): Promise<FriendFavorite> => {
         const whose = { friendId, friendName: names.get(friendId), favoritedAt }
         if (book) {
-          const [signed] = mark(await BookQuery.withSignedCovers([book]))
+          const [signed] = mark(await withEditionCovers([book]))
           return { ...whose, ...(signed ? { book: signed } : {}) }
         }
         const first = inReadingOrder(saga.books).slice(0, 1)
@@ -716,7 +717,7 @@ export namespace FriendshipUseCase {
             saga,
             byFriend.get(friendId)?.favoriteSagas ?? new Map(),
             byFriend.get(friendId)?.ratings ?? new Map(),
-            mark(await BookQuery.withSignedCovers(first)),
+            mark(await withEditionCovers(first)),
           ),
         }
       }),
@@ -753,11 +754,9 @@ export namespace FriendshipUseCase {
     }
     const unowned = markedBy(() => false)
     const [books, sagas, catalogue] = await Promise.all([
-      BookQuery.withSignedCovers(picks.books.map((pick) => pick.item)),
+      withEditionCovers(picks.books.map((pick) => pick.item)),
       Promise.all(
-        picks.sagas.map((pick) =>
-          BookQuery.withSignedCovers(inReadingOrder(pick.item.books).slice(0, 1)),
-        ),
+        picks.sagas.map((pick) => withEditionCovers(inReadingOrder(pick.item.books).slice(0, 1))),
       ),
       AuthorQuery.byKeys(picks.authors.map((pick) => pick.item.key)),
     ])
@@ -1099,20 +1098,20 @@ const sharedShelfOf = async (
     signedAdded,
     signedFinishedList,
   ] = await Promise.all([
-    BookQuery.withSignedCovers(reading),
-    BookQuery.withSignedCovers(pile),
-    BookQuery.withSignedCovers(favorites),
+    withEditionCovers(reading),
+    withEditionCovers(pile),
+    withEditionCovers(favorites),
     Promise.all(
       sagas.map((saga) =>
         drawnSagaIds.has(saga.saga)
-          ? BookQuery.withSignedCovers(inReadingOrder(saga.books))
+          ? withEditionCovers(inReadingOrder(saga.books))
           : Promise.resolve([]),
       ),
     ),
-    BookQuery.withSignedCovers(finished ? [finished] : []),
-    BookQuery.withSignedCovers(dropped ? [dropped] : []),
-    BookQuery.withSignedCovers(added ? [added] : []),
-    BookQuery.withSignedCovers(finishedList),
+    withEditionCovers(finished ? [finished] : []),
+    withEditionCovers(dropped ? [dropped] : []),
+    withEditionCovers(added ? [added] : []),
+    withEditionCovers(finishedList),
   ])
   const unmarked = markedBy(() => false)
 
@@ -1132,6 +1131,20 @@ const sharedShelfOf = async (
     bookCount: Count(books.filter(isOnShelf).length),
     readThisYear: Count(figures.get(ownerId)?.readThisYear ?? 0),
   }
+}
+
+/** A friend's books signed as their owner draws them, then drawn with the
+ *  cover a reader picked for their edition, when one was: that cover is every
+ *  reader's, while the owner's own record keeps theirs. */
+const withEditionCovers = async (books: readonly Book[]): Promise<BookView[]> =>
+  withEditionCoversOver(await BookQuery.withSignedCovers(books))
+
+const withEditionCoversOver = async (books: readonly BookView[]): Promise<BookView[]> => {
+  const picked = await ReleaseQuery.editionCoversOf(books)
+  return books.map((book) => {
+    const coverUrl = picked.get(book.id)
+    return coverUrl ? { ...book, coverUrl } : book
+  })
 }
 
 /** Each book saying whether the viewer already owns its story. */
