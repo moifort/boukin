@@ -177,7 +177,10 @@ private struct NewsAgendaLead: View {
                     .padding(.top, card.isAcclaimed ? 0 : 4)
                 Text(card.cover.title)
                     .font(.title3.weight(.bold))
-                    .lineLimit(1)
+                    // A popular book's title in full on two lines: nothing
+                    // stands over it.
+                    .lineLimit(card.isAcclaimed ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
                 // A popular book's readers, as its page says them.
                 if case let .acclaimed(book) = card {
                     CommunityRatingLine(rating: CommunityRating(stars: book.stars, count: book.ratingsCount))
