@@ -61,6 +61,9 @@ struct WishlistBooksScreen: View {
             available: series == nil && (available || base.entries.contains { !$0.isAvailable })
                 ? available : nil,
             sharesLists: series == nil,
+            // An empty list says how it fills, not that a filter kept nothing.
+            emptyMessage: base.entries.isEmpty && !viewModel.isLoading
+                ? String(localized: "Les livres que vous voulez lire apparaîtront ici.") : nil,
             isLoading: viewModel.isLoading
         ) { action in
             switch action {

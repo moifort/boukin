@@ -24,6 +24,10 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
     /// What "Préférés" says while the reader has hearted nobody.
     let noFavoritesTitle: LocalizedStringKey
     let noFavoritesMessage: LocalizedStringKey
+    /// What the other orders say while the shelf holds nobody.
+    var emptySymbol = "person"
+    var emptyTitle: LocalizedStringKey = "Aucun auteur"
+    var emptyMessage: LocalizedStringKey = "Les auteurs de vos livres apparaîtront ici."
     /// What UI tests find each row by.
     let rowIdentifier: String
     let people: [Person]
@@ -62,6 +66,9 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
                     EmptyState.failure(failureTitle, message: errorMessage) { onAction(.refresh) }
                 } else if order == .loved {
                     EmptyState(systemImage: "heart", title: noFavoritesTitle, message: noFavoritesMessage)
+                } else {
+                    EmptyState(systemImage: emptySymbol, title: emptyTitle, message: emptyMessage)
+                        .transition(.opacity)
                 }
             }
         }

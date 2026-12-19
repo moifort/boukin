@@ -56,6 +56,12 @@ struct SeriesShelfPage: View {
                     }
                 }
                 allSeries
+                if series.isEmpty, upNext.isEmpty {
+                    emptyState
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                        .transition(.opacity)
+                }
             }
             .padding(.vertical, 8)
             .padding(.bottom, 24)
@@ -68,22 +74,29 @@ struct SeriesShelfPage: View {
                 ToolbarItem(placement: .primaryAction) { statusMenu }
             }
         }
-        .overlay {
-            if series.isEmpty, upNext.isEmpty {
-                if isLoading {
-                    ProgressView()
-                } else if let errorMessage {
-                    EmptyState.failure("Séries indisponibles", message: errorMessage) { onAction(.refresh) }
-                } else if statuses.isEmpty, filter == .all {
-                    // The reader's own shelf, no saga yet: never a blank page.
-                    EmptyState(
-                        systemImage: "square.stack",
-                        title: "Aucune série",
-                        message: "Les séries de vos livres apparaîtront ici."
-                    )
-                    .transition(.opacity)
-                }
-            }
+    }
+
+    /// Nothing to show: loading, failed, or no saga at all. In the scrolled
+    /// content, not over it: an empty scroll view gives an overlay no room.
+    @ViewBuilder private var emptyState: some View {
+        if isLoading {
+            ProgressView()
+        } else if let errorMessage {
+            EmptyState.failure("Séries indisponibles", message: errorMessage) { onAction(.refresh) }
+        } else if statuses.isEmpty, filter == .all {
+            // The reader's own shelf, no saga yet: never a blank page.
+            EmptyState(
+                systemImage: "square.stack",
+                title: "Aucune série",
+                message: "Les séries de vos livres apparaîtront ici."
+            )
+        } else if !statuses.isEmpty, selectedStatus == .all, selectedFormat == nil {
+            // A friend's shelf with no saga.
+            EmptyState(
+                systemImage: "square.stack",
+                title: "Aucune série",
+                message: "Aucune série n'a été ajoutée à cette bibliothèque."
+            )
         }
     }
 

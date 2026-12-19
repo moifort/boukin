@@ -24,7 +24,7 @@ struct ShowcaseScreen: View {
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
                 "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-loved", "friend-loved-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-loved", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -61,6 +61,14 @@ struct ShowcaseScreen: View {
     private static let emptyFriendShelf: FriendsClient = {
         var client = FriendsClient.preview
         client.libraryPage = { _, _, _, _, _ in ([], false) }
+        client.sagaPage = { _, _, _, _ in ([], false) }
+        return client
+    }()
+
+    /// The reader's own series shelf, with no saga.
+    private static let emptySeriesShelf: SeriesClient = {
+        var client = SeriesClient.preview
+        client.page = { _, _ in CursorPage(items: [], hasMore: false, endCursor: nil) }
         return client
     }()
 
@@ -1074,6 +1082,48 @@ struct ShowcaseScreen: View {
                         friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .loved,
                         client: Self.emptyFriendShelf
                     )
+                }
+            } }
+        case "friend-series-empty":
+            // A friend's "Séries" with no saga: the empty state.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    FriendSeriesListScreen(friendId: "empty", friendName: Self.camille.displayName, client: Self.emptyFriendShelf)
+                }
+            } }
+        case "series-empty":
+            // The reader's own "Séries" with no saga: the empty state.
+            inTab(.library) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    SeriesShelfScreen(client: Self.emptySeriesShelf)
+                }
+            } }
+        case "set-aside-empty":
+            inTab(.library) { NavigationStack {
+                SetAsideSeriesPage(series: [], isLoading: false, onOpen: { _ in }, onFollow: { _ in })
+            } }
+        case "authors-empty":
+            inTab(.library) { NavigationStack {
+                PersonShelfPage<FollowedAuthor>(
+                    title: "Auteurs",
+                    failureTitle: "Auteurs indisponibles",
+                    noFavoritesTitle: "Aucun auteur préféré",
+                    noFavoritesMessage: "Touchez le cœur sur la page d’un auteur pour le retrouver ici.",
+                    rowIdentifier: "author-row",
+                    people: [],
+                    order: .recent,
+                    isLoading: false,
+                    errorMessage: nil,
+                    hasMore: false,
+                    loadMoreFailed: false,
+                    allTitle: "Tous les auteurs"
+                ) { _ in }
+            } }
+        case "wishlist-series-empty":
+            inTab(.library) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    WishlistSeriesPage(series: []) { _ in }
+                        .scrollAwayBar(String(localized: "Séries"), subtitle: String(localized: "Liste d'envies"))
                 }
             } }
         case "friend-wishlist":

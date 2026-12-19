@@ -60,15 +60,6 @@ struct FriendSeriesListScreen: View {
             case .openBook, .openVolume, .follow, .unfollow, .selectFilter: break
             }
         }
-        .overlay {
-            if loaded, sagas.isEmpty {
-                EmptyState(
-                    systemImage: "square.stack",
-                    title: "Aucune série",
-                    message: "Aucune série n'a été ajoutée à cette bibliothèque."
-                )
-            }
-        }
         .scrollAwayBar(String(localized: "Séries"))
         .pushesDetail(item: $openSaga) { saga in
             SeriesScreen(seriesId: saga.id, friend: SeriesFriend(id: friendId, name: friendName))

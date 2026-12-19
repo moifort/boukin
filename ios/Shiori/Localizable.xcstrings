@@ -3209,6 +3209,22 @@
         }
       }
     },
+    "Aucun auteur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No authors"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun auteur"
+          }
+        }
+      }
+    },
     "Aucun auteur préféré" : {
       "localizations" : {
         "en" : {
@@ -3557,6 +3573,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun livre trouvé, essayez un autre titre"
+          }
+        }
+      }
+    },
+    "Aucun narrateur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No narrators"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun narrateur"
           }
         }
       }
@@ -11433,6 +11465,22 @@
         }
       }
     },
+    "Les auteurs de vos livres apparaîtront ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The authors of your books will appear here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les auteurs de vos livres apparaîtront ici."
+          }
+        }
+      }
+    },
     "Les découvertes de %@" : {
       "localizations" : {
         "en" : {
@@ -11545,6 +11593,22 @@
         }
       }
     },
+    "Les livres que vous voulez lire apparaîtront ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The books you want to read will appear here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les livres que vous voulez lire apparaîtront ici."
+          }
+        }
+      }
+    },
     "Les livres à lire et ceux en cours s'afficheront ici." : {
       "localizations" : {
         "en" : {
@@ -11557,6 +11621,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les livres à lire et ceux en cours s'afficheront ici."
+          }
+        }
+      }
+    },
+    "Les narrateurs de vos livres audio apparaîtront ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The narrators of your audiobooks will appear here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les narrateurs de vos livres audio apparaîtront ici."
           }
         }
       }
@@ -11637,6 +11717,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les séries de vos livres apparaîtront ici."
+          }
+        }
+      }
+    },
+    "Les séries de votre liste d'envies apparaîtront ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The series on your wishlist will appear here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les séries de votre liste d'envies apparaîtront ici."
           }
         }
       }

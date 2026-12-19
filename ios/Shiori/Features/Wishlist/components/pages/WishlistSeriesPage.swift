@@ -59,7 +59,11 @@ struct WishlistSeriesPage: View {
             if series.isEmpty, isLoading {
                 ProgressView()
             } else if series.isEmpty {
-                EmptyState(systemImage: "square.stack", title: "Aucune série", message: "Aucune série ne correspond à ces filtres.")
+                if selectedGenre == nil, selectedFormat == nil {
+                    EmptyState(systemImage: "square.stack", title: "Aucune série", message: "Les séries de votre liste d'envies apparaîtront ici.")
+                } else {
+                    EmptyState(systemImage: "square.stack", title: "Aucune série", message: "Aucune série ne correspond à ces filtres.")
+                }
             }
         }
     }

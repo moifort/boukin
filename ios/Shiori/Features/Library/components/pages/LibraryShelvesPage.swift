@@ -72,13 +72,9 @@ struct LibraryShelvesPage: View {
     @ViewBuilder private var header: some View {
         VStack(alignment: .leading, spacing: 16) {
             if !shelves.isEmpty {
-                LibraryLinkRows(
-                    showsSeries: !shelves.series.isEmpty,
-                    showsAuthors: !shelves.authors.isEmpty,
-                    showsNarrators: !shelves.narrators.isEmpty,
-                    showsPile: shelves.offersPile,
-                    onAction: onAction
-                )
+                // Every list is offered, as on a friend's page: an empty one
+                // says so. The narrators wait for an audiobook.
+                LibraryLinkRows(showsNarrators: !shelves.narrators.isEmpty, onAction: onAction)
             }
             if formats.count > 1 {
                 FilterPills(
