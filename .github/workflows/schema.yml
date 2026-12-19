@@ -5,22 +5,17 @@ name: Schema
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'site/**'
-      - 'docs/**'
-      - 'README.md'
-      - 'CLAUDE.md'
+    paths:
+      - 'shared/schema.graphql'
+      - 'scripts/deprecations/**'
+      - '.github/workflows/schema.yml'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - 'site/**'
-      - 'docs/**'
-      - 'README.md'
-      - 'CLAUDE.md'
+    paths:
+      - 'shared/schema.graphql'
+      - 'scripts/deprecations/**'
+      - '.github/workflows/schema.yml'
 
-# A newer push to the same branch, or to the same pull request, makes this run
-# pointless: it is cancelled rather than left to use a runner for nothing. Keyed on
-# the workflow file and the ref, since the three test workflows share one name.
 concurrency:
   group: ${{ github.workflow_ref }}
   cancel-in-progress: true
@@ -36,7 +31,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # the diff reads the schema at the base commit
-      # Pinned to match package.json bun-types (1.4.5) and the test workflows.
+          filter: blob:none
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version

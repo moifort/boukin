@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write   # Workload Identity Federation for the least-privilege CI cache SA
 
 # Shared with release-ios.yml: two uploads at once would race for the same build number.
 concurrency:

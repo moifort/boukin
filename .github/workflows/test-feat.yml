@@ -6,15 +6,14 @@ on:
   pull_request:
     branches: [main]
     paths-ignore:
+      - 'ios/**'
+      - 'android/**'
       - 'site/**'
       - 'docs/**'
       - 'README.md'
       - 'CLAUDE.md'
+      - 'AGENTS.md'
 
-# A newer push to the same branch, or to the same pull request, makes this run
-# pointless: it is cancelled rather than left to use a runner for nothing. Named by
-# hand: called from Deploy, github.workflow_ref is Deploy's, the same for all three,
-# and they would cancel one another.
 concurrency:
   group: tests-feat-${{ github.ref }}
   cancel-in-progress: true
@@ -28,8 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Pinned: Bun 1.5.0 re-evaluates modules depending on mock.module() across test files
-      # while keeping builder.ts cached, triggering duplicate Pothos typename errors.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version

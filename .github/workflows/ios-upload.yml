@@ -26,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write   # Workload Identity Federation for the least-privilege CI cache SA
 
 jobs:
   # The build number is the commit count, so it names a commit: a build that already exists
@@ -90,6 +91,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # sentry-cli set-commits --local reads the history
+          filter: blob:none
 
       - name: Select the latest final Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -154,18 +156,70 @@ jobs:
           rm -f "$CERT_PATH"
           security find-identity -v -p codesigning "$KEYCHAIN"
 
-      - name: Generate Apollo GraphQL code (gitignored, regenerated per build)
+      - name: Compute cache keys
         run: |
           set -euo pipefail
-          # Resolve SPM so the apollo-ios checkout (and its bundled CLI) exists.
-          xcodebuild -resolvePackageDependencies \
-            -project ios/Shiori.xcodeproj -scheme Shiori
-          # Apollo 2.x ships the CLI as a tarball inside the checkout — extract it.
-          CLI_DIR=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d \
-            -path "*/SourcePackages/checkouts/apollo-ios/CLI" | head -1)
-          tar -xzf "$CLI_DIR/apollo-ios-cli.tar.gz" -C "$CLI_DIR"
-          chmod +x "$CLI_DIR/apollo-ios-cli"
+          resolved=ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          spm_hash=$(shasum -a 256 "$resolved" | cut -c1-16)
+          xcode=$(basename "$MD_APPLE_SDK_ROOT" .app)
+          echo "SPM_KEY=spm-device-v2-${spm_hash}" >> "$GITHUB_ENV"
+          echo "CAS_KEY=cas-ios-arc-v1-${xcode}-${spm_hash}" >> "$GITHUB_ENV"
+          echo "CI_CACHE_BUCKET=${{ vars.GCP_PROJECT_ID }}-ci-cache" >> "$GITHUB_ENV"
+
+      - name: Authenticate to GCS CI cache
+        id: gcs-auth
+        if: ${{ vars.GCP_PROJECT_ID != '' && secrets.GCP_WIF_PROVIDER != '' }}
+        continue-on-error: true
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: shiori-ci-cache@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 3600s
+
+      - name: Restore Swift packages & generate Apollo GraphQL code
+        env:
+          GCS_ACCESS_TOKEN: ${{ steps.gcs-auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          CLI_DIR="$RUNNER_TEMP/SourcePackages/checkouts/apollo-ios/CLI"
+          if scripts/ci-cache.sh restore "$CI_CACHE_BUCKET" "$SPM_KEY" "" "$RUNNER_TEMP/SourcePackages" \
+            && [ -f "$RUNNER_TEMP/SourcePackages/workspace-state.json" ] && [ -d "$CLI_DIR" ]; then
+            echo "SPM cache hit ($SPM_KEY) — skipping resolvePackageDependencies"
+          else
+            xcodebuild -resolvePackageDependencies \
+              -project ios/Shiori.xcodeproj -scheme Shiori \
+              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+              -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+              -onlyUsePackageVersionsFromResolvedFile
+            # Keep every xcframework intact (with _CodeSignature) for App Store validation;
+            # strip only the 966 MB of bare git repositories.
+            rm -rf "$RUNNER_TEMP/SourcePackages/repositories"
+            if [ ! -x "$CLI_DIR/apollo-ios-cli" ]; then
+              tar -xzf "$CLI_DIR/apollo-ios-cli.tar.gz" -C "$CLI_DIR"
+              chmod +x "$CLI_DIR/apollo-ios-cli"
+            fi
+            scripts/ci-cache.sh save "$CI_CACHE_BUCKET" "$SPM_KEY" "$RUNNER_TEMP/SourcePackages" 3000
+          fi
+          if [ ! -x "$CLI_DIR/apollo-ios-cli" ]; then
+            tar -xzf "$CLI_DIR/apollo-ios-cli.tar.gz" -C "$CLI_DIR"
+            chmod +x "$CLI_DIR/apollo-ios-cli"
+          fi
           (cd ios && "$CLI_DIR/apollo-ios-cli" generate)
+
+      - name: Restore Archive compilation cache
+        id: cas-restore
+        if: steps.gcs-auth.outputs.access_token != ''
+        env:
+          GCS_ACCESS_TOKEN: ${{ steps.gcs-auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          if scripts/ci-cache.sh restore "$CI_CACHE_BUCKET" "$CAS_KEY" "" "$RUNNER_TEMP/CompilationCache"; then
+            before=$(du -sk "$RUNNER_TEMP/CompilationCache" | awk '{print $1}')
+            echo "before_kb=$before" >> "$GITHUB_OUTPUT"
+          else
+            echo "before_kb=0" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install the App Store provisioning profiles
         env:
@@ -209,16 +263,52 @@ jobs:
           # The log goes to a file as well: on failure its error lines become annotations
           # at the top of the run (scripts/xcode-errors.sh), where a truncated log view
           # cannot hide them. pipefail keeps xcodebuild's exit code through tee.
-          mkdir -p build/logs
+          mkdir -p build/logs "$RUNNER_TEMP/CompilationCache"
           xcodebuild -project ios/Shiori.xcodeproj -scheme Shiori \
             -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -disableAutomaticPackageResolution \
+            -onlyUsePackageVersionsFromResolvedFile \
             -archivePath build/Shiori.xcarchive \
             MARKETING_VERSION="$MARKETING" \
             CURRENT_PROJECT_VERSION="$BUILD" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            "COMPILATION_CACHE_CAS_PATH=$RUNNER_TEMP/CompilationCache" \
+            SWIFT_ENABLE_PREFIX_MAPPING=YES \
+            SWIFT_ENABLE_PROJECT_PREFIX_MAPPING=YES \
+            CLANG_ENABLE_PREFIX_MAPPING=YES \
+            CLANG_ENABLE_PROJECT_PREFIX_MAPPING=YES \
+            "SWIFT_OTHER_PREFIX_MAPPINGS=$RUNNER_TEMP/DerivedData=/^dd $GITHUB_WORKSPACE=/^wt $RUNNER_TEMP/SourcePackages=/^sp" \
+            "CLANG_OTHER_PREFIX_MAPPINGS=$RUNNER_TEMP/DerivedData=/^dd $GITHUB_WORKSPACE=/^wt $RUNNER_TEMP/SourcePackages=/^sp" \
             archive 2>&1 | tee "build/logs/archive.log" || {
             scripts/xcode-errors.sh "build/logs/archive.log" --annotate
             exit 1
           }
+
+      - name: Save Archive compilation cache
+        if: steps.gcs-auth.outputs.access_token != ''
+        env:
+          GCS_ACCESS_TOKEN: ${{ steps.gcs-auth.outputs.access_token }}
+          BEFORE_KB: ${{ steps.cas-restore.outputs.before_kb || '0' }}
+        run: |
+          set -euo pipefail
+          after_kb=$(du -sk "$RUNNER_TEMP/CompilationCache" | awk '{print $1}')
+          delta_kb=$((after_kb - BEFORE_KB))
+          echo "Archive CompilationCache: $((after_kb / 1024)) MB (delta +$((delta_kb / 1024)) MB)"
+          if [ "$BEFORE_KB" -eq 0 ] || [ "$delta_kb" -gt 5120 ]; then
+            scripts/ci-cache.sh save "$CI_CACHE_BUCKET" "$CAS_KEY" "$RUNNER_TEMP/CompilationCache" 2500
+          else
+            echo "Archive CompilationCache barely changed — skipping upload"
+          fi
+
+      - name: Cache sentry-cli
+        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/sentry-cli
+          key: sentry-cli-3.8.2-${{ runner.os }}-${{ runner.arch }}
 
       - name: Upload the debug symbols to Sentry
         env:
@@ -234,21 +324,25 @@ jobs:
             echo "::warning::SENTRY_AUTH_TOKEN is unset — shipping a build Sentry cannot symbolicate"
             exit 0
           fi
-          # Pinned: since 2026-12-04 the installer defaults to v4, which ships `sentry`
-          # and no longer `sentry-cli`.
-          curl -sL https://sentry.io/get-cli/ | SENTRY_CLI_VERSION=3.8.2 bash
+          SENTRY_BIN="$HOME/.local/share/sentry-cli/sentry-cli"
+          if [ ! -x "$SENTRY_BIN" ]; then
+            mkdir -p "$(dirname "$SENTRY_BIN")"
+            # Pinned: since 2026-12-04 the installer defaults to v4, which ships `sentry`
+            # and no longer `sentry-cli`.
+            curl -sL https://sentry.io/get-cli/ | SENTRY_CLI_VERSION=3.8.2 INSTALL_DIR="$(dirname "$SENTRY_BIN")" bash
+          fi
           # --include-sources bundles the Swift sources alongside the symbols, so
           # an issue shows the code around the crashing line instead of just its
           # number.
-          sentry-cli debug-files upload --include-sources build/Shiori.xcarchive/dSYMs
+          "$SENTRY_BIN" debug-files upload --include-sources build/Shiori.xcarchive/dSYMs
           # The Cocoa SDK stamps this exact release on every event it sends, so
           # declaring it here with its commits is what lets an issue name the
           # change that introduced it. --local reads the git history directly:
           # no Sentry-GitHub integration to configure.
           RELEASE="com.polyforms.shiori.app@$MARKETING+$BUILD"
-          sentry-cli releases new "$RELEASE"
-          sentry-cli releases set-commits "$RELEASE" --local --ignore-missing
-          sentry-cli releases finalize "$RELEASE"
+          "$SENTRY_BIN" releases new "$RELEASE"
+          "$SENTRY_BIN" releases set-commits "$RELEASE" --local --ignore-missing
+          "$SENTRY_BIN" releases finalize "$RELEASE"
 
       - name: Export a signed .ipa (manual signing)
         run: |

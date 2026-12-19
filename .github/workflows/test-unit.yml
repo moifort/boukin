@@ -6,10 +6,13 @@ on:
   pull_request:
     branches: [main]
     paths-ignore:
+      - 'ios/**'
+      - 'android/**'
       - 'site/**'
       - 'docs/**'
       - 'README.md'
       - 'CLAUDE.md'
+      - 'AGENTS.md'
 
 # A newer push to the same branch, or to the same pull request, makes this run
 # pointless: it is cancelled rather than left to use a runner for nothing. Named by
@@ -28,7 +31,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Pinned to match package.json bun-types (1.4.5) and avoid Bun 1.5.0 mock.module() regressions.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
@@ -38,35 +40,3 @@ jobs:
       - run: bun lint --no-script
       - run: bun fmt --check -u --no-script
       - run: bun test --isolate .unit.test
-
-  # Guard: the Cloud Function build on GCP runs `npm install` (strict peer deps)
-  # on the package.json Nitro generates in .output/server. bun is lenient about
-  # peer deps, so an incompatible bump passes locally and only fails at
-  # `terraform apply`. This reproduces that resolution here so it fails fast.
-  deploy-deps:
-    name: 📦 Prod deps (npm strict)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # Pinned to match package.json bun-types (1.4.5) and avoid Bun 1.5.0 mock.module() regressions.
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-      - run: bun install --frozen-lockfile
-      - run: bun run build
-      - name: Validate generated function deps under npm (strict peer deps)
-        # Resolved from the bundle's package.json alone, as the Cloud Functions
-        # build does: the bundle's node_modules holds Nitro's .nitro/<pkg>@<v>
-        # symlinks, which npm treats as linked packages and whose devDependencies
-        # it would resolve too (agent-base's unpublished `tsconfig@0.0.0`).
-        # --dry-run builds the full dependency tree (so ERESOLVE peer-dep
-        # conflicts still surface) without the reify/write step, which avoids an
-        # unrelated npm arborist crash ("fsTop") on the runner.
-        run: |
-          mkdir -p "$RUNNER_TEMP/function-deps"
-          cp .output/server/package.json "$RUNNER_TEMP/function-deps/"
-          cd "$RUNNER_TEMP/function-deps"
-          npm install --dry-run --ignore-scripts

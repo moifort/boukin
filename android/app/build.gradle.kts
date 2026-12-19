@@ -104,6 +104,11 @@ android {
         // configChanges, so a system or per-app language change recreates it and every screen
         // reads the new locale; the app's formatters (DateText, L) read the default throughout.
         disable += "NonObservableLocale"
+        // Test sources are never shipped; skipping them drops lintAnalyzeDebugUnitTest and
+        // lintAnalyzeDebugAndroidTest without relaxing any check on the app itself.
+        ignoreTestSources = true
+        // Release builds run :app:lintDebug explicitly; skip duplicate lintVitalRelease.
+        checkReleaseBuilds = false
     }
 
     testOptions {

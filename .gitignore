@@ -17,6 +17,13 @@ output
 # iOS / Xcode
 .DS_Store
 *.xcworkspace
+!ios/Shiori.xcodeproj/project.xcworkspace/
+ios/Shiori.xcodeproj/project.xcworkspace/*
+!ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/
+ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/*
+!ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 xcuserdata/
 build/
 *.xcarchive
