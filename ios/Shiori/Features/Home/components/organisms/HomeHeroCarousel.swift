@@ -553,6 +553,7 @@ struct HomeHeroCarousel: View {
             title: suggestion.title,
             meta: suggestion.authors.joined(separator: ", "),
             reason: nil,
+            ratingAsked: suggestion.cover,
             whyChosen: suggestion,
             isTurnedDown: choices.isTurnedDown(suggestion),
             onOpen: { onOpen(suggestion) }
@@ -826,6 +827,8 @@ struct HomeHeroCarousel: View {
         meta: String,
         reason: String?,
         rating: CommunityRating? = nil,
+        /// A book whose readers' line is asked once the page is drawn.
+        ratingAsked: Book? = nil,
         whyChosen: Suggestion? = nil,
         countdown: String? = nil,
         leafDate: String? = nil,
@@ -865,6 +868,8 @@ struct HomeHeroCarousel: View {
                     if let rating {
                         CommunityRatingLine(rating: rating)
                             .padding(.top, 6)
+                    } else if let ratingAsked {
+                        LookedUpCommunityRatingLine(book: ratingAsked, topPadding: 6)
                     }
                     // Always in full: the carousel grows to the longest.
                     if let reason, !reason.isEmpty {

@@ -34,6 +34,52 @@ struct CommunityRatingLine: View {
     }
 }
 
+/// The readers' line of a book shown outside its page — a discovery's card —
+/// asked of the server once drawn, as the page asks it. A stack even while
+/// empty, so its task starts; it takes no room in a stack without spacing.
+struct LookedUpCommunityRatingLine: View {
+    let book: Book
+    var topPadding: CGFloat = 4
+
+    @Environment(\.communityRatingSource) private var communityRatingSource
+    @State private var lookedUp: CommunityRating?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let rating = book.shownCommunityRating ?? lookedUp {
+                CommunityRatingLine(rating: rating)
+                    .padding(.top, topPadding)
+                    .transition(.opacity)
+            }
+        }
+        .task(id: CommunityRatingAsk(book: book)) {
+            guard book.shownCommunityRating == nil, let communityRatingSource else { return }
+            lookedUp = nil
+            let rating = await communityRatingSource(book)
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth) { lookedUp = rating }
+        }
+    }
+}
+
+/// What names a book for its rating: another title, author or language is
+/// another question.
+struct CommunityRatingAsk: Hashable {
+    let id: String
+    let title: String
+    let author: String?
+    let language: BookLanguage?
+    let format: BookFormat
+
+    init(book: Book) {
+        id = book.id
+        title = book.title
+        author = book.authors.first
+        language = book.language
+        format = book.format
+    }
+}
+
 extension EnvironmentValues {
     /// Where a hero asks what readers make of a book its record does not
     /// rate yet. Nil in previews: the line is then drawn from the book alone.

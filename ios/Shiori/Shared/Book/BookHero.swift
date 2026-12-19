@@ -153,6 +153,7 @@ struct BookHero<Actions: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: CommunityRatingAsk(book: book)) { await lookUpCommunityRating() }
         .copyable([
             CopyableValue(title: "Copier le titre", value: book.title),
             CopyableValue(title: "Copier l'auteur", value: book.authors.joined(separator: ", ")),
@@ -247,20 +248,22 @@ struct BookHero<Actions: View>: View {
     /// What readers make of the book, under who wrote and who reads it: the
     /// stars as a row draws them, then the average and how many rated it.
     @ViewBuilder private var communityLine: some View {
-        Group {
-            if let rating = book.shownCommunityRating ?? lookedUpRating {
-                CommunityRatingLine(rating: rating)
-                    .padding(.top, 2)
-                    .transition(.opacity)
-            }
+        if let rating = book.shownCommunityRating ?? lookedUpRating {
+            CommunityRatingLine(rating: rating)
+                .padding(.top, 2)
+                .transition(.opacity)
         }
-        .task(id: CommunityRatingAsk(book: book)) {
-            guard book.shownCommunityRating == nil, let communityRatingSource else { return }
-            lookedUpRating = nil
-            let rating = await communityRatingSource(book)
-            guard !Task.isCancelled else { return }
-            withAnimation(.smooth) { lookedUpRating = rating }
-        }
+    }
+
+    /// Asks what readers make of a book its record does not rate yet. Set on
+    /// the column, never on the line: a line not drawn yet is no view, and a
+    /// task on it would never start.
+    private func lookUpCommunityRating() async {
+        guard book.shownCommunityRating == nil, let communityRatingSource else { return }
+        lookedUpRating = nil
+        let rating = await communityRatingSource(book)
+        guard !Task.isCancelled else { return }
+        withAnimation(.smooth) { lookedUpRating = rating }
     }
 
     /// What the edition is, in outlined tags over the saga: only a foreign
@@ -416,24 +419,5 @@ extension BookState {
     book.format = .audiobook
     return ScrollView {
         BookHero(book: book, state: .reading(of: book), isDownloaded: true) { EmptyView() }
-    }
-}
-
-
-/// What names a book for its rating: another title, author or language is
-/// another question.
-private struct CommunityRatingAsk: Hashable {
-    let id: String
-    let title: String
-    let author: String?
-    let language: BookLanguage?
-    let format: BookFormat
-
-    init(book: Book) {
-        id = book.id
-        title = book.title
-        author = book.authors.first
-        language = book.language
-        format = book.format
     }
 }
