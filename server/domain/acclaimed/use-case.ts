@@ -23,6 +23,10 @@ import { createLogger } from '~/system/logger'
 
 const logger = createLogger('acclaimed')
 
+/** How a chart is read: raised whenever its parsing changes what it keeps, so
+ *  a run forced the same month reads again the charts an older one kept. */
+const CHART_READING = 2
+
 const isSameMonth = (a: Date, b: Date) =>
   a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth()
 
@@ -125,7 +129,9 @@ export namespace AcclaimedUseCase {
   ): Promise<{ read: number; failed: number }> => {
     const kept = await AcclaimedQuery.chartsByIds(STORE_CHARTS.map((chart) => chart.id))
     const readThisMonth = new Set(
-      kept.filter((chart) => isSameMonth(chart.readAt, now)).map((chart) => chart.id),
+      kept
+        .filter((chart) => isSameMonth(chart.readAt, now) && chart.reading === CHART_READING)
+        .map((chart) => chart.id),
     )
     const due = STORE_CHARTS.filter((chart) => !readThisMonth.has(chart.id))
     forgetSessions()
@@ -173,6 +179,7 @@ const readCharts = async (
       genres: [...chart.genres],
       books,
       readAt: now,
+      reading: CHART_READING,
     })
     logger.info('store chart read', { chart: chart.id, listed: charted.length, kept: books.length })
   }

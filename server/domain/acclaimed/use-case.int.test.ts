@@ -105,6 +105,20 @@ describe('the monthly chart pass', () => {
     expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ books: [] })
   })
 
+  test('a pass forced again the same month reads a chart an older reading kept', async () => {
+    fake.seed('acclaimed-charts', 'fr~fantasy', {
+      id: 'fr~fantasy',
+      language: 'fr',
+      genres: ['fantasy'],
+      books: [],
+      readAt: now,
+    })
+    await AcclaimedUseCase.watchCharts(now, 0)
+
+    expect(chartsAsked).toContain('fr~fantasy')
+    expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ reading: 2 })
+  })
+
   test('a pass forced again the same month asks only the charts not read', async () => {
     stores = { 'fr~fantasy': 'down' }
     await AcclaimedUseCase.watchCharts(now, 0)

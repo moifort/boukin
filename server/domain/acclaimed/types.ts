@@ -61,6 +61,9 @@ export type AcclaimedChart = {
   genres: Genre[]
   books: AcclaimedBook[]
   readAt: Date
+  /** The reading that kept it, `CHART_READING` when current: absent on a chart
+   *  read before the first change to how a chart is read. */
+  reading?: number
 }
 
 /** An acclaimed book the reader turned down: left out of their rail until they
