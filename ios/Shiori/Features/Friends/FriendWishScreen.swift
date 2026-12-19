@@ -6,6 +6,7 @@ import SwiftUI
 struct FriendWishScreen: View {
     private let coverClient: ReleaseCoverClient
     private let friendAvatar: AccountAvatar
+    @State private var choosesCover = false
     @State private var openedFromSaga: ReleaseSagaDestination?
     @State private var openFriend: FriendPageDestination?
     private let friendId: String
@@ -57,7 +58,8 @@ struct FriendWishScreen: View {
             onOpenSagaLacking: { openedFromSaga = .lacking($0) },
             onOpenFriend: {
                 openFriend = FriendPageDestination(friendId: friendId, name: viewModel.friendName, avatar: friendAvatar)
-            }
+            },
+            onChooseCover: { choosesCover = true }
         )
         .pushesDetail(item: $openFriend) { friend in
             FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
@@ -65,6 +67,13 @@ struct FriendWishScreen: View {
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
+        .releaseCoverPicker(
+            isPresented: $choosesCover,
+            book: viewModel.shown,
+            releaseKey: viewModel.releaseKey,
+            client: coverClient,
+            onChosen: viewModel.drawCover
+        )
         .alert(
             "Action impossible",
             isPresented: .init(get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } })

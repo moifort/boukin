@@ -4,7 +4,8 @@ import SwiftUI
 /// does not hold is (`UnownedBookPage`): the hero over the cover's colours,
 /// the white button that orders it from its store, the "+" that puts it on the
 /// pile, among the books read or on the wishlist. Then its summary, its saga
-/// and its facts. No "…": nothing of it is the reader's yet.
+/// and its facts. Its "…" picks another cover, for every reader, and
+/// reports an error on the page.
 /// Pure and previewable.
 struct AuthorWorkPage: View {
     /// The work once described, as a book's page draws it.
@@ -31,6 +32,8 @@ struct AuthorWorkPage: View {
     var onOpenSaga: () -> Void = {}
     var onOpenSagaVolume: (Book) -> Void = { _ in }
     var onOpenSagaLacking: (DiscoveredVolume) -> Void = { _ in }
+    /// "Couverture" in the "…": another cover for the book, for every reader.
+    var onChooseCover: (() -> Void)? = nil
 
     var body: some View {
         UnownedBookPage(
@@ -58,7 +61,8 @@ struct AuthorWorkPage: View {
             onToggleBell: {},
             onOpenSaga: onOpenSaga,
             onOpenVolume: onOpenSagaVolume,
-            onOpenLacking: onOpenSagaLacking
+            onOpenLacking: onOpenSagaLacking,
+            onChooseCover: onChooseCover
         )
     }
 

@@ -6,6 +6,8 @@ import SwiftUI
 struct AuthorWorkScreen: View {
     /// Called on the way back when something was added from here.
     private let onChanged: () -> Void
+    private let coverClient: ReleaseCoverClient
+    @State private var choosesCover = false
     @State private var openedFromSaga: ReleaseSagaDestination?
     @State private var viewModel: AuthorWorkViewModel
     @Environment(\.dismiss) private var dismissPresentation
@@ -22,9 +24,11 @@ struct AuthorWorkScreen: View {
         client: DiscoverClient = .live,
         origin: BookOrigin.Kind = .author,
         wishOrigin: Wish.Origin = .author,
+        coverClient: ReleaseCoverClient = .live,
         onChanged: @escaping () -> Void = {}
     ) {
         self.onChanged = onChanged
+        self.coverClient = coverClient
         _viewModel = State(initialValue: AuthorWorkViewModel(
             work: work, item: item, author: author, client: client, origin: origin, wishOrigin: wishOrigin
         ))
@@ -48,11 +52,19 @@ struct AuthorWorkScreen: View {
             sagaCurrentId: viewModel.saga.currentId,
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
             onOpenSagaVolume: { openedFromSaga = .volume($0) },
-            onOpenSagaLacking: { openedFromSaga = .lacking($0) }
+            onOpenSagaLacking: { openedFromSaga = .lacking($0) },
+            onChooseCover: { choosesCover = true }
         )
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
+        .releaseCoverPicker(
+            isPresented: $choosesCover,
+            book: viewModel.shown,
+            releaseKey: viewModel.releaseKey,
+            client: coverClient,
+            onChosen: viewModel.drawCover
+        )
         .onDisappear { if viewModel.changedLibrary { onChanged() } }
         .alert(
             "Action impossible",
@@ -71,7 +83,8 @@ struct AuthorWorkScreen: View {
             work: .preview,
             item: .authorWork(authorKey: "stuart-turton", title: AuthorWork.preview.title),
             author: "Stuart Turton",
-            client: .preview
+            client: .preview,
+            coverClient: .preview
         )
     }
 }

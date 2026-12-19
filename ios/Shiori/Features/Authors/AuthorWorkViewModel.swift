@@ -34,6 +34,11 @@ final class AuthorWorkViewModel {
     var shown: Book { describer.release.book(id: "work-\(work.id)") }
     var storeURL: URL? { describer.release.storeURL }
     var isDescribing: Bool { describer.isDescribing }
+    /// The release the page shows: its cover is picked for every reader.
+    var releaseKey: String { describer.release.key }
+
+    /// The cover picked for it, drawn at once.
+    func drawCover(_ url: URL) { describer.drawCover(url) }
 
     func describe() async { await describer.describe() }
 

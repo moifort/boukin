@@ -6,8 +6,8 @@ import SwiftUI
 /// the "+" that puts it on the pile or among the books read, and "Envie",
 /// which wishes for it on the reader's own list. Then its summary, its saga
 /// and its facts. Whose list it is on sits in the bar, as on every page of a
-/// friend's book; no "…": no bell, no "Retirer", no cover to pick, the
-/// friend's list is theirs.
+/// friend's book. Its "…" picks another cover, for every reader; no bell, no
+/// "Retirer": the friend's list is theirs.
 /// Pure and previewable.
 struct FriendWishPage: View {
     let wish: Wish
@@ -39,6 +39,8 @@ struct FriendWishPage: View {
     var onOpenSagaLacking: (DiscoveredVolume) -> Void = { _ in }
     /// The friend's own page, from their avatar and name in the bar.
     var onOpenFriend: (() -> Void)? = nil
+    /// "Couverture" in the "…": another cover for the book, for every reader.
+    var onChooseCover: (() -> Void)? = nil
 
     var body: some View {
         UnownedBookPage(
@@ -66,7 +68,8 @@ struct FriendWishPage: View {
             onToggleBell: {},
             onOpenSaga: onOpenSaga,
             onOpenVolume: onOpenSagaVolume,
-            onOpenLacking: onOpenSagaLacking
+            onOpenLacking: onOpenSagaLacking,
+            onChooseCover: onChooseCover
         )
         // Whose list it is, in the bar, as a friend's book page says whose book it is.
         .toolbar {

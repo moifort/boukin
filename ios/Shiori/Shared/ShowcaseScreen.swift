@@ -807,7 +807,8 @@ struct ShowcaseScreen: View {
                         ),
                         item: .authorWork(authorKey: "stuart-turton", title: AuthorWork.preview.title),
                         author: "Stuart Turton",
-                        client: Self.authorWorkClient
+                        client: Self.authorWorkClient,
+                        coverClient: .preview
                     )
                     .environment(\.detailClosing, .pushed)
                 }
