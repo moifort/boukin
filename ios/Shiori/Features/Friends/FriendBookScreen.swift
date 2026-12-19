@@ -23,6 +23,9 @@ struct FriendBookScreen: View {
 
     @State private var viewModel: FriendBookViewModel
     @State private var showsSaga = false
+    @State private var choosesCover = false
+    /// The cover picked here, drawn over the friend's.
+    @State private var drawnCover: URL?
     @State private var openAwaited: AwaitedEdition?
     @State private var openAuthor: AuthorDestination?
     @State private var openNarrator: NarratorDestination?
@@ -63,7 +66,8 @@ struct FriendBookScreen: View {
                     isRecommended: isRecommended,
                     opinions: viewModel.opinions,
                     sagaVolumes: viewModel.sagaVolumes,
-                    isCompleting: viewModel.isPartial
+                    isCompleting: viewModel.isPartial,
+                    drawnCover: drawnCover
                 ) { action in
                     switch action {
                     case .openSeries: showsSaga = true
@@ -76,6 +80,7 @@ struct FriendBookScreen: View {
                     case let .awaitEdition(format): viewModel.awaitEdition(format)
                     case let .wish(format): await viewModel.wish(format)
                     case let .openVolume(volume): openVolume = volume
+                    case .chooseCover: choosesCover = true
                     case .openFriend:
                         openFriend = FriendPageDestination(
                             friendId: viewModel.friendId, name: friendName, avatar: entry.ownerAvatar
@@ -93,6 +98,11 @@ struct FriendBookScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .editionCoverPicker(
+            isPresented: $choosesCover,
+            book: viewModel.entry?.book ?? Book(id: "", title: "", authors: [], status: .toRead),
+            onChosen: { url in withAnimation(.smooth) { drawnCover = url } }
+        )
         .task { await viewModel.load() }
         .task { await viewModel.loadAudio() }
         .task { await viewModel.loadOffer() }

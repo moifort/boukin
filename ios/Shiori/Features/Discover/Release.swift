@@ -216,6 +216,22 @@ enum ReleaseAPI {
     /// Draws the release with the cover picked, in every list and on every
     /// page, for every reader. Answers the cover now drawn. Every open list
     /// reloads on the notice, its tile drawn anew.
+    /// The key of the shared record of the edition a page draws — a
+    /// friend's book, a recording, a saga's annex volume — kept bare when
+    /// nobody kept it yet, so its cover is picked for every reader.
+    static func releaseOfEdition(_ book: Book) async throws -> String {
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.ReleaseOfEditionMutation(edition: ShioriGraphQL.EditionInput(
+                author: GraphQLHelpers.graphQLNullable(book.authors.first),
+                format: .case(book.format == .audiobook ? .audiobook : .book),
+                language: LibraryAPI.graphQLLanguage(book.language ?? BookLanguage.app ?? .fr),
+                title: book.title
+            ))
+        )
+        return data.releaseOfEdition
+    }
+
     static func chooseCover(key: String, url: URL) async throws -> URL {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,

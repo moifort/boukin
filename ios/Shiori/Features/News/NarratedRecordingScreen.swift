@@ -1,0 +1,53 @@
+import SwiftUI
+
+/// A recording a hearted narrator lent their voice to, connected: its page,
+/// and "Couverture" in the "…", which picks the recording's cover for every
+/// reader of its edition.
+struct NarratedRecordingScreen: View {
+    let card: NewsCard
+    let news: NarratorNews
+    var isWished = false
+    var wishes: NewsWishes = []
+    var coverClient: ReleaseCoverClient = .live
+    let onAction: (NewsAction) async -> Void
+
+    @State private var choosesCover = false
+    /// The cover picked here, drawn at once.
+    @State private var drawnCover: URL?
+
+    var body: some View {
+        NarratedRecordingPage(
+            card: card,
+            news: news,
+            isWished: isWished,
+            wishes: wishes,
+            onChooseCover: { choosesCover = true },
+            drawnCover: drawnCover,
+            onAction: onAction
+        )
+        .editionCoverPicker(
+            isPresented: $choosesCover,
+            book: recording,
+            client: coverClient,
+            onChosen: { url in withAnimation(.smooth) { drawnCover = url } }
+        )
+    }
+
+    /// The recording as its edition is kept: heard, in its language.
+    private var recording: Book {
+        var book = news.cover
+        book.format = .audiobook
+        if let drawnCover { book.coverURL = drawnCover }
+        return book
+    }
+}
+
+#Preview("Smoke") {
+    NavigationStack {
+        NarratedRecordingScreen(
+            card: .released(.narrator(.preview, day: .now)),
+            news: .preview,
+            coverClient: .preview
+        ) { _ in }
+    }
+}

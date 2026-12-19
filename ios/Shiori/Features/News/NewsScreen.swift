@@ -72,7 +72,7 @@ struct NewsScreen: View {
                 author: book.authors.first ?? "", origin: .discover, wishOrigin: .discovery
             )
         case let .recording(card, news):
-            NarratedRecordingPage(
+            NarratedRecordingScreen(
                 card: card,
                 news: news,
                 isWished: viewModel.wished.contains(card.key),

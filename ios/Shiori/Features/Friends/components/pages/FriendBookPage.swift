@@ -20,6 +20,9 @@ enum FriendBookAction {
     case wish(ReleaseFormat)
     /// Another volume of the saga, as the friend holds it.
     case openVolume(Book)
+    /// "Couverture" in the "…": another cover for the edition, for every
+    /// reader; the friend's own copy keeps theirs.
+    case chooseCover
 }
 
 /// What a friend's book page draws once the book is known: the reader's own
@@ -28,8 +31,9 @@ enum FriendBookAction {
 /// pill in the navigation bar, the way onto the
 /// reader's shelf where their own book has its next step, and the friend's
 /// "Coup de cœur", or else their stars, on glass beside it — then the same blocks: the summary,
-/// the facts as tiles, the editions awaited, the saga. Nothing can be corrected here, so no tile answers a
-/// tap; the friend's own remarks stay private and never reach this page.
+/// the facts as tiles, the editions awaited, the saga. Nothing of the friend's copy can be corrected here, so
+/// no tile answers a tap; its "…" picks the edition's cover for every reader. The friend's own remarks stay
+/// private and never reach this page.
 struct FriendBookPage: View {
     let entry: FriendBook
     /// The friend whose shelf it is: their saga opens as they hold it.
@@ -61,9 +65,15 @@ struct FriendBookPage: View {
     /// Opened on the cover that was tapped: the hero stands, and what the
     /// reader may do with the book waits for the book itself.
     var isCompleting = false
+    /// The cover the reader picked here, drawn over the friend's.
+    var drawnCover: URL? = nil
     let onAction: (FriendBookAction) async -> Void
 
-    private var book: Book { entry.book }
+    private var book: Book {
+        var book = entry.book
+        if let drawnCover { book.coverURL = drawnCover }
+        return book
+    }
     private var owned: Bool { entry.inLibrary || added != nil }
 
     var body: some View {
@@ -107,7 +117,7 @@ struct FriendBookPage: View {
             // A friend's book has a page of its own to be wrong about.
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(
-                    onChooseCover: nil,
+                    onChooseCover: { Task { await onAction(.chooseCover) } },
                     report: DataReportSubject(book: book, place: .friend)
                 )
             }

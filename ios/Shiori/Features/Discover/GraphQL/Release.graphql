@@ -56,3 +56,10 @@ query ReleaseCoverChoices($key: String!, $drawn: CoverUrl) {
 mutation ChooseReleaseCover($key: String!, $url: CoverUrl!) {
   chooseReleaseCover(key: $key, url: $url)
 }
+
+# The shared record of the edition a page draws — a friend's book, a recording,
+# a saga's annex volume — kept bare when nobody kept it yet: its cover is then
+# picked for every reader. Answers its key. Free.
+mutation ReleaseOfEdition($edition: EditionInput!) {
+  releaseOfEdition(edition: $edition)
+}

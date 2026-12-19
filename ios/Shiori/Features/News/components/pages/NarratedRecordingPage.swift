@@ -13,6 +13,11 @@ struct NarratedRecordingPage: View {
     /// Pushed, Back closes it; in a sheet or a Duo's pane, its ✕.
     @Environment(\.detailClosing) private var closing
     @Environment(\.dismiss) private var dismiss
+    /// "Couverture" in the "…": another cover for the recording, for every
+    /// reader. Nil draws none.
+    var onChooseCover: (() -> Void)? = nil
+    /// The cover the reader picked here, drawn over the card's.
+    var drawnCover: URL? = nil
     let onAction: (NewsAction) async -> Void
 
     var body: some View {
@@ -44,7 +49,8 @@ struct NarratedRecordingPage: View {
             },
             taken: wishes.state(of: card, isWished: isWished),
             onUndo: { await onAction(.undo(card, isWished: isWished)) },
-            onToggleBell: {}
+            onToggleBell: {},
+            onChooseCover: onChooseCover
         )
     }
 
@@ -53,6 +59,7 @@ struct NarratedRecordingPage: View {
         var book = news.cover
         book.narrators = [news.narrator]
         book.narratorKeys = [news.narratorKey]
+        if let drawnCover { book.coverURL = drawnCover }
         return book
     }
 }

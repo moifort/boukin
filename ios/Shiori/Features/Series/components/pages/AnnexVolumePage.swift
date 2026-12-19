@@ -11,12 +11,16 @@ struct AnnexVolume: Identifiable, Hashable {
     let author: String
     /// The format a "+" takes it in: the saga's.
     let format: BookFormat
+    /// The language of the edition opened, whose cover is picked.
+    var language: BookLanguage? = nil
 
     var id: String { volume.id }
 
     /// Drawn as a book to have is.
     var book: Book {
-        Book(id: "annex-\(id)", title: title, authors: [author], format: format, coverURL: coverURL, status: .toRead)
+        var book = Book(id: "annex-\(id)", title: title, authors: [author], format: format, coverURL: coverURL, status: .toRead)
+        book.language = language
+        return book
     }
 }
 
@@ -29,12 +33,17 @@ struct AnnexVolumePage: View {
     /// Pushed, Back closes it; in a sheet or a Duo's pane, its ✕.
     @Environment(\.detailClosing) private var closing
     @Environment(\.dismiss) private var dismiss
+    /// "Couverture" in the "…": another cover for the volume, for every
+    /// reader of its edition. Nil draws none.
+    var onChooseCover: (() -> Void)? = nil
+    /// The cover the reader picked here, drawn over the saga's.
+    var drawnCover: URL? = nil
     /// The pile or the books read, in the format of the menu's section.
     let onAdd: (ReadingStatus, BookFormat) async -> Void
 
     var body: some View {
         UnownedBookPage(
-            book: annex.book,
+            book: shown,
             releaseDate: annex.volume.publishedIn.map(String.init),
             isDescribing: false,
             store: nil,
@@ -46,8 +55,15 @@ struct AnnexVolumePage: View {
             onClose: { closing.close(dismiss) },
             additions: [.pile, .read],
             onAddInFormat: { addition, format in await onAdd(addition == .read ? .read : .toRead, format) },
-            onToggleBell: {}
+            onToggleBell: {},
+            onChooseCover: onChooseCover
         )
+    }
+
+    private var shown: Book {
+        var book = annex.book
+        if let drawnCover { book.coverURL = drawnCover }
+        return book
     }
 }
 
