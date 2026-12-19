@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { graphql } from 'graphql'
 import type { UserId } from '~/domain/shared/types'
-import { type FakeFirestore, fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
+import { fakeDb, type FakeFirestore, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 /** Stands in for Open Library: a cover for every book but the ones it misses. */
@@ -389,8 +389,7 @@ describe('an awaited edition’s release', () => {
 
     const listed = await as(bob)(`{ wishlist { awaited { id release { ${RELEASE} } } } }`)
     const wishlist = listed.data?.wishlist as
-      | { awaited: { id: string; release: unknown }[] }
-      | undefined
+      { awaited: { id: string; release: unknown }[] } | undefined
     const awaited = wishlist?.awaited[0]
     const opened = await as(bob)(
       `mutation ($id: AwaitedEditionId!) { describeReleaseOf(item: { awaitedEditionId: $id }) { ${RELEASE} } }`,

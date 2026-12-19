@@ -1,7 +1,7 @@
 import { authorKeyOf } from '~/domain/author/primitives'
 import {
-  AUTHOR_CORRECTABLE_FIELDS,
   type Author,
+  AUTHOR_CORRECTABLE_FIELDS,
   type AuthorBibliography,
   type AuthorCorrectableField,
   type AuthorCorrection,

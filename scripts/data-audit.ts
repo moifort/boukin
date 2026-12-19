@@ -27,7 +27,7 @@ const decode = (v: V): unknown => {
 const decodeFields = (f: Record<string, V>) =>
   Object.fromEntries(Object.entries(f).map(([k, v]) => [k, decode(v)]))
 
-// biome-ignore lint/suspicious/noExplicitAny: Firestore documents decoded on the fly
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Firestore documents decoded on the fly
 type Doc = Record<string, any>
 const list = async (collection: string): Promise<Doc[]> => {
   const docs: Doc[] = []

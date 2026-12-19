@@ -21,9 +21,8 @@ mock.module('~/system/migration/migrations/057-older-books-caught-up.data', () =
   },
 }))
 
-const { olderBooksCaughtUp } = await import(
-  '~/system/migration/migrations/057-older-books-caught-up'
-)
+const { olderBooksCaughtUp } =
+  await import('~/system/migration/migrations/057-older-books-caught-up')
 
 let fake = resetFakeFirestore()
 const migrate = () => olderBooksCaughtUp.migrate({ db: fakeDb() as never })

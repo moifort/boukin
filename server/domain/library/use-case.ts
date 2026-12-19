@@ -26,8 +26,8 @@ import {
 import type { GenreShelf, PileSection, ShelvesView } from '~/domain/library/types'
 import { NarratorQuery } from '~/domain/narrator/query'
 import { type FollowedNarrator, NarratorUseCase } from '~/domain/narrator/use-case'
-import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
+import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import type { UserId } from '~/domain/shared/types'
 
 /** The most series cards and author or narrator portraits the entry screen's

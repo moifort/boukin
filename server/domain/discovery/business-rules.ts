@@ -28,8 +28,8 @@ import { releaseKeyOf } from '~/domain/release/business-rules'
 import type { ReleaseIdentity, ReleaseShown, ReleaseView } from '~/domain/release/types'
 import type { ScanResult } from '~/domain/scan/types'
 import {
-  type FoundVolume as CatalogueVolume,
   editionOf,
+  type FoundVolume as CatalogueVolume,
   isForthcoming,
   withReleases,
 } from '~/domain/series/business-rules'

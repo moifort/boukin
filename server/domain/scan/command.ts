@@ -43,8 +43,8 @@ import {
 } from '~/domain/scan/prompts'
 import {
   CANDIDATES_SCHEMA,
-  CATALOGUE_SCHEMA,
   type CandidatesOutput,
+  CATALOGUE_SCHEMA,
   type CatalogueOutput,
   EDITIONS_SCHEMA,
   type EditionsOutput,
@@ -70,8 +70,8 @@ import { SeriesCommand } from '~/domain/series/command'
 import {
   isAudioSeries,
   SeriesDescription,
-  SeriesName,
   seriesIdOf,
+  SeriesName,
 } from '~/domain/series/primitives'
 import type { SagaKey, Series, SeriesName as SeriesNameValue } from '~/domain/series/types'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'

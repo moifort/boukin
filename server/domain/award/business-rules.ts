@@ -2,16 +2,16 @@ import { editionWatchKeyOf, stateOf } from '~/domain/awaited-edition/business-ru
 import type { AwaitedState, FoundEdition } from '~/domain/awaited-edition/types'
 import { AwardWorkKey } from '~/domain/award/primitives'
 import {
-  AWARDS,
   type Award,
   type AwardCategory,
   type AwardedWork,
   type AwardedWorkView,
   type AwardMention,
+  AWARDS,
   type AwardWorkKey as AwardWorkKeyType,
   type FoundWinners,
 } from '~/domain/award/types'
-import { WINNERS, type WinnerEntry } from '~/domain/award/winners'
+import { type WinnerEntry, WINNERS } from '~/domain/award/winners'
 import { shelfKeyOf } from '~/domain/book/business-rules'
 import type { Book, BookLanguage, Genre } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'

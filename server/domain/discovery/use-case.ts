@@ -7,10 +7,10 @@ import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
 import { BookQuery } from '~/domain/book/query'
 import type { Book, BookLanguage, CoverUrl } from '~/domain/book/types'
 import {
-  type Announcement,
-  AUTHOR_WATCH_EVERY_MS,
   alertDaysOf,
   alertOf,
+  type Announcement,
+  AUTHOR_WATCH_EVERY_MS,
   authorReleasesOf,
   authorWatchKeyOf,
   catalogueVolumeOf,
@@ -34,10 +34,10 @@ import {
   mayBeBehindOf,
   missingVolumesOf,
   NARRATOR_WATCH_EVERY_MS,
-  NO_WORK_CONTEXT,
   narratorWatchKeyOf,
   newAnnouncementsOf,
   newWorkAnnouncementsOf,
+  NO_WORK_CONTEXT,
   passStateUnchanged,
   possiblyUnwatchedOf,
   projectionOpenedAt,
@@ -55,13 +55,13 @@ import {
   volumeIdentityOf,
   volumeShownOf,
   WATCH_EVERY_MS,
-  type WorkContext,
   watchedAuthorsOf,
   watchedNarratorsOf,
   watchedSagasOf,
   watchKeyOf,
   withHeartedAuthorsOf,
   workAlertOf,
+  type WorkContext,
   yearVolumesOf,
 } from '~/domain/discovery/business-rules'
 import { DiscoveryCommand } from '~/domain/discovery/command'
@@ -114,11 +114,11 @@ import type { ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { ScanResult } from '~/domain/scan/types'
 import type { ScanOutcome } from '~/domain/scan/use-case'
+import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { SeriesCommand } from '~/domain/series/command'
 import { SeriesQuery } from '~/domain/series/query'
 import type { SagaKey, VolumeNumber } from '~/domain/series/types'
 import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
-import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import type { Language } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'

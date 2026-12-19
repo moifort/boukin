@@ -9,9 +9,8 @@ const { SeriesCommand } = await import('~/domain/series/command')
 const { SeriesQuery } = await import('~/domain/series/query')
 const { BookCommand } = await import('~/domain/book/command')
 const { BookQuery } = await import('~/domain/book/query')
-const { SagaKey, SeriesDescription, SeriesName, VolumeNumber } = await import(
-  '~/domain/series/primitives'
-)
+const { SagaKey, SeriesDescription, SeriesName, VolumeNumber } =
+  await import('~/domain/series/primitives')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 
 /** The corrections log as stored: no query of the domain reads it back. */

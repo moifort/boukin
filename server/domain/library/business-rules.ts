@@ -7,7 +7,7 @@ import {
   sameAuthor,
   shelvedOf,
 } from '~/domain/book/business-rules'
-import { BOOK_FORMATS, type Book, type BookFormat, GENRES, type Genre } from '~/domain/book/types'
+import { type Book, BOOK_FORMATS, type BookFormat, type Genre, GENRES } from '~/domain/book/types'
 import type { GenreShelf, PilePick, PileSection, ShelvesView } from '~/domain/library/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
 import type { NarratorKey } from '~/domain/narrator/types'

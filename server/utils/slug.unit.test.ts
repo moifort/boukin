@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-
 import { slugify, withoutAccents } from '~/utils/slug'
 
 /** What slugify answered before its accent folding moved into `withoutAccents`

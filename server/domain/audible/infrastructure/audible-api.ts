@@ -1,9 +1,9 @@
 import {
   AUDIBLE_LOCALES,
   fairPlayKey,
-  LicenseDeniedError,
   lastPositions,
   library,
+  LicenseDeniedError,
   login,
   playbackLicense,
   product,

@@ -21,9 +21,8 @@ mock.module('~/system/migration/migrations/064-goodreads-shelf-caught-up.data', 
   },
 }))
 
-const { goodreadsShelfCaughtUp } = await import(
-  '~/system/migration/migrations/064-goodreads-shelf-caught-up'
-)
+const { goodreadsShelfCaughtUp } =
+  await import('~/system/migration/migrations/064-goodreads-shelf-caught-up')
 
 let fake = resetFakeFirestore()
 const migrate = () => goodreadsShelfCaughtUp.migrate({ db: fakeDb() as never })

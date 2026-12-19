@@ -1,6 +1,6 @@
-import type { SagaKey } from '~/domain/series/types'
 import * as repository from '~/domain/series-opinion/infrastructure/repository'
 import type { SeriesOpinion } from '~/domain/series-opinion/types'
+import type { SagaKey } from '~/domain/series/types'
 import type { UserId } from '~/domain/shared/types'
 
 export namespace SeriesOpinionQuery {

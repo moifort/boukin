@@ -34,9 +34,8 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
   isImageAt: async () => true,
 }))
 
-const { coverlessBooksSoughtByTitle } = await import(
-  '~/system/migration/migrations/041-coverless-books-sought-by-title'
-)
+const { coverlessBooksSoughtByTitle } =
+  await import('~/system/migration/migrations/041-coverless-books-sought-by-title')
 
 let fake = resetFakeFirestore()
 

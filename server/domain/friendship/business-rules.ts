@@ -64,8 +64,7 @@ export const friendSagaStateOf = (
 /** A heart one friend gave lately: to a saga, or to a book no hearted saga of
  *  theirs already stands for. */
 type RecentHeart<Favorite, Saga> = { friendId: UserId; favoritedAt: Date } & (
-  | { book: Favorite; saga?: never }
-  | { saga: Saga; book?: never }
+  { book: Favorite; saga?: never } | { saga: Saga; book?: never }
 )
 
 const newestHeartFirst = (left: { favoritedAt: Date }, right: { favoritedAt: Date }) =>

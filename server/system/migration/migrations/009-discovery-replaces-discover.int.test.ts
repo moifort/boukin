@@ -3,9 +3,8 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-const { discoveryReplacesDiscover } = await import(
-  '~/system/migration/migrations/009-discovery-replaces-discover'
-)
+const { discoveryReplacesDiscover } =
+  await import('~/system/migration/migrations/009-discovery-replaces-discover')
 
 let fake = resetFakeFirestore()
 

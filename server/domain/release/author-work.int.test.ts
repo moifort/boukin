@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { UserId } from '~/domain/shared/types'
-import { type FakeFirestore, fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
+import { fakeDb, type FakeFirestore, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 

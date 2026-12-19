@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  HEARTS_VERSION,
   heartCountOf,
+  HEARTS_VERSION,
   heartsAreFresh,
   sharedHeartsOf,
 } from '~/domain/analytics/business-rules'
 import { BookId, StarRating } from '~/domain/book/primitives'
 import type { Book } from '~/domain/book/types'
-import { SeriesName, seriesIdOf, VolumeNumber } from '~/domain/series/primitives'
-import type { SagaKey } from '~/domain/series/types'
 import type { SeriesOpinion } from '~/domain/series-opinion/types'
+import { seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
+import type { SagaKey } from '~/domain/series/types'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
 

@@ -12,9 +12,8 @@ mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({
   },
 }))
 
-const { awaitedSourcesTakeCatalogueCover } = await import(
-  '~/system/migration/migrations/047-awaited-sources-take-catalogue-cover'
-)
+const { awaitedSourcesTakeCatalogueCover } =
+  await import('~/system/migration/migrations/047-awaited-sources-take-catalogue-cover')
 
 let fake = resetFakeFirestore()
 

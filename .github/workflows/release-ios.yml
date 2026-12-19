@@ -52,6 +52,8 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
       # A version sent to App Review by hand (1.1 was, with its first subscriptions, which
       # only the web can attach) is with Apple or on sale: nothing can be uploaded to it or
@@ -185,6 +187,8 @@ jobs:
           done
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
         if: env.SUBMIT == 'true'
 
       - name: Refuse a version without its App Store panels

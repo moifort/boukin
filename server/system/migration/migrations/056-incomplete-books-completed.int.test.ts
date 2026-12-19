@@ -26,9 +26,8 @@ mock.module('~/system/migration/migrations/056-incomplete-books-completed.data',
   },
 }))
 
-const { incompleteBooksCompleted } = await import(
-  '~/system/migration/migrations/056-incomplete-books-completed'
-)
+const { incompleteBooksCompleted } =
+  await import('~/system/migration/migrations/056-incomplete-books-completed')
 
 let fake = resetFakeFirestore()
 const migrate = () => incompleteBooksCompleted.migrate({ db: fakeDb() as never })

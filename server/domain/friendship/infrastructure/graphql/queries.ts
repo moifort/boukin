@@ -17,8 +17,8 @@ import {
   FriendRecommendationsType,
   FriendSagaPageType,
   FriendSagaType,
-  FriendStatisticsType,
   FriendsShelfType,
+  FriendStatisticsType,
   FriendType,
 } from '~/domain/friendship/infrastructure/graphql/types'
 import { FriendshipUseCase } from '~/domain/friendship/use-case'

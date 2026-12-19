@@ -24,7 +24,7 @@ import type {
   GoodreadsShelf,
   UnreadableGoodreadsExport,
 } from '~/domain/goodreads/types'
-import { SeriesName, seriesKeyOf, VolumeNumber } from '~/domain/series/primitives'
+import { seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 import type { AuthorName as AuthorNameType } from '~/domain/shared/types'
 import { csvRowsOf, delimiterOf } from '~/utils/csv'

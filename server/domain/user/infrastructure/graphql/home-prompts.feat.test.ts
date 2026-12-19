@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { graphql } from 'graphql'
 import type { PersonName, UserId } from '~/domain/shared/types'
 import type { UserProfile } from '~/domain/user/types'
-import { type FakeFirestore, fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
+import { fakeDb, type FakeFirestore, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 

@@ -5,8 +5,8 @@ import type { ReleaseDescription } from '~/domain/discovery/types'
 import {
   authorWorkReleaseOf,
   correctedOriginalLanguage,
-  DESCRIPTION_KEPT_DAYS,
   describedFromOf,
+  DESCRIPTION_KEPT_DAYS,
   isDescriptionFresh,
   keptDescriptionOf,
   knownCoversOf,

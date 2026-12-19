@@ -32,7 +32,7 @@ jobs:
       # shared mocks in the integration and feature suites.
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx nitro prepare
-      - run: bun test .int.test
+      - run: bun test --isolate .int.test

@@ -22,9 +22,8 @@ mock.module('~/system/migration/migrations/079-books-caught-up-2026-12-19.data',
   },
 }))
 
-const { booksCaughtUpOnDecember19 } = await import(
-  '~/system/migration/migrations/079-books-caught-up-2026-12-19'
-)
+const { booksCaughtUpOnDecember19 } =
+  await import('~/system/migration/migrations/079-books-caught-up-2026-12-19')
 
 let fake = resetFakeFirestore()
 const migrate = () => booksCaughtUpOnDecember19.migrate({ db: fakeDb() as never })

@@ -1,9 +1,9 @@
 import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
+import { SeriesOpinionType } from '~/domain/series-opinion/infrastructure/graphql/types'
+import { SeriesOpinionUseCase } from '~/domain/series-opinion/use-case'
 import { DEPRECATED_EDITION_LANGUAGE } from '~/domain/series/infrastructure/graphql/types'
 import { seriesReferenceOf } from '~/domain/series/primitives'
 import type { SeriesId } from '~/domain/series/types'
-import { SeriesOpinionType } from '~/domain/series-opinion/infrastructure/graphql/types'
-import { SeriesOpinionUseCase } from '~/domain/series-opinion/use-case'
 import { builder } from '~/domain/shared/graphql/builder'
 
 /** The saga an opinion is of: the work, whichever edition the reader rates it

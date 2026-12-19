@@ -25,7 +25,7 @@ import {
 } from '~/domain/kindle/business-rules'
 import { KindleAsin } from '~/domain/kindle/primitives'
 import type { KindleConnection } from '~/domain/kindle/types'
-import { SagaKey, SeriesName, seriesIdOf, VolumeNumber } from '~/domain/series/primitives'
+import { SagaKey, seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle, UserId } from '~/domain/shared/primitives'
 
 const aTitle = (overrides: Partial<KindleTitle> = {}): KindleTitle => ({

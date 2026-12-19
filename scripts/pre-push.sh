@@ -52,13 +52,13 @@ step() {
 git fetch --quiet origin main >>"$log" 2>&1 || true
 changed=$(git diff --name-only origin/main...HEAD 2>/dev/null)
 
-step "typecheck" sh -c 'bunx nitro prepare && bunx tsc --noEmit'
+step "typecheck" sh -c 'bunx nitro prepare && bun check --no-script'
 step "assets" bun run generate:assets
 # One run per suffix: mock.module leaks across files in a single run.
-step "unit tests" bun test .unit.test
-step "integration tests" bun test .int.test
-step "feature tests" bun test .feat.test
-step "lint" bunx biome check
+step "unit tests" bun test --isolate .unit.test
+step "integration tests" bun test --isolate .int.test
+step "feature tests" bun test --isolate .feat.test
+step "lint" bun run lint
 if printf '%s\n' "$changed" | grep -q '^shared/schema.graphql$'; then
   step "schema compatibility" bun run schema:check
 fi

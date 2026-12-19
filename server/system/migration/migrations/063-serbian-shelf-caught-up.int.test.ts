@@ -21,9 +21,8 @@ mock.module('~/system/migration/migrations/063-serbian-shelf-caught-up.data', ()
   },
 }))
 
-const { serbianShelfCaughtUp } = await import(
-  '~/system/migration/migrations/063-serbian-shelf-caught-up'
-)
+const { serbianShelfCaughtUp } =
+  await import('~/system/migration/migrations/063-serbian-shelf-caught-up')
 
 let fake = resetFakeFirestore()
 const migrate = () => serbianShelfCaughtUp.migrate({ db: fakeDb() as never })

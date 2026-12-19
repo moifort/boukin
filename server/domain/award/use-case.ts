@@ -25,10 +25,10 @@ import { AwardCommand } from '~/domain/award/command'
 import { winnersAfter } from '~/domain/award/infrastructure/wikidata'
 import { AwardQuery } from '~/domain/award/query'
 import {
-  AWARDS,
   type Award,
   type AwardedWork,
   type AwardedWorkView,
+  AWARDS,
   type AwardSection,
   type AwardWorkKey,
 } from '~/domain/award/types'

@@ -82,7 +82,9 @@ export const searchedWithClaude = async <T>({
   try {
     return { value: answerOf(text) as T, usage }
   } catch (error) {
-    throw new Error(`${step}: ${(error as Error).message} — ${text.slice(0, 2000)}`)
+    throw new Error(`${step}: ${(error as Error).message} — ${text.slice(0, 2000)}`, {
+      cause: error,
+    })
   }
 }
 

@@ -3,9 +3,8 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-const { heartsAreFiveStars } = await import(
-  '~/system/migration/migrations/004-hearts-are-five-stars'
-)
+const { heartsAreFiveStars } =
+  await import('~/system/migration/migrations/004-hearts-are-five-stars')
 
 const EARLIER = new Date('2026-03-01T10:00:00.000Z')
 

@@ -16,9 +16,8 @@ mock.module('~/system/cloud-tasks', () => ({
   },
 }))
 
-const { goodreadsCoverChainsStarted, startedOnceTheQueueAnswers } = await import(
-  '~/system/migration/migrations/055-goodreads-cover-chains-started'
-)
+const { goodreadsCoverChainsStarted, startedOnceTheQueueAnswers } =
+  await import('~/system/migration/migrations/055-goodreads-cover-chains-started')
 const { GoodreadsCommand } = await import('~/domain/goodreads/command')
 
 const importOf = (userId: string, pendingCovers: string[]) =>

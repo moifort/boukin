@@ -378,22 +378,20 @@ export type Recommendation = {
  *  Written once, when the record is created, and never moved after: what the
  *  library's statistics count additions by (scans against Découvrir against
  *  sharing). A copy on another medium joining the record keeps the record's. */
-const BOOK_ORIGINS = [
-  'scan',
-  'shelf',
-  'search',
-  'manual',
-  'share',
-  'discover',
-  'series',
-  'author',
-  'friend',
-  'awaited',
-  'kindle',
-  'audible',
-  'goodreads',
-] as const
-type BookOriginKind = (typeof BOOK_ORIGINS)[number]
+type BookOriginKind =
+  | 'scan'
+  | 'shelf'
+  | 'search'
+  | 'manual'
+  | 'share'
+  | 'discover'
+  | 'series'
+  | 'author'
+  | 'friend'
+  | 'awaited'
+  | 'kindle'
+  | 'audible'
+  | 'goodreads'
 
 /** Where the book came from, and for a friend's book whose shelf it was taken
  *  from — their first name, copied like a recommender's. */

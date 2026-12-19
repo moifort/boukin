@@ -31,12 +31,13 @@ jobs:
       # Pinned to match package.json bun-types (1.4.5) and avoid Bun 1.5.0 mock.module() regressions.
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx nitro prepare
-      - run: bun tsc --noEmit
-      - run: bunx biome check
-      - run: bun test .unit.test
+      - run: bun check --no-script
+      - run: bun lint --no-script
+      - run: bun fmt --check -u --no-script
+      - run: bun test --isolate .unit.test
 
   # Guard: the Cloud Function build on GCP runs `npm install` (strict peer deps)
   # on the package.json Nitro generates in .output/server. bun is lenient about
@@ -50,7 +51,7 @@ jobs:
       # Pinned to match package.json bun-types (1.4.5) and avoid Bun 1.5.0 mock.module() regressions.
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version-file: .bun-version
       - uses: actions/setup-node@v7
         with:
           node-version: 26

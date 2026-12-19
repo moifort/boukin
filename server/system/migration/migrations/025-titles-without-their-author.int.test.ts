@@ -3,9 +3,8 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-const { titlesWithoutTheirAuthor } = await import(
-  '~/system/migration/migrations/025-titles-without-their-author'
-)
+const { titlesWithoutTheirAuthor } =
+  await import('~/system/migration/migrations/025-titles-without-their-author')
 
 let fake = resetFakeFirestore()
 

@@ -1,9 +1,9 @@
 import type { WriteBatch } from 'firebase-admin/firestore'
 import type { BookLanguage } from '~/domain/book/types'
-import type { SagaKey, VolumeNumber } from '~/domain/series/types'
 import { followingAfter } from '~/domain/series-opinion/business-rules'
 import * as repository from '~/domain/series-opinion/infrastructure/repository'
 import type { SeriesOpinion } from '~/domain/series-opinion/types'
+import type { SagaKey, VolumeNumber } from '~/domain/series/types'
 import { favoriteAfterRating, ratingUnderHeart } from '~/domain/shared/rating'
 import type { StarRating, UserId } from '~/domain/shared/types'
 

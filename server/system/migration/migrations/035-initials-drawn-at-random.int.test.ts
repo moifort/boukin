@@ -13,9 +13,8 @@ mock.module('~/system/object-store', () => ({
   }),
 }))
 
-const { initialsDrawnAtRandom } = await import(
-  '~/system/migration/migrations/035-initials-drawn-at-random'
-)
+const { initialsDrawnAtRandom } =
+  await import('~/system/migration/migrations/035-initials-drawn-at-random')
 
 let fake = resetFakeFirestore()
 

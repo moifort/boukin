@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { UserId } from '~/domain/shared/types'
 import type { WishId } from '~/domain/wish/types'
 import {
-  type FakeFirestore,
   fakeDb,
+  type FakeFirestore,
   inConcurrentFakeRequests,
   resetFakeFirestore,
 } from '~/test/fake-firestore'

@@ -22,15 +22,13 @@ export namespace CatalogueCorrectionCommand {
     repository.saveAll(
       changes
         .filter(({ before, after }) => before !== after)
-        .map(
-          (change): CatalogueCorrection => ({
-            userId,
-            catalogue,
-            documentId,
-            ...change,
-            correctedAt: at,
-          }),
-        ),
+        .map((change): CatalogueCorrection => ({
+          userId,
+          catalogue,
+          documentId,
+          ...change,
+          correctedAt: at,
+        })),
     )
 
   /** Erase a reader's corrections from the log with their account. What they

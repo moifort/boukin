@@ -38,7 +38,7 @@ import type {
 import { bnfTranslationsOf, type CataloguedTranslation } from '~/domain/scan/infrastructure/bnf'
 import type { ScanResult } from '~/domain/scan/types'
 import { type ScanOutcome, ScanUseCase } from '~/domain/scan/use-case'
-import { SeriesName, seriesIdOf, seriesKeyOf, VolumeNumber } from '~/domain/series/primitives'
+import { seriesIdOf, seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { Language } from '~/domain/shared/language'
 import { BookTitle } from '~/domain/shared/primitives'
 import type { BookTitle as BookTitleValue, UserId } from '~/domain/shared/types'

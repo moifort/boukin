@@ -222,9 +222,9 @@ For each real problem with a clear cause in the code:
 
 - Fix it following CLAUDE.md (domain layout, logger, no `console.*`, deprecate rather than remove
   GraphQL fields).
-- Verify: `bunx nitro prepare && bunx tsc --noEmit`, `bun test` run per suffix
+- Verify: `bun run typecheck`, `bun test` run per suffix
   (`bun test .unit.test`, `bun test .int.test`, `bun test .feat.test` separately — `mock.module`
-  leaks across files), `bunx biome check`, `bun run schema:check` if the schema changed.
+  leaks across files), `bun run lint`, `bun run schema:check` if the schema changed.
 - Commit (conventional commits, English, without asking for approval) on a `claude/health-<date>`
   branch in a worktree (`git worktree add build/wt-health -b claude/health-<date> origin/main`),
   push it and open a pull request (`gh pr create`): never push to `main` directly, only the user's

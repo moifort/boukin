@@ -32,7 +32,7 @@ import type {
   SeenOnShelf,
   TitleCandidate,
 } from '~/domain/scan/types'
-import { SeriesName, seriesKeyOf, VolumeKindValue, VolumeNumber } from '~/domain/series/primitives'
+import { seriesKeyOf, SeriesName, VolumeKindValue, VolumeNumber } from '~/domain/series/primitives'
 import type { Volume } from '~/domain/series/types'
 import { AuthorName, BookTitle, PersonName, Year } from '~/domain/shared/primitives'
 import { bareTitleOf } from '~/domain/shared/saga-title'

@@ -2,9 +2,9 @@ import { AnalyticsUseCase } from '~/domain/analytics/use-case'
 import { BookCommand } from '~/domain/book/command'
 import { BookQuery } from '~/domain/book/query'
 import type { BookLanguage, ShelfBook, StarRating } from '~/domain/book/types'
-import type { SagaKey, VolumeNumber } from '~/domain/series/types'
 import { volumesRatedByHeart } from '~/domain/series-opinion/business-rules'
 import { SeriesOpinionCommand } from '~/domain/series-opinion/command'
+import type { SagaKey, VolumeNumber } from '~/domain/series/types'
 import type { UserId } from '~/domain/shared/types'
 
 /** What a reader says about a saga, kept in step with the analytics view: the

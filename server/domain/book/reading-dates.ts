@@ -71,8 +71,7 @@ export const datesAfterCorrection = (
   typed: Partial<Pick<Book, 'addedAt' | 'startedAt' | 'finishedAt'>>,
   now: Date,
 ):
-  | Partial<Pick<Book, 'addedAt' | 'startedAt' | 'finishedAt' | 'statusChangedAt'>>
-  | 'bad-dates' => {
+  Partial<Pick<Book, 'addedAt' | 'startedAt' | 'finishedAt' | 'statusChangedAt'>> | 'bad-dates' => {
   const latest = now.getTime() + CLOCK_DRIFT_MS
   const unbelievable = (date?: Date) =>
     date !== undefined && (Number.isNaN(date.getTime()) || date.getTime() > latest)

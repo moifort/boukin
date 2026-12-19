@@ -22,6 +22,10 @@ import { DiscoveryQuery } from '~/domain/discovery/query'
 import type { SagaWatch, ShownVolume } from '~/domain/discovery/types'
 import { ScanCommand } from '~/domain/scan/command'
 import type { ScanLanguage } from '~/domain/scan/types'
+import { editionUnfollowed } from '~/domain/series-opinion/business-rules'
+import { SeriesOpinionCommand } from '~/domain/series-opinion/command'
+import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
+import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import {
   cataloguesOf,
   type FollowedSaga,
@@ -57,10 +61,6 @@ import type {
   SeriesName,
   SeriesState,
 } from '~/domain/series/types'
-import { editionUnfollowed } from '~/domain/series-opinion/business-rules'
-import { SeriesOpinionCommand } from '~/domain/series-opinion/command'
-import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
-import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import { pageAfter } from '~/domain/shared/page'
 import { Count, Year } from '~/domain/shared/primitives'
 import type { AuthorName, Count as CountValue, UserId } from '~/domain/shared/types'

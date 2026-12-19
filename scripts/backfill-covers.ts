@@ -40,7 +40,7 @@ const found = { openLibrary: 0, amazon: 0, none: 0 }
 const owners = new Set<string>()
 
 for (const book of coverless) {
-  // biome-ignore lint/style/noNonNullAssertion: filtered on above
+  // Filtered on above.
   const isbn13 = book.isbn13!
   const cover = await publishedCoverOf(isbn13)
   const source = !cover

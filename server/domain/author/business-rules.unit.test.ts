@@ -19,7 +19,7 @@ import {
   worksNotHeldOf,
 } from '~/domain/author/business-rules'
 import { authorKeyOf, PortraitUrl } from '~/domain/author/primitives'
-import { SagaKey, SeriesName, seriesIdOf, seriesKeyOf } from '~/domain/series/primitives'
+import { SagaKey, seriesIdOf, seriesKeyOf, SeriesName } from '~/domain/series/primitives'
 import { AuthorName, BookTitle, Count } from '~/domain/shared/primitives'
 
 const day = (date: number) => new Date(Date.UTC(2026, 8, date))

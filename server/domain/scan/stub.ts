@@ -7,7 +7,7 @@ import {
   Synopsis,
 } from '~/domain/book/primitives'
 import type { ScanResult, SeenOnShelf } from '~/domain/scan/types'
-import { SeriesName, seriesKeyOf, VolumeNumber } from '~/domain/series/primitives'
+import { seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
 
 /** What a stubbed scan answers. A complete book on purpose: the review screen

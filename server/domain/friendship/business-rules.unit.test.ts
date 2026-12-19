@@ -13,7 +13,7 @@ import {
   recentHeartsOf,
   subgenreOf,
 } from '~/domain/friendship/business-rules'
-import { SagaKey, SeriesName, seriesIdOf, VolumeNumber } from '~/domain/series/primitives'
+import { SagaKey, seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
 

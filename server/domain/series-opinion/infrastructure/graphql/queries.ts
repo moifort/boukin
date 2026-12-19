@@ -1,6 +1,6 @@
-import { seriesReferenceOf } from '~/domain/series/primitives'
 import { SeriesOpinionType } from '~/domain/series-opinion/infrastructure/graphql/types'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
+import { seriesReferenceOf } from '~/domain/series/primitives'
 import { builder } from '~/domain/shared/graphql/builder'
 
 builder.queryFields((t) => ({

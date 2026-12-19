@@ -33,7 +33,7 @@ import {
   Subgenre,
 } from '~/domain/book/primitives'
 import type { Book, Genre } from '~/domain/book/types'
-import { SeriesName, seriesIdOf, VolumeNumber } from '~/domain/series/primitives'
+import { seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { SagaKey, Series } from '~/domain/series/types'
 import { AudibleAsin, AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'

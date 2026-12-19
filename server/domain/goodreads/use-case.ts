@@ -256,7 +256,7 @@ export namespace GoodreadsUseCase {
     startedAt = Date.now(),
     now = new Date(),
   ): Promise<{ remaining: number; found: number; passes: number }> => {
-    let remaining = 0
+    let remaining: number
     let found = 0
     let passes = 0
     await GoodreadsCommand.markCoverChainActive(userId, now)

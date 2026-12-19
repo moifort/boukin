@@ -4,9 +4,8 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-const { avatarsDrawnAtRandom } = await import(
-  '~/system/migration/migrations/033-avatars-drawn-at-random'
-)
+const { avatarsDrawnAtRandom } =
+  await import('~/system/migration/migrations/033-avatars-drawn-at-random')
 
 let fake = resetFakeFirestore()
 

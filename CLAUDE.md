@@ -39,10 +39,10 @@ cut, from the commits since the previous one, under that release's version and d
 
 | Purpose | Command |
 |---|---|
-| Typecheck | `bunx nitro prepare && bunx tsc --noEmit` |
+| Typecheck | `bun run typecheck` |
 | Tests | `bun test` |
 | Coverage | `bun test --coverage` |
-| Linter | `bunx biome check` / `bun run lint:fix` |
+| Linter | `bun run lint` / `bun run lint:fix` |
 | GraphQL schema | `bun run generate:graphql` (then `cd ios && apollo-ios-cli generate`) |
 | Schema compatibility | `bun run schema:check` (breaking changes against `origin/main`) |
 | Deprecations | `bun run deprecations` (what can be removed, and the build floor) |
@@ -60,8 +60,8 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
 
 ## Workflow
 
-1. **Verify before committing.** `bunx nitro prepare && bunx tsc --noEmit` (`nitro prepare`
-   first when routes changed), `bun test`, `bunx biome check`, and `bun run schema:check` when
+1. **Verify before committing.** `bun run typecheck` (`nitro prepare`
+   first when routes changed), `bun test`, `bun run lint`, and `bun run schema:check` when
    the schema changed; when `ios/` changed, a build of the app (`scripts/ios-build.sh`). CI is
    not a linter: a lint error is never discovered from a red pipeline. A ticket runs no iOS
    test and no e2e suite: the full iOS suite and the Release compile run once per batch, at the
@@ -174,7 +174,7 @@ Domains live in `server/domain/{domain}/` with `types.ts`, `primitives.ts`, `com
   takes it from `languageOfReader(context)` (one profile read a request, started with the
   request), a scheduled pass from `UserQuery.languagesOf` / `allLanguages`; nothing else reads
   the header, which only stands in while the profile holds no language.
-- **Formatter** — Biome: spaces, single quotes, no semicolons, line width 100.
+- **Formatter and linter** — `bun fmt` and `bun lint`, configured in `bunfig.toml`: spaces, single quotes, no semicolons, imports sorted, line width 100.
 
 ### What is private and what is shared
 

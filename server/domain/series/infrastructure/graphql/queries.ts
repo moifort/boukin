@@ -1,6 +1,7 @@
 import { BookLanguageEnum, GenreEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
+import { SeriesOpinionType } from '~/domain/series-opinion/infrastructure/graphql/types'
 import { SeriesStateEnum } from '~/domain/series/infrastructure/graphql/enums'
 import {
   DEPRECATED_EDITION_LANGUAGE,
@@ -8,7 +9,6 @@ import {
 } from '~/domain/series/infrastructure/graphql/types'
 import { isAudioSeries, seriesReferenceOf } from '~/domain/series/primitives'
 import { type FollowedSeries, type SagaProgress, SeriesUseCase } from '~/domain/series/use-case'
-import { SeriesOpinionType } from '~/domain/series-opinion/infrastructure/graphql/types'
 import { builder } from '~/domain/shared/graphql/builder'
 import { pageSizeOf } from '~/domain/shared/graphql/pagination'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'

@@ -11,7 +11,7 @@ import {
 } from '~/domain/library/business-rules'
 import type { PileSectionKind } from '~/domain/library/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
-import { SagaKey, SeriesName, seriesIdOf, VolumeNumber } from '~/domain/series/primitives'
+import { SagaKey, seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle, PersonName, UserId } from '~/domain/shared/primitives'
 
 const NOW = new Date('2026-10-27T10:00:00.000Z')

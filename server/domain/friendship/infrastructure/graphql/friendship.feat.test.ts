@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, mock, setSystemTime, spyOn, te
 import { graphql } from 'graphql'
 import type { UserId } from '~/domain/shared/types'
 import {
-  type FakeFirestore,
   fakeDb,
+  type FakeFirestore,
   resetFakeFirestore,
   startFakeRequest,
 } from '~/test/fake-firestore'
@@ -1351,8 +1351,7 @@ describe("the friends' page", () => {
       ],
     })
     const alone = aliceAlone.data?.friendsShelf as
-      | { favorites: { book: { title: string } }[] }
-      | undefined
+      { favorites: { book: { title: string } }[] } | undefined
     expect(alone?.favorites.map((entry) => entry.book.title)).toEqual([
       'Le Nom du vent',
       'Hypérion',

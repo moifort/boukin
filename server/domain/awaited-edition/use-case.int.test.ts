@@ -3,8 +3,8 @@ import type { BookId } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
 import { SpendCapReached } from '~/system/gemini/spend-cap'
 import {
-  type FakeFirestore,
   fakeDb,
+  type FakeFirestore,
   resetFakeFirestore,
   startFakeRequest,
 } from '~/test/fake-firestore'

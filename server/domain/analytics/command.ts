@@ -1,15 +1,15 @@
 import type { WriteBatch } from 'firebase-admin/firestore'
 import {
   analyticsViewOf,
-  HEARTS_VERSION,
   heartCountOf,
+  HEARTS_VERSION,
   sharedHeartsOf,
 } from '~/domain/analytics/business-rules'
 import * as repository from '~/domain/analytics/infrastructure/repository'
 import type { AnalyticsView, SharedHearts, TimeZone } from '~/domain/analytics/types'
 import type { Book } from '~/domain/book/types'
-import type { Series } from '~/domain/series/types'
 import type { SeriesOpinion } from '~/domain/series-opinion/types'
+import type { Series } from '~/domain/series/types'
 import type { UserId } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
 

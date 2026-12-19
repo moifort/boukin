@@ -13,9 +13,8 @@ mock.module('~/domain/author/infrastructure/wikidata', () => ({
     name === 'Morgan Audic' ? 'https://upload.wikimedia.org/audic.jpg' : undefined,
 }))
 
-const { facelessAuthorsSoughtSlowly } = await import(
-  '~/system/migration/migrations/032-faceless-authors-sought-slowly'
-)
+const { facelessAuthorsSoughtSlowly } =
+  await import('~/system/migration/migrations/032-faceless-authors-sought-slowly')
 
 let fake = resetFakeFirestore()
 

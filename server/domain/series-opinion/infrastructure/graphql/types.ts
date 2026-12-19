@@ -1,6 +1,6 @@
 import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
-import { SeriesId } from '~/domain/series/primitives'
 import type { SeriesOpinion } from '~/domain/series-opinion/types'
+import { SeriesId } from '~/domain/series/primitives'
 import { builder } from '~/domain/shared/graphql/builder'
 
 export const SeriesOpinionType = builder.objectRef<SeriesOpinion>('SeriesOpinion').implement({

@@ -43,9 +43,8 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 }))
 
 const { BookUseCase } = await import('~/domain/book/use-case')
-const { CoverUrl, Isbn13, PageCount, Publisher, Synopsis } = await import(
-  '~/domain/book/primitives'
-)
+const { CoverUrl, Isbn13, PageCount, Publisher, Synopsis } =
+  await import('~/domain/book/primitives')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 const { SeriesName, VolumeNumber, seriesKeyOf } = await import('~/domain/series/primitives')
 

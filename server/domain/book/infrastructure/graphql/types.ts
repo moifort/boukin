@@ -28,10 +28,10 @@ import type {
 } from '~/domain/book/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
 import { PublicRatingType } from '~/domain/public-rating/infrastructure/graphql/types'
+import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { isHeldVolumeForthcoming } from '~/domain/series/business-rules'
 import { VolumeKindEnum } from '~/domain/series/infrastructure/graphql/enums'
 import { SeriesQuery } from '~/domain/series/query'
-import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { builder } from '~/domain/shared/graphql/builder'
 import { Percentage, Year } from '~/domain/shared/primitives'
 

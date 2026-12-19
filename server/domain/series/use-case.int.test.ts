@@ -8,9 +8,8 @@ mock.module('~/system/firebase', () => ({ db: fakeDb }))
 const { SeriesUseCase } = await import('~/domain/series/use-case')
 const { BookCommand } = await import('~/domain/book/command')
 const { BookUseCase } = await import('~/domain/book/use-case')
-const { ReleaseDate, SagaKey, SeriesName, VolumeNumber } = await import(
-  '~/domain/series/primitives'
-)
+const { ReleaseDate, SagaKey, SeriesName, VolumeNumber } =
+  await import('~/domain/series/primitives')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 const { BookQuery } = await import('~/domain/book/query')
 const { SeriesOpinionCommand } = await import('~/domain/series-opinion/command')

@@ -16,8 +16,8 @@ import {
   type RecordingsOutput,
 } from '~/domain/narrator/schemas'
 import {
-  NARRATOR_CORRECTABLE_FIELDS,
   type Narrator,
+  NARRATOR_CORRECTABLE_FIELDS,
   type NarratorCorrectableField,
   type NarratorCorrection,
   type NarratorKey,

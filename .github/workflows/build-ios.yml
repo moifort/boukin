@@ -276,6 +276,8 @@ jobs:
           cat /tmp/shiori-test-preaction.log 2>/dev/null || echo "The pre-action left no log"
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
       - name: Every string has its French and its English
         # Reads the strings the build just extracted: one added to the code and

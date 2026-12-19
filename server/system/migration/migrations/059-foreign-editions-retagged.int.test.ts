@@ -3,12 +3,10 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-const { foreignEditionsRetagged } = await import(
-  '~/system/migration/migrations/059-foreign-editions-retagged'
-)
-const { EDITION_CORRECTIONS } = await import(
-  '~/system/migration/migrations/059-foreign-editions-retagged.data'
-)
+const { foreignEditionsRetagged } =
+  await import('~/system/migration/migrations/059-foreign-editions-retagged')
+const { EDITION_CORRECTIONS } =
+  await import('~/system/migration/migrations/059-foreign-editions-retagged.data')
 
 let fake = resetFakeFirestore()
 const migrate = () => foreignEditionsRetagged.migrate({ db: fakeDb() as never })

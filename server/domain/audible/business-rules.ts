@@ -31,7 +31,7 @@ import type {
 import { watchKeyOf } from '~/domain/discovery/business-rules'
 import type { WatchedSaga } from '~/domain/discovery/types'
 import type { PublicRating } from '~/domain/public-rating/types'
-import { isAudioSeries, SeriesName, seriesKeyOf, VolumeNumber } from '~/domain/series/primitives'
+import { isAudioSeries, seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { SagaKey, VolumeNumber as VolumeNumberValue } from '~/domain/series/types'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle, Year } from '~/domain/shared/primitives'

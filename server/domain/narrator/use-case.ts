@@ -31,8 +31,8 @@ import type {
   RecordingNotHeld,
   ShelvedNarrator,
 } from '~/domain/narrator/types'
-import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
+import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import type { Language } from '~/domain/shared/language'
 import { pageAfter } from '~/domain/shared/page'
 import type { UserId } from '~/domain/shared/types'

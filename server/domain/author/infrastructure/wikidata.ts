@@ -195,8 +195,7 @@ export const wikidataPortraitOf = async (
     if (!author) return undefined
 
     const image = idsOf(author, 'P18').find((value) => typeof value === 'string') as
-      | string
-      | undefined
+      string | undefined
     const source = image
       ? await commonsThumbOf(image, signal)
       : (

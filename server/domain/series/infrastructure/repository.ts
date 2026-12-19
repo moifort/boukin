@@ -1,5 +1,5 @@
 import { seriesIdOf } from '~/domain/series/primitives'
-import type { SeriesEdition as Edition, Series, SeriesMiss } from '~/domain/series/types'
+import type { Series, SeriesEdition as Edition, SeriesMiss } from '~/domain/series/types'
 import { db } from '~/system/firebase'
 import { evictFromRequestCache, memoizedPerRequest } from '~/system/request-cache'
 import {

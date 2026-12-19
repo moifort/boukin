@@ -39,6 +39,8 @@ import {
 } from '~/domain/book/business-rules'
 import type { Book, BookFormat, Genre, StarRating, Subgenre } from '~/domain/book/types'
 import { GENRES } from '~/domain/book/types'
+import { editionUnfollowed } from '~/domain/series-opinion/business-rules'
+import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import {
   followedSagasOf,
   followedStateOf,
@@ -46,8 +48,6 @@ import {
   progressOf,
 } from '~/domain/series/business-rules'
 import type { SagaKey, Series } from '~/domain/series/types'
-import { editionUnfollowed } from '~/domain/series-opinion/business-rules'
-import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import { Year } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
 
@@ -152,7 +152,7 @@ export const analyticsViewOf = (input: {
     return {
       bookId: book.id,
       // A start recorded after the finish is a clock oddity, not a negative reading.
-      // biome-ignore lint/complexity/useMathMinMax: ISO date strings, Math.min would give NaN
+      // ISO date strings: Math.min would give NaN.
       startedOn: startedOn > finishedOn ? finishedOn : startedOn,
       finishedOn,
       pageCount: book.pageCount,

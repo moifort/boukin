@@ -35,8 +35,8 @@ import {
   ReleaseDate,
   SagaKey,
   SeriesDescription,
-  SeriesName,
   seriesIdOf,
+  SeriesName,
   VolumeNumber,
 } from '~/domain/series/primitives'
 import type { Series, Volume } from '~/domain/series/types'

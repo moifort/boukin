@@ -20,7 +20,7 @@ import type {
   KindleMarketplace,
   ReadKindleTitle,
 } from '~/domain/kindle/types'
-import { SeriesName, seriesKeyOf, VolumeNumber } from '~/domain/series/primitives'
+import { seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
 import { isPresent, optionally } from '~/utils/input'

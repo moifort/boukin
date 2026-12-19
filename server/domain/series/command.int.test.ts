@@ -5,9 +5,8 @@ mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
 const { SeriesCommand } = await import('~/domain/series/command')
 const { SeriesQuery } = await import('~/domain/series/query')
-const { ReleaseDate, SagaKey, SeriesName, seriesIdOf, VolumeNumber } = await import(
-  '~/domain/series/primitives'
-)
+const { ReleaseDate, SagaKey, SeriesName, seriesIdOf, VolumeNumber } =
+  await import('~/domain/series/primitives')
 const { AuthorName, BookTitle, Year } = await import('~/domain/shared/primitives')
 const { CoverUrl } = await import('~/domain/book/primitives')
 const { withRequestCacheScope } = await import('~/system/request-cache')

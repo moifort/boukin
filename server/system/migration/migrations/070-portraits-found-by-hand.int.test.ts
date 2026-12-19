@@ -3,12 +3,10 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-const { portraitsFoundByHand } = await import(
-  '~/system/migration/migrations/070-portraits-found-by-hand'
-)
-const { AUTHOR_PORTRAITS, NARRATOR_PORTRAITS } = await import(
-  '~/system/migration/migrations/070-portraits-found-by-hand.data'
-)
+const { portraitsFoundByHand } =
+  await import('~/system/migration/migrations/070-portraits-found-by-hand')
+const { AUTHOR_PORTRAITS, NARRATOR_PORTRAITS } =
+  await import('~/system/migration/migrations/070-portraits-found-by-hand.data')
 
 let fake = resetFakeFirestore()
 const migrate = () => portraitsFoundByHand.migrate({ db: fakeDb() as never })

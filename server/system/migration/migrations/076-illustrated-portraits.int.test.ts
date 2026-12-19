@@ -3,9 +3,8 @@ import { AVATAR_HEROES } from '~/domain/user/types'
 import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
-const { illustratedPortraits } = await import(
-  '~/system/migration/migrations/076-illustrated-portraits'
-)
+const { illustratedPortraits } =
+  await import('~/system/migration/migrations/076-illustrated-portraits')
 
 describe('illustrated portraits', () => {
   test('assigns every profile once, retaining prior choices and ignoring version markers', async () => {

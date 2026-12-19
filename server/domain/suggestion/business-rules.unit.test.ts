@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import type { EditionWatch } from '~/domain/awaited-edition/types'
 import type { Book, BookId, CoverUrl, StarRating } from '~/domain/book/types'
+import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import { seriesIdOf } from '~/domain/series/primitives'
 import type { ReleaseDate, SagaKey, SeriesName } from '~/domain/series/types'
-import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import {
   discoveriesAlertOf,

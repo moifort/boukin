@@ -32,20 +32,16 @@ export namespace SuggestionCommand {
     reason: DismissalReason,
     now = new Date(),
   ) =>
-    (await repository.dismissFromQueue(
+    (await repository.dismissFromQueue(userId, key, (suggestion, position): Dismissal => ({
       userId,
       key,
-      (suggestion, position): Dismissal => ({
-        userId,
-        key,
-        title: suggestion.title,
-        authors: suggestion.authors,
-        reason,
-        dismissedAt: now,
-        suggestion,
-        position,
-      }),
-    )) ?? ('not-found' as const)
+      title: suggestion.title,
+      authors: suggestion.authors,
+      reason,
+      dismissedAt: now,
+      suggestion,
+      position,
+    }))) ?? ('not-found' as const)
 
   /** A dismissal taken back: the book may be suggested again, the model no
    *  longer told of it, and, turned down this month, it returns to the line

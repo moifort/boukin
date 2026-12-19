@@ -11,8 +11,8 @@ import {
   lastDroppedOf,
   lastFinishedOf,
   outsideHeartedSagas,
-  SHELF_STATUSES,
   seriesRatingsOf,
+  SHELF_STATUSES,
   shelfDateOf,
   shelfKeyOf,
   shelfKeysOf,
@@ -62,9 +62,9 @@ import type {
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import type { ReleaseView } from '~/domain/release/types'
 import type { DescribeRefusal } from '~/domain/release/use-case'
+import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { type FollowedSaga, followedSagasOf, genreOf } from '~/domain/series/business-rules'
 import type { SagaKey, SeriesId, SeriesName, SeriesState } from '~/domain/series/types'
-import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import type { Language } from '~/domain/shared/language'
 import { Count, PersonName } from '~/domain/shared/primitives'
 import { lovedFirst, lovedRankOf } from '~/domain/shared/rating'

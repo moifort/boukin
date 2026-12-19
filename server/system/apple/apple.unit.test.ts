@@ -7,9 +7,8 @@ mock.module('~/system/config/index', () => ({
 }))
 
 const { Apple, isFreeTrial, verificationEnvironments } = await import('~/system/apple')
-const { Environment, OfferDiscountType, OfferType } = await import(
-  '@apple/app-store-server-library'
-)
+const { Environment, OfferDiscountType, OfferType } =
+  await import('@apple/app-store-server-library')
 
 beforeEach(() => {
   appleEnvironment = undefined

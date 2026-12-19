@@ -24,9 +24,8 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
   shelfCoverOf: async () => undefined,
 }))
 
-const { releasesTakeTheirTranslation } = await import(
-  '~/system/migration/migrations/050-releases-take-their-translation'
-)
+const { releasesTakeTheirTranslation } =
+  await import('~/system/migration/migrations/050-releases-take-their-translation')
 
 let fake = resetFakeFirestore()
 

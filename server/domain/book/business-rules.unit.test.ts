@@ -15,8 +15,8 @@ import {
   inSagaOrder,
   isbn10Of,
   isbnsInLanguage,
-  KINDLE_POSITIONS_PER_PAGE,
   keepsStory,
+  KINDLE_POSITIONS_PER_PAGE,
   kindleLinkUnder,
   kindleMoveOf,
   languageOfIsbn,
@@ -65,7 +65,7 @@ import {
 } from '~/domain/book/primitives'
 import type { Book, BookLanguage, BookView, Genre } from '~/domain/book/types'
 import { KindleAsin } from '~/domain/kindle/primitives'
-import { SagaKey, SeriesName, seriesIdOf, VolumeNumber } from '~/domain/series/primitives'
+import { SagaKey, seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { VolumeKind } from '~/domain/series/types'
 import { AuthorName, BookTitle, PersonName, UserId } from '~/domain/shared/primitives'
 import { slugify } from '~/utils/slug'

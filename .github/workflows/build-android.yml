@@ -24,6 +24,8 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
       - name: Components stay pure and previewed
         # docs/android-guide.md: nothing under components/ or shared/components
         # calls the server, holds a ViewModel or reads a singleton, and every file
