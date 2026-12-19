@@ -375,8 +375,10 @@ export namespace FriendshipUseCase {
    *  No friend chosen means every friend. An id that is not a
    *  friend is left out, so a stranger's shelf never comes through.
    *
-   *  Reads each chosen friend's shared books once — the cost of one
-   *  `friendProfile` per friend — and no paid call. */
+   *  Reads each chosen friend's shared books and saga opinions once, their
+   *  names in one batch, and no paid call. Only the books the rails keep have
+   *  their covers signed: a friend's sagas, counts and other lists, which the
+   *  friend's own profile shows, are neither built nor signed here. */
   export const friendsShelf = async (
     userId: UserId,
     friendIds: readonly UserId[] = [],
@@ -385,43 +387,63 @@ export namespace FriendshipUseCase {
     const everyone = await FriendshipQuery.friendsOf(userId)
     const chosen =
       friendIds.length === 0 ? everyone : everyone.filter((id) => friendIds.includes(id))
+    if (chosen.length === 0) return { reading: [], favorites: [], finished: [], pile: [] }
     const readingLimit = allReading ? Number.POSITIVE_INFINITY : FRIENDS_RAIL_SHOWN
-    const [owned, shelves] = await Promise.all([
+    const [owned, names, shelves] = await Promise.all([
       BookQuery.shelfKeys(userId),
+      UserQuery.namesOf(chosen),
       Promise.all(
-        chosen.map((friendId) => sharedShelfOf(friendId, FRIENDS_RAIL_SHOWN, readingLimit)),
+        chosen.map((friendId) => sharedRailsOf(friendId, FRIENDS_RAIL_SHOWN, readingLimit)),
       ),
     ])
-    const names = new Map(shelves.map((shelf) => [shelf.userId, shelf.firstName]))
-    const mark = markedBy((book) => ownsStory(owned, book))
     const rail = (
-      list: (shelf: FriendProfile) => FriendBook[],
-      dateOf: (book: FriendBook) => Date | undefined,
+      list: (shelf: SharedRails) => ShelfBook[],
+      dateOf: (book: ShelfBook) => Date | undefined,
       limit = FRIENDS_RAIL_SHOWN,
-    ): FriendsShelfEntry[] =>
+    ) =>
       mergedRail(
         shelves.map((shelf) => ({ friendId: shelf.userId, books: list(shelf) })),
         dateOf,
         limit,
-      ).map(({ friendId, book }) => ({
-        friendId,
-        friendName: names.get(friendId),
-        book: mark([book])[0] ?? book,
-      }))
+      )
     // Several friends shown: one book each per rail, their most recent, so
     // no friend fills a rail. One friend shown: their books, newest first.
     const oneEach = shelves.length > 1
     const railOf = (
-      list: (shelf: FriendProfile) => FriendBook[],
-      dateOf: (book: FriendBook) => Date | undefined,
+      list: (shelf: SharedRails) => ShelfBook[],
+      dateOf: (book: ShelfBook) => Date | undefined,
     ) => rail((shelf) => (oneEach ? mostRecentOf(list(shelf), dateOf) : list(shelf)), dateOf)
-    return {
+    const rails = {
       reading: allReading
         ? rail((shelf) => shelf.reading, railDates.reading, readingLimit)
         : railOf((shelf) => shelf.reading, railDates.reading),
       favorites: railOf((shelf) => shelf.favorites, railDates.favorites),
       finished: railOf((shelf) => shelf.finished, railDates.finished),
       pile: railOf((shelf) => shelf.pile, railDates.pile),
+    }
+    // A book on two rails — in progress and hearted — is signed once.
+    const kept = [
+      ...new Map(
+        Object.values(rails).flatMap((entries) => entries.map(({ book }) => [book.id, book])),
+      ).values(),
+    ]
+    const signed = new Map(
+      (await BookQuery.withSignedCovers(kept)).map((book) => [book.id, book] as const),
+    )
+    const entriesOf = (entries: readonly { friendId: UserId; book: ShelfBook }[]) =>
+      entries.map(({ friendId, book }): FriendsShelfEntry => {
+        const view = signed.get(book.id) ?? book
+        return {
+          friendId,
+          friendName: names.get(friendId),
+          book: { ...view, inLibrary: ownsStory(owned, view) },
+        }
+      })
+    return {
+      reading: entriesOf(rails.reading),
+      favorites: entriesOf(rails.favorites),
+      finished: entriesOf(rails.finished),
+      pile: entriesOf(rails.pile),
     }
   }
 
@@ -981,6 +1003,53 @@ const favoriteSagasOf = async (ownerId: UserId): Promise<Map<SagaKey, Date | und
 const sagaRatingsOf = async (ownerId: UserId): Promise<Map<SagaKey, StarRating>> =>
   seriesRatingsOf(await SeriesOpinionQuery.all(ownerId))
 
+/** One reader's four shared rails, unsigned: what they are reading, in the
+ *  order of their own dashboard and Library tab, so the book their friends see
+ *  in progress is the one they see first themselves; their pile, newest first;
+ *  their hearts outside a hearted saga; their finished books, latest first. At
+ *  most `shown` per list, with a separate limit for books in progress. */
+const railsOf = (
+  books: readonly ShelfBook[],
+  favoriteSagaIds: ReadonlySet<SagaKey>,
+  shown: number,
+  readingLimit: number,
+) => ({
+  reading: books
+    .filter((book) => book.status === 'reading')
+    .sort(shelfOrder)
+    .slice(0, readingLimit),
+  pile: books
+    .filter((book) => book.status === 'to-read')
+    .sort((left, right) => right.addedAt.getTime() - left.addedAt.getTime())
+    .slice(0, shown),
+  favorites: newestFavoritesFirst(
+    books.filter((book) => book.favorite === true && outsideHeartedSagas(book, favoriteSagaIds)),
+  ).slice(0, shown),
+  finished: books
+    .filter((book) => book.status === 'read' && book.finishedAt !== undefined)
+    .sort((left, right) => (right.finishedAt?.getTime() ?? 0) - (left.finishedAt?.getTime() ?? 0))
+    .slice(0, shown),
+})
+
+type SharedRails = { userId: UserId } & ReturnType<typeof railsOf>
+
+/** The rails alone of one reader's shared shelf, for the friends' page: their
+ *  books and saga hearts, nothing else read, no cover signed. */
+const sharedRailsOf = async (
+  ownerId: UserId,
+  shown: number,
+  readingLimit: number,
+): Promise<SharedRails> => {
+  const [books, favoriteSagas] = await Promise.all([
+    BookQuery.shared(ownerId),
+    favoriteSagasOf(ownerId),
+  ])
+  return {
+    userId: ownerId,
+    ...railsOf(books, new Set(favoriteSagas.keys()), shown, readingLimit),
+  }
+}
+
 /** One reader's shelf as it is shared: what they are reading, most recently
  *  active first; their pile, newest first; their hearts; their sagas. At most
  *  `shown` per list, with a separate limit for books in progress. Whether the viewer owns each
@@ -998,25 +1067,13 @@ const sharedShelfOf = async (
     AnalyticsUseCase.sharedShelves([ownerId]),
   ])
   const favoriteSagaIds = new Set(favoriteSagas.keys())
-  // In the order of the reader's own dashboard and Library tab, so the book
-  // their friends see in progress is the one they see first themselves.
-  const reading = books
-    .filter((book) => book.status === 'reading')
-    .sort(shelfOrder)
-    .slice(0, readingLimit)
-  const pile = books
-    .filter((book) => book.status === 'to-read')
-    .sort((left, right) => right.addedAt.getTime() - left.addedAt.getTime())
-    .slice(0, shown)
-  const favorites = newestFavoritesFirst(
-    books.filter((book) => book.favorite === true && outsideHeartedSagas(book, favoriteSagaIds)),
-  ).slice(0, shown)
-
+  const {
+    reading,
+    pile,
+    favorites,
+    finished: finishedList,
+  } = railsOf(books, favoriteSagaIds, shown, readingLimit)
   const finished = lastFinishedOf(books)
-  const finishedList = books
-    .filter((book) => book.status === 'read' && book.finishedAt !== undefined)
-    .sort((left, right) => (right.finishedAt?.getTime() ?? 0) - (left.finishedAt?.getTime() ?? 0))
-    .slice(0, shown)
   const dropped = lastDroppedOf(books)
   const added = lastAddedOf(books)
   // The sagas drawn with their covers: the favourites, and those of the
