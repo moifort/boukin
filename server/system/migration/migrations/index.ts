@@ -80,6 +80,7 @@ import { booksCaughtUpOnDecember18 } from '~/system/migration/migrations/075-boo
 import { illustratedPortraits } from '~/system/migration/migrations/076-illustrated-portraits'
 import { portraitChoices } from '~/system/migration/migrations/077-portrait-choices'
 import { invitationAlertStartsOn } from '~/system/migration/migrations/078-invitation-alert-starts-on'
+import { booksCaughtUpOnDecember19 } from '~/system/migration/migrations/079-books-caught-up-2026-12-19'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -157,4 +158,5 @@ export const migrations: Migration[] = [
   illustratedPortraits,
   portraitChoices,
   invitationAlertStartsOn,
+  booksCaughtUpOnDecember19,
 ]

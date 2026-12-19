@@ -36,7 +36,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # the diff reads the schema at the base commit
+      # Pinned to match package.json bun-types (1.4.5) and the test workflows.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       # The base is what main held before this push, or the target of the pull request.
       # A first push has no before (all zeros): there is nothing to compare against.

@@ -28,7 +28,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Pinned: Bun 1.5.0 changed mock.module() invalidation across test files, breaking
+      # shared mocks in the integration and feature suites.
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bunx nitro prepare
       - run: bun test .int.test
