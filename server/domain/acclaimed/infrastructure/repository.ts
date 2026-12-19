@@ -4,7 +4,7 @@ import { genericDataConverter, withoutAbsentFields } from '~/utils/firestore'
 import { oneDocumentPerUserAndKey } from '~/utils/user-documents'
 
 // Shared, naming nobody: one document per store chart, written whole by the
-// chart pass once a month — fourteen in all.
+// monthly pass — fourteen in all.
 const charts = () =>
   db().collection('acclaimed-charts').withConverter(genericDataConverter<AcclaimedChart>())
 

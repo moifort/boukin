@@ -53,7 +53,7 @@ export type AcclaimedBook = {
   coverUrl?: string
 }
 
-/** What the chart pass kept of one chart. Shared by every reader, naming
+/** What the monthly pass kept of one chart. Shared by every reader, naming
  *  nobody: one document per chart, written whole. */
 export type AcclaimedChart = {
   id: string

@@ -15,6 +15,7 @@ mock.module('~/system/firebase', () => ({ db: fakeDb }))
 let stores: Record<string, ChartedBook[] | 'down'> = {}
 const chartsAsked: string[] = []
 mock.module('~/domain/acclaimed/infrastructure/amazon-chart', () => ({
+  forgetSessions: () => undefined,
   readChart: async (chart: StoreChart) => {
     chartsAsked.push(chart.id)
     const listed = stores[chart.id] ?? []
@@ -73,7 +74,7 @@ beforeEach(() => {
   shelve('four', 'Dune', 'Frank Herbert', 'science-fiction', 'to-read')
 })
 
-describe('the daily chart pass', () => {
+describe('the monthly chart pass', () => {
   test('keeps what each chart acclaims, and what it held when Amazon turns it away', async () => {
     stores = {
       'fr~science-fiction': [
@@ -93,21 +94,23 @@ describe('the daily chart pass', () => {
 
     const counts = await AcclaimedUseCase.watchCharts(now, 0)
 
-    expect(chartsAsked).toHaveLength(14)
+    // The chart turned away is asked once more before the pass ends.
+    expect(chartsAsked).toHaveLength(15)
+    expect(chartsAsked.at(-1)).toBe('fr~fantasy')
     expect(counts).toEqual({ read: 13, failed: 1 })
     const sf = fake.data('acclaimed-charts', 'fr~science-fiction') as { books: { title: string }[] }
     expect(sf.books.map((book) => book.title)).toEqual(['Dune', 'Silo'])
     expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ books: [] })
   })
 
-  test('asks again only the charts not read this month', async () => {
+  test('a pass forced again the same month asks only the charts not read', async () => {
     stores = { 'fr~fantasy': 'down' }
     await AcclaimedUseCase.watchCharts(now, 0)
     chartsAsked.length = 0
 
     const counts = await AcclaimedUseCase.watchCharts(new Date(Date.UTC(2026, 11, 22, 6)), 0)
 
-    expect(chartsAsked).toEqual(['fr~fantasy'])
+    expect(chartsAsked).toEqual(['fr~fantasy', 'fr~fantasy'])
     expect(counts).toEqual({ read: 0, failed: 1 })
   })
 })

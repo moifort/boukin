@@ -3,7 +3,7 @@ import { createLogger } from '~/system/logger'
 
 const logger = createLogger('amazon-chart')
 
-/** A chart page is read by the daily chart pass, nobody waits on it. */
+/** A chart page is read by the monthly pass, nobody waits on it. */
 const PAGE_TIMEOUT_MS = 10_000
 
 /** The two pages a chart lists its fifty best-sellers on. */
@@ -13,6 +13,53 @@ const ACCEPT_LANGUAGES: Record<string, string> = {
   'amazon.fr': 'fr-FR,fr;q=0.9',
   'amazon.com': 'en-US,en;q=0.9',
 }
+
+const USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+
+/** The cookies each store handed its home page, sent with every chart page:
+ *  a visitor who arrives on a chart with no session at all is what Amazon
+ *  answers with a captcha. One session a store for the pass. */
+const sessions = new Map<string, Promise<string | undefined>>()
+
+/** Drops the sessions, so the next chart opens a fresh one. */
+export const forgetSessions = () => sessions.clear()
+
+const sessionOf = (store: string): Promise<string | undefined> => {
+  const known = sessions.get(store)
+  if (known) return known
+  const opened = openSession(store)
+  sessions.set(store, opened)
+  return opened
+}
+
+const openSession = async (store: string): Promise<string | undefined> => {
+  try {
+    const response = await fetch(`https://www.${store}/`, {
+      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      headers: browserHeaders(store),
+    })
+    await response.body?.cancel()
+    const cookies = response.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(';')[0])
+      .filter((cookie): cookie is string => !!cookie)
+    return cookies.length > 0 ? cookies.join('; ') : undefined
+  } catch (error) {
+    logger.info('Amazon home page did not answer', { store, error })
+    return undefined
+  }
+}
+
+/** What Safari sends for a page opened in its window. */
+const browserHeaders = (store: string): Record<string, string> => ({
+  'user-agent': USER_AGENT,
+  accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'accept-language': ACCEPT_LANGUAGES[store] ?? 'en-US,en;q=0.9',
+  'sec-fetch-dest': 'document',
+  'sec-fetch-mode': 'navigate',
+  'upgrade-insecure-requests': '1',
+})
 
 /** The books a chart lists, rated, in its order: its two pages. `unreachable`
  *  when Amazon turned the first page away — a captcha, a 503 — or did not
@@ -36,15 +83,16 @@ const readPage = async (
 ): Promise<ChartedBook[] | 'unreachable'> => {
   const url = `https://www.${chart.store}/gp/bestsellers/books/${chart.node}?pg=${page}`
   try {
+    const cookie = await sessionOf(chart.store)
     const response = await fetch(url, {
       signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      // Amazon serves nothing at all to a client that does not look like a
+      // browser: Safari's headers, the session, the store it came from.
       headers: {
-        // Amazon serves nothing at all to a client that does not look like a
-        // browser.
-        'user-agent':
-          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
-        accept: 'text/html,application/xhtml+xml',
-        'accept-language': ACCEPT_LANGUAGES[chart.store] ?? 'en-US,en;q=0.9',
+        ...browserHeaders(chart.store),
+        referer: `https://www.${chart.store}/`,
+        'sec-fetch-site': 'same-origin',
+        ...(cookie ? { cookie } : {}),
       },
     })
     if (response.status !== 200) {

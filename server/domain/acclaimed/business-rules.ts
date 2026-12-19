@@ -17,7 +17,7 @@ import type { ReleaseShown } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 
-/** The charts the chart pass reads: one Amazon category per genre a reader
+/** The charts the monthly pass reads: one Amazon category per genre a reader
  *  may be shown, in each language of the app, on the store its readers buy
  *  from. A genre absent here has no rail. */
 export const STORE_CHARTS: readonly StoreChart[] = [
