@@ -26,6 +26,19 @@ mock.module('~/domain/suggestion/infrastructure/claude', () => ({
 
 /** Stands in for APNs: every notification pushed. */
 const pushed: { token: string; title: string; body: string }[] = []
+// The catalogues an added book is completed from stay off the web: BnF and the
+// publishers' covers would make these cases wait on them.
+mock.module('~/domain/scan/infrastructure/bnf', () => ({
+  bnfEditionsOf: async () => [],
+  bnfTranslationsOf: async () => [],
+}))
+mock.module('~/domain/book/infrastructure/amazon-cover', () => ({
+  amazonCoverOf: async () => undefined,
+  kindleCoverOf: async () => undefined,
+}))
+mock.module('~/domain/book/infrastructure/epagine-cover', () => ({
+  epagineCoverOf: async () => undefined,
+}))
 mock.module('~/system/apns', () => ({
   Apns: {
     send: async (device: { token: string }, message: { title: string; body: string }) => {
