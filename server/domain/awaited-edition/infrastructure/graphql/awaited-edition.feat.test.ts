@@ -14,6 +14,15 @@ mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({
       : `https://covers.openlibrary.test/${encodeURIComponent(title)}.jpg`
   },
 }))
+// The publishers' covers stay off the web: what they found would change the
+// covers these tests draw with whatever the stores list that day.
+mock.module('~/domain/book/infrastructure/amazon-cover', () => ({
+  amazonCoverOf: async () => undefined,
+  kindleCoverOf: async () => undefined,
+}))
+mock.module('~/domain/book/infrastructure/epagine-cover', () => ({
+  epagineCoverOf: async () => undefined,
+}))
 mock.module('~/system/object-store', () => ({
   objectStore: () => ({ downloadUrl: async () => 'https://fake.store/cover' }),
 }))
