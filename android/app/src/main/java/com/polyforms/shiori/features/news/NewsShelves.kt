@@ -128,6 +128,7 @@ data class NewsShelves(
     val narrators: List<NewsShelfItem>,
     /** The editions the reader awaits, in the server's order. */
     val wishes: List<NewsShelfItem>,
+    val upcoming: List<NewsShelfItem> = emptyList(),
 ) {
     companion object {
         /** How many covers a shelf shows at most. */
@@ -147,7 +148,7 @@ data class NewsShelves(
             val seenFriends = mutableSetOf<String>()
             val activity = sorted.filter { seenFriends.add(it.lead.friendId) }.take(LIMIT).map { friendItem(it, action(it.lead)) }
             val seenBooks = mutableSetOf<String>()
-            val loves = sorted.filter { it.lead.kind == FeedEventKind.LOVED && seenBooks.add(it.lead.bookId) }
+            val loves = sorted.filter { it.lead.kind == FeedEventKind.LOVED && !it.lead.inLibrary && seenBooks.add(it.lead.bookId) }
                 .take(LIMIT)
                 .map { friendItem(it, relative(it.lead.at, today), showsStars = false) }
             val out = released.sortedByDescending { it.day }
@@ -199,7 +200,13 @@ data class NewsShelves(
                 val (caption, isOut) = wishCaption(release, today)
                 NewsShelfItem(NewsCard.Upcoming(release), caption, standing = if (isOut) caption else null)
             }
-            return NewsShelves(activity, loves, seriesItems.take(LIMIT), authorItems.take(LIMIT), narratorItems.take(LIMIT), wishes)
+            val seenComing = mutableSetOf<String>()
+            val coming = ahead.filter { it.source != ReleaseSource.NARRATOR }
+                .filter { it.source != ReleaseSource.SAGA || seenComing.add(it.seriesName ?: it.id) }
+                .take(LIMIT).map { release ->
+                    NewsShelfItem(NewsCard.Upcoming(release), release.volume?.let { L("Tome %lld", it) } ?: if (release.date == null) L("Annoncé") else "")
+                }
+            return NewsShelves(activity, loves, seriesItems.take(LIMIT), authorItems.take(LIMIT), narratorItems.take(LIMIT), wishes, coming)
         }
 
         /** "Tome 9 · 14 nov.", or the state alone outside a numbered series. */

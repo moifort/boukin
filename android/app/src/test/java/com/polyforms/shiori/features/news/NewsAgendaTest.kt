@@ -34,6 +34,15 @@ class NewsAgendaTest {
         NewsAgenda.of(NewsFeedLayout.released(released, emptyList(), null, now), events, upcoming, suggestions = emptyList(), awards = emptyList(), now = now)
 
     @Test
+    fun upcomingDiscoveryKeepsOneVolumeAndExcludesNarrators() {
+        val first = release("one", "2026-05-01").copy(seriesName = "Saga")
+        val second = first.copy(id = "two", date = "2026-06-01")
+        val voice = first.copy(id = "voice", source = ReleaseSource.NARRATOR)
+        val shelves = NewsShelves.of(emptyList(), emptyList(), listOf(second, voice, first), today = day("2026-04-30"))
+        assertEquals(listOf(NewsCard.Upcoming(first)), shelves.upcoming.map { it.card })
+    }
+
+    @Test
     fun `only the days with news are in the strip and it opens on today`() {
         val agenda = agenda(released = listOf(release("today", "2026-11-10"), release("old", "2026-10-28")))
         assertEquals(listOf(day("2026-10-28"), day("2026-11-10")), agenda.days.map { it.day })

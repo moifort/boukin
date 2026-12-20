@@ -120,6 +120,8 @@ data class NewsAgenda(
     /** Whether the reader has any friend's move to show. */
     val hasFriends: Boolean,
 ) {
+    val firstDiscovery: NewsCard? get() = shelves.upcoming.firstOrNull()?.card ?: prizes.firstOrNull()
+        ?: shelves.loves.firstOrNull()?.card ?: shelves.authors.firstOrNull()?.card ?: shelves.narrators.firstOrNull()?.card
     val isEmpty: Boolean get() = days.isEmpty() && headlines.isEmpty() && prizes.isEmpty() && shelves == NewsShelves.empty
 
     /** The day the page opens on: today when it holds news, else the nearest day that does. */
@@ -202,7 +204,7 @@ data class NewsAgenda(
                 today = today,
                 headlines = headlines(released, moves, upcoming, today),
                 prizes = NewsDiscoverPicks.winners(awards)
-                    .filter { it.mentions.firstOrNull()?.year == year }
+                    .filter { it.mentions.firstOrNull()?.year == year && it.inLibrary != true }
                     .map(NewsCard::Award)
                     .filter { it.key !in dismissed },
                 shelves = NewsShelves.of(released, moves, announced ?: upcoming, wishlist, today),

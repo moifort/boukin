@@ -172,16 +172,15 @@ fun NewsPage(
     val act: (NewsAction) -> Unit = { action -> scope.launch { onAction(action) } }
     val bar = rememberScrollAwayState()
     val colors = Shiori.colors
-    // The first day whose covers are on the agenda's rail.
-    var lead by remember { mutableStateOf<LocalDate?>(null) }
+    val empty = agenda.firstDiscovery == null
     var refreshing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(colors.background).nestedScroll(bar.connection)) {
         when {
-            errorMessage != null && agenda.isEmpty && !isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                FailureState(L("Actualité indisponible"), errorMessage) { onAction(NewsAction.Refresh) }
+            errorMessage != null && empty && !isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                FailureState(L("Découvrir indisponible"), errorMessage) { onAction(NewsAction.Refresh) }
             }
-            isLoading && agenda.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            agenda.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            isLoading && empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState("sparkles", L("Rien de neuf pour l'instant"), L("Cette page se remplit toute seule à partir de votre bibliothèque et de vos amis."))
             }
             else -> PullToRefreshBox(
@@ -196,13 +195,12 @@ fun NewsPage(
                 Modifier.fillMaxSize(),
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom())) {
-                    val day = agenda.days.firstOrNull { it.day == (lead ?: agenda.openingDay) }
                     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
                     DarkCards {
                         Box(Modifier.fillMaxWidth()) {
                             // The first cover's colours run up under the title and fade into the page.
                             CoverBackdrop(
-                                (agenda.headlines.firstOrNull()?.card ?: day?.cards?.firstOrNull())?.cover?.coverURL,
+                                agenda.firstDiscovery?.cover?.coverURL,
                                 Modifier.matchParentSize().layout { measurable, constraints ->
                                     val height = 760.dp.roundToPx()
                                     val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
@@ -212,27 +210,21 @@ fun NewsPage(
                                 ground = colors.background,
                             )
                             Column(Modifier.padding(top = top)) {
-                                if (agenda.headlines.isNotEmpty()) {
-                                    Box(Modifier.padding(bottom = 30.dp)) { NewsShelf(L("À la une"), agenda.headlines, wished = wished, onAction = act) }
-                                }
-                                if (agenda.days.isNotEmpty()) {
-                                    NewsAgendaSection(agenda.days, agenda.today, agenda.openingDay, { lead = it }, wished, act)
-                                }
+                                Shelves(agenda, wished, act)
                             }
                         }
                     }
-                    Shelves(agenda, wished, act)
                 }
             }
         }
         // White over the day's first cover colours, as iOS's dark bar; with no cards there is no
         // cover under it, and the title keeps the page's colour so it reads in light mode too.
         val topBar: @Composable () -> Unit = {
-            ScrollAwayBar(L("Actualité"), bar) {
+            ScrollAwayBar(L("Découvrir"), bar) {
                 ToolbarIconButton(L("Notifications"), if (alertsSilenced) "bell.slash" else "bell") { act(NewsAction.OpenAlerts) }
             }
         }
-        if (agenda.isEmpty) topBar() else DarkCards(topBar)
+        if (empty) topBar() else DarkCards(topBar)
     }
 }
 
@@ -241,25 +233,16 @@ fun NewsPage(
 private fun Shelves(agenda: NewsAgenda, wished: NewsWishes, act: (NewsAction) -> Unit) {
     val shelves = agenda.shelves
     val gap = Modifier.padding(top = 30.dp)
-    if (shelves.activity.isNotEmpty()) Box(gap) { NewsShelf(L("Activité des amis"), shelves.activity, wished = wished, onAction = act) }
-    if (shelves.loves.isNotEmpty()) Box(gap) { NewsShelf(L("Coups de cœur des amis"), shelves.loves, wished = wished, onAction = act) }
+    if (shelves.upcoming.isNotEmpty()) NewsShelf(L("Sorties à venir"), shelves.upcoming, wished = wished, onAction = act)
     if (agenda.prizes.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.prizes, wished, act) }
-    if (shelves.series.isNotEmpty()) Box(gap) { NewsSeriesRail(shelves.series, act) }
+    if (shelves.loves.isNotEmpty()) Box(gap) { NewsShelf(L("Coups de cœur des amis"), shelves.loves, wished = wished, onAction = act) }
     if (shelves.authors.isNotEmpty()) {
         Box(gap) { NewsShelf(L("Auteurs préférés"), shelves.authors, { act(NewsAction.OpenLibrary(LibraryDestination.Authors(AuthorListOrder.LOVED))) }, wished, act) }
     }
     if (shelves.narrators.isNotEmpty()) {
         Box(gap) { NewsShelf(L("Narrateurs préférés"), shelves.narrators, { act(NewsAction.OpenLibrary(LibraryDestination.Narrators(AuthorListOrder.LOVED))) }, wished, act) }
     }
-    if (shelves.wishes.isNotEmpty()) {
-        Box(gap) {
-            if (shelves.wishes.size <= NewsLargeCardMetrics.CARD_LIMIT) {
-                NewsShelf(L("Liste d'envies"), shelves.wishes, { act(NewsAction.OpenLibrary(LibraryDestination.Wishlist)) }, wished, act)
-            } else {
-                NewsWishesRail(shelves.wishes, act)
-            }
-        }
-    }
+
 }
 
 // L'agenda

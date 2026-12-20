@@ -65,7 +65,7 @@ enum class TabSelection {
         get() = when (this) {
             HOME -> L("Accueil")
             LIBRARY -> L("Bibliothèque")
-            NEWS -> L("Actu")
+            NEWS -> L("Découvrir")
             FRIENDS -> L("Amis")
             SCAN -> L("Scanner")
         }
