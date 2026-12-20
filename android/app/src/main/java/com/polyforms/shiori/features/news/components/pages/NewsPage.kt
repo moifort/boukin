@@ -422,7 +422,7 @@ private fun NewsAgendaLead(card: NewsCard, modifier: Modifier, isWished: Boolean
             Column(Modifier.weight(1f).padding(top = 14.dp, bottom = 14.dp, end = 14.dp)) {
                 NewsCardEmblem(card)
                 Text(cover.authors.joinToString(", "), Modifier.padding(top = 4.dp), style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(cover.title, style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(cover.title, style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = if (card is NewsCard.Discovery) 2 else 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f).height(8.dp))
                 NewsCardButtons(card, isWished, wishes, onAction)
             }
