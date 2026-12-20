@@ -164,6 +164,9 @@ fun BookScreen(
         val book = viewModel.book
         when {
             book != null -> {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides CommunityRatingSources.owned,
+                ) {
                 BookPage(
                     book = book,
                     isSaving = viewModel.isSaving,
@@ -211,6 +214,7 @@ fun BookScreen(
                     friendOpinions = viewModel.friendOpinions,
                     completion = viewModel.completion,
                 )
+                }
                 // Back puts the note away, as cancelling it does.
                 BackHandler(enabled = composingNote) { composingNote = false }
                 // Above the tab bar and the title playing while the keyboard is down, as iOS insets it over them.

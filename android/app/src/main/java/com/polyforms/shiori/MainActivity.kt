@@ -29,7 +29,10 @@ class MainActivity : ComponentActivity() {
         route(intent)
         setContent {
             ShioriTheme(dark = appearance?.let { it == "dark" } ?: androidx.compose.foundation.isSystemInDarkTheme()) {
-                if (preview != null) DebugPreviews(preview) else ShioriRoot()
+                if (preview != null) DebugPreviews(preview) else androidx.compose.runtime.CompositionLocalProvider(
+                    com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides
+                        com.polyforms.shiori.features.book.CommunityRatingSources.named,
+                ) { ShioriRoot() }
             }
         }
     }

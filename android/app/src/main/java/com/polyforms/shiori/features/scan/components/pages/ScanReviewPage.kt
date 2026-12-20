@@ -237,7 +237,9 @@ fun ScanReviewPage(
     var askedDate by remember { mutableStateOf<ReadingStatus?>(null) }
     // The format the book is being added in, while its day is asked: the scanned one, or its recording taken from « Livre audio ».
     var askedFormat by remember { mutableStateOf<BookFormat?>(null) }
-    val book = draft.asReviewedBook(renamed)
+    val book = draft.asReviewedBook(renamed).copy(communityRating = initial.communityRating?.takeIf {
+        draft.title == initial.title && draft.authors == initial.authors && draft.language == initial.language && draft.format == initial.format
+    })
     val colors = Shiori.colors
     fun send(action: ScanReviewAction) {
         scope.launch { onAction(action) }

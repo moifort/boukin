@@ -89,6 +89,7 @@ data class BookDraft(
     val finishedAt: Instant? = null,
     val hidden: Boolean = false,
     val rating: Double = 0.0,
+    val communityRating: com.polyforms.shiori.shared.CommunityRating? = null,
     val favorite: Boolean = false,
     /** The screen the book is added from, recorded once on the new record. */
     val origin: BookOrigin? = null,

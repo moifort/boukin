@@ -132,6 +132,7 @@ fun BookHero(
                                 modifier = Modifier.padding(end = if (releaseDate != null) 58.dp else 0.dp),
                             )
                             PersonLine(book.authorLine, book.authorDestinations, "author", Shiori.type.subheadline, 0.85f, onOpenAuthor)
+                            com.polyforms.shiori.shared.components.molecules.CommunityRatingLine(book)
                             book.narratorLine?.let { line ->
                                 PersonLine(L("Lu par %@", line), book.narratorDestinations, "music.mic", Shiori.type.caption, 0.7f, onOpenNarrator)
                             }

@@ -51,6 +51,7 @@ data class ScannedBook(
      * handle as shown, or the channel. Null on a plain cover photo, and when it was not legible.
      */
     val postedBy: String? = null,
+    val communityRating: com.polyforms.shiori.shared.CommunityRating? = null,
 ) {
     val asDraft: BookDraft
         get() = BookDraft(
@@ -68,6 +69,7 @@ data class ScannedBook(
             language = BookLanguage.presumed(language, isbn13),
             coverURL = coverURL,
             series = series,
+            communityRating = communityRating,
             recommendation = postedBy?.let { BookRecommendation(recommenderName = it) },
         )
 }
@@ -203,5 +205,6 @@ val ScannedRecord.asDomain: ScannedBook
         series = series?.let { SeriesMembership(it.id, it.name, it.volume, it.kind.asDomain) },
         // Its ISBN tells the very edition scanned again, which joins it rather than doubling it.
         ownedCopy = ownedCopy?.let { copy -> copy.bookSummary.asBook.copy(isbn13 = copy.isbn13) },
+        communityRating = publicRating?.let { com.polyforms.shiori.shared.CommunityRating(it.stars, it.count) },
         postedBy = postedBy,
     )
