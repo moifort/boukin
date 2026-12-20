@@ -90,6 +90,7 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
                 is FriendAction.OpenFriend -> action.person.takeIf { it.mutual }?.userId?.let { userId ->
                     navigator.push { FriendScreen(userId, action.person.displayName, action.person.avatar, client) }
                 }
+                FriendAction.OpenLoved -> shown?.let { navigator.push { FriendLibraryScreen(it.userId, it.displayName, FriendShelfFilter.Loved) } }
                 FriendAction.OpenLibrary -> shown?.let { navigator.push { FriendLibraryScreen(it.userId, it.displayName) } }
                 FriendAction.OpenSeries -> shown?.let { navigator.push { FriendSeriesListScreen(it.userId, it.displayName) } }
                 FriendAction.OpenPile -> shown?.let {

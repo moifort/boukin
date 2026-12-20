@@ -58,6 +58,7 @@ import java.time.LocalDate
 sealed interface FriendAction {
     /** A cover of their statistics' years. */
     data class OpenBook(val book: Book) : FriendAction
+    data object OpenLoved : FriendAction
     data object OpenLibrary : FriendAction
     data object OpenSeries : FriendAction
     data object OpenPile : FriendAction
@@ -149,6 +150,7 @@ private fun Content(
         statistics?.let { StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.CHART)) }
         // What the Amis tab's rows opened: their books, series, pile and wishlist.
         Column(Modifier.padding(horizontal = 20.dp)) {
+            LibraryLinkRow("heart", BookShelf.LOVED.title) { send(FriendAction.OpenLoved) }
             LibraryLinkRow("book.pages", L("Livres")) { send(FriendAction.OpenLibrary) }
             LibraryLinkRow("square.stack", L("Séries")) { send(FriendAction.OpenSeries) }
             LibraryLinkRow("books.vertical", BookShelf.TO_READ.title) { send(FriendAction.OpenPile) }
