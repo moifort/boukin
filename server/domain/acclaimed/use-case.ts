@@ -8,7 +8,7 @@ import {
   watchKeyOf,
 } from '~/domain/acclaimed/business-rules'
 import { AcclaimedCommand } from '~/domain/acclaimed/command'
-import { forgetSessions, readChart } from '~/domain/acclaimed/infrastructure/amazon-chart'
+import { readChart } from '~/domain/acclaimed/infrastructure/store-chart'
 import { AcclaimedQuery } from '~/domain/acclaimed/query'
 import type { AcclaimedKey, AcclaimedView, StoreChart } from '~/domain/acclaimed/types'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
@@ -22,24 +22,24 @@ import type { UserId } from '~/domain/shared/types'
 import { SuggestionQuery } from '~/domain/suggestion/query'
 import { WishQuery } from '~/domain/wish/query'
 import { createLogger } from '~/system/logger'
+import { eachWithAtMostInFlight } from '~/utils/concurrency'
 
 const logger = createLogger('acclaimed')
 
-/** How a chart is read: raised whenever its parsing changes what it keeps, so
- *  a run forced the same month reads again the charts an older one kept. */
-const CHART_READING = 2
+/** How a chart is read: raised whenever its source or parsing changes what it
+ *  keeps, so a run forced the same month reads again the charts an older one
+ *  kept. */
+const CHART_READING = 3
 
 const isSameMonth = (a: Date, b: Date) =>
   a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth()
 
-/** A pause between two charts, so the pass reads like one person browsing
- *  rather than a burst Amazon turns away: this long, up to twice as long. */
-const PAUSE_BETWEEN_CHARTS_MS = 1500
+/** Charts fetched side by side: structured JSON APIs (Apple Books + Audible)
+ *  answer all fourteen charts in ~2 s with no scraping pauses. */
+const CHARTS_IN_FLIGHT = 7
 
-/** How long the charts Amazon turned away wait before they are asked once
- *  more, with a fresh session. The whole pass stays within the scheduler's
- *  three minutes. */
-const PAUSE_BEFORE_RETRY_MS = 20_000
+/** Brief pause before retrying any chart that failed transiently. */
+const PAUSE_BEFORE_RETRY_MS = 1_000
 
 const pause = (ms: number) =>
   ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve()
@@ -125,13 +125,13 @@ export namespace AcclaimedUseCase {
     AcclaimedCommand.reconsider(userId, key)
 
   /** The monthly pass, on the 1st: reads each store chart not yet read this
-   *  month and keeps what it acclaims. No model call: two pages of Amazon a
-   *  chart, fourteen charts. A chart Amazon turns away is asked once more
-   *  before the pass ends, then keeps what it held; a pass forced again the
-   *  same month asks only those. */
+   *  month in parallel from Apple Books and Audible and keeps what it acclaims.
+   *  No model call, no HTML scraping. A chart that fails transiently is retried
+   *  once before the pass ends, then keeps what it held; a pass forced again
+   *  the same month asks only those. */
   export const watchCharts = async (
     now = new Date(),
-    pauseMs = PAUSE_BETWEEN_CHARTS_MS,
+    retryPauseMs = PAUSE_BEFORE_RETRY_MS,
   ): Promise<{ read: number; failed: number }> => {
     const kept = await AcclaimedQuery.chartsByIds(STORE_CHARTS.map((chart) => chart.id))
     const readThisMonth = new Set(
@@ -140,13 +140,11 @@ export namespace AcclaimedUseCase {
         .map((chart) => chart.id),
     )
     const due = STORE_CHARTS.filter((chart) => !readThisMonth.has(chart.id))
-    forgetSessions()
-    const turnedAway = await readCharts(due, now, pauseMs)
+    const turnedAway = await readCharts(due, now)
     let failed = turnedAway
     if (turnedAway.length > 0) {
-      await pause(pauseMs > 0 ? PAUSE_BEFORE_RETRY_MS : 0)
-      forgetSessions()
-      failed = await readCharts(turnedAway, now, pauseMs)
+      await pause(retryPauseMs)
+      failed = await readCharts(turnedAway, now)
     }
     for (const chart of failed) logger.warn('store chart not read', { chart: chart.id })
     return { read: due.length - failed.length, failed: failed.length }
@@ -163,20 +161,15 @@ const identityOf = (view: AcclaimedView): ReleaseIdentity => ({
   language: view.language,
 })
 
-/** Reads these charts one after the other and keeps what each acclaims; the
- *  ones Amazon turned away. */
-const readCharts = async (
-  charts: readonly StoreChart[],
-  now: Date,
-  pauseMs: number,
-): Promise<StoreChart[]> => {
+/** Reads these charts concurrently and keeps what each acclaims; returns the
+ *  ones that could not be read. */
+const readCharts = async (charts: readonly StoreChart[], now: Date): Promise<StoreChart[]> => {
   const turnedAway: StoreChart[] = []
-  for (const [index, chart] of charts.entries()) {
-    if (index > 0) await pause(pauseMs * (1 + Math.random()))
+  await eachWithAtMostInFlight(charts, CHARTS_IN_FLIGHT, async (chart) => {
     const charted = await readChart(chart)
     if (charted === 'unreachable') {
       turnedAway.push(chart)
-      continue
+      return
     }
     const books = acclaimedOf(chart, charted)
     await AcclaimedCommand.saveChart({
@@ -188,6 +181,6 @@ const readCharts = async (
       reading: CHART_READING,
     })
     logger.info('store chart read', { chart: chart.id, listed: charted.length, kept: books.length })
-  }
+  })
   return turnedAway
 }

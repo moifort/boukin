@@ -10,12 +10,11 @@ import {
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-/** Stands in for Amazon: what each chart lists, or `down` when the chart is
- *  turned away. */
+/** Stands in for the store chart APIs: what each chart lists, or `down` when
+ *  both sources are unreachable. */
 let stores: Record<string, ChartedBook[] | 'down'> = {}
 const chartsAsked: string[] = []
-mock.module('~/domain/acclaimed/infrastructure/amazon-chart', () => ({
-  forgetSessions: () => undefined,
+mock.module('~/domain/acclaimed/infrastructure/store-chart', () => ({
   readChart: async (chart: StoreChart) => {
     chartsAsked.push(chart.id)
     const listed = stores[chart.id] ?? []
@@ -51,19 +50,19 @@ const shelve = (id: string, title: string, author: string, genre: string, status
   })
 
 const charted = (
-  asin: string,
+  isbn13: string | undefined,
   title: string,
   author: string,
   stars = 4.7,
   count = 2000,
 ): ChartedBook => ({
-  asin,
+  source: 'apple',
   title,
   author,
-  binding: 'Poche',
   stars,
   count,
-  imageUrl: `https://images-eu.ssl-images-amazon.com/images/I/${asin}._AC_UL300_.jpg`,
+  ...(isbn13 ? { isbn13 } : {}),
+  imageUrl: 'https://is1-ssl.mzstatic.com/image/cover.jpg/600x600bb.jpg',
 })
 
 beforeEach(() => {
@@ -80,9 +79,9 @@ describe('the monthly chart pass', () => {
   test('keeps what each chart acclaims, and what it held when Amazon turns it away', async () => {
     stores = {
       'fr~science-fiction': [
-        charted('2266320483', 'Dune - tome 1 : Dune', 'Frank Herbert'),
-        charted('2253183539', 'Silo (Silo, Tome 1)', 'Hugh Howey', 4.6, 2362),
-        charted('2253255297', 'La Voix de l’arbre', 'Bernard Werber', 4.4, 791),
+        charted('9782266320481', 'Dune - tome 1 : Dune', 'Frank Herbert'),
+        charted('9782253183532', 'Silo (Silo, Tome 1)', 'Hugh Howey', 4.6, 2362),
+        charted('9782253255291', 'La Voix de l’arbre', 'Bernard Werber', 4.4, 791),
       ],
       'fr~fantasy': 'down',
     }
@@ -116,7 +115,7 @@ describe('the monthly chart pass', () => {
     await AcclaimedUseCase.watchCharts(now, 0)
 
     expect(chartsAsked).toContain('fr~fantasy')
-    expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ reading: 2 })
+    expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ reading: 3 })
   })
 
   test('a pass forced again the same month asks only the charts not read', async () => {
@@ -135,9 +134,9 @@ describe('the rail', () => {
   beforeEach(async () => {
     stores = {
       'fr~science-fiction': [
-        charted('2266320483', 'Dune - tome 1 : Dune', 'Frank Herbert'),
-        charted('2253183539', 'Silo (Silo, Tome 1)', 'Hugh Howey', 4.6, 2362),
-        charted('B0B5KP9NCL', 'Projet Dernière Chance', 'Andy Weir', 4.6, 1592),
+        charted('9782266320481', 'Dune - tome 1 : Dune', 'Frank Herbert'),
+        charted('9782253183532', 'Silo (Silo, Tome 1)', 'Hugh Howey', 4.6, 2362),
+        charted(undefined, 'Projet Dernière Chance', 'Andy Weir', 4.6, 1592),
       ],
     }
     await AcclaimedUseCase.watchCharts(now, 0)

@@ -44,8 +44,26 @@ mock.module('~/system/gemini', () => ({
 /** Stands in for Wikidata: the winners it records of each award, and every
  *  award and year it was asked after. */
 const wikidataAsked: string[] = []
-let wikidata: Record<string, { year: number; title: string; authors: string[] }[] | 'down'> = {}
+let wikidata: Record<
+  string,
+  { year: number; title: string; authors: string[]; titleFr?: string }[] | 'down'
+> = {}
 mock.module('~/domain/award/infrastructure/wikidata', () => ({
+  allWinnersAfter: async (afterByAward: Record<string, number>) => {
+    if (Object.values(wikidata).includes('down')) throw new Error('Wikidata batch 503')
+    const result = new Map<
+      string,
+      { year: number; title: string; authors: string[]; titleFr?: string }[]
+    >()
+    for (const [award, after] of Object.entries(afterByAward)) {
+      wikidataAsked.push(`${award}>${after}`)
+      const known = wikidata[award] ?? []
+      if (known === 'down') continue
+      const filtered = known.filter(({ year }) => year > after)
+      if (filtered.length > 0) result.set(award, filtered)
+    }
+    return result
+  },
   winnersAfter: async (award: string, after: number) => {
     wikidataAsked.push(`${award}>${after}`)
     const known = wikidata[award] ?? []
@@ -346,6 +364,33 @@ describe('the daily winners pass', () => {
     expect(await AwardUseCase.watchWinners(now)).toEqual({ found: 1, failed: 1 })
     expect(fake.data('award-winners', 'nebula~2027')).toBeNull()
     expect(fake.data('award-winners', 'world-fantasy~2026')).not.toBeNull()
+  })
+
+  test('keeps Wikidata’s French title when the BnF has no translation record yet', async () => {
+    wikidata = {
+      clarke: [
+        {
+          year: 2026,
+          title: 'When There Are Wolves Again',
+          authors: ['E. J. Swift'],
+          titleFr: 'Quand reviennent les loups',
+        },
+      ],
+    }
+
+    expect(await AwardUseCase.watchWinners(now)).toEqual({ found: 1, failed: 0 })
+
+    const key = watchKeyOf(
+      {
+        title: BookTitle('When There Are Wolves Again'),
+        authors: [AuthorName('E. J. Swift')],
+      },
+      'book',
+      'fr',
+    )
+    expect(fake.data('releases', key)).toMatchObject({
+      translation: { edition: { title: 'Quand reviennent les loups' } },
+    })
   })
 })
 

@@ -22,7 +22,11 @@ import {
   worksOf,
 } from '~/domain/award/business-rules'
 import { AwardCommand } from '~/domain/award/command'
-import { winnersAfter } from '~/domain/award/infrastructure/wikidata'
+import {
+  allWinnersAfter,
+  type WikidataWinner,
+  winnersAfter,
+} from '~/domain/award/infrastructure/wikidata'
 import { AwardQuery } from '~/domain/award/query'
 import {
   type Award,
@@ -40,6 +44,7 @@ import { ReleaseQuery } from '~/domain/release/query'
 import type { Release, ReleaseIdentity, ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { Language } from '~/domain/shared/language'
+import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
 
@@ -113,43 +118,72 @@ export namespace AwardUseCase {
   export const reconsider = (userId: UserId, key: AwardWorkKey) =>
     AwardCommand.reconsider(userId, key)
 
-  /** The daily pass: asks Wikidata, for every award, the winners of the
-   *  ceremonies after the latest one known, and keeps each new year. It runs
-   *  every day, so a ceremony is taken within a day of Wikidata recording it.
-   *  No model call. An award Wikidata fails on is logged and asked again the
-   *  next day. */
+  /** The daily pass: asks Wikidata for every award's winners after the latest
+   *  year known in one batched Q-id query, falling back to per-award queries
+   *  only if the batch fails, and keeps each new year. No model call. An award
+   *  Wikidata fails on is logged and asked again the next day. */
   export const watchWinners = async (
     now = new Date(),
   ): Promise<{ found: number; failed: number }> => {
     const latest = latestYearsOf(await AwardQuery.foundWinners())
     let found = 0
     let failed = 0
-    for (const award of AWARDS) {
-      try {
-        const winners = (await winnersAfter(award, latest[award])).filter(
-          ({ year }) => year <= now.getUTCFullYear(),
-        )
-        const byYear = Map.groupBy(winners, ({ year }) => year)
-        for (const [year, crowned] of byYear) {
-          await AwardCommand.saveWinners({
-            key: `${award}~${year}`,
-            award,
-            year,
-            winners: crowned.map(({ title, authors }) => ({ title, authors })),
-            foundAt: now,
-          })
-          found += 1
-          logger.info('award winners found', { award, year, count: crowned.length })
+    const wikidataFrenchTitles = new Map<string, string>()
+
+    const saveAwardWinners = async (award: Award, winners: readonly WikidataWinner[]) => {
+      const eligible = winners.filter(({ year }) => year <= now.getUTCFullYear())
+      for (const winner of eligible) {
+        if (!winner.titleFr) continue
+        for (const format of RELEASE_FORMATS) {
+          wikidataFrenchTitles.set(
+            watchKeyOf(
+              { title: BookTitle(winner.title), authors: winner.authors.map(AuthorName) },
+              format,
+              'fr',
+            ),
+            winner.titleFr,
+          )
         }
-      } catch (error) {
-        failed += 1
-        logger.warn('award winners not read', { error, award })
+      }
+      const byYear = Map.groupBy(eligible, ({ year }) => year)
+      for (const [year, crowned] of byYear) {
+        await AwardCommand.saveWinners({
+          key: `${award}~${year}`,
+          award,
+          year,
+          winners: crowned.map(({ title, authors }) => ({ title, authors })),
+          foundAt: now,
+        })
+        found += 1
+        logger.info('award winners found', { award, year, count: crowned.length })
+      }
+    }
+
+    try {
+      const batched = await allWinnersAfter(latest)
+      for (const award of AWARDS) {
+        const winners = batched.get(award)
+        if (winners && winners.length > 0) await saveAwardWinners(award, winners)
+      }
+    } catch (batchError) {
+      logger.warn('batched award winners query failed, retrying per award', { error: batchError })
+      for (const award of AWARDS) {
+        try {
+          await saveAwardWinners(award, await winnersAfter(award, latest[award]))
+        } catch (error) {
+          failed += 1
+          logger.warn('award winners not read', { error, award })
+        }
       }
     }
     // The latest winners are named in the language they won in: each is looked
     // up once in French, free, so a French reader reads it by its French title.
     try {
-      await ReleaseUseCase.translate(translationIdentitiesOf(await latestWorksOf(AWARDS)), now)
+      await ReleaseUseCase.translate(
+        translationIdentitiesOf(await latestWorksOf(AWARDS)),
+        now,
+        wikidataFrenchTitles,
+      )
     } catch (error) {
       logger.warn('award translations not looked up', { error })
     }

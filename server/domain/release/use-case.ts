@@ -256,6 +256,7 @@ export namespace ReleaseUseCase {
   export const translate = async (
     identities: readonly ReleaseIdentity[],
     now: Date = new Date(),
+    fallbackTitles?: ReadonlyMap<string, string>,
   ): Promise<void> => {
     const wanted = identities.filter(wantsTranslation)
     if (wanted.length === 0) return
@@ -276,7 +277,13 @@ export namespace ReleaseUseCase {
             const found = await bnfTranslationsOf({ title: first.title, author: first.author })
             // A catalogue out of reach says nothing: the book is asked again next time.
             if (found === 'unreachable') return
-            const edition = await translatedEditionOf(found)
+            const bnfEdition = await translatedEditionOf(found)
+            const fallbackTitle = sameWork
+              .map((identity) => fallbackTitles?.get(identity.key))
+              .find((title): title is string => Boolean(title))
+            const fallbackBookTitle = optionally(fallbackTitle, BookTitle)
+            const edition =
+              bnfEdition ?? (fallbackBookTitle ? { title: fallbackBookTitle } : undefined)
             // A translation published under the original's own title ("Spin",
             // "Indian Creek") leaves the label unsure: the book the reader
             // holds may be that very translation, rightly labelled French.
