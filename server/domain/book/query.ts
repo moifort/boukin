@@ -218,6 +218,7 @@ export namespace BookQuery {
     title: string
     author?: string
     volume?: number
+    publisher?: string
     language: BookLanguage
   }): Promise<CoverUrl | undefined> => {
     const byIsbn = book.isbn13 ? await publishedCover(book.isbn13) : undefined

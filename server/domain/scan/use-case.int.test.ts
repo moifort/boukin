@@ -301,19 +301,68 @@ describe('a shelf photo', () => {
     expect(outcome[79]?.title).toBe('Livre 100-79')
   })
 
-  // A shelf of twelve One Piece volumes asked Open Library for all twelve at once, which
-  // answered 429 to most of them: each lost its cover and logged a warning (SHIORI-NODE-1W).
-  test('looks the covers of a shelf up a few at a time, each kept with its book', async () => {
+  test('returns immediately without waiting on cover lookups', async () => {
+    premiumUserIds = [reader]
+    answers = [
+      { books: [{ box_2d: [100, 100, 900, 150], title: 'Dune', authors: ['Frank Herbert'] }] },
+    ]
+    let lookedUp = 0
+    shelfCover = async () => {
+      lookedUp += 1
+      return 'https://covers.example/dune.jpg'
+    }
+
+    const outcome = await ScanUseCase.detectBooks(reader, image, 'fr')
+
+    expect(outcome).toMatchObject([{ title: 'Dune', owned: false }])
+    expect(lookedUp).toBe(0)
+  })
+
+  test('reads overlapping tiles in parallel and projects and deduplicates across the seam', async () => {
     premiumUserIds = [reader]
     answers = [
       {
-        books: Array.from({ length: 12 }, (_, index) => ({
-          box_2d: [100, index * 80, 900, index * 80 + 60],
-          title: `One Piece ${index + 1}`,
-          authors: ['Eiichiro Oda'],
-        })),
+        books: [
+          { box_2d: [100, 100, 900, 200], title: 'Dune', authors: ['Frank Herbert'] },
+          // Touches the right seam edge of the left tile (xmax = 1000).
+          { box_2d: [100, 920, 900, 1000], title: null, authors: [] },
+        ],
+      },
+      {
+        books: [
+          // Same spine complete inside the right tile's overlap zone.
+          { box_2d: [100, 120, 900, 240], title: 'Fondation', authors: ['Isaac Asimov'] },
+          { box_2d: [100, 600, 900, 720], title: 'Hypérion', authors: ['Dan Simmons'] },
+        ],
       },
     ]
+
+    const outcome = await ScanUseCase.detectShelf(
+      reader,
+      [
+        { image, region: { x: 0, y: 0, width: 0.56, height: 1 } },
+        { image, region: { x: 0.44, y: 0, width: 0.56, height: 1 } },
+      ],
+      'fr',
+    )
+
+    expect(outcome).toMatchObject([
+      { title: 'Dune', authors: ['Frank Herbert'] },
+      { title: 'Fondation', authors: ['Isaac Asimov'] },
+      { title: 'Hypérion', authors: ['Dan Simmons'] },
+    ])
+    expect(outcome).toHaveLength(3)
+    expect(calls).toEqual(['shelf', 'shelf'])
+  })
+
+  // A shelf of twelve One Piece volumes asked Open Library for all twelve at once, which
+  // answered 429 to most of them: each lost its cover and logged a warning (SHIORI-NODE-1W).
+  test('shelfCovers looks covers up a few at a time, each aligned with its book', async () => {
+    premiumUserIds = [reader]
+    const books = Array.from({ length: 12 }, (_, index) => ({
+      title: `One Piece ${index + 1}`,
+      author: 'Eiichiro Oda',
+    }))
     let inFlight = 0
     let most = 0
     shelfCover = async (book) => {
@@ -324,15 +373,12 @@ describe('a shelf photo', () => {
       return `https://covers.example/${book.title}.jpg`
     }
 
-    const outcome = (await ScanUseCase.detectBooks(reader, image, 'fr')) as {
-      title: string
-      coverUrl: string
-    }[]
+    const outcome = (await ScanUseCase.shelfCovers(reader, books, 'fr')) as (string | undefined)[]
 
     expect(most).toBeLessThanOrEqual(3)
     expect(outcome).toHaveLength(12)
-    for (const book of outcome)
-      expect(book.coverUrl).toBe(`https://covers.example/${book.title}.jpg`)
+    expect(outcome[0]).toBe('https://covers.example/One Piece 1.jpg')
+    expect(outcome[11]).toBe('https://covers.example/One Piece 12.jpg')
   })
 
   test('answers a book read twice once', async () => {

@@ -66,4 +66,13 @@ describe('a shelf printed in Serbian Cyrillic', () => {
       'Un mot coupé sur deux lignes de la tranche reste un seul mot',
     )
   })
+
+  test('shelfPrompt names format cues explicitly, sets scan order, and keeps volume numbers out of titles', () => {
+    const prompt = shelfPrompt('fr')
+    expect(prompt).not.toContain('selon les mêmes indices que pour une couverture')
+    expect(prompt).toContain('de haut en bas')
+    expect(prompt).toContain('Glénat')
+    expect(prompt).toContain('Dargaud')
+    expect(prompt).toContain('pas « One Piece 12 »')
+  })
 })

@@ -25,7 +25,13 @@ import { requireSubscriber } from '~/system/subscriber-gate'
  */
 const GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`
+/** Stronger vision model for reading an entire shelf of spines in one shot:
+ *  paid once per shelf photo (ungrounded, ~0.01–0.02 EUR for a full bookcase),
+ *  far sharper on tiny rotated spine typography and bounding boxes than Lite. */
+export const GEMINI_SHELF_MODEL = 'gemini-3.6-flash'
+
+const apiUrlOf = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
 
 const logger = createLogger('scan')
 
@@ -53,6 +59,9 @@ export type GeminiResponse = {
 
 type Part = { text: string } | { inline_data: { mime_type: string; data: string } }
 
+type ThinkingLevel = 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH'
+type MediaResolution = 'MEDIA_RESOLUTION_LOW' | 'MEDIA_RESOLUTION_MEDIUM' | 'MEDIA_RESOLUTION_HIGH'
+
 type GenerateOptions = {
   step: string
   parts: Part[]
@@ -60,6 +69,12 @@ type GenerateOptions = {
   /** Grounding is what makes enrichment and cataloguing worth their cost; the
    *  vision step must NOT use it, since the answer is in the image. */
   grounded?: boolean
+  /** Overrides `GEMINI_MODEL` for steps that justify a stronger vision model. */
+  model?: string
+  /** Caps internal thinking tokens to cut latency on extraction/OCR steps. */
+  thinkingLevel?: ThinkingLevel
+  /** Controls visual token density for image parts (HIGH preserves tiny spine text). */
+  mediaResolution?: MediaResolution
 }
 
 /** One call to the model, returning the decoded JSON and what it consumed.
@@ -199,8 +214,9 @@ const spendCapOf = (error: unknown): SpendCapReached['spent'] | undefined => {
 const requested = async (options: GenerateOptions): Promise<GeminiResponse> => {
   if (Date.now() < pausedUntil) throw new SpendCapReached(pausedOn)
   const { googleApiKey } = config()
+  const url = apiUrlOf(options.model ?? GEMINI_MODEL)
   const call = () =>
-    $fetch<GeminiResponse>(GEMINI_API_URL, {
+    $fetch<GeminiResponse>(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': googleApiKey },
       body: requestBodyOf(options),
@@ -235,18 +251,33 @@ const requested = async (options: GenerateOptions): Promise<GeminiResponse> => {
  *  option alone. So a grounded step describes its schema in the prompt and its
  *  answer is read out of free text; an ungrounded one keeps the API's guarantee.
  */
-export const requestBodyOf = ({ parts, responseSchema, grounded }: GenerateOptions) =>
-  grounded
+export const requestBodyOf = ({
+  parts,
+  responseSchema,
+  grounded,
+  thinkingLevel,
+  mediaResolution,
+}: GenerateOptions) => {
+  const tuning = {
+    ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+    ...(mediaResolution ? { mediaResolution } : {}),
+  }
+  return grounded
     ? {
         contents: [{ parts: [...parts, { text: answerShape(responseSchema) }] }],
         tools: [{ google_search: {} }],
-        generationConfig: undefined,
+        generationConfig: Object.keys(tuning).length > 0 ? tuning : undefined,
       }
     : {
         contents: [{ parts }],
         tools: undefined,
-        generationConfig: { responseMimeType: 'application/json', responseSchema },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema,
+          ...tuning,
+        },
       }
+}
 
 const capturedUsage = (
   step: string,

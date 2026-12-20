@@ -2008,9 +2008,9 @@ type DetectedBook {
   box: DetectedBox!
 
   """
-  A published cover found by its title and first author in the free catalogues, for the checklist to show. Null without a title or an author, or when none was found. `addDetectedBook` looks it up again rather than trusting it.
+  Previously populated synchronously during `detectBooks`. Now always null on detection; use `shelfCovers` to load covers progressively while the checklist is shown.
   """
-  coverUrl: CoverUrl
+  coverUrl: CoverUrl @deprecated(reason: "Load checklist covers progressively via `shelfCovers` so shelf detection answers at once.")
   format: BookFormat
   language: BookLanguage
 
@@ -2034,18 +2034,21 @@ type DetectedBook {
 }
 
 """
-A book ticked on the shelf checklist, as the reader left it: what `detectBooks` read, with any title or author they corrected.
+A book ticked on the shelf checklist, as the reader left it: what shelf detection read, with any title or author they corrected.
 """
 input DetectedBookInput {
   authors: [AuthorName!]!
+
+  """
+  A published cover already resolved by `shelfCovers` on the checklist. Accepted only for our own published-cover hosts so the import never repeats the lookup.
+  """
+  coverUrl: CoverUrl
   format: BookFormat
   language: BookLanguage
   media: [BookMedium!]
   publisher: Publisher
 
-  """
-  The saga printed on the spine, which `addDetectedBook` files the book in.
-  """
+  """The saga printed on the spine, which shelf import files the book in."""
   seriesName: SeriesName
   title: BookTitle!
 
@@ -3866,11 +3869,21 @@ type Mutation {
   addBook(input: NewBookInput!): Book!
 
   """
-  Catalogue a book ticked on the shelf checklist from what its spine printed, with no model call: a cover found by title and volume through Open Library, the saga keyed from its printed name, and `awaitingDescription` set until `describeBook` describes it on its first opening. A book the reader keeps on another medium joins that record, as with `addBook`.
+  Catalogue a book ticked on the shelf checklist from what its spine printed, with no model call: a cover found by title and volume through free catalogues, the saga keyed from its printed name, and `awaitingDescription` set until `describeBook` describes it on its first opening. A book the reader keeps on another medium joins that record, as with `addBook`.
   
   Spends nothing. Fails with `QUOTA_EXHAUSTED` without Premium.
   """
-  addDetectedBook(book: DetectedBookInput!): Book!
+  addDetectedBook(book: DetectedBookInput!): Book! @deprecated(reason: "Use `addDetectedBooks`, which catalogues the whole shelf selection in one batch.")
+
+  """
+  Catalogue every book ticked on the shelf checklist in one batch, with no model call: one library read, one saga-catalogue lookup, one analytics invalidation, reusing any cover `shelfCovers` already found. Each book is flagged `awaitingDescription` until `describeBook` fills its page.
+  
+  Spends nothing. Fails with `QUOTA_EXHAUSTED` without Premium.
+  """
+  addDetectedBooks(
+    """The ticked books from the shelf checklist (at most 150)"""
+    books: [DetectedBookInput!]!
+  ): [Book!]!
 
   """
   Put a friend's book on the reader's own shelf, on the pile or among the books read, in the format the reader takes it in.
@@ -4126,6 +4139,16 @@ type Mutation {
   detectBooks(
     """The photo as a base64-encoded JPEG (no data URL prefix), up to 10 MB"""
     imageBase64: String!
+  ): [DetectedBook!]! @deprecated(reason: "Use `detectShelf`, which reads overlapping tiles in parallel without waiting on covers.")
+
+  """
+  Find every book in a shelf photo split into one to four overlapping tiles, read in parallel with high-resolution vision and low thinking latency. Returns immediately once the model answers — covers are loaded progressively via `shelfCovers` while the reader reviews the checklist.
+  
+  Premium only: fails with `PREMIUM_REQUIRED` for a free account. Spends nothing.
+  """
+  detectShelf(
+    """One to four overlapping JPEG tiles of the shelf photo"""
+    tiles: [ShelfTileInput!]!
   ): [DetectedBook!]!
 
   """
@@ -5777,6 +5800,14 @@ type Query {
   seriesOpinion(seriesId: SeriesId!): SeriesOpinion
 
   """
+  Look up published covers for a batch of books detected on a shelf photo, in the same order as the input list (null when no free catalogue has one). Free catalogues only (BnF, Open Library, Laguna, Amazon, ePagine) — nothing billed. Called progressively while the reader reviews the checklist so detection never waits on cover sources.
+  """
+  shelfCovers(
+    """Up to 30 books to resolve covers for in one batch"""
+    books: [ShelfCoverInput!]!
+  ): [CoverUrl]!
+
+  """
   Every subgenre the reader has used across their library in their language, the most used first. What the edit form proposes as they type: a vocabulary drawn from their own shelf, in the language they type in. Costs the same scan as the library.
   """
   subgenres: [Subgenre!]!
@@ -6543,6 +6574,36 @@ input SeriesVolumeInput {
 
   """Null for an unnumbered work"""
   volume: VolumeNumber
+}
+
+"""
+One book read off a shelf photo whose published cover the checklist asks for asynchronously.
+"""
+input ShelfCoverInput {
+  authors: [AuthorName!]!
+  language: BookLanguage
+  publisher: Publisher
+  title: BookTitle!
+  volume: VolumeNumber
+}
+
+"""
+One overlapping tile of a shelf photo sent to `detectShelf` for parallel high-res OCR.
+"""
+input ShelfTileInput {
+  """The tile as a base64-encoded JPEG (no data URL prefix), up to 10 MB"""
+  imageBase64: String!
+  region: ShelfTileRegionInput!
+}
+
+"""
+The fraction of the full shelf photo a tile was cropped from (`0..1` along each axis).
+"""
+input ShelfTileRegionInput {
+  height: Float!
+  width: Float!
+  x: Float!
+  y: Float!
 }
 
 """

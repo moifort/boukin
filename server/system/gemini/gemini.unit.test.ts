@@ -111,6 +111,23 @@ describe('asking for JSON', () => {
     expect(prompt).toEqual({ text: 'Cherche.' })
     expect(shape).toHaveProperty('text', expect.stringContaining(JSON.stringify(schema)))
   })
+
+  test('passes thinkingLevel and mediaResolution into generationConfig when requested', () => {
+    const body = requestBodyOf({
+      step: 'shelf',
+      parts: [{ text: 'Lis.' }],
+      responseSchema: schema,
+      thinkingLevel: 'LOW',
+      mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+    })
+
+    expect(body.generationConfig).toEqual({
+      responseMimeType: 'application/json',
+      responseSchema: schema,
+      thinkingConfig: { thinkingLevel: 'LOW' },
+      mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+    })
+  })
 })
 
 describe('reading the answer', () => {

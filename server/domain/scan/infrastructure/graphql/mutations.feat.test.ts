@@ -17,6 +17,7 @@ mock.module('~/domain/scan/infrastructure/bnf', () => ({
 // Open Library and the cover sources are network calls too: every lookup
 // answers nothing, but for the ISBNs a test files under a work.
 let catalogueIsbns: string[] = []
+let amazonCover: string | undefined
 mock.module('~/domain/book/infrastructure/open-library', () => ({
   openLibraryWorksOf: async () => [],
   openLibraryEditionOf: async () => undefined,
@@ -25,7 +26,7 @@ mock.module('~/domain/book/infrastructure/open-library', () => ({
   openLibraryIsbnsOf: async () => catalogueIsbns,
 }))
 mock.module('~/domain/book/infrastructure/amazon-cover', () => ({
-  amazonCoverOf: async () => undefined,
+  amazonCoverOf: async () => amazonCover,
   kindleCoverOf: async () => undefined,
 }))
 mock.module('~/domain/book/infrastructure/epagine-cover', () => ({
@@ -60,6 +61,7 @@ beforeEach(() => {
   answers = []
   prompts = []
   catalogueIsbns = []
+  amazonCover = undefined
   // A subscriber by default: there is no free plan, so every scan is a subscriber's.
   premiumUserIds = [userId]
 })
@@ -202,6 +204,135 @@ describe('detectBooks', () => {
     const result = await detectBooks()
 
     expect(result.errors?.[0]?.extensions?.code).toBe('PREMIUM_REQUIRED')
+  })
+})
+
+describe('detectShelf, shelfCovers and addDetectedBooks', () => {
+  test('reads overlapping tiles in parallel and projects coordinates back to the full photo', async () => {
+    premiumUserIds = [userId]
+    answers = [
+      { books: [{ box_2d: [100, 100, 900, 200], title: 'Dune', authors: ['Frank Herbert'] }] },
+      { books: [{ box_2d: [100, 500, 900, 600], title: 'Fondation', authors: ['Isaac Asimov'] }] },
+    ]
+    const tile = Buffer.from('a tile').toString('base64')
+
+    const result = await graphql({
+      schema,
+      source: `mutation($tiles: [ShelfTileInput!]!) {
+        detectShelf(tiles: $tiles) {
+          title authors owned box { x y width height }
+        }
+      }`,
+      variableValues: {
+        tiles: [
+          { imageBase64: tile, region: { x: 0, y: 0, width: 0.56, height: 1 } },
+          { imageBase64: tile, region: { x: 0.44, y: 0, width: 0.56, height: 1 } },
+        ],
+      },
+      contextValue: { event: undefined, userId },
+    })
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data).toEqual({
+      detectShelf: [
+        {
+          title: 'Dune',
+          authors: ['Frank Herbert'],
+          owned: false,
+          box: { x: 0.056, y: 0.1, width: 0.056, height: 0.8 },
+        },
+        {
+          title: 'Fondation',
+          authors: ['Isaac Asimov'],
+          owned: false,
+          box: { x: 0.72, y: 0.1, width: 0.056, height: 0.8 },
+        },
+      ],
+    })
+  })
+
+  test('rejects an empty or out-of-range tile list with BAD_USER_INPUT', async () => {
+    premiumUserIds = [userId]
+    const result = await graphql({
+      schema,
+      source: `mutation($tiles: [ShelfTileInput!]!) { detectShelf(tiles: $tiles) { title } }`,
+      variableValues: { tiles: [] },
+      contextValue: { event: undefined, userId },
+    })
+    expect(result.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+  })
+
+  test('shelfCovers resolves covers asynchronously for Premium accounts and refuses free ones', async () => {
+    premiumUserIds = []
+    const refused = await graphql({
+      schema,
+      source: `query($books: [ShelfCoverInput!]!) { shelfCovers(books: $books) }`,
+      variableValues: { books: [{ title: 'Dune', authors: ['Frank Herbert'] }] },
+      contextValue: { event: undefined, userId },
+    })
+    expect(refused.errors?.[0]?.extensions?.code).toBe('PREMIUM_REQUIRED')
+
+    premiumUserIds = [userId]
+    catalogueIsbns = ['9782070612758']
+    amazonCover = 'https://m.media-amazon.com/images/P/2070612759.01._SCLZZZZZZZ_.jpg'
+    const ok = await graphql({
+      schema,
+      source: `query($books: [ShelfCoverInput!]!) { shelfCovers(books: $books) }`,
+      variableValues: {
+        books: [
+          { title: 'Dune', authors: ['Frank Herbert'], language: 'FR' },
+          { title: 'Sans auteur', authors: [] },
+        ],
+      },
+      contextValue: { event: undefined, userId },
+    })
+    expect(ok.errors).toBeUndefined()
+    expect(ok.data).toEqual({
+      shelfCovers: [amazonCover, null],
+    })
+  })
+
+  test('addDetectedBooks catalogues a batch in one call, keeping only allowlisted cover URLs', async () => {
+    premiumUserIds = [userId]
+    const trustedCover = 'https://m.media-amazon.com/images/P/2070612759.01._SCLZZZZZZZ_.jpg'
+    const result = await graphql({
+      schema,
+      source: `mutation($books: [DetectedBookInput!]!) {
+        addDetectedBooks(books: $books) {
+          id title awaitingDescription coverUrl series { name volume }
+        }
+      }`,
+      variableValues: {
+        books: [
+          {
+            title: 'Dune',
+            authors: ['Frank Herbert'],
+            format: 'BOOK',
+            coverUrl: trustedCover,
+          },
+          {
+            title: 'One Piece',
+            authors: ['Eiichiro Oda'],
+            format: 'MANGA',
+            seriesName: 'One Piece',
+            volume: 5,
+            coverUrl: 'https://evil.example/cover.jpg',
+          },
+        ],
+      },
+      contextValue: { event: undefined, userId },
+    })
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.addDetectedBooks).toMatchObject([
+      { title: 'Dune', awaitingDescription: true, coverUrl: trustedCover, series: null },
+      {
+        title: 'One Piece',
+        awaitingDescription: true,
+        coverUrl: null,
+        series: { name: 'One Piece', volume: 5 },
+      },
+    ])
   })
 })
 

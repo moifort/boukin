@@ -77,6 +77,7 @@ import '~/domain/quota/infrastructure/graphql/queries'
 // Scan (cover reading via Gemini). After book and series: its result type
 // borrows their scalars and the VolumeKind enum.
 import '~/domain/scan/infrastructure/graphql/types'
+import '~/domain/scan/infrastructure/graphql/queries'
 import '~/domain/scan/infrastructure/graphql/mutations'
 
 // Audible (importing the reader's audiobook library). After book and series:

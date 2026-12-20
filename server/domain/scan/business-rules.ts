@@ -60,17 +60,25 @@ export const boxOf = (box2d: readonly number[]): DetectedBox | undefined => {
 const rounded = (value: number) => Math.round(value * 10_000) / 10_000
 
 /** Left to right, top to bottom, as the reader's eye goes along a bookcase.
- *  A book joins the row of the book above it when its vertical centre falls
- *  within that row's first book: spines of uneven height stay on one shelf. */
+ *  A book joins the current row when its vertical centre falls within the
+ *  row's vertical band (or the row's centre falls within the book's): spines
+ *  of uneven height and gently tilted shelves stay on one row. */
 export const inReadingOrder = <T extends { box: DetectedBox }>(books: readonly T[]): T[] => {
-  const rows: T[][] = []
+  const rows: { books: T[]; top: number; bottom: number }[] = []
   for (const book of [...books].sort((a, b) => a.box.y - b.box.y)) {
     const row = rows.at(-1)
-    const centre = book.box.y + book.box.height / 2
-    if (row && centre < row[0].box.y + row[0].box.height) row.push(book)
-    else rows.push([book])
+    const bookCentre = book.box.y + book.box.height / 2
+    const bookBottom = book.box.y + book.box.height
+    const rowCentre = row ? (row.top + row.bottom) / 2 : Number.NEGATIVE_INFINITY
+    if (row && (bookCentre < row.bottom || (rowCentre >= book.box.y && rowCentre <= bookBottom))) {
+      row.books.push(book)
+      row.top = Math.min(row.top, book.box.y)
+      row.bottom = Math.max(row.bottom, bookBottom)
+    } else {
+      rows.push({ books: [book], top: book.box.y, bottom: bookBottom })
+    }
   }
-  return rows.flatMap((row) => row.sort((a, b) => a.box.x - b.box.x))
+  return rows.flatMap((row) => row.books.sort((a, b) => a.box.x - b.box.x))
 }
 
 /** How much of the smaller of two frames the other must cover for both to be one object
@@ -84,24 +92,40 @@ const overlapOf = (a: DetectedBox, b: DetectedBox) => {
   return (width * height) / Math.min(a.width * a.height, b.width * b.height)
 }
 
+/** Formats whose volumes frequently share a series title on their spine without
+ *  distinct subtitles: two non-overlapping spines without parsed volume numbers
+ *  are two volumes, not one book read twice. */
+const SERIES_SPINE_FORMATS = new Set<BookFormat>(['manga', 'bande-dessinee', 'comic'])
+
+const isUnnumberedSeriesSpine = (book: SeenOnShelf): boolean =>
+  book.volume === undefined &&
+  (book.seriesName !== undefined ||
+    (book.format !== undefined && SERIES_SPINE_FORMATS.has(book.format)))
+
 /** Whether two books of a photo are one: one object framed twice, or one title, volume and
  *  author read on two spines (an author missing on either side does not tell them apart).
- *  Volumes 1 and 2 of a saga are two books; two real copies of one book on a shelf are rare
- *  enough to collapse. */
+ *  Volumes 1 and 2 of a saga are two books, and non-overlapping spines of a series or
+ *  drawn format whose volume numbers could not be read stay separate; two real copies of
+ *  one standalone novel on a shelf are rare enough to collapse against model loops. */
 const isSameShelfBook = (a: SeenOnShelf, b: SeenOnShelf): boolean => {
   if (overlapOf(a.box, b.box) > SAME_OBJECT_OVERLAP) return true
   if (!a.title || !b.title || foldedText(a.title) !== foldedText(b.title)) return false
   if (a.volume !== b.volume) return false
+  if (isUnnumberedSeriesSpine(a) || isUnnumberedSeriesSpine(b)) return false
   const [authorA, authorB] = [a.authors[0], b.authors[0]]
   return !authorA || !authorB || foldedText(authorA) === foldedText(authorB)
 }
 
+/** A shelf reading carrying whether its box touched an interior tile seam. */
+type TileReading = SeenOnShelf & { clipped?: boolean }
+
 /** Every book of a photo once. The model is told not to repeat a book and still does, a
  *  spine framed twice or the same title read on two boxes: on 2026-12-09 a shelf answered
- *  about 65 entries. The first one read is kept, completed with whatever its repeat read
- *  that it did not, so the checklist and what « Ajouter » saves agree. */
-export const withoutRepeats = (books: readonly SeenOnShelf[]): SeenOnShelf[] => {
-  const kept: SeenOnShelf[] = []
+ *  about 65 entries. When two readings collapse — including across overlapping tiles — an
+ *  unclipped full spine wins over one cut at a tile seam, and whichever wins is completed
+ *  with fields the repeat read that it did not, so the checklist and save agree. */
+export const withoutRepeats = (books: readonly TileReading[]): SeenOnShelf[] => {
+  const kept: TileReading[] = []
   for (const book of books) {
     const index = kept.findIndex((other) => isSameShelfBook(other, book))
     const first = kept[index]
@@ -109,15 +133,57 @@ export const withoutRepeats = (books: readonly SeenOnShelf[]): SeenOnShelf[] => 
       kept.push(book)
       continue
     }
-    const named = first.title ? first : { ...first, title: book.title }
+    // Prefer the complete spine over a half-spine touching an interior tile seam.
+    const [primary, secondary] = first.clipped && !book.clipped ? [book, first] : [first, book]
+    const named = primary.title ? primary : { ...primary, title: secondary.title }
     kept[index] = {
-      ...book,
+      ...secondary,
       ...withoutAbsent(named),
-      authors: named.authors.length > 0 ? named.authors : book.authors,
-      box: first.box,
-    } as SeenOnShelf
+      authors: named.authors.length > 0 ? named.authors : secondary.authors,
+      box: primary.box,
+      clipped: Boolean(first.clipped && book.clipped),
+    } as TileReading
   }
-  return kept
+  return kept.map(({ clipped: _clipped, ...book }) => book)
+}
+
+/** At most four parallel tiles per shelf photo: two overlapping halves cover a
+ *  wide shelf, four a 2×2 tall bookcase; more only multiplies model calls. */
+export const MAX_SHELF_TILES = 4
+
+/** Margin within a tile that counts as touching an interior cut edge. */
+const SEAM_MARGIN = 0.015
+
+/** Whether a tile-local box touches an edge where the photo was cut into tiles
+ *  (never the outer border of the full photo). */
+export const isClippedAtSeam = (local: DetectedBox, region: DetectedBox): boolean =>
+  (region.x > 0 && local.x <= SEAM_MARGIN) ||
+  (region.x + region.width < 1 && local.x + local.width >= 1 - SEAM_MARGIN) ||
+  (region.y > 0 && local.y <= SEAM_MARGIN) ||
+  (region.y + region.height < 1 && local.y + local.height >= 1 - SEAM_MARGIN)
+
+/** Project a box measured inside a tile (`0..1`) back into full-photo (`0..1`)
+ *  coordinates. */
+export const projectTileBox = (local: DetectedBox, region: DetectedBox): DetectedBox => ({
+  x: rounded(region.x + local.x * region.width),
+  y: rounded(region.y + local.y * region.height),
+  width: rounded(local.width * region.width),
+  height: rounded(local.height * region.height),
+})
+
+/** Merge books read from one or more overlapping tiles into global coordinates,
+ *  deduplicated and ordered for the checklist. */
+export const mergeShelfTiles = (
+  tiles: readonly { region: DetectedBox; books: readonly SeenOnShelf[] }[],
+): SeenOnShelf[] => {
+  const projected: TileReading[] = tiles.flatMap(({ region, books }) =>
+    books.map((book) => ({
+      ...book,
+      box: projectTileBox(book.box, region),
+      clipped: isClippedAtSeam(book.box, region),
+    })),
+  )
+  return inChecklistOrder(withoutRepeats(inReadingOrder(projected))).slice(0, MAX_DETECTED_BOOKS)
 }
 
 /** The checklist's order: the books read first, the spines to name after them, each group

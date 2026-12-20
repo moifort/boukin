@@ -41,59 +41,73 @@ final class AIImport {
     /// What the pill reads.
     var label: String { String(localized: "Import IA · \(prepared)/\(total)") }
 
-    /// Three at a time: each add waits on a cover search, each description on
-    /// a web search; one after the other a shelf would take minutes.
-    private static let parallel = 3
-    private var queue: [DetectedBook] = []
+    /// Five descriptions side by side: adding already landed the whole batch in
+    /// one mutation, so each worker only waits on its own BnF or web lookup.
+    private static let parallel = 5
+    private var describeQueue: [String] = []
     private var workers = 0
 
-    typealias Add = @Sendable (DetectedBook) async throws -> Book
+    typealias AddBatch = @Sendable ([DetectedBook]) async throws -> [Book]
     typealias Describe = @Sendable (_ id: String) async throws -> Book
 
     func start(
         _ books: [DetectedBook],
-        add: @escaping Add,
+        addBatch: @escaping AddBatch,
         describe: @escaping Describe = { try await BookAPI.describe(id: $0) }
     ) {
         guard !books.isEmpty else { return }
         if !isRunning { total = 0; prepared = 0 }
         total += books.count
-        queue += books
-        while workers < Self.parallel, !queue.isEmpty {
-            workers += 1
-            Task { await work(add: add, describe: describe) }
-        }
+        Task { await enqueue(books, addBatch: addBatch, describe: describe) }
     }
 
-    private func work(add: Add, describe: Describe) async {
-        while !queue.isEmpty {
-            let book = queue.removeFirst()
-            await prepare(book, add: add, describe: describe)
-            withAnimation(.snappy) { prepared += 1 }
-        }
-        workers -= 1
-    }
-
-    /// Added, then described. A book that could not be added is tried once
-    /// more; one that could not be described keeps its flag for its page to
-    /// ask again.
-    private func prepare(_ book: DetectedBook, add: Add, describe: Describe) async {
-        let added: Book
+    /// Adds the whole selection in one batch (retried once on failure), then
+    /// fans out the AI descriptions across `parallel` workers.
+    private func enqueue(
+        _ books: [DetectedBook],
+        addBatch: @escaping AddBatch,
+        describe: @escaping Describe
+    ) async {
+        let added: [Book]
         do {
-            added = try await add(book)
+            added = try await addBatch(books)
         } catch {
-            guard let again = try? await add(book) else {
+            guard let again = try? await addBatch(books) else {
                 _ = reportError(error)
+                withAnimation(.snappy) { prepared += books.count }
                 return
             }
             added = again
         }
-        track(.bookAdded(source: .shelf))
-        guard added.awaitingDescription else { return }
-        do {
-            _ = try await describe(added.id)
-        } catch {
-            _ = reportError(error)
+        var alreadyDone = 0
+        for book in added {
+            track(.bookAdded(source: .shelf))
+            if book.awaitingDescription {
+                describeQueue.append(book.id)
+            } else {
+                alreadyDone += 1
+            }
         }
+        let unaccounted = max(0, books.count - added.count)
+        if alreadyDone + unaccounted > 0 {
+            withAnimation(.snappy) { prepared += alreadyDone + unaccounted }
+        }
+        while workers < Self.parallel, !describeQueue.isEmpty {
+            workers += 1
+            Task { await work(describe: describe) }
+        }
+    }
+
+    private func work(describe: @escaping Describe) async {
+        while !describeQueue.isEmpty {
+            let id = describeQueue.removeFirst()
+            do {
+                _ = try await describe(id)
+            } catch {
+                _ = reportError(error)
+            }
+            withAnimation(.snappy) { prepared += 1 }
+        }
+        workers -= 1
     }
 }

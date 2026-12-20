@@ -5,17 +5,14 @@ import type { BookFormat, BookLanguage, Isbn13 as Isbn13Type } from '~/domain/bo
 import { BookUseCase } from '~/domain/book/use-case'
 import {
   editionsToShow,
-  inChecklistOrder,
-  inReadingOrder,
   isConfirmedEdition,
   isSameAuthor,
   isSamePublisher,
   isSameTitle,
   likeliestEdition,
-  MAX_DETECTED_BOOKS,
+  mergeShelfTiles,
   searchedQueryOf,
   typedQueryOf,
-  withoutRepeats,
   withTypedCandidate,
 } from '~/domain/scan/business-rules'
 import { bnfEditionsOf } from '~/domain/scan/infrastructure/bnf'
@@ -63,6 +60,7 @@ import type {
   ScanResult,
   ScanUsage,
   SeenOnShelf,
+  ShelfTile,
   TitleCandidate,
 } from '~/domain/scan/types'
 import { withoutDuplicateVolumes } from '~/domain/series/business-rules'
@@ -80,7 +78,7 @@ import type {
   BookTitle as BookTitleValue,
 } from '~/domain/shared/types'
 import { config } from '~/system/config'
-import { generate } from '~/system/gemini'
+import { GEMINI_SHELF_MODEL, generate } from '~/system/gemini'
 import { type AiStepUsage, summedUsage } from '~/system/gemini/usage'
 import { createLogger } from '~/system/logger'
 import { isSubscriptionRequired } from '~/system/subscriber-gate'
@@ -282,6 +280,7 @@ export namespace ScanCommand {
     try {
       const { value, usage } = await generate<EditionsOutput>({
         step: 'enrichment-library',
+        thinkingLevel: 'MINIMAL',
         parts: [{ text: editionsPrompt(seen, editions, language, hints) }],
         responseSchema: EDITIONS_SCHEMA,
       })
@@ -315,32 +314,60 @@ export namespace ScanCommand {
     return { result, usage: { enrichment } }
   }
 
-  /** Every book of a shelf photo, read as the cover's first step reads one:
-   *  ungrounded, printed text only. Nothing is enriched here — the reader
-   *  first says which books they want, and only those are paid for. */
-  export const detectBooks = async (
-    image: Buffer,
-    language: ScanLanguage,
-  ): Promise<{ books: SeenOnShelf[]; usage?: AiStepUsage }> => {
-    if (import.meta.dev && config().scanStub) return { books: STUBBED_SHELF }
-
+  /** Read one shelf image or tile with the high-resolution vision model and low
+   *  thinking budget: ungrounded, printed text only. */
+  const readShelfTile = async (image: Buffer, language: ScanLanguage) => {
     const { value, usage } = await generate<ShelfOutput>({
       step: 'shelf',
+      model: GEMINI_SHELF_MODEL,
+      thinkingLevel: 'LOW',
+      mediaResolution: 'MEDIA_RESOLUTION_HIGH',
       parts: [
         { inline_data: { mime_type: 'image/jpeg', data: image.toString('base64') } },
         { text: shelfPrompt(language) },
       ],
       responseSchema: SHELF_SCHEMA,
     })
-    const read = (value.books ?? []).map(shelfBookFrom).filter(isPresent)
-    const books = inChecklistOrder(withoutRepeats(inReadingOrder(read))).slice(
-      0,
-      MAX_DETECTED_BOOKS,
+    return { books: (value.books ?? []).map(shelfBookFrom).filter(isPresent), usage }
+  }
+
+  /** Every book of a shelf photo split into one or more overlapping tiles,
+   *  read in parallel so each tile keeps more pixels per spine and emits half
+   *  the output tokens. Results are projected back into full-photo coordinates
+   *  and deduplicated across seams. */
+  export const detectShelfTiles = async (
+    tiles: readonly ShelfTile[],
+    language: ScanLanguage,
+  ): Promise<{ books: SeenOnShelf[]; usage?: AiStepUsage }> => {
+    if (import.meta.dev && config().scanStub) return { books: STUBBED_SHELF }
+
+    const readings = await Promise.all(
+      tiles.map(async (tile) => ({
+        region: tile.region,
+        ...(await readShelfTile(tile.image, language)),
+      })),
     )
-    if (books.length !== read.length)
-      logger.info('shelf books collapsed', { read: read.length, kept: books.length })
+    const totalRead = readings.reduce((count, tile) => count + tile.books.length, 0)
+    const books = mergeShelfTiles(readings)
+    const usage = readings.reduce<AiStepUsage | undefined>(
+      (total, tile) => summedUsage(total, tile.usage),
+      undefined,
+    )
+    if (books.length !== totalRead)
+      logger.info('shelf books collapsed', {
+        tiles: tiles.length,
+        read: totalRead,
+        kept: books.length,
+      })
     return { books, usage }
   }
+
+  /** Every book of a single shelf photo, read as one full-frame tile. */
+  export const detectBooks = (
+    image: Buffer,
+    language: ScanLanguage,
+  ): Promise<{ books: SeenOnShelf[]; usage?: AiStepUsage }> =>
+    detectShelfTiles([{ image, region: { x: 0, y: 0, width: 1, height: 1 } }], language)
 
   /** The books a typed title may mean, for the reader to pick one before the
    *  full lookup runs. One ungrounded call, so it answers in seconds; the book

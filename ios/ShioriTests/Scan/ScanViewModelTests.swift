@@ -235,4 +235,35 @@ struct ShelfImportViewModelTests {
             #expect(crop.size.height > crop.size.width)
         }
     }
+
+    @Test func coversLoadProgressivelyAfterChecklistOpens() async {
+        let cover = URL(string: "https://m.media-amazon.com/images/P/2070612759.01._SCLZZZZZZZ_.jpg")!
+        var client = ScanClient.preview
+        client.detectShelf = { _ in
+            [
+                DetectedBook(
+                    id: 0,
+                    title: "Le Messie de Dune",
+                    authors: ["Frank Herbert"],
+                    publisher: nil,
+                    language: .fr,
+                    format: .book,
+                    seriesName: "Dune",
+                    volume: 2,
+                    box: CGRect(x: 0.1, y: 0.1, width: 0.1, height: 0.8),
+                    owned: false
+                ),
+            ]
+        }
+        client.shelfCovers = { _ in [cover] }
+        let viewModel = ShelfImportViewModel(client: client)
+
+        await viewModel.detect(Data([1]))
+        #expect(viewModel.step == .checklist)
+
+        for _ in 0 ..< 20 where viewModel.books.first?.coverURL == nil {
+            await Task.yield()
+        }
+        #expect(viewModel.books.first?.coverURL == cover)
+    }
 }

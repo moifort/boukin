@@ -178,7 +178,7 @@ struct ShelfImportScreen: View {
     private func detect(imageData data: Data) async {
         let dimension = ShelfImportViewModel.photoDimension
         let jpeg = await Task.detached(priority: .userInitiated) {
-            UIImage(data: data).flatMap { $0.resized(maxDimension: dimension).jpegData(compressionQuality: 0.7) }
+            UIImage(data: data).flatMap { $0.resized(maxDimension: dimension).jpegData(compressionQuality: 0.85) }
         }.value
         guard let jpeg else { return }
         await viewModel.detect(jpeg)

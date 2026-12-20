@@ -8,12 +8,14 @@ import {
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
 import { BookUseCase } from '~/domain/book/use-case'
+import { MAX_DETECTED_BOOKS, MAX_SHELF_TILES } from '~/domain/scan/business-rules'
 import {
   DetectedBookType,
   ScanResultType,
   TitleCandidateType,
 } from '~/domain/scan/infrastructure/graphql/types'
 import { imageWithinSizeLimit } from '~/domain/scan/limits'
+import type { DetectedBox } from '~/domain/scan/types'
 import type { ScanOutcome, ShelfOutcome } from '~/domain/scan/use-case'
 import { ScanUseCase } from '~/domain/scan/use-case'
 import { VolumeKindEnum } from '~/domain/series/infrastructure/graphql/enums'
@@ -21,6 +23,7 @@ import { seriesReferenceOf } from '~/domain/series/primitives'
 import { builder } from '~/domain/shared/graphql/builder'
 import {
   aiUnavailable,
+  badUserInput,
   domainError,
   notFound,
   premiumRequired,
@@ -153,7 +156,7 @@ builder.mutationField('scanBook', (t) =>
 
 const DetectedBookInput = builder.inputType('DetectedBookInput', {
   description:
-    'A book ticked on the shelf checklist, as the reader left it: what `detectBooks` ' +
+    'A book ticked on the shelf checklist, as the reader left it: what shelf detection ' +
     'read, with any title or author they corrected.',
   fields: (t) => ({
     title: t.field({ type: 'BookTitle', required: true }),
@@ -164,11 +167,52 @@ const DetectedBookInput = builder.inputType('DetectedBookInput', {
     media: t.field({ type: [BookMediumEnum] }),
     seriesName: t.field({
       type: 'SeriesName',
-      description: 'The saga printed on the spine, which `addDetectedBook` files the book in.',
+      description: 'The saga printed on the spine, which shelf import files the book in.',
     }),
     volume: t.field({ type: 'VolumeNumber', description: 'Its number, when printed.' }),
+    coverUrl: t.field({
+      type: 'CoverUrl',
+      description:
+        'A published cover already resolved by `shelfCovers` on the checklist. Accepted only ' +
+        'for our own published-cover hosts so the import never repeats the lookup.',
+    }),
   }),
 })
+
+const ShelfTileRegionInput = builder.inputType('ShelfTileRegionInput', {
+  description:
+    'The fraction of the full shelf photo a tile was cropped from (`0..1` along each axis).',
+  fields: (t) => ({
+    x: t.float({ required: true }),
+    y: t.float({ required: true }),
+    width: t.float({ required: true }),
+    height: t.float({ required: true }),
+  }),
+})
+
+const ShelfTileInput = builder.inputType('ShelfTileInput', {
+  description:
+    'One overlapping tile of a shelf photo sent to `detectShelf` for parallel high-res OCR.',
+  fields: (t) => ({
+    imageBase64: t.string({
+      required: true,
+      description: 'The tile as a base64-encoded JPEG (no data URL prefix), up to 10 MB',
+    }),
+    region: t.field({ type: ShelfTileRegionInput, required: true }),
+  }),
+})
+
+const validTileRegion = (region: DetectedBox): boolean =>
+  Number.isFinite(region.x) &&
+  Number.isFinite(region.y) &&
+  Number.isFinite(region.width) &&
+  Number.isFinite(region.height) &&
+  region.x >= 0 &&
+  region.y >= 0 &&
+  region.width > 0 &&
+  region.height > 0 &&
+  region.x + region.width <= 1.001 &&
+  region.y + region.height <= 1.001
 
 const shelfAnswered = (outcome: ShelfOutcome) =>
   match(outcome)
@@ -181,9 +225,55 @@ const shelfAnswered = (outcome: ShelfOutcome) =>
     .with(P.array(), (books) => books)
     .exhaustive()
 
+builder.mutationField('detectShelf', (t) =>
+  t.field({
+    type: [DetectedBookType],
+    description:
+      'Find every book in a shelf photo split into one to four overlapping tiles, read in ' +
+      'parallel with high-resolution vision and low thinking latency. Returns immediately once ' +
+      'the model answers — covers are loaded progressively via `shelfCovers` while the reader ' +
+      'reviews the checklist.\n\n' +
+      'Premium only: fails with `PREMIUM_REQUIRED` for a free account. Spends nothing.',
+    args: {
+      tiles: t.arg({
+        type: [ShelfTileInput],
+        required: true,
+        description: 'One to four overlapping JPEG tiles of the shelf photo',
+      }),
+    },
+    resolve: async (_root, { tiles }, { userId, event }) => {
+      if (tiles.length === 0 || tiles.length > MAX_SHELF_TILES)
+        return badUserInput(`Expected between 1 and ${MAX_SHELF_TILES} tiles`)
+      for (const tile of tiles) {
+        if (!imageWithinSizeLimit(tile.imageBase64.length))
+          return domainError('IMAGE_TOO_LARGE', 'Image exceeds the 10 MB size limit')
+        if (!validTileRegion(tile.region))
+          return badUserInput('Tile region must lie within [0, 1] with positive width and height')
+      }
+      return shelfAnswered(
+        await ScanUseCase.detectShelf(
+          userId,
+          tiles.map((tile) => ({
+            image: Buffer.from(tile.imageBase64, 'base64'),
+            region: {
+              x: tile.region.x,
+              y: tile.region.y,
+              width: Math.min(tile.region.width, 1 - tile.region.x),
+              height: Math.min(tile.region.height, 1 - tile.region.y),
+            },
+          })),
+          await languageOfReader({ event, userId }),
+        ),
+      )
+    },
+  }),
+)
+
 builder.mutationField('detectBooks', (t) =>
   t.field({
     type: [DetectedBookType],
+    deprecationReason:
+      'Use `detectShelf`, which reads overlapping tiles in parallel without waiting on covers.',
     description:
       'Find every book in one photo — spines on a shelf, or covers laid out flat — ' +
       'and where each sits, for the reader to tick the ones to add.\n\n' +
@@ -217,12 +307,54 @@ builder.mutationField('detectBooks', (t) =>
   }),
 )
 
+builder.mutationField('addDetectedBooks', (t) =>
+  t.field({
+    type: [BookType],
+    description:
+      'Catalogue every book ticked on the shelf checklist in one batch, with no model call: ' +
+      'one library read, one saga-catalogue lookup, one analytics invalidation, reusing any ' +
+      'cover `shelfCovers` already found. Each book is flagged `awaitingDescription` until ' +
+      '`describeBook` fills its page.\n\n' +
+      'Spends nothing. Fails with `QUOTA_EXHAUSTED` without Premium.',
+    args: {
+      books: t.arg({
+        type: [DetectedBookInput],
+        required: true,
+        description: 'The ticked books from the shelf checklist (at most 150)',
+      }),
+    },
+    resolve: async (_root, { books }, { userId, event }) => {
+      if (books.length > MAX_DETECTED_BOOKS)
+        return badUserInput(`At most ${MAX_DETECTED_BOOKS} books can be added at once`)
+      const fallbackLanguage = await languageOfReader({ event, userId })
+      const added = await BookUseCase.addBatchFromShelf(
+        userId,
+        books.map((book) => ({
+          title: book.title,
+          authors: book.authors,
+          publisher: book.publisher ?? undefined,
+          language: book.language ?? fallbackLanguage,
+          ...heldAs(book.format, book.media),
+          seriesName: book.seriesName ?? undefined,
+          volume: book.volume ?? undefined,
+          coverUrl: book.coverUrl ?? undefined,
+        })),
+      )
+      if (added === 'quota-exhausted')
+        return domainError('QUOTA_EXHAUSTED', 'Scan allowance is used up')
+      return added
+    },
+  }),
+)
+
 builder.mutationField('addDetectedBook', (t) =>
   t.field({
     type: BookType,
+    deprecationReason:
+      'Use `addDetectedBooks`, which catalogues the whole shelf selection in one batch.',
     description:
       'Catalogue a book ticked on the shelf checklist from what its spine printed, ' +
-      'with no model call: a cover found by title and volume through Open Library, ' +
+      'with no model call: a cover found by title and volume through free catalogues, ' +
       'the saga keyed from its printed name, and `awaitingDescription` set until ' +
       '`describeBook` describes it on its first opening. A book the reader keeps on ' +
       'another medium joins that record, as with `addBook`.\n\n' +
@@ -238,6 +370,7 @@ builder.mutationField('addDetectedBook', (t) =>
         ...heldAs(book.format, book.media),
         seriesName: book.seriesName ?? undefined,
         volume: book.volume ?? undefined,
+        coverUrl: book.coverUrl ?? undefined,
       })
       if (added === 'quota-exhausted')
         return domainError('QUOTA_EXHAUSTED', 'Scan allowance is used up')

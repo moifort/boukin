@@ -7,12 +7,15 @@ import {
   heldFormatOf,
   inChecklistOrder,
   inReadingOrder,
+  isClippedAtSeam,
   isConfirmedEdition,
   isSameAuthor,
   isSamePublisher,
   isSameTitle,
   likeliestEdition,
+  mergeShelfTiles,
   presumedShelfLanguage,
+  projectTileBox,
   searchedQueryOf,
   typedQueryOf,
   withoutRepeats,
@@ -57,6 +60,19 @@ describe('inReadingOrder', () => {
   test('reads two shelves top to bottom, each left to right', () => {
     const books = [at('d', 0.6, 0.55), at('b', 0.6, 0.05), at('c', 0.1, 0.6), at('a', 0.1, 0.1)]
     expect(inReadingOrder(books).map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  test('keeps a short leftmost book and taller neighbours on one slightly tilted row', () => {
+    const books = [
+      at('short-left', 0.05, 0.1, 0.05, 0.2),
+      at('tall-mid', 0.3, 0.12, 0.06, 0.45),
+      at('tilted-right', 0.6, 0.25, 0.06, 0.35),
+    ]
+    expect(inReadingOrder(books).map(({ id }) => id)).toEqual([
+      'short-left',
+      'tall-mid',
+      'tilted-right',
+    ])
   })
 })
 
@@ -363,6 +379,70 @@ describe('withoutRepeats', () => {
 
   test('keeps neighbouring unreadable spines apart', () => {
     expect(withoutRepeats([spine(0.1), spine(0.15), spine(0.2)])).toHaveLength(3)
+  })
+
+  test('keeps non-overlapping unnumbered spines of a manga series apart', () => {
+    const manga = (x: number): SeenOnShelf => ({
+      ...spine(x, { title: 'One Piece', author: 'Eiichiro Oda' }),
+      format: 'manga',
+    })
+    expect(withoutRepeats([manga(0.1), manga(0.2), manga(0.3)])).toHaveLength(3)
+  })
+})
+
+describe('tiling a shelf photo', () => {
+  const left = { x: 0, y: 0, width: 0.56, height: 1 }
+  const right = { x: 0.44, y: 0, width: 0.56, height: 1 }
+
+  test('projects a tile-local box back into full-photo coordinates', () => {
+    expect(projectTileBox({ x: 0.5, y: 0.1, width: 0.1, height: 0.8 }, right)).toEqual({
+      x: 0.72,
+      y: 0.1,
+      width: 0.056,
+      height: 0.8,
+    })
+  })
+
+  test('flags only boxes touching an interior cut edge, never the outer photo border', () => {
+    expect(isClippedAtSeam({ x: 0, y: 0.1, width: 0.08, height: 0.8 }, left)).toBe(false)
+    expect(isClippedAtSeam({ x: 0.93, y: 0.1, width: 0.07, height: 0.8 }, left)).toBe(true)
+    expect(isClippedAtSeam({ x: 0.01, y: 0.1, width: 0.07, height: 0.8 }, right)).toBe(true)
+    expect(isClippedAtSeam({ x: 0.93, y: 0.1, width: 0.07, height: 0.8 }, right)).toBe(false)
+  })
+
+  test('prefers the complete spine over a seam-clipped reading across overlapping tiles', () => {
+    const merged = mergeShelfTiles([
+      {
+        region: left,
+        books: [
+          {
+            title: BookTitle('Dune'),
+            authors: [AuthorName('Frank Herbert')],
+            box: { x: 0.1, y: 0.1, width: 0.1, height: 0.8 },
+          },
+          // Half-cut at right edge of left tile -> global x ≈ 0.515..0.56
+          {
+            authors: [],
+            box: { x: 0.92, y: 0.1, width: 0.08, height: 0.8 },
+          },
+        ],
+      },
+      {
+        region: right,
+        books: [
+          // Complete in right tile -> global x ≈ 0.507..0.574
+          {
+            title: BookTitle('Fondation'),
+            authors: [AuthorName('Isaac Asimov')],
+            box: { x: 0.12, y: 0.1, width: 0.12, height: 0.8 },
+          },
+        ],
+      },
+    ])
+
+    expect(merged).toHaveLength(2)
+    expect(merged[1]?.title).toBe(BookTitle('Fondation'))
+    expect(merged[1]?.box.width).toBeCloseTo(0.0672, 3)
   })
 })
 

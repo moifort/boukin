@@ -11,10 +11,20 @@ const CLOUDFLARE_DNS_URL = 'https://1.1.1.1/dns-query'
 /** Cloudflare answers in tens of milliseconds; past this the platform's resolver is tried. */
 const RESOLVE_TIMEOUT_MS = 2000
 
+/** How long a resolved IPv4 address is reused in memory before asking Cloudflare again. */
+const RESOLVE_CACHE_TTL_MS = 5 * 60 * 1000
+
 /** An IPv4 address record in a DNS answer; aliases (CNAME, 5) come before it. */
 const ADDRESS_RECORD = 1
 
 type DnsJsonAnswer = { Answer?: { type: number; data: string }[] }
+
+const resolvedAddresses = new Map<string, { address: string; expiresAt: number }>()
+
+/** Forgets cached DNS-over-HTTPS answers, for tests. */
+export const forgetResolvedAddresses = () => {
+  resolvedAddresses.clear()
+}
 
 /** The IPv4 address Cloudflare's public resolver gives for a host name, asked
  *  over HTTPS; undefined when it has none or cannot be reached.
@@ -25,6 +35,8 @@ type DnsJsonAnswer = { Answer?: { type: number; data: string }[] }
  *
  *  Never throws: a missing address sends the caller back to the platform's resolver. */
 export const addressFromCloudflare = async (hostname: string): Promise<string | undefined> => {
+  const cached = resolvedAddresses.get(hostname)
+  if (cached && Date.now() < cached.expiresAt) return cached.address
   const url = `${CLOUDFLARE_DNS_URL}?${new URLSearchParams({ name: hostname, type: 'A' })}`
   try {
     const response = await fetch(url, {
@@ -36,7 +48,10 @@ export const addressFromCloudflare = async (hostname: string): Promise<string | 
       return undefined
     }
     const { Answer } = (await response.json()) as DnsJsonAnswer
-    return Answer?.find(({ type }) => type === ADDRESS_RECORD)?.data
+    const address = Answer?.find(({ type }) => type === ADDRESS_RECORD)?.data
+    if (address)
+      resolvedAddresses.set(hostname, { address, expiresAt: Date.now() + RESOLVE_CACHE_TTL_MS })
+    return address
   } catch (error) {
     if (isTimeout(error)) logger.info('Cloudflare name lookup timed out', { hostname })
     else logger.warn('Cloudflare name lookup failed', { error, hostname })

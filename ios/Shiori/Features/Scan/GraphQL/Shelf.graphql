@@ -1,7 +1,7 @@
-# Every book in one shelf photo, with where it sits and a free cover found by
-# its title. Premium only; spends nothing, and neither does AddDetectedBook.
-mutation DetectBooks($imageBase64: String!) {
-  detectBooks(imageBase64: $imageBase64) {
+# Every book in a shelf photo split into one to four overlapping tiles, read in
+# parallel without waiting on cover lookups. Premium only; spends nothing.
+mutation DetectShelf($tiles: [ShelfTileInput!]!) {
+  detectShelf(tiles: $tiles) {
     title
     authors
     publisher
@@ -11,7 +11,6 @@ mutation DetectBooks($imageBase64: String!) {
     seriesName
     volume
     owned
-    coverUrl
     box {
       x
       y
@@ -21,11 +20,16 @@ mutation DetectBooks($imageBase64: String!) {
   }
 }
 
-# One ticked book, saved from what its spine printed, its page described on
-# its first opening or while the import prepares it. Spends nothing, and no
-# model call.
-mutation AddDetectedBook($book: DetectedBookInput!) {
-  addDetectedBook(book: $book) {
+# Published covers for a batch of books detected on a shelf photo, loaded
+# progressively while the reader reviews the checklist. Free catalogues only.
+query ShelfCovers($books: [ShelfCoverInput!]!) {
+  shelfCovers(books: $books)
+}
+
+# All ticked books saved in one batch from what their spines printed, reusing
+# any cover the checklist already resolved; AIImport describes them next.
+mutation AddDetectedBooks($books: [DetectedBookInput!]!) {
+  addDetectedBooks(books: $books) {
     ...BookDetail
   }
 }

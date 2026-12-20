@@ -152,6 +152,7 @@ describe('bnfEditionsOf', () => {
   const reported = () => spyOn(Sentry, 'captureException')
 
   afterEach(() => {
+    dnsOverHttps.forgetResolvedAddresses()
     ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
     ;(dnsOverHttps.fetchFromAddress as unknown as { mockRestore?: () => void }).mockRestore?.()
     ;(Sentry.captureException as unknown as { mockRestore?: () => void }).mockRestore?.()

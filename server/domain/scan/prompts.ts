@@ -298,22 +298,23 @@ Un livre audio découpé en plusieurs parties reste un seul volume. N'invente pa
 En dehors des titres, toutes les valeurs textuelles doivent être en ${LANGUAGE_NAMES[language]}.`
 }
 
-/** A whole shelf in one photo: spines side by side, or covers laid out flat.
- *  As narrow as `visionPrompt` — only what is printed — and just as honest about
- *  what it cannot read: an unreadable spine is still a book, framed with no
- *  title, so the reader can name it rather than lose it. */
+/** A whole shelf in one photo (or one overlapping tile of it): spines side by
+ *  side, stacks laid horizontally, or covers laid out flat. As narrow as
+ *  `visionPrompt` — only what is printed — and honest about what it cannot
+ *  read: an unreadable spine is still a book, framed with no title, so the
+ *  reader can name it rather than lose it. */
 export const shelfPrompt = (language: ScanLanguage) =>
-  `Cette photo montre plusieurs livres : des tranches alignées sur une étagère, ou des couvertures posées à plat. Repère CHAQUE livre visible et relève uniquement ce qui y est IMPRIMÉ.
+  `Cette photo montre plusieurs livres : des tranches alignées sur une étagère (texte vertical de bas en haut en français ou de haut en bas en anglais, ou empilés à l'horizontale), ou des couvertures posées à plat. Parcours méthodiquement l'image étagère par étagère, de haut en bas, et dans chaque étagère de gauche à droite, pour repérer CHAQUE livre visible sans en sauter ni en répéter, et relève uniquement ce qui y est IMPRIMÉ.
 
 Pour chaque livre :
-- box_2d : le cadre qui entoure ce livre seul (sa tranche ou sa couverture), [ymin, xmin, ymax, xmax] de 0 à 1000.
-- title : le titre tel qu'imprimé, sans le compléter ni le corriger. Un mot coupé sur deux lignes de la tranche reste un seul mot (« ДОБРОТОЉУБ / ЉЕ » se lit « ДОБРОТОЉУБЉЕ »). Mets null si tu ne peux pas le lire avec certitude — ne devine jamais un titre.
-- authors : le ou les auteurs imprimés, hors traducteur, préfacier et illustrateur. Liste vide si aucun n'est lisible.
-- format : 'manga', 'bande-dessinee', 'comic', 'audiobook', 'ebook' ou 'book', selon les mêmes indices que pour une couverture ; null si tu hésites.
-- publisher : l'éditeur si son nom ou son logo est lisible, sinon null.
+- box_2d : le cadre serré qui entoure ce livre seul (sa tranche ou sa couverture), [ymin, xmin, ymax, xmax] de 0 à 1000.
+- title : le titre du livre SEUL, sans le nom de la série ni le numéro de tome (qui ont leurs propres champs) ; un tome sans titre propre (ex. manga ou BD numéroté) porte le nom de la série comme titre, jamais le numéro (« One Piece » avec volumeNumber=12, pas « One Piece 12 »). Un mot coupé sur deux lignes de la tranche reste un seul mot (« ДОБРОТОЉУБ / ЉЕ » se lit « ДОБРОТОЉУБЉЕ »). Si la tranche est imprimée TOUT EN MAJUSCULES, rétablis une casse naturelle (majuscule initiale en français, Title Case en anglais) sans changer l'orthographe ni la langue. Mets null si tu ne peux pas le lire avec certitude — ne devine jamais un titre.
+- authors : le ou les auteurs imprimés, hors traducteur, préfacier et illustrateur, en casse naturelle. Liste vide si aucun n'est lisible.
+- format : la nature de l'objet d'après la tranche ou la couverture : 'manga' pour un manga ou manhwa (format poche japonais, numérotation de série manga, éditeur comme Glénat, Kana, Pika, Ki-oon, Kurokawa, Kazé, Crunchyroll, Delcourt/Tonkam), 'bande-dessinee' pour un album de bande dessinée franco-belge (grand format cartonné fin, éditeur comme Dargaud, Dupuis, Lombard, Delcourt, Soleil, Casterman, Bamboo, Futuropolis), 'comic' pour un comic américain ou roman graphique de cette tradition (Urban Comics, Panini Comics, Marvel, DC, Image), 'audiobook' pour un boîtier de livre audio, 'ebook' pour une couverture sur écran, 'book' pour tout roman, poche ou essai. Mets null si tu hésites.
+- publisher : l'éditeur ou la collection poche si son nom ou son logo est lisible (Folio, Pocket, J'ai Lu, Le Livre de Poche, Gallimard, Bragelonne, Babel, Points…), sinon null.
 - language : la langue de CETTE édition d'après les textes imprimés. Toute langue a son code : le serbe 'sr', le croate 'hr', le bosniaque 'bs' ; ne choisis jamais une langue voisine faute de mieux. Le cyrillique n'est pas forcément du russe : les lettres ј, љ, њ, ћ, ђ ou џ désignent le serbe 'sr' (ou le macédonien 'mk'). Null si rien ne permet de trancher.
-- seriesName et volumeNumber : seulement si la tranche ou la couverture les imprime (« Tome 3 », un numéro en bas de tranche). seriesName est le nom de la série seul, sans le numéro. Sinon null.
+- seriesName et volumeNumber : seulement si la tranche ou la couverture les imprime (« Tome 3 », « Vol. 2 », chiffre en haut/bas de tranche). seriesName est le nom de la série seul, sans le numéro. Sinon null.
 
-Un livre partiellement caché compte s'il est identifiable. Un objet qui n'est pas un livre (serre-livres, bibelot, boîte) ne compte pas. Ne répète pas un livre.
+Un livre partiellement caché ou coupé au bord compte s'il est identifiable. Un objet qui n'est pas un livre (serre-livres, bibelot, boîte, figurine, plante) ne compte pas. Ne répète jamais un livre.
 
-N'INVENTE RIEN. Les titres et les auteurs sont recopiés tels qu'imprimés ; toute autre valeur textuelle est en ${LANGUAGE_NAMES[language]}.`
+N'INVENTE RIEN. Les titres, auteurs, éditeurs et séries gardent la langue imprimée (jamais traduits) ; toute autre valeur textuelle est en ${LANGUAGE_NAMES[language]}.`

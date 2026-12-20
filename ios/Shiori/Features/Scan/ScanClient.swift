@@ -24,8 +24,10 @@ struct ScanClient: Sendable {
     var vocabulary: @Sendable () async throws -> BookVocabulary
     var subgenres: @Sendable () async throws -> [String]
     var detectShelf: @Sendable (_ jpeg: Data) async throws -> [DetectedBook]
-    /// Saves a ticked book from what its spine printed; spends one scan.
-    var addDetected: @Sendable (DetectedBook) async throws -> Book
+    /// Published covers loaded progressively while the shelf checklist is open.
+    var shelfCovers: @Sendable ([DetectedBook]) async throws -> [URL?] = { $0.map { _ in nil } }
+    /// Saves every ticked shelf book in one batch; spends nothing.
+    var addDetectedBatch: @Sendable ([DetectedBook]) async throws -> [Book]
     /// Onto the wishlist rather than the shelf: the scan is then over.
     var wish: @Sendable (BookDraft) async throws -> Void = { _ in }
     /// The volumes of the scanned book's saga, held or lacking, for the row
@@ -52,7 +54,8 @@ extension ScanClient {
         vocabulary: { try await BookAPI.vocabulary() },
         subgenres: { try await BookAPI.subgenres() },
         detectShelf: { try await ShelfAPI.detect(jpeg: $0) },
-        addDetected: { try await ShelfAPI.add($0) },
+        shelfCovers: { try await ShelfAPI.covers(for: $0) },
+        addDetectedBatch: { try await ShelfAPI.addBatch($0) },
         // Who posted a shared screenshot is kept as the wish's source.
         wish: { try await WishlistAPI.wish($0, origin: .scan, label: $0.recommendation?.recommenderName) },
         sagaVolumes: { try await BookAPI.sagaVolumes(seriesId: $0, language: $1) },
@@ -90,7 +93,8 @@ extension ScanClient {
         vocabulary: { ([], []) },
         subgenres: { [] },
         detectShelf: { _ in ShelfImportFixtures.books },
-        addDetected: { _ in .preview }
+        shelfCovers: { $0.map(\.coverURL) },
+        addDetectedBatch: { $0.map { _ in .preview } }
     )
 }
 

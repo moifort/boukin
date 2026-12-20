@@ -16,8 +16,13 @@ final class ShelfImportViewModel {
     }
 
     /// The photo is sent at this size: a spine's title is a few pixels tall,
-    /// where a cover's reads fine at 1000.
-    nonisolated static let photoDimension: CGFloat = 2000
+    /// where a cover's reads fine at 800. Split into two overlapping tiles on
+    /// upload so Gemini keeps high pixel density on every spine.
+    nonisolated static let photoDimension: CGFloat = 2400
+
+    /// Covers are requested in small chunks while the checklist is on screen so
+    /// the top visible rows fill in within a second or two.
+    private static let coverBatchSize = 6
 
     private(set) var step: Step = .camera
     /// The very image the server saw, so the boxes crop what it read.
@@ -28,6 +33,7 @@ final class ShelfImportViewModel {
     private(set) var failure: String?
     var paywallShown = false
     @ObservationIgnored private var crops: [Int: UIImage] = [:]
+    @ObservationIgnored private var coverTask: Task<Void, Never>?
     private let client: ScanClient
 
     init(client: ScanClient) {
@@ -37,6 +43,8 @@ final class ShelfImportViewModel {
     var tickedCount: Int { ticked.count }
 
     func detect(_ jpeg: Data) async {
+        coverTask?.cancel()
+        coverTask = nil
         self.jpeg = jpeg
         photo = UIImage(data: jpeg)
         crops = [:]
@@ -48,6 +56,7 @@ final class ShelfImportViewModel {
             ticked = Set(books.filter { !$0.owned && $0.isNamed }.map(\.id))
             crops = await Self.cut(books, from: photo)
             step = books.isEmpty ? .noResult : .checklist
+            if !books.isEmpty { startLoadingCovers() }
         } catch let error as APIError where error.opensSubscription {
             step = .camera
             paywallShown = true
@@ -65,6 +74,8 @@ final class ShelfImportViewModel {
     }
 
     func retake() {
+        coverTask?.cancel()
+        coverTask = nil
         jpeg = nil
         photo = nil
         books = []
@@ -87,7 +98,17 @@ final class ShelfImportViewModel {
         guard !trimmed.isEmpty else { return }
         books[index].title = trimmed
         books[index].authors = authors
+        books[index].coverURL = nil
         ticked.insert(id)
+        let edited = books[index]
+        guard !authors.isEmpty else { return }
+        Task { [client] in
+            guard let cover = (try? await client.shelfCovers([edited]))?.first ?? nil else { return }
+            guard let current = self.books.firstIndex(where: { $0.id == id }),
+                  self.books[current].title == trimmed
+            else { return }
+            self.books[current].coverURL = cover
+        }
     }
 
     /// The book cut out of the reader's photo, cut once and kept.
@@ -107,10 +128,35 @@ final class ShelfImportViewModel {
         }.value
     }
 
-    /// The ticked books, handed to the AI import: they land in the library
-    /// while the sheet closes.
+    /// Resolves covers progressively in small chunks so the checklist opens at
+    /// once and covers fade in as the reader reviews the list.
+    private func startLoadingCovers() {
+        let candidates = books.filter { $0.isNamed && !$0.authors.isEmpty && $0.coverURL == nil }
+        guard !candidates.isEmpty else { return }
+        let client = self.client
+        coverTask = Task {
+            for start in stride(from: 0, to: candidates.count, by: Self.coverBatchSize) {
+                guard !Task.isCancelled else { return }
+                let chunk = Array(candidates[start ..< min(start + Self.coverBatchSize, candidates.count)])
+                guard let urls = try? await client.shelfCovers(chunk) else { continue }
+                guard !Task.isCancelled else { return }
+                for (book, url) in zip(chunk, urls) {
+                    guard let url,
+                          let index = self.books.firstIndex(where: { $0.id == book.id }),
+                          self.books[index].title == book.title
+                    else { continue }
+                    self.books[index].coverURL = url
+                }
+            }
+        }
+    }
+
+    /// The ticked books, handed to the AI import: they land in the library in
+    /// one batch while the sheet closes.
     func addTicked() {
+        coverTask?.cancel()
+        coverTask = nil
         let chosen = books.filter { ticked.contains($0.id) }
-        AIImport.shared.start(chosen, add: client.addDetected)
+        AIImport.shared.start(chosen, addBatch: client.addDetectedBatch)
     }
 }

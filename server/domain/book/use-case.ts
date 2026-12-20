@@ -14,6 +14,7 @@ import {
   isbnCoversOf,
   isCoverGone,
   isImageAt,
+  isPublishedCoverUrl,
   otherEditionCoversOf,
   publishedCoverOf,
   shelfCoverOf,
@@ -57,6 +58,7 @@ import type { Language } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
 import { objectStore } from '~/system/object-store'
+import { mapWithAtMostInFlight } from '~/utils/concurrency'
 import { slugify } from '~/utils/slug'
 
 const logger = createLogger('book')
@@ -67,7 +69,8 @@ const logger = createLogger('book')
 const COVER_ON_OPENING_MS = 4000
 
 /** A book ticked on a shelf photo, as the checklist left it: what its spine
- *  printed, with the title and authors the reader may have corrected. */
+ *  printed, with the title and authors the reader may have corrected, and any
+ *  published cover the checklist already resolved asynchronously. */
 type ShelfPick = {
   title: BookTitle
   authors: AuthorName[]
@@ -78,6 +81,42 @@ type ShelfPick = {
   media?: BookMedium[]
   seriesName?: SeriesName
   volume?: VolumeNumber
+  coverUrl?: CoverUrl
+}
+
+/** How many shelf books are written to Firestore side by side in one batch. */
+const SHELF_WRITES_IN_FLIGHT = 8
+
+/** Turn a shelf pick into a `NewBook` awaiting its description. Only covers
+ *  from our own published-cover hosts are accepted from the client. */
+const shelfDraftOf = (pick: ShelfPick, publishedCoverUrl?: CoverUrl): NewBook => {
+  const format = pick.format ?? 'book'
+  const author = pick.authors[0]
+  // Keyed as a scan keys it; without an author there is no stable key.
+  const series =
+    pick.seriesName && author
+      ? {
+          saga: seriesKeyOf(pick.seriesName, author, format),
+          name: pick.seriesName,
+          volume: pick.volume,
+          kind: 'main' as const,
+        }
+      : undefined
+  const cover =
+    publishedCoverUrl ??
+    (pick.coverUrl && isPublishedCoverUrl(pick.coverUrl) ? pick.coverUrl : undefined)
+  return {
+    title: pick.title,
+    authors: pick.authors,
+    format,
+    media: pick.media,
+    publisher: pick.publisher,
+    language: pick.language,
+    series,
+    ...(cover ? { publishedCoverUrl: cover } : {}),
+    awaitingDescription: true,
+    origin: { kind: 'shelf' },
+  }
 }
 
 /** The ISBNs of the reader's other volumes of a saga, which a free catalogue
@@ -311,40 +350,90 @@ export namespace BookUseCase {
       logRefusal(userId, allowance)
       return 'quota-exhausted' as const
     }
-    const format = pick.format ?? 'book'
     const author = pick.authors[0]
+    const reusedCover =
+      pick.coverUrl && isPublishedCoverUrl(pick.coverUrl) ? pick.coverUrl : undefined
     // Without an author a title alone is too loose a search to trust a cover from.
-    const publishedCoverUrl = author
-      ? await shelfCoverOf({
-          title: pick.title,
-          author,
-          volume: pick.volume,
-          language: pick.language,
-        })
-      : undefined
-    // Keyed as a scan keys it; without an author there is no stable key.
-    const series =
-      pick.seriesName && author
-        ? {
-            saga: seriesKeyOf(pick.seriesName, author, format),
-            name: pick.seriesName,
+    const publishedCoverUrl =
+      reusedCover ??
+      (author
+        ? await shelfCoverOf({
+            title: pick.title,
+            author,
             volume: pick.volume,
-            kind: 'main' as const,
-          }
-        : undefined
-    const book = await add(userId, {
-      title: pick.title,
-      authors: pick.authors,
-      format,
-      media: pick.media,
-      publisher: pick.publisher,
-      language: pick.language,
-      series,
-      publishedCoverUrl,
-      awaitingDescription: true,
-      origin: { kind: 'shelf' },
+            publisher: pick.publisher,
+            language: pick.language,
+          })
+        : undefined)
+    return add(userId, shelfDraftOf(pick, publishedCoverUrl))
+  }
+
+  /** Catalogue every book ticked on a shelf photo in one batch: one Premium
+   *  check, one library read, one shared-catalogue lookup, one release-cover
+   *  lookup, one analytics invalidation, and one `libraryVersion` bump. Reuses
+   *  any cover already resolved on the checklist rather than repeating free
+   *  cover searches right before `describe` replaces them. */
+  export const addBatchFromShelf = async (userId: UserId, picks: readonly ShelfPick[]) => {
+    const allowance = await QuotaQuery.allowanceOf(userId)
+    if (allowance.plan !== 'premium') {
+      logRefusal(userId, allowance)
+      return 'quota-exhausted' as const
+    }
+    if (picks.length === 0) return []
+
+    const drafts = picks.map((pick) => shelfDraftOf(pick))
+    const releaseKeys = drafts.map((draft) =>
+      releaseKeyOf(
+        draft.title,
+        draft.authors?.[0],
+        releaseFormatOf(draft.format ?? 'book'),
+        draft.language ?? DEFAULT_BOOK_LANGUAGE,
+      ),
+    )
+    const [catalogued, held, ratings, releases] = await Promise.all([
+      SeriesUseCase.filedAfterCatalogues(drafts),
+      BookQuery.all(userId),
+      Promise.all(drafts.map((draft) => ratingKeptFor(draft))),
+      ReleaseQuery.byKeys(releaseKeys),
+    ])
+
+    const prepared = catalogued.map((entry, index) => {
+      const chosen = releases.get(releaseKeys[index])?.chosenCover
+      const publicRating = entry.publicRating ?? ratings[index]
+      const draft: NewBook = {
+        ...entry,
+        ...(publicRating ? { publicRating } : {}),
+        ...(chosen && !entry.chosenCover
+          ? { chosenCover: { source: 'url', url: chosen.url } }
+          : {}),
+      }
+      const format = draft.format ?? 'book'
+      const joined =
+        format !== 'audiobook'
+          ? recordJoinedBy(held, {
+              title: draft.title,
+              authors: draft.authors ?? [],
+              isbn13: draft.isbn13,
+              format,
+              media: mediaFor(format, draft.media),
+              language: draft.language,
+              series: draft.series,
+            })
+          : undefined
+      return { draft, joined }
     })
-    return book
+
+    const saved = await AnalyticsUseCase.whileStale(userId, () =>
+      BookCommand.withLibraryWrites(userId, () =>
+        mapWithAtMostInFlight(prepared, SHELF_WRITES_IN_FLIGHT, async ({ draft, joined }) => {
+          if (!joined) return BookCommand.add(userId, draft)
+          const book = await BookCommand.join(userId, joined.id, draft)
+          if (book === 'not-found') throw new Error('a book just read from the library is gone')
+          return book
+        }),
+      ),
+    )
+    return BookQuery.withSignedCovers(saved)
   }
 
   /** Describe a book added from a shelf photo, the first time its page is

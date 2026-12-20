@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
-import { addressFromCloudflare } from '~/utils/dns-over-https'
+import { addressFromCloudflare, forgetResolvedAddresses } from '~/utils/dns-over-https'
 
 const cloudflareAnswers = (body: unknown) =>
   spyOn(globalThis, 'fetch').mockImplementation(
@@ -7,12 +7,13 @@ const cloudflareAnswers = (body: unknown) =>
   )
 
 afterEach(() => {
+  forgetResolvedAddresses()
   ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
 })
 
 describe('addressFromCloudflare', () => {
-  test('takes the address past the aliases', async () => {
-    cloudflareAnswers({
+  test('takes the address past the aliases and caches it for subsequent lookups', async () => {
+    const asked = cloudflareAnswers({
       Status: 0,
       Answer: [
         { type: 5, data: 'front.example.org.' },
@@ -21,6 +22,8 @@ describe('addressFromCloudflare', () => {
     })
 
     expect(await addressFromCloudflare('www.example.org')).toBe('192.0.2.7')
+    expect(await addressFromCloudflare('www.example.org')).toBe('192.0.2.7')
+    expect(asked).toHaveBeenCalledTimes(1)
   })
 
   test('has no address for a name Cloudflare could not resolve', async () => {

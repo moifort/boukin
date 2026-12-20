@@ -23,6 +23,7 @@ const LEAVE_DISCOVERY_ALONE = new Set([
   'deleteAccount',
   'describeRelease',
   'detectBooks',
+  'detectShelf',
   'inviteFriend',
   'lookUpDiscovery',
   'registerDevice',

@@ -51,20 +51,27 @@ struct DetectedBook: Identifiable, Hashable {
 }
 
 enum ShelfAPI {
-    /// A shelf photo is read in one call without web search, but a large
-    /// photo still takes a while: the same ceiling as a scan.
-    private static let requestTimeout: TimeInterval = 190
+    /// Tiled shelf detection answers in seconds, with headroom for dense bookcases.
+    private static let requestTimeout: TimeInterval = 120
+    /// Minimum long side (px) to split a shelf photo into two overlapping tiles.
+    private static let tilingThreshold: CGFloat = 1200
+    /// Overlap between adjacent tiles so no spine on the cut line is lost.
+    private static let tileFraction: CGFloat = 0.56
+    private static let tileQuality: CGFloat = 0.85
 
     /// Throws `APIError.domain(code: "PREMIUM_REQUIRED")` for a free account.
     static func detect(jpeg: Data) async throws -> [DetectedBook] {
+        let tiles = await Task.detached(priority: .userInitiated) {
+            Self.tiles(from: jpeg)
+        }.value
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.DetectBooksMutation(imageBase64: jpeg.base64EncodedString()),
+            mutation: ShioriGraphQL.DetectShelfMutation(tiles: tiles),
             requestTimeout: requestTimeout,
-            // A proposal: nothing reaches the library before `addBook`.
+            // A proposal: nothing reaches the library before `addDetectedBooks`.
             changesLibrary: false
         )
-        return data.detectBooks.enumerated().map { index, book in
+        return data.detectShelf.enumerated().map { index, book in
             DetectedBook(
                 id: index,
                 title: book.title,
@@ -76,32 +83,91 @@ enum ShelfAPI {
                 seriesName: book.seriesName,
                 volume: book.volume,
                 box: CGRect(x: book.box.x, y: book.box.y, width: book.box.width, height: book.box.height),
-                owned: book.owned,
-                coverURL: book.coverUrl.flatMap(URL.init(string:))
+                owned: book.owned
             )
         }
     }
 
-    /// Saves a ticked book from what its spine printed, with a cover found by
-    /// title; the AI import describes it next. Spends nothing; throws
-    /// `APIError.domain(code: "QUOTA_EXHAUSTED")` without Premium.
-    static func add(_ book: DetectedBook) async throws -> Book {
+    /// Look up published covers for a batch of books detected on a shelf photo,
+    /// in the same order as `books`. Free catalogues only; never blocks detection.
+    static func covers(for books: [DetectedBook]) async throws -> [URL?] {
+        let inputs = books.map { book in
+            ShioriGraphQL.ShelfCoverInput(
+                authors: book.authors,
+                language: GraphQLHelpers.graphQLNullable(book.language.map(LibraryAPI.graphQLLanguage)),
+                publisher: GraphQLHelpers.graphQLNullable(book.publisher),
+                title: book.title ?? "",
+                volume: GraphQLHelpers.graphQLNullable(book.volume)
+            )
+        }
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.ShelfCoversQuery(books: inputs)
+        )
+        return data.shelfCovers.map { $0.flatMap(URL.init(string:)) }
+    }
+
+    /// Saves every ticked book in one batch from what its spine printed, reusing
+    /// any cover already resolved on the checklist; `AIImport` describes them next.
+    /// Spends nothing; throws `APIError.domain(code: "QUOTA_EXHAUSTED")` without Premium.
+    static func addBatch(_ books: [DetectedBook]) async throws -> [Book] {
+        let inputs = books.map { book in
+            ShioriGraphQL.DetectedBookInput(
+                authors: book.authors,
+                coverUrl: GraphQLHelpers.graphQLNullable(book.coverURL?.absoluteString),
+                format: GraphQLHelpers.graphQLNullable(book.format.map(LibraryAPI.graphQLFormat)),
+                language: GraphQLHelpers.graphQLNullable(book.language.map(LibraryAPI.graphQLLanguage)),
+                media: book.media.isEmpty ? .none : .some(LibraryAPI.graphQLMedia(book.media)),
+                publisher: GraphQLHelpers.graphQLNullable(book.publisher),
+                seriesName: GraphQLHelpers.graphQLNullable(book.seriesName),
+                title: book.title ?? "",
+                volume: GraphQLHelpers.graphQLNullable(book.volume)
+            )
+        }
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.AddDetectedBookMutation(
-                book: ShioriGraphQL.DetectedBookInput(
-                    authors: book.authors,
-                    format: GraphQLHelpers.graphQLNullable(book.format.map(LibraryAPI.graphQLFormat)),
-                    language: GraphQLHelpers.graphQLNullable(book.language.map(LibraryAPI.graphQLLanguage)),
-                    media: book.media.isEmpty ? .none : .some(LibraryAPI.graphQLMedia(book.media)),
-                    publisher: GraphQLHelpers.graphQLNullable(book.publisher),
-                    seriesName: GraphQLHelpers.graphQLNullable(book.seriesName),
-                    title: book.title ?? "",
-                    volume: GraphQLHelpers.graphQLNullable(book.volume)
+            mutation: ShioriGraphQL.AddDetectedBooksMutation(books: inputs)
+        )
+        return data.addDetectedBooks.map(\.fragments.bookDetail.asBook)
+    }
+
+    /// Splits a large shelf photo along its longer axis into two overlapping tiles
+    /// so Gemini reads each half at 2x effective pixel density and emits half as
+    /// many tokens per parallel call. Falls back to one full-frame tile for small photos.
+    private static func tiles(from jpeg: Data) -> [ShioriGraphQL.ShelfTileInput] {
+        let full = ShioriGraphQL.ShelfTileInput(
+            imageBase64: jpeg.base64EncodedString(),
+            region: ShioriGraphQL.ShelfTileRegionInput(height: 1, width: 1, x: 0, y: 0)
+        )
+        guard let image = UIImage(data: jpeg),
+              max(image.size.width, image.size.height) >= tilingThreshold
+        else { return [full] }
+
+        let regions: [CGRect] = image.size.width >= image.size.height
+            ? [
+                CGRect(x: 0, y: 0, width: tileFraction, height: 1),
+                CGRect(x: 1 - tileFraction, y: 0, width: tileFraction, height: 1),
+            ]
+            : [
+                CGRect(x: 0, y: 0, width: 1, height: tileFraction),
+                CGRect(x: 0, y: 1 - tileFraction, width: 1, height: tileFraction),
+            ]
+
+        let cropped: [ShioriGraphQL.ShelfTileInput] = regions.compactMap { region in
+            guard let tileData = image.crop(to: region)?.jpegData(compressionQuality: tileQuality) else {
+                return nil
+            }
+            return ShioriGraphQL.ShelfTileInput(
+                imageBase64: tileData.base64EncodedString(),
+                region: ShioriGraphQL.ShelfTileRegionInput(
+                    height: region.height,
+                    width: region.width,
+                    x: region.minX,
+                    y: region.minY
                 )
             )
-        )
-        return data.addDetectedBook.fragments.bookDetail.asBook
+        }
+        return cropped.count == regions.count ? cropped : [full]
     }
 }
 

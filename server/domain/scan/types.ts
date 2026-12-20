@@ -142,6 +142,10 @@ export type ScanUsage = {
  *  `x` and `y` are its top-left corner, `0...1` from the left and the top. */
 export type DetectedBox = { x: number; y: number; width: number; height: number }
 
+/** One overlapping crop of a shelf photo sent to Gemini in parallel: its JPEG
+ *  bytes and the fraction of the full photo it came from. */
+export type ShelfTile = { image: Buffer; region: DetectedBox }
+
 /** One book read off a shelf photo: only what its spine or cover prints, and
  *  where it is. `title` is absent when the model could not read it — the
  *  reader types it on the checklist. */

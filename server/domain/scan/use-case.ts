@@ -1,6 +1,7 @@
 import { AdminCommand } from '~/domain/admin/command'
 import { keepsStory } from '~/domain/book/business-rules'
 import { BookQuery } from '~/domain/book/query'
+import type { BookLanguage, CoverUrl } from '~/domain/book/types'
 import { watchKeyOf } from '~/domain/discovery/business-rules'
 import { DiscoveryQuery } from '~/domain/discovery/query'
 import { refusalOf, type WebLookup, webLookupFor } from '~/domain/quota/business-rules'
@@ -16,6 +17,7 @@ import type {
   ScannedSeries,
   ScanResult,
   ScanUsage,
+  ShelfTile,
   TitleCandidate,
 } from '~/domain/scan/types'
 import { SeriesQuery } from '~/domain/series/query'
@@ -31,10 +33,22 @@ import { slugify } from '~/utils/slug'
 
 const logger = createLogger('scan')
 
-/** How many books of a shelf photo have their cover looked up side by side.
- *  Each is up to two Open Library searches, which throttles a burst from one
- *  client; three keep a shelf of thirty within seconds. */
+/** How many books of a shelf have their cover looked up side by side in the
+ *  async `shelfCovers` query. Open Library throttles a burst from one client
+ *  (SHIORI-NODE-1W); three keeps batches quick without triggering 429s. */
 const SHELF_COVERS_IN_FLIGHT = 3
+
+/** Maximum books resolved in a single `shelfCovers` batch. */
+export const MAX_SHELF_COVERS_BATCH = 30
+
+/** One book whose published cover the shelf checklist asks for asynchronously. */
+export type ShelfCoverQuery = {
+  title: string
+  author?: string
+  publisher?: string
+  volume?: number
+  language?: BookLanguage
+}
 
 /** Why the model gave no answer: out of credit — our bill, nothing the reader
  *  can act on but wait —, refused because the caller holds no Premium (a path the
@@ -240,21 +254,21 @@ export namespace ScanUseCase {
     }
   }
 
-  /** The books of a shelf photo, each flagged when the reader already owns it.
-   *  Premium only, and asked before anything else so a reader without it is told
-   *  what would open it. Never refused for a spent allowance: a shelf book costs
-   *  nothing when it is added, and is described as searches allow
-   *  (`describeOnFirstOpening`). */
-  export const detectBooks = async (
+  /** The books of a shelf photo split into one or more overlapping tiles, each
+   *  flagged when the reader already owns it. Premium only, and asked before
+   *  anything else so a reader without it is told what would open it. Returns
+   *  immediately once Gemini answers — covers are loaded progressively by
+   *  `shelfCovers` while the reader reviews the checklist. */
+  export const detectShelf = async (
     userId: UserId,
-    image: Buffer,
+    tiles: readonly ShelfTile[],
     language: ScanLanguage,
   ): Promise<ShelfOutcome> => {
     const lookup = await lookupFor(userId)
     if (lookup.mode === 'refused') return 'premium-required'
     try {
       const [{ books, usage }, owned] = await Promise.all([
-        ScanCommand.detectBooks(image, language),
+        ScanCommand.detectShelfTiles(tiles, language),
         // Owned or not is a title and an author: read without the synopses.
         BookQuery.shelf(userId),
       ])
@@ -262,37 +276,57 @@ export namespace ScanUseCase {
         await AdminCommand.recordShelfUsage(usage).catch((error) =>
           logger.warn('AI usage not recorded', { error }),
         )
-      // Each named book with the cover the free catalogues find for it, for the checklist to
-      // show covers rather than spines: Open Library and the cover sources, nothing billed. A
-      // cover not found is a placeholder there, never a failure. A few books at a time: a
-      // shelf asked all at once is a burst Open Library answers with 429 (SHIORI-NODE-1W).
       // A spine that named no language is presumed in the photo's, else the library's.
       const presumed = presumedShelfLanguage(
         books.map((book) => book.language),
         owned.map((book) => book.language),
       )
-      return mapWithAtMostInFlight(books, SHELF_COVERS_IN_FLIGHT, async (seen) => {
+      return books.map((seen) => {
         const book = { ...seen, language: seen.language ?? presumed }
-        const author = book.authors[0]
-        const coverUrl =
-          book.title && author
-            ? await BookQuery.coverOfBook({
-                title: book.title,
-                author,
-                volume: book.volume,
-                language: book.language ?? language,
-              })
-            : undefined
         return {
           ...book,
-          ...(coverUrl ? { coverUrl } : {}),
-          owned: book.title !== undefined && keepsStory(owned, { title: book.title, author }),
+          owned:
+            book.title !== undefined &&
+            keepsStory(owned, { title: book.title, author: book.authors[0] }),
         }
       })
     } catch (error) {
       reportFailure('shelf detection failed', error, userId)
       return failureOf(error, 'Detection failed')
     }
+  }
+
+  /** The books of a single shelf photo, kept for older builds calling `detectBooks`. */
+  export const detectBooks = (
+    userId: UserId,
+    image: Buffer,
+    language: ScanLanguage,
+  ): Promise<ShelfOutcome> =>
+    detectShelf(userId, [{ image, region: { x: 0, y: 0, width: 1, height: 1 } }], language)
+
+  /** Published covers for a batch of books detected on a shelf photo, fetched
+   *  progressively after the checklist is already on screen. Free catalogues
+   *  only (BnF, Open Library, Laguna, Amazon/ePagine); never blocks detection
+   *  and bounds concurrency to avoid Open Library 429s. */
+  export const shelfCovers = async (
+    userId: UserId,
+    books: readonly ShelfCoverQuery[],
+    language: ScanLanguage,
+  ): Promise<(CoverUrl | undefined)[] | 'premium-required'> => {
+    const lookup = await lookupFor(userId)
+    if (lookup.mode === 'refused') return 'premium-required'
+    const batch = books.slice(0, MAX_SHELF_COVERS_BATCH)
+    return mapWithAtMostInFlight(batch, SHELF_COVERS_IN_FLIGHT, async (book) =>
+      book.title && book.author
+        ? BookQuery.coverOfBook({
+            title: book.title,
+            author: book.author,
+            volume: book.volume,
+            publisher: book.publisher,
+            language: book.language ?? language,
+          })
+        : undefined,
+    )
   }
 
   /** How a web search the reader asks for elsewhere — an edition awaited — is served:

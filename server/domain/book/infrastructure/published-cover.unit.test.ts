@@ -3,10 +3,12 @@ import { forgetLagunaCatalogue } from '~/domain/book/infrastructure/laguna'
 import {
   isCoverGone,
   isImageAt,
+  isPublishedCoverUrl,
   publishedCoverOf,
   shelfCoverOf,
 } from '~/domain/book/infrastructure/published-cover'
 import { CoverUrl, Isbn13 } from '~/domain/book/primitives'
+import { forgetResolvedAddresses } from '~/utils/dns-over-https'
 
 const isbn = Isbn13('9782070612758')
 /** A 979 ISBN has no ISBN-10, so Amazon cannot be asked for it at all. */
@@ -40,6 +42,7 @@ const sourcesAnswer = ({
 }
 
 afterEach(() => {
+  forgetResolvedAddresses()
   ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
 })
 
@@ -53,22 +56,22 @@ describe('publishedCoverOf', () => {
     expect(asked).toEqual(['amazon'])
   })
 
-  test('falls back to Open Library when Amazon answers its placeholder', async () => {
+  test('falls back to Open Library and ePagine in parallel when Amazon answers its placeholder', async () => {
     const asked = sourcesAnswer({ amazon: 'image/gif', openLibrary: 302 })
 
     const cover = await publishedCoverOf(isbn)
 
     expect(String(cover)).toContain('covers.openlibrary.org')
-    expect(asked).toEqual(['amazon', 'open-library'])
+    expect(asked).toEqual(['amazon', 'open-library', 'epagine'])
   })
 
-  test('goes straight to Open Library for a 979 ISBN, which Amazon cannot file', async () => {
+  test('skips Amazon for a 979 ISBN and probes Open Library and ePagine side by side', async () => {
     const asked = sourcesAnswer({ amazon: 'image/jpeg', openLibrary: 302 })
 
     const cover = await publishedCoverOf(isbn979)
 
     expect(String(cover)).toContain('covers.openlibrary.org')
-    expect(asked).toEqual(['open-library'])
+    expect(asked).toEqual(['open-library', 'epagine'])
   })
 
   test('falls back to ePagine for a French edition the other two miss', async () => {
@@ -152,6 +155,8 @@ describe('isCoverGone', () => {
 const shelfAnswers = (search: string[][], covered: string[]) => {
   const searches: string[] = []
   spyOn(globalThis, 'fetch').mockImplementation((async (url: string) => {
+    if (url.includes('1.1.1.1')) return Response.json({ Status: 2 })
+    if (url.includes('catalogue.bnf.fr')) return new Response('<srw:records/>')
     if (url.includes('search.json')) {
       searches.push(url)
       const isbn = search[searches.length - 1] ?? []
@@ -234,6 +239,58 @@ describe('shelfCoverOf', () => {
 
     expect(String(cover)).toContain('laguna.oozmi-cdn.com')
     expect(asked).not.toContain('openlibrary.org')
+  })
+
+  test('asks the BnF first for a French edition and favours the matching publisher', async () => {
+    const bnfXml = `<?xml version="1.0"?><srw:searchRetrieveResponse><srw:records>
+      <srw:record><srw:recordData><mxc:record>
+        <mxc:datafield tag="010"><mxc:subfield code="a">978-2-266-32048-1</mxc:subfield></mxc:datafield>
+        <mxc:datafield tag="200"><mxc:subfield code="a">Dune</mxc:subfield></mxc:datafield>
+        <mxc:datafield tag="214"><mxc:subfield code="c">Pocket</mxc:subfield><mxc:subfield code="d">2020</mxc:subfield></mxc:datafield>
+      </mxc:record></srw:recordData></srw:record>
+      <srw:record><srw:recordData><mxc:record>
+        <mxc:datafield tag="010"><mxc:subfield code="a">978-2-07-061275-8</mxc:subfield></mxc:datafield>
+        <mxc:datafield tag="200"><mxc:subfield code="a">Dune</mxc:subfield></mxc:datafield>
+        <mxc:datafield tag="214"><mxc:subfield code="c">Gallimard</mxc:subfield><mxc:subfield code="d">2018</mxc:subfield></mxc:datafield>
+      </mxc:record></srw:recordData></srw:record>
+    </srw:records></srw:searchRetrieveResponse>`
+    const asked: string[] = []
+    spyOn(globalThis, 'fetch').mockImplementation((async (url: string) => {
+      asked.push(url)
+      if (url.includes('1.1.1.1')) return new Response(null, { status: 500 })
+      if (url.includes('catalogue.bnf.fr')) return new Response(bnfXml)
+      return new Response(null, { status: 200, headers: { 'content-type': 'image/jpeg' } })
+    }) as unknown as typeof fetch)
+
+    const cover = await shelfCoverOf({
+      title: 'Dune',
+      author: 'Frank Herbert',
+      publisher: 'Gallimard',
+      language: 'fr',
+    })
+
+    expect(String(cover)).toContain('2070612759')
+    expect(asked.some((url) => url.includes('search.json'))).toBe(false)
+  })
+})
+
+describe('isPublishedCoverUrl', () => {
+  test('accepts our published-cover hosts over HTTPS and rejects anything else', () => {
+    expect(
+      isPublishedCoverUrl(
+        CoverUrl('https://m.media-amazon.com/images/P/2070612759.01._SCLZZZZZZZ_.jpg'),
+      ),
+    ).toBe(true)
+    expect(
+      isPublishedCoverUrl(
+        CoverUrl('https://covers.openlibrary.org/b/isbn/9782070612758-M.jpg?default=false'),
+      ),
+    ).toBe(true)
+    expect(
+      isPublishedCoverUrl(CoverUrl('https://images.epagine.fr/758/9782070612758_1_75.jpg')),
+    ).toBe(true)
+    expect(isPublishedCoverUrl(CoverUrl('https://evil.example/track.jpg'))).toBe(false)
+    expect(isPublishedCoverUrl(CoverUrl('https://169.254.169.254/latest'))).toBe(false)
   })
 })
 

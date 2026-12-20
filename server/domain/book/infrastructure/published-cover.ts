@@ -4,9 +4,11 @@ import { epagineCoverOf } from '~/domain/book/infrastructure/epagine-cover'
 import { lagunaCoverOf } from '~/domain/book/infrastructure/laguna'
 import { openLibraryCoverOf, openLibraryIsbnsOf } from '~/domain/book/infrastructure/open-library'
 import type { BookLanguage, CoverUrl, Isbn13 } from '~/domain/book/types'
+import { bnfEditionsOf } from '~/domain/scan/infrastructure/bnf'
 import { createLogger } from '~/system/logger'
 import { isPresent } from '~/utils/input'
 import { fetchPublic, isPublicUrl } from '~/utils/public-url'
+import { foldedText } from '~/utils/slug'
 
 const logger = createLogger('published-cover')
 
@@ -17,18 +19,44 @@ const PROBE_TIMEOUT_MS = 3000
  *  is a 43-byte transparent GIF — rather than a cover. */
 const BLANK_IMAGE_BYTES = 1000
 
+/** Hosts that `publishedCoverOf` and `shelfCoverOf` return: when a client hands
+ *  a shelf cover back to `addDetectedBooks`, only these are accepted without
+ *  re-probing. */
+const PUBLISHED_COVER_HOSTS = new Set([
+  'm.media-amazon.com',
+  'covers.openlibrary.org',
+  'images.epagine.fr',
+  'laguna.rs',
+  'laguna.oozmi-cdn.com',
+])
+
+/** Whether a cover URL points at one of our own published-cover sources. */
+export const isPublishedCoverUrl = (url: CoverUrl): boolean => {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && PUBLISHED_COVER_HOSTS.has(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
 /** The publisher's cover for an ISBN, or undefined when no source has one.
  *
  *  Amazon first: it nearly always has the cover of the exact edition, at a size
- *  a Retina book sheet can draw, where Open Library often lacks recent French
- *  editions or files a stale cover under them. Open Library when Amazon has
- *  nothing, and on its own for a 979 ISBN, which Amazon cannot be asked for.
- *  ePagine last, for the French editions both miss — Bragelonne's, Milady's.
- *  Never throws, like the lookups it chains. */
-export const publishedCoverOf = async (isbn13: Isbn13): Promise<CoverUrl | undefined> =>
-  (await amazonCoverOf(isbn13)) ??
-  (await openLibraryCoverOf(isbn13)) ??
-  (await epagineCoverOf(isbn13))
+ *  a Retina book sheet can draw, and answers fast without touching Open
+ *  Library's rate limit. When Amazon has nothing — or for a 979 ISBN, which
+ *  Amazon cannot be asked for — Open Library and ePagine are probed side by
+ *  side, keeping Open Library ahead of ePagine. Never throws, like the lookups
+ *  it chains. */
+export const publishedCoverOf = async (isbn13: Isbn13): Promise<CoverUrl | undefined> => {
+  const amazon = await amazonCoverOf(isbn13)
+  if (amazon) return amazon
+  const [openLibrary, epagine] = await Promise.all([
+    openLibraryCoverOf(isbn13),
+    epagineCoverOf(isbn13),
+  ])
+  return openLibrary ?? epagine
+}
 
 /** Every source's cover for an ISBN, asked at once, for the reader to pick
  *  between: each is undefined when its source has none. Never throws. */
@@ -43,36 +71,84 @@ export const isbnCoversOf = async (
   return { amazon, openLibrary, epagine }
 }
 
-/** How many of a work's ISBNs are tried for a cover: each costs two lookups. */
+/** How many of a work's ISBNs are tried for a cover. */
 const ISBNS_TRIED = 3
+
+/** The first cover found among up to `ISBNS_TRIED` candidate ISBNs, probed in
+ *  parallel so missing editions never stall the lookup in sequence. */
+const firstCoverOf = async (isbns: readonly Isbn13[]): Promise<CoverUrl | undefined> => {
+  const candidates = [...new Set(isbns)].slice(0, ISBNS_TRIED)
+  if (candidates.length === 0) return undefined
+  const covers = await Promise.all(candidates.map(publishedCoverOf))
+  return covers.find(isPresent)
+}
 
 /** The languages Laguna's catalogue is printed in: Serbian, and the Croatian
  *  and Bosnian shelves that hold its Latin-script editions. */
 const LAGUNA_LANGUAGES: ReadonlySet<BookLanguage> = new Set<BookLanguage>(['sr', 'hr', 'bs'])
 
+/** Rank French BnF editions so the reader's own publisher and volume are probed
+ *  first, then the most recent printings. */
+const bnfCoverIsbns = async (book: {
+  title: string
+  author: string
+  volume?: number
+  publisher?: string
+}): Promise<Isbn13[]> => {
+  const editions = await bnfEditionsOf({
+    title: book.title,
+    author: book.author,
+    volume: book.volume,
+  })
+  if (editions.length === 0) return []
+  const wantedHouse = book.publisher ? foldedText(book.publisher) : undefined
+  const matchesHouse = (edition: (typeof editions)[number]) => {
+    if (!wantedHouse) return false
+    const names = [edition.publisher, edition.collection]
+      .filter((name): name is string => Boolean(name))
+      .map(foldedText)
+    return names.some((name) => name.includes(wantedHouse) || wantedHouse.includes(name))
+  }
+  const matchesVolume = (edition: (typeof editions)[number]) =>
+    book.volume !== undefined && Number.parseInt(edition.volume ?? '', 10) === book.volume
+  const ranked = [...editions].sort(
+    (a, b) =>
+      Number(matchesVolume(b)) - Number(matchesVolume(a)) ||
+      Number(matchesHouse(b)) - Number(matchesHouse(a)) ||
+      Number(b.year ?? 0) - Number(a.year ?? 0),
+  )
+  return isbnsInLanguage(
+    ranked.map((edition) => edition.isbn13),
+    'fr',
+  )
+}
+
 /** A cover for a book known only by what its spine printed — a book added from
  *  a shelf photo, before anything looked it up. A Serbian edition is asked of
  *  Laguna first, its largest publisher, since Amazon and Open Library have none
- *  (`lagunaCoverOf`). Otherwise Open Library names the work's ISBNs, the
- *  edition's language keeps its own, and the first few go through
- *  `publishedCoverOf`. Possibly another printing's cover: the book's first
- *  description finds its exact ISBN and looks again. Never throws. */
+ *  (`lagunaCoverOf`). A French edition is asked of the BnF first, which knows
+ *  French printings and publishers far better than Open Library. Otherwise Open
+ *  Library names the work's ISBNs, the edition's language keeps its own, and
+ *  the first few go through `publishedCoverOf` side by side. Possibly another
+ *  printing's cover: the book's first description finds its exact ISBN and
+ *  looks again. Never throws. */
 export const shelfCoverOf = async (book: {
   title: string
   author: string
   volume?: number
+  publisher?: string
   language: BookLanguage
 }): Promise<CoverUrl | undefined> => {
   if (LAGUNA_LANGUAGES.has(book.language)) {
     const laguna = await lagunaCoverOf(book)
     if (laguna) return laguna
   }
-  const isbns = isbnsInLanguage(await openLibraryIsbnsOf(book), book.language)
-  for (const isbn of isbns.slice(0, ISBNS_TRIED)) {
-    const cover = await publishedCoverOf(isbn)
-    if (cover) return cover
+  if (book.language === 'fr') {
+    const bnfCover = await firstCoverOf(await bnfCoverIsbns(book))
+    if (bnfCover) return bnfCover
   }
-  return undefined
+  const isbns = isbnsInLanguage(await openLibraryIsbnsOf(book), book.language)
+  return firstCoverOf(isbns)
 }
 
 /** The covers of a book's other editions in its language, for the reader to

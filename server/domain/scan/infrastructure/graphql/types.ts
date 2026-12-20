@@ -272,10 +272,11 @@ export const DetectedBookType = builder.objectRef<DetectedBook>('DetectedBook').
     coverUrl: t.field({
       type: 'CoverUrl',
       nullable: true,
+      deprecationReason:
+        'Load checklist covers progressively via `shelfCovers` so shelf detection answers at once.',
       description:
-        'A published cover found by its title and first author in the free catalogues, ' +
-        'for the checklist to show. Null without a title or an author, or when none was ' +
-        'found. `addDetectedBook` looks it up again rather than trusting it.',
+        'Previously populated synchronously during `detectBooks`. Now always null on detection; ' +
+        'use `shelfCovers` to load covers progressively while the checklist is shown.',
       resolve: (book) => book.coverUrl ?? null,
     }),
     owned: t.boolean({
