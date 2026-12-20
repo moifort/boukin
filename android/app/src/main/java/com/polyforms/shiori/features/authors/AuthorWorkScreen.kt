@@ -39,6 +39,8 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
     private val describer = ReleaseDescriber(work.release(author)) { client.describe(item) }
 
     /** The work as the rail drew it, then as the server described it. */
+    val releaseKey get() = describer.release.key
+    fun drawCover(url: String) = describer.drawCover(url)
     val shown: Book get() = describer.release.book("work-${work.id}")
     val storeURL: String? get() = describer.release.storeURL
     val isDescribing: Boolean get() = describer.isDescribing
@@ -150,7 +152,12 @@ fun AuthorWorkScreen(
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
     DisposableEffect(Unit) { onDispose { if (viewModel.changedLibrary) onChanged() } }
+    var pickingCover by remember(viewModel) { mutableStateOf(false) }
+    if (pickingCover) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
+        viewModel.shown, viewModel.releaseKey, onDismiss = { pickingCover = false }, onChosen = viewModel::drawCover,
+    )
     AuthorWorkPage(
+        onChooseCover = { pickingCover = true },
         shown = viewModel.shown,
         storeURL = viewModel.storeURL,
         isDescribing = viewModel.isDescribing,

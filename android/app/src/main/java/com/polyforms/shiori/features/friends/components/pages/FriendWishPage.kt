@@ -43,6 +43,7 @@ fun FriendWishPage(
     taken: TakenState? = null,
     isWished: Boolean = false,
     refusals: Int = 0,
+    onChooseCover: (() -> Unit)? = null,
     onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
@@ -66,6 +67,7 @@ fun FriendWishPage(
     }
     UnownedBookPage(
         book = shown,
+        onChooseCover = onChooseCover,
         releaseDate = null,
         store = storeURL?.let { UnownedBookStore(it, isAudible = wish.format == BookFormat.AUDIOBOOK) },
         isAlerted = false,

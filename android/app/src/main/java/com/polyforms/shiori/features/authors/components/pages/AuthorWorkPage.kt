@@ -29,6 +29,7 @@ fun AuthorWorkPage(
     taken: TakenState? = null,
     isWished: Boolean = false,
     refusals: Int = 0,
+    onChooseCover: (() -> Unit)? = null,
     onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
@@ -50,6 +51,7 @@ fun AuthorWorkPage(
     }
     UnownedBookPage(
         book = shown,
+        onChooseCover = onChooseCover,
         releaseDate = null,
         store = storeURL?.let { UnownedBookStore(it, isAudible = shown.format == BookFormat.AUDIOBOOK) },
         isAlerted = false,

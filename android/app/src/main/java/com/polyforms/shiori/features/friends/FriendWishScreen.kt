@@ -39,6 +39,8 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
     private val describer = ReleaseDescriber(wish.release) { client.describe(ReleaseItem.FriendWish(friendId, wish.id)) }
 
     /** The wish as the friend's list drew it, then as the server described it. */
+    val releaseKey get() = describer.release.key
+    fun drawCover(url: String) = describer.drawCover(url)
     val shown: Book get() = describer.release.book("wish-${wish.id}")
     val storeURL: String? get() = describer.release.storeURL
     val isDescribing: Boolean get() = describer.isDescribing
@@ -140,7 +142,12 @@ fun FriendWishScreen(
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    var pickingCover by remember(viewModel) { mutableStateOf(false) }
+    if (pickingCover) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
+        viewModel.shown, viewModel.releaseKey, onDismiss = { pickingCover = false }, onChosen = viewModel::drawCover,
+    )
     FriendWishPage(
+        onChooseCover = { pickingCover = true },
         wish = viewModel.wish,
         friendName = viewModel.friendName,
         friendAvatar = friendAvatar,
