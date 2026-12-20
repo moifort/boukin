@@ -141,7 +141,7 @@ apollo {
         generateKotlinModels.set(true)
         listOf(
             "AudibleAsin", "AuthorBiography", "AuthorKey", "AuthorName", "AwaitedEditionId",
-            "BookId", "BookTitle", "CoverUrl", "DateTime", "Day", "DeviceToken", "Isbn13",
+            "BookId", "BookTitle", "CoverUrl", "DataReportNote", "DateTime", "Day", "DeviceToken", "Isbn13",
             "KindleAsin", "NarratorBiography", "NarratorKey", "NarratorName", "Nationality",
             "PersonName", "PortraitUrl", "Publisher", "ReadingNote", "RecommendationComment", "RecommendationId",
             "SeriesDescription", "SeriesId", "SeriesName", "Subgenre", "Synopsis", "TimeZone",
