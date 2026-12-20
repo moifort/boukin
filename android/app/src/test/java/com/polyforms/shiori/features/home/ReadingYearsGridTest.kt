@@ -33,4 +33,13 @@ class ReadingYearsGridTest {
         assertEquals(4, ReadingYearsLayout.shownCount(years(50, 50, 50, 50, 50), 2))
         assertEquals(0, ReadingYearsLayout.shownCount(emptyList(), 1))
     }
+
+    @Test
+    fun `a friend shows four years regardless of cover count then all remaining years`() {
+        val history = years(60, 60, 60, 60, 60, 60, 60)
+        assertEquals(4, ReadingYearsLayout.shownCount(history, 1, 4))
+        assertEquals(7, ReadingYearsLayout.shownCount(history, 2, 4))
+        assertEquals(2, ReadingYearsLayout.shownCount(years(1, 1), 1, 4))
+        assertEquals(0, ReadingYearsLayout.shownCount(emptyList(), 1, 4))
+    }
 }

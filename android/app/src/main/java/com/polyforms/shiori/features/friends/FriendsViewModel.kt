@@ -12,7 +12,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
+
+internal val friendsSnapshot = SnapshotCache("friends-tab-friends", 1, ListSerializer(Friend.serializer()))
+
+internal fun friendPageCache(id: String) = SnapshotCache("friend-page-$id", 1, FriendPageSnapshot.serializer())
 
 /**
  * Owns the Amis tab: the friends, the one the reader picked, and the rails drawn from their
@@ -26,7 +31,7 @@ import kotlinx.serialization.builtins.ListSerializer
  * [caching]: off in tests, which must neither read nor leave a snapshot on disk.
  */
 class FriendsViewModel(private val client: FriendsClient, private val scope: CoroutineScope, private val caching: Boolean = true) {
-    private val friendsCache = if (caching) SnapshotCache("friends-tab-friends", 1, ListSerializer(Friend.serializer())) else null
+    private val friendsCache = if (caching) friendsSnapshot else null
 
     var friends by mutableStateOf(friendsCache?.read() ?: emptyList())
         private set
@@ -88,6 +93,13 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
                 fetchedFriends.await() to fetchedShelf.await()
             }
             if (current != generation) return
+            val removed = friends.map { it.userId } - newFriends.map { it.userId }.toSet()
+            if (caching && removed.isNotEmpty()) {
+                scope.launch(Dispatchers.IO) {
+                    removed.forEach { friendPageCache(it).forget() }
+                    if (pick != null && pick in removed) friendsCache?.write(newFriends)
+                }
+            }
             friends = newFriends
             if (pick != null && newFriends.none { it.userId == pick }) {
                 select(null)
@@ -153,6 +165,13 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
             selected = FriendsPick.kept(friends.map { it.userId }, selected)
             everyone = everyone.visibleTo(friends.map { it.userId })
             if (selected == null) shelf = everyone
+            if (caching) {
+                val remaining = friends
+                withContext(Dispatchers.IO) {
+                    friendPageCache(friendId).forget()
+                    friendsCache?.write(remaining)
+                }
+            }
             DataChanges.post(null)
         } catch (error: Throwable) {
             if (!isCancellation(error)) errorMessage = reportError(error)

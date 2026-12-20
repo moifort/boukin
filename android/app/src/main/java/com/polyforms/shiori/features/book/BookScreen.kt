@@ -312,7 +312,10 @@ fun BookScreen(
             Sheet.Progress -> ReadingProgressSheet(book.currentPage, book.pageCount, dismiss) { page, status ->
                 failure(viewModel.recordPage(page, status))
             }
-            Sheet.Rating -> RatingPromptSheet(book.rating, dismiss) { stars ->
+            Sheet.Rating -> RatingPromptSheet(book.rating, dismiss, onRemove = {
+                sheet = null
+                run { viewModel.removeRating() }
+            }) { stars ->
                 sheet = null
                 run { viewModel.rate(stars) }
             }

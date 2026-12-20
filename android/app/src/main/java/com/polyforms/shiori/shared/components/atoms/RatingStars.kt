@@ -1,8 +1,8 @@
 package com.polyforms.shiori.shared.components.atoms
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -14,6 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.setProgress
+import kotlin.math.abs
+import kotlin.math.round
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,8 +26,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -85,6 +91,13 @@ fun RatingStars(
     }
 }
 
+/** Positions are measured from the leading edge, including the space before the first star. */
+internal fun ratingAt(leading: Float, width: Float, total: Int, rating: Double, sliding: Boolean, allowsUnset: Boolean): Double {
+    if (sliding && allowsUnset && leading < 0f) return 0.0
+    val stars = (ceil(leading / width * total * 2).toDouble() / 2).coerceIn(1.0, total.toDouble())
+    return if (!sliding && allowsUnset && stars == rating) 0.0 else stars
+}
+
 /** The stars the reader drags or taps; tapping the rating given takes it back. */
 @Composable
 fun InteractiveStarRating(
@@ -99,34 +112,56 @@ fun InteractiveStarRating(
     val shown = pending ?: rating
     val haptics = LocalHapticFeedback.current
     val starWidth = 44.dp * scale
-    val starPx = with(LocalDensity.current) { starWidth.toPx() }
-    fun starsAt(x: Float): Double {
-        val halves = ceil(x / (starPx / 2)).toDouble()
-        return minOf(total.toDouble(), maxOf(1.0, halves / 2))
-    }
+    val changeRating by rememberUpdatedState(onChange)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val description = L("Note : %@ sur %lld", rating.starsText, total)
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier
-                .pointerInput(rating, allowsUnset) {
-                    detectTapGestures { offset ->
-                        val lifted = starsAt(offset.x)
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onChange(if (lifted == rating && allowsUnset) 0.0 else lifted)
+                .semantics {
+                    contentDescription = description
+                    val minimum = if (allowsUnset || rating == 0.0) 0f else 1f
+                    progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(
+                        rating.toFloat(), minimum..total.toFloat(), ((total - minimum) * 2).toInt() - 1,
+                    )
+                    setProgress { value ->
+                        val next = (round(value * 2) / 2).toDouble().coerceIn(0.0, total.toDouble())
+                        changeRating(if (allowsUnset && next < 1 && rating <= 1) 0.0 else maxOf(1.0, next))
+                        true
                     }
                 }
-                .pointerInput(rating) {
-                    detectDragGestures(
-                        onDrag = { change, _ ->
-                            val next = starsAt(change.position.x)
-                            if (next != pending) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            pending = next
-                        },
-                        onDragEnd = {
-                            pending?.let(onChange)
+                .pointerInput(rating, allowsUnset, total, rtl) {
+                    val threshold = 12.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        var sliding = false
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.singleOrNull() ?: break
+                                if (change.id != down.id || change.isConsumed) break
+                                val delta = change.position - down.position
+                                if (!sliding && delta.getDistance() >= threshold) {
+                                    if (abs(delta.y) >= abs(delta.x)) break
+                                    sliding = true
+                                }
+                                if (!sliding && change.pressed) continue
+                                change.consume()
+                                val x = change.position.x
+                                val leading = if (rtl) size.width - x else x
+                                val next = ratingAt(leading, size.width.toFloat(), total, rating, sliding, allowsUnset)
+                                if (next != pending) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (!change.pressed) {
+                                    changeRating(next)
+                                    break
+                                }
+                                pending = next
+                            }
+                        } finally {
                             pending = null
-                        },
-                        onDragCancel = { pending = null },
-                    )
+                        }
+                    }
                 },
         ) {
             for (star in 1..total) {

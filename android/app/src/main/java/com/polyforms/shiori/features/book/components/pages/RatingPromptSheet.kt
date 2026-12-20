@@ -57,8 +57,9 @@ fun RatingPromptSheet(
             }
             InteractiveStarRating(rating, { stars ->
                 rating = stars
-                if (stars > 0 && stars != current) onRate(stars)
-            }, allowsUnset = false)
+                if (stars == 0.0) onRemove?.invoke()
+                else if (stars != current) onRate(stars)
+            }, allowsUnset = current != null && onRemove != null)
             if (current != null && onRemove != null) {
                 ShioriButton(L("Retirer la note"), kind = ButtonKind.PLAIN, destructive = true) { onRemove() }
             }
