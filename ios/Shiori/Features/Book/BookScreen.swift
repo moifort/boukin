@@ -310,10 +310,17 @@ struct BookScreen: View {
             }
         }
         .sheet(isPresented: $showRatingPrompt) {
-            RatingPromptSheet(current: viewModel.book?.rating) { stars in
-                showRatingPrompt = false
-                run { await viewModel.rate(stars) }
-            }
+            RatingPromptSheet(
+                current: viewModel.book?.rating,
+                onRemove: {
+                    showRatingPrompt = false
+                    run { await viewModel.removeRating() }
+                },
+                onRate: { stars in
+                    showRatingPrompt = false
+                    run { await viewModel.rate(stars) }
+                }
+            )
         }
         // Hearted: hearts fly from the heart in the bar.
         .overlay(alignment: .topTrailing) {

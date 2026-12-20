@@ -5,14 +5,16 @@ import SwiftUI
 /// along the row follows it. Each star is a full touch target wide, so a half
 /// is still half a thumb.
 ///
+/// Where a rating may be cleared, tapping the rating already given clears it,
+/// and so does sliding past the first star to the leading side.
+///
 /// The binding changes once, when the finger lifts: the prompt rates on that
 /// change, and a slide across the row must not send a rating per star crossed.
 struct InteractiveStarRating: View {
     @Binding var rating: Double
     var total: Int = 5
-    /// Tapping the current rating clears it. Turned off where the score is
-    /// already stored: the API merges the fields it receives and has no way to
-    /// express "erase this one", so an unset would silently do nothing.
+    /// Whether a tap on the current rating, or a slide past the first star,
+    /// clears it. Off where the caller has no way to take a rating back.
     var allowsUnset: Bool = true
     /// Grows the stars past their standard size, where the rating is the
     /// whole of a screen.
@@ -21,7 +23,7 @@ struct InteractiveStarRating: View {
     /// button draws them, the empty ones a fainter shade of it.
     var tint: Color = .primary
 
-    /// The rating under the finger, drawn while it is down.
+    /// The rating under the finger, drawn while it slides.
     @State private var pending: Double?
     @Environment(\.layoutDirection) private var layoutDirection
 
@@ -41,14 +43,20 @@ struct InteractiveStarRating: View {
                     .frame(width: starWidth, height: starWidth)
             }
         }
-        .contentShape(Rectangle())
+        .contentShape(.rect)
         .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { pending = stars(at: $0.location.x) }
+            SpatialTapGesture().onEnded { tap in
+                let stars = stars(at: tap.location.x)
+                rating = stars == rating && allowsUnset ? 0 : stars
+            }
+        )
+        // A slide needs some travel first, so a vertical scroll that starts on
+        // the stars is not taken for a rating.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12)
+                .onChanged { pending = slid(to: $0.location.x) }
                 .onEnded { drag in
-                    let lifted = stars(at: drag.location.x)
-                    let isTap = abs(drag.translation.width) < 4
-                    rating = isTap && lifted == rating && allowsUnset ? 0 : lifted
+                    rating = slid(to: drag.location.x)
                     pending = nil
                 }
         )
@@ -66,13 +74,22 @@ struct InteractiveStarRating: View {
         }
     }
 
+    /// The rating a slide ends on: none once the finger is past the first
+    /// star, when a rating may be cleared; the half star under it otherwise.
+    private func slid(to x: CGFloat) -> Double {
+        leading(x) < 0 && allowsUnset ? 0 : stars(at: x)
+    }
+
     /// The rating a point of the row stands for: the half star it falls in,
-    /// one star at the least.
+    /// clamped to the row.
     private func stars(at x: CGFloat) -> Double {
-        let width = starWidth * CGFloat(total)
-        let along = layoutDirection == .rightToLeft ? width - x : x
-        let halves = (along / (starWidth / 2)).rounded(.up)
+        let halves = (leading(x) / (starWidth / 2)).rounded(.up)
         return min(Double(total), max(1, Double(halves) / 2))
+    }
+
+    /// How far a point lies from the row's leading edge.
+    private func leading(_ x: CGFloat) -> CGFloat {
+        layoutDirection == .rightToLeft ? starWidth * CGFloat(total) - x : x
     }
 }
 

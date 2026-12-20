@@ -12,8 +12,8 @@ import SwiftUI
 /// A tap on a star, or a finger lifted after sliding along the row, is the
 /// answer: there is nothing else to fill in, so a separate confirm button
 /// would only be a second tap for the same decision.
-/// Taking a rating back is its own button, offered only where the caller can
-/// honour it: a saga's rating can be withdrawn, a book's cannot.
+/// Where the caller can take a rating back, it goes as on Vinarium: a tap on
+/// the star already given, a slide past the first star, or its own button.
 struct RatingPromptSheet: View {
     #if DEBUG
     @Environment(\.showcaseDemoOn) private var showcaseDemoOn
@@ -51,7 +51,7 @@ struct RatingPromptSheet: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
-                InteractiveStarRating(rating: $rating, allowsUnset: false)
+                InteractiveStarRating(rating: $rating, allowsUnset: current != nil && onRemove != nil)
                     .accessibilityIdentifier("rating-prompt-stars")
                 if current != nil, let onRemove {
                     Button("Retirer la note", role: .destructive, action: onRemove)
@@ -69,6 +69,7 @@ struct RatingPromptSheet: View {
                 }
             }
             .onChange(of: rating) { _, stars in
+                if stars == 0, let onRemove { return onRemove() }
                 guard stars > 0, stars != current else { return }
                 #if DEBUG
                 // The demo lets the stars be seen before the sheet goes.

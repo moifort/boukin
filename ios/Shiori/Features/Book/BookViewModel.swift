@@ -219,6 +219,17 @@ final class BookViewModel {
         await mutate(showing: { $0.rating = stars }) { [client, bookId] in try await client.rate(bookId, stars) }
     }
 
+    /// Takes the reader's rating back; the book stays on the shelf it is on.
+    func removeRating() async {
+        await mutate(showing: { $0.rating = nil }) { [client, bookId] in
+            // A rating taken back always answers with the record.
+            guard let saved = try await client.save(bookId, BookCorrection(), .some(nil)) else {
+                throw URLError(.badServerResponse)
+            }
+            return saved
+        }
+    }
+
     /// Saves the edit form: the status when it moved, the corrected facts,
     /// then the rating when it moved. Two calls, because rating is its own mutation with its own rule —
     /// it marks the book read — and the record the second one returns carries
