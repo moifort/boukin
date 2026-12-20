@@ -166,6 +166,7 @@ val ReleaseFields.asRelease: Release
 sealed interface ReleaseItem {
     data class AwaitedEdition(val id: String) : ReleaseItem
     data class AwardWinner(val key: String, val format: ReleaseFormat) : ReleaseItem
+    data class AcclaimedBook(val key: String, val format: ReleaseFormat) : ReleaseItem
     data class Suggestion(val id: String, val format: ReleaseFormat) : ReleaseItem
     data class SagaVolume(val seriesId: String, val number: Int) : ReleaseItem
     data class Wish(val id: String) : ReleaseItem
@@ -184,6 +185,8 @@ private val ReleaseItem.input: ReleaseItemInput
     get() = when (this) {
         is ReleaseItem.AwaitedEdition -> ReleaseItemInput(awaitedEditionId = Optional.present(id))
         is ReleaseItem.AwardWinner -> ReleaseItemInput(awardWinner = Optional.present(AwardWinnerReleaseInput(format = format.graphQL, key = key)))
+        is ReleaseItem.AcclaimedBook -> ReleaseItemInput(acclaimedBook = Optional.present(
+            com.polyforms.shiori.graphql.type.AcclaimedBookReleaseInput(key = key, format = format.graphQL)))
         is ReleaseItem.Suggestion -> ReleaseItemInput(suggestion = Optional.present(SuggestionReleaseInput(format = format.graphQL, id = id)))
         is ReleaseItem.SagaVolume -> ReleaseItemInput(sagaVolume = Optional.present(SagaVolumeReleaseInput(number = number, seriesId = seriesId)))
         is ReleaseItem.Wish -> ReleaseItemInput(wishId = Optional.present(id))
