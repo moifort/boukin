@@ -16,8 +16,9 @@ struct StatisticsSections: View {
     var booksOnly = false
     /// Which of them to draw: a friend's page sets the bars apart from the years.
     var parts: Parts = .all
-    /// Every year at once, without « Voir plus »: where the years end the page.
-    var showsAllYears = false
+    /// How many years show before « Voir plus » unfolds every other: a
+    /// friend's page. Nil pages them by covers.
+    var firstYears: Int? = nil
     /// The room above the bars: a friend's page sets them close under its hero.
     var chartTopPadding: CGFloat = 24
     /// How tall the bars stand: a friend's page draws them shorter.
@@ -128,7 +129,7 @@ struct StatisticsSections: View {
                 } else if let years {
                     ReadingYearsGrid(years: years, currentYear: dashboard.currentYear, onOpen: { book in
                         onOpenBook(book)
-                    }, showsAll: showsAllYears)
+                    }, firstYears: firstYears)
                     .transition(.opacity)
                 } else {
                     ProgressView()

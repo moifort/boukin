@@ -136,8 +136,8 @@ struct FriendDetailPage: View {
             onOpenBook: { send(.openBook($0)) },
             booksOnly: true,
             parts: parts,
-            // The years end the page: all of them, nothing to unfold.
-            showsAllYears: true,
+            // Their last four years, « Voir plus » unfolds the rest.
+            firstYears: 4,
             chartTopPadding: 4,
             chartBarHeight: 52
         )
