@@ -664,6 +664,10 @@ final class HomeViewModel {
         do { try await client.rate(book.id, stars) } catch { actionError = reportError(error) }
     }
 
+    func removeRating(_ book: Book) async {
+        do { try await client.removeRating(book.id) } catch { actionError = reportError(error) }
+    }
+
     /// What a button of the page could not do.
     var actionError: String?
 

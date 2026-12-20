@@ -151,9 +151,17 @@ private struct BookQuickActions: ViewModifier {
                 .presentationDetents([.medium])
             }
             .sheet(item: $rating) { book in
-                RatingPromptSheet(current: book.rating) { stars in
-                    write { _ = try await client.rate(book.id, stars) }
-                }
+                RatingPromptSheet(
+                    current: book.rating,
+                    onRemove: {
+                        rating = nil
+                        write { try await client.removeRating(book.id) }
+                    },
+                    onRate: { stars in
+                        rating = nil
+                        write { _ = try await client.rate(book.id, stars) }
+                    }
+                )
                 .presentationDetents([.medium])
             }
             .confirmationDialog(

@@ -64,6 +64,8 @@ struct HomeClient: Sendable {
     var recordPage: @Sendable (_ bookId: String, _ page: Int?, ReadingStatus?) async throws -> Void = { _, _, _ in }
     /// The book read now, rated from its card: which marks it read.
     var rate: @Sendable (_ bookId: String, _ stars: Double) async throws -> Void = { _, _ in }
+    /// Its rating taken back.
+    var removeRating: @Sendable (_ bookId: String) async throws -> Void = { _ in }
     /// A hero prompt turned down from its closed eye, or taken back.
     var dismissPrompt: @Sendable (HomePrompt, _ dismissed: Bool) async throws -> Void = { _, _ in }
 }
@@ -106,6 +108,7 @@ extension HomeClient {
             if let status { _ = try await BookAPI.setStatus(id: id, status: status) }
         },
         rate: { _ = try await BookAPI.rate(id: $0, stars: $1) },
+        removeRating: { _ = try await BookAPI.save(id: $0, correction: BookCorrection(), rating: .some(nil)) },
         dismissPrompt: { try await HomeAPI.dismiss($0, dismissed: $1) }
     )
 }

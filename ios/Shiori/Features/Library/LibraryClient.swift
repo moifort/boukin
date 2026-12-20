@@ -19,6 +19,7 @@ struct LibraryClient: Sendable {
     var setStatus: @Sendable (_ id: String, ReadingStatus) async throws -> Book = { _, _ in .preview }
     var setFavorite: @Sendable (_ id: String, Bool) async throws -> Book = { _, _ in .preview }
     var rate: @Sendable (_ id: String, _ stars: Double) async throws -> Book = { _, _ in .preview }
+    var removeRating: @Sendable (_ id: String) async throws -> Void = { _ in }
     /// An audiobook first in the listening order, its status unmoved.
     var queueNext: @Sendable (_ id: String) async throws -> Book = { _ in .preview }
     var delete: @Sendable (_ id: String) async throws -> Void = { _ in }
@@ -34,6 +35,7 @@ extension LibraryClient {
         setStatus: { try await BookAPI.setStatus(id: $0, status: $1) },
         setFavorite: { try await BookAPI.setFavorite(id: $0, favorite: $1) },
         rate: { try await BookAPI.rate(id: $0, stars: $1) },
+        removeRating: { _ = try await BookAPI.save(id: $0, correction: BookCorrection(), rating: .some(nil)) },
         queueNext: { try await BookAPI.queueNext(id: $0) },
         delete: { try await BookAPI.delete(id: $0) }
     )

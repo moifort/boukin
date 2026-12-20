@@ -185,10 +185,17 @@ struct HomeScreen: View {
             }
         }
         .sheet(item: $ratedBook) { book in
-            RatingPromptSheet(current: book.rating) { stars in
-                ratedBook = nil
-                Task { await viewModel.rate(book, stars: stars) }
-            }
+            RatingPromptSheet(
+                current: book.rating,
+                onRemove: {
+                    ratedBook = nil
+                    Task { await viewModel.removeRating(book) }
+                },
+                onRate: { stars in
+                    ratedBook = nil
+                    Task { await viewModel.rate(book, stars: stars) }
+                }
+            )
         }
         .alert(
             "Action impossible",
