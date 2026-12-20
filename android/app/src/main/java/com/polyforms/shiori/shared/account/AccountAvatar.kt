@@ -6,11 +6,11 @@ import com.polyforms.shiori.shared.SystemTint
 
 /** A hero of fiction a reader can wear as their face. */
 enum class AvatarHero(val imageRes: Int, private val label: String, val shelf: Shelf) {
-    CARL(R.drawable.avatar_carl, "Carl", Shelf.DUNGEON),
-    DONUT(R.drawable.avatar_donut, "Princesse Donut", Shelf.DUNGEON),
-    MONGO(R.drawable.avatar_mongo, "Mongo", Shelf.DUNGEON),
-    KATIA(R.drawable.avatar_katia, "Katia Grim", Shelf.DUNGEON),
-    MORDECAI(R.drawable.avatar_mordecai, "Mordecai", Shelf.DUNGEON),
+    CARL(R.drawable.avatar_carl, "Carl", Shelf.FANTASY),
+    DONUT(R.drawable.avatar_donut, "Princesse Donut", Shelf.FANTASY),
+    MONGO(R.drawable.avatar_mongo, "Mongo", Shelf.FANTASY),
+    KATIA(R.drawable.avatar_katia, "Katia Grim", Shelf.FANTASY),
+    MORDECAI(R.drawable.avatar_mordecai, "Mordecai", Shelf.FANTASY),
     KVOTHE(R.drawable.avatar_kvothe, "Kvothe", Shelf.FANTASY),
     DENNA(R.drawable.avatar_denna, "Denna", Shelf.FANTASY),
     FITZ(R.drawable.avatar_fitz, "Fitz", Shelf.FANTASY),
@@ -123,7 +123,6 @@ enum class AvatarHero(val imageRes: Int, private val label: String, val shelf: S
     val displayName: String get() = L(label)
 
     enum class Shelf(private val label: String) {
-        DUNGEON("Dungeon Crawler Carl"),
         FANTASY("Fantasy"),
         SCIENCE_FICTION("Science-fiction"),
         LEGENDS("Mythes et légendes"),
