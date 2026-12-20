@@ -166,7 +166,8 @@ fun StatisticsSections(
                     dashboard.hoursPerMonth,
                     !booksOnly && dashboard.hasAudiobooks,
                     !booksOnly && dashboard.hasPrintedBooks,
-                    modifier = Modifier.padding(top = 24.dp),
+                    barHeight = if (booksOnly) 52 else 84,
+                    modifier = Modifier.padding(top = if (booksOnly) 4.dp else 24.dp),
                 )
             }
         }

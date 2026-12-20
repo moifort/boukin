@@ -131,7 +131,7 @@ private fun Content(
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom() + 32.dp),
-        verticalArrangement = Arrangement.spacedBy(30.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(Modifier.fillMaxWidth()) {
             CoverBackdrop(backdropURL, Modifier.backdropFrame(600.dp), fadeHeight = 240.dp, ground = Color.Black)
