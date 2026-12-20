@@ -16,6 +16,7 @@ object CommunityRatingSources {
         lookup(book) {
             GraphQLClient.fetch(PublicRatingQuery(
                 title = book.title, author = Optional.presentIfNotNull(book.authors.firstOrNull()),
+                format = Optional.present(book.format.graphQL),
                 language = (book.language ?: BookLanguage.FR).graphQL,
             )).publicRating?.let { CommunityRating(it.stars, it.count) }
         }
