@@ -55,7 +55,9 @@ describe('Apple Books parsing', () => {
   })
 
   test('ignores non-ISBN cover filenames and non-https covers', () => {
-    expect(isbn13FromArtwork('https://is1-ssl.mzstatic.com/cover.jpg/100x100bb.jpg')).toBeUndefined()
+    expect(
+      isbn13FromArtwork('https://is1-ssl.mzstatic.com/cover.jpg/100x100bb.jpg'),
+    ).toBeUndefined()
     expect(highResAppleCover('http://insecure.example/100x100bb.jpg')).toBeUndefined()
   })
 })

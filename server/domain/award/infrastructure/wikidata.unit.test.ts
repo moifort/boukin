@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import {
-  AWARD_ITEMS,
   allWinnersAfter,
+  AWARD_ITEMS,
   extractAwardWinners,
   resolveWinners,
   type WikidataEntity,

@@ -1,5 +1,5 @@
 import { AWARD_LANGUAGES } from '~/domain/award/business-rules'
-import { AWARDS, type Award } from '~/domain/award/types'
+import { type Award, AWARDS } from '~/domain/award/types'
 import { askWikidata } from '~/system/wikidata'
 
 /** Each award's Wikidata item: querying via the MediaWiki Action API
@@ -105,8 +105,7 @@ export const extractAwardWinners = (
     const title = workTitleOf(entity, lang)
     if (!title) continue
     const frLabel = lang !== 'fr' ? entity.labels?.fr?.value?.trim() : undefined
-    const titleFr =
-      frLabel && frLabel.toLowerCase() !== title.toLowerCase() ? frLabel : undefined
+    const titleFr = frLabel && frLabel.toLowerCase() !== title.toLowerCase() ? frLabel : undefined
 
     for (const stmt of entity.claims.P166 ?? []) {
       if (stmt.mainsnak?.datavalue?.value?.id !== awardQid) continue

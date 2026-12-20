@@ -142,7 +142,13 @@ describe('a book a chart acclaims', () => {
   test('applies stricter rating count floors on English charts', () => {
     const kept = acclaimedOf(englishSf, [
       charted({ isbn13: '9780441172719', stars: 4.5, count: 150 }),
-      charted({ isbn13: '9780441172719', title: 'Red Rising', author: 'Pierce Brown', stars: 4.5, count: 8498 }),
+      charted({
+        isbn13: '9780441172719',
+        title: 'Red Rising',
+        author: 'Pierce Brown',
+        stars: 4.5,
+        count: 8498,
+      }),
     ])
     expect(kept.map((book) => String(book.title))).toEqual(['Red Rising'])
   })

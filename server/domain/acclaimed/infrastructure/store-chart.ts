@@ -166,11 +166,12 @@ export const audibleBooksOf = (
     const stars = Number(overall?.display_average_rating ?? 0)
     const count = Number(overall?.num_ratings ?? 0)
     if (!title || !author || stars <= 0 || count <= 0) return []
-    const language = product.language ? AUDIBLE_LANGUAGES[product.language.toLowerCase()] : undefined
+    const language = product.language
+      ? AUDIBLE_LANGUAGES[product.language.toLowerCase()]
+      : undefined
     const rawSeq = product.series?.[0]?.sequence?.trim()
     const parsedSeq = rawSeq ? Number(rawSeq) : Number.NaN
-    const seriesSequence =
-      Number.isFinite(parsedSeq) && parsedSeq > 0 ? parsedSeq : undefined
+    const seriesSequence = Number.isFinite(parsedSeq) && parsedSeq > 0 ? parsedSeq : undefined
     const imageUrl = product.product_images?.['1024'] ?? product.product_images?.['500']
     return [
       {
@@ -260,8 +261,5 @@ const readAudibleChart = async (chart: StoreChart): Promise<ChartedBook[] | 'unr
 export const readChart = async (chart: StoreChart): Promise<ChartedBook[] | 'unreachable'> => {
   const [apple, audible] = await Promise.all([readAppleChart(chart), readAudibleChart(chart)])
   if (apple === 'unreachable' && audible === 'unreachable') return 'unreachable'
-  return [
-    ...(apple === 'unreachable' ? [] : apple),
-    ...(audible === 'unreachable' ? [] : audible),
-  ]
+  return [...(apple === 'unreachable' ? [] : apple), ...(audible === 'unreachable' ? [] : audible)]
 }
