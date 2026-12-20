@@ -190,6 +190,10 @@ fun SeriesShelfPage(
                 when {
                     isLoading -> CircularProgressIndicator()
                     errorMessage != null -> FailureState(L("Séries indisponibles"), errorMessage) { onAction(SeriesShelfAction.Refresh) }
+                    statuses.isNotEmpty() && selectedStatus == SeriesStatusFilter.LOVED ->
+                        EmptyState("heart", L("Aucun coup de cœur"), L("Aucune série de cette bibliothèque n'est encore un coup de cœur."))
+                    statuses.isNotEmpty() && (selectedStatus != SeriesStatusFilter.ALL || selectedFormat != null) ->
+                        EmptyState("square.stack", L("Aucune série"), L("Aucune série ne correspond à ces filtres."))
                     // The reader's own shelf, no saga yet: never a blank page.
                     statuses.isEmpty() && filter == SeriesShelfFilter.ALL ->
                         EmptyState("square.stack", L("Aucune série"), L("Les séries de vos livres apparaîtront ici."))

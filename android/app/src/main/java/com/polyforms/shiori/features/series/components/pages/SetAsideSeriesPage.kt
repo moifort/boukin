@@ -31,6 +31,9 @@ fun SetAsideSeriesPage(series: List<FollowedSeries>, isLoading: Boolean, onOpen:
             SeriesGrid(series, { null }, onOpen, onFollow = onFollow)
         }
         if (series.isEmpty() && isLoading) CircularProgressIndicator(Modifier.align(Alignment.Center))
+        else if (series.isEmpty()) com.polyforms.shiori.shared.components.molecules.EmptyState(
+            "square.stack", L("Aucune série"), L("Toutes vos séries sont suivies."), Modifier.align(Alignment.Center),
+        )
     }
 }
 
