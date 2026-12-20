@@ -3,7 +3,9 @@ import SwiftUI
 /// A friend's page, connected: finds them among the friends, loads their
 /// statistics and the people they share with, pushes their books, series,
 /// pile and wishlist, a cover of their years, a friend they share with the
-/// reader. Opened from their row or
+/// reader. It opens on what it showed last (a snapshot per friend), or on
+/// their row of the Amis tab, and refreshes in the background, what changed
+/// animating into place. Opened from their row or
 /// their avatar's menu in the Amis tab, or from the avatar and name in a
 /// friend's book or wish page.
 struct FriendScreen: View {
@@ -21,6 +23,41 @@ struct FriendScreen: View {
     @State private var route: FriendsRoute?
     @State private var openFriend: FriendPageDestination?
     @State private var inviteError: String?
+
+    /// What the page showed last, its people included.
+    private struct Snapshot: Codable, Sendable {
+        let friend: Friend
+        let statistics: FriendStatistics?
+        let friendsOfFriend: [FriendOfFriend]
+    }
+
+    private var cache: SnapshotCache<Snapshot> { Self.cache(friendId) }
+
+    private static func cache(_ friendId: String) -> SnapshotCache<Snapshot> {
+        SnapshotCache("friend-page-\(friendId)", version: 1)
+    }
+
+    /// Drops the page of a friend the reader no longer shares with.
+    static func forgetSnapshot(of friendId: String) {
+        cache(friendId).forget()
+    }
+
+    init(friendId: String, name: String, avatar: AccountAvatar, client: FriendsClient = .live) {
+        self.friendId = friendId
+        self.name = name
+        self.avatar = avatar
+        self.client = client
+        // Read before the first frame: the page opens on its content, the
+        // server's answer follows. With no snapshot, the friend's row of the
+        // Amis tab draws the hero and the rows at once.
+        if let snapshot = Self.cache(friendId).read() {
+            _friend = State(initialValue: snapshot.friend)
+            _statistics = State(initialValue: snapshot.statistics)
+            _friendsOfFriend = State(initialValue: snapshot.friendsOfFriend)
+        } else {
+            _friend = State(initialValue: FriendsViewModel.friendsSnapshot.read()?.first { $0.userId == friendId })
+        }
+    }
 
     var body: some View {
         FriendDetailPage(
@@ -91,10 +128,11 @@ struct FriendScreen: View {
     }
 
     private func load() async {
-        // Apart from the page: a failure leaves the rail out, nothing else.
+        // Apart from the page: a failure keeps the rail it showed, or none.
         Task {
-            let people = (try? await client.friendsOf(friendId)) ?? []
+            guard let people = try? await client.friendsOf(friendId) else { return }
             withAnimation(.smooth) { friendsOfFriend = people }
+            saveSnapshot()
         }
         do {
             async let friends = client.friends()
@@ -107,12 +145,22 @@ struct FriendScreen: View {
                     ? String(localized: "Ce lecteur ne partage plus sa bibliothèque avec vous.") : nil
                 isLoading = false
             }
+            if friend == nil { cache.forget() } else { saveSnapshot() }
             CoverImages.prefetch((newStatistics?.years.prefix(2).flatMap { $0.books.compactMap(\.coverURL) }) ?? [])
         } catch {
             guard !isCancellation(error) else { return }
+            // Over the page already drawn, a failure is reported, never shown.
             errorMessage = reportError(error)
             isLoading = false
         }
+    }
+
+    /// Keeps what the page shows for its next opening, written off the main actor.
+    private func saveSnapshot() {
+        guard let friend else { return }
+        let snapshot = Snapshot(friend: friend, statistics: statistics, friendsOfFriend: friendsOfFriend)
+        let cache = cache
+        Task.detached { cache.write(snapshot) }
     }
 }
 

@@ -19,13 +19,16 @@ final class FriendsViewModel {
     init(client: FriendsClient, caching: Bool = true) {
         self.client = client
         self.caching = caching
-        friendsCache = caching ? SnapshotCache<[Friend]>("friends-tab-friends", version: 1) : nil
+        friendsCache = caching ? Self.friendsSnapshot : nil
         friends = friendsCache?.read() ?? []
         if let snapshot = shelfCache(for: nil)?.read(), !friends.isEmpty {
             everyone = snapshot.narrowed(to: friends.map(\.userId))
             shelf = everyone
         }
     }
+
+    /// The friends the tab showed last: a friend's page opens on its row too.
+    static let friendsSnapshot = SnapshotCache<[Friend]>("friends-tab-friends", version: 1)
 
     private let client: FriendsClient
     private let caching: Bool
@@ -159,6 +162,7 @@ final class FriendsViewModel {
     func remove(_ friendId: String) async {
         do {
             try await client.remove(friendId)
+            if caching { FriendScreen.forgetSnapshot(of: friendId) }
             generation += 1
             isLoading = false
             withAnimation(.smooth) {

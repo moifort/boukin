@@ -2,7 +2,7 @@ import Foundation
 
 /// Somebody a friend shares with, as their page shows them. Only one of the
 /// reader's own friends carries an id, whose page opens.
-struct FriendOfFriend: Identifiable, Hashable, Sendable {
+struct FriendOfFriend: Identifiable, Hashable, Codable, Sendable {
     let id: String
     var userId: String?
     var firstName: String?
@@ -202,7 +202,7 @@ struct FriendSaga: Identifiable, Codable, Sendable {
 
 /// A friend's statistics page: their figures and their years read, counted
 /// on the books they share only.
-struct FriendStatistics: Sendable {
+struct FriendStatistics: Codable, Sendable {
     let dashboard: Dashboard
     let years: [ReadingYear]
 }
