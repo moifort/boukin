@@ -19,6 +19,7 @@ import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.features.wishlist.release
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.features.discover.components.organisms.carried
 import com.polyforms.shiori.shared.BookOrigin
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
@@ -72,16 +73,16 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
     private var wishId: String? = null
 
     /** The book as it lands on the reader's side: what the page showed of it, recommended by the friend whose list it came from. */
-    private fun draft(status: ReadingStatus): BookDraft =
-        wish.draft(status).filled(shown).copy(origin = BookOrigin(BookOrigin.Kind.FRIEND, friendName = friendName))
+    private fun draft(status: ReadingStatus, selected: BookFormat): BookDraft =
+        wish.draft(status).filled(shown).carried(selected).copy(origin = BookOrigin(BookOrigin.Kind.FRIEND, friendName = friendName))
 
     /** "+": on the pile or among the books read; "Liste d'envies" wishes it. */
-    suspend fun add(addition: UnownedBookAddition) {
-        if (addition == UnownedBookAddition.WISHLIST) return toggleWish()
-        val isAudio = wish.format == BookFormat.AUDIOBOOK
+    suspend fun add(addition: UnownedBookAddition, selected: BookFormat) {
+        val isAudio = selected == BookFormat.AUDIOBOOK
+        if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val read = addition == UnownedBookAddition.READ
         try {
-            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ))
+            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected))
             taken = if (read) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)
         } catch (error: Throwable) {
             refused(error)
@@ -100,7 +101,7 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
     }
 
     /** "Envie": onto the reader's own wishlist, recommended by the friend, or off it again. */
-    suspend fun toggleWish() {
+    suspend fun toggleWish(selected: BookFormat = shown.format) {
         try {
             val id = wishId
             if (id != null) {
@@ -108,7 +109,7 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
                 wishId = null
                 isWished = false
             } else {
-                wishId = client.wish(draft(ReadingStatus.TO_READ), Wish.Origin.FRIEND, friendName)
+                wishId = client.wish(draft(ReadingStatus.TO_READ, selected), Wish.Origin.FRIEND, friendName)
                 isWished = true
             }
         } catch (error: Throwable) {
@@ -151,7 +152,7 @@ fun FriendWishScreen(
         refusals = viewModel.refusals,
         onAdd = viewModel::add,
         onUndo = viewModel::undoAdd,
-        onToggleWish = viewModel::toggleWish,
+        onToggleWish = { viewModel.toggleWish() },
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,

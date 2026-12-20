@@ -38,7 +38,7 @@ data class AnnexVolume(
  * "+ Ajouter" for the pile or the books read.
  */
 @Composable
-fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus) -> Unit) {
+fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus, BookFormat) -> Unit) {
     UnownedBookPage(
         book = annex.book,
         releaseDate = annex.volume.publishedIn?.toString(),
@@ -49,7 +49,7 @@ fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus) -> Unit) 
         isOut = true,
         isAdded = false,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = { addition -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ) },
+        onAddInFormat = { addition, format -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ, format) },
     )
 }
 
@@ -64,5 +64,5 @@ private fun AnnexVolumePagePreview() = PreviewSurface {
             author = "Pierce Brown",
             format = BookFormat.BOOK,
         ),
-    ) {}
+    ) { _, _ -> }
 }

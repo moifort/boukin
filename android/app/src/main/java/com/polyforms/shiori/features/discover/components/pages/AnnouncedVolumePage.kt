@@ -22,7 +22,7 @@ sealed interface AnnouncedVolumeAction {
     data object Close : AnnouncedVolumeAction
 
     /** On the pile, read already or on the wishlist, filed in its saga at its number. */
-    data class Add(val addition: UnownedBookAddition) : AnnouncedVolumeAction
+    data class Add(val addition: UnownedBookAddition, val format: com.polyforms.shiori.shared.BookFormat) : AnnouncedVolumeAction
 
     /** The "+"'s capsule pressed again: off the shelf. */
     data object UndoAdd : AnnouncedVolumeAction
@@ -103,7 +103,7 @@ fun AnnouncedVolumePage(
         sagaVolumes = sagaVolumes,
         isCataloguingSaga = isCataloguingSaga,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = { onAction(AnnouncedVolumeAction.Add(it)) },
+        onAddInFormat = { addition, format -> onAction(AnnouncedVolumeAction.Add(addition, format)) },
         isWished = isWished,
         onToggleWish = { onAction(AnnouncedVolumeAction.ToggleWish) },
         taken = taken,
