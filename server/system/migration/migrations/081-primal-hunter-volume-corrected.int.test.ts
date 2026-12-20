@@ -3,9 +3,8 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-const { primalHunterVolumeCorrected } = await import(
-  '~/system/migration/migrations/081-primal-hunter-volume-corrected'
-)
+const { primalHunterVolumeCorrected } =
+  await import('~/system/migration/migrations/081-primal-hunter-volume-corrected')
 
 let fake = resetFakeFirestore()
 const migrate = () => primalHunterVolumeCorrected.migrate({ db: fakeDb() as never })
