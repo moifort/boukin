@@ -110,9 +110,9 @@ fun SeriesScreen(
                 // Nothing to wait for once a choice is made: the page closes at once and the
                 // volume takes its place among the reader's behind it.
                 is SeriesAction.OpenAnnex -> navigator.push {
-                    AnnexVolumePage(action.annex) { status ->
+                    AnnexVolumePage(action.annex) { status, format ->
                         navigator.pop()
-                        viewModel.add(action.annex.volume, action.annex.author, action.annex.format, status)
+                        viewModel.add(action.annex.volume, action.annex.author, format, status)
                     }
                 }
                 is SeriesAction.Add -> viewModel.add(action.volume, action.author, action.format, action.status)

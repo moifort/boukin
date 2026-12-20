@@ -58,12 +58,14 @@ import java.time.LocalDate
 sealed interface FriendAction {
     /** A cover of their statistics' years. */
     data class OpenBook(val book: Book) : FriendAction
+    data object OpenLoved : FriendAction
     data object OpenLibrary : FriendAction
     data object OpenSeries : FriendAction
     data object OpenPile : FriendAction
     data object OpenWishlist : FriendAction
 
     /** One of their friends who is the reader's too. */
+    data class Invite(val person: FriendOfFriend) : FriendAction
     data class OpenFriend(val person: FriendOfFriend) : FriendAction
     data object Refresh : FriendAction
 }
@@ -131,7 +133,7 @@ private fun Content(
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom() + 32.dp),
-        verticalArrangement = Arrangement.spacedBy(30.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(Modifier.fillMaxWidth()) {
             CoverBackdrop(backdropURL, Modifier.backdropFrame(600.dp), fadeHeight = 240.dp, ground = Color.Black)
@@ -148,6 +150,7 @@ private fun Content(
         statistics?.let { StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.CHART)) }
         // What the Amis tab's rows opened: their books, series, pile and wishlist.
         Column(Modifier.padding(horizontal = 20.dp)) {
+            LibraryLinkRow("heart", BookShelf.LOVED.title) { send(FriendAction.OpenLoved) }
             LibraryLinkRow("book.pages", L("Livres")) { send(FriendAction.OpenLibrary) }
             LibraryLinkRow("square.stack", L("Séries")) { send(FriendAction.OpenSeries) }
             LibraryLinkRow("books.vertical", BookShelf.TO_READ.title) { send(FriendAction.OpenPile) }
@@ -155,7 +158,7 @@ private fun Content(
         }
         AnimatedVisibility(friendsOfFriend.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.padding(top = 10.dp)) {
-                FriendsOfFriendRail(friend.displayName, friendsOfFriend) { send(FriendAction.OpenFriend(it)) }
+                FriendsOfFriendRail(friend.displayName, friendsOfFriend, onInvite = { send(FriendAction.Invite(it)) }) { send(FriendAction.OpenFriend(it)) }
             }
         }
         statistics?.let {

@@ -109,9 +109,6 @@ fun FriendSeriesListScreen(friendId: String, friendName: String, client: Friends
                 else -> Unit
             }
         }
-        if (loaded && sagas.isEmpty()) {
-            EmptyState("square.stack", L("Aucune série"), L("Aucune série n'a été ajoutée à cette bibliothèque."))
-        }
         // As iOS's scrollAwayBar: the title on the left beside Back, going while the page scrolls
         // down; the status menu, a toolbar item of its own, stays.
         ScrollAwayBar(

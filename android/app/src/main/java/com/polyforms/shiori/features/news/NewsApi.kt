@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.news
 
+import com.polyforms.shiori.features.discover.asPopular
+
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.discover.AwardSection
 import com.polyforms.shiori.features.discover.asDomain
@@ -44,6 +46,7 @@ object NewsApi {
             awards = data.awardSections.map { it.awardSectionFields }.map { section ->
                 AwardSection(section.genre.asDomain, section.winners.map { it.awardWinnerFields.asDomain }.latestFirst)
             },
+            popular = data.acclaimedBooks.map { it.acclaimedBookFields.asPopular },
             discoveries = data.monthlyDiscoveries.monthlyDiscoveriesFields.suggestions.map { it.suggestionFields.asDomain },
             wishlistReleases = data.wishlistReleases.mapNotNull { it.upcomingReleaseFields.asDomain },
         )

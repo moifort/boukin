@@ -163,4 +163,5 @@ data class NewsOpening(
     val discoveries: List<com.polyforms.shiori.features.discover.Suggestion>,
     /** What the wish list rail shows, in its order. */
     val wishlistReleases: List<UpcomingRelease> = emptyList(),
+    val popular: List<com.polyforms.shiori.features.discover.Suggestion> = emptyList(),
 )

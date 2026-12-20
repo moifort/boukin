@@ -1,6 +1,8 @@
 package com.polyforms.shiori.features.series.components.pages
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
@@ -38,9 +40,11 @@ data class AnnexVolume(
  * "+ Ajouter" for the pile or the books read.
  */
 @Composable
-fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus) -> Unit) {
+fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus, BookFormat) -> Unit) {
+    var selectedCover by androidx.compose.runtime.remember(annex.book.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     UnownedBookPage(
-        book = annex.book,
+        book = annex.book.copy(coverURL = selectedCover ?: annex.book.coverURL),
+        onEditionCover = { selectedCover = it },
         releaseDate = annex.volume.publishedIn?.toString(),
         store = null,
         isAlerted = false,
@@ -49,7 +53,7 @@ fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus) -> Unit) 
         isOut = true,
         isAdded = false,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = { addition -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ) },
+        onAddInFormat = { addition, format -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ, format) },
     )
 }
 
@@ -64,5 +68,5 @@ private fun AnnexVolumePagePreview() = PreviewSurface {
             author = "Pierce Brown",
             format = BookFormat.BOOK,
         ),
-    ) {}
+    ) { _, _ -> }
 }

@@ -172,16 +172,15 @@ fun NewsPage(
     val act: (NewsAction) -> Unit = { action -> scope.launch { onAction(action) } }
     val bar = rememberScrollAwayState()
     val colors = Shiori.colors
-    // The first day whose covers are on the agenda's rail.
-    var lead by remember { mutableStateOf<LocalDate?>(null) }
+    val empty = agenda.firstDiscovery == null
     var refreshing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(colors.background).nestedScroll(bar.connection)) {
         when {
-            errorMessage != null && agenda.isEmpty && !isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                FailureState(L("Actualité indisponible"), errorMessage) { onAction(NewsAction.Refresh) }
+            errorMessage != null && empty && !isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                FailureState(L("Découvrir indisponible"), errorMessage) { onAction(NewsAction.Refresh) }
             }
-            isLoading && agenda.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            agenda.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            isLoading && empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState("sparkles", L("Rien de neuf pour l'instant"), L("Cette page se remplit toute seule à partir de votre bibliothèque et de vos amis."))
             }
             else -> PullToRefreshBox(
@@ -196,13 +195,12 @@ fun NewsPage(
                 Modifier.fillMaxSize(),
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom())) {
-                    val day = agenda.days.firstOrNull { it.day == (lead ?: agenda.openingDay) }
                     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
                     DarkCards {
                         Box(Modifier.fillMaxWidth()) {
                             // The first cover's colours run up under the title and fade into the page.
                             CoverBackdrop(
-                                (agenda.headlines.firstOrNull()?.card ?: day?.cards?.firstOrNull())?.cover?.coverURL,
+                                agenda.firstDiscovery?.cover?.coverURL,
                                 Modifier.matchParentSize().layout { measurable, constraints ->
                                     val height = 760.dp.roundToPx()
                                     val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
@@ -212,27 +210,21 @@ fun NewsPage(
                                 ground = colors.background,
                             )
                             Column(Modifier.padding(top = top)) {
-                                if (agenda.headlines.isNotEmpty()) {
-                                    Box(Modifier.padding(bottom = 30.dp)) { NewsShelf(L("À la une"), agenda.headlines, wished = wished, onAction = act) }
-                                }
-                                if (agenda.days.isNotEmpty()) {
-                                    NewsAgendaSection(agenda.days, agenda.today, agenda.openingDay, { lead = it }, wished, act)
-                                }
+                                Shelves(agenda, wished, act)
                             }
                         }
                     }
-                    Shelves(agenda, wished, act)
                 }
             }
         }
         // White over the day's first cover colours, as iOS's dark bar; with no cards there is no
         // cover under it, and the title keeps the page's colour so it reads in light mode too.
         val topBar: @Composable () -> Unit = {
-            ScrollAwayBar(L("Actualité"), bar) {
+            ScrollAwayBar(L("Découvrir"), bar) {
                 ToolbarIconButton(L("Notifications"), if (alertsSilenced) "bell.slash" else "bell") { act(NewsAction.OpenAlerts) }
             }
         }
-        if (agenda.isEmpty) topBar() else DarkCards(topBar)
+        if (empty) topBar() else DarkCards(topBar)
     }
 }
 
@@ -241,25 +233,17 @@ fun NewsPage(
 private fun Shelves(agenda: NewsAgenda, wished: NewsWishes, act: (NewsAction) -> Unit) {
     val shelves = agenda.shelves
     val gap = Modifier.padding(top = 30.dp)
-    if (shelves.activity.isNotEmpty()) Box(gap) { NewsShelf(L("Activité des amis"), shelves.activity, wished = wished, onAction = act) }
-    if (shelves.loves.isNotEmpty()) Box(gap) { NewsShelf(L("Coups de cœur des amis"), shelves.loves, wished = wished, onAction = act) }
+    if (shelves.upcoming.isNotEmpty()) NewsShelf(L("Sorties à venir"), shelves.upcoming, wished = wished, onAction = act)
     if (agenda.prizes.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.prizes, wished, act) }
-    if (shelves.series.isNotEmpty()) Box(gap) { NewsSeriesRail(shelves.series, act) }
+    if (agenda.popular.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.popular, wished, act, popularTitle()) }
+    if (shelves.loves.isNotEmpty()) Box(gap) { NewsShelf(L("Coups de cœur des amis"), shelves.loves, wished = wished, onAction = act) }
     if (shelves.authors.isNotEmpty()) {
         Box(gap) { NewsShelf(L("Auteurs préférés"), shelves.authors, { act(NewsAction.OpenLibrary(LibraryDestination.Authors(AuthorListOrder.LOVED))) }, wished, act) }
     }
     if (shelves.narrators.isNotEmpty()) {
         Box(gap) { NewsShelf(L("Narrateurs préférés"), shelves.narrators, { act(NewsAction.OpenLibrary(LibraryDestination.Narrators(AuthorListOrder.LOVED))) }, wished, act) }
     }
-    if (shelves.wishes.isNotEmpty()) {
-        Box(gap) {
-            if (shelves.wishes.size <= NewsLargeCardMetrics.CARD_LIMIT) {
-                NewsShelf(L("Liste d'envies"), shelves.wishes, { act(NewsAction.OpenLibrary(LibraryDestination.Wishlist)) }, wished, act)
-            } else {
-                NewsWishesRail(shelves.wishes, act)
-            }
-        }
-    }
+
 }
 
 // L'agenda
@@ -438,7 +422,7 @@ private fun NewsAgendaLead(card: NewsCard, modifier: Modifier, isWished: Boolean
             Column(Modifier.weight(1f).padding(top = 14.dp, bottom = 14.dp, end = 14.dp)) {
                 NewsCardEmblem(card)
                 Text(cover.authors.joinToString(", "), Modifier.padding(top = 4.dp), style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(cover.title, style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(cover.title, style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = if (card is NewsCard.Discovery) 2 else 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f).height(8.dp))
                 NewsCardButtons(card, isWished, wishes, onAction)
             }
@@ -449,7 +433,10 @@ private fun NewsAgendaLead(card: NewsCard, modifier: Modifier, isWished: Boolean
 /** What brought a card, over its title: the prize between its laurels — both, when it won two — or the kicker. */
 @Composable
 private fun NewsCardEmblem(card: NewsCard) {
-    if (card is NewsCard.Award && card.winner.mentions.isNotEmpty()) {
+    if (card is NewsCard.Discovery && card.suggestion.chartKey != null) {
+        Text(card.cover.genre?.label.orEmpty(), style = Shiori.type.caption, color = Color.White)
+        com.polyforms.shiori.shared.components.molecules.CommunityRatingLine(card.cover)
+    } else if (card is NewsCard.Award && card.winner.mentions.isNotEmpty()) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { card.winner.mentions.take(2).forEach { CompactLaurels(it) } }
     } else {
         NewsCardKicker(card, KickerStyle.FICHE)
@@ -484,9 +471,9 @@ private fun categoryName(award: LiteraryAward): String = when (award) {
  * "+ Ajouter" and the closed eye; the next card peeks at the edge.
  */
 @Composable
-fun NewsPrizesSlider(cards: List<NewsCard>, wished: NewsWishes = NewsWishes(), onAction: (NewsAction) -> Unit) {
+fun NewsPrizesSlider(cards: List<NewsCard>, wished: NewsWishes = NewsWishes(), onAction: (NewsAction) -> Unit, title: String = L("Prix de l'année")) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        NewsShelfHeader(L("Prix de l'année"))
+        NewsShelfHeader(title)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = NewsLargeCardMetrics.railWidth(maxWidth - 40.dp, cards.size)
             val state = rememberLazyListState()
@@ -658,4 +645,10 @@ private fun NewsPageEmptyPreview() = PreviewSurface {
 @Composable
 private fun NewsPageFailedPreview() = PreviewSurface {
     NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = "Le réseau est indisponible.", alertsSilenced = false) {}
+}
+
+internal fun popularTitle(today: LocalDate = LocalDate.now()): String {
+    val month = today.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())
+    return if (month.first().lowercaseChar() in "aeiouyàâäéèêëîïôöùûüh") L("Populaires d'%@", month)
+        else L("Populaires de %@", month)
 }

@@ -103,6 +103,32 @@ class HomeViewModel(
         get() = isLookingUpDiscoveries || (discoveries?.month == MonthlyDiscoveries.month(Instant.now()) && discoveries?.status == MonthlyDiscoveries.Status.SEARCHING)
 
     val discoveryChoices = DiscoveryChoices()
+    private var popular by mutableStateOf<List<Suggestion>>(emptyList())
+    val heroDiscoveries: MonthlyDiscoveries? get() {
+        if (popular.isEmpty()) return discoveries
+        val current = discoveries
+        return MonthlyDiscoveries(MonthlyDiscoveries.month(Instant.now()),
+            suggestions = current?.shownOnHome.orEmpty() + popular.take(3))
+    }
+
+    suspend fun loadPopular() {
+        try {
+            showPopular(client.popular())
+        } catch (error: Exception) {
+            if (isCancellation(error)) throw error
+            reportError(error)
+        }
+    }
+
+    private fun showPopular(found: List<Suggestion>) {
+        val next = found.toMutableList()
+        for (item in taken.filter { it.chartKey != null }) {
+            val position = popular.indexOfFirst { it.id == item.id }
+            if (position >= 0 && next.none { it.id == item.id }) next.add(minOf(position, next.size), item)
+        }
+        popular = next
+    }
+
     private val taken = mutableListOf<Suggestion>()
     private val booksRead = mutableMapOf<String, String>()
     /** The wishes made from a discovery, which "Envies" on its page takes back. */
@@ -212,10 +238,12 @@ class HomeViewModel(
         if (top != null) {
             discoveriesRead = true
             show(top.discoveries)
+            showPopular(top.popular)
             prompts = top.prompts
             return@coroutineScope top.dashboard
         }
         scope.launch { loadDiscoveries() }
+        scope.launch { loadPopular() }
         client.dashboard()
     }
 
@@ -312,7 +340,7 @@ class HomeViewModel(
         val shown = discoveries?.suggestions
         if (taken.isEmpty() || shown == null) return found
         val suggestions = found.suggestions.toMutableList()
-        for (suggestion in taken) {
+        for (suggestion in taken.filter { it.chartKey == null }) {
             if (suggestions.any { it.id == suggestion.id }) continue
             val index = shown.indexOfFirst { it.id == suggestion.id }.takeIf { it >= 0 } ?: suggestions.size
             suggestions.add(minOf(index, suggestions.size), suggestion)
@@ -393,8 +421,8 @@ class HomeViewModel(
                 }
                 // Black and white on the hero, held there until the reader leaves the page, when
                 // it leaves the line (`releaseTaken`).
-                DiscoveryChoice.NotInterested -> client.dismissSuggestion(suggestion.id, DismissalReason.NOT_INTERESTED)
-                DiscoveryChoice.Reconsider -> client.reconsiderSuggestion(suggestion.id)
+                DiscoveryChoice.NotInterested -> suggestion.chartKey?.let { client.dismissPopular(it) } ?: client.dismissSuggestion(suggestion.id, DismissalReason.NOT_INTERESTED)
+                DiscoveryChoice.Reconsider -> suggestion.chartKey?.let { client.reconsiderPopular(it) } ?: client.reconsiderSuggestion(suggestion.id)
             }
             true
         } catch (error: Exception) {

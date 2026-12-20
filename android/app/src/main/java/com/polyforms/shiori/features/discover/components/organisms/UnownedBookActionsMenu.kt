@@ -27,7 +27,9 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun UnownedBookActionsMenu(
-    onChooseCover: () -> Unit,
+    onChooseCover: (() -> Unit)?,
+    book: com.polyforms.shiori.shared.Book? = null,
+    place: com.polyforms.shiori.features.book.ReportPlace = com.polyforms.shiori.features.book.ReportPlace.DISCOVERY,
     extra: List<MenuEntry> = emptyList(),
     /** Null draws no "Retirer de la liste". */
     onRemoveFromList: (suspend () -> Unit)? = null,
@@ -42,7 +44,10 @@ fun UnownedBookActionsMenu(
     ToolbarMenuButton(
         L("Plus d'actions"),
         "ellipsis",
-        extra + MenuEntry.Item(L("Couverture"), "photo", action = onChooseCover) + removal,
+        extra + listOfNotNull(
+            onChooseCover?.let { MenuEntry.Item(L("Couverture"), "photo", action = it) },
+            book?.let { com.polyforms.shiori.features.book.components.pages.reportEntry(it, place) },
+        ) + removal,
     )
     if (confirmsRemoval && onRemoveFromList != null) {
         // Asked first, as a book's "Supprimer" is.

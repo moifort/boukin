@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.discover.components.organisms.carried
+import com.polyforms.shiori.shared.BookFormat
+
 import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,11 +136,11 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
      * recording is best put on the pile through the reader's Audible account; without one, or when
      * Audible sells none, it is added from its page, as a printed volume is.
      */
-    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE) {
+    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE, selected: BookFormat = shown.format) {
         val series = opened.saga.series
-        if (addition == UnownedBookAddition.WISHLIST) return toggleWish()
-        val state = if (addition == UnownedBookAddition.READ) TakenState.Read(series.isAudio) else TakenState.ToRead(series.isAudio)
-        if (addition == UnownedBookAddition.PILE && series.isAudio) {
+        if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
+        val state = if (addition == UnownedBookAddition.READ) TakenState.Read(selected == BookFormat.AUDIOBOOK) else TakenState.ToRead(selected == BookFormat.AUDIOBOOK)
+        if (addition == UnownedBookAddition.PILE && selected == BookFormat.AUDIOBOOK) {
             try {
                 bookAdded = client.addAudibleVolume(series.seriesId, opened.volume.number)
                 took(state)
@@ -149,7 +152,7 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
             }
         }
         try {
-            var draft = opened.draft(shown)
+            var draft = opened.draft(shown).carried(selected)
             if (addition == UnownedBookAddition.READ) draft = draft.copy(status = ReadingStatus.READ)
             bookAdded = client.addSuggestion(draft)
             took(state)
@@ -210,7 +213,7 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
     }
 
     /** "Envies": onto the wishlist, or off it again. */
-    suspend fun toggleWish() {
+    suspend fun toggleWish(selected: BookFormat = shown.format) {
         try {
             val id = wishId
             if (id != null) {
@@ -218,7 +221,7 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
                 wishId = null
                 isWished = false
             } else {
-                wishId = client.wish(opened.draft(shown), Wish.Origin.DISCOVERY, null)
+                wishId = client.wish(opened.draft(shown).carried(selected), Wish.Origin.DISCOVERY, null)
                 isWished = true
             }
         } catch (error: Throwable) {
@@ -272,7 +275,7 @@ fun AnnouncedVolumeScreen(
         when (action) {
             AnnouncedVolumeAction.Close -> navigator.pop()
             AnnouncedVolumeAction.ChooseCover -> choosesCover = true
-            is AnnouncedVolumeAction.Add -> viewModel.add(action.addition)
+            is AnnouncedVolumeAction.Add -> viewModel.add(action.addition, action.format)
             AnnouncedVolumeAction.UndoAdd -> viewModel.undoAdd()
             AnnouncedVolumeAction.ToggleWish -> viewModel.toggleWish()
             is AnnouncedVolumeAction.AwaitEdition -> viewModel.awaitEdition(action.format)

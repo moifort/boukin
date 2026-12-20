@@ -61,6 +61,8 @@ data class Suggestion(
     val release: Release,
     /** The formats it may be wished for in, as the server sent them: absent from a snapshot saved before the field existed. */
     val wishable: List<ReleaseFormat>? = null,
+    val chartKey: String? = null,
+    val chartRating: com.polyforms.shiori.shared.CommunityRating? = null,
 ) : Discovery {
     override val wishableFormats: List<ReleaseFormat> get() = wishable ?: listOf(ReleaseFormat.BOOK)
 
@@ -122,9 +124,13 @@ data class Suggestion(
     val leadReference: SuggestionReference? get() = references.firstOrNull()
 
     /** Drawn as the Books tab draws a book: on its tile and on its page alike. */
-    val cover: Book get() = release.book("suggestion-$id")
+    val cover: Book get() = release.book("suggestion-$id").copy(communityRating = chartRating)
 
-    val draft: BookDraft get() = BookDraft(title = originalTitle, authors = authors, format = drawnFormat ?: BookFormat.BOOK, language = originalLanguage)
+    val draft: BookDraft get() = if (chartKey != null) BookDraft(
+        title = title, authors = authors, format = release.format,
+        media = if (format == ReleaseFormat.AUDIOBOOK) emptyList() else listOf(com.polyforms.shiori.shared.BookMedium.PRINT),
+        language = release.language, genre = release.genre, isbn13 = release.isbn13, coverURL = coverURL,
+    ) else BookDraft(title = originalTitle, authors = authors, format = drawnFormat ?: BookFormat.BOOK, language = originalLanguage)
 
     val stateLine: String
         get() = when (state) {
@@ -237,7 +243,7 @@ fun Suggestion.shelfDraft(status: com.polyforms.shiori.shared.ReadingStatus): Bo
     val format = if (this.format == ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else BookFormat.BOOK
     return draft.copy(
         title = title,
-        language = null,
+        language = if (chartKey == null) null else release.language,
         coverURL = coverURL,
         format = format,
         media = if (format == BookFormat.AUDIOBOOK) emptyList() else draft.media,

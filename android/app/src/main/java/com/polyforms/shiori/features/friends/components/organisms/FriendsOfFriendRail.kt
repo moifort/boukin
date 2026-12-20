@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,38 +31,50 @@ import com.polyforms.shiori.shared.components.styles.plainClickable
 
 private val AvatarSize = 64.dp
 
-/**
- * The people a friend shares with, under the rows of their page, untitled: an avatar and a first
- * name each, the reader's own friends first. One of the reader's friends opens their page; the
- * others are only shown.
- */
 @Composable
 fun FriendsOfFriendRail(
     /** The friend whose page this is, for TalkBack. */
     name: String,
     people: List<FriendOfFriend>,
+    onInvite: (FriendOfFriend) -> Unit = {},
     onOpen: (FriendOfFriend) -> Unit,
 ) {
-    LazyRow(
-        // Untitled: the page around it names whose friends they are.
-        Modifier.semantics { contentDescription = L("Les amis de %@", name) },
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        items(people, key = { it.id }) { person ->
-            Column(
-                Modifier
-                    .width(AvatarSize + 12.dp)
-                    .then(if (person.mutual) Modifier.plainClickable { onOpen(person) } else Modifier)
-                    .semantics(mergeDescendants = true) {},
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AccountAvatarView(person.avatar, person.firstName, AvatarSize)
-                Text(person.displayName, style = Shiori.type.caption.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // The reader's friend too: said under the name.
-                if (person.mutual) Text(L("En commun"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 1)
+    Column {
+        Text(L("Amis"), Modifier.padding(start = 20.dp, bottom = 12.dp), style = Shiori.type.title2, color = Shiori.colors.label)
+        LazyRow(
+            Modifier.semantics { contentDescription = L("Les amis de %@", name) },
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            items(people, key = { it.id }) { person ->
+                var confirming by remember { mutableStateOf(person.confirming) }
+                Column(
+                    Modifier
+                        .width(AvatarSize + 12.dp)
+                        .plainClickable(enabled = person.mutual || person.canInvite) {
+                            if (person.mutual) onOpen(person) else confirming = true
+                        }
+                        .semantics(mergeDescendants = true) {},
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box {
+                        AccountAvatarView(person.avatar, person.firstName, AvatarSize)
+                        if (!person.mutual) Text(if (person.invited) "✓" else if (person.sending) "…" else "+",
+                            Modifier.align(Alignment.BottomEnd), color = Shiori.colors.label, style = Shiori.type.title2)
+                        DropdownMenu(expanded = confirming, onDismissRequest = { confirming = false }) {
+                            Text(L("Inviter %@ ?", person.displayName), Modifier.padding(16.dp))
+                            DropdownMenuItem(text = { Text(L("Envoyer l’invitation")) }, onClick = {
+                                confirming = false
+                                onInvite(person)
+                            })
+                        }
+                    }
+                    Text(person.displayName, style = Shiori.type.caption.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (person.invited) Text(L("Invitation envoyée"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 2)
+                    if (person.mutual) Text(L("En commun"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 1)
+                }
             }
         }
     }

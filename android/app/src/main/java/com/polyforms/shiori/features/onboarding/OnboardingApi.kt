@@ -43,8 +43,12 @@ object OnboardingApi {
         )
     }
 
-    suspend fun completeOnboarding(firstName: String) {
-        GraphQLClient.perform(CompleteOnboardingMutation(CompleteOnboardingInput(firstName = firstName)), changesLibrary = false)
+    suspend fun completeOnboarding(firstName: String, choice: AccountAvatar): AccountAvatar {
+        val hero = (choice as? AccountAvatar.Hero)?.hero
+        val input = CompleteOnboardingInput(firstName = firstName,
+            hero = Optional.presentIfNotNull(hero?.let { GAvatarHero.safeValueOf(it.graphQLName) }))
+        val saved = GraphQLClient.perform(CompleteOnboardingMutation(input), changesLibrary = false).completeOnboarding
+        return avatar(saved.avatarHero?.rawValue, saved.avatarColor?.rawValue, saved.avatarUrl)
     }
 
     suspend fun changeAvatar(avatar: AccountAvatar): AccountAvatar {

@@ -94,6 +94,7 @@ fun StatisticsChart(
     /** A library of recordings only has no pages to chart, likewise. */
     hasPrintedBooks: Boolean = true,
     modifier: Modifier = Modifier,
+    barHeight: Int = BAR_HEIGHT,
 ) {
     val context = LocalContext.current
     // The measure picked last, kept on the phone: a reader who listens finds the hours every time.
@@ -150,6 +151,7 @@ fun StatisticsChart(
         BarRow(
             bars,
             recordIndex,
+            barHeight = barHeight,
             counted = if (metric == StatisticsMetric.BOOKS) booksPerYear.map { it.year } else null,
         )
         // One measure alone needs no choice.
@@ -186,7 +188,7 @@ private fun Figure(label: String, value: Int, alignment: Alignment.Horizontal) {
 
 /** `counted`: the years of the books per year, whose bars each carry their count; null for the months. */
 @Composable
-private fun BarRow(bars: List<Pair<String, Int>>, recordIndex: Int?, modifier: Modifier = Modifier, counted: List<Int>? = null) {
+private fun BarRow(bars: List<Pair<String, Int>>, recordIndex: Int?, modifier: Modifier = Modifier, counted: List<Int>? = null, barHeight: Int = BAR_HEIGHT) {
     val peak = maxOf(bars.maxOfOrNull { it.second } ?: 0, 1)
     val still = reduceMotion()
     // Whether the bars have risen: they grow from nothing, one after the other, the first time the
@@ -207,7 +209,7 @@ private fun BarRow(bars: List<Pair<String, Int>>, recordIndex: Int?, modifier: M
     ) {
         bars.forEachIndexed { index, (label, value) ->
             val isRecord = index == recordIndex
-            val filled by animateDpAsState(if (value > 0) maxOf(8f, BAR_HEIGHT * value.toFloat() / peak).dp else 0.dp, label = "bar")
+            val filled by animateDpAsState(if (value > 0) maxOf(8f, barHeight * value.toFloat() / peak).dp else 0.dp, label = "bar")
             val shade by animateFloatAsState(if (isRecord) 1f else 0.55f, label = "shade")
             val rise = remember { Animatable(if (still) 1f else 0f) }
             LaunchedEffect(risen) {
@@ -231,7 +233,7 @@ private fun BarRow(bars: List<Pair<String, Int>>, recordIndex: Int?, modifier: M
                         softWrap = false,
                     )
                 }
-                Box(Modifier.size(8.dp, BAR_HEIGHT.dp).background(Color.White.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.size(8.dp, barHeight.dp).background(Color.White.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.BottomCenter) {
                     if (filled > 0.dp) {
                         Box(
                             Modifier.width(8.dp).height(filled * rise.value.coerceAtLeast(0f))

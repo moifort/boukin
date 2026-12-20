@@ -142,6 +142,7 @@ fun BookMosaicPage(
     hasMore: Boolean,
     loadMoreFailed: Boolean,
     ownedByReader: ((Book) -> Boolean)? = null,
+    isLovedShelf: Boolean = false,
     title: String = BookShelf.ALL.title,
     /** Whether the favourites alone are kept; null where the menu offers no such choice, on a friend's shelf. */
     favorite: Boolean? = null,
@@ -195,10 +196,13 @@ fun BookMosaicPage(
                     when {
                         isLoading -> CircularProgressIndicator()
                         errorMessage != null -> FailureState(L("Bibliothèque indisponible"), errorMessage) { onAction(BookShelfAction.Refresh) }
-                        favorite == true -> EmptyState("heart", L("Aucun coup de cœur"), L("Les livres que vous aimez s'afficheront ici."))
+                        favorite == true || isLovedShelf -> EmptyState("heart", L("Aucun coup de cœur"), if (ownedByReader != null) L("Aucun livre de cette bibliothèque n'est encore un coup de cœur.") else L("Les livres que vous aimez s'afficheront ici."))
                         // A genre with no book under the status chosen.
                         selectedGenre != null -> EmptyState("book-slash", L("Aucun livre"), "")
                         selectedStatus != null -> EmptyState(selectedStatus.symbol, L("Aucun livre"), L("Aucun livre de la bibliothèque n'a ce statut."))
+                        selectedFormat != null -> EmptyState("books.vertical", L("Aucun livre"), L("Aucun livre ne correspond à ces filtres."))
+                        ownedByReader != null -> EmptyState("book.pages", L("Aucun livre"), L("Aucun livre n'a été ajouté à cette bibliothèque."))
+                        else -> EmptyState("book.pages", L("Votre bibliothèque est vide"), L("Scannez la couverture d'un livre pour commencer."))
                     }
                 }
             }

@@ -179,7 +179,7 @@ fun AwardWinnerPage(
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
         ScreenBar {
-            UnownedBookActionsMenu(onChooseCover = { act(AwardWinnerAction.ChooseCover) })
+            UnownedBookActionsMenu(book = shown, onChooseCover = { act(AwardWinnerAction.ChooseCover) })
         }
         GeneratingPillHost(isDescribing)
     }

@@ -95,7 +95,9 @@ data class FriendsShelf(
 ) {
     val isEmpty: Boolean get() = reading.isEmpty() && favorites.isEmpty() && finished.isEmpty() && pile.isEmpty()
 
-    /** The rails kept to the friends chosen; none keeps every friend. */
+    /** A removed final friend must never leave a cached shelf visible. */
+    fun visibleTo(ids: List<String>) = if (ids.isEmpty()) FriendsShelf() else narrowed(ids)
+
     fun narrowed(to: List<String>): FriendsShelf {
         if (to.isEmpty()) return this
         fun keep(entries: List<FriendsShelfEntry>) = entries.filter { it.friendId in to }
@@ -257,7 +259,7 @@ val FriendSaga.asFollowedSeries: FollowedSeries
         opinion = SeriesOpinion(seriesId, rating, favorite),
     )
 
-/** Somebody a friend shares with, as their page shows them. Only one of the reader's own friends carries an id, whose page opens. */
+/** Somebody a friend shares with, as their page shows them. Only mutual friends can be opened. */
 data class FriendOfFriend(
     val id: String,
     val userId: String? = null,
@@ -266,7 +268,11 @@ data class FriendOfFriend(
     val avatarColor: String? = null,
     /** Also the reader's friend. */
     val mutual: Boolean,
+    val invited: Boolean = false,
+    val sending: Boolean = false,
+    val confirming: Boolean = false,
 ) {
+    val canInvite get() = !mutual && !invited && !sending && userId != null
     val avatar: AccountAvatar get() = avatarOf(avatarHero, avatarColor)
     val displayName: String get() = firstName ?: L("Un lecteur")
 }

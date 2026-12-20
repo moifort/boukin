@@ -15,6 +15,7 @@ import com.polyforms.shiori.graphql.type.SagaVolumeReleaseInput
 import com.polyforms.shiori.graphql.type.SuggestionReleaseInput
 import com.polyforms.shiori.graphql.type.AwaitedState as GAwaitedState
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.graphQL
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.shared.BookLanguage
@@ -166,6 +167,7 @@ val ReleaseFields.asRelease: Release
 sealed interface ReleaseItem {
     data class AwaitedEdition(val id: String) : ReleaseItem
     data class AwardWinner(val key: String, val format: ReleaseFormat) : ReleaseItem
+    data class AcclaimedBook(val key: String, val format: ReleaseFormat) : ReleaseItem
     data class Suggestion(val id: String, val format: ReleaseFormat) : ReleaseItem
     data class SagaVolume(val seriesId: String, val number: Int) : ReleaseItem
     data class Wish(val id: String) : ReleaseItem
@@ -184,6 +186,8 @@ private val ReleaseItem.input: ReleaseItemInput
     get() = when (this) {
         is ReleaseItem.AwaitedEdition -> ReleaseItemInput(awaitedEditionId = Optional.present(id))
         is ReleaseItem.AwardWinner -> ReleaseItemInput(awardWinner = Optional.present(AwardWinnerReleaseInput(format = format.graphQL, key = key)))
+        is ReleaseItem.AcclaimedBook -> ReleaseItemInput(acclaimedBook = Optional.present(
+            com.polyforms.shiori.graphql.type.AcclaimedBookReleaseInput(key = key, format = format.graphQL)))
         is ReleaseItem.Suggestion -> ReleaseItemInput(suggestion = Optional.present(SuggestionReleaseInput(format = format.graphQL, id = id)))
         is ReleaseItem.SagaVolume -> ReleaseItemInput(sagaVolume = Optional.present(SagaVolumeReleaseInput(number = number, seriesId = seriesId)))
         is ReleaseItem.Wish -> ReleaseItemInput(wishId = Optional.present(id))
@@ -194,6 +198,15 @@ private val ReleaseItem.input: ReleaseItemInput
 
 /** The release's own requests: its description, and the covers any reader may pick for it. */
 object ReleaseApi {
+    suspend fun editionKey(book: Book): String {
+        val edition = com.polyforms.shiori.graphql.type.EditionInput(
+            title = book.title, author = Optional.presentIfNotNull(book.authors.firstOrNull()),
+            language = (book.language ?: BookLanguage.app ?: BookLanguage.FR).graphQL,
+            format = if (book.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK.graphQL else ReleaseFormat.BOOK.graphQL,
+        )
+        return GraphQLClient.perform(com.polyforms.shiori.graphql.ReleaseOfEditionMutation(edition), changesLibrary = false).releaseOfEdition
+    }
+
     /** The model looks the book up on the web the first time anybody opens it: about ten seconds. */
     suspend fun describe(item: ReleaseItem): Release =
         GraphQLClient.perform(DescribeReleaseOfMutation(item.input), changesLibrary = false)
@@ -211,6 +224,7 @@ object ReleaseApi {
 
 /** What picking a cover for a book nobody here holds asks of the server. */
 interface ReleaseCoverClient {
+    suspend fun keyOf(book: Book): String = ReleaseApi.editionKey(book)
     suspend fun choices(key: String, drawn: String?): List<CoverChoice>
 
     /** Answers the cover now drawn, for every reader. */
@@ -222,6 +236,7 @@ interface ReleaseCoverClient {
             override suspend fun choose(key: String, url: String) = ReleaseApi.chooseCover(key, url)
         }
         val preview: ReleaseCoverClient = object : ReleaseCoverClient {
+            override suspend fun keyOf(book: Book) = "preview"
             override suspend fun choices(key: String, drawn: String?) = CoverChoice.previews
             override suspend fun choose(key: String, url: String) = url
         }

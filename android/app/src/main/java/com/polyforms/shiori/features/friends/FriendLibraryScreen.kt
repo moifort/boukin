@@ -72,14 +72,18 @@ fun FriendLibraryScreen(
     }
 
     LaunchedEffect(query) {
-        model.load(query, fetch)
+        model.loadOnAppear(query, fetch)
         noteFormats()
     }
 
     val bar = rememberScrollAwayState()
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         BookMosaicPage(
-            sections = if (model.loadedQuery == query) ListSection.byMonth(model.rows.map { it.book }) { it.shelvedAt } else emptyList(),
+            sections = when {
+                model.loadedQuery != query -> emptyList()
+                loved -> ListSection.byYear(model.rows.map { it.book }) { it.shelvedAt }
+                else -> ListSection.byMonth(model.rows.map { it.book }) { it.shelvedAt }
+            },
             formats = formats,
             selectedFormat = format,
             selectedStatus = status,
@@ -87,6 +91,7 @@ fun FriendLibraryScreen(
             errorMessage = if (model.loadedQuery != query || model.rows.isEmpty()) model.errorMessage else null,
             hasMore = model.hasMore,
             loadMoreFailed = model.loadMoreFailed,
+            isLovedShelf = loved,
             ownedByReader = { book -> model.rows.firstOrNull { it.id == book.id }?.inLibrary == true },
         ) { action ->
             when (action) {
@@ -123,11 +128,6 @@ fun FriendLibraryScreen(
                 BookShelfAction.Refresh -> model.load(query, fetch)
                 is BookShelfAction.SelectFavorite -> Unit
             }
-        }
-        // A status chosen draws its own empty state; a library with no book at all says so here, as the friend's "Séries" does.
-        val sharesNothing = status == null && !loved && format == null && model.loadedQuery == query && model.rows.isEmpty() && model.errorMessage == null
-        if (sharesNothing) {
-            EmptyState("book.pages", L("Aucun livre"), L("Aucun livre n'a été ajouté à cette bibliothèque."), Modifier.align(Alignment.Center))
         }
         // Opened from the « Pile à lire » row: the list it belongs to, under the title, as the
         // reader's own pile and wishlist « Livres » say it.

@@ -29,7 +29,22 @@ class MainActivity : ComponentActivity() {
         route(intent)
         setContent {
             ShioriTheme(dark = appearance?.let { it == "dark" } ?: androidx.compose.foundation.isSystemInDarkTheme()) {
-                if (preview != null) DebugPreviews(preview) else ShioriRoot()
+                if (preview != null) DebugPreviews(preview) else androidx.compose.runtime.CompositionLocalProvider(
+                    com.polyforms.shiori.features.discover.LocalEditionPicker provides { book, dismiss, choose ->
+                        com.polyforms.shiori.features.discover.ReleaseCoverPicker(book, null, dismiss, onChosen = choose)
+                    },
+                    com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides
+                        com.polyforms.shiori.features.book.CommunityRatingSources.named,
+                    com.polyforms.shiori.features.book.components.pages.LocalReporter provides { report ->
+                        try {
+                            report.send()
+                            null
+                        } catch (failure: Exception) {
+                            if (com.polyforms.shiori.shared.isCancellation(failure)) throw failure
+                            com.polyforms.shiori.shared.reportError(failure)
+                        }
+                    },
+                ) { ShioriRoot() }
             }
         }
     }
@@ -49,7 +64,17 @@ class MainActivity : ComponentActivity() {
             intent.data = null
             return
         }
-        if (PushRegistrar.isTappedAlert(intent)) PushRegistrar.openNews.tryEmit(Unit)
+        if (PushRegistrar.isTappedAlert(intent)) {
+            val code = intent.getStringExtra("link")?.let { InvitationLink.code(android.net.Uri.parse(it)) }
+            if (code != null) {
+                invitations.tryEmit(code)
+                intent.removeExtra("link")
+                intent.removeExtra(OPEN_NEWS)
+                intent.removeExtra("google.message_id")
+                return
+            }
+            PushRegistrar.openNews.tryEmit(Unit)
+        }
         intent.data?.let(InvitationLink::code)?.let { invitations.tryEmit(it) }
         if (intent.type in CSV_TYPES) {
             val file = if (intent.action == Intent.ACTION_VIEW) {

@@ -155,7 +155,7 @@ fun SuggestionPage(
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
         ScreenBar {
-            UnownedBookActionsMenu(onChooseCover = { act(SuggestionAction.ChooseCover) })
+            UnownedBookActionsMenu(book = shown, onChooseCover = { act(SuggestionAction.ChooseCover) })
         }
         GeneratingPillHost(isDescribing)
     }

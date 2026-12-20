@@ -317,6 +317,7 @@ data class Book(
     val status: ReadingStatus,
     val rating: Double? = null,
     val seriesRating: Double? = null,
+    val communityRating: CommunityRating? = null,
     val favorite: Boolean = false,
     val note: String? = null,
     val recommendation: BookRecommendation? = null,

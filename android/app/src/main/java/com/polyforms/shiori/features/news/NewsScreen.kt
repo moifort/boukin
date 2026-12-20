@@ -104,7 +104,16 @@ private fun Navigator.open(card: NewsCard, recording: @Composable (NewsCard, Nar
         }
         is NewsCard.Upcoming -> UpcomingReleaseScreen(card.release)
         // As on iOS, the page answers through its own writes; the card catches up on the next load.
-        is NewsCard.Discovery -> SuggestionScreen(card.suggestion)
+        is NewsCard.Discovery -> if (card.suggestion.chartKey == null) SuggestionScreen(card.suggestion)
+                else card.suggestion.let { pick ->
+                    val release = pick.release
+                    com.polyforms.shiori.features.authors.AuthorWorkScreen(
+                        com.polyforms.shiori.features.authors.AuthorWork(pick.title, release.firstPublishedIn, pick.coverURL,
+                            release.language, release.series, pick.authors.firstOrNull(), pick.format),
+                        com.polyforms.shiori.features.discover.ReleaseItem.AcclaimedBook(requireNotNull(pick.chartKey), pick.format),
+                        pick.authors.firstOrNull().orEmpty(),
+                    )
+                }
         is NewsCard.Award -> AwardWinnerScreen(card.winner)
     }
 }

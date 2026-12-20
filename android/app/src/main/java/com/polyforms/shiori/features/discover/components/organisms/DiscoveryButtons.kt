@@ -317,3 +317,8 @@ private fun DiscoveryButtonsPreview() = PreviewSurface(dark = true) {
         }
     }
 }
+
+/** Descriptive facts survive a format change, edition identifiers do not. */
+fun BookDraft.carried(target: BookFormat): BookDraft =
+    if ((format == BookFormat.AUDIOBOOK) == (target == BookFormat.AUDIOBOOK)) this
+    else taken(target, status).copy(isbn13 = null, pageCount = null, publisher = null)

@@ -81,6 +81,7 @@ val BookSummary.asBook: Book
 
 val BookDetail.asBook: Book
     get() = Book(
+        communityRating = publicRating?.let { CommunityRating(it.stars, it.count) },
         id = id,
         title = title,
         authors = authors,

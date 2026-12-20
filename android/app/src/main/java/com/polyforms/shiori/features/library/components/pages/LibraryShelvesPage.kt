@@ -101,19 +101,17 @@ fun LibraryShelvesPage(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 // The tab's root draws its name in the bar that scrolls away, with the avatar.
                 Spacer(Modifier.statusBarsPadding().height(64.dp))
-                if (!shelves.isEmpty) {
-                    LibraryLinkRows(shelves.series.isNotEmpty(), shelves.authors.isNotEmpty(), shelves.narrators.isNotEmpty(), shelves.offersPile) { link ->
-                        send(
-                            when (link) {
-                                LibraryLink.BOOKS -> LibraryShelvesAction.OpenShelf(BookShelf.ALL)
-                                LibraryLink.SERIES -> LibraryShelvesAction.OpenSeriesShelf
-                                LibraryLink.AUTHORS -> LibraryShelvesAction.OpenAuthors
-                                LibraryLink.NARRATORS -> LibraryShelvesAction.OpenNarrators
-                                LibraryLink.PILE -> LibraryShelvesAction.OpenShelf(BookShelf.TO_READ)
-                                LibraryLink.WISHLIST -> LibraryShelvesAction.OpenWishlist
-                            },
-                        )
-                    }
+                LibraryLinkRows(showsSeries = true, showsAuthors = true, showsNarrators = shelves.narrators.isNotEmpty()) { link ->
+                    send(
+                        when (link) {
+                            LibraryLink.BOOKS -> LibraryShelvesAction.OpenShelf(BookShelf.ALL)
+                            LibraryLink.SERIES -> LibraryShelvesAction.OpenSeriesShelf
+                            LibraryLink.AUTHORS -> LibraryShelvesAction.OpenAuthors
+                            LibraryLink.NARRATORS -> LibraryShelvesAction.OpenNarrators
+                            LibraryLink.PILE -> LibraryShelvesAction.OpenShelf(BookShelf.TO_READ)
+                            LibraryLink.WISHLIST -> LibraryShelvesAction.OpenWishlist
+                        },
+                    )
                 }
                 if (formats.size > 1) {
                     FilterPills(formats.map { FilterPill(it.name, it.shelfLabel) }, selectedFormat?.name, { id ->

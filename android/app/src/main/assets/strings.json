@@ -287,9 +287,6 @@
    "other": "%lld months free"
   }
  },
- "%lld nouvelles": {
-  "en": "%lld new"
- },
  "%lld pages": {
   "en": "%lld pages"
  },
@@ -410,9 +407,6 @@
  "1 mois offert": {
   "en": "1 month free"
  },
- "1 nouvelle": {
-  "en": "1 new"
- },
  "1 semaine offerte": {
   "en": "1 week free"
  },
@@ -461,17 +455,8 @@
  "Activité des amis": {
   "en": "Friends' activity"
  },
- "Actu": {
-  "en": "News"
- },
  "Actualisation": {
   "en": "Refreshed"
- },
- "Actualité": {
-  "en": "News"
- },
- "Actualité indisponible": {
-  "en": "News unavailable"
  },
  "Actuel": {
   "en": "Current"
@@ -563,6 +548,9 @@
  "Alertes de sortie": {
   "en": "Release alerts"
  },
+ "Algernon": {
+  "en": "Algernon"
+ },
  "Alice": {
   "en": "Alice"
  },
@@ -592,6 +580,9 @@
  },
  "Analyse de la couverture": {
   "en": "Reading the cover"
+ },
+ "Anna Karénine": {
+  "en": "Anna Karenina"
  },
  "Annoncé": {
   "en": "Announced"
@@ -635,6 +626,9 @@
  "Art": {
   "en": "Art"
  },
+ "Arthur": {
+  "en": "Arthur"
+ },
  "Arthur Dent": {
   "en": "Arthur Dent"
  },
@@ -644,11 +638,17 @@
  "AssaSynth": {
   "en": "Murderbot"
  },
+ "Astérix": {
+  "en": "Asterix"
+ },
  "Au-delà": {
   "en": "Beyond"
  },
  "Aucun abonnement Boukin n’a été acheté avec cet identifiant Apple.": {
   "en": "No Boukin subscription was bought with this Apple Account."
+ },
+ "Aucun auteur": {
+  "en": "No authors"
  },
  "Aucun auteur préféré": {
   "en": "No favorite authors"
@@ -686,6 +686,9 @@
  "Aucun livre de cet auteur dans votre bibliothèque.": {
   "en": "No books by this author in your library."
  },
+ "Aucun livre de cette bibliothèque n'est encore un coup de cœur.": {
+  "en": "No book in this library is a favourite yet."
+ },
  "Aucun livre de la bibliothèque n'a ce statut.": {
   "en": "No book in the library has this status."
  },
@@ -712,6 +715,9 @@
  },
  "Aucun livre trouvé, essayez un autre titre": {
   "en": "No book found, try another title"
+ },
+ "Aucun narrateur": {
+  "en": "No narrators"
  },
  "Aucun narrateur préféré": {
   "en": "No favorite narrators"
@@ -766,6 +772,9 @@
  },
  "Aucune série": {
   "en": "No series"
+ },
+ "Aucune série de cette bibliothèque n'est encore un coup de cœur.": {
+  "en": "No series in this library is a favourite yet."
  },
  "Aucune série en cours.": {
   "en": "No series in progress."
@@ -859,6 +868,12 @@
  },
  "BD": {
   "en": "Graphic novel"
+ },
+ "Bande dessinée": {
+  "en": "Comics"
+ },
+ "Benvenuto": {
+  "en": "Benvenuto"
  },
  "Bibliothèque": {
   "en": "Library"
@@ -989,6 +1004,9 @@
  "Celle sur laquelle vous achetez vos livres audio.": {
   "en": "The one where you buy your audiobooks."
  },
+ "Cerf de Harry": {
+  "en": "Harry’s stag"
+ },
  "Ces séries ne sont plus suivies : elles n'apparaissent ni dans « Séries à continuer », ni dans les sorties, ni sur l'accueil. Leurs tomes restent dans la bibliothèque.": {
   "en": "These series are no longer followed: they appear neither in “Series to Continue”, nor in the releases, nor on the home screen. Their volumes stay in the library."
  },
@@ -1012,6 +1030,9 @@
  },
  "Cette version de Boukin n'est plus compatible avec le serveur. La dernière version est disponible sur l'App Store.": {
   "en": "This version of Boukin is no longer compatible with the server. The latest version is available on the App Store."
+ },
+ "Chani": {
+  "en": "Chani"
  },
  "Chap. %lld · %@": {
   "fr": "Chap. %1$lld · %2$@",
@@ -1084,6 +1105,12 @@
  },
  "Choisissez une série de votre bibliothèque pour y ranger ce livre avec les autres tomes. Un hors-série — préquelle, nouvelle, guide — se range à part, sous son propre numéro. Videz le nom pour le sortir de sa série.": {
   "en": "Pick a series from your library to file this book with its other volumes. A spin-off — prequel, novella, guide — is filed apart, under its own number. Clear the name to take it out of its series."
+ },
+ "Clarice Starling": {
+  "en": "Clarice Starling"
+ },
+ "Cléopâtre": {
+  "en": "Cleopatra"
  },
  "Cocher": {
   "en": "Tick"
@@ -1339,11 +1366,20 @@
  "Demain": {
   "en": "Tomorrow"
  },
+ "Denna": {
+  "en": "Denna"
+ },
  "Depuis %@": {
   "en": "Since %@"
  },
+ "Depuis %lld jours": {
+  "en": "Started %lld days ago"
+ },
  "Depuis Goodreads": {
   "en": "From Goodreads"
+ },
+ "Depuis hier": {
+  "en": "Since yesterday"
  },
  "Dernier import": {
   "en": "Last import"
@@ -1378,11 +1414,17 @@
  "Dites-nous ce qui manque ou ce qui gagnerait à changer.": {
   "en": "Tell us what’s missing or what could be better."
  },
+ "Dites-nous ce qui ne va pas": {
+  "en": "Tell us what is wrong"
+ },
+ "Don Quichotte": {
+  "en": "Don Quixote"
+ },
  "Donnez des étoiles ou un cœur à vos lectures pour recevoir vos livres du mois": {
   "en": "Give your books stars or a heart to get your books of the month"
  },
- "Donut": {
-  "en": "Donut"
+ "Dorian Gray": {
+  "en": "Dorian Gray"
  },
  "Dorothy": {
   "en": "Dorothy"
@@ -1432,6 +1474,9 @@
  "Découvrir Premium": {
   "en": "Discover Premium"
  },
+ "Découvrir indisponible": {
+  "en": "Discover unavailable"
+ },
  "Décrivez ce que vous faisiez et ce qui s'est passé.": {
   "en": "Describe what you were doing and what happened."
  },
@@ -1465,26 +1510,36 @@
  "Désactivées dans les réglages de l'iPhone": {
   "en": "Turned off in the iPhone’s Settings"
  },
- "Détails": {
-  "en": "Details"
- },
  "Dév. perso": {
   "en": "Self-help"
  },
  "Développement personnel": {
   "en": "Self-help"
  },
+ "D’Artagnan": {
+  "en": "D’Artagnan"
+ },
  "D’après vos %lld livres": {
   "en": "From your %lld books"
  },
+ "Edmond Dantès": {
+  "en": "Edmond Dantès"
+ },
  "Effacer": {
   "en": "Clear"
+ },
+ "Elizabeth Bennet": {
+  "en": "Elizabeth Bennet"
  },
  "En commun": {
   "en": "Mutual"
  },
  "En cours": {
   "en": "Reading"
+ },
+ "En cours · %lld sur %lld": {
+  "fr": "En cours · %1$lld sur %2$lld",
+  "en": "Reading · %1$lld of %2$lld"
  },
  "En vue": {
   "en": "In sight"
@@ -1501,17 +1556,32 @@
  "Enrichissement des scans": {
   "en": "Scan enrichment"
  },
+ "Entre deux lectures": {
+  "en": "Between two books"
+ },
  "Envie": {
   "en": "Wish"
  },
  "Envies": {
   "en": "Wishlist"
  },
+ "Envoi impossible": {
+  "en": "Couldn't send"
+ },
+ "Envoie une invitation à partager vos bibliothèques": {
+  "en": "Sends an invitation to share your libraries"
+ },
  "Envoyer": {
   "en": "Send"
  },
+ "Envoyer l’invitation": {
+  "en": "Send the invitation"
+ },
  "Erreur serveur (%lld)": {
   "en": "Server error (%lld)"
+ },
+ "Esmeralda": {
+  "en": "Esmeralda"
  },
  "Essai": {
   "en": "Essay"
@@ -1558,14 +1628,23 @@
  "Fiche indisponible": {
   "en": "Page unavailable"
  },
+ "Fifi Brindacier": {
+  "en": "Pippi Longstocking"
+ },
  "Filtre": {
   "en": "Filter"
+ },
+ "Fitz": {
+  "en": "Fitz"
  },
  "Format": {
   "en": "Format"
  },
  "Formats": {
   "en": "Formats"
+ },
+ "Frodon": {
+  "en": "Frodo"
  },
  "Fusion impossible": {
   "en": "Couldn’t merge"
@@ -1579,8 +1658,14 @@
  "Fusionner dans « %@ » ?": {
   "en": "Merge into “%@”?"
  },
+ "Galadriel": {
+  "en": "Galadriel"
+ },
  "Gandalf": {
   "en": "Gandalf"
+ },
+ "Gaston Lagaffe": {
+  "en": "Gaston Lagaffe"
  },
  "Gemini": {
   "en": "Gemini"
@@ -1624,6 +1709,9 @@
  "Goûts": {
   "en": "Tastes"
  },
+ "Grands classiques": {
+  "en": "Classics"
+ },
  "Guetter la sortie audio": {
   "en": "Watch for the audiobook"
  },
@@ -1636,8 +1724,20 @@
  "Guettés, pas encore annoncés": {
   "en": "Watched, not announced yet"
  },
+ "Guts": {
+  "en": "Guts"
+ },
  "Gérer l’abonnement": {
   "en": "Manage Subscription"
+ },
+ "Haddock": {
+  "en": "Haddock"
+ },
+ "Hamlet": {
+  "en": "Hamlet"
+ },
+ "Hannibal Lecter": {
+  "en": "Hannibal Lecter"
  },
  "Hari Seldon": {
   "en": "Hari Seldon"
@@ -1648,14 +1748,8 @@
  "Harry Hole": {
   "en": "Harry Hole"
  },
- "Harry Potter": {
-  "en": "Harry Potter"
- },
  "Hercule Poirot": {
   "en": "Hercule Poirot"
- },
- "Hermione": {
-  "en": "Hermione"
  },
  "Heures": {
   "en": "Hours"
@@ -1821,17 +1915,32 @@
  "Informations": {
   "en": "Details"
  },
+ "Informations fausses": {
+  "en": "Wrong details"
+ },
  "Infra": {
   "en": "Infra"
  },
  "Initiales": {
   "en": "Initials"
  },
+ "Invitation envoyée": {
+  "en": "Invitation sent"
+ },
+ "Invitation non envoyée": {
+  "en": "Invitation not sent"
+ },
  "Invitation refusée": {
   "en": "Invitation declined"
  },
+ "Invitations d'amis": {
+  "en": "Friend invitations"
+ },
  "Inviter": {
   "en": "Invite"
+ },
+ "Inviter %@ ?": {
+  "en": "Invite %@?"
  },
  "Inviter un ami": {
   "en": "Invite a friend"
@@ -1857,6 +1966,9 @@
  "Jack Reacher": {
   "en": "Jack Reacher"
  },
+ "Jane Eyre": {
+  "en": "Jane Eyre"
+ },
  "Je n'ai pas aimé, %@/5": {
   "en": "Didn't like it, %@/5"
  },
@@ -1865,6 +1977,12 @@
  },
  "Je te le conseille.": {
   "en": "I recommend it."
+ },
+ "Jean Valjean": {
+  "en": "Jean Valjean"
+ },
+ "Jeunesse": {
+  "en": "Children’s books"
  },
  "Jour": {
   "en": "Day"
@@ -1877,6 +1995,9 @@
  },
  "Kaladin": {
   "en": "Kaladin"
+ },
+ "Katia Grim": {
+  "en": "Katia Grim"
  },
  "Katniss": {
   "en": "Katniss"
@@ -1910,9 +2031,6 @@
  },
  "L'URL doit commencer par https://.": {
   "en": "The URL must start with https://."
- },
- "L'agenda": {
-  "en": "Agenda"
  },
  "L'analyse n'a pas abouti": {
   "en": "The analysis didn’t finish"
@@ -1971,8 +2089,26 @@
  "Langue": {
   "en": "Language"
  },
+ "Le Chat du Cheshire": {
+  "en": "Cheshire Cat"
+ },
+ "Le Corbeau": {
+  "en": "The Raven"
+ },
+ "Le Fantôme": {
+  "en": "The Phantom"
+ },
+ "Le Fou": {
+  "en": "The Fool"
+ },
  "Le Gritche": {
   "en": "The Shrike"
+ },
+ "Le Petit Prince": {
+  "en": "The Little Prince"
+ },
+ "Le Renard": {
+  "en": "The Fox"
  },
  "Le Voyageur": {
   "en": "The Time Traveller"
@@ -2049,6 +2185,12 @@
  "Lecture impossible": {
   "en": "Can't play"
  },
+ "Lecture précédente": {
+  "en": "Previous book"
+ },
+ "Lecture suivante": {
+  "en": "Next book"
+ },
  "Lecture terminée": {
   "en": "Finished"
  },
@@ -2064,6 +2206,9 @@
  },
  "Les amis de %@": {
   "en": "%@'s friends"
+ },
+ "Les auteurs de vos livres apparaîtront ici.": {
+  "en": "The authors of your books will appear here."
  },
  "Les découvertes de %@": {
   "en": "%@’s discoveries"
@@ -2086,8 +2231,14 @@
  "Les livres que vous aimez s'afficheront ici.": {
   "en": "The books you love will show here."
  },
+ "Les livres que vous voulez lire apparaîtront ici.": {
+  "en": "The books you want to read will appear here."
+ },
  "Les livres à lire et ceux en cours s'afficheront ici.": {
   "en": "Books to read and books in progress will show up here."
+ },
+ "Les narrateurs de vos livres audio apparaîtront ici.": {
+  "en": "The narrators of your audiobooks will appear here."
  },
  "Les offres ne sont pas disponibles pour le moment.": {
   "en": "Plans aren’t available right now."
@@ -2101,14 +2252,17 @@
  "Les prochaines arrivent en %@": {
   "en": "The next ones arrive in %@"
  },
- "Les prochaines sorties de vos séries, de vos auteurs et de vos livres guettés s'afficheront ici.": {
-  "en": "Upcoming releases from your series, authors and awaited books will show up here."
- },
  "Les séries de vos livres apparaîtront ici.": {
   "en": "The series of your books will appear here."
  },
+ "Les séries de votre liste d'envies apparaîtront ici.": {
+  "en": "The series on your wishlist will appear here."
+ },
  "Les étoiles que vous avez données.": {
   "en": "The stars you gave."
+ },
+ "Light Yagami": {
+  "en": "Light Yagami"
  },
  "Ligne %lld": {
   "en": "Row %lld"
@@ -2188,6 +2342,9 @@
  "Locke Lamora": {
   "en": "Locke Lamora"
  },
+ "Loutre d’Hermione": {
+  "en": "Hermione’s otter"
+ },
  "Lu": {
   "en": "Read"
  },
@@ -2205,6 +2362,12 @@
  },
  "Lu par Thibault de Montalembert": {
   "en": "Narrated by Thibault de Montalembert"
+ },
+ "Lucky Luke": {
+  "en": "Lucky Luke"
+ },
+ "Luffy": {
+  "en": "Luffy"
  },
  "Luo Ji": {
   "en": "Luo Ji"
@@ -2254,6 +2417,18 @@
  "Masquée": {
   "en": "Hidden"
  },
+ "Matilda": {
+  "en": "Matilda"
+ },
+ "Mauvais livre": {
+  "en": "Wrong book"
+ },
+ "Mauvaise couverture": {
+  "en": "Wrong cover"
+ },
+ "Mauvaise série ou mauvais tome": {
+  "en": "Wrong series or volume"
+ },
  "Me prévenir": {
   "en": "Notify me"
  },
@@ -2265,6 +2440,9 @@
  },
  "Meilleur roman de fantasy": {
   "en": "Best fantasy novel"
+ },
+ "Merci, la fiche sera vérifiée et corrigée sous 24 heures.": {
+  "en": "Thank you, the page will be checked and corrected within 24 hours."
  },
  "Merci, votre message nous aide à améliorer l'application.": {
   "en": "Thank you, your message helps us improve the app."
@@ -2293,6 +2471,9 @@
  "Mise à jour requise": {
   "en": "Update required"
  },
+ "Miss Marple": {
+  "en": "Miss Marple"
+ },
  "Modifie la page où vous en êtes": {
   "en": "Changes the page you are on"
  },
@@ -2308,8 +2489,23 @@
  "Moins": {
   "en": "Less"
  },
+ "Mongo": {
+  "en": "Mongo"
+ },
  "Monter": {
   "en": "Move Up"
+ },
+ "Mordecai": {
+  "en": "Mordecai"
+ },
+ "Morgane": {
+  "en": "Morgan le Fay"
+ },
+ "Mulan": {
+  "en": "Mulan"
+ },
+ "Mythes et légendes": {
+  "en": "Myths and legends"
  },
  "Mélanger la pile": {
   "en": "Shuffle reading list"
@@ -2326,6 +2522,9 @@
  "Naissance": {
   "en": "Born"
  },
+ "Nami": {
+  "en": "Nami"
+ },
  "Narrateur": {
   "en": "Narrator"
  },
@@ -2341,8 +2540,14 @@
  "Narrateurs préférés": {
   "en": "Favorite narrators"
  },
+ "Naruto": {
+  "en": "Naruto"
+ },
  "Nationalité": {
   "en": "Nationality"
+ },
+ "Nausicaä": {
+  "en": "Nausicaä"
  },
  "Ne pas partager": {
   "en": "Don’t share"
@@ -2383,6 +2588,9 @@
  "Ni connexion ni mot de passe": {
   "en": "No sign-in, no password"
  },
+ "Nicholai Hel": {
+  "en": "Nicholai Hel"
+ },
  "Nom": {
   "en": "Name"
  },
@@ -2417,6 +2625,10 @@
  "Note de la série : %@ sur %lld": {
   "fr": "Note de la série : %1$@ sur %2$lld",
   "en": "Series rating: %1$@ out of %2$lld"
+ },
+ "Note des lecteurs : %@ sur 5, %lld notes": {
+  "fr": "Note des lecteurs : %1$@ sur 5, %2$lld notes",
+  "en": "Readers' rating: %1$@ out of 5, %2$lld ratings"
  },
  "Note moyenne %@": {
   "en": "Average rating %@"
@@ -2461,12 +2673,6 @@
  "Nous écrire": {
   "en": "Write to us"
  },
- "Nouveau livre": {
-  "en": "New book"
- },
- "Nouveau roman": {
-  "en": "New novel"
- },
  "Nouveauté hebdomadaire": {
   "en": "Weekly releases"
  },
@@ -2493,6 +2699,9 @@
  },
  "OK": {
   "en": "OK"
+ },
+ "Obélix": {
+  "en": "Obelix"
  },
  "Open Library": {
   "en": "Open Library"
@@ -2636,6 +2845,12 @@
  "Pause": {
   "en": "Pause"
  },
+ "Personne ne lit en ce moment": {
+  "en": "Nobody is reading right now"
+ },
+ "Peter Pan": {
+  "en": "Peter Pan"
+ },
  "Peut-être déjà chez vous": {
   "en": "Maybe already yours"
  },
@@ -2705,6 +2920,18 @@
  "Polar": {
   "en": "Crime"
  },
+ "Populaire · %@": {
+  "en": "Popular · %@"
+ },
+ "Populaires d'%@": {
+  "en": "Popular in %@"
+ },
+ "Populaires de %@": {
+  "en": "Popular in %@"
+ },
+ "Portia": {
+  "en": "Portia"
+ },
  "Portrait": {
   "en": "Portrait"
  },
@@ -2746,6 +2973,9 @@
  },
  "Primés": {
   "en": "Award winners"
+ },
+ "Princesse Donut": {
+  "en": "Princess Donut"
  },
  "Prix": {
   "en": "Awards"
@@ -2827,6 +3057,12 @@
  },
  "Publication": {
   "en": "Publication"
+ },
+ "Père Brown": {
+  "en": "Father Brown"
+ },
+ "Pénélope": {
+  "en": "Penelope"
  },
  "Pépite": {
   "en": "Hidden gem"
@@ -2975,9 +3211,6 @@
  "Revenus Premium": {
   "en": "Premium revenue"
  },
- "Rien d'annoncé pour l'instant": {
-  "en": "Nothing announced yet"
- },
  "Rien d'ouvert": {
   "en": "Nothing open"
  },
@@ -3014,6 +3247,9 @@
  "Rouletabille": {
   "en": "Rouletabille"
  },
+ "Ryland Grace": {
+  "en": "Ryland Grace"
+ },
  "Récemment": {
   "en": "Recently"
  },
@@ -3047,6 +3283,9 @@
  "Résumé": {
   "en": "Summary"
  },
+ "Résumé faux": {
+  "en": "Wrong summary"
+ },
  "Réécouter": {
   "en": "Listen again"
  },
@@ -3055,6 +3294,9 @@
  },
  "Sa note et ses commentaires seront perdus. Cette action est définitive.": {
   "en": "Its rating and notes will be lost. This cannot be undone."
+ },
+ "Sailor Moon": {
+  "en": "Sailor Moon"
  },
  "Saisie": {
   "en": "Typed in"
@@ -3110,6 +3352,9 @@
  "Scans": {
   "en": "Scans"
  },
+ "Schtroumpfette": {
+  "en": "Smurfette"
+ },
  "Science-fiction": {
   "en": "Science fiction"
  },
@@ -3140,8 +3385,20 @@
  "Sherlock Holmes": {
   "en": "Sherlock Holmes"
  },
+ "Shéhérazade": {
+  "en": "Scheherazade"
+ },
+ "Signalement envoyé": {
+  "en": "Report sent"
+ },
  "Signaler un problème ou proposer une idée": {
   "en": "Report a problem or suggest an idea"
+ },
+ "Signaler une erreur": {
+  "en": "Report an error"
+ },
+ "Son Goku": {
+  "en": "Son Goku"
  },
  "Sort %@": {
   "en": "Out %@"
@@ -3188,11 +3445,17 @@
  "Sortie introuvable": {
   "en": "Release not found"
  },
+ "Sorties à venir": {
+  "en": "Upcoming releases"
+ },
  "Sources": {
   "en": "Sources"
  },
  "Sous-genres": {
   "en": "Subgenres"
+ },
+ "Spirou": {
+  "en": "Spirou"
  },
  "Statistiques": {
   "en": "Statistics"
@@ -3214,6 +3477,9 @@
  },
  "Sujet": {
   "en": "Subject"
+ },
+ "Sun Wukong": {
+  "en": "Sun Wukong"
  },
  "Support": {
   "en": "Medium"
@@ -3287,6 +3553,9 @@
  "Série favorite": {
   "en": "Favorite series"
  },
+ "Série manquante": {
+  "en": "Missing series"
+ },
  "Série non cataloguée": {
   "en": "Series not catalogued"
  },
@@ -3329,6 +3598,15 @@
  "Terminé": {
   "en": "Done"
  },
+ "Terminé aujourd'hui": {
+  "en": "Finished today"
+ },
+ "Terminé hier": {
+  "en": "Finished yesterday"
+ },
+ "Terminé il y a %lld jours": {
+  "en": "Finished %lld days ago"
+ },
  "Terminé le": {
   "en": "Finished on"
  },
@@ -3349,6 +3627,9 @@
  },
  "Théâtre": {
   "en": "Drama"
+ },
+ "Tintin": {
+  "en": "Tintin"
  },
  "Titre": {
   "en": "Title"
@@ -3465,6 +3746,9 @@
  "Toutes les séries": {
   "en": "All Series"
  },
+ "Toutes vos séries sont suivies.": {
+  "en": "All your series are followed."
+ },
  "Traduction": {
   "en": "Translation"
  },
@@ -3491,6 +3775,9 @@
  },
  "Téléchargé": {
   "en": "Downloaded"
+ },
+ "Ulysse": {
+  "en": "Odysseus"
  },
  "Un ami": {
   "en": "A friend"
@@ -3537,6 +3824,9 @@
  "Utilisateurs": {
   "en": "Users"
  },
+ "Vaelin Al Sorna": {
+  "en": "Vaelin Al Sorna"
+ },
  "Valider": {
   "en": "Confirm"
  },
@@ -3557,6 +3847,12 @@
  },
  "Voir la fiche": {
   "en": "View profile"
+ },
+ "Voir la fiche de %@": {
+  "en": "View %@’s profile"
+ },
+ "Voir la fiche d’%@": {
+  "en": "View %@’s profile"
  },
  "Voir la sortie": {
   "en": "See the release"
@@ -3744,6 +4040,9 @@
  "Wikipédia": {
   "en": "Wikipedia"
  },
+ "Winston Smith": {
+  "en": "Winston Smith"
+ },
  "World Fantasy Award": {
   "en": "World Fantasy Award"
  },
@@ -3898,9 +4197,6 @@
  "puis %@ par an": {
   "en": "then %@ a year"
  },
- "sans titre": {
-  "en": "untitled"
- },
  "soit %@ par mois": {
   "en": "that is %@ a month"
  },
@@ -4016,6 +4312,9 @@
  "Éditions guettées": {
   "en": "Editions awaited"
  },
+ "Éléa": {
+  "en": "Éléa"
+ },
  "Étagère": {
   "en": "Shelf"
  },
@@ -4064,6 +4363,9 @@
  },
  "écoutés": {
   "en": "listened"
+ },
+ "Œil-de-Nuit": {
+  "en": "Nighteyes"
  },
  "– favoris": {
   "en": "– favorites"

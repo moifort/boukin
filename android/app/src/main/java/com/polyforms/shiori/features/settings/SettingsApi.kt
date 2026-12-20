@@ -23,13 +23,14 @@ data class ChangelogEntry(val version: String, @Serializable(with = InstantSeria
 
 /** The alerts a reader can switch on or off: a book coming out, the month's discoveries made, or a book a friend recommends. */
 enum class AlertKind {
-    TRANSLATION, DIGEST, DISCOVERIES, RECOMMENDATION;
+    TRANSLATION, DIGEST, DISCOVERIES, RECOMMENDATION, INVITATION;
 
     val title: String
         get() = when (this) {
             TRANSLATION -> L("Nouvelle sortie")
             DIGEST -> L("Nouveauté hebdomadaire")
             DISCOVERIES -> L("Découvertes du mois")
+            INVITATION -> L("Invitations d'amis")
             RECOMMENDATION -> L("Conseils d'amis")
         }
 
@@ -38,6 +39,7 @@ enum class AlertKind {
             TRANSLATION -> "book.closed"
             DIGEST -> "calendar"
             DISCOVERIES -> "sparkles"
+            INVITATION -> "person.badge.plus"
             RECOMMENDATION -> "paperplane"
         }
 

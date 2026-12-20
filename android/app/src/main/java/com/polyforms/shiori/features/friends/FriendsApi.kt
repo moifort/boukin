@@ -100,6 +100,12 @@ object FriendsApi {
      * "Livres" draws, under its status menu and its format pill.
      */
     /** The people a friend shares with, the reader aside; empty for a stranger. */
+    suspend fun inviteFriendOfFriend(friendId: String, userId: String) {
+        if (Showcase.isOn) return
+        val mutation = com.polyforms.shiori.graphql.InviteFriendOfFriendMutation(friendId, userId)
+        check(GraphQLClient.perform(mutation, changesLibrary = false).inviteFriendOfFriend)
+    }
+
     suspend fun friendsOf(friendId: String): List<FriendOfFriend> {
         if (Showcase.isOn) return FriendsFixtures.friendsOfFriend
         return GraphQLClient.fetch(FriendFriendsQuery(friendId)).friendFriends.orEmpty().mapIndexed { index, person ->
@@ -110,6 +116,7 @@ object FriendsApi {
                 avatarHero = person.avatarHero?.rawValue,
                 avatarColor = person.avatarColor?.rawValue,
                 mutual = person.mutual,
+                invited = person.invited,
             )
         }
     }

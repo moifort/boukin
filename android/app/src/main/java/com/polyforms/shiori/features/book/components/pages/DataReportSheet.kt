@@ -1,0 +1,79 @@
+package com.polyforms.shiori.features.book.components.pages
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.polyforms.shiori.PreviewSurface
+import com.polyforms.shiori.features.book.*
+import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.components.styles.Shiori
+import com.polyforms.shiori.shared.platform.MenuEntry
+import com.polyforms.shiori.shared.platform.ShioriSheet
+import kotlinx.coroutines.launch
+
+val LocalReporter = staticCompositionLocalOf<suspend (DataReport) -> String?> { { null } }
+
+@Composable
+fun reportEntry(book: Book, place: ReportPlace): MenuEntry {
+    var open by remember(book.id) { mutableStateOf(false) }
+    val reporter = LocalReporter.current
+    if (open) ShioriSheet({ open = false }) { dismiss ->
+        DataReportSheet(dismiss) { problem, note -> reporter(DataReport(book, place, problem, note)) }
+    }
+    return MenuEntry.Item(L("Signaler une erreur"), "exclamationmark.bubble") { open = true }
+}
+
+@Composable
+private fun DataReportSheet(close: () -> Unit, send: suspend (Problem, String) -> String?) {
+    val scope = rememberCoroutineScope()
+    var problem by remember { mutableStateOf<Problem?>(null) }
+    var note by remember { mutableStateOf("") }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(L(if (sent) "Signalement envoyé" else "Signaler une erreur"), Modifier.weight(1f), style = Shiori.type.title3)
+            TextButton(onClick = close, enabled = !busy) { Text(L(if (sent) "Terminé" else "Annuler")) }
+        }
+        if (sent) {
+            Text(L("Merci, la fiche sera vérifiée et corrigée sous 24 heures."))
+        } else {
+            Problem.entries.forEach { option ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    .selectable(problem == option, enabled = !busy, role = Role.RadioButton) { problem = option },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(problem == option, null)
+                    Text(L(option.label), Modifier.padding(start = 12.dp))
+                }
+            }
+            if (problem == Problem.OTHER) OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(),
+                enabled = !busy, label = { Text(L("Dites-nous ce qui ne va pas")) }, isError = note.trim().length > 1000)
+            failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(enabled = !busy && problem?.accepts(note) == true, onClick = {
+                val selected = problem ?: return@Button
+                busy = true
+                scope.launch {
+                    try {
+                        failure = send(selected, note)
+                        sent = failure == null
+                    } finally { busy = false }
+                }
+            }) { Text(L("Envoyer")) }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun ReportPreview() = PreviewSurface { DataReportSheet({}) { _, _ -> null } }

@@ -47,6 +47,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
         val narratorNews: List<NarratorNews>,
         val awardSections: List<AwardSection> = emptyList(),
         val suggestions: List<Suggestion> = emptyList(),
+        val popular: List<Suggestion> = emptyList(),
         val wishlistReleases: List<UpcomingRelease> = emptyList(),
     )
 
@@ -69,6 +70,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
     /** The prizes' winners and the month's discoveries. */
     var awardSections by mutableStateOf<List<AwardSection>>(emptyList())
         private set
+    private var popular by mutableStateOf<List<Suggestion>>(emptyList())
     var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
         private set
 
@@ -123,6 +125,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
             yearReleases = it.yearReleases
             narratorNews = it.narratorNews
             awardSections = it.awardSections
+            popular = it.popular
             suggestions = it.suggestions
             wishlistReleases = it.wishlistReleases
         }
@@ -139,7 +142,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
         awards = awardSections,
         dismissed = dismissed,
         now = now,
-    )
+    ).copy(popular = popular.map(NewsCard::Discovery).filter { it.key !in dismissed })
 
     /** Every move, the books just taken marked as held. */
     val shownEvents: List<FeedEvent> get() = events.map { if (it.bookId in taken) it.copy(inLibrary = true) else it }
@@ -201,6 +204,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
         opening.upcoming.onSuccess { releases = it }
         opening.narratorNews.onSuccess { narratorNews = it }
         opening.yearReleases.onSuccess { yearReleases = it }
+        opening.popular.onSuccess { popular = it }
         opening.awards.onSuccess { awardSections = it }
         opening.discoveries.onSuccess { suggestions = it }
         opening.wishlist.onSuccess { wishlistReleases = it }
@@ -208,7 +212,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
             val message = reportError(it)
             if (events.isEmpty()) errorMessage = message
         }
-        listOf(opening.upcoming, opening.narratorNews, opening.yearReleases, opening.awards, opening.discoveries, opening.wishlist)
+        listOf(opening.upcoming, opening.narratorNews, opening.yearReleases, opening.awards, opening.popular, opening.discoveries, opening.wishlist)
             .mapNotNull { it.exceptionOrNull() }
             .distinct()
             .filter { it !== opening.feed.exceptionOrNull() && !isCancellation(it) }
@@ -316,7 +320,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
     /** "Pas intéressé" from a card's eye: black and white at once, back in colour if refused. */
     suspend fun dismiss(card: NewsCard) {
         val write: suspend () -> Unit = when (card) {
-            is NewsCard.Discovery -> ({ client.dismissSuggestion(card.suggestion.id) })
+            is NewsCard.Discovery -> ({ card.suggestion.chartKey?.let { client.dismissPopular(it) } ?: client.dismissSuggestion(card.suggestion.id) })
             is NewsCard.Award -> card.winner.key?.let { key -> { client.dismissWinner(key) } } ?: return
             else -> return
         }
@@ -327,7 +331,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
     /** The eye pressed again, or the greyed "+ Ajouter": back in colour and kept. */
     suspend fun reconsider(card: NewsCard) {
         val write: suspend () -> Unit = when (card) {
-            is NewsCard.Discovery -> ({ client.reconsiderSuggestion(card.suggestion.id) })
+            is NewsCard.Discovery -> ({ card.suggestion.chartKey?.let { client.reconsiderPopular(it) } ?: client.reconsiderSuggestion(card.suggestion.id) })
             is NewsCard.Award -> card.winner.key?.let { key -> { client.reconsiderWinner(key) } } ?: return
             else -> return
         }
@@ -405,7 +409,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
 
     private fun saveSnapshot() {
         val cache = cache ?: return
-        val snapshot = Snapshot(events.take(PAGE_SIZE), releases, yearReleases, narratorNews, awardSections, suggestions, wishlistReleases)
+        val snapshot = Snapshot(events.take(PAGE_SIZE), releases, yearReleases, narratorNews, awardSections, suggestions, popular, wishlistReleases)
         scope.launch(Dispatchers.IO) { cache.write(snapshot) }
     }
 
@@ -418,6 +422,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
         val awards: Result<List<AwardSection>>,
         val discoveries: Result<List<Suggestion>>,
         val wishlist: Result<List<UpcomingRelease>>,
+        val popular: Result<List<Suggestion>>,
     )
 
     /**
@@ -431,12 +436,12 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
                 return Opening(
                     Result.success(it.feed), Result.success(it.upcoming), Result.success(it.narratorNews),
                     Result.success(it.yearReleases), Result.success(it.awards), Result.success(it.discoveries),
-                    Result.success(it.wishlistReleases),
+                    Result.success(it.wishlistReleases), Result.success(it.popular),
                 )
             }
             val error = found.exceptionOrNull()!!
             if (!answeredWithErrors(error)) {
-                return Opening(Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error))
+                return Opening(Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error))
             }
         }
         return coroutineScope {
@@ -445,9 +450,10 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
             val narrated = async { runCatching { client.narratorNews() } }
             val released = async { runCatching { client.yearReleases() } }
             val prizes = async { runCatching { client.awards() } }
+            val charts = async { runCatching { client.popular() } }
             val picks = async { runCatching { client.discoveries() } }
             val wishlist = async { runCatching { client.wishlistReleases() } }
-            Opening(page.await(), upcoming.await(), narrated.await(), released.await(), prizes.await(), picks.await(), wishlist.await())
+            Opening(page.await(), upcoming.await(), narrated.await(), released.await(), prizes.await(), picks.await(), wishlist.await(), charts.await())
         }
     }
 

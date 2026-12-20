@@ -5,6 +5,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FriendsPickTest {
+    @Test fun noVisibleFriendClearsCachedBooks() {
+        val book = com.polyforms.shiori.shared.Book("id", "Title", listOf("A"),
+            status = com.polyforms.shiori.shared.ReadingStatus.READING)
+        val entry = FriendsShelfEntry("lea", "Léa", FriendBook(book, false))
+        val shelf = FriendsShelf(reading = listOf(entry, entry.copy(friendId = "other")))
+        assertEquals(FriendsShelf(), shelf.visibleTo(emptyList()))
+        assertEquals(listOf(entry), shelf.visibleTo(listOf("lea")).reading)
+    }
+
     @Test
     fun `an only friend stands picked, chosen or not`() {
         assertEquals("lea", FriendsPick.shown(listOf("lea"), null))

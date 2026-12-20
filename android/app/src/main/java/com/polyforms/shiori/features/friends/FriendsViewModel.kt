@@ -34,7 +34,8 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
     /** The friend picked. Null means every friend. */
     var selected by mutableStateOf<String?>(null)
         private set
-    var shelf by mutableStateOf(shelfCache(null)?.read() ?: FriendsShelf())
+    private var everyone = shelfCache(null)?.read()?.visibleTo(friends.map { it.userId }) ?: FriendsShelf()
+    var shelf by mutableStateOf(everyone)
         private set
 
     /** The reader's own shelf, for the page without a friend: what their friends will see of them. */
@@ -88,14 +89,19 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
             }
             if (current != generation) return
             friends = newFriends
+            if (pick != null && newFriends.none { it.userId == pick }) {
+                select(null)
+                return
+            }
             selected = FriendsPick.kept(newFriends.map { it.userId }, selected)
-            shelf = newShelf
+            shelf = newShelf.visibleTo(newFriends.map { it.userId }.filter { pick == null || it == pick })
+            if (selected == null) everyone = shelf
             loaded = true
             loadFailed = null
             write(newFriends, newShelf, pick)
             if (newFriends.isEmpty()) loadMyShelf()
         } catch (error: Throwable) {
-            if (isCancellation(error)) return
+            if (current != generation || isCancellation(error)) return
             val message = reportError(error)
             if (isEmpty) loadFailed = message
         } finally {
@@ -110,16 +116,19 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
     suspend fun toggle(friendId: String) {
         // The only friend cannot be let go: there is nobody else to show.
         if (friends.size < 2) return
-        selected = if (selected == friendId) null else friendId
-        shelfCache(selected)?.read()?.let { shelf = it }
-        load()
+        select(if (selected == friendId) null else friendId)
     }
 
     /** One friend alone, asked for from another tab: the pick is that friend, whatever was picked before. */
     suspend fun show(only: String) {
         if (selected == only) return
-        selected = only
-        shelfCache(selected)?.read()?.let { shelf = it }
+        select(only)
+    }
+
+    private suspend fun select(pick: String?) {
+        selected = pick
+        val ids = friends.map { it.userId }.filter { pick == null || it == pick }
+        shelf = (pick?.let { shelfCache(it)?.read() } ?: everyone).visibleTo(ids)
         load()
     }
 
@@ -142,6 +151,8 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
             client.remove(friendId)
             friends = friends.filter { it.userId != friendId }
             selected = FriendsPick.kept(friends.map { it.userId }, selected)
+            everyone = everyone.visibleTo(friends.map { it.userId })
+            if (selected == null) shelf = everyone
             DataChanges.post(null)
         } catch (error: Throwable) {
             if (!isCancellation(error)) errorMessage = reportError(error)
@@ -160,7 +171,7 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
     private fun shelfCache(pick: String?): SnapshotCache<FriendsShelf>? {
         if (!caching) return null
         val key = pick ?: "all"
-        return SnapshotCache("friends-tab-shelf-$key", 1, FriendsShelf.serializer())
+        return SnapshotCache("friends-tab-shelf-$key", 2, FriendsShelf.serializer())
     }
 
     private fun write(friends: List<Friend>, shelf: FriendsShelf, pick: String?) {

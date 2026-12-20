@@ -34,11 +34,13 @@ import com.polyforms.shiori.shared.reportError
  * opens — shared by every reader, paid the first time anybody opens it — and what the reader makes
  * of it: on their pile, read already, or on their wishlist.
  */
-class AuthorWorkViewModel(val work: AuthorWork, item: ReleaseItem, author: String, private val client: DiscoverClient) {
+class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, author: String, private val client: DiscoverClient) {
     val author: String = work.author ?: author
     private val describer = ReleaseDescriber(work.release(author)) { client.describe(item) }
 
     /** The work as the rail drew it, then as the server described it. */
+    val releaseKey get() = describer.release.key
+    fun drawCover(url: String) = describer.drawCover(url)
     val shown: Book get() = describer.release.book("work-${work.id}")
     val storeURL: String? get() = describer.release.storeURL
     val isDescribing: Boolean get() = describer.isDescribing
@@ -67,28 +69,30 @@ class AuthorWorkViewModel(val work: AuthorWork, item: ReleaseItem, author: Strin
     private val isAudio get() = work.format == ReleaseFormat.AUDIOBOOK
 
     /** The book as it lands on the reader's side: what the page showed of it, found on its author's or narrator's page. */
-    private fun draft(status: ReadingStatus): BookDraft {
+    private fun draft(status: ReadingStatus, selected: BookFormat): BookDraft {
+        val isAudio = selected == BookFormat.AUDIOBOOK
         val shown = shown
         return BookDraft(
             title = shown.title,
             authors = listOf(author),
-            format = if (isAudio) BookFormat.AUDIOBOOK else BookFormat.BOOK,
+            format = selected,
             media = if (isAudio) emptyList() else BookDraft(shown.title).media,
             language = shown.language ?: work.language,
-            isbn13 = shown.isbn13,
+            isbn13 = shown.isbn13.takeIf { selected == shown.format },
             coverURL = shown.coverURL,
             status = status,
             // A saga's first volume joins the saga the Series tab and the saga screen know.
             series = shown.series ?: work.series,
-            origin = BookOrigin(BookOrigin.Kind.AUTHOR),
+            origin = BookOrigin(if (item is ReleaseItem.AcclaimedBook) BookOrigin.Kind.DISCOVER else BookOrigin.Kind.AUTHOR),
         ).filled(shown)
     }
 
-    suspend fun add(addition: UnownedBookAddition) {
-        if (addition == UnownedBookAddition.WISHLIST) return toggleWish()
+    suspend fun add(addition: UnownedBookAddition, selected: BookFormat) {
+        val isAudio = selected == BookFormat.AUDIOBOOK
+        if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val read = addition == UnownedBookAddition.READ
         try {
-            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ))
+            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected))
             changedLibrary = true
             taken = if (read) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)
         } catch (error: Throwable) {
@@ -106,7 +110,7 @@ class AuthorWorkViewModel(val work: AuthorWork, item: ReleaseItem, author: Strin
         }
     }
 
-    suspend fun toggleWish() {
+    suspend fun toggleWish(selected: BookFormat = shown.format) {
         try {
             val id = wishId
             if (id != null) {
@@ -114,7 +118,7 @@ class AuthorWorkViewModel(val work: AuthorWork, item: ReleaseItem, author: Strin
                 wishId = null
                 isWished = false
             } else {
-                wishId = client.wish(draft(ReadingStatus.TO_READ), Wish.Origin.AUTHOR, author)
+                wishId = client.wish(draft(ReadingStatus.TO_READ, selected), if (item is ReleaseItem.AcclaimedBook) Wish.Origin.DISCOVERY else Wish.Origin.AUTHOR, author)
                 isWished = true
             }
         } catch (error: Throwable) {
@@ -148,7 +152,12 @@ fun AuthorWorkScreen(
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
     DisposableEffect(Unit) { onDispose { if (viewModel.changedLibrary) onChanged() } }
+    var pickingCover by remember(viewModel) { mutableStateOf(false) }
+    if (pickingCover) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
+        viewModel.shown, viewModel.releaseKey, onDismiss = { pickingCover = false }, onChosen = viewModel::drawCover,
+    )
     AuthorWorkPage(
+        onChooseCover = { pickingCover = true },
         shown = viewModel.shown,
         storeURL = viewModel.storeURL,
         isDescribing = viewModel.isDescribing,
@@ -157,7 +166,7 @@ fun AuthorWorkScreen(
         refusals = viewModel.refusals,
         onAdd = viewModel::add,
         onUndo = viewModel::undoAdd,
-        onToggleWish = viewModel::toggleWish,
+        onToggleWish = { viewModel.toggleWish() },
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,

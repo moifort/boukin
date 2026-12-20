@@ -27,6 +27,9 @@ import com.polyforms.shiori.shared.PushRegistrar
  * it needs inline. The writes answer the id of what they made, which a second tap takes back.
  */
 interface NewsClient {
+    suspend fun popular(): List<com.polyforms.shiori.features.discover.Suggestion> = emptyList()
+    suspend fun dismissPopular(key: String) {}
+    suspend fun reconsiderPopular(key: String) {}
     suspend fun feed(after: String?, limit: Int): CursorPage<FeedEvent>
     suspend fun upcoming(): List<UpcomingRelease>
 
@@ -88,6 +91,9 @@ interface NewsClient {
 
     companion object {
         val live: NewsClient = object : NewsClient {
+            override suspend fun popular() = com.polyforms.shiori.features.discover.AcclaimedApi.books()
+            override suspend fun dismissPopular(key: String) = com.polyforms.shiori.features.discover.AcclaimedApi.dismiss(key)
+            override suspend fun reconsiderPopular(key: String) = com.polyforms.shiori.features.discover.AcclaimedApi.reconsider(key)
             override suspend fun feed(after: String?, limit: Int) = NewsApi.feed(after, limit)
             override suspend fun upcoming() = NewsApi.upcoming()
             override suspend fun yearReleases() = NewsApi.yearReleases()

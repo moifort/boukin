@@ -43,7 +43,8 @@ fun FriendWishPage(
     taken: TakenState? = null,
     isWished: Boolean = false,
     refusals: Int = 0,
-    onAdd: suspend (UnownedBookAddition) -> Unit,
+    onChooseCover: (() -> Unit)? = null,
+    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
     /** Its saga's volumes, this book in its place; empty draws no row. */
@@ -66,6 +67,7 @@ fun FriendWishPage(
     }
     UnownedBookPage(
         book = shown,
+        onChooseCover = onChooseCover,
         releaseDate = null,
         store = storeURL?.let { UnownedBookStore(it, isAudible = wish.format == BookFormat.AUDIOBOOK) },
         isAlerted = false,
@@ -79,7 +81,7 @@ fun FriendWishPage(
         isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = onAdd,
+        onAddInFormat = onAdd,
         isWished = isWished,
         onToggleWish = onToggleWish,
         taken = taken,
@@ -104,7 +106,7 @@ private fun FriendWishPagePreview() = PreviewSurface {
         wish.release.book("wish-${wish.id}"),
         storeURL = null,
         isDescribing = false,
-        onAdd = {},
+        onAdd = { _, _ -> },
         onToggleWish = {},
     )
 }

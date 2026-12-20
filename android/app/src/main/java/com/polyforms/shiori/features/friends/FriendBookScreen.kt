@@ -108,6 +108,13 @@ class FriendBookViewModel(
     /** The awaits sent and not answered yet: giving one up waits for the server's id. */
     private val awaiting = mutableMapOf<ReleaseFormat, Deferred<AwaitedEdition?>>()
 
+    fun drawCover(url: String) {
+        val current = entry ?: return
+        val updated = current.copy(book = current.book.copy(coverURL = url))
+        entry = updated
+        scope.launch(Dispatchers.IO) { cache.write(updated) }
+    }
+
     suspend fun load() {
         isLoading = true
         errorMessage = null
@@ -261,7 +268,11 @@ fun FriendBookScreen(
     LaunchedEffect(viewModel.entry?.book?.series?.id) { viewModel.loadSagaVolumes() }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
+        var choosing by remember(bookId) { mutableStateOf(false) }
         val entry = viewModel.entry
+        if (choosing && entry != null) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
+            entry.book, null, onDismiss = { choosing = false }, onChosen = viewModel::drawCover,
+        )
         val errorMessage = viewModel.errorMessage
         when {
             viewModel.isLoading && entry == null -> LoadingScreen()
@@ -304,6 +315,9 @@ fun FriendBookScreen(
         // at its buttons' height.
         ScreenBar {
             entry?.let { shown ->
+                if (!viewModel.isPartial) com.polyforms.shiori.features.discover.components.organisms.UnownedBookActionsMenu(
+                    onChooseCover = { choosing = true }, book = shown.book, place = com.polyforms.shiori.features.book.ReportPlace.FRIEND,
+                )
                 // A tap opens the friend's own page.
                 FriendToolbarTag(friendName, shown.ownerAvatar, Modifier.semantics { contentDescription = L("Chez %@", friendName) }) {
                     navigator.push { FriendScreen(friendId, friendName, shown.ownerAvatar) }

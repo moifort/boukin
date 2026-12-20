@@ -164,53 +164,57 @@ fun BookScreen(
         val book = viewModel.book
         when {
             book != null -> {
-                BookPage(
-                    book = book,
-                    isSaving = viewModel.isSaving,
-                    refusals = viewModel.refusals,
-                    onSetStatus = { status -> run { viewModel.setStatus(status) } },
-                    onRate = { sheet = Sheet.Rating },
-                    onOpenSeries = { book.series?.let { s -> navigator.push { SeriesScreen(s.id, opening = SeriesOpening.of(book)) } } },
-                    onEdit = { sheet = Sheet.Edit },
-                    onEditGenre = { sheet = Sheet.Genre },
-                    onEditRecommendation = { sheet = Sheet.Recommendation },
-                    onEditNote = { composingNote = true },
-                    onEditField = { sheet = Sheet.Field(it) },
-                    onOpenProgress = { sheet = Sheet.Progress },
-                    seriesVolumes = viewModel.sagaVolumes.map { item ->
-                        if (item is SeriesStripItem.Owned && item.book.id == book.id) SeriesStripItem.Owned(book) else item
-                    },
-                    isCataloguingSaga = viewModel.isCataloguingSaga,
-                    onOpenVolume = { volume -> navigator.push { BookScreen(volume.id, client = client, seed = volume) } },
-                    onOpenAuthor = { author -> navigator.push { AuthorScreen(author.key, author.name) } },
-                    onOpenNarrator = { narrator -> navigator.push { NarratorScreen(narrator.key, narrator.name) } },
-                    awaited = viewModel.offer.awaited,
-                    onOpenAwaited = { edition -> navigator.push { AwaitedEditionScreen(edition) { scope.launch { viewModel.stopAwaiting(edition) } } } },
-                    onStopAwaiting = { edition -> scope.launch { viewModel.stopAwaiting(edition) } },
-                    isComposingNote = composingNote,
-                    onOpenLacking = { volume ->
-                        book.series?.let { series ->
-                            val saga = sagaHolding(book, series, viewModel.ownedVolumeCount)
-                            navigator.push { AnnouncedVolumeScreen(saga, volume) }
-                        }
-                    },
-                    // The play button of an Audible audiobook: it leads the hero, the state as the
-                    // player says it. Android keeps no download (Audible refuses it), so no tag.
-                    listening = ListeningButtonState.of(book, player)?.let { HeroListening(it.title, it.symbol, it.isQueueable) },
-                    onListen = { ListeningButtonState.of(book, player)?.let { state -> player?.press(state, book) } },
-                    // « À la suite »: first in the player's queue, at the head of "En cours" when under way.
-                    onQueueNext = ListeningTitle.of(book)?.let { title ->
-                        {
-                            player?.queuedNext(title.asin)
-                            run { viewModel.queueNext() }
-                        }
-                    },
-                    isDownloaded = false,
-                    onRecommendToFriend = if (canRecommend(book)) ({ openRecommendToFriend() }) else null,
-                    hasRecommended = hasRecommended,
-                    friendOpinions = viewModel.friendOpinions,
-                    completion = viewModel.completion,
-                )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides CommunityRatingSources.owned,
+                ) {
+                    BookPage(
+                        book = book,
+                        isSaving = viewModel.isSaving,
+                        refusals = viewModel.refusals,
+                        onSetStatus = { status -> run { viewModel.setStatus(status) } },
+                        onRate = { sheet = Sheet.Rating },
+                        onOpenSeries = { book.series?.let { s -> navigator.push { SeriesScreen(s.id, opening = SeriesOpening.of(book)) } } },
+                        onEdit = { sheet = Sheet.Edit },
+                        onEditGenre = { sheet = Sheet.Genre },
+                        onEditRecommendation = { sheet = Sheet.Recommendation },
+                        onEditNote = { composingNote = true },
+                        onEditField = { sheet = Sheet.Field(it) },
+                        onOpenProgress = { sheet = Sheet.Progress },
+                        seriesVolumes = viewModel.sagaVolumes.map { item ->
+                            if (item is SeriesStripItem.Owned && item.book.id == book.id) SeriesStripItem.Owned(book) else item
+                        },
+                        isCataloguingSaga = viewModel.isCataloguingSaga,
+                        onOpenVolume = { volume -> navigator.push { BookScreen(volume.id, client = client, seed = volume) } },
+                        onOpenAuthor = { author -> navigator.push { AuthorScreen(author.key, author.name) } },
+                        onOpenNarrator = { narrator -> navigator.push { NarratorScreen(narrator.key, narrator.name) } },
+                        awaited = viewModel.offer.awaited,
+                        onOpenAwaited = { edition -> navigator.push { AwaitedEditionScreen(edition) { scope.launch { viewModel.stopAwaiting(edition) } } } },
+                        onStopAwaiting = { edition -> scope.launch { viewModel.stopAwaiting(edition) } },
+                        isComposingNote = composingNote,
+                        onOpenLacking = { volume ->
+                            book.series?.let { series ->
+                                val saga = sagaHolding(book, series, viewModel.ownedVolumeCount)
+                                navigator.push { AnnouncedVolumeScreen(saga, volume) }
+                            }
+                        },
+                        // The play button of an Audible audiobook: it leads the hero, the state as the
+                        // player says it. Android keeps no download (Audible refuses it), so no tag.
+                        listening = ListeningButtonState.of(book, player)?.let { HeroListening(it.title, it.symbol, it.isQueueable) },
+                        onListen = { ListeningButtonState.of(book, player)?.let { state -> player?.press(state, book) } },
+                        // « À la suite »: first in the player's queue, at the head of "En cours" when under way.
+                        onQueueNext = ListeningTitle.of(book)?.let { title ->
+                            {
+                                player?.queuedNext(title.asin)
+                                run { viewModel.queueNext() }
+                            }
+                        },
+                        isDownloaded = false,
+                        onRecommendToFriend = if (canRecommend(book)) ({ openRecommendToFriend() }) else null,
+                        hasRecommended = hasRecommended,
+                        friendOpinions = viewModel.friendOpinions,
+                        completion = viewModel.completion,
+                    )
+                }
                 // Back puts the note away, as cancelling it does.
                 BackHandler(enabled = composingNote) { composingNote = false }
                 // Above the tab bar and the title playing while the keyboard is down, as iOS insets it over them.

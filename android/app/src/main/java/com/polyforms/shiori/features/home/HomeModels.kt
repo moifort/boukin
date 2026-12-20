@@ -98,6 +98,7 @@ data class HomeOpening(
     val discoveries: com.polyforms.shiori.features.discover.MonthlyDiscoveries,
     /** What the hero asks the reader to set up, in the order it asks. */
     val prompts: List<HomePrompt> = emptyList(),
+    val popular: List<com.polyforms.shiori.features.discover.Suggestion> = emptyList(),
 )
 
 /**

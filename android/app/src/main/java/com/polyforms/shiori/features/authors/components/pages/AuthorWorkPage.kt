@@ -29,7 +29,8 @@ fun AuthorWorkPage(
     taken: TakenState? = null,
     isWished: Boolean = false,
     refusals: Int = 0,
-    onAdd: suspend (UnownedBookAddition) -> Unit,
+    onChooseCover: (() -> Unit)? = null,
+    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
     /** Its saga's volumes, this book in its place; empty draws no row. */
@@ -50,6 +51,7 @@ fun AuthorWorkPage(
     }
     UnownedBookPage(
         book = shown,
+        onChooseCover = onChooseCover,
         releaseDate = null,
         store = storeURL?.let { UnownedBookStore(it, isAudible = shown.format == BookFormat.AUDIOBOOK) },
         isAlerted = false,
@@ -63,7 +65,7 @@ fun AuthorWorkPage(
         isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = onAdd,
+        onAddInFormat = onAdd,
         isWished = isWished,
         onToggleWish = onToggleWish,
         taken = taken,
@@ -79,5 +81,5 @@ fun AuthorWorkPage(
 @Composable
 private fun AuthorWorkPagePreview() = PreviewSurface {
     val work = DebugFixtures.authorPage.booksNotHeld[0]
-    AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), storeURL = "https://www.amazon.fr", isDescribing = false, onAdd = {}, onToggleWish = {})
+    AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), storeURL = "https://www.amazon.fr", isDescribing = false, onAdd = { _, _ -> }, onToggleWish = {})
 }

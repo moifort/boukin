@@ -1,12 +1,19 @@
 package com.polyforms.shiori.features.friends.components.pages
 
 import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.features.home.daysAgo
 import com.polyforms.shiori.features.friends.FriendShelfFilter
 import com.polyforms.shiori.features.library.BookShelf
 import com.polyforms.shiori.shared.book.backdropFrame
 import com.polyforms.shiori.shared.platform.pageEndRoom
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.key
+import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
+import com.polyforms.shiori.shared.components.organisms.BookCover
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,22 +93,7 @@ sealed interface FriendsAction {
     data object Refresh : FriendsAction
 }
 
-/**
- * The Amis tab, as the Library tab lays itself out: the friends' avatars at the top, which narrow
- * the whole page — nobody picked shows every friend, one tapped narrows it to that friend alone —
- * then, for one friend, the row of their page, and the rails: what they are reading, what they
- * hearted, what they finished, what waits on their pile. A rail with nothing in it is not drawn.
- * One friend shown, a rail's title opens their "Livres" on what it shows; with every friend shown,
- * each cover says whose it is.
- *
- * Nobody shown sharing a book — a friend who added none, or keeps every one to themselves — the
- * rows and rails give way to an empty state: the rows would only open empty pages.
- *
- * Without a friend, the page invites one: the reader's avatar among empty places, and what their
- * friends will see of their shelf.
- *
- * [scroll] is the bar's: it goes away as the page scrolls down.
- */
+/** The selected readers share a vertical pager, followed by their favourites, finished books and pile. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FriendsPage(
@@ -151,7 +143,7 @@ fun FriendsPage(
                     if (hasNoFriend) {
                         FriendsEmptyInvite(myShelf, isInviting, onInvite = { onAction(FriendsAction.Invite) }, onOpenMyBook = { send(FriendsAction.OpenMyBook(it)) }, top = top)
                     } else {
-                        Content(friends, selected, shelf, soleFriend, welcomed, top, ::send)
+                        Content(friends, selected, shelf, soleFriend, welcomed, top, isWaiting, ::send)
                     }
                 }
             }
@@ -161,12 +153,13 @@ fun FriendsPage(
 }
 
 @Composable
-private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShelf, soleFriend: Friend?, welcomed: String?, top: Dp, send: (FriendsAction) -> Unit) {
+private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShelf, soleFriend: Friend?, welcomed: String?, top: Dp, waiting: Boolean, send: (FriendsAction) -> Unit) {
+    val pager = key(selected) { rememberPagerState { shelf.reading.size } }
     val ground = Shiori.colors.background
     val sharesNothing = sharesNothing(friends, shelf, soleFriend)
     Box(Modifier.fillMaxWidth()) {
         // The colours under the avatars: the first book in progress, or the first of any rail.
-        val backdrop = (shelf.reading.firstOrNull() ?: shelf.favorites.firstOrNull() ?: shelf.finished.firstOrNull() ?: shelf.pile.firstOrNull())?.book?.book?.coverURL
+        val backdrop = (shelf.reading.getOrNull(pager.currentPage) ?: shelf.finished.firstOrNull() ?: shelf.favorites.firstOrNull() ?: shelf.pile.firstOrNull())?.book?.book?.coverURL
         // iOS's 760 points raised by 300: what is left of it below the bar.
         CoverBackdrop(backdrop, Modifier.backdropFrame(top + 460.dp), fadeHeight = 160.dp, ground = ground)
         Column(Modifier.fillMaxWidth().padding(top = top + 4.dp, bottom = pageEndRoom()), verticalArrangement = Arrangement.spacedBy(30.dp)) {
@@ -180,12 +173,20 @@ private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShel
                         onRemove = { send(FriendsAction.Remove(it)) },
                         onOpen = { id -> friends.firstOrNull { it.userId == id }?.let { send(FriendsAction.OpenFriend(it)) } },
                     ) { send(FriendsAction.Toggle(it)) }
-                    AnimatedVisibility(soleFriend != null && !sharesNothing, enter = fadeIn(), exit = fadeOut()) {
-                        // Their page: their books, series, pile, wishlist and statistics. The avatar above already names them.
-                        Column(Modifier.padding(horizontal = 20.dp)) {
-                            LinkRow("person.crop.circle", L("Détails")) { soleFriend?.let { send(FriendsAction.OpenFriend(it)) } }
-                        }
-                    }
+                }
+            }
+            if (shelf.reading.isNotEmpty()) {
+                VerticalPager(pager, Modifier.fillMaxWidth().height(180.dp), key = { shelf.reading[it].id }) { index ->
+                    val entry = shelf.reading[index]
+                    ReadingHero(entry, friends.firstOrNull { it.userId == entry.friendId }, index, shelf.reading.size, send)
+                }
+            } else if (shelf.finished.isNotEmpty()) {
+                val last = shelf.finished.first()
+                ReadingHero(last, friends.firstOrNull { it.userId == last.friendId }, 0, 0, send, soleFriend != null)
+            } else if (!waiting && friends.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (!sharesNothing) Text(L("Aucune lecture en cours"), color = Shiori.colors.secondaryLabel)
+                    soleFriend?.let { ProfileButton(it, send) }
                 }
             }
             if (sharesNothing) {
@@ -219,7 +220,6 @@ private fun NothingShared(soleFriend: Friend?, modifier: Modifier = Modifier) {
 /** One friend shown speaks of them in the singular, several in the plural. */
 @Composable
 private fun Rails(shelf: FriendsShelf, friends: List<Friend>, isOne: Boolean, send: (FriendsAction) -> Unit, onSeeAll: ((FriendShelfFilter) -> Unit)? = null) {
-    Rail(L("Lecture en cours"), shelf.reading, PosterLabel.Context.RECENT, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Status(ReadingStatus.READING)) } })
     // The title says they are hearted: the foot names the genre instead.
     Rail(L("Derniers coups de cœur"), shelf.favorites, PosterLabel.Context.GENRE, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Loved) } })
     Rail(L("Terminés récemment"), shelf.finished, PosterLabel.Context.READ, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Status(ReadingStatus.READ)) } })
@@ -244,17 +244,62 @@ private fun Rail(title: String, entries: List<FriendsShelfEntry>, context: Poste
     ) { item -> entries.firstOrNull { it.id == item.id }?.let { send(FriendsAction.OpenBook(it)) } }
 }
 
-/** A row of the Library's ways in, as its "Livres" and "Séries". */
 @Composable
-private fun LinkRow(symbol: String, title: String, onClick: () -> Unit) {
-    val colors = Shiori.colors
-    Box(Modifier.fillMaxWidth().height(52.dp).plainClickable(onClick = onClick)) {
-        Row(Modifier.fillMaxWidth().align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { Icon(Symbol(symbol), null, Modifier.size(22.dp), tint = colors.label) }
-            Text(title, style = Shiori.type.title3, color = colors.label, modifier = Modifier.weight(1f))
-            Icon(Symbol("chevron.right"), null, Modifier.size(16.dp), tint = colors.tertiaryLabel)
+private fun ProfileButton(friend: Friend, send: (FriendsAction) -> Unit) {
+    val name = friend.firstName.orEmpty()
+    val title = when {
+        name.isBlank() -> L("Voir la fiche")
+        name.first().lowercaseChar() in "aeiouyàâäéèêëîïôöùûüh" -> L("Voir la fiche d’%@", name)
+        else -> L("Voir la fiche de %@", name)
+    }
+    Row(Modifier.background(Shiori.colors.label.copy(alpha = 0.1f), CircleShape)
+        .plainClickable { send(FriendsAction.OpenFriend(friend)) }.padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        AccountAvatarView(friend.avatar, friend.displayName, 34.dp)
+        Text(title, style = Shiori.type.subheadline, maxLines = 1, color = Shiori.colors.label)
+        Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = Shiori.colors.secondaryLabel)
+    }
+}
+
+@Composable
+private fun ReadingHero(entry: FriendsShelfEntry, owner: Friend?, index: Int, count: Int, send: (FriendsAction) -> Unit, single: Boolean = false) {
+    val book = entry.book.book
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        BookCover(book, 108.dp, Modifier.plainClickable { send(FriendsAction.OpenBook(entry)) }, isBound = true)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().plainClickable { send(FriendsAction.OpenBook(entry)) }) {
+                Text(if (count == 0) L(if (single) "Entre deux lectures" else "Personne ne lit en ce moment") else if (count == 1) L("Lecture en cours") else L("En cours · %lld sur %lld", index + 1, count),
+                    style = Shiori.type.footnote, color = Shiori.colors.label, maxLines = 1)
+                Text(book.title, style = Shiori.type.title2, maxLines = 2, color = Shiori.colors.label)
+                Text(listOfNotNull(book.authorLine, book.series?.volume?.let { L("Tome %lld", it) }).joinToString(" · "),
+                    style = Shiori.type.subheadline, color = Shiori.colors.secondaryLabel, maxLines = 1)
+            }
+            if (count > 0) {
+                val duration = when (val days = (book.startedAt ?: book.shelvedAt)?.daysAgo()) {
+                    null -> PosterLabel.of(book, PosterLabel.Context.RECENT).caption
+                    0 -> L("Aujourd'hui")
+                    1 -> L("Depuis hier")
+                    else -> L("Depuis %lld jours", days)
+                }
+                Text(duration, style = Shiori.type.footnote, color = Shiori.colors.secondaryLabel, maxLines = 1)
+            }
+            if (count == 0) (book.finishedAt ?: book.shelvedAt)?.daysAgo()?.let { days ->
+                Text(when (days) {
+                    0 -> L("Terminé aujourd'hui")
+                    1 -> L("Terminé hier")
+                    else -> L("Terminé il y a %lld jours", days)
+                }, style = Shiori.type.footnote, color = Shiori.colors.secondaryLabel)
+            }
+            owner?.let { ProfileButton(it, send) }
         }
-        ShioriDivider(Modifier.align(Alignment.BottomStart).padding(start = 44.dp))
+        if (count > 1) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val start = (index - 3).coerceIn(0, (count - 7).coerceAtLeast(0))
+            for (page in start until minOf(start + 7, count)) {
+                Box(Modifier.width(6.dp).height(if (page == index) 20.dp else 6.dp)
+                    .background(Shiori.colors.label.copy(alpha = if (page == index) 1f else 0.35f), CircleShape))
+            }
+        }
     }
 }
 
