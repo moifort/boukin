@@ -249,6 +249,8 @@ sealed interface HomeHeroItem {
 val Suggestion.tile: Book
     get() = Book(
         id = "suggestion-$id",
+        communityRating = chartRating,
+        language = release.language,
         title = title,
         authors = authors,
         format = if (format == com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else BookFormat.BOOK,
@@ -652,6 +654,7 @@ private fun PageTop(
             if (meta.isNotEmpty()) {
                 Text(meta, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
             }
+            if (whyChosen != null || cover.communityRating != null) com.polyforms.shiori.shared.components.molecules.CommunityRatingLine(cover)
             if (!reason.isNullOrEmpty()) {
                 Text(reason, style = Shiori.type.subheadline, color = heroInk(0.7f), modifier = Modifier.padding(top = 8.dp))
             }
