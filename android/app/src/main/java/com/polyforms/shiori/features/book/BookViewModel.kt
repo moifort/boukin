@@ -217,6 +217,11 @@ class BookViewModel(
 
     suspend fun rate(stars: Double) = mutate(showing = { it.copy(rating = stars) }) { client.rate(bookId, stars) }
 
+    /** Clear only the rating, keeping the book on its current shelf. */
+    suspend fun removeRating() = mutate(showing = { it.copy(rating = null) }) {
+        checkNotNull(client.save(bookId, BookCorrection(), RatingChange.Unrate))
+    }
+
     /**
      * Saves the edit form: the status when it moved, the corrected facts, then the rating when it
      * moved. Returns false when a call failed, so the form stays open.
