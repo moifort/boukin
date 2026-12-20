@@ -391,7 +391,7 @@ struct UnownedBookPage: View {
         isSending = true
         Task {
             let sent = Task { await call() }
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: .addMenuFold)
             withAnimation(.bouncy(duration: 0.35)) {
                 shownTaken = taken
                 shownAdded = added

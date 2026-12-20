@@ -524,7 +524,7 @@ struct HomeHeroCarousel: View {
         Task {
             let accepted = Task { await onTakeRecommendation(recommendation, choice) }
             // Drawn while the menu folds back into the button, it went unseen.
-            if choice != nil { try? await Task.sleep(for: .milliseconds(450)) }
+            if choice != nil { try? await Task.sleep(for: .addMenuFold) }
             // The button animates the change itself.
             takenRecommendations[id] = .some(choice?.taken)
             if !(await accepted.value) {

@@ -204,7 +204,7 @@ final class DiscoveryChoices {
         let before = marks[id]
         Task {
             let accepted = Task { await ask(item, choice) }
-            if button == .add { try? await Task.sleep(for: .milliseconds(450)) }
+            if button == .add { try? await Task.sleep(for: .addMenuFold) }
             withAnimation(.snappy) { marks[id] = .some(mark) }
             let taken = await accepted.value
             withAnimation(.snappy) {

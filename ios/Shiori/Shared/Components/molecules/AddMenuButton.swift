@@ -128,98 +128,116 @@ struct AddMenuButton<MenuItems: View>: View {
     var onUndo: (() -> Void)? = nil
     @ViewBuilder let menu: () -> MenuItems
 
-    /// Bumped as the capsule appears: its icon plays its gesture then.
+    /// Bumped as a choice is said: its icon plays its gesture then.
     @State private var capsuleShown = 0
     /// The capsule was tapped: its dialog asks before undoing.
     @State private var confirmsUndo = false
 
+    /// One button throughout, whatever it says: the menu's own, its label
+    /// morphing in place — the "+" turns into the chosen entry's icon, the
+    /// words slide in, the white fill melts into glass and the circle
+    /// stretches into a capsule. Two buttons swapped (a Menu for a Button)
+    /// would cross over: glass does not fade, so the "+" stayed drawn over
+    /// the capsule until it vanished in one frame. Once a choice is made, or
+    /// the book turned down, a clear button laid over the menu takes the tap.
     var body: some View {
-        Group {
-            if let done {
-                capsule(done)
-                    .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
-            } else if isTurnedDown {
-                Button(action: onReconsider) { addLabel }
-                    .buttonStyle(addStyle)
-                    .opacity(0.45)
-                    .accessibilityLabel("Ajouter")
-                    .accessibilityHint("Le livre vous intéresse finalement")
-                    .accessibilityIdentifier("add-menu")
-            } else {
-                Menu { menu() } label: { addLabel }
-                    .menuStyle(.button)
-                    .buttonStyle(addStyle)
-                    .opacity(isDisabled ? 0.45 : 1)
-                    .disabled(isDisabled)
-                    .accessibilityLabel("Ajouter")
-                    .accessibilityIdentifier("add-menu")
+        Menu { menu() } label: { label }
+            .menuStyle(.button)
+            .buttonStyle(style)
+            .disabled(isDisabled)
+            .allowsHitTesting(done == nil && !isTurnedDown)
+            .accessibilityHidden(done != nil || isTurnedDown)
+            .accessibilityLabel("Ajouter")
+            .accessibilityIdentifier("add-menu")
+            .overlay { tapOverlay }
+            .opacity(isDisabled || (isTurnedDown && done == nil) ? 0.45 : 1)
+            .animation(.bouncy(duration: 0.4), value: done)
+            .animation(.smooth(duration: 0.25), value: isTurnedDown)
+            .refusalShake(trigger: refusals)
+            .sensoryFeedback(trigger: done) { _, done in
+                done != nil ? .success : .impact(weight: .light)
             }
-        }
-        .animation(.bouncy(duration: 0.35), value: done)
-        .refusalShake(trigger: refusals)
-        .sensoryFeedback(trigger: done) { _, done in
-            done != nil ? .success : .impact(weight: .light)
-        }
+            .onChange(of: done) { _, done in
+                if done != nil { capsuleShown += 1 }
+            }
     }
 
     private var height: CGFloat { size == .card ? 28 : 50 }
     private var font: Font { size == .card ? .caption.weight(.semibold) : .headline }
+    private var iconFont: Font { size == .card ? .caption.weight(.semibold) : .title3.weight(.medium) }
+    private var padding: CGFloat { size == .card ? 10 : 20 }
 
-    private var addStyle: ActionButtonStyle {
-        if isRound { return ActionButtonStyle(fill: .glass, shape: .circle, height: height) }
-        if isGlass { return ActionButtonStyle(fill: .glass, shape: .capsule, height: height) }
-        return ActionButtonStyle(fill: .white, height: height, isRaised: size == .page)
+    /// Round while it says nothing but its icon: the "+" beside a store, or
+    /// a choice said by its icon alone.
+    private var isIconOnly: Bool { done == nil ? isRound : saysDoneByIcon }
+
+    /// A capsule drawn by the label itself (a circle is a capsule as wide as
+    /// it is high), so the shape stretches rather than being swapped.
+    private var style: ActionButtonStyle {
+        let isWhite = done == nil && !isRound && !isGlass
+        return ActionButtonStyle(
+            fill: isWhite ? .white : .glass,
+            shape: .capsule,
+            isBare: true,
+            isRaised: isWhite && size == .page
+        )
     }
 
-    private var addLabel: some View {
-        Group {
-            if isRound {
-                Image(systemName: "plus")
-                    .font(size == .card ? .caption.weight(.semibold) : .title3.weight(.medium))
-            } else {
-                HStack(spacing: size == .card ? 5 : 8) {
-                    Image(systemName: "plus")
-                    Text("Ajouter")
-                }
-                .font(font)
-                .lineLimit(1)
-                .fixedSize()
+    private var label: some View {
+        HStack(spacing: isIconOnly ? 0 : (size == .card ? 5 : 8)) {
+            Image(systemName: done?.symbol ?? "plus")
+                .font(isIconOnly ? iconFont : font)
+                .contentTransition(.symbolEffect(.replace))
+                .iconGesture(done?.gesture ?? .hop, trigger: capsuleShown)
+            if !isIconOnly {
+                Text(done?.title ?? "Ajouter")
+                    .font(font)
+                    .contentTransition(.interpolate)
+                    .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
             }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, isIconOnly ? 0 : padding)
+        .frame(minWidth: height, minHeight: height)
+    }
+
+    /// Takes the tap once the menu has nothing to offer: a choice to take
+    /// back, or a refusal to reconsider.
+    @ViewBuilder private var tapOverlay: some View {
+        if done != nil || isTurnedDown {
+            Button(action: activate) { Color.clear.contentShape(.capsule) }
+                .buttonStyle(.plain)
+                .allowsHitTesting(done == nil || onUndo != nil)
+                .accessibilityLabel(done.map { Text($0.accessibilityTitle) } ?? Text("Ajouter"))
+                .accessibilityHint(accessibilityHint)
+                .accessibilityIdentifier(done == nil ? "add-menu" : "add-taken")
+                // Attached to the button, as "Supprimer" asks: the dialog rises
+                // from the button that asked, and nothing changes until confirmed.
+                .confirmationDialog(
+                    done?.undoQuestion ?? "", isPresented: $confirmsUndo, titleVisibility: .visible
+                ) {
+                    if let done {
+                        Button(done.undoAction, role: .destructive) { onUndo?() }
+                            .accessibilityIdentifier("add-taken-confirm")
+                    }
+                    Button("Annuler", role: .cancel) {}
+                }
         }
     }
 
-    /// What was done, in words beside its icon, on glass; a second tap asks
-    /// before undoing it.
-    private func capsule(_ done: TakenState) -> some View {
-        Button { confirmsUndo = true } label: {
-            if saysDoneByIcon {
-                Image(systemName: done.symbol)
-                    .font(size == .card ? .caption.weight(.semibold) : .title3.weight(.medium))
-                    .iconGesture(done.gesture, trigger: capsuleShown)
-            } else {
-                HStack(spacing: size == .card ? 5 : 8) {
-                    Image(systemName: done.symbol)
-                        .iconGesture(done.gesture, trigger: capsuleShown)
-                    Text(done.title)
-                }
-                .lineLimit(1)
-                .fixedSize()
-                .font(font)
-            }
+    private func activate() {
+        if done != nil {
+            if onUndo != nil { confirmsUndo = true }
+        } else if isTurnedDown {
+            onReconsider()
         }
-        .buttonStyle(ActionButtonStyle(fill: .glass, shape: saysDoneByIcon ? .circle : .capsule, height: height))
-        .allowsHitTesting(onUndo != nil)
-        .onAppear { capsuleShown += 1 }
-        .accessibilityLabel(Text(done.accessibilityTitle))
-        .accessibilityHint(onUndo == nil ? "" : String(localized: "Annule ce choix"))
-        .accessibilityIdentifier("add-taken")
-        // Attached to the capsule, as "Supprimer" asks: the dialog rises
-        // from the button that asked, and nothing changes until confirmed.
-        .confirmationDialog(done.undoQuestion, isPresented: $confirmsUndo, titleVisibility: .visible) {
-            Button(done.undoAction, role: .destructive) { onUndo?() }
-                .accessibilityIdentifier("add-taken-confirm")
-            Button("Annuler", role: .cancel) {}
-        }
+    }
+
+    private var accessibilityHint: String {
+        if done != nil { return onUndo == nil ? "" : String(localized: "Annule ce choix") }
+        if isTurnedDown { return String(localized: "Le livre vous intéresse finalement") }
+        return ""
     }
 }
 
@@ -259,4 +277,11 @@ struct NotInterestedToggle: View {
     }
     .padding()
     .background(.black)
+}
+
+extension Duration {
+    /// How long an add menu takes to fold back into its button: the choice is
+    /// said then, the button morphing as the menu lands, neither under the
+    /// folding menu (unseen) nor after a pause (the "+" lingering).
+    static let addMenuFold: Duration = .milliseconds(320)
 }
