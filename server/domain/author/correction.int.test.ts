@@ -34,6 +34,9 @@ const notImages = new Set<string>()
 const publishedCover = await import('~/domain/book/infrastructure/published-cover')
 mock.module('~/domain/book/infrastructure/published-cover', () => ({
   ...publishedCover,
+  // The bibliography's covers stay offline: a real lookup outlasts the test.
+  publishedCoverOf: async () => undefined,
+  shelfCoverOf: async () => undefined,
   isImageAt: async (url: string) => !notImages.has(url),
 }))
 
