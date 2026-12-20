@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.friends.components.pages
 
 import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.features.home.daysAgo
 import com.polyforms.shiori.features.friends.FriendShelfFilter
 import com.polyforms.shiori.features.library.BookShelf
 import com.polyforms.shiori.shared.book.backdropFrame
@@ -173,7 +174,7 @@ private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShel
     val sharesNothing = sharesNothing(friends, shelf, soleFriend)
     Box(Modifier.fillMaxWidth()) {
         // The colours under the avatars: the first book in progress, or the first of any rail.
-        val backdrop = (shelf.reading.getOrNull(pager.currentPage) ?: shelf.favorites.firstOrNull() ?: shelf.finished.firstOrNull() ?: shelf.pile.firstOrNull())?.book?.book?.coverURL
+        val backdrop = (shelf.reading.getOrNull(pager.currentPage) ?: shelf.finished.firstOrNull() ?: shelf.favorites.firstOrNull() ?: shelf.pile.firstOrNull())?.book?.book?.coverURL
         // iOS's 760 points raised by 300: what is left of it below the bar.
         CoverBackdrop(backdrop, Modifier.backdropFrame(top + 460.dp), fadeHeight = 160.dp, ground = ground)
         Column(Modifier.fillMaxWidth().padding(top = top + 4.dp, bottom = pageEndRoom()), verticalArrangement = Arrangement.spacedBy(30.dp)) {
@@ -194,6 +195,9 @@ private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShel
                     val entry = shelf.reading[index]
                     ReadingHero(entry, friends.firstOrNull { it.userId == entry.friendId }, index, shelf.reading.size, send)
                 }
+            } else if (shelf.finished.isNotEmpty()) {
+                val last = shelf.finished.first()
+                ReadingHero(last, friends.firstOrNull { it.userId == last.friendId }, 0, 0, send, soleFriend != null)
             } else if (!waiting && friends.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (!sharesNothing) Text(L("Aucune lecture en cours"), color = Shiori.colors.secondaryLabel)
@@ -273,18 +277,25 @@ private fun ProfileButton(friend: Friend, send: (FriendsAction) -> Unit) {
 }
 
 @Composable
-private fun ReadingHero(entry: FriendsShelfEntry, owner: Friend?, index: Int, count: Int, send: (FriendsAction) -> Unit) {
+private fun ReadingHero(entry: FriendsShelfEntry, owner: Friend?, index: Int, count: Int, send: (FriendsAction) -> Unit, single: Boolean = false) {
     val book = entry.book.book
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         BookCover(book, 108.dp, Modifier.plainClickable { send(FriendsAction.OpenBook(entry)) }, isBound = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Column(Modifier.fillMaxWidth().plainClickable { send(FriendsAction.OpenBook(entry)) }) {
-                Text(if (count == 1) L("Lecture en cours") else L("En cours · %lld sur %lld", index + 1, count),
+                Text(if (count == 0) L(if (single) "Entre deux lectures" else "Personne ne lit en ce moment") else if (count == 1) L("Lecture en cours") else L("En cours · %lld sur %lld", index + 1, count),
                     style = Shiori.type.footnote, color = Shiori.colors.label, maxLines = 1)
                 Text(book.title, style = Shiori.type.title2, maxLines = 2, color = Shiori.colors.label)
                 Text(listOfNotNull(book.authorLine, book.series?.volume?.let { L("Tome %lld", it) }).joinToString(" · "),
                     style = Shiori.type.subheadline, color = Shiori.colors.secondaryLabel, maxLines = 1)
+            }
+            if (count == 0) (book.finishedAt ?: book.shelvedAt)?.daysAgo()?.let { days ->
+                Text(when (days) {
+                    0 -> L("Terminé aujourd'hui")
+                    1 -> L("Terminé hier")
+                    else -> L("Terminé il y a %lld jours", days)
+                }, style = Shiori.type.footnote, color = Shiori.colors.secondaryLabel)
             }
             owner?.let { ProfileButton(it, send) }
         }
