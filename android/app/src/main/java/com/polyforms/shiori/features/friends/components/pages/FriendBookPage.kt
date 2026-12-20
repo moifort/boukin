@@ -184,6 +184,16 @@ fun FriendBookPage(
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             book.synopsis?.takeIf { it.isNotEmpty() }?.let { BookSynopsisBlock(it) }
+            // The saga under its own name, with every volume of it the friend shares, this one
+            // ringed; the book alone until they come.
+            book.series?.let { membership ->
+                val volumes = if (sagaVolumes.any { it.id == book.id }) {
+                    sagaVolumes.map { SeriesStripItem.Owned(if (it.id == book.id) book else it) }
+                } else {
+                    listOf(SeriesStripItem.Owned(book))
+                }
+                SeriesVolumesRow(membership.name, volumes, book.id, { act(FriendBookAction.OpenSeries) }, { act(FriendBookAction.OpenVolume(it)) })
+            }
             // What the book is; not the friend's days: the hero says when they read it.
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 RowHeader(L("Informations"))
@@ -212,16 +222,6 @@ fun FriendBookPage(
                         }
                     }
                 }
-            }
-            // The saga under its own name, with every volume of it the friend shares, this one
-            // ringed; the book alone until they come.
-            book.series?.let { membership ->
-                val volumes = if (sagaVolumes.any { it.id == book.id }) {
-                    sagaVolumes.map { SeriesStripItem.Owned(if (it.id == book.id) book else it) }
-                } else {
-                    listOf(SeriesStripItem.Owned(book))
-                }
-                SeriesVolumesRow(membership.name, volumes, book.id, { act(FriendBookAction.OpenSeries) }, { act(FriendBookAction.OpenVolume(it)) })
             }
             // What was said of the story, as the reader's own page draws it: the recommendation first, then a
             // conversation in Messages — each friend who keeps it, this one among them — and the reader's own note.
