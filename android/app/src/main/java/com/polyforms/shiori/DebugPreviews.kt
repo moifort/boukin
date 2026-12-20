@@ -493,6 +493,11 @@ fun DebugPreviews(name: String) {
                 announcedVolume = { null },
                 opening = com.polyforms.shiori.features.series.SeriesOpening("Frieren", "Kanehito Yamada", DebugFixtures.reading.take(3)),
             ) {}
+            "friend-loved" -> com.polyforms.shiori.features.friends.FriendsFixtures.friends.first().let {
+                com.polyforms.shiori.features.friends.FriendLibraryScreen(it.userId, it.displayName,
+                    com.polyforms.shiori.features.friends.FriendShelfFilter.Loved,
+                    client = com.polyforms.shiori.features.friends.FriendsFixtures.client)
+            }
             "friend-page", "friend-page-invite", "friend-page-invited" -> {
                 val friend = com.polyforms.shiori.features.friends.FriendsFixtures.friends.first()
                 com.polyforms.shiori.features.friends.components.pages.FriendDetailPage(

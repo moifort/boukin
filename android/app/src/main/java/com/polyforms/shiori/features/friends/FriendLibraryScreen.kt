@@ -79,7 +79,11 @@ fun FriendLibraryScreen(
     val bar = rememberScrollAwayState()
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         BookMosaicPage(
-            sections = if (model.loadedQuery == query) ListSection.byMonth(model.rows.map { it.book }) { it.shelvedAt } else emptyList(),
+            sections = when {
+                model.loadedQuery != query -> emptyList()
+                loved -> ListSection.byYear(model.rows.map { it.book }) { it.shelvedAt }
+                else -> ListSection.byMonth(model.rows.map { it.book }) { it.shelvedAt }
+            },
             formats = formats,
             selectedFormat = format,
             selectedStatus = status,
