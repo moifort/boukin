@@ -103,8 +103,8 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
       nullable: true,
       description:
         'Where to get it: the recording’s page on the reader’s Audible store, which the ' +
-        'Audible app opens on the title, or a search for it on the store of its language ' +
-        'while Audible has not confirmed it; the printed edition’s page on Amazon once its ' +
+        'Audible app opens on the title, once the store of its language confirmed it, ' +
+        'nothing before; the printed edition’s page on Amazon once its ' +
         'ISBN is known, a search for its title and author until then. Null until the edition ' +
         'is found.',
       resolve: async (view, _args, { userId }) => {

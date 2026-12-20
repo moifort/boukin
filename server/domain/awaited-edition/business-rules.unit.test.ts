@@ -381,9 +381,10 @@ describe('storeUrlOf', () => {
     expect(storeUrlOf('audiobook', 'fr', { asin: 'B0DM67WR2V' as never })).toBe(
       'https://www.audible.fr/pd/B0DM67WR2V',
     )
-    expect(storeUrlOf('audiobook', 'fr', { title: 'Vent et vérité' }, 'Brandon Sanderson')).toBe(
-      'https://www.audible.fr/search?keywords=Vent%20et%20v%C3%A9rit%C3%A9%20Brandon%20Sanderson',
-    )
+  })
+
+  test('offers no Audible link for a recording the store never confirmed', () => {
+    expect(storeUrlOf('audiobook', 'fr', { title: 'OLYMPUS' }, 'Gabriel Kerguelen')).toBeUndefined()
   })
 
   test('points a printed edition to Amazon by the ISBN-10 it is filed under', () => {

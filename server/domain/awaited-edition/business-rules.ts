@@ -539,8 +539,10 @@ const AUDIBLE_DOMAINS: Partial<Record<BookLanguage, string>> = {
 }
 
 /** Where to get an edition found, in its language's store: a recording's page
- *  on Audible once its ASIN is confirmed, else a search for its title and
- *  author on that store, out or still announced; a printed edition's page on
+ *  on Audible once that store confirmed its ASIN, and nothing before — a
+ *  recording another store sells alone (audible.com, which turns a French
+ *  visitor back to audible.fr) has no page there, and a search for it lists
+ *  nothing; a printed edition's page on
  *  Amazon, reached by the ISBN-10 Amazon files it under or else searched by its
  *  ISBN, and searched by its title and author among books while no ISBN is
  *  known — an edition announced often has none yet. */
@@ -553,9 +555,7 @@ export const storeUrlOf = (
   if (format === 'audiobook') {
     const domain = AUDIBLE_DOMAINS[language]
     if (!domain) return undefined
-    if (found.asin) return `https://www.${domain}/pd/${found.asin}`
-    const keywords = [found.title, author].filter(Boolean).join(' ')
-    return `https://www.${domain}/search?keywords=${encodeURIComponent(keywords)}`
+    return found.asin ? `https://www.${domain}/pd/${found.asin}` : undefined
   }
   const store = AMAZON_STORES[language]
   if (!store) return undefined
