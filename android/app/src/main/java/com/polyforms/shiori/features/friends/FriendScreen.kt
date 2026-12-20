@@ -19,7 +19,11 @@ import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.currentNavigator
 import com.polyforms.shiori.shared.reportError
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 
 /**
@@ -31,34 +35,58 @@ import kotlinx.coroutines.launch
 @Composable
 fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: FriendsClient = FriendsClient.live) {
     val navigator = currentNavigator
-    var friend by remember { mutableStateOf<Friend?>(null) }
-    var statistics by remember { mutableStateOf<FriendStatistics?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var invitationError by remember { mutableStateOf<String?>(null) }
-    var friendsOfFriend by remember { mutableStateOf<List<FriendOfFriend>>(emptyList()) }
+    val cache = remember(friendId) { friendPageCache(friendId) }
+    val initial = remember(friendId) {
+        FriendPageSnapshot.initial(friendId, cache.read()) { friendsSnapshot.read().orEmpty() }
+    }
+    var friend by remember(friendId) { mutableStateOf(initial?.friend) }
+    var statistics by remember(friendId) { mutableStateOf(initial?.statistics) }
+    var isLoading by remember(friendId) { mutableStateOf(true) }
+    var errorMessage by remember(friendId) { mutableStateOf<String?>(null) }
+    var invitationError by remember(friendId) { mutableStateOf<String?>(null) }
+    var friendsOfFriend by remember(friendId) { mutableStateOf(initial?.people.orEmpty()) }
+    val writes = remember(friendId) { Mutex() }
 
-    suspend fun load() = coroutineScope {
-        // Apart from the page: a failure leaves the rail out, nothing else.
+    suspend fun persist() = writes.withLock {
+        val page = friend?.let { FriendPageSnapshot(it, statistics, friendsOfFriend) }
+        withContext(Dispatchers.IO) {
+            if (page == null) cache.forget() else cache.write(page)
+        }
+    }
+
+    suspend fun load() = supervisorScope {
+        // Keep the last people when only the rail fails.
         launch {
             try {
                 friendsOfFriend = client.friendsOf(friendId)
+                if (friend != null) persist()
             } catch (failure: Exception) {
                 if (isCancellation(failure)) throw failure
                 reportError(failure)
             }
         }
+        val fetched = async { client.statistics(friendId) }
         try {
-            val friends = async { client.friends() }
-            val fetched = async { client.statistics(friendId) }
-            friend = friends.await().firstOrNull { it.userId == friendId }
-            statistics = fetched.await()
-            errorMessage = if (friend == null) L("Ce lecteur ne partage plus sa bibliothèque avec vous.") else null
-        } catch (error: Throwable) {
+            val current = client.friends().firstOrNull { it.userId == friendId }
+            if (current == null) {
+                fetched.cancel()
+                friend = null
+                statistics = null
+                friendsOfFriend = emptyList()
+                errorMessage = L("Ce lecteur ne partage plus sa bibliothèque avec vous.")
+            } else {
+                statistics = fetched.await()
+                friend = current
+                errorMessage = null
+            }
+            persist()
+        } catch (error: Exception) {
+            fetched.cancel()
             if (isCancellation(error)) throw error
             errorMessage = reportError(error)
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
     LaunchedEffect(friendId) { load() }
 
@@ -87,6 +115,7 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
                         try {
                             client.inviteFriendOfFriend(friendId, requireNotNull(person.userId))
                             update(person.copy(invited = true))
+                            persist()
                         } catch (failure: Exception) {
                             update(person)
                             if (isCancellation(failure)) throw failure

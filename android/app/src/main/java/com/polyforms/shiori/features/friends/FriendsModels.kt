@@ -61,6 +61,7 @@ data class Friend(
 }
 
 /** A friend's statistics page: their figures and their years read, counted on the books they share only. */
+@Serializable
 data class FriendStatistics(val dashboard: Dashboard, val years: List<ReadingYear>)
 
 /** A friend's book, as their shared shelf shows it. */
@@ -260,6 +261,7 @@ val FriendSaga.asFollowedSeries: FollowedSeries
     )
 
 /** Somebody a friend shares with, as their page shows them. Only mutual friends can be opened. */
+@Serializable
 data class FriendOfFriend(
     val id: String,
     val userId: String? = null,
@@ -269,8 +271,8 @@ data class FriendOfFriend(
     /** Also the reader's friend. */
     val mutual: Boolean,
     val invited: Boolean = false,
-    val sending: Boolean = false,
-    val confirming: Boolean = false,
+    @kotlinx.serialization.Transient val sending: Boolean = false,
+    @kotlinx.serialization.Transient val confirming: Boolean = false,
 ) {
     val canInvite get() = !mutual && !invited && !sending && userId != null
     val avatar: AccountAvatar get() = avatarOf(avatarHero, avatarColor)
@@ -282,4 +284,18 @@ sealed interface FriendShelfFilter {
     data object All : FriendShelfFilter
     data class Status(val status: ReadingStatus) : FriendShelfFilter
     data object Loved : FriendShelfFilter
+}
+
+/** The last visible page, including its independently refreshed people. */
+@Serializable
+internal data class FriendPageSnapshot(
+    val friend: Friend,
+    val statistics: FriendStatistics? = null,
+    val people: List<FriendOfFriend> = emptyList(),
+) {
+    companion object {
+        fun initial(id: String, page: FriendPageSnapshot?, rows: () -> List<Friend>): FriendPageSnapshot? =
+            page?.takeIf { it.friend.userId == id }
+                ?: rows().firstOrNull { it.userId == id }?.let { FriendPageSnapshot(it) }
+    }
 }
