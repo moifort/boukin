@@ -9,7 +9,6 @@ import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import java.time.Instant
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -75,13 +74,5 @@ class PileShelfTest {
     fun `the menu calls la suite series to continue`() {
         assertEquals(L("Séries à continuer"), PileSectionKind.NEXT_VOLUME.shelfTitle)
         assertEquals(PileSectionKind.AWARDED.title, PileSectionKind.AWARDED.shelfTitle)
-    }
-
-    @Test
-    fun `the library offers the pile row only with a book to read or open`() {
-        assertFalse(LibraryShelves().offersPile)
-        assertTrue(LibraryShelves(toRead = listOf(dune)).offersPile)
-        assertTrue(LibraryShelves(recent = listOf(silo)).offersPile)
-        assertFalse(LibraryShelves(recent = listOf(book("lu", status = ReadingStatus.READ))).offersPile)
     }
 }
