@@ -89,6 +89,9 @@ fun NarratorShelfScreen(
             viewModel.errorMessage,
             viewModel.hasMore,
             viewModel.loadMoreFailed,
+            emptySymbol = "music.mic",
+            emptyTitle = L("Aucun narrateur"),
+            emptyMessage = L("Les narrateurs de vos livres audio apparaîtront ici."),
             releases = releases,
             // Opens what the release opens in Actualités: a recording on its narrator.
             onOpenRelease = { release ->

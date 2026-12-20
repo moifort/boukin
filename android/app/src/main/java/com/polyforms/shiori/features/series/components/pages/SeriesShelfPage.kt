@@ -186,7 +186,7 @@ fun SeriesShelfPage(
             }
         }
         if (series.isEmpty() && upNext.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().padding(top = 120.dp), contentAlignment = Alignment.Center) {
                 when {
                     isLoading -> CircularProgressIndicator()
                     errorMessage != null -> FailureState(L("Séries indisponibles"), errorMessage) { onAction(SeriesShelfAction.Refresh) }
@@ -195,6 +195,8 @@ fun SeriesShelfPage(
                     statuses.isNotEmpty() && (selectedStatus != SeriesStatusFilter.ALL || selectedFormat != null) ->
                         EmptyState("square.stack", L("Aucune série"), L("Aucune série ne correspond à ces filtres."))
                     // The reader's own shelf, no saga yet: never a blank page.
+                    statuses.isNotEmpty() ->
+                        EmptyState("square.stack", L("Aucune série"), L("Aucune série n'a été ajoutée à cette bibliothèque."))
                     statuses.isEmpty() && filter == SeriesShelfFilter.ALL ->
                         EmptyState("square.stack", L("Aucune série"), L("Les séries de vos livres apparaîtront ici."))
                 }

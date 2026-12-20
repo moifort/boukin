@@ -53,6 +53,7 @@ fun WishlistSeriesPage(
     selectedGenre: BookGenre?,
     /** While the list loads: with nothing yet, the spinner rather than its empty state. */
     isLoading: Boolean = false,
+    selectedFormat: com.polyforms.shiori.shared.BookFormat? = null,
     onAction: suspend (WishlistSeriesAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -83,7 +84,9 @@ fun WishlistSeriesPage(
         if (series.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 // A list not read yet says nothing of being empty: the spinner.
-                if (isLoading) CircularProgressIndicator() else EmptyState("square.stack", L("Aucune série"), L("Aucune série ne correspond à ces filtres."))
+                if (isLoading) CircularProgressIndicator() else EmptyState("square.stack", L("Aucune série"),
+                    if (selectedGenre == null && selectedFormat == null) L("Les séries de votre liste d'envies apparaîtront ici.")
+                    else L("Aucune série ne correspond à ces filtres."))
             }
         }
     }

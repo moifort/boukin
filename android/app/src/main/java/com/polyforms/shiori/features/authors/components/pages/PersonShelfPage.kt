@@ -96,6 +96,9 @@ fun <Person : ShelvedPerson> PersonShelfPage(
     onOpenRelease: (UpcomingRelease) -> Unit = {},
     /** The heading over the pills, as "Toutes les séries" heads the series'; null leaves the pills alone. */
     allTitle: String? = null,
+    emptySymbol: String = "person",
+    emptyTitle: String = L("Aucun auteur"),
+    emptyMessage: String = L("Les auteurs de vos livres apparaîtront ici."),
     onAction: suspend (PersonShelfAction<Person>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -160,6 +163,7 @@ fun <Person : ShelvedPerson> PersonShelfPage(
                     isLoading -> CircularProgressIndicator()
                     errorMessage != null -> FailureState(failureTitle, errorMessage) { onAction(PersonShelfAction.Refresh) }
                     order == AuthorListOrder.LOVED -> EmptyState("heart", noFavoritesTitle, noFavoritesMessage)
+                    else -> EmptyState(emptySymbol, emptyTitle, emptyMessage)
                 }
             }
         }

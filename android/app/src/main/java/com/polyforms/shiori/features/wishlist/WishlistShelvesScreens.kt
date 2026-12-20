@@ -93,6 +93,7 @@ fun WishlistBooksScreen(
             genres(),
             genre,
             availableSwitch,
+            emptyMessage = if (base.entries.isEmpty() && !viewModel.isLoading) L("Les livres que vous voulez lire apparaîtront ici.") else null,
             isLoading = viewModel.isLoading,
             errorMessage = viewModel.errorMessage,
             onAction = onAction,
@@ -136,7 +137,7 @@ fun WishlistSeriesScreen(
         return if (genres.size > 1) genres else emptyList()
     }
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
-        WishlistSeriesPage(viewModel.wishlist.narrowed(format, genre).series, genres(), genre, isLoading = viewModel.isLoading) { action ->
+        WishlistSeriesPage(viewModel.wishlist.narrowed(format, genre).series, genres(), genre, isLoading = viewModel.isLoading, selectedFormat = format) { action ->
             when (action) {
                 is WishlistSeriesAction.Open -> navigator.push { WishlistBooksScreen(viewModel, series = action.series.name) }
                 is WishlistSeriesAction.SelectGenre -> genre = action.genre
