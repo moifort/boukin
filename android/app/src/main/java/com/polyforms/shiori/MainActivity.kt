@@ -49,7 +49,17 @@ class MainActivity : ComponentActivity() {
             intent.data = null
             return
         }
-        if (PushRegistrar.isTappedAlert(intent)) PushRegistrar.openNews.tryEmit(Unit)
+        if (PushRegistrar.isTappedAlert(intent)) {
+            val code = intent.getStringExtra("link")?.let { InvitationLink.code(android.net.Uri.parse(it)) }
+            if (code != null) {
+                invitations.tryEmit(code)
+                intent.removeExtra("link")
+                intent.removeExtra(OPEN_NEWS)
+                intent.removeExtra("google.message_id")
+                return
+            }
+            PushRegistrar.openNews.tryEmit(Unit)
+        }
         intent.data?.let(InvitationLink::code)?.let { invitations.tryEmit(it) }
         if (intent.type in CSV_TYPES) {
             val file = if (intent.action == Intent.ACTION_VIEW) {
