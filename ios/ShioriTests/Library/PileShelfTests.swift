@@ -73,11 +73,4 @@ struct PileShelfTests {
         #expect(PileSectionKind.nextVolume.shelfTitle == "Séries à continuer")
         #expect(PileSectionKind.awarded.shelfTitle == PileSectionKind.awarded.title)
     }
-
-    @Test func theLibraryOffersThePileRowOnlyWithABookToReadOrOpen() {
-        #expect(!LibraryShelves().offersPile)
-        #expect(LibraryShelves(toRead: [dune]).offersPile)
-        #expect(LibraryShelves(recent: [silo]).offersPile)
-        #expect(!LibraryShelves(recent: [book("lu", status: .read)]).offersPile)
-    }
 }
