@@ -105,12 +105,12 @@ enum ScanAPI {
         #endif
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.ScanBookMutation(imageBase64: jpeg.base64EncodedString()),
+            mutation: ShioriGraphQL.ScanCoverMutation(imageBase64: jpeg.base64EncodedString()),
             requestTimeout: requestTimeout,
             // A proposal: nothing reaches the library before `addBook`.
             changesLibrary: false
         )
-        return ScannedBook(fields: data.scanBook.fragments.scannedRecord)
+        return ScannedBook(fields: data.scanBook.fragments.scannedBookRecord)
     }
 
     /// The same proposal from a page the reader shared. A page that leads
@@ -118,12 +118,12 @@ enum ScanAPI {
     static func lookUp(link: String) async throws -> ScannedBook {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.ScanLinkMutation(url: link),
+            mutation: ShioriGraphQL.ScanSharedLinkMutation(url: link),
             requestTimeout: requestTimeout,
             // A proposal: nothing reaches the library before `addBook`.
             changesLibrary: false
         )
-        return ScannedBook(fields: data.scanLink.fragments.scannedRecord)
+        return ScannedBook(fields: data.scanLink.fragments.scannedBookRecord)
     }
 
     /// The books a typed title may mean, most likely first. Quick, and spends
@@ -152,12 +152,12 @@ enum ScanAPI {
     static func lookUp(title: String) async throws -> ScannedBook {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.LookUpTitleMutation(title: title),
+            mutation: ShioriGraphQL.ScanBookTitleMutation(title: title),
             requestTimeout: requestTimeout,
             // A proposal: nothing reaches the library before `addBook`.
             changesLibrary: false
         )
-        return ScannedBook(fields: data.scanTitle.fragments.scannedRecord)
+        return ScannedBook(fields: data.scanTitle.fragments.scannedBookRecord)
     }
 
     /// A volume added from its saga page, looked up as the volume it is: its
@@ -173,7 +173,7 @@ enum ScanAPI {
     ) async throws -> ScannedBook {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.ScanSeriesVolumeMutation(
+            mutation: ShioriGraphQL.ScanVolumeMutation(
                 volume: ShioriGraphQL.SeriesVolumeInput(
                     authors: [author],
                     format: .some(LibraryAPI.graphQLFormat(format)),
@@ -190,12 +190,12 @@ enum ScanAPI {
             // A proposal: nothing reaches the library before `addBook`.
             changesLibrary: false
         )
-        return ScannedBook(fields: data.scanSeriesVolume.fragments.scannedRecord)
+        return ScannedBook(fields: data.scanSeriesVolume.fragments.scannedBookRecord)
     }
 }
 
 extension ScannedBook {
-    init(fields result: ShioriGraphQL.ScannedRecord) {
+    init(fields result: ShioriGraphQL.ScannedBookRecord) {
         self.init(
             recognized: result.recognized,
             title: result.title,

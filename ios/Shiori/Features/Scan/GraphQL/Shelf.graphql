@@ -33,3 +33,32 @@ mutation AddDetectedBooks($books: [DetectedBookInput!]!) {
     ...BookDetail
   }
 }
+
+# Kept alongside the tiled/batched operations until Android catches up.
+mutation DetectBooks($imageBase64: String!) {
+  detectBooks(imageBase64: $imageBase64) {
+    title
+    authors
+    publisher
+    language
+    format
+    media
+    seriesName
+    volume
+    owned
+    coverUrl
+    box {
+      x
+      y
+      width
+      height
+    }
+  }
+}
+
+# Kept alongside `AddDetectedBooks` until Android catches up.
+mutation AddDetectedBook($book: DetectedBookInput!) {
+  addDetectedBook(book: $book) {
+    ...BookDetail
+  }
+}

@@ -1,30 +1,54 @@
-# Reads a cover and returns a record for the reader to review. Nothing is saved:
-# `addBook` persists what they approve.
+# Reads a cover and returns a record for the reader to review, without waiting
+# on community ratings (loaded asynchronously once the review opens).
+mutation ScanCover($imageBase64: String!) {
+  scanBook(imageBase64: $imageBase64) {
+    ...ScannedBookRecord
+  }
+}
+
+# Looks a book up from a page the reader shared without waiting on ratings.
+mutation ScanSharedLink($url: String!) {
+  scanLink(url: $url) {
+    ...ScannedBookRecord
+  }
+}
+
+# Looks a book up from a typed title without waiting on ratings.
+mutation ScanBookTitle($title: BookTitle!) {
+  scanTitle(title: $title) {
+    ...ScannedBookRecord
+  }
+}
+
+# Looks a saga volume up without waiting on ratings.
+mutation ScanVolume($volume: SeriesVolumeInput!) {
+  scanSeriesVolume(volume: $volume) {
+    ...ScannedBookRecord
+  }
+}
+
+# Kept alongside the rating-free operations until Android catches up.
 mutation ScanBook($imageBase64: String!) {
   scanBook(imageBase64: $imageBase64) {
     ...ScannedRecord
   }
 }
 
-# Looks a book up from a page the reader shared: the page is fetched for its
-# title, and the rest is the lookup below.
+# Kept alongside `ScanSharedLink` until Android catches up.
 mutation ScanLink($url: String!) {
   scanLink(url: $url) {
     ...ScannedRecord
   }
 }
 
-# Looks a book up from a title the reader typed, as remembered: the same
-# proposal as a scan, without a cover to read.
+# Kept alongside `ScanBookTitle` until Android catches up.
 mutation LookUpTitle($title: BookTitle!) {
   scanTitle(title: $title) {
     ...ScannedRecord
   }
 }
 
-# A volume added from its saga page, looked up as the volume it is: the
-# saga, the number and the format go with the title, which alone named
-# volume 1 for every volume of a saga titled after itself.
+# Kept alongside `ScanVolume` until Android catches up.
 mutation ScanSeriesVolume($volume: SeriesVolumeInput!) {
   scanSeriesVolume(volume: $volume) {
     ...ScannedRecord
@@ -32,7 +56,7 @@ mutation ScanSeriesVolume($volume: SeriesVolumeInput!) {
 }
 
 # The books a typed title may mean, for the reader to pick before
-# `LookUpTitle` builds the record. Quick, and spends nothing.
+# `ScanBookTitle` builds the record. Quick, and spends nothing.
 mutation SearchTitle($title: BookTitle!) {
   searchTitle(title: $title) {
     title
@@ -43,7 +67,7 @@ mutation SearchTitle($title: BookTitle!) {
   }
 }
 
-fragment ScannedRecord on ScanResult {
+fragment ScannedBookRecord on ScanResult {
   recognized
   title
   authors
@@ -70,6 +94,39 @@ fragment ScannedRecord on ScanResult {
   # The copy the reader already keeps, for the review to warn before a second
   # one lands on the shelf. Its ISBN tells the very edition scanned again,
   # which joins it rather than doubling it.
+  ownedCopy {
+    ...BookSummary
+    isbn13
+  }
+}
+
+# Kept alongside `ScannedBookRecord` until Android catches up.
+fragment ScannedRecord on ScanResult {
+  recognized
+  title
+  authors
+  format
+  media
+  publisher
+  firstPublishedIn
+  synopsis
+  genre
+  subgenres
+  pageCount
+  isbn13
+  language
+  coverUrl
+  publicRating {
+    stars
+    count
+  }
+  postedBy
+  series {
+    id
+    name
+    volume
+    kind
+  }
   ownedCopy {
     ...BookSummary
     isbn13
