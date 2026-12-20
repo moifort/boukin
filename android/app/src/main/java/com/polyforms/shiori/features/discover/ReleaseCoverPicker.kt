@@ -21,23 +21,26 @@ import com.polyforms.shiori.shared.reportError
 @Composable
 fun ReleaseCoverPicker(
     book: Book,
-    releaseKey: String,
+    releaseKey: String?,
     onDismiss: () -> Unit,
     client: ReleaseCoverClient = ReleaseCoverClient.live,
     onChosen: (String) -> Unit,
 ) {
     var choices by remember { mutableStateOf<List<CoverChoice>?>(null) }
     var loadFailed by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(releaseKey) {
+    var resolved by remember(book.id, releaseKey) { mutableStateOf(releaseKey) }
+    LaunchedEffect(book.id, releaseKey) {
         try {
-            choices = client.choices(releaseKey, book.coverURL)
+            val key = releaseKey ?: client.keyOf(book)
+            resolved = key
+            choices = client.choices(key, book.coverURL)
         } catch (error: Exception) {
             loadFailed = reportError(error)
         }
     }
     CoverPickerSheet(book, choices, loadFailed, onDismiss) { choice ->
         try {
-            onChosen(client.choose(releaseKey, choice.url))
+            onChosen(client.choose(requireNotNull(resolved), choice.url))
             null
         } catch (error: ApiError.Domain) {
             // The link to a shop's page, pasted for its cover: the reader's slip, nothing for Sentry.
