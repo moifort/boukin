@@ -204,7 +204,7 @@ data class NewsShelves(
             val coming = ahead.filter { it.source != ReleaseSource.NARRATOR }
                 .filter { it.source != ReleaseSource.SAGA || seenComing.add(it.seriesName ?: it.id) }
                 .take(LIMIT).map { release ->
-                    NewsShelfItem(NewsCard.Upcoming(release), release.volume?.let { L("Tome %lld", it) } ?: if (release.date == null) L("Annoncé") else "")
+                    NewsShelfItem(NewsCard.Upcoming(release), if (release.date == null) L("Annoncé") else "")
                 }
             return NewsShelves(activity, loves, seriesItems.take(LIMIT), authorItems.take(LIMIT), narratorItems.take(LIMIT), wishes, coming)
         }

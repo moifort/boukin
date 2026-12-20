@@ -40,6 +40,7 @@ class NewsAgendaTest {
         val voice = first.copy(id = "voice", source = ReleaseSource.NARRATOR)
         val shelves = NewsShelves.of(emptyList(), emptyList(), listOf(second, voice, first), today = day("2026-04-30"))
         assertEquals(listOf(NewsCard.Upcoming(first)), shelves.upcoming.map { it.card })
+        assertEquals("", shelves.upcoming.single().caption)
     }
 
     @Test
