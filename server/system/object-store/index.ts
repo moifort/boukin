@@ -1,8 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { config } from '~/system/config'
-// Side-effect import: the admin app must be initialized before getStorage().
-import '~/system/firebase'
+import * as firebase from '~/system/firebase'
 import { SignedUrl } from '~/system/object-store/primitives'
 import { DOWNLOAD_WINDOW_MS, reusingSignatures } from '~/system/object-store/signatures'
 import type {
@@ -32,6 +31,7 @@ export type ObjectStore = {
 const bucket = async () => {
   const name = config().attachmentsBucket
   if (!name) throw new Error('NITRO_ATTACHMENTS_BUCKET is unset — covers have nowhere to go')
+  await firebase.ensureFirebase?.()
   const { getStorage } = await import('firebase-admin/storage')
   return getStorage().bucket(name)
 }

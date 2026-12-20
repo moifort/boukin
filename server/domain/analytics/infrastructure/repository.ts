@@ -1,10 +1,5 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
-import {
-  type DocumentData,
-  FieldValue,
-  type QueryDocumentSnapshot,
-  type WriteBatch,
-} from 'firebase-admin/firestore'
+import type { DocumentData, QueryDocumentSnapshot, WriteBatch } from 'firebase-admin/firestore'
 import type { AnalyticsView, SharedHearts, SharedHeartsState } from '~/domain/analytics/types'
 import type { UserId } from '~/domain/shared/types'
 import { db } from '~/system/firebase'
@@ -37,6 +32,7 @@ export const save = async (view: AnalyticsView): Promise<AnalyticsView> => {
 // creates a bare flagged one when there is none yet. The view and the hearts
 // are flagged together, in one batch: no write can reach one and miss the other.
 export const markStale = async (userId: UserId, batch?: WriteBatch): Promise<void> => {
+  const { FieldValue } = await import('firebase-admin/firestore')
   const flag = (into: WriteBatch) => {
     into.set(views().doc(userId), { userId, stale: true }, { merge: true })
     into.set(

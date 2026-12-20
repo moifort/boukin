@@ -1,4 +1,3 @@
-import { FieldValue } from 'firebase-admin/firestore'
 import { freshUsage } from '~/domain/admin/business-rules'
 import type { AdminMetricsProjection, AiUsage } from '~/domain/admin/types'
 import type { Month } from '~/domain/shared/types'
@@ -38,6 +37,13 @@ export const recordUsage = async (
     discovery?: StepDelta
   },
 ): Promise<void> => {
+  const { FieldValue } = await import('firebase-admin/firestore')
+  const stepIncrements = (step: StepDelta | undefined) => ({
+    promptTokens: FieldValue.increment(step?.promptTokens ?? 0),
+    outputTokens: FieldValue.increment(step?.outputTokens ?? 0),
+    thinkingTokens: FieldValue.increment(step?.thinkingTokens ?? 0),
+    searches: FieldValue.increment(step?.searches ?? 0),
+  })
   await db()
     .collection('ai-usage')
     .doc(month)
@@ -54,16 +60,6 @@ export const recordUsage = async (
       { merge: true },
     )
 }
-
-// A step that never ran increments by zero rather than being left out: the
-// month's document then always carries all three, so a reader never has to tell
-// an absent step from a free one.
-const stepIncrements = (step: StepDelta | undefined) => ({
-  promptTokens: FieldValue.increment(step?.promptTokens ?? 0),
-  outputTokens: FieldValue.increment(step?.outputTokens ?? 0),
-  thinkingTokens: FieldValue.increment(step?.thinkingTokens ?? 0),
-  searches: FieldValue.increment(step?.searches ?? 0),
-})
 
 // An absent document is a month nobody has scanned in — the storage boundary
 // defaults it, mirroring the quota repository.

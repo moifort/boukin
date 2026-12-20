@@ -1,4 +1,5 @@
 import type { PushMessage, PushOutcome } from '~/system/apns'
+import * as firebase from '~/system/firebase'
 import { createLogger } from '~/system/logger'
 
 const logger = createLogger('fcm')
@@ -19,6 +20,7 @@ export namespace Fcm {
       // Loaded on the first push rather than with the bundle: the Messaging
       // client is some 50 ms of a cold start on a Mac, and only the morning
       // passes and a few writes send one.
+      await firebase.ensureFirebase?.()
       const { getMessaging } = await import('firebase-admin/messaging')
       await getMessaging().send({
         token,

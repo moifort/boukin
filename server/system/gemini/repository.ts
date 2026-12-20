@@ -1,4 +1,3 @@
-import { FieldValue } from 'firebase-admin/firestore'
 import { db } from '~/system/firebase'
 
 // One document per month counts the grounded calls Gemini answered: the free
@@ -8,6 +7,7 @@ import { db } from '~/system/firebase'
 const groundingMonths = () => db().collection('grounding-months')
 
 export const countGroundedCall = async (month: string): Promise<void> => {
+  const { FieldValue } = await import('firebase-admin/firestore')
   await groundingMonths()
     .doc(month)
     .set({ month, calls: FieldValue.increment(1) }, { merge: true })

@@ -6,7 +6,7 @@ import { UserQuery } from '~/domain/user/query'
 import type { SubscriberGateContext } from '~/system/subscriber-gate'
 
 export default defineEventHandler(async (event) => {
-  const apollo = useApollo()
+  const apollo = await getApollo()
   const userId = (event.context as { userId?: UserId }).userId
   if (!userId) throw createError({ statusCode: 401, statusMessage: 'Missing user context' })
   // The reader's language is on their profile, and nearly every operation writes something

@@ -1,11 +1,7 @@
-import {
+import type {
   Environment,
-  type JWSTransactionDecodedPayload,
-  OfferDiscountType,
-  OfferType,
+  JWSTransactionDecodedPayload,
   SignedDataVerifier,
-  VerificationException,
-  VerificationStatus,
 } from '@apple/app-store-server-library'
 import { appleRootCertificates } from '~/system/apple/root-certificates'
 import type { AppleNotification, AppleTransaction } from '~/system/apple/types'
@@ -14,6 +10,13 @@ import { config } from '~/system/config/index'
 import { createLogger } from '~/system/logger'
 
 const logger = createLogger('apple')
+
+// Literal equivalents of `@apple/app-store-server-library` enum values so the
+// library itself loads only when an App Store payload is actually verified.
+const ENV_PRODUCTION = 'Production' as Environment
+const ENV_SANDBOX = 'Sandbox' as Environment
+const OFFER_TYPE_INTRODUCTORY = 1
+const OFFER_DISCOUNT_FREE_TRIAL = 'FREE_TRIAL'
 
 // Which App Store a signature may come from. A shipped app receives both at once
 // — TestFlight and review sign in Sandbox, the App Store in Production — so both
@@ -28,32 +31,8 @@ const logger = createLogger('apple')
 export const verificationEnvironments = (): Environment[] => {
   const { appleEnvironment } = config()
   if (appleEnvironment) return [appleEnvironment]
-  return [Environment.PRODUCTION, Environment.SANDBOX]
+  return [ENV_PRODUCTION, ENV_SANDBOX]
 }
-
-// One verifier per environment, rebuilt per call: they are cheap, and a cached
-// one would outlive a configuration change in a long-running instance.
-const verifierFor = (environment: Environment) =>
-  new SignedDataVerifier(
-    appleRootCertificates(),
-    // Online revocation checks call out to Apple on every verification. Off: a
-    // revoked receipt reaches us through the notification webhook, which is the
-    // channel built for it.
-    false,
-    environment,
-    BUNDLE_ID,
-    APP_STORE_ID,
-  )
-
-// Apple's own refusal carries a status code and an empty message, so it is named
-// rather than printed: `INVALID_ENVIRONMENT` (the signature is for the other App
-// Store) reads nothing like `INVALID_CERTIFICATE`.
-const refusalOf = (error: unknown): string =>
-  error instanceof VerificationException
-    ? (VerificationStatus[error.status] ?? String(error.status))
-    : error instanceof Error
-      ? error.message
-      : String(error)
 
 // Apple's library throws on an unverifiable payload; the domain speaks in
 // sentinels, so the boundary converts. Every environment is tried before giving
@@ -69,10 +48,33 @@ const refusalOf = (error: unknown): string =>
 const verifyAcrossEnvironments = async <T>(
   verify: (verifier: SignedDataVerifier) => Promise<T>,
 ): Promise<T | 'invalid-signature'> => {
+  const {
+    SignedDataVerifier: Verifier,
+    VerificationException,
+    VerificationStatus,
+  } = await import('@apple/app-store-server-library')
+  const refusalOf = (error: unknown): string =>
+    error instanceof VerificationException
+      ? (VerificationStatus[error.status] ?? String(error.status))
+      : error instanceof Error
+        ? error.message
+        : String(error)
   const refusals: string[] = []
   for (const environment of verificationEnvironments()) {
     try {
-      return await verify(verifierFor(environment))
+      // One verifier per environment, rebuilt per call: they are cheap, and a cached
+      // one would outlive a configuration change in a long-running instance.
+      const verifier = new Verifier(
+        appleRootCertificates(),
+        // Online revocation checks call out to Apple on every verification. Off: a
+        // revoked receipt reaches us through the notification webhook, which is the
+        // channel built for it.
+        false,
+        environment,
+        BUNDLE_ID,
+        APP_STORE_ID,
+      )
+      return await verify(verifier)
     } catch (error) {
       refusals.push(`${environment}: ${refusalOf(error)}`)
     }
@@ -89,8 +91,8 @@ const verifyAcrossEnvironments = async <T>(
 export const isFreeTrial = (
   payload: Pick<JWSTransactionDecodedPayload, 'offerType' | 'offerDiscountType'>,
 ): boolean =>
-  payload.offerDiscountType === OfferDiscountType.FREE_TRIAL ||
-  (payload.offerType === OfferType.INTRODUCTORY_OFFER && payload.offerDiscountType === undefined)
+  payload.offerDiscountType === OFFER_DISCOUNT_FREE_TRIAL ||
+  (payload.offerType === OFFER_TYPE_INTRODUCTORY && payload.offerDiscountType === undefined)
 
 // Apple's payload → the shape the domain acts on. A transaction with no product
 // or no original id is not one we can attach to an account.
@@ -107,7 +109,7 @@ const toTransaction = (payload: JWSTransactionDecodedPayload): AppleTransaction 
           : {}),
         ...(isFreeTrial(payload) ? { freeTrial: true } : {}),
         ...(payload.signedDate ? { signedAt: new Date(payload.signedDate) } : {}),
-        ...(payload.environment === Environment.SANDBOX ? { sandbox: true } : {}),
+        ...(payload.environment === ENV_SANDBOX ? { sandbox: true } : {}),
       }
     : undefined
 

@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/bun'
 import { consola } from 'consola'
 
 /** What a log line carries besides its message: the error that caused it, and
@@ -7,24 +6,37 @@ import { consola } from 'consola'
  *  Sentry gathers every occurrence of a problem into one issue. */
 export type LogContext = { error?: unknown } & Record<string, unknown>
 
-type Report = (
+export type ErrorReporter = (
   level: 'warning' | 'error',
   tag: string,
   message: string,
   context: LogContext,
 ) => void
 
+let activeReporter: ErrorReporter | undefined
+let activeFlusher: (() => Promise<void>) | undefined
 let reportedSinceFlush = false
 
-/** Every warning and error goes to Sentry, not only to the logs: a problem the
- *  code catches and recovers from — a model call that failed, a cover lookup
- *  that answered 500, a dashboard left stale — is still a problem, and one
- *  nobody reads the logs for. An error the line carries is reported with its
- *  stack; a line with none is reported as a message. An error naming its own
- *  `fingerprint` is one problem wherever it is caught, and is grouped so. A no-op until the Sentry
- *  plugin initialized the SDK, so a local run reports nothing. */
-const sentryReport: Report = (level, tag, message, { error, ...extra }) => {
-  reportedSinceFlush = true
+/** Wires Sentry's reporter and flusher once the SDK has loaded lazily, keeping
+ *  `@sentry/bun` out of every module that only creates a logger at boot. */
+export const registerErrorReporter = (
+  reporter: ErrorReporter,
+  flush: () => Promise<void>,
+): void => {
+  activeReporter = reporter
+  activeFlusher = flush
+}
+
+/** Forwards one warning or error to Sentry with its tag, extras and optional
+ *  fingerprint. Shared between the production Sentry runtime (which loads
+ *  `@sentry/bun` lazily) and tests that spy on `@sentry/bun` directly. */
+export const reportToSentry = (
+  Sentry: typeof import('@sentry/bun'),
+  level: 'warning' | 'error',
+  tag: string,
+  message: string,
+  { error, ...extra }: LogContext,
+): void => {
   Sentry.withScope((scope) => {
     scope.setLevel(level)
     scope.setTag('logger', tag)
@@ -39,13 +51,41 @@ const sentryReport: Report = (level, tag, message, { error, ...extra }) => {
   })
 }
 
+let testSentry: typeof import('@sentry/bun') | undefined
+// Under `bun test` (where `import.meta.dev` is undefined and Nitro plugins do
+// not run), tests spy directly on the ESM `@sentry/bun` namespace. Tree-shaken
+// out of production builds where `import.meta.dev` is compiled to `false`.
+if (import.meta.dev !== false) {
+  void import('@sentry/bun').then((mod) => {
+    testSentry = mod
+  })
+}
+
+/** Every warning and error goes to Sentry, not only to the logs: a problem the
+ *  code catches and recovers from — a model call that failed, a cover lookup
+ *  that answered 500, a dashboard left stale — is still a problem, and one
+ *  nobody reads the logs for. An error the line carries is reported with its
+ *  stack; a line with none is reported as a message. An error naming its own
+ *  `fingerprint` is one problem wherever it is caught, and is grouped so. A no-op until the Sentry
+ *  plugin initialized the SDK, so a local run reports nothing. */
+const sentryReport: ErrorReporter = (level, tag, message, context) => {
+  if (activeReporter) {
+    reportedSinceFlush = true
+    activeReporter(level, tag, message, context)
+    return
+  }
+  if (import.meta.dev !== false && testSentry) {
+    reportToSentry(testSentry, level, tag, message, context)
+  }
+}
+
 /** Sends what the logger reported before the instance loses its CPU: Cloud
- *  Functions throttles it once the response is out, and a queued event would
+ *  Run throttles it once the response is out, and a queued event would
  *  then never leave. Waits on nothing when nothing was reported. */
 export const flushReports = async (): Promise<void> => {
-  if (!reportedSinceFlush) return
+  if (!reportedSinceFlush || !activeFlusher) return
   reportedSinceFlush = false
-  await Sentry.flush(2000)
+  await activeFlusher()
 }
 
 type Severity = 'INFO' | 'WARNING' | 'ERROR'
@@ -104,7 +144,7 @@ const writeFor = (tag: string): Write =>
 
 export const createLogger = (
   tag: string,
-  report: Report = sentryReport,
+  report: ErrorReporter = sentryReport,
   write: Write = writeFor(tag),
 ) => ({
   info: (message: string, context?: LogContext) => write('INFO', tag, message, context),

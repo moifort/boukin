@@ -1,12 +1,13 @@
-import { type DecodedIdToken, getAuth } from 'firebase-admin/auth'
+import type { DecodedIdToken } from 'firebase-admin/auth'
 import { createError, defineEventHandler, getHeader } from 'h3'
 import { UserId } from '~/domain/shared/primitives'
-// Side-effect import: ensures firebase-admin is initialized before verifyIdToken.
-import '~/system/firebase'
 import { admitAdminCaller } from '~/system/auth/google-id-token'
 import { isSignInAllowed } from '~/system/auth/password-sign-in'
 import { config } from '~/system/config'
+import * as firebase from '~/system/firebase'
 import { createLogger } from '~/system/logger'
+import { ensureDomainsInstrumented } from '~/system/sentry/runtime'
+import { warmApollo } from '~/utils/apollo'
 
 const logger = createLogger('auth')
 
@@ -32,6 +33,7 @@ export default defineEventHandler(async (event) => {
       else logger.info('admin caller refused', { path, verdict })
       throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
     }
+    await Promise.all([firebase.ensureFirebase?.(), ensureDomainsInstrumented()])
     return
   }
 
@@ -72,12 +74,21 @@ export default defineEventHandler(async (event) => {
         statusCode: 401,
         statusMessage: 'Dev auth bypass needs NITRO_DEV_USER_ID in .env (a Firebase UID)',
       })
+    await firebase.ensureFirebase?.()
     event.context.userId = UserId(devUserId)
     return
   }
 
   const token = auth?.startsWith('Bearer ') ? auth.slice(7) : null
   if (!token) throw createError({ statusCode: 401, statusMessage: 'Missing bearer token' })
+
+  // Overlap GraphQL schema + Apollo startup with Firebase Auth's certificate fetch.
+  if (path === '/graphql' || path.startsWith('/graphql?')) warmApollo()
+
+  const [, { getAuth }] = await Promise.all([
+    firebase.ensureFirebase?.(),
+    import('firebase-admin/auth'),
+  ])
 
   let decoded: DecodedIdToken
   try {

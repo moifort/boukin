@@ -1,14 +1,14 @@
-import { getAuth } from 'firebase-admin/auth'
+import * as firebase from '~/system/firebase'
 
 // The auth identity provider (Firebase Auth), kept separate from the Firestore
 // module so the "Firestore only through repositories" boundary stays about data.
-// getAuth() resolves the default app that ~/system/firebase initializes; the user
-// repository imports both, so the app is always initialized before this runs.
 
 // Delete the Firebase Auth user — the identity behind an account deletion.
 // Idempotent: an already-absent user (a retried deletion) counts as done rather
 // than an error, so the account wipe can be replayed safely after a partial failure.
 export const deleteAuthUser = async (uid: string): Promise<void> => {
+  await firebase.ensureFirebase?.()
+  const { getAuth } = await import('firebase-admin/auth')
   try {
     await getAuth().deleteUser(uid)
   } catch (error) {
@@ -22,6 +22,8 @@ export const deleteAuthUser = async (uid: string): Promise<void> => {
 // of test accounts it serves).
 export const uidsOfEmails = async (emails: readonly string[]): Promise<string[]> => {
   if (emails.length === 0) return []
+  await firebase.ensureFirebase?.()
+  const { getAuth } = await import('firebase-admin/auth')
   const { users } = await getAuth().getUsers(emails.map((email) => ({ email })))
   return users.map((user) => user.uid)
 }

@@ -1,4 +1,4 @@
-import { applicationDefault, getApp } from 'firebase-admin/app'
+import * as firebase from '~/system/firebase'
 
 const METADATA_TOKEN_URL =
   'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token'
@@ -19,10 +19,10 @@ export const scopedAccessToken = async (scope: string): Promise<string> => {
 
 /** A cloud-platform token for the function's own service account, through the
  *  credential firebase-admin already holds — no extra auth library for one
- *  bearer token. getApp() is safe here: the auth middleware initializes
- *  firebase-admin at boot, long before any caller runs (and
- *  applicationDefault() covers a bare use). */
+ *  bearer token. */
 export const cloudPlatformAccessToken = async (): Promise<string> => {
+  await firebase.ensureFirebase?.()
+  const { applicationDefault, getApp } = await import('firebase-admin/app')
   const credential = getApp().options.credential ?? applicationDefault()
   const { access_token } = await credential.getAccessToken()
   return access_token

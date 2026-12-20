@@ -1,6 +1,7 @@
 import { createError, defineEventHandler, readBody } from 'h3'
 import { match } from 'ts-pattern'
 import { EntitlementUseCase } from '~/domain/entitlement/use-case'
+import * as firebase from '~/system/firebase'
 
 // Where Apple tells us a subscription renewed, lapsed or was refunded, without
 // waiting for the app to open (App Store Server Notifications V2). Declared once
@@ -17,6 +18,7 @@ export default defineEventHandler(async (event) => {
   if (typeof signedPayload !== 'string' || signedPayload === '')
     throw createError({ statusCode: 400, statusMessage: 'Missing payload' })
 
+  await firebase.ensureFirebase?.()
   const result = await EntitlementUseCase.applyNotification(signedPayload)
   return match(result)
     .with('invalid-notification', () => {
