@@ -64,6 +64,10 @@ export const searchAmazon = async (
       logger.info('Amazon answered a captcha', { store })
       return 'unreachable'
     }
+    if (results === 'unlisted') {
+      logger.info('Amazon answered a page that lists nothing', { store })
+      return 'unreachable'
+    }
     return results
   } catch (error) {
     logger.info('Amazon search did not answer', { store, error })
@@ -71,20 +75,21 @@ export const searchAmazon = async (
   }
 }
 
-/** The rated books of a search page, in its order, or `captcha` when Amazon
- *  answered its robot check instead. Exported for its tests: the parsing is
- *  where the page's habits show. */
-export const searchedBooksIn = (html: string): SearchedBook[] | 'captcha' => {
+/** The rated books of a search page, in its order; `captcha` when Amazon
+ *  answered its robot check instead, `unlisted` when the page lists no result
+ *  at all — a degraded page Amazon serves a robot, which says nothing of the
+ *  book and must not be kept as « no rating ». Exported for its tests: the
+ *  parsing is where the page's habits show. */
+export const searchedBooksIn = (html: string): SearchedBook[] | 'captcha' | 'unlisted' => {
   if (/validateCaptcha|opfcaptcha/.test(html)) return 'captcha'
-  return html
-    .split(/data-component-type="s-search-result"/)
-    .slice(1)
-    .flatMap((item) => {
-      const title = titleIn(item)
-      const stars = starsIn(item)
-      const count = countIn(item)
-      return title && stars !== undefined && count !== undefined ? [{ title, stars, count }] : []
-    })
+  const items = html.split(/data-component-type="s-search-result"/).slice(1)
+  if (items.length === 0) return 'unlisted'
+  return items.flatMap((item) => {
+    const title = titleIn(item)
+    const stars = starsIn(item)
+    const count = countIn(item)
+    return title && stars !== undefined && count !== undefined ? [{ title, stars, count }] : []
+  })
 }
 
 const titleIn = (item: string): string | undefined => {

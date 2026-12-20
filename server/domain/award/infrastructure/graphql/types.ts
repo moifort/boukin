@@ -141,8 +141,8 @@ export const AwardWinnerType = builder.objectRef<AwardedWorkView>('AwardWinner')
       nullable: true,
       deprecationReason: READ_RELEASE,
       description:
-        'Where to get it: the recording’s page on the reader’s Audible store, or a ' +
-        'search for it there while Audible has not confirmed it; the printed edition’s ' +
+        'Where to get it: the recording’s page on the reader’s Audible store once ' +
+        'Audible confirmed it, nothing before; the printed edition’s ' +
         'page on Amazon once its ISBN is known. Null until the edition is found.',
       resolve: async (view, _args, { userId }) => {
         const found = view.watch?.found

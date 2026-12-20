@@ -42,6 +42,10 @@ describe('a store’s search page', () => {
     ])
   })
 
+  test('tells a page that lists no result apart from one whose results nobody rated', () => {
+    expect(searchedBooksIn('<html><body><div id="search"></div></body></html>')).toBe('unlisted')
+  })
+
   test('tells Amazon’s robot check apart', () => {
     expect(searchedBooksIn('<form action="/errors/validateCaptcha">')).toBe('captcha')
   })
