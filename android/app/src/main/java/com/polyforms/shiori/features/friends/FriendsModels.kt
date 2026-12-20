@@ -270,6 +270,7 @@ data class FriendOfFriend(
     val mutual: Boolean,
     val invited: Boolean = false,
     val sending: Boolean = false,
+    val confirming: Boolean = false,
 ) {
     val canInvite get() = !mutual && !invited && !sending && userId != null
     val avatar: AccountAvatar get() = avatarOf(avatarHero, avatarColor)
