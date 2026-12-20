@@ -69,6 +69,7 @@ import com.polyforms.shiori.shared.components.styles.iconGesture
 import com.polyforms.shiori.shared.components.styles.refusalShake
 import com.polyforms.shiori.shared.components.organisms.AddMenuRow
 import com.polyforms.shiori.shared.components.organisms.AddMenuSection
+import com.polyforms.shiori.shared.components.organisms.bookFormat
 import com.polyforms.shiori.shared.components.organisms.addMenuEntries
 import com.polyforms.shiori.shared.platform.MenuEntry
 import com.polyforms.shiori.shared.platform.ScreenBar
@@ -227,22 +228,18 @@ fun UnownedBookPage(
     // The sections of the "+", as every "+ Ajouter" draws them: the book's own format to take or wish
     // for, then each edition the server says may be awaited, in its format's section.
     fun menuEntries(wishes: Boolean): List<MenuEntry> {
-        val format = if (book.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
-        val sections = AddMenuSection.of(
-            taken = if (onAddInFormat != null) listOf(
-                book.format.takeUnless { it == BookFormat.AUDIOBOOK } ?: BookFormat.BOOK, BookFormat.AUDIOBOOK,
-            ) else if (UnownedBookAddition.PILE in additions) listOf(book.format) else emptyList(),
-            wishable = if (!wishes) emptyList() else if (onAddInFormat == null) listOf(format) else ReleaseFormat.entries.filterNot { it in awaitable },
-            awaitable = awaitable,
+        val sections = unownedAddSections(
+            book.format, UnownedBookAddition.PILE in additions, wishes, awaitable, onAddInFormat != null,
         )
         return addMenuEntries(sections) { row, section ->
+            val selected = if (onAddInFormat == null) book.format else section.taken ?: section.format.bookFormat
             when (row) {
-                AddMenuRow.TAKE -> add(UnownedBookAddition.PILE, section.taken ?: book.format)
-                AddMenuRow.READ, AddMenuRow.READING -> add(UnownedBookAddition.READ, section.taken ?: book.format)
+                AddMenuRow.TAKE -> add(UnownedBookAddition.PILE, selected)
+                AddMenuRow.READ, AddMenuRow.READING -> add(UnownedBookAddition.READ, selected)
                 AddMenuRow.WISH -> if (isWished != null && onAddInFormat == null) {
                     send(java.util.Optional.of<TakenState>(TakenState.Wished)) { onToggleWish() }
                 } else {
-                    add(UnownedBookAddition.WISHLIST, section.taken ?: book.format)
+                    add(UnownedBookAddition.WISHLIST, selected)
                 }
                 AddMenuRow.AWAIT -> send(java.util.Optional.of<TakenState>(TakenState.Awaited(section.format))) { onAwait(section.format) }
             }
@@ -287,7 +284,7 @@ fun UnownedBookPage(
                             symbol = if (offeredAddition) "checkmark" else "plus",
                             isPrimary = lead == Lead.ADD,
                             enabled = !offeredAddition,
-                        ) { add(UnownedBookAddition.PILE, section.taken ?: book.format) }
+                        ) { add(UnownedBookAddition.PILE, book.format) }
                     }
                     if (showsBell) Bell(isAlerted, isAlone = lead == Lead.BELL, rings = rings) { ring() }
                 }
@@ -336,6 +333,31 @@ fun UnownedBookPage(
         }
         GeneratingPillHost(isDescribing)
     }
+}
+
+internal fun unownedAddSections(
+    book: BookFormat,
+    canTake: Boolean,
+    wishes: Boolean,
+    awaitable: List<ReleaseFormat>,
+    everyFormat: Boolean,
+): List<AddMenuSection> {
+    val audio = book == BookFormat.AUDIOBOOK
+    val own = if (audio) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
+    return AddMenuSection.of(
+        taken = when {
+            !canTake -> emptyList()
+            everyFormat -> listOf(book, if (audio) BookFormat.BOOK else BookFormat.AUDIOBOOK)
+            else -> listOf(book)
+        },
+        wishable = when {
+            !wishes -> emptyList()
+            everyFormat -> ReleaseFormat.entries.filter { it == own || it !in awaitable }
+            else -> listOf(own)
+        },
+        awaitable = awaitable,
+        takesEveryFormat = everyFormat,
+    )
 }
 
 private enum class Lead { STORE, ADD, BELL }
