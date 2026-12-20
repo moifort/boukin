@@ -44,7 +44,7 @@ struct BookMosaicPage: View {
     /// Whether the favourites alone are kept; nil where the menu offers no
     /// such choice, on a friend's shelf, which offers no share either.
     var favorite: Bool?
-    /// A friend's shelf opened on their favourites, which has no toggle.
+    /// A friend's shelf opened on their favourites, which has no filter menu.
     var isLovedShelf = false
     let isLoading: Bool
     let errorMessage: String?
@@ -207,47 +207,50 @@ struct BookMosaicPage: View {
                 ToolbarItem(placement: .primaryAction) { ShareListsButton() }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Picker("Statut", selection: Binding(
-                        get: { selectedStatus },
-                        set: { onAction(.selectStatus($0)) }
-                    )) {
-                        Label("Tout", systemImage: "line.3.horizontal.decrease").tag(ReadingStatus?.none)
-                        // In the order a book lives through them, as a friend's library.
-                        ForEach([ReadingStatus.reading, .toRead, .read, .dropped]) { status in
-                            Label(status.shelfTitle, systemImage: status.symbol)
-                                .tag(ReadingStatus?.some(status))
-                        }
-                    }
-                    if let favorite {
-                        Divider()
-                        Toggle(isOn: Binding(get: { favorite }, set: { onAction(.selectFavorite($0)) })) {
-                            Label("Coups de cœur", systemImage: "heart.fill")
-                        }
-                    }
-                    // The genres take the pills: the formats come here.
-                    if genres.count > 1, formats.count > 1 {
-                        Divider()
-                        Picker("Format", selection: Binding(
-                            get: { selectedFormat },
-                            set: { onAction(.selectFormat($0)) }
+            // A friend's favourites are few: nothing to narrow.
+            if !isLovedShelf {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Picker("Statut", selection: Binding(
+                            get: { selectedStatus },
+                            set: { onAction(.selectStatus($0)) }
                         )) {
-                            ForEach(formats, id: \.self) { format in
-                                Text(format.shelfLabel).tag(BookFormat?.some(format))
+                            Label("Tout", systemImage: "line.3.horizontal.decrease").tag(ReadingStatus?.none)
+                            // In the order a book lives through them, as a friend's library.
+                            ForEach([ReadingStatus.reading, .toRead, .read, .dropped]) { status in
+                                Label(status.shelfTitle, systemImage: status.symbol)
+                                    .tag(ReadingStatus?.some(status))
                             }
                         }
+                        if let favorite {
+                            Divider()
+                            Toggle(isOn: Binding(get: { favorite }, set: { onAction(.selectFavorite($0)) })) {
+                                Label("Coups de cœur", systemImage: "heart.fill")
+                            }
+                        }
+                        // The genres take the pills: the formats come here.
+                        if genres.count > 1, formats.count > 1 {
+                            Divider()
+                            Picker("Format", selection: Binding(
+                                get: { selectedFormat },
+                                set: { onAction(.selectFormat($0)) }
+                            )) {
+                                ForEach(formats, id: \.self) { format in
+                                    Text(format.shelfLabel).tag(BookFormat?.some(format))
+                                }
+                            }
+                        }
+                    } label: {
+                        // The favourites wear the heart beside the status: the
+                        // title already says "Coups de cœur", and a longer label
+                        // pushed the menu into the bar's overflow.
+                        ShelfFilterLabel(
+                            symbol: favorite == true ? "heart.fill" : selectedStatus?.symbol ?? "line.3.horizontal.decrease",
+                            title: selectedStatus?.shelfTitle ?? String(localized: "Tout")
+                        )
                     }
-                } label: {
-                    // The favourites wear the heart beside the status: the
-                    // title already says "Coups de cœur", and a longer label
-                    // pushed the menu into the bar's overflow.
-                    ShelfFilterLabel(
-                        symbol: favorite == true ? "heart.fill" : selectedStatus?.symbol ?? "line.3.horizontal.decrease",
-                        title: selectedStatus?.shelfTitle ?? String(localized: "Tout")
-                    )
+                    .accessibilityIdentifier("all-books-status-filter")
                 }
-                .accessibilityIdentifier("all-books-status-filter")
             }
         }
     }
