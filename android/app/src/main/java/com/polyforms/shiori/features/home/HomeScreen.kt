@@ -137,7 +137,16 @@ fun HomeScreen(
                 is HomeRelease.Announced -> navigator.push { com.polyforms.shiori.features.news.UpcomingReleaseScreen(release.release) }
             }
             is HomeAction.OpenDiscovery -> navigator.push {
-                SuggestionScreen(action.suggestion, viewModel.discoveryChoices, viewModel::choose)
+                if (action.suggestion.chartKey == null) SuggestionScreen(action.suggestion, viewModel.discoveryChoices, viewModel::choose)
+                else action.suggestion.let { pick ->
+                    val release = pick.release
+                    com.polyforms.shiori.features.authors.AuthorWorkScreen(
+                        com.polyforms.shiori.features.authors.AuthorWork(pick.title, release.firstPublishedIn, pick.coverURL,
+                            release.language, release.series, pick.authors.firstOrNull(), pick.format),
+                        com.polyforms.shiori.features.discover.ReleaseItem.AcclaimedBook(requireNotNull(pick.chartKey), pick.format),
+                        pick.authors.firstOrNull().orEmpty(), onChanged = { scope.launch { viewModel.loadPopular() } },
+                    )
+                }
             }
             is HomeAction.SeeRelease -> viewModel.see(action.release)
             is HomeAction.UnseeRelease -> viewModel.unsee(action.release)
@@ -195,7 +204,7 @@ fun HomeScreen(
                 dashboard,
                 viewModel.releases,
                 viewModel.hiddenReleases,
-                viewModel.discoveries,
+                viewModel.heroDiscoveries,
                 viewModel.isSearchingDiscoveries,
                 viewModel.discoveryChoices,
                 viewModel::choose,

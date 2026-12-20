@@ -235,7 +235,7 @@ private fun Shelves(agenda: NewsAgenda, wished: NewsWishes, act: (NewsAction) ->
     val gap = Modifier.padding(top = 30.dp)
     if (shelves.upcoming.isNotEmpty()) NewsShelf(L("Sorties à venir"), shelves.upcoming, wished = wished, onAction = act)
     if (agenda.prizes.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.prizes, wished, act) }
-    if (agenda.popular.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.popular, wished, act, L("Populaires")) }
+    if (agenda.popular.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.popular, wished, act, popularTitle()) }
     if (shelves.loves.isNotEmpty()) Box(gap) { NewsShelf(L("Coups de cœur des amis"), shelves.loves, wished = wished, onAction = act) }
     if (shelves.authors.isNotEmpty()) {
         Box(gap) { NewsShelf(L("Auteurs préférés"), shelves.authors, { act(NewsAction.OpenLibrary(LibraryDestination.Authors(AuthorListOrder.LOVED))) }, wished, act) }
@@ -645,4 +645,10 @@ private fun NewsPageEmptyPreview() = PreviewSurface {
 @Composable
 private fun NewsPageFailedPreview() = PreviewSurface {
     NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = "Le réseau est indisponible.", alertsSilenced = false) {}
+}
+
+internal fun popularTitle(today: LocalDate = LocalDate.now()): String {
+    val month = today.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())
+    return if (month.first().lowercaseChar() in "aeiouyàâäéèêëîïôöùûüh") L("Populaires d'%@", month)
+        else L("Populaires de %@", month)
 }

@@ -626,7 +626,7 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
 
 @Composable
 private fun DiscoveryTop(suggestion: Suggestion, month: String, isTurnedDown: Boolean) {
-    PageTop(suggestion.tile, MonthlyDiscoveries.badge(month), suggestion.title, suggestion.authors.joinToString(", "), null, null, false, isTurnedDown, whyChosen = suggestion)
+    PageTop(suggestion.tile, if (suggestion.chartKey != null) com.polyforms.shiori.features.news.components.pages.popularTitle() else MonthlyDiscoveries.badge(month), suggestion.title, suggestion.authors.joinToString(", "), null, null, false, isTurnedDown, whyChosen = suggestion.takeIf { it.chartKey == null })
 }
 
 @Composable

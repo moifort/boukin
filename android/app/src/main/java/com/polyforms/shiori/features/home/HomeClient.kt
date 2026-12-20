@@ -24,6 +24,9 @@ import com.polyforms.shiori.shared.ReadingStatus
 
 /** What the Home asks of the server. */
 interface HomeClient {
+    suspend fun popular(): List<com.polyforms.shiori.features.discover.Suggestion> = emptyList()
+    suspend fun dismissPopular(key: String) {}
+    suspend fun reconsiderPopular(key: String) {}
     suspend fun dashboard(): Dashboard
 
     /** The dashboard, the discoveries and the hero's prompts in one request; null asks them apart. */
@@ -68,6 +71,9 @@ interface HomeClient {
 
     companion object {
         val live: HomeClient = object : HomeClient {
+            override suspend fun popular() = com.polyforms.shiori.features.discover.AcclaimedApi.books()
+            override suspend fun dismissPopular(key: String) = com.polyforms.shiori.features.discover.AcclaimedApi.dismiss(key)
+            override suspend fun reconsiderPopular(key: String) = com.polyforms.shiori.features.discover.AcclaimedApi.reconsider(key)
             override suspend fun dashboard() = HomeApi.dashboard()
             override suspend fun opening() = HomeApi.opening()
             override suspend fun discoveries() = SuggestionsApi.monthly(ReleaseFormat.BOOK, lookUp = false)

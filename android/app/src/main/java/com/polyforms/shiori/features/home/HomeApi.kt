@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.features.discover.asPopular
+
 import com.polyforms.shiori.graphql.ReadingYearsQuery
 import com.polyforms.shiori.features.discover.MonthlyDiscoveries
 import com.polyforms.shiori.features.discover.asDomain
@@ -38,6 +40,7 @@ object HomeApi {
         val data = GraphQLClient.fetch(HomeOpeningQuery(ZoneId.systemDefault().id))
         return HomeOpening(
             dashboard = data.dashboard.dashboardFields.asDashboard,
+            popular = data.acclaimedBooks.map { it.acclaimedBookFields.asPopular },
             discoveries = data.monthlyDiscoveries.monthlyDiscoveriesFields.asDiscoveries,
             // A prompt a newer server names and this build does not know is left out.
             prompts = data.me.homePrompts.mapNotNull { prompt -> HomePrompt.entries.firstOrNull { it.name == prompt.rawValue } },
