@@ -8,33 +8,41 @@ import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
  *  part of the Firestore document id in `acclaimed-dismissals/{userId}~{key}`. */
 export type AcclaimedKey = Brand<string, 'AcclaimedKey'>
 
-/** One store's best-seller chart for a genre, in the app's language a reader
- *  is shown it in: Amazon's page of a category, as Amazon's readers rate it. */
+/** One store chart for a genre, in the app's language a reader is shown it in:
+ *  Apple Books top-paid ebooks paired with Audible's public best-sellers API. */
 export type StoreChart = {
   /** `{language}~{id}`: the chart's document id. */
   id: string
   language: Language
-  /** The store the chart is read from: `amazon.fr`, `amazon.com`. */
-  store: string
-  /** Amazon's category node. */
-  node: string
+  /** Apple Books storefront country code (`fr`, `us`). */
+  appleCountry: string
+  /** Apple Books genre id for the top-paid ebooks RSS feed. */
+  appleGenre: string
+  /** Audible public catalogue API host (`api.audible.fr`, `api.audible.com`). */
+  audibleDomain: string
+  /** Audible category id for best-selling unabridged books. */
+  audibleCategory: string
   /** The reader's genres the chart answers for, its own first: the one the
    *  cover's foot names. */
   genres: readonly Genre[]
 }
 
-/** One book of a chart as its page lists it, rated. */
+export type ChartSource = 'apple' | 'audible'
+
+/** One book of a store chart as its API lists it, rated. */
 export type ChartedBook = {
-  /** Amazon's id: the ISBN-10 of a printed book, a `B0…` of a Kindle edition
-   *  or a recording. */
-  asin: string
+  source: ChartSource
   title: string
   author?: string
-  /** "Poche", "Paperback", "Livres audio Audible", "Audible Audiobook". */
-  binding?: string
   stars: number
   count: number
+  /** Explicit language reported by the store API, when available. */
+  language?: BookLanguage
+  /** Printed ISBN-13 when known (e.g. from Apple Books cover metadata). */
+  isbn13?: string
   imageUrl?: string
+  /** Series volume number reported structurally by the store API. */
+  seriesSequence?: number
 }
 
 /** A book a chart acclaims: rated highly by many of the store's readers, the

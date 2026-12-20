@@ -1,6 +1,13 @@
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 
+/** Per-hour time budgets so the hourly pass stays near 10–15 s even when a
+ *  weekly batch of sagas or editions comes due; deferred items are picked up
+ *  an hour later, with projections always given a few seconds to refresh. */
+const EDITIONS_BUDGET_MS = 6_000
+const WATCH_BUDGET_MS = 10_000
+const PROJECTIONS_BUDGET_MS = 14_000
+
 /** The hourly Découvrir pass, called by Cloud Scheduler: first every edition a
  *  reader awaits whose watch is never looked up or a week old, then every
  *  reader's sagas worked out again once a day, then every saga anybody follows
@@ -16,18 +23,18 @@ export default defineEventHandler(async () => {
   const startedAt = Date.now()
   const { changedReaders: awaiting, ...editions } = await AwaitedEditionUseCase.watchDue(
     now,
-    undefined,
+    EDITIONS_BUDGET_MS,
     startedAt,
   )
   const { changedReaders: following, ...sagas } = await DiscoveryUseCase.watchDueSagas(
     now,
-    undefined,
+    WATCH_BUDGET_MS,
     startedAt,
   )
   const projections = await DiscoveryUseCase.refreshProjections(
     [...awaiting, ...following],
     now,
-    undefined,
+    PROJECTIONS_BUDGET_MS,
     startedAt,
   )
   return { ...sagas, editions, projections }

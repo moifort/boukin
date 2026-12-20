@@ -10,82 +10,162 @@ import { editionWatchKeyOf } from '~/domain/awaited-edition/business-rules'
 import { keepsStory, shelfKeyOf } from '~/domain/book/copies'
 import { CoverUrl } from '~/domain/book/primitives'
 import type { Book, BookLanguage, Genre } from '~/domain/book/types'
-import { RELEASE_FORMATS, type ReleaseFormat } from '~/domain/discovery/types'
+import { RELEASE_FORMATS } from '~/domain/discovery/types'
 import { isNotTheBook } from '~/domain/public-rating/business-rules'
 import type { ReleaseShown } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 
-/** The charts the monthly pass reads: one Amazon category per genre a reader
- *  may be shown, in each language of the app, on the store its readers buy
- *  from. A genre absent here has no rail. */
+/** The charts the monthly pass reads: one Apple Books + Audible category pair
+ *  per genre a reader may be shown, in each language of the app. A genre absent
+ *  here has no rail. */
 export const STORE_CHARTS: readonly StoreChart[] = [
   {
     id: 'fr~science-fiction',
     language: 'fr',
-    store: 'amazon.fr',
-    node: '1381962031',
+    appleCountry: 'fr',
+    appleGenre: '10063',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21229020031',
     genres: ['science-fiction'],
   },
   {
     id: 'fr~fantasy',
     language: 'fr',
-    store: 'amazon.fr',
-    node: '301138',
+    appleCountry: 'fr',
+    appleGenre: '10044',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21229021031',
     genres: ['fantasy', 'horror'],
   },
   {
     id: 'fr~crime',
     language: 'fr',
-    store: 'amazon.fr',
-    node: '301134',
+    appleCountry: 'fr',
+    appleGenre: '9032',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21228876031',
     genres: ['crime', 'thriller'],
   },
-  { id: 'fr~romance', language: 'fr', store: 'amazon.fr', node: '302042', genres: ['romance'] },
+  {
+    id: 'fr~romance',
+    language: 'fr',
+    appleCountry: 'fr',
+    appleGenre: '9003',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21228893031',
+    genres: ['romance'],
+  },
   {
     id: 'fr~literary-fiction',
     language: 'fr',
-    store: 'amazon.fr',
-    node: '301132',
+    appleCountry: 'fr',
+    appleGenre: '9031',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21228884031',
     genres: ['literary-fiction', 'historical-fiction'],
   },
-  { id: 'fr~history', language: 'fr', store: 'amazon.fr', node: '689214031', genres: ['history'] },
-  { id: 'fr~humor', language: 'fr', store: 'amazon.fr', node: '302009', genres: ['humor'] },
+  {
+    id: 'fr~history',
+    language: 'fr',
+    appleCountry: 'fr',
+    appleGenre: '9015',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21228890031',
+    genres: ['history'],
+  },
+  {
+    id: 'fr~humor',
+    language: 'fr',
+    appleCountry: 'fr',
+    appleGenre: '9012',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21229012031',
+    genres: ['humor'],
+  },
   {
     id: 'en~science-fiction',
     language: 'en',
-    store: 'amazon.com',
-    node: '16272',
+    appleCountry: 'us',
+    appleGenre: '10063',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18580628011',
     genres: ['science-fiction'],
   },
-  { id: 'en~fantasy', language: 'en', store: 'amazon.com', node: '16190', genres: ['fantasy'] },
+  {
+    id: 'en~fantasy',
+    language: 'en',
+    appleCountry: 'us',
+    appleGenre: '10044',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18580607011',
+    genres: ['fantasy'],
+  },
   {
     id: 'en~crime',
     language: 'en',
-    store: 'amazon.com',
-    node: '18',
+    appleCountry: 'us',
+    appleGenre: '9032',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18574597011',
     genres: ['crime', 'thriller'],
   },
-  { id: 'en~romance', language: 'en', store: 'amazon.com', node: '23', genres: ['romance'] },
+  {
+    id: 'en~romance',
+    language: 'en',
+    appleCountry: 'us',
+    appleGenre: '9003',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18580518011',
+    genres: ['romance'],
+  },
   {
     id: 'en~literary-fiction',
     language: 'en',
-    store: 'amazon.com',
-    node: '17',
+    appleCountry: 'us',
+    appleGenre: '9031',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18574426011',
     genres: ['literary-fiction', 'historical-fiction'],
   },
-  { id: 'en~history', language: 'en', store: 'amazon.com', node: '9', genres: ['history'] },
-  { id: 'en~humor', language: 'en', store: 'amazon.com', node: '86', genres: ['humor'] },
+  {
+    id: 'en~history',
+    language: 'en',
+    appleCountry: 'us',
+    appleGenre: '9015',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18573518011',
+    genres: ['history'],
+  },
+  {
+    id: 'en~humor',
+    language: 'en',
+    appleCountry: 'us',
+    appleGenre: '9012',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18574496011',
+    genres: ['humor'],
+  },
 ]
 
-/** How many readers must have rated a book before their average says
- *  anything: below it, a handful of friends of the author can give five
- *  stars. */
-export const MIN_RATINGS = 600
+/** Per-source acclaim floors: Apple Books quantizes averages to 0.5 stars and
+ *  carries ~10x fewer French ratings than US, while Audible reports 0.1-star
+ *  precision with deep rating counts in both markets. */
+const ACCLAIM_FLOORS = {
+  apple: {
+    fr: { minStars: 4.5, minRatings: 20 },
+    en: { minStars: 4.5, minRatings: 200 },
+  },
+  audible: {
+    fr: { minStars: 4.6, minRatings: 100 },
+    en: { minStars: 4.6, minRatings: 500 },
+  },
+} as const
 
-/** The average a book must reach: the top of every chart read, where most
- *  best-sellers sit between 4.3 and 4.5. */
-export const MIN_STARS = 4.6
+/** Bayesian smoothing parameters so a 20-rating 5.0 never outranks a 1,200-
+ *  rating 4.9 classic. */
+const PRIOR_STARS = 4.3
+const PRIOR_WEIGHT: Record<Language, number> = { fr: 50, en: 300 }
 
 /** How many books a chart keeps, the best rated first. */
 export const BOOKS_PER_CHART = 20
@@ -100,16 +180,34 @@ export const MAX_GENRES = 3
 /** How many books the rail shows. */
 export const RAIL_SIZE = 10
 
-/** The rail's order within a genre: the best average first, and among equal
- *  averages the one rated by the most readers. */
+/** Confidence-weighted acclaim score: balances high averages with rating depth. */
+export const acclaimScoreOf = (
+  book: Pick<AcclaimedBook, 'stars' | 'count'>,
+  language: Language = 'fr',
+): number => {
+  const m = PRIOR_WEIGHT[language]
+  return (book.count * book.stars + m * PRIOR_STARS) / (book.count + m)
+}
+
+/** The rail's order within a genre: highest confidence-weighted score first,
+ *  then raw stars, then rating count. */
 export const byAcclaim = (
   a: Pick<AcclaimedBook, 'stars' | 'count'>,
   b: Pick<AcclaimedBook, 'stars' | 'count'>,
-): number => b.stars - a.stars || b.count - a.count
+  language: Language = 'fr',
+): number =>
+  acclaimScoreOf(b, language) - acclaimScoreOf(a, language) ||
+  b.stars - a.stars ||
+  b.count - a.count
 
-/** Whether a chart's book is acclaimed: rated by many, and highly. */
-export const isAcclaimed = (book: Pick<ChartedBook, 'stars' | 'count'>): boolean =>
-  book.count >= MIN_RATINGS && book.stars >= MIN_STARS
+/** Whether a chart's book is acclaimed on its source and market. */
+export const isAcclaimed = (
+  book: Pick<ChartedBook, 'source' | 'stars' | 'count'>,
+  language: Language,
+): boolean => {
+  const floor = ACCLAIM_FLOORS[book.source][language]
+  return book.count >= floor.minRatings && book.stars >= floor.minStars
+}
 
 /** A later volume of a series, as a store's title numbers it: "Tome 2",
  *  "Book 3", "(4)", "T6". Offering it to a reader who never read the first
@@ -134,62 +232,45 @@ export const bookTitleOf = (title: string): string => {
   return ((series ?? bare).split(/\s*[:–—]\s+|\s*\(/)[0] ?? bare).trim()
 }
 
-/** The language of a chart's book: a printed book's ISBN-10 names its
- *  language group (2: French, 0 and 1: English); a Kindle edition or a
- *  recording sold there is taken to be in the store's. Undefined for a book in
- *  another language, which the reader would not be offered. */
-export const languageOfAsin = (asin: string, chartLanguage: Language): BookLanguage | undefined => {
-  if (!/^\d{9}[\dX]$/i.test(asin)) return chartLanguage
-  const group = asin[0]
-  const language: BookLanguage | undefined =
-    group === '2' ? 'fr' : group === '0' || group === '1' ? 'en' : undefined
-  return language === chartLanguage ? language : undefined
+/** Language of a chart book from its explicit API language or its ISBN-13
+ *  language group (`9782` = French, `9780`/`9781` = English). Returns undefined
+ *  when the book belongs to another language so foreign editions sold on a
+ *  local store are excluded. */
+export const languageOfChartedBook = (
+  book: Pick<ChartedBook, 'language' | 'isbn13'>,
+  chartLanguage: Language,
+): BookLanguage | undefined => {
+  if (book.language) return book.language === chartLanguage ? book.language : undefined
+  if (book.isbn13 && /^97[89]\d{10}$/.test(book.isbn13)) {
+    const group = book.isbn13[3]
+    const language: BookLanguage | undefined =
+      group === '2' ? 'fr' : group === '0' || group === '1' ? 'en' : undefined
+    if (language) return language === chartLanguage ? language : undefined
+  }
+  return chartLanguage
 }
 
-/** A recording, as the chart names its binding. */
-export const formatOfBinding = (binding: string | undefined): ReleaseFormat =>
-  binding && /audible|audio/i.test(binding) ? 'audiobook' : 'book'
-
-/** An ISBN-10 as the ISBN-13 it is printed as. */
-export const isbn13Of = (asin: string): string | undefined => {
-  if (!/^\d{9}[\dX]$/i.test(asin)) return undefined
-  const body = `978${asin.slice(0, 9)}`
-  const sum = [...body].reduce(
-    (total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 1 : 3),
-    0,
-  )
-  return `${body}${(10 - (sum % 10)) % 10}`
-}
-
-/** The chart's thumbnail at its full size: Amazon names the size between the
- *  image's id and its extension. */
-export const coverUrlOf = (imageUrl: string | undefined): string | undefined => {
-  if (!imageUrl) return undefined
-  const full = imageUrl.replace(/\._[^/]*_\.(jpg|png)$/i, '.$1')
-  return full.startsWith('https://') ? full : undefined
-}
-
-/** What a chart acclaims, the best rated first, each book once: rated highly
- *  by many, the printed or digital book itself — no recording, no boxed set,
- *  no later volume — in the chart's language. */
+/** What a chart acclaims, best confidence-weighted rating first, each book
+ *  once: highly rated by enough readers, the work itself — no boxed set, no
+ *  later volume (by title or series metadata) — in the chart's language. When
+ *  both Apple Books and Audible list the same work, keeps the stronger rating
+ *  while preserving the ISBN-13 and cover if available. */
 export const acclaimedOf = (
   chart: StoreChart,
   charted: readonly ChartedBook[],
 ): AcclaimedBook[] => {
-  const seen = new Set<string>()
-  return charted
+  const candidates = charted
     .flatMap((book): AcclaimedBook[] => {
-      if (!isAcclaimed(book) || !book.author) return []
-      if (formatOfBinding(book.binding) === 'audiobook') return []
+      if (!isAcclaimed(book, chart.language) || !book.author) return []
+      if (book.seriesSequence !== undefined && book.seriesSequence > 1) return []
       if (isNotTheBook(book.title) || isLaterVolume(book.title)) return []
-      const language = languageOfAsin(book.asin, chart.language)
+      const language = languageOfChartedBook(book, chart.language)
       if (!language) return []
       const names = namesOf(bookTitleOf(book.title), book.author)
       if (!names) return []
       const { title, author } = names
       const key = shelfKeyOf(title, author)
-      const isbn13 = isbn13Of(book.asin)
-      const coverUrl = coverUrlOf(book.imageUrl)
+      const coverUrl = book.imageUrl?.startsWith('https://') ? book.imageUrl : undefined
       return [
         {
           key: AcclaimedKey(key),
@@ -199,14 +280,27 @@ export const acclaimedOf = (
           format: 'book',
           stars: book.stars,
           count: book.count,
-          ...(isbn13 ? { isbn13 } : {}),
+          ...(book.isbn13 ? { isbn13: book.isbn13 } : {}),
           ...(coverUrl ? { coverUrl } : {}),
         },
       ]
     })
-    .sort(byAcclaim)
-    .filter((book) => (seen.has(book.key) ? false : (seen.add(book.key), true)))
-    .slice(0, BOOKS_PER_CHART)
+    .sort((a, b) => byAcclaim(a, b, chart.language))
+
+  const merged = new Map<string, AcclaimedBook>()
+  for (const book of candidates) {
+    const kept = merged.get(book.key)
+    if (!kept) {
+      merged.set(book.key, book)
+    } else {
+      merged.set(book.key, {
+        ...kept,
+        ...(kept.isbn13 ? {} : book.isbn13 ? { isbn13: book.isbn13 } : {}),
+        ...(kept.coverUrl ? {} : book.coverUrl ? { coverUrl: book.coverUrl } : {}),
+      })
+    }
+  }
+  return [...merged.values()].slice(0, BOOKS_PER_CHART)
 }
 
 type ReadBook = Pick<Book, 'genre' | 'status' | 'rating' | 'finishedAt' | 'statusChangedAt'>

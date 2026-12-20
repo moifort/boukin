@@ -153,14 +153,13 @@ export namespace KindleUseCase {
     // should not cost a cookie exchange.
     if (!onDemand && account.autoSync === false) return 'sync-disabled'
 
-    const library = await fetchLibrary(userId)
-    if (library === 'not-connected') return library
-    const { titles, store, credentials } = library
-
-    const [owned, removals] = await Promise.all([
+    const [library, owned, removals] = await Promise.all([
+      fetchLibrary(userId),
       BookQuery.all(userId),
       BookQuery.syncRemovals(userId, 'kindle'),
     ])
+    if (library === 'not-connected') return library
+    const { titles, store, credentials } = library
     // A title whose book the reader deleted stays out, unless Amazon newly
     // reports it read: then it comes back, and the deletion is forgotten.
     const fresh = titlesToCatalogue(
@@ -180,19 +179,20 @@ export namespace KindleUseCase {
       store,
     )
     const moves = readingChangesFor(linked, titles, account.readAsins)
-    const drawn = await drawnKindleBooksOf(linked, titles, asked, now)
     const acquired = toImportable(fresh, linked, reads, store).filter(
       (importable) => !importable.alreadyInLibrary,
     )
-
-    const positions = await positionMovesOf(
-      credentials,
-      positionsToWatch(
-        linked.filter((book) => !moves.includes(book.id)),
-        titles,
-        onDemand,
+    const [drawn, positions] = await Promise.all([
+      drawnKindleBooksOf(linked, titles, asked, now),
+      positionMovesOf(
+        credentials,
+        positionsToWatch(
+          linked.filter((book) => !moves.includes(book.id)),
+          titles,
+          onDemand,
+        ),
       ),
-    )
+    ])
 
     const write = async () => {
       await linkAll(userId, links, now)
@@ -312,9 +312,9 @@ const catalogue = async (
 }
 
 /** How many reading positions one reader's pass asks Amazon for at once, with
- *  up to SYNC_CONCURRENCY readers side by side: a handful, never a burst, for
- *  the firewall that already refuses some Kindle endpoints. */
-const POSITIONS_IN_FLIGHT = 3
+ *  up to SYNC_CONCURRENCY readers side by side: enough to keep a pass near 10 s
+ *  without bursting Amazon's Kindle endpoints. */
+const POSITIONS_IN_FLIGHT = 5
 
 /** The positions that change something on their book, read from Amazon. A title
  *  Amazon will not answer for costs that book its night, not the pass. */

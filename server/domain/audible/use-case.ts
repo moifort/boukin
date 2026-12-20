@@ -155,13 +155,21 @@ export namespace AudibleUseCase {
     // switch rather than reporting a setting back at them.
     if (!onDemand && account.autoSync === false) return 'sync-disabled'
 
-    // The shelf first: it decides which titles' positions are worth a call.
-    const [owned, removals] = await Promise.all([
+    // Start Firestore reads alongside Amazon's library call; `titlesToFollow`
+    // awaits `owned` once the items arrive so neither waits on the other.
+    const shelfReads = Promise.all([
       BookQuery.all(userId),
       BookQuery.syncRemovals(userId, 'audible'),
     ])
-    const fetched = await fetchLibrary(userId, (items) => titlesToFollow(items, owned, onDemand))
-    if (fetched === 'not-connected') return fetched
+    const fetched = await fetchLibrary(userId, async (items) => {
+      const [owned] = await shelfReads
+      return titlesToFollow(items, owned, onDemand)
+    })
+    if (fetched === 'not-connected') {
+      await shelfReads
+      return fetched
+    }
+    const [owned, removals] = await shelfReads
     const { items, positions, followed } = fetched
 
     const links = audibleLinksFor(owned, items)
@@ -459,7 +467,8 @@ export namespace AudibleUseCase {
  *  that refresh again. */
 const fetchLibrary = async (
   userId: UserId,
-  follow: (items: readonly AudibleItem[]) => string[] = (items) => items.map(({ asin }) => asin),
+  follow: (items: readonly AudibleItem[]) => Promise<string[]> | string[] = (items) =>
+    items.map(({ asin }) => asin),
 ) => {
   const connected = await connectedCredentials(userId)
   if (connected === 'not-connected') return connected
@@ -470,7 +479,7 @@ const fetchLibrary = async (
   // them by default, in one pass: the library's own percentage is stale, and
   // this is what decides which titles are being read. Both trips can rotate
   // the token; the last word is what is kept.
-  const followed = follow(items)
+  const followed = await follow(items)
   const { positions, credentials: rotatedAgain } = await api.lastPositions(rotated, followed)
   await AudibleCommand.rememberRotatedCredentials(userId, rotatedAgain)
   return { items, positions, followed, account }

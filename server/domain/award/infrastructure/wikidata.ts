@@ -1,68 +1,251 @@
 import { AWARD_LANGUAGES } from '~/domain/award/business-rules'
-import type { Award } from '~/domain/award/types'
-import { queryWikidata } from '~/system/wikidata'
+import { AWARDS, type Award } from '~/domain/award/types'
+import { askWikidata } from '~/system/wikidata'
 
-/** The English label of each award's item on Wikidata: looked up by label
- *  rather than by Q-id so a wrong id cannot silently match nothing. */
-const LABELS: Record<Award, string> = {
-  hugo: 'Hugo Award for Best Novel',
-  nebula: 'Nebula Award for Best Novel',
-  'locus-sf': 'Locus Award for Best Science Fiction Novel',
-  'locus-fantasy': 'Locus Award for Best Fantasy Novel',
-  clarke: 'Arthur C. Clarke Award',
-  'world-fantasy': 'World Fantasy Award for Best Novel',
-  goncourt: 'Prix Goncourt',
+/** Each award's Wikidata item: querying via the MediaWiki Action API
+ *  (`list=search` + `wbgetentities`) avoids Wikidata's Blazegraph SPARQL
+ *  endpoint, which routinely timed out at 20 s per award. */
+export const AWARD_ITEMS: Record<Award, string> = {
+  hugo: 'Q255032',
+  nebula: 'Q266012',
+  'locus-sf': 'Q2576795',
+  'locus-fantasy': 'Q607354',
+  clarke: 'Q708830',
+  'world-fantasy': 'Q898527',
+  goncourt: 'Q187300',
 }
 
-const AUTHORS_SEPARATOR = '|'
+/** How long a MediaWiki API call may take. The full 7-award pass runs in ~1.5 s. */
+const WINNERS_TIMEOUT_MS = 10_000
 
-/** How long one award's query may take. The query service lets a query run up
- *  to a minute, and the daily pass asks one per award in a row, so without a
- *  bound a slow day outlasts the function's 180 s; seven awards at 20 s each
- *  stay under it. An award past its time is asked again the next day. */
-const WINNERS_TIMEOUT_MS = 20_000
+const SEARCH_LIMIT = 50
+const ENTITIES_PER_CALL = 50
 
-/** Every work that received the award after a year, with its title and
- *  authors in the language the award crowns. Only works with an author: the
- *  people who won are recorded as receiving the award too, and a work entered
- *  without its author yet is taken on a later day, once it has one. */
-const queryOf = (award: Award, after: number) => `
-SELECT ?title ?year (GROUP_CONCAT(DISTINCT ?authorName; separator="${AUTHORS_SEPARATOR}") AS ?authors) WHERE {
-  ?award rdfs:label "${LABELS[award]}"@en .
-  ?work p:P166 ?statement .
-  ?statement ps:P166 ?award ; pq:P585 ?date .
-  BIND(YEAR(?date) AS ?year)
-  FILTER(?year > ${after})
-  ?work wdt:P50 ?author .
-  ?author rdfs:label ?authorName . FILTER(LANG(?authorName) = "${AWARD_LANGUAGES[award]}")
-  ?work rdfs:label ?title . FILTER(LANG(?title) = "${AWARD_LANGUAGES[award]}")
-} GROUP BY ?work ?title ?year`
+export type WikidataClaim = {
+  mainsnak?: { datavalue?: { value?: { id?: string } } }
+  qualifiers?: {
+    P585?: Array<{ datavalue?: { value?: { time?: string } } }>
+  }
+}
 
-type Binding = { title: { value: string }; year: { value: string }; authors: { value: string } }
+export type WikidataEntity = {
+  labels?: Partial<Record<string, { value: string }>>
+  claims?: {
+    P166?: WikidataClaim[]
+    P50?: WikidataClaim[]
+  }
+}
 
-type WikidataWinner = { year: number; title: string; authors: string[] }
+export type WikidataWinner = {
+  year: number
+  title: string
+  authors: string[]
+  /** French title from Wikidata when the work won in another language and has
+   *  a distinct French label: lets French readers see the translation even
+   *  before the BnF indexes it. */
+  titleFr?: string
+}
 
-/** The winners a SPARQL answer lists, the authors in the order Wikidata gave. */
-export const winnersOfAnswer = (bindings: readonly Binding[]): WikidataWinner[] =>
-  bindings.flatMap(({ title, year, authors }) => {
-    const names = authors.value
-      .split(AUTHORS_SEPARATOR)
-      .map((name) => name.trim())
-      .filter(Boolean)
-    const presented = Number(year.value)
-    return names.length > 0 && Number.isInteger(presented)
-      ? [{ year: presented, title: title.value.trim(), authors: names }]
-      : []
-  })
+/** Wikidata stores proper names (and some recent novels) under `mul` rather
+ *  than repeating them under `en` and `fr`; falling back to `mul` keeps those
+ *  winners from vanishing. */
+const workTitleOf = (entity: WikidataEntity | undefined, lang: string): string | undefined =>
+  (entity?.labels?.[lang]?.value ?? entity?.labels?.mul?.value)?.trim() || undefined
 
-/** The award's winners Wikidata records after a year. Throws on an answer that
- *  is not a success, or one that takes longer than the timeout: the caller logs
- *  it and asks again the next day. */
+const authorNameOf = (entity: WikidataEntity | undefined, lang: string): string | undefined =>
+  (
+    entity?.labels?.[lang]?.value ??
+    entity?.labels?.mul?.value ??
+    entity?.labels?.en?.value ??
+    entity?.labels?.fr?.value
+  )?.trim() || undefined
+
+const yearOfTime = (time: string | undefined): number | undefined => {
+  if (!time) return undefined
+  const match = /^[+-]?(\d{4})-/.exec(time)
+  if (!match?.[1]) return undefined
+  const year = Number(match[1])
+  return Number.isInteger(year) ? year : undefined
+}
+
+type PendingWinner = {
+  award: Award
+  year: number
+  title: string
+  titleFr?: string
+  authorIds: string[]
+}
+
+/** Extracts works awarded `award` after `after` from fetched Wikidata entities,
+ *  returning the matched works together with the author Q-ids whose labels must
+ *  be resolved. Exported for its tests. */
+export const extractAwardWinners = (
+  award: Award,
+  after: number,
+  workIds: readonly string[],
+  entities: Readonly<Record<string, WikidataEntity | undefined>>,
+): PendingWinner[] => {
+  const awardQid = AWARD_ITEMS[award]
+  const lang = AWARD_LANGUAGES[award]
+  const seen = new Set<string>()
+  const pending: PendingWinner[] = []
+
+  for (const workId of workIds) {
+    const entity = entities[workId]
+    if (!entity?.claims) continue
+    const authorIds = [
+      ...new Set(
+        (entity.claims.P50 ?? [])
+          .map((claim) => claim.mainsnak?.datavalue?.value?.id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ]
+    if (authorIds.length === 0) continue
+
+    const title = workTitleOf(entity, lang)
+    if (!title) continue
+    const frLabel = lang !== 'fr' ? entity.labels?.fr?.value?.trim() : undefined
+    const titleFr =
+      frLabel && frLabel.toLowerCase() !== title.toLowerCase() ? frLabel : undefined
+
+    for (const stmt of entity.claims.P166 ?? []) {
+      if (stmt.mainsnak?.datavalue?.value?.id !== awardQid) continue
+      for (const date of stmt.qualifiers?.P585 ?? []) {
+        const year = yearOfTime(date.datavalue?.value?.time)
+        if (year === undefined || year <= after) continue
+        const key = `${year}~${workId}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        pending.push({
+          award,
+          year,
+          title,
+          ...(titleFr ? { titleFr } : {}),
+          authorIds,
+        })
+      }
+    }
+  }
+  return pending
+}
+
+/** Resolves pending winners' author Q-ids against author label entities.
+ *  Exported for its tests. */
+export const resolveWinners = (
+  pending: readonly PendingWinner[],
+  authorEntities: Readonly<Record<string, WikidataEntity | undefined>>,
+): Map<Award, WikidataWinner[]> => {
+  const byAward = new Map<Award, WikidataWinner[]>()
+  for (const entry of pending) {
+    const lang = AWARD_LANGUAGES[entry.award]
+    const authors = entry.authorIds
+      .map((id) => authorNameOf(authorEntities[id], lang))
+      .filter((name): name is string => Boolean(name))
+    if (authors.length === 0) continue
+    const list = byAward.get(entry.award) ?? []
+    list.push({
+      year: entry.year,
+      title: entry.title,
+      authors,
+      ...(entry.titleFr ? { titleFr: entry.titleFr } : {}),
+    })
+    byAward.set(entry.award, list)
+  }
+  return byAward
+}
+
+const searchCandidateWorks = async (award: Award, timeoutMs: number): Promise<string[]> => {
+  const qid = AWARD_ITEMS[award]
+  const srsearch = `haswbstatement:P166=${qid} haswbstatement:P50`
+  const [recentEdited, recentCreated] = await Promise.all(
+    (['last_edit_desc', 'create_timestamp_desc'] as const).map(async (srsort) => {
+      const answer = await askWikidata<{ query?: { search?: Array<{ title?: string }> } }>(
+        {
+          action: 'query',
+          list: 'search',
+          srsearch,
+          srlimit: String(SEARCH_LIMIT),
+          srsort,
+          format: 'json',
+        },
+        AbortSignal.timeout(timeoutMs),
+      )
+      return (answer.query?.search ?? [])
+        .map((item) => item.title)
+        .filter((id): id is string => Boolean(id))
+    }),
+  )
+  return [...new Set([...recentEdited, ...recentCreated])]
+}
+
+const fetchEntities = async (
+  ids: readonly string[],
+  props: 'labels' | 'labels|claims',
+  timeoutMs: number,
+): Promise<Record<string, WikidataEntity>> => {
+  const chunks: string[][] = []
+  for (let start = 0; start < ids.length; start += ENTITIES_PER_CALL) {
+    chunks.push(ids.slice(start, start + ENTITIES_PER_CALL))
+  }
+  const entities: Record<string, WikidataEntity> = {}
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const answer = await askWikidata<{ entities?: Record<string, WikidataEntity> }>(
+        {
+          action: 'wbgetentities',
+          ids: chunk.join('|'),
+          props,
+          languages: 'en|fr|mul',
+          format: 'json',
+        },
+        AbortSignal.timeout(timeoutMs),
+      )
+      Object.assign(entities, answer.entities ?? {})
+    }),
+  )
+  return entities
+}
+
+/** Every award's winners Wikidata records after each award's latest known year,
+ *  using parallel MediaWiki searches + batched `wbgetentities` (~1.5 s total,
+ *  zero SPARQL). */
+export const allWinnersAfter = async (
+  afterByAward: Readonly<Record<Award, number>>,
+  timeoutMs = WINNERS_TIMEOUT_MS,
+): Promise<Map<Award, WikidataWinner[]>> => {
+  const candidateLists = await Promise.all(
+    AWARDS.map(async (award) => ({
+      award,
+      ids: await searchCandidateWorks(award, timeoutMs),
+    })),
+  )
+  const allWorkIds = [...new Set(candidateLists.flatMap((entry) => entry.ids))]
+  if (allWorkIds.length === 0) return new Map()
+  const workEntities = await fetchEntities(allWorkIds, 'labels|claims', timeoutMs)
+
+  const pending = candidateLists.flatMap(({ award, ids }) =>
+    extractAwardWinners(award, afterByAward[award], ids, workEntities),
+  )
+  if (pending.length === 0) return new Map()
+
+  const authorIds = [...new Set(pending.flatMap((entry) => entry.authorIds))]
+  const authorEntities = await fetchEntities(authorIds, 'labels', timeoutMs)
+  return resolveWinners(pending, authorEntities)
+}
+
+/** One award's winners Wikidata records after a year, used as a per-award
+ *  fallback if the full pass fails. Throws on an error or timeout. */
 export const winnersAfter = async (
   award: Award,
   after: number,
   timeoutMs = WINNERS_TIMEOUT_MS,
-): Promise<WikidataWinner[]> =>
-  winnersOfAnswer(
-    await queryWikidata<Binding>(queryOf(award, after), AbortSignal.timeout(timeoutMs)),
-  )
+): Promise<WikidataWinner[]> => {
+  const workIds = await searchCandidateWorks(award, timeoutMs)
+  if (workIds.length === 0) return []
+  const workEntities = await fetchEntities(workIds, 'labels|claims', timeoutMs)
+  const pending = extractAwardWinners(award, after, workIds, workEntities)
+  if (pending.length === 0) return []
+  const authorIds = [...new Set(pending.flatMap((entry) => entry.authorIds))]
+  const authorEntities = await fetchEntities(authorIds, 'labels', timeoutMs)
+  return resolveWinners(pending, authorEntities).get(award) ?? []
+}

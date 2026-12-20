@@ -4,10 +4,8 @@ import {
   bookTitleOf,
   byAcclaim,
   chartsFor,
-  coverUrlOf,
-  isbn13Of,
   isLaterVolume,
-  languageOfAsin,
+  languageOfChartedBook,
   railOf,
   readGenresOf,
   STORE_CHARTS,
@@ -16,61 +14,96 @@ import type { AcclaimedBook, ChartedBook, StoreChart } from '~/domain/acclaimed/
 import type { AuthorName, BookTitle } from '~/domain/shared/types'
 
 const frenchSf = STORE_CHARTS.find((chart) => chart.id === 'fr~science-fiction') as StoreChart
+const englishSf = STORE_CHARTS.find((chart) => chart.id === 'en~science-fiction') as StoreChart
 
 const charted = (over: Partial<ChartedBook>): ChartedBook => ({
-  asin: '2266320483',
+  source: 'apple',
   title: 'Dune - tome 1 : Dune',
   author: 'Frank Herbert',
-  binding: 'Poche',
-  stars: 4.7,
-  count: 3216,
+  stars: 4.5,
+  count: 224,
+  isbn13: '9782266320481',
+  imageUrl: 'https://is1-ssl.mzstatic.com/image/9782266320481.jpg/600x600bb.jpg',
   ...over,
 })
 
 describe('a book a chart acclaims', () => {
-  // The page's best-sellers sit between 4.3 and 4.5: only the top is kept,
-  // and only once many readers rated it.
-  test('is rated 4.6 or more by 600 readers or more', () => {
+  test('meets its source and market acclaim floor', () => {
     const kept = acclaimedOf(frenchSf, [
       charted({}),
       charted({
-        asin: '2253255297',
         title: 'La Voix de l’arbre',
         author: 'Bernard Werber',
-        stars: 4.4,
+        stars: 4.0,
         count: 791,
       }),
       charted({
-        asin: '2330181051',
         title: 'Le Problème à trois corps',
         author: 'Cixin Liu',
+        stars: 5.0,
+        count: 10,
+      }),
+      charted({
+        source: 'audible',
+        title: 'Dungeon Crawler Carl',
+        author: 'Matt Dinniman',
+        language: 'fr',
+        stars: 4.9,
+        count: 1331,
+        isbn13: undefined,
+      }),
+      charted({
+        source: 'audible',
+        title: 'Peu noté',
+        author: 'Auteur',
+        language: 'fr',
         stars: 4.8,
-        count: 550,
+        count: 50,
+        isbn13: undefined,
       }),
     ])
-    expect(kept.map((book) => String(book.title))).toEqual(['Dune'])
+    expect(kept.map((book) => String(book.title))).toEqual(['Dungeon Crawler Carl', 'Dune'])
   })
 
-  test('is the book itself, never a boxed set or a later volume', () => {
+  test('is the book itself, never a boxed set or a later volume by title or series metadata', () => {
     const kept = acclaimedOf(frenchSf, [
       charted({
-        asin: '2330196814',
         title: 'Coffret Babel Le Problème à trois corps',
         author: 'Cixin Liu',
       }),
-      charted({ asin: '2266320505', title: 'Dune - Tome 3 : Les Enfants de Dune (3)' }),
+      charted({ title: 'Dune - Tome 3 : Les Enfants de Dune (3)' }),
       charted({
-        asin: '2017080446',
         title: 'Red Rising - Tome 2 - Golden Son',
         author: 'Pierce Brown',
+      }),
+      charted({
+        source: 'audible',
+        title: 'La nef du crépuscule',
+        author: 'Robin Hobb',
+        language: 'fr',
+        stars: 4.9,
+        count: 2519,
+        seriesSequence: 4,
+        isbn13: undefined,
       }),
     ])
     expect(kept).toEqual([])
   })
 
-  // An English paperback sold on amazon.fr is not offered to a French reader.
+  // An English edition sold on the French storefront is not offered to a French reader.
   test('is in the chart’s language', () => {
-    expect(acclaimedOf(frenchSf, [charted({ asin: '0441172717', title: 'Dune' })])).toEqual([])
+    expect(acclaimedOf(frenchSf, [charted({ isbn13: '9780441172719', title: 'Dune' })])).toEqual([])
+    expect(
+      acclaimedOf(frenchSf, [
+        charted({
+          source: 'audible',
+          language: 'en',
+          stars: 4.9,
+          count: 5000,
+          isbn13: undefined,
+        }),
+      ]),
+    ).toEqual([])
   })
 
   test('is named by its title alone, as the reader’s shelf names it', () => {
@@ -85,53 +118,55 @@ describe('a book a chart acclaims', () => {
     })
   })
 
-  test('is never a recording the chart sells on Audible', () => {
+  test('merges duplicate listings across Apple Books and Audible, keeping ISBN-13 and best rating', () => {
     const kept = acclaimedOf(frenchSf, [
+      charted({ source: 'apple', stars: 4.5, count: 224, isbn13: '9782266320481' }),
       charted({
-        asin: 'B0DW94YBY4',
-        title: 'Projet Dernière Chance',
-        author: 'Andy Weir',
-        binding: 'Livres audio Audible',
+        source: 'audible',
+        title: 'Dune',
+        stars: 4.8,
+        count: 1500,
+        language: 'fr',
+        isbn13: undefined,
+        imageUrl: 'https://m.media-amazon.com/images/I/dune.jpg',
       }),
     ])
-    expect(kept).toEqual([])
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({
+      stars: 4.8,
+      count: 1500,
+      isbn13: '9782266320481',
+    })
   })
 
-  test('is listed once, at its best rating', () => {
-    const kept = acclaimedOf(frenchSf, [
-      charted({ count: 700 }),
-      charted({ asin: '2221255720', title: 'Dune (édition collector)', stars: 4.8, count: 3216 }),
+  test('applies stricter rating count floors on English charts', () => {
+    const kept = acclaimedOf(englishSf, [
+      charted({ isbn13: '9780441172719', stars: 4.5, count: 150 }),
+      charted({ isbn13: '9780441172719', title: 'Red Rising', author: 'Pierce Brown', stars: 4.5, count: 8498 }),
     ])
-    expect(kept).toHaveLength(1)
-    expect(kept[0]?.count).toBe(3216)
+    expect(kept.map((book) => String(book.title))).toEqual(['Red Rising'])
   })
 })
 
 describe('the order', () => {
-  test('puts the best average first, then the most rated among equal averages', () => {
+  test('balances rating average with rating depth so a 20-vote 5.0 does not outrank a 1,100-vote 4.9', () => {
     const books = [
-      { stars: 4.7, count: 90_000 },
-      { stars: 4.8, count: 400 },
+      { stars: 5.0, count: 20 },
+      { stars: 4.9, count: 1115 },
       { stars: 4.8, count: 12_000 },
     ]
-    expect(books.sort(byAcclaim)).toEqual([
+    expect(books.sort((a, b) => byAcclaim(a, b, 'fr'))).toEqual([
+      { stars: 4.9, count: 1115 },
       { stars: 4.8, count: 12_000 },
-      { stars: 4.8, count: 400 },
-      { stars: 4.7, count: 90_000 },
+      { stars: 5.0, count: 20 },
     ])
   })
 
-  test('ranks a chart’s books by it', () => {
+  test('ranks a chart’s books by confidence-weighted acclaim', () => {
     const kept = acclaimedOf(frenchSf, [
-      charted({ asin: '2266320481', title: 'Dune', stars: 4.7, count: 50_000 }),
-      charted({ asin: '2253183539', title: 'Silo', author: 'Hugh Howey', stars: 4.8, count: 1200 }),
-      charted({
-        asin: '2290341207',
-        title: 'Ubik',
-        author: 'Philip K. Dick',
-        stars: 4.8,
-        count: 4000,
-      }),
+      charted({ title: 'Dune', stars: 4.7, count: 50_000 }),
+      charted({ title: 'Silo', author: 'Hugh Howey', stars: 4.8, count: 1200 }),
+      charted({ title: 'Ubik', author: 'Philip K. Dick', stars: 4.8, count: 4000 }),
     ])
     expect(kept.map((book) => String(book.title))).toEqual(['Ubik', 'Silo', 'Dune'])
   })
@@ -143,14 +178,18 @@ describe('a later volume', () => {
     'Iron Flame (The Empyrean Book 2)',
     'Dune, Tome 5 : Les Hérétiques de Dune (5)',
     'Last Ride: Expeditionary Force, Book 20',
-  ])('is “%s”', (title) => expect(isLaterVolume(title)).toBe(true))
+  ])('is “%s”', (title) => {
+    expect(isLaterVolume(title)).toBe(true)
+  })
 
   test.each([
     'Dune - tome 1 : Dune',
     'Fourth Wing (The Empyrean Book 1)',
     '1984',
     'Silo (Silo, Tome 1)',
-  ])('is not “%s”', (title) => expect(isLaterVolume(title)).toBe(false))
+  ])('is not “%s”', (title) => {
+    expect(isLaterVolume(title)).toBe(false)
+  })
 })
 
 describe('a chart’s title', () => {
@@ -170,29 +209,19 @@ describe('a chart’s title', () => {
       'Hunger Games - Lever de soleil sur la moisson',
       'Hunger Games - Lever de soleil sur la moisson',
     ],
-  ])('“%s” is “%s”', (title, expected) => expect(bookTitleOf(title)).toBe(expected))
-})
-
-describe('the language of a chart’s book', () => {
-  test('is the ISBN’s language group, the store’s for a Kindle edition', () => {
-    expect(languageOfAsin('2266320483', 'fr')).toBe('fr')
-    expect(languageOfAsin('0593135229', 'en')).toBe('en')
-    expect(languageOfAsin('B0BGDM197Q', 'en')).toBe('en')
-    expect(languageOfAsin('0441172717', 'fr')).toBeUndefined()
+  ])('“%s” is “%s”', (title, expected) => {
+    expect(bookTitleOf(title)).toBe(expected)
   })
 })
 
-test('an ISBN-10 is the ISBN-13 printed on the book', () => {
-  expect(isbn13Of('2266320483')).toBe('9782266320481')
-  expect(isbn13Of('B0BGDM197Q')).toBeUndefined()
-})
-
-test('a chart’s thumbnail is drawn at its full size', () => {
-  expect(
-    coverUrlOf(
-      'https://images-eu.ssl-images-amazon.com/images/I/61HLU-TCZ8L._AC_UL300_SR300,200_.jpg',
-    ),
-  ).toBe('https://images-eu.ssl-images-amazon.com/images/I/61HLU-TCZ8L.jpg')
+describe('the language of a chart’s book', () => {
+  test('uses explicit language, then ISBN-13 group, then the storefront language', () => {
+    expect(languageOfChartedBook({ isbn13: '9782266320481' }, 'fr')).toBe('fr')
+    expect(languageOfChartedBook({ isbn13: '9780593135228' }, 'en')).toBe('en')
+    expect(languageOfChartedBook({ isbn13: '9780441172719' }, 'fr')).toBeUndefined()
+    expect(languageOfChartedBook({ language: 'en' }, 'fr')).toBeUndefined()
+    expect(languageOfChartedBook({}, 'fr')).toBe('fr')
+  })
 })
 
 const read = (genre: string, status = 'read', rating?: number) =>
