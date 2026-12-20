@@ -131,6 +131,7 @@ fun UnownedBookPage(
     /** What the "+" offers: one, it adds at once; more, it opens a menu. */
     additions: List<UnownedBookAddition> = listOf(UnownedBookAddition.PILE),
     onAdd: suspend (UnownedBookAddition) -> Unit = {},
+    onAddInFormat: (suspend (UnownedBookAddition, BookFormat) -> Unit)? = null,
     /**
      * Whether the book is on the wishlist, once it is out: "+ Ajouter" then offers it and says
      * "Envie" once there. Null draws the "+" alone.
@@ -205,12 +206,15 @@ fun UnownedBookPage(
         }
     }
 
-    fun add(addition: UnownedBookAddition) {
-        val audio = book.format == BookFormat.AUDIOBOOK
+    fun add(addition: UnownedBookAddition, selected: BookFormat) {
+        suspend fun submit() {
+            if (onAddInFormat == null) onAdd(addition) else onAddInFormat(addition, selected)
+        }
+        val audio = selected == BookFormat.AUDIOBOOK
         when (addition) {
-            UnownedBookAddition.PILE -> send(java.util.Optional.of<TakenState>(TakenState.ToRead(audio)), added = true) { onAdd(addition) }
-            UnownedBookAddition.READ -> send(java.util.Optional.of<TakenState>(TakenState.Read(audio)), added = true) { onAdd(addition) }
-            UnownedBookAddition.WISHLIST -> send(java.util.Optional.of<TakenState>(TakenState.Wished)) { onAdd(addition) }
+            UnownedBookAddition.PILE -> send(java.util.Optional.of<TakenState>(TakenState.ToRead(audio)), added = true) { submit() }
+            UnownedBookAddition.READ -> send(java.util.Optional.of<TakenState>(TakenState.Read(audio)), added = true) { submit() }
+            UnownedBookAddition.WISHLIST -> send(java.util.Optional.of<TakenState>(TakenState.Wished)) { submit() }
         }
     }
 
@@ -224,18 +228,20 @@ fun UnownedBookPage(
     fun menuEntries(wishes: Boolean): List<MenuEntry> {
         val format = if (book.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
         val sections = AddMenuSection.of(
-            taken = if (UnownedBookAddition.PILE in additions) listOf(book.format) else emptyList(),
-            wishable = if (wishes) listOf(format) else emptyList(),
+            taken = if (onAddInFormat != null) listOf(
+                book.format.takeUnless { it == BookFormat.AUDIOBOOK } ?: BookFormat.BOOK, BookFormat.AUDIOBOOK,
+            ) else if (UnownedBookAddition.PILE in additions) listOf(book.format) else emptyList(),
+            wishable = if (!wishes) emptyList() else if (onAddInFormat == null) listOf(format) else ReleaseFormat.entries.filterNot { it in awaitable },
             awaitable = awaitable,
         )
         return addMenuEntries(sections) { row, section ->
             when (row) {
-                AddMenuRow.TAKE -> add(UnownedBookAddition.PILE)
-                AddMenuRow.READ, AddMenuRow.READING -> add(UnownedBookAddition.READ)
-                AddMenuRow.WISH -> if (isWished != null) {
+                AddMenuRow.TAKE -> add(UnownedBookAddition.PILE, section.taken ?: book.format)
+                AddMenuRow.READ, AddMenuRow.READING -> add(UnownedBookAddition.READ, section.taken ?: book.format)
+                AddMenuRow.WISH -> if (isWished != null && onAddInFormat == null) {
                     send(java.util.Optional.of<TakenState>(TakenState.Wished)) { onToggleWish() }
                 } else {
-                    add(UnownedBookAddition.WISHLIST)
+                    add(UnownedBookAddition.WISHLIST, section.taken ?: book.format)
                 }
                 AddMenuRow.AWAIT -> send(java.util.Optional.of<TakenState>(TakenState.Awaited(section.format))) { onAwait(section.format) }
             }
@@ -280,7 +286,7 @@ fun UnownedBookPage(
                             symbol = if (offeredAddition) "checkmark" else "plus",
                             isPrimary = lead == Lead.ADD,
                             enabled = !offeredAddition,
-                        ) { add(UnownedBookAddition.PILE) }
+                        ) { add(UnownedBookAddition.PILE, section.taken ?: book.format) }
                     }
                     if (showsBell) Bell(isAlerted, isAlone = lead == Lead.BELL, rings = rings) { ring() }
                 }
