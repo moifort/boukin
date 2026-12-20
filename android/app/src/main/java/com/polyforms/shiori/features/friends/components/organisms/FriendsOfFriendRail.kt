@@ -63,16 +63,16 @@ fun FriendsOfFriendRail(
                     AccountAvatarView(person.avatar, person.firstName, AvatarSize)
                     if (!person.mutual) Text(if (person.invited) "✓" else if (person.sending) "…" else "+",
                         Modifier.align(Alignment.BottomEnd), color = Shiori.colors.label, style = Shiori.type.title2)
+                    DropdownMenu(expanded = confirming, onDismissRequest = { confirming = false }) {
+                        Text(L("Inviter %@ ?", person.displayName), Modifier.padding(16.dp))
+                        DropdownMenuItem(text = { Text(L("Envoyer l’invitation")) }, onClick = {
+                            confirming = false
+                            onInvite(person)
+                        })
+                    }
                 }
                 Text(person.displayName, style = Shiori.type.caption.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (person.invited) Text(L("Invitation envoyée"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 2)
-                DropdownMenu(expanded = confirming, onDismissRequest = { confirming = false }) {
-                    Text(L("Inviter %@ ?", person.displayName), Modifier.padding(16.dp))
-                    DropdownMenuItem(text = { Text(L("Envoyer l’invitation")) }, onClick = {
-                        confirming = false
-                        onInvite(person)
-                    })
-                }
                 if (person.mutual) Text(L("En commun"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 1)
             }
         }
