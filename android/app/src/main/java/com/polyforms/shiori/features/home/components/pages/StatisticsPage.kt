@@ -147,8 +147,8 @@ fun StatisticsSections(
     /** The bars count books alone, without the pages and hours to switch to: a friend's page. */
     booksOnly: Boolean = false,
     parts: Set<StatisticsPart> = StatisticsPart.entries.toSet(),
-    /** Every year at once, without « Voir plus »: where the years end the page. */
-    showsAllYears: Boolean = false,
+    /** Optional initial year limit for a friend’s page. */
+    firstYears: Int? = null,
 ) {
     val hasRead = dashboard.readCount > 0
     val booksRead = years?.flatMap { it.books } ?: emptyList()
@@ -184,7 +184,7 @@ fun StatisticsSections(
                     when (shown) {
                         YearsState.PLACEHOLDER -> ReadingYearsPlaceholder(dashboard.currentYear)
                         YearsState.LOADING -> Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-                        YearsState.SHOWN -> ReadingYearsGrid(years ?: emptyList(), dashboard.currentYear, showsAll = showsAllYears) { onOpenBook(it) }
+                        YearsState.SHOWN -> ReadingYearsGrid(years ?: emptyList(), dashboard.currentYear, firstYears = firstYears) { onOpenBook(it) }
                     }
                 }
             }

@@ -64,7 +64,8 @@ object ReadingYearsLayout {
      * it stay under [COVERS_PER_PAGE], whole even when it runs past them. A year holds 63 covers at
      * most, so the first page always shows two years when there are two.
      */
-    fun shownCount(years: List<ReadingYear>, pages: Int): Int {
+    fun shownCount(years: List<ReadingYear>, pages: Int, firstYears: Int? = null): Int {
+        if (firstYears != null) return if (pages > 1) years.size else minOf(firstYears, years.size)
         var page = 1
         var covers = 0
         years.forEachIndexed { index, year ->
@@ -96,8 +97,8 @@ fun ReadingYearsGrid(
     years: List<ReadingYear>,
     currentYear: Int,
     modifier: Modifier = Modifier,
-    /** Every year at once, without « Voir plus »: where the grid ends the page. */
-    showsAll: Boolean = false,
+    /** Optional initial year limit. « Voir plus » then reveals all remaining years. */
+    firstYears: Int? = null,
     onOpen: (Book) -> Unit,
 ) {
     CompositionLocalProvider(LocalCoverMaxPixelSize provides 120) {
@@ -105,7 +106,7 @@ fun ReadingYearsGrid(
             val grid = maxWidth - 72.dp
             val tile = maxOf(0.dp, (grid - ReadingYearsLayout.spacing * (ReadingYearsLayout.COLUMNS - 1)) / ReadingYearsLayout.COLUMNS)
             var pages by rememberSaveable { mutableIntStateOf(1) }
-            val shown = if (showsAll) years.size else ReadingYearsLayout.shownCount(years, pages)
+            val shown = ReadingYearsLayout.shownCount(years, pages, firstYears)
             Column(Modifier.animateContentSize(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 years.take(shown).forEach { year -> key(year.year) { YearRow(year, year.year == currentYear, tile, onOpen) } }
                 if (shown < years.size) {

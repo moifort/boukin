@@ -162,9 +162,9 @@ private fun Content(
             }
         }
         statistics?.let {
-            // The years end the page: all of them, nothing to unfold.
+            // Show four years before « Voir plus » unfolds the rest.
             Box(Modifier.padding(top = 10.dp)) {
-                StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.YEARS), showsAllYears = true)
+                StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.YEARS), firstYears = 4)
             }
         }
     }
