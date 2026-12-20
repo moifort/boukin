@@ -288,7 +288,13 @@ private fun ReadingHero(entry: FriendsShelfEntry, owner: Friend?, index: Int, co
             }
             owner?.let { ProfileButton(it, send) }
         }
-        if (count > 1) Text("⌃ ${index + 1} ⌄", color = Shiori.colors.label)
+        if (count > 1) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val start = (index - 3).coerceIn(0, (count - 7).coerceAtLeast(0))
+            for (page in start until minOf(start + 7, count)) {
+                Box(Modifier.width(6.dp).height(if (page == index) 20.dp else 6.dp)
+                    .background(Shiori.colors.label.copy(alpha = if (page == index) 1f else 0.35f), CircleShape))
+            }
+        }
     }
 }
 
