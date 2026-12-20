@@ -235,6 +235,7 @@ private fun Shelves(agenda: NewsAgenda, wished: NewsWishes, act: (NewsAction) ->
     val gap = Modifier.padding(top = 30.dp)
     if (shelves.upcoming.isNotEmpty()) NewsShelf(L("Sorties à venir"), shelves.upcoming, wished = wished, onAction = act)
     if (agenda.prizes.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.prizes, wished, act) }
+    if (agenda.popular.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.popular, wished, act, L("Populaires")) }
     if (shelves.loves.isNotEmpty()) Box(gap) { NewsShelf(L("Coups de cœur des amis"), shelves.loves, wished = wished, onAction = act) }
     if (shelves.authors.isNotEmpty()) {
         Box(gap) { NewsShelf(L("Auteurs préférés"), shelves.authors, { act(NewsAction.OpenLibrary(LibraryDestination.Authors(AuthorListOrder.LOVED))) }, wished, act) }
@@ -432,7 +433,10 @@ private fun NewsAgendaLead(card: NewsCard, modifier: Modifier, isWished: Boolean
 /** What brought a card, over its title: the prize between its laurels — both, when it won two — or the kicker. */
 @Composable
 private fun NewsCardEmblem(card: NewsCard) {
-    if (card is NewsCard.Award && card.winner.mentions.isNotEmpty()) {
+    if (card is NewsCard.Discovery && card.suggestion.chartKey != null) {
+        Text(card.cover.genre?.label.orEmpty(), style = Shiori.type.caption, color = Color.White)
+        com.polyforms.shiori.shared.components.molecules.CommunityRatingLine(card.cover)
+    } else if (card is NewsCard.Award && card.winner.mentions.isNotEmpty()) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { card.winner.mentions.take(2).forEach { CompactLaurels(it) } }
     } else {
         NewsCardKicker(card, KickerStyle.FICHE)
@@ -467,9 +471,9 @@ private fun categoryName(award: LiteraryAward): String = when (award) {
  * "+ Ajouter" and the closed eye; the next card peeks at the edge.
  */
 @Composable
-fun NewsPrizesSlider(cards: List<NewsCard>, wished: NewsWishes = NewsWishes(), onAction: (NewsAction) -> Unit) {
+fun NewsPrizesSlider(cards: List<NewsCard>, wished: NewsWishes = NewsWishes(), onAction: (NewsAction) -> Unit, title: String = L("Prix de l'année")) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        NewsShelfHeader(L("Prix de l'année"))
+        NewsShelfHeader(title)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = NewsLargeCardMetrics.railWidth(maxWidth - 40.dp, cards.size)
             val state = rememberLazyListState()

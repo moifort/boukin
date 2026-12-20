@@ -119,10 +119,11 @@ data class NewsAgenda(
     val shelves: NewsShelves = NewsShelves.empty,
     /** Whether the reader has any friend's move to show. */
     val hasFriends: Boolean,
+    val popular: List<NewsCard> = emptyList(),
 ) {
-    val firstDiscovery: NewsCard? get() = shelves.upcoming.firstOrNull()?.card ?: prizes.firstOrNull()
+    val firstDiscovery: NewsCard? get() = shelves.upcoming.firstOrNull()?.card ?: prizes.firstOrNull() ?: popular.firstOrNull()
         ?: shelves.loves.firstOrNull()?.card ?: shelves.authors.firstOrNull()?.card ?: shelves.narrators.firstOrNull()?.card
-    val isEmpty: Boolean get() = days.isEmpty() && headlines.isEmpty() && prizes.isEmpty() && shelves == NewsShelves.empty
+    val isEmpty: Boolean get() = days.isEmpty() && headlines.isEmpty() && prizes.isEmpty() && popular.isEmpty() && shelves == NewsShelves.empty
 
     /** The day the page opens on: today when it holds news, else the nearest day that does. */
     val openingDay: LocalDate?
