@@ -32,6 +32,15 @@ class MainActivity : ComponentActivity() {
                 if (preview != null) DebugPreviews(preview) else androidx.compose.runtime.CompositionLocalProvider(
                     com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides
                         com.polyforms.shiori.features.book.CommunityRatingSources.named,
+                    com.polyforms.shiori.features.book.components.pages.LocalReporter provides { report ->
+                        try {
+                            report.send()
+                            null
+                        } catch (failure: Exception) {
+                            if (com.polyforms.shiori.shared.isCancellation(failure)) throw failure
+                            com.polyforms.shiori.shared.reportError(failure)
+                        }
+                    },
                 ) { ShioriRoot() }
             }
         }

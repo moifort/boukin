@@ -327,7 +327,7 @@ fun UnownedBookPage(
         // The bar's buttons float over the page as it scrolls, as on a book's.
         ScreenBar {
             barTag?.invoke()
-            if (onChooseCover != null) UnownedBookActionsMenu(onChooseCover, onRemoveFromList = onRemoveFromList)
+            UnownedBookActionsMenu(onChooseCover, book = book, onRemoveFromList = onRemoveFromList)
         }
         GeneratingPillHost(isDescribing)
     }

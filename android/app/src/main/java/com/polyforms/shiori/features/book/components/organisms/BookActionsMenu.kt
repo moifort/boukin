@@ -48,7 +48,9 @@ fun BookActionsMenu(
     onAction: (BookMenuAction) -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    val report = com.polyforms.shiori.features.book.components.pages.reportEntry(book, com.polyforms.shiori.features.book.ReportPlace.LIBRARY)
     val entries = buildList {
+        add(report)
         add(MenuEntry.Item(L("Modifier"), "pencil") { onAction(BookMenuAction.Edit) })
         add(MenuEntry.Item(L("Couverture"), "photo") { onAction(BookMenuAction.ChooseCover) })
         if (book.series == null) add(MenuEntry.Item(L("Ajouter à une série"), "square.stack") { onAction(BookMenuAction.JoinSeries) })

@@ -304,6 +304,9 @@ fun FriendBookScreen(
         // at its buttons' height.
         ScreenBar {
             entry?.let { shown ->
+                if (!viewModel.isPartial) com.polyforms.shiori.features.discover.components.organisms.UnownedBookActionsMenu(
+                    onChooseCover = null, book = shown.book, place = com.polyforms.shiori.features.book.ReportPlace.FRIEND,
+                )
                 // A tap opens the friend's own page.
                 FriendToolbarTag(friendName, shown.ownerAvatar, Modifier.semantics { contentDescription = L("Chez %@", friendName) }) {
                     navigator.push { FriendScreen(friendId, friendName, shown.ownerAvatar) }
