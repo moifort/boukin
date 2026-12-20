@@ -19,8 +19,10 @@ val LocalCommunityRating = staticCompositionLocalOf<(suspend (Book) -> Community
 @Composable
 fun CommunityRatingLine(book: Book) {
     val source = LocalCommunityRating.current
-    val rating by produceState(book.communityRating, book, source) {
-        value = book.communityRating ?: source?.invoke(book)
+    val rating by key(book.id, book.title, book.authors.firstOrNull(), book.language, book.format, source) {
+        produceState(book.communityRating, book.communityRating) {
+            value = book.communityRating ?: source?.invoke(book)
+        }
     }
     rating?.let {
         val average = "%.1f".format(it.stars)
