@@ -58,7 +58,7 @@ import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.AppScope
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.account.AccountAvatar
-import com.polyforms.shiori.shared.account.AvatarColor
+import com.polyforms.shiori.shared.account.AvatarHero
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
 import com.polyforms.shiori.shared.components.molecules.MenuPicker
 import com.polyforms.shiori.shared.components.organisms.AvatarPickerSheet
@@ -81,7 +81,7 @@ import kotlinx.coroutines.launch
 
 /** What the onboarding asks of the server. */
 interface OnboardingClient {
-    suspend fun complete(firstName: String)
+    suspend fun complete(firstName: String, choice: AccountAvatar): AccountAvatar
     suspend fun changeAvatar(avatar: AccountAvatar): AccountAvatar
     suspend fun startSignIn(source: ImportSource, marketplace: AmazonMarketplace): AmazonLogin
     suspend fun completeSignIn(source: ImportSource, code: String)
@@ -89,7 +89,7 @@ interface OnboardingClient {
 
     companion object {
         val live: OnboardingClient = object : OnboardingClient {
-            override suspend fun complete(firstName: String) = OnboardingApi.completeOnboarding(firstName)
+            override suspend fun complete(firstName: String, choice: AccountAvatar) = OnboardingApi.completeOnboarding(firstName, choice)
             override suspend fun changeAvatar(avatar: AccountAvatar) = OnboardingApi.changeAvatar(avatar)
             override suspend fun startSignIn(source: ImportSource, marketplace: AmazonMarketplace) =
                 if (source == ImportSource.AUDIBLE) ImportApi.startSignIn(marketplace) else KindleApi.startSignIn(marketplace)
@@ -123,7 +123,7 @@ fun OnboardingScreen(
     val subscriptions = LocalSubscriptionStore.current
     var step by remember { mutableStateOf(if (startsAtLibraries) OnboardingOrder.Step.LIBRARIES else OnboardingOrder.Step.FIRST_NAME) }
     var firstName by remember { mutableStateOf(session.suggestedFirstName ?: "") }
-    var avatar by remember { mutableStateOf<AccountAvatar>(AccountAvatar.Tinted(AvatarColor.entries.random())) }
+    var avatar by remember { mutableStateOf<AccountAvatar>(AccountAvatar.Hero(AvatarHero.entries.random())) }
     var isSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var connectsAudible by remember { mutableStateOf(false) }
@@ -202,14 +202,15 @@ fun OnboardingScreen(
         if (name.isEmpty()) return
         isSaving = true
         try {
-            client.complete(name)
+            val saved = client.complete(name, avatar)
             track(AnalyticsEvent.OnboardingCompleted)
-            if (avatar != AccountAvatar.Initials) {
+            if (avatar is AccountAvatar.Hero) avatar = saved
+            else if (avatar != saved) {
                 avatar = try {
                     client.changeAvatar(avatar)
                 } catch (failure: Exception) {
                     reportError(failure)
-                    AccountAvatar.Initials
+                    saved
                 }
             }
             OnboardingLibrariesPending.set(true, session.user?.uid)
