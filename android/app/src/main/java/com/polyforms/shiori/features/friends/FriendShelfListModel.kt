@@ -75,12 +75,19 @@ class FriendShelfListModel<Row>(
      * nothing. Over rows already drawn for the query, a failure says nothing either: it is still
      * reported.
      */
+    private var fetchedQuery: String? = null
+
+    suspend fun loadOnAppear(query: String, fetch: suspend (String?) -> Pair<List<Row>, Boolean>) {
+        if (fetchedQuery != query || loadedQuery != query) load(query, fetch)
+    }
+
     suspend fun load(query: String, fetch: suspend (String?) -> Pair<List<Row>, Boolean>) {
         if (loadedQuery != query) restore(query)
         errorMessage = null
         loadMoreFailed = false
         try {
             val (page, more) = fetch(null)
+            fetchedQuery = query
             rows = page
             hasMore = more
             loadedQuery = query

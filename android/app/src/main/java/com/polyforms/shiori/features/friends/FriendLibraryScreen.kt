@@ -72,7 +72,7 @@ fun FriendLibraryScreen(
     }
 
     LaunchedEffect(query) {
-        model.load(query, fetch)
+        model.loadOnAppear(query, fetch)
         noteFormats()
     }
 
