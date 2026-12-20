@@ -40,43 +40,43 @@ fun FriendsOfFriendRail(
     onOpen: (FriendOfFriend) -> Unit,
 ) {
     Column {
-    Text(L("Amis"), Modifier.padding(start = 20.dp, bottom = 12.dp), style = Shiori.type.title2, color = Shiori.colors.label)
-    LazyRow(
-        Modifier.semantics { contentDescription = L("Les amis de %@", name) },
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        items(people, key = { it.id }) { person ->
-            var confirming by remember { mutableStateOf(person.confirming) }
-            Column(
-                Modifier
-                    .width(AvatarSize + 12.dp)
-                    .plainClickable(enabled = person.mutual || person.canInvite) {
-                        if (person.mutual) onOpen(person) else confirming = true
+        Text(L("Amis"), Modifier.padding(start = 20.dp, bottom = 12.dp), style = Shiori.type.title2, color = Shiori.colors.label)
+        LazyRow(
+            Modifier.semantics { contentDescription = L("Les amis de %@", name) },
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            items(people, key = { it.id }) { person ->
+                var confirming by remember { mutableStateOf(person.confirming) }
+                Column(
+                    Modifier
+                        .width(AvatarSize + 12.dp)
+                        .plainClickable(enabled = person.mutual || person.canInvite) {
+                            if (person.mutual) onOpen(person) else confirming = true
+                        }
+                        .semantics(mergeDescendants = true) {},
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box {
+                        AccountAvatarView(person.avatar, person.firstName, AvatarSize)
+                        if (!person.mutual) Text(if (person.invited) "✓" else if (person.sending) "…" else "+",
+                            Modifier.align(Alignment.BottomEnd), color = Shiori.colors.label, style = Shiori.type.title2)
+                        DropdownMenu(expanded = confirming, onDismissRequest = { confirming = false }) {
+                            Text(L("Inviter %@ ?", person.displayName), Modifier.padding(16.dp))
+                            DropdownMenuItem(text = { Text(L("Envoyer l’invitation")) }, onClick = {
+                                confirming = false
+                                onInvite(person)
+                            })
+                        }
                     }
-                    .semantics(mergeDescendants = true) {},
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box {
-                    AccountAvatarView(person.avatar, person.firstName, AvatarSize)
-                    if (!person.mutual) Text(if (person.invited) "✓" else if (person.sending) "…" else "+",
-                        Modifier.align(Alignment.BottomEnd), color = Shiori.colors.label, style = Shiori.type.title2)
-                    DropdownMenu(expanded = confirming, onDismissRequest = { confirming = false }) {
-                        Text(L("Inviter %@ ?", person.displayName), Modifier.padding(16.dp))
-                        DropdownMenuItem(text = { Text(L("Envoyer l’invitation")) }, onClick = {
-                            confirming = false
-                            onInvite(person)
-                        })
-                    }
+                    Text(person.displayName, style = Shiori.type.caption.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (person.invited) Text(L("Invitation envoyée"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 2)
+                    if (person.mutual) Text(L("En commun"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 1)
                 }
-                Text(person.displayName, style = Shiori.type.caption.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (person.invited) Text(L("Invitation envoyée"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 2)
-                if (person.mutual) Text(L("En commun"), style = Shiori.type.caption2, color = Shiori.colors.secondaryLabel, maxLines = 1)
             }
         }
-    }
     }
 }
 

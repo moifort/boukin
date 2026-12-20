@@ -74,7 +74,7 @@ enum class TabSelection {
         get() = when (this) {
             HOME -> "house"
             LIBRARY -> "book"
-            NEWS -> "newspaper"
+            NEWS -> "sparkles"
             FRIENDS -> "person.2"
             // A plain plus: the sheet it opens adds a book many ways, not only by photo, so a camera would promise too little.
             SCAN -> "plus"

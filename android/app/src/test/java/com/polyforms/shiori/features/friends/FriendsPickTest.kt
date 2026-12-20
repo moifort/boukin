@@ -6,9 +6,12 @@ import org.junit.Test
 
 class FriendsPickTest {
     @Test fun noVisibleFriendClearsCachedBooks() {
-        val shelf = FriendsFixtures.shelf
+        val book = com.polyforms.shiori.shared.Book("id", "Title", listOf("A"),
+            status = com.polyforms.shiori.shared.ReadingStatus.READING)
+        val entry = FriendsShelfEntry("lea", "Léa", FriendBook(book, false))
+        val shelf = FriendsShelf(reading = listOf(entry, entry.copy(friendId = "other")))
         assertEquals(FriendsShelf(), shelf.visibleTo(emptyList()))
-        assertEquals(shelf.narrowed(listOf("lea")), shelf.visibleTo(listOf("lea")))
+        assertEquals(listOf(entry), shelf.visibleTo(listOf("lea")).reading)
     }
 
     @Test

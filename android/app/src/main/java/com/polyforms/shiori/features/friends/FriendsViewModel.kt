@@ -94,7 +94,7 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
                 return
             }
             selected = FriendsPick.kept(newFriends.map { it.userId }, selected)
-            shelf = newShelf.visibleTo(newFriends.map { it.userId })
+            shelf = newShelf.visibleTo(newFriends.map { it.userId }.filter { pick == null || it == pick })
             if (selected == null) everyone = shelf
             loaded = true
             loadFailed = null

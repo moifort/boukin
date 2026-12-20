@@ -93,22 +93,7 @@ sealed interface FriendsAction {
     data object Refresh : FriendsAction
 }
 
-/**
- * The Amis tab, as the Library tab lays itself out: the friends' avatars at the top, which narrow
- * the whole page — nobody picked shows every friend, one tapped narrows it to that friend alone —
- * then, for one friend, the row of their page, and the rails: what they are reading, what they
- * hearted, what they finished, what waits on their pile. A rail with nothing in it is not drawn.
- * One friend shown, a rail's title opens their "Livres" on what it shows; with every friend shown,
- * each cover says whose it is.
- *
- * Nobody shown sharing a book — a friend who added none, or keeps every one to themselves — the
- * rows and rails give way to an empty state: the rows would only open empty pages.
- *
- * Without a friend, the page invites one: the reader's avatar among empty places, and what their
- * friends will see of their shelf.
- *
- * [scroll] is the bar's: it goes away as the page scrolls down.
- */
+/** The selected readers share a vertical pager, followed by their favourites, finished books and pile. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FriendsPage(
@@ -289,6 +274,15 @@ private fun ReadingHero(entry: FriendsShelfEntry, owner: Friend?, index: Int, co
                 Text(book.title, style = Shiori.type.title2, maxLines = 2, color = Shiori.colors.label)
                 Text(listOfNotNull(book.authorLine, book.series?.volume?.let { L("Tome %lld", it) }).joinToString(" · "),
                     style = Shiori.type.subheadline, color = Shiori.colors.secondaryLabel, maxLines = 1)
+            }
+            if (count > 0) {
+                val duration = when (val days = (book.startedAt ?: book.shelvedAt)?.daysAgo()) {
+                    null -> PosterLabel.of(book, PosterLabel.Context.RECENT).caption
+                    0 -> L("Aujourd'hui")
+                    1 -> L("Depuis hier")
+                    else -> L("Depuis %lld jours", days)
+                }
+                Text(duration, style = Shiori.type.footnote, color = Shiori.colors.secondaryLabel, maxLines = 1)
             }
             if (count == 0) (book.finishedAt ?: book.shelvedAt)?.daysAgo()?.let { days ->
                 Text(when (days) {

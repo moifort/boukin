@@ -95,7 +95,7 @@ data class FriendsShelf(
 ) {
     val isEmpty: Boolean get() = reading.isEmpty() && favorites.isEmpty() && finished.isEmpty() && pile.isEmpty()
 
-    /** The rails kept to the friends chosen; none keeps every friend. */
+    /** A removed final friend must never leave a cached shelf visible. */
     fun visibleTo(ids: List<String>) = if (ids.isEmpty()) FriendsShelf() else narrowed(ids)
 
     fun narrowed(to: List<String>): FriendsShelf {

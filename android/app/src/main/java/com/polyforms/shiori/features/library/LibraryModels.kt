@@ -37,7 +37,6 @@ data class LibraryShelves(
     val narrators: List<NarratorRow> = emptyList(),
 ) {
     val isEmpty: Boolean get() = recent.isEmpty()
-
 }
 
 @Serializable

@@ -40,7 +40,14 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
 
     suspend fun load() = coroutineScope {
         // Apart from the page: a failure leaves the rail out, nothing else.
-        launch { friendsOfFriend = runCatching { client.friendsOf(friendId) }.getOrDefault(emptyList()) }
+        launch {
+            try {
+                friendsOfFriend = client.friendsOf(friendId)
+            } catch (failure: Exception) {
+                if (isCancellation(failure)) throw failure
+                reportError(failure)
+            }
+        }
         try {
             val friends = async { client.friends() }
             val fetched = async { client.statistics(friendId) }

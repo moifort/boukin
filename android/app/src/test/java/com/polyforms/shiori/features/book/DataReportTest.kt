@@ -6,7 +6,7 @@ import org.junit.Test
 
 class DataReportTest {
     @Test fun onlyRecordsHaveIdsAndOnlyOtherSendsNotes() {
-        val report = DataReport(Book("one", "Title", listOf("A")), ReportPlace.DISCOVERY, Problem.OTHER, "  note ")
+        val report = DataReport(Book("one", "Title", listOf("A"), status = com.polyforms.shiori.shared.ReadingStatus.READ), ReportPlace.DISCOVERY, Problem.OTHER, "  note ")
         assertNull(report.recordId)
         assertEquals("one", report.copy(place = ReportPlace.FRIEND).recordId)
         assertEquals("one", report.copy(place = ReportPlace.LIBRARY).recordId)

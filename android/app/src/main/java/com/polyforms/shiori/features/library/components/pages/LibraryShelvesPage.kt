@@ -102,16 +102,16 @@ fun LibraryShelvesPage(
                 // The tab's root draws its name in the bar that scrolls away, with the avatar.
                 Spacer(Modifier.statusBarsPadding().height(64.dp))
                 LibraryLinkRows(showsSeries = true, showsAuthors = true, showsNarrators = shelves.narrators.isNotEmpty()) { link ->
-                        send(
-                            when (link) {
-                                LibraryLink.BOOKS -> LibraryShelvesAction.OpenShelf(BookShelf.ALL)
-                                LibraryLink.SERIES -> LibraryShelvesAction.OpenSeriesShelf
-                                LibraryLink.AUTHORS -> LibraryShelvesAction.OpenAuthors
-                                LibraryLink.NARRATORS -> LibraryShelvesAction.OpenNarrators
-                                LibraryLink.PILE -> LibraryShelvesAction.OpenShelf(BookShelf.TO_READ)
-                                LibraryLink.WISHLIST -> LibraryShelvesAction.OpenWishlist
-                            },
-                        )
+                    send(
+                        when (link) {
+                            LibraryLink.BOOKS -> LibraryShelvesAction.OpenShelf(BookShelf.ALL)
+                            LibraryLink.SERIES -> LibraryShelvesAction.OpenSeriesShelf
+                            LibraryLink.AUTHORS -> LibraryShelvesAction.OpenAuthors
+                            LibraryLink.NARRATORS -> LibraryShelvesAction.OpenNarrators
+                            LibraryLink.PILE -> LibraryShelvesAction.OpenShelf(BookShelf.TO_READ)
+                            LibraryLink.WISHLIST -> LibraryShelvesAction.OpenWishlist
+                        },
+                    )
                 }
                 if (formats.size > 1) {
                     FilterPills(formats.map { FilterPill(it.name, it.shelfLabel) }, selectedFormat?.name, { id ->
