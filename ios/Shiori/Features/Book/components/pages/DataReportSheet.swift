@@ -16,6 +16,14 @@ struct DataReportSheet: View {
     @State private var sent: Bool
     @State private var failure: String?
     @FocusState private var writesNote: Bool
+    /// The sheet's height as drawn: shorter while the keyboard of « Autre »
+    /// is up, which turns it edge to edge above the keys.
+    @State private var drawnHeight: CGFloat?
+    /// Its height with no keyboard, the detent less the floating sheet's inset.
+    @State private var restingHeight: CGFloat?
+    /// Once sent, the detent that keeps the sheet the height the form had, so
+    /// the keyboard leaving does not resize it under the confirmation.
+    @State private var keptDetent: CGFloat?
 
     /// - Parameters:
     ///   - shownProblem, shownNote, shownSent: a state drawn at once, for the
@@ -81,10 +89,15 @@ struct DataReportSheet: View {
                 Text(failure ?? "")
             }
         }
-        .presentationDetents([.height(Self.height)])
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+            drawnHeight = height
+            if !writesNote { restingHeight = height }
+        }
+        .presentationDetents([.height(keptDetent ?? Self.height)])
     }
 
     private var form: some View {
+        ScrollViewReader { scroller in
         Form {
             Section {
                 ForEach(DataProblem.allCases) { choice in
@@ -116,13 +129,34 @@ struct DataReportSheet: View {
                         .listRowBackground(Color(.tertiarySystemFill))
                         .transition(.opacity.combined(with: .move(edge: .top)))
                         .accessibilityIdentifier("data-report-note")
+                        .id(Self.noteRow)
                 }
             }
         }
         // The choices right under the bar, as the board draws them.
         .contentMargins(.top, 8, for: .scrollContent)
+        // Room under the field so it clears the sheet's rounded foot.
+        .contentMargins(.bottom, 16, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
+        // The keyboard squeezes the sheet: bring the whole field above it.
+        .task(id: writesNote) {
+            guard writesNote else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth) { scroller.scrollTo(Self.noteRow, anchor: .bottom) }
+        }
+        // Typing scrolls to the caret alone, after the change: keep the whole
+        // field in view once it has.
+        .task(id: note) {
+            guard writesNote else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth) { scroller.scrollTo(Self.noteRow, anchor: .bottom) }
+        }
+        }
     }
+
+    private static let noteRow = "note"
 
     /// Centred confirmation that replaces the form once the report went.
     private var confirmation: some View {
@@ -161,7 +195,15 @@ struct DataReportSheet: View {
         defer { isSending = false }
         do {
             try await onSend(problem, problem == .other ? trimmedNote : nil)
-            writesNote = false
+            if writesNote {
+                if let drawnHeight, let restingHeight {
+                    keptDetent = Self.height - (restingHeight - drawnHeight)
+                }
+                // The sheet turns back from edge to edge as the keys leave:
+                // the confirmation comes once it has settled, not mid-morph.
+                writesNote = false
+                try? await Task.sleep(for: .milliseconds(400))
+            }
             sent = true
         } catch {
             guard !isCancellation(error) else { return }
