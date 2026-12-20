@@ -29,6 +29,7 @@ interface FriendsClient {
     suspend fun offer(friendId: String, bookId: String): EditionOffer?
     suspend fun awaitEdition(friendId: String, bookId: String, format: ReleaseFormat): AwaitedEdition
     suspend fun stopAwaiting(editionId: String)
+    suspend fun inviteFriendOfFriend(friendId: String, userId: String)
     suspend fun invite(): FriendInvitation
     suspend fun accept(code: String): Friend
     suspend fun remove(userId: String)
@@ -71,6 +72,7 @@ interface FriendsClient {
             override suspend fun offer(friendId: String, bookId: String) = AwaitedApi.offer(friendId, bookId)
             override suspend fun awaitEdition(friendId: String, bookId: String, format: ReleaseFormat) = AwaitedApi.awaitEdition(friendId, bookId, format)
             override suspend fun stopAwaiting(editionId: String) = AwaitedApi.stop(editionId)
+            override suspend fun inviteFriendOfFriend(friendId: String, userId: String) = FriendsApi.inviteFriendOfFriend(friendId, userId)
             override suspend fun invite() = FriendsApi.invite()
             override suspend fun accept(code: String) = FriendsApi.accept(code)
             override suspend fun remove(userId: String) {

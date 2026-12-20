@@ -35,6 +35,7 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
     var statistics by remember { mutableStateOf<FriendStatistics?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var invitationError by remember { mutableStateOf<String?>(null) }
     var friendsOfFriend by remember { mutableStateOf<List<FriendOfFriend>>(emptyList()) }
 
     suspend fun load() = coroutineScope {
@@ -69,7 +70,24 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
             when (action) {
                 is FriendAction.OpenBook -> navigator.push { FriendBookScreen(friendId, action.book.id, shown?.displayName ?: name, seed = action.book) }
                 FriendAction.Refresh -> load()
-                is FriendAction.OpenFriend -> action.person.userId?.let { userId ->
+                is FriendAction.Invite -> {
+                    val person = friendsOfFriend.firstOrNull { it.id == action.person.id && it.canInvite }
+                    if (person != null) {
+                        fun update(next: FriendOfFriend) {
+                            friendsOfFriend = friendsOfFriend.map { if (it.id == next.id) next else it }
+                        }
+                        update(person.copy(sending = true))
+                        try {
+                            client.inviteFriendOfFriend(friendId, requireNotNull(person.userId))
+                            update(person.copy(invited = true))
+                        } catch (failure: Exception) {
+                            update(person)
+                            if (isCancellation(failure)) throw failure
+                            invitationError = reportError(failure)
+                        }
+                    }
+                }
+                is FriendAction.OpenFriend -> action.person.takeIf { it.mutual }?.userId?.let { userId ->
                     navigator.push { FriendScreen(userId, action.person.displayName, action.person.avatar, client) }
                 }
                 FriendAction.OpenLibrary -> shown?.let { navigator.push { FriendLibraryScreen(it.userId, it.displayName) } }
@@ -82,5 +100,14 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
         }
         // The hero names them: the bar holds Back alone.
         ScreenBar(title = "")
+        invitationError?.let { message ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { invitationError = null },
+                text = { androidx.compose.material3.Text(message) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton({ invitationError = null }) { androidx.compose.material3.Text(L("OK")) }
+                },
+            )
+        }
     }
 }

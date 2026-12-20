@@ -65,8 +65,8 @@ object FriendsFixtures {
     val friendsOfFriend: List<FriendOfFriend> = listOf(
         FriendOfFriend("lea", "lea", "Léa", avatarHero = "HERMIONE", mutual = true),
         FriendOfFriend("hugo", "hugo", "Hugo", avatarColor = "green", mutual = true),
-        FriendOfFriend("other-2", firstName = "Margaux", avatarHero = "ARYA", mutual = false),
-        FriendOfFriend("other-3", firstName = "Paul", avatarColor = "orange", mutual = false),
+        FriendOfFriend("other-2", "other-2", firstName = "Margaux", avatarHero = "ARYA", mutual = false),
+        FriendOfFriend("other-3", "other-3", firstName = "Paul", avatarColor = "orange", mutual = false),
     )
 
     /** Answers from the fixtures, at once, and accepts every write: the debug previews' client. */
@@ -84,6 +84,7 @@ object FriendsFixtures {
         override suspend fun awaitEdition(friendId: String, bookId: String, format: com.polyforms.shiori.features.discover.ReleaseFormat) =
             com.polyforms.shiori.features.discover.AwaitedEdition.pending(format, library.first().book)
         override suspend fun stopAwaiting(editionId: String) = Unit
+        override suspend fun inviteFriendOfFriend(friendId: String, userId: String) = Unit
         override suspend fun invite() = invitation
         override suspend fun accept(code: String) = friends[1]
         override suspend fun remove(userId: String) = Unit

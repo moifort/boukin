@@ -64,6 +64,7 @@ sealed interface FriendAction {
     data object OpenWishlist : FriendAction
 
     /** One of their friends who is the reader's too. */
+    data class Invite(val person: FriendOfFriend) : FriendAction
     data class OpenFriend(val person: FriendOfFriend) : FriendAction
     data object Refresh : FriendAction
 }
@@ -155,7 +156,7 @@ private fun Content(
         }
         AnimatedVisibility(friendsOfFriend.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.padding(top = 10.dp)) {
-                FriendsOfFriendRail(friend.displayName, friendsOfFriend) { send(FriendAction.OpenFriend(it)) }
+                FriendsOfFriendRail(friend.displayName, friendsOfFriend, onInvite = { send(FriendAction.Invite(it)) }) { send(FriendAction.OpenFriend(it)) }
             }
         }
         statistics?.let {

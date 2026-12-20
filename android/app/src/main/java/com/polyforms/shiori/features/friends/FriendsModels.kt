@@ -259,7 +259,7 @@ val FriendSaga.asFollowedSeries: FollowedSeries
         opinion = SeriesOpinion(seriesId, rating, favorite),
     )
 
-/** Somebody a friend shares with, as their page shows them. Only one of the reader's own friends carries an id, whose page opens. */
+/** Somebody a friend shares with, as their page shows them. Only mutual friends can be opened. */
 data class FriendOfFriend(
     val id: String,
     val userId: String? = null,
@@ -268,7 +268,10 @@ data class FriendOfFriend(
     val avatarColor: String? = null,
     /** Also the reader's friend. */
     val mutual: Boolean,
+    val invited: Boolean = false,
+    val sending: Boolean = false,
 ) {
+    val canInvite get() = !mutual && !invited && !sending && userId != null
     val avatar: AccountAvatar get() = avatarOf(avatarHero, avatarColor)
     val displayName: String get() = firstName ?: L("Un lecteur")
 }
