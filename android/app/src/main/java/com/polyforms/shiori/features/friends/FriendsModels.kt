@@ -96,6 +96,8 @@ data class FriendsShelf(
     val isEmpty: Boolean get() = reading.isEmpty() && favorites.isEmpty() && finished.isEmpty() && pile.isEmpty()
 
     /** The rails kept to the friends chosen; none keeps every friend. */
+    fun visibleTo(ids: List<String>) = if (ids.isEmpty()) FriendsShelf() else narrowed(ids)
+
     fun narrowed(to: List<String>): FriendsShelf {
         if (to.isEmpty()) return this
         fun keep(entries: List<FriendsShelfEntry>) = entries.filter { it.friendId in to }

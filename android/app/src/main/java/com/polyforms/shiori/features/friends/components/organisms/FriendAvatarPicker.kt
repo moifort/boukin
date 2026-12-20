@@ -106,7 +106,7 @@ fun FriendAvatarPicker(
 ) {
     val showsAll = items.size > 1
     val isGrid = items.size > ONE_ROW_LIMIT
-    val size = if (isGrid) 44.dp else 62.dp
+    val size = if (isGrid) 44.dp else 49.dp
     // Every place in order, "Tous" first.
     val ids = (if (showsAll) listOf(ALL_ID) else emptyList()) + items.map { it.id }
     val scroll = rememberScrollState()

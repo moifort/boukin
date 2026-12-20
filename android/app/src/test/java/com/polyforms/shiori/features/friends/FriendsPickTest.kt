@@ -5,6 +5,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FriendsPickTest {
+    @Test fun noVisibleFriendClearsCachedBooks() {
+        val shelf = FriendsFixtures.shelf
+        assertEquals(FriendsShelf(), shelf.visibleTo(emptyList()))
+        assertEquals(shelf.narrowed(listOf("lea")), shelf.visibleTo(listOf("lea")))
+    }
+
     @Test
     fun `an only friend stands picked, chosen or not`() {
         assertEquals("lea", FriendsPick.shown(listOf("lea"), null))

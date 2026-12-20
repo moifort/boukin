@@ -79,7 +79,7 @@ fun FriendsScreen(friendRequest: String?, welcomedFriend: String?, client: Frien
             soleFriend = viewModel.soleFriend,
             myShelf = viewModel.myShelf,
             hasNoFriend = viewModel.hasNoFriend,
-            isWaiting = viewModel.isEmpty && !viewModel.loaded && viewModel.loadFailed == null,
+            isWaiting = !viewModel.hasNoFriend && viewModel.shelf.isEmpty && viewModel.isLoading,
             loadFailed = if (viewModel.isEmpty) viewModel.loadFailed else null,
             isInviting = viewModel.isInviting,
             welcomed = welcomed,
