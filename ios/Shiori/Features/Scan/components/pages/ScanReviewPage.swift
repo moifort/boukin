@@ -46,6 +46,8 @@ enum ScanReviewAction {
 struct ScanReviewPage: View {
     @State private var draft: BookDraft
     let ownedCopy: Book?
+    /// Community rating loaded asynchronously after the review opens.
+    let communityRating: CommunityRating?
     let isSaving: Bool
     /// The editions in the app's language this book may be awaited in, as the
     /// server says for its language and format.
@@ -79,10 +81,14 @@ struct ScanReviewPage: View {
     /// The format the book is being added in, while its day is asked: the
     /// scanned one, or its recording taken from « Livre audio ».
     @State private var askedFormat: BookFormat?
+    /// True once the reader changes the scanned title or author so the previous
+    /// book's async rating is not shown under the new identity.
+    @State private var ratingCleared = false
 
     init(
         draft: BookDraft,
         ownedCopy: Book? = nil,
+        communityRating: CommunityRating? = nil,
         isSaving: Bool,
         awaitable: [ReleaseFormat] = [],
         wishable: [ReleaseFormat] = [],
@@ -95,6 +101,7 @@ struct ScanReviewPage: View {
     ) {
         _draft = State(initialValue: draft)
         self.ownedCopy = ownedCopy
+        self.communityRating = communityRating
         self.isSaving = isSaving
         self.awaitable = awaitable
         self.wishable = wishable
@@ -108,6 +115,9 @@ struct ScanReviewPage: View {
 
     private var book: Book {
         var book = draft.asReviewedBook
+        if !ratingCleared, book.communityRating == nil {
+            book.communityRating = communityRating
+        }
         if let renamedSeries {
             book.series = SeriesMembership(
                 id: "",
@@ -338,7 +348,14 @@ struct ScanReviewPage: View {
             }
         }
         .sheet(isPresented: $editsIdentity) {
-            ScanIdentitySheet(book: book) { draft.apply($0) }
+            ScanIdentitySheet(book: book) { correction in
+                if (correction.title != nil && correction.title != draft.title) ||
+                    (correction.authors != nil && correction.authors != draft.authors)
+                {
+                    ratingCleared = true
+                }
+                draft.apply(correction)
+            }
         }
         .sheet(isPresented: $editsGenre) {
             GenreEditSheet(book: book, loadSubgenres: loadSubgenres) { correction in

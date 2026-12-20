@@ -6305,9 +6305,9 @@ type ScanResult {
   postedBy: PersonName
 
   """
-  What readers make of the book, as Amazon rates its most rated edition — a recording as Audible’s listeners rate it: looked up while the reader checks the scan, kept for good, and written on the book `addBook` then records. Null when nothing was recognized or no store rates it.
+  What readers make of the book, as Amazon rates its most rated edition — a recording as Audible’s listeners rate it. Capped at 1.5 s so a slow store never stalls a scan; new clients ask `publicRating` after opening the review.
   """
-  publicRating: PublicRating
+  publicRating: PublicRating @deprecated(reason: "Load the community rating asynchronously via `publicRating` once the review opens so scans never wait on store searches.")
   publisher: Publisher
   recognized: Boolean!
   series: ScannedSeries

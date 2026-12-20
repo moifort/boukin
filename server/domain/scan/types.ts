@@ -80,6 +80,7 @@ export type LibraryEdition = {
   year?: string
   pageCount?: PageCount
   collection?: string
+  series?: string
   volume?: string
   summary?: string
 }
@@ -104,6 +105,10 @@ export type ScannedSeries = {
 export type EditionHints = {
   /** The ISBN the release watch found for this volume, for the model to check. */
   watchedIsbn13?: Isbn13
+  /** An ISBN-13 visibly printed on the cover, barcode or screenshot itself. */
+  coverIsbn13?: Isbn13
+  /** Verified French editions the BnF already listed (when none carried a blurb). */
+  catalogueEditions?: readonly LibraryEdition[]
   /** When this volume came out in this edition, as the release watch found it. */
   releasedOn?: ReleaseDate
   /** Other volumes of the saga the reader holds: their ISBNs are not this one's. */

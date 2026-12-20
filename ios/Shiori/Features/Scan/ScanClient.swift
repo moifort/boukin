@@ -36,6 +36,9 @@ struct ScanClient: Sendable {
     /// The same row with the saga's catalogue built when nobody had: one
     /// grounded model call, paid once for every reader. None by default.
     var cataloguedSagaVolumes: @Sendable (_ seriesId: String, BookLanguage?, SeriesProposal?) async throws -> [SeriesStripItem] = { _, _, _ in [] }
+    /// Readers' community rating loaded asynchronously once the review opens
+    /// so the scan itself never waits on Amazon or Audible.
+    var publicRating: @Sendable (_ title: String, _ author: String?, BookLanguage, BookFormat) async throws -> CommunityRating? = { _, _, _, _ in nil }
 }
 
 extension ScanClient {
@@ -59,7 +62,18 @@ extension ScanClient {
         // Who posted a shared screenshot is kept as the wish's source.
         wish: { try await WishlistAPI.wish($0, origin: .scan, label: $0.recommendation?.recommenderName) },
         sagaVolumes: { try await BookAPI.sagaVolumes(seriesId: $0, language: $1) },
-        cataloguedSagaVolumes: { try await BookAPI.cataloguedSagaVolumes(seriesId: $0, language: $1, proposal: $2) }
+        cataloguedSagaVolumes: { try await BookAPI.cataloguedSagaVolumes(seriesId: $0, language: $1, proposal: $2) },
+        publicRating: { title, author, language, format in
+            let book = Book(
+                id: "review",
+                title: title,
+                authors: author.map { [$0] } ?? [],
+                format: format,
+                language: language,
+                status: .toRead
+            )
+            return try await BookAPI.publicRating(of: book)
+        }
     )
 }
 

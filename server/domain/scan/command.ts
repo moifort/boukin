@@ -78,7 +78,7 @@ import type {
   BookTitle as BookTitleValue,
 } from '~/domain/shared/types'
 import { config } from '~/system/config'
-import { GEMINI_SHELF_MODEL, generate } from '~/system/gemini'
+import { GEMINI_SHELF_MODEL, GEMINI_VISION_MODEL, generate } from '~/system/gemini'
 import { type AiStepUsage, summedUsage } from '~/system/gemini/usage'
 import { createLogger } from '~/system/logger'
 import { isSubscriptionRequired } from '~/system/subscriber-gate'
@@ -126,10 +126,19 @@ export namespace ScanCommand {
     // fresh attempt on a better photo starts over rather than reusing a miss.
     if (!seen.recognized) return { result: seen, cacheHit: false, usage: { vision } }
 
-    const { result: enriched, regularEdition, usage: enrichment } = await enrich(seen, language)
+    const coverHints: EditionHints | undefined = seen.isbn13
+      ? { coverIsbn13: seen.isbn13, siblings: [] }
+      : undefined
+    const library = await describedFromLibrary(seen, language, coverHints, {
+      skipLanguageFallback: true,
+    })
+    const enrichedHints = withCatalogueHints(coverHints, library.editions)
+    const described = library.found ?? (await enrich(seen, language, 'cover', enrichedHints))
+    const { result: enriched, regularEdition } = described
+    const enrichment = library.found ? library.usage : summedUsage(library.usage, described.usage)
     // Cached with the rest, so the same cover scanned again probes nothing.
     const result = postedAlongside(
-      await withPublishedCover(enriched, regularEdition, language),
+      await withPublishedCover(enriched, regularEdition, language, enrichedHints),
       seen,
     )
 
@@ -237,32 +246,44 @@ export namespace ScanCommand {
     if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
 
     const library = await describedFromLibrary(seen, language, hints)
-    const described = library.found ?? (await enrich(seen, language, 'cover', hints))
+    const enrichedHints = withCatalogueHints(hints, library.editions)
+    const described = library.found ?? (await enrich(seen, language, 'cover', enrichedHints))
     const { result: enriched, regularEdition } = described
-    const result = await withPublishedCover(enriched, regularEdition, language, hints)
+    const result = await withPublishedCover(enriched, regularEdition, language, enrichedHints)
     const enrichment = library.found ? library.usage : summedUsage(library.usage, described.usage)
     return { result, usage: { enrichment } }
   }
 
+  /** Attach verified BnF editions to the hints passed to grounded enrichment
+   *  when the catalogue had records for the book but lacked a blurb. */
+  const withCatalogueHints = (
+    hints: EditionHints | undefined,
+    editions: readonly LibraryEdition[],
+  ): EditionHints | undefined => {
+    if (editions.length === 0) return hints
+    return { siblings: [], ...hints, catalogueEditions: editions }
+  }
+
   /** A book described from the editions the BnF lists for it, with no web
-   *  search: the model, ungrounded, picks the edition by its index and writes
-   *  the synopsis from the publishers' blurbs. `found` is absent whenever the
-   *  grounded step should run instead — and `usage` says what asking cost.
+   *  search: the model, ungrounded, picks the edition by its index, names its
+   *  series when known, and writes the synopsis from the publishers' blurbs.
+   *  `found` is absent whenever the grounded step should run instead — and
+   *  `editions` still carries the verified BnF editions as hints for it.
    *
    *  Only a printed French edition is asked about: the BnF is the French legal
-   *  deposit, and holds no recording. The description stands only with an
-   *  edition picked, and with a synopsis — the catalogue's, or the one the
-   *  record already carries, which a lookup that found none leaves in place.
-   *  A book never described, with no blurb at the BnF, is looked up on the web,
-   *  so it is never left without a summary. */
+   *  deposit, and holds no recording. When no edition carries a blurb (and the
+   *  record carries none either), the ungrounded model call is skipped outright
+   *  rather than running for a result `libraryDescriptionFrom` would discard. */
   const describedFromLibrary = async (
     seen: ScanResult,
     language: ScanLanguage,
     hints?: EditionHints,
-  ): Promise<{ found?: Enriched; usage?: AiStepUsage }> => {
+    { skipLanguageFallback = false }: { skipLanguageFallback?: boolean } = {},
+  ): Promise<{ found?: Enriched; usage?: AiStepUsage; editions: LibraryEdition[] }> => {
     const author = seen.authors[0]
-    const edition = seen.language ?? language
-    if (!seen.title || !author || edition !== 'fr' || seen.format === 'audiobook') return {}
+    const edition = skipLanguageFallback ? seen.language : (seen.language ?? language)
+    if (!seen.title || !author || edition !== 'fr' || seen.format === 'audiobook')
+      return { editions: [] }
 
     const { series } = seen
     const titledAfterSaga = series !== undefined && slugify(series.name) === slugify(seen.title)
@@ -275,23 +296,27 @@ export namespace ScanCommand {
       seen,
       hints,
     )
-    if (editions.length === 0) return {}
+    if (editions.length === 0) return { editions: [] }
+    // No blurb anywhere means `libraryDescriptionFrom` would reject the answer:
+    // skip the ungrounded model call and hand the verified editions to grounding.
+    if (!seen.synopsis && !editions.some((entry) => entry.summary)) return { editions }
 
     try {
       const { value, usage } = await generate<EditionsOutput>({
         step: 'enrichment-library',
+        model: GEMINI_VISION_MODEL,
         thinkingLevel: 'MINIMAL',
         parts: [{ text: editionsPrompt(seen, editions, language, hints) }],
         responseSchema: EDITIONS_SCHEMA,
       })
       const found = libraryDescriptionFrom(value, seen, editions)
-      return found ? { usage, found: { ...found, usage } } : { usage }
+      return found ? { usage, found: { ...found, usage }, editions } : { usage, editions }
     } catch (error) {
       // A caller without Premium is refused here first, and told so.
       if (isSubscriptionRequired(error)) throw error
       // The grounded step is asked next; a refusal it shares, it reports.
       logger.warn('library description failed', { error, title: seen.title })
-      return {}
+      return { editions }
     }
   }
 
@@ -392,6 +417,7 @@ export namespace ScanCommand {
 
     const { value, usage } = await generate<CandidatesOutput>({
       step: 'candidates',
+      thinkingLevel: 'MINIMAL',
       parts: [{ text: candidatesPrompt(title, language) }],
       responseSchema: CANDIDATES_SCHEMA,
     })
@@ -418,10 +444,15 @@ export namespace ScanCommand {
     seen.postedBy ? { ...result, postedBy: seen.postedBy } : result
 
   /** Step 1. Not grounded: the answer is in the image, and letting the model
-   *  search here invites it to "correct" a cover it read correctly. */
+   *  search here invites it to "correct" a cover it read correctly. High media
+   *  resolution and minimal thinking keep small logos, ISBNs and social handles
+   *  sharp while cutting time-to-first-token to ~1 s. */
   const readCover = async (image: Buffer, language: ScanLanguage) => {
     const { value, usage } = await generate<VisionOutput>({
       step: 'vision',
+      model: GEMINI_VISION_MODEL,
+      thinkingLevel: 'MINIMAL',
+      mediaResolution: 'MEDIA_RESOLUTION_HIGH',
       parts: [
         { inline_data: { mime_type: 'image/jpeg', data: image.toString('base64') } },
         { text: visionPrompt(language) },
@@ -433,7 +464,8 @@ export namespace ScanCommand {
   }
 
   /** Step 2. Grounded, and the only step that can find a series the cover never
-   *  mentioned — which most of them do not. */
+   *  mentioned — which most of them do not. Low thinking bounds internal
+   *  reasoning latency while preserving search accuracy. */
   const enrich = async (
     seen: ScanResult,
     language: ScanLanguage,
@@ -442,6 +474,7 @@ export namespace ScanCommand {
   ) => {
     const { value, usage } = await generate<EnrichmentOutput>({
       step: 'enrichment',
+      thinkingLevel: 'LOW',
       parts: [{ text: enrichmentPrompt(seen, language, source, hints) }],
       responseSchema: ENRICHMENT_SCHEMA,
       grounded: true,
@@ -451,28 +484,30 @@ export namespace ScanCommand {
   }
 
   /** The published cover of the edition the reader holds, drawn with its regular
-   *  edition's cover when it is a special one. A collector's own cover is often a
-   *  3D shot of the object, served identically by every source, where the regular
-   *  edition shows the same artwork flat. Its own cover stays the fallback, and
-   *  a book the grounded step found no ISBN for is sought by its title and
-   *  author in its edition's language (`coverOfBook`): keyed on the ISBN alone,
-   *  such a book was saved coverless and stayed so. */
+   *  edition's cover when it is a special one. Both are probed side by side when
+   *  a regular edition is named so collector covers never pay two round trips. */
   const coverOf = async (
     enriched: ScanResult,
     regularEdition: Isbn13Type | undefined,
     language: ScanLanguage,
   ) => {
+    const ownCover = () =>
+      BookQuery.coverOfBook({
+        isbn13: enriched.isbn13,
+        title: enriched.title,
+        author: enriched.authors[0],
+        volume: enriched.series?.volume,
+        publisher: enriched.publisher,
+        language: enriched.language ?? language,
+      })
     if (regularEdition && regularEdition !== enriched.isbn13) {
-      const regularCover = await BookQuery.publishedCoverOf(regularEdition)
-      if (regularCover) return regularCover
+      const [regularCover, fallbackCover] = await Promise.all([
+        BookQuery.publishedCoverOf(regularEdition),
+        ownCover(),
+      ])
+      return regularCover ?? fallbackCover
     }
-    return BookQuery.coverOfBook({
-      isbn13: enriched.isbn13,
-      title: enriched.title,
-      author: enriched.authors[0],
-      volume: enriched.series?.volume,
-      language: enriched.language ?? language,
-    })
+    return ownCover()
   }
 
   /** The ISBN of a printed book the grounded step found none for — told to
@@ -581,11 +616,14 @@ export namespace ScanCommand {
         isSameTitle(candidate.title, book.title) && isSameAuthor(candidate.authors, author),
     )
     if (!work) return undefined
-    // Three editions read back at most: past them the work's list is other
-    // languages and printings, and each read is one more call to a free service.
+    // Three editions read back in parallel: past them the work's list is other
+    // languages and printings, and parallelising avoids three sequential waits.
     const untaken = work.isbns.filter((isbn13) => !seen.taken?.has(isbn13))
-    for (const isbn13 of isbnsInLanguage(untaken, book.language).slice(0, 3)) {
-      const record = await BookQuery.editionOfIsbn(isbn13)
+    const candidates = isbnsInLanguage(untaken, book.language).slice(0, 3)
+    const records = await Promise.all(
+      candidates.map(async (isbn13) => ({ isbn13, record: await BookQuery.editionOfIsbn(isbn13) })),
+    )
+    for (const { isbn13, record } of records) {
       if (!record?.printed) continue
       const edition: LibraryEdition = {
         isbn13,
@@ -612,7 +650,8 @@ export namespace ScanCommand {
   }
 
   /** A book with the ISBN `isbnOf` finds, when it had none — never one of the
-   *  reader's other volumes, the very ISBN the model's answer was stripped of. */
+   *  reader's other volumes, the very ISBN the model's answer was stripped of.
+   *  Reuses verified BnF editions already fetched during enrichment if present. */
   const withIsbnFound = async (
     enriched: ScanResult,
     language: ScanLanguage,
@@ -620,6 +659,22 @@ export namespace ScanCommand {
   ): Promise<ScanResult> => {
     if (enriched.isbn13) return enriched
     const taken = new Set(hints?.siblings.map((sibling) => sibling.isbn13))
+    if (hints?.catalogueEditions && hints.catalogueEditions.length > 0) {
+      const wanted = {
+        title: enriched.title,
+        format: enriched.format ?? ('book' as const),
+        language: enriched.language ?? language,
+        volume: enriched.series?.volume,
+      }
+      const fits = (edition: LibraryEdition) =>
+        isConfirmedEdition(edition, wanted) &&
+        !taken.has(edition.isbn13) &&
+        isSamePublisher(edition, enriched.publisher)
+      const fromHints = likeliestEdition(hints.catalogueEditions.filter(fits), {
+        pageCount: enriched.pageCount,
+      })
+      if (fromHints) return { ...enriched, isbn13: fromHints.isbn13 }
+    }
     const isbn13 = await isbnOf(enriched, language, taken)
     return isbn13 ? { ...enriched, isbn13 } : enriched
   }
@@ -651,6 +706,7 @@ export namespace ScanCommand {
     try {
       const { value, usage } = await generate<CatalogueOutput>({
         step: 'catalogue',
+        thinkingLevel: 'LOW',
         parts: [
           {
             text: isAudioSeries(saga)

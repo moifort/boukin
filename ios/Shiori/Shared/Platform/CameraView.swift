@@ -2,9 +2,10 @@
 import SwiftUI
 
 struct CameraView: UIViewControllerRepresentable {
-    /// The long side of the photo handed back. A cover reads fine at 800; a
-    /// shelf's spines need more pixels for their titles.
-    var maxDimension: CGFloat = 800
+    /// The long side of the photo handed back. Covers read sharply at 1000
+    /// (preserving small publisher logos, ISBNs and social handles); a shelf's
+    /// spines use 2400.
+    var maxDimension: CGFloat = 1000
     let onCapture: @MainActor (Data) -> Void
     @Binding var shouldCapture: Bool
 
@@ -32,7 +33,7 @@ struct CameraView: UIViewControllerRepresentable {
 @MainActor
 final class CameraViewController: UIViewController {
     var onCapture: (@MainActor (Data) -> Void)?
-    var maxDimension: CGFloat = 800
+    var maxDimension: CGFloat = 1000
 
     private let captureSession = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
@@ -131,11 +132,11 @@ final class CameraViewController: UIViewController {
 
 final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
     @MainActor weak var viewController: CameraViewController?
-    var maxDimension: CGFloat = 800
+    var maxDimension: CGFloat = 1000
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         guard let data = photo.fileDataRepresentation() else { return }
-        if let image = UIImage(data: data), let jpeg = image.resized(maxDimension: maxDimension).jpegData(compressionQuality: maxDimension > 800 ? 0.85 : 0.6) {
+        if let image = UIImage(data: data), let jpeg = image.resized(maxDimension: maxDimension).jpegData(compressionQuality: maxDimension > 1000 ? 0.85 : 0.8) {
             Task { @MainActor in
                 self.viewController?.handleCapturedPhoto(jpeg)
             }

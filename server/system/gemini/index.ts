@@ -25,10 +25,12 @@ import { requireSubscriber } from '~/system/subscriber-gate'
  */
 const GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
-/** Stronger vision model for reading an entire shelf of spines in one shot:
- *  paid once per shelf photo (ungrounded, ~0.01–0.02 EUR for a full bookcase),
- *  far sharper on tiny rotated spine typography and bounding boxes than Lite. */
-export const GEMINI_SHELF_MODEL = 'gemini-3.6-flash'
+/** Stronger vision & ungrounded extraction model used for cover reading,
+ *  shelf spine detection, and BnF edition selection: ungrounded (0 web
+ *  searches, ~0.002 EUR per cover, ~0.01–0.025 EUR per shelf), far sharper on
+ *  typography, publisher logos, barcodes and series knowledge than Lite. */
+export const GEMINI_VISION_MODEL = 'gemini-3.6-flash'
+export const GEMINI_SHELF_MODEL = GEMINI_VISION_MODEL
 
 const apiUrlOf = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`

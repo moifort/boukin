@@ -53,6 +53,12 @@ export const VISION_SCHEMA = {
       description: 'Nom de la série seul, sans le numéro de tome',
     },
     volumeNumber: { type: 'integer', nullable: true, description: 'Numéro de tome imprimé' },
+    isbn13: {
+      type: 'string',
+      nullable: true,
+      description:
+        'ISBN-13 si visible sur la couverture, le code-barres ou la capture ; sinon null',
+    },
     postedBy: {
       type: 'string',
       nullable: true,
@@ -71,6 +77,7 @@ export const VISION_SCHEMA = {
     'language',
     'seriesName',
     'volumeNumber',
+    'isbn13',
     'postedBy',
   ],
 } as const
@@ -151,6 +158,9 @@ export const EDITIONS_SCHEMA = {
       description: "Si l'édition retenue est spéciale, indice de l'édition courante ; null sinon",
     },
     format: LOOKED_UP_FORMAT,
+    seriesName: { type: 'string', nullable: true },
+    volumeNumber: { type: 'integer', nullable: true },
+    volumeKind: { type: 'string', enum: [...VOLUME_KINDS], nullable: true },
     firstPublishedIn: {
       type: 'integer',
       nullable: true,
@@ -179,6 +189,9 @@ export const EDITIONS_SCHEMA = {
     'edition',
     'regularEdition',
     'format',
+    'seriesName',
+    'volumeNumber',
+    'volumeKind',
     'firstPublishedIn',
     'genre',
     'subgenres',
@@ -306,6 +319,7 @@ export type VisionOutput = {
   language?: string | null
   seriesName?: string | null
   volumeNumber?: number | null
+  isbn13?: string | null
   postedBy?: string | null
 }
 
@@ -343,6 +357,9 @@ export type EditionsOutput = {
   edition?: number | null
   format?: string | null
   regularEdition?: number | null
+  seriesName?: string | null
+  volumeNumber?: number | null
+  volumeKind?: string | null
   firstPublishedIn?: number | null
   genre?: string | null
   subgenres?: string[]

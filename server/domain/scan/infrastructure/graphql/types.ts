@@ -130,23 +130,28 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
     publicRating: t.field({
       type: PublicRatingType,
       nullable: true,
+      deprecationReason:
+        'Load the community rating asynchronously via `publicRating` once the review opens so scans never wait on store searches.',
       description:
         'What readers make of the book, as Amazon rates its most rated edition — a ' +
-        'recording as Audible’s listeners rate it: looked up ' +
-        'while the reader checks the scan, kept for good, and written on the book `addBook` ' +
-        'then records. Null when nothing was recognized or no store rates it.',
-      resolve: async (result) =>
-        result.title === ''
-          ? null
-          : ((await PublicRatingUseCase.ratingOf(
-              {
-                title: result.title,
-                author: result.authors[0],
-                language: result.language ?? DEFAULT_BOOK_LANGUAGE,
-                audio: result.format === 'audiobook',
-              },
-              new Date(),
-            )) ?? null),
+        'recording as Audible’s listeners rate it. Capped at 1.5 s so a slow store ' +
+        'never stalls a scan; new clients ask `publicRating` after opening the review.',
+      resolve: async (result) => {
+        if (result.title === '') return null
+        const lookup = PublicRatingUseCase.ratingOf(
+          {
+            title: result.title,
+            author: result.authors[0],
+            language: result.language ?? DEFAULT_BOOK_LANGUAGE,
+            audio: result.format === 'audiobook',
+          },
+          new Date(),
+        ).then((rating) => rating ?? null)
+        // Older builds still select this field on the scan mutation: cap the wait
+        // so an unreachable store cannot add eight seconds to the scan.
+        const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500).unref?.())
+        return Promise.race([lookup, late])
+      },
     }),
     coverUrl: t.field({
       type: 'CoverUrl',

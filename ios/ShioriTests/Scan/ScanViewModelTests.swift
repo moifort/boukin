@@ -177,6 +177,19 @@ struct ScanViewModelTests {
         await viewModel.loadAwaitable(language: .en, format: .book)
         #expect(viewModel.awaitable == [.audiobook])
     }
+
+    @Test func publicRatingLoadsAsynchronouslyOnReview() async {
+        let rating = CommunityRating(stars: 4.6, count: 1200)
+        var client = ScanClient.preview
+        client.publicRating = { _, _, _, _ in rating }
+        let viewModel = ScanViewModel(client: client)
+
+        await viewModel.capture(Data([1]))
+        #expect(viewModel.communityRating == nil)
+
+        await viewModel.loadPublicRating(language: .fr, format: .book)
+        #expect(viewModel.communityRating == rating)
+    }
 }
 
 @MainActor

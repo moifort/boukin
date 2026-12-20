@@ -63,6 +63,7 @@ export const coverReadingFrom = (value: VisionOutput): ScanResult => {
     ...held,
     publisher: optional(value.publisher, Publisher),
     language: optional(value.language, BookLanguageValue),
+    isbn13: optional(value.isbn13, Isbn13),
     subgenres: [],
     series: seriesFrom(
       {
@@ -116,7 +117,7 @@ export const enrichmentFrom = (
       pageCount: optional(value.pageCount, PageCount),
       // Another volume's ISBN, though the model was told it is not this one,
       // would draw that volume's cover: no cover beats a wrong one.
-      isbn13: notAnotherVolume(optional(value.isbn13, Isbn13), hints),
+      isbn13: notAnotherVolume(optional(value.isbn13, Isbn13) ?? seen.isbn13, hints),
       series,
     },
     regularEdition: notAnotherVolume(optional(value.regularEditionIsbn13, Isbn13), hints),
@@ -140,12 +141,14 @@ export const libraryDescriptionFrom = (
     formatNamedByLookup(seen.format, value.format),
     subgenresFrom(value.subgenres),
   )
+  const series = seen.series ?? seriesFrom(value, seen.authors, format)
+  const rawTitle = mendedSpelling(seen.title || undefined, catalogueTitleOf(picked)) ?? seen.title
   return {
     result: {
       recognized: true,
       // What the spine misread with a space inside a word, the
       // catalogue spells whole.
-      title: mendedSpelling(seen.title || undefined, catalogueTitleOf(picked)) ?? seen.title,
+      title: rawTitle ? titleWithoutAuthor(bareTitleOf(rawTitle, series?.name), seen.authors) : '',
       authors: seen.authors,
       format,
       media: seen.media,
@@ -157,7 +160,7 @@ export const libraryDescriptionFrom = (
       subgenres: subgenres.slice(0, MAX_SUBGENRES),
       pageCount: picked.pageCount,
       isbn13: picked.isbn13,
-      series: seen.series,
+      series,
     },
     regularEdition: regular?.isbn13 !== picked.isbn13 ? regular?.isbn13 : undefined,
   }

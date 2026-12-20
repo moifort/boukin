@@ -224,8 +224,7 @@ extension ScannedBook {
                 book.isbn13 = copy.isbn13
                 return book
             },
-            postedBy: result.postedBy,
-            communityRating: result.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+            postedBy: result.postedBy
         )
     }
 }

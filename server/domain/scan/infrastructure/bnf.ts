@@ -263,6 +263,7 @@ const editionOf = (fields: Map<string, Subfields[]>): LibraryEdition | undefined
     year: /\d{4}/.exec(imprint?.d ?? '')?.[0],
     pageCount: optionally(pagesIn(fields.get('215')?.[0]?.a), PageCount),
     collection: collection?.a ?? set?.t,
+    series: set?.t?.replace(/[\s.,;:]+$/, '') || undefined,
     // Not the collection's number: a Folio's is its rank in Folio, not a volume.
     volume: title?.h ?? set?.v,
     summary: fields.get('330')?.[0]?.a,

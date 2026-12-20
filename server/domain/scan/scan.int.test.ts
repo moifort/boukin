@@ -554,7 +554,7 @@ describe('describing a named book from the BnF', () => {
   })
 
   test('looks the book up on the web when no edition is the one held', async () => {
-    bnfEditions = [pocket]
+    bnfEditions = [{ ...pocket, summary: 'Kvothe grandit dans une troupe.' }]
     answers = [{ ...aPick, edition: null }, anEnrichment]
 
     const { result, usage } = await ScanCommand.lookUpEdition(named, 'fr')
@@ -563,6 +563,43 @@ describe('describing a named book from the BnF', () => {
     expect(result.isbn13).toBe(Isbn13('9782352943556'))
     // Both calls are billed to the one lookup.
     expect(usage.enrichment?.promptTokens).toBe(20)
+  })
+
+  test('skips the ungrounded catalogue call when no BnF edition has a blurb, and hands them as hints', async () => {
+    bnfEditions = [pocket]
+    answers = [anEnrichment]
+
+    const { result } = await ScanCommand.lookUpEdition(named, 'fr')
+
+    expect(calls).toEqual(['enrichment'])
+    expect(prompts.enrichment).toContain('9782811201104')
+    expect(result.isbn13).toBe(Isbn13('9782352943556'))
+  })
+
+  test('describes a French cover from the BnF directly without a web search, naming its series', async () => {
+    bnfEditions = [{ ...bragelonne, series: 'Chronique du tueur de roi' }]
+    answers = [
+      { ...aCover, language: 'fr' },
+      { ...aPick, seriesName: 'Chronique du tueur de roi', volumeNumber: 1, volumeKind: 'main' },
+    ]
+
+    const { result } = await ScanCommand.scanWithCache(image, 'fr')
+
+    expect(calls).toEqual(['vision', 'enrichment-library'])
+    expect(result.isbn13).toBe(Isbn13('9782352942832'))
+    expect(result.series).toMatchObject({ name: 'Chronique du tueur de roi', volume: 1 })
+  })
+
+  test('carries an ISBN-13 visibly printed on the cover through to enrichment', async () => {
+    answers = [
+      { ...aCover, isbn13: '9782352943556' },
+      { ...anEnrichment, isbn13: null },
+    ]
+
+    const { result } = await ScanCommand.scanWithCache(image, 'fr')
+
+    expect(prompts.enrichment).toContain('9782352943556')
+    expect(result.isbn13).toBe(Isbn13('9782352943556'))
   })
 
   test('looks the book up on the web when it would be left without a synopsis', async () => {
@@ -632,6 +669,7 @@ describe('describing a named book from the BnF', () => {
       isbn13,
       publisher: 'Glénat',
       volume: number,
+      summary: 'Luffy affronte Kuro.',
     })
     bnfEditions = [
       volume('9782723434829', '5'),
@@ -744,7 +782,7 @@ describe('finding the cover', () => {
   // A collector edition is often filed with a 3D shot of the object rather than
   // its cover, and every source serves the same shot. The regular edition's
   // cover is the same artwork, drawn flat.
-  test('draws a special edition with the cover of its regular edition', async () => {
+  test('draws a special edition with the cover of its regular edition, probed in parallel', async () => {
     const regularCover = 'https://m.media-amazon.com/images/P/2070612759.01._SCLZZZZZZZ_.jpg'
     covers = { '9782352943556': nameOfTheWindCover, '9782070612758': regularCover }
     answers = [aCover, { ...anEnrichment, regularEditionIsbn13: '9782070612758' }, aCatalogue]
@@ -753,7 +791,7 @@ describe('finding the cover', () => {
 
     expect(String(result.coverUrl)).toBe(regularCover)
     expect(String(result.isbn13)).toBe('9782352943556')
-    expect(coverLookups).toEqual(['9782070612758'])
+    expect(coverLookups).toEqual(['9782070612758', '9782352943556'])
   })
 
   test("keeps the special edition's own cover when the regular one has none", async () => {

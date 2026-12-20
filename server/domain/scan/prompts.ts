@@ -22,15 +22,17 @@ export const visionPrompt = (language: ScanLanguage) =>
 
 ÉTAPE 0 bis — Détermine format, la nature de l'objet, d'après ce que montre la couverture : 'manga' pour un manga (sens de lecture japonais, dessin manga, éditeur comme Glénat Manga, Kana, Pika), 'bande-dessinee' pour un album de bande dessinée franco-belge, 'comic' pour un comic américain ou un roman graphique de cette tradition, 'audiobook' pour un livre audio (boîtier de CD, mention « livre audio »), 'ebook' pour une couverture affichée sur une liseuse ou un écran, 'book' pour tout autre livre. Mets null si tu hésites entre plusieurs.
 
-ÉTAPE 1 — Relève le titre tel qu'il apparaît, sans le compléter ni le corriger. Un sous-titre sur une ligne distincte ne fait pas partie du titre.
+ÉTAPE 1 — Relève le titre tel qu'il apparaît, sans le compléter ni le corriger. Un sous-titre sur une ligne distincte ne fait pas partie du titre. Si le titre est imprimé TOUT EN MAJUSCULES, rétablis une casse naturelle (majuscule initiale en français, Title Case en anglais) sans changer l'orthographe ni la langue.
 
-ÉTAPE 2 — Relève le ou les auteurs. Ignore les mentions de traducteur, de préfacier et d'illustrateur : ce ne sont pas des auteurs.
+ÉTAPE 2 — Relève le ou les auteurs en casse naturelle. Ignore les mentions de traducteur, de préfacier et d'illustrateur : ce ne sont pas des auteurs.
 
 ÉTAPE 3 — Relève l'éditeur si son nom ou son logo est lisible, sinon null.
 
 ÉTAPE 3 bis — Détermine language, la langue de CETTE édition, d'après la langue du titre et des textes imprimés sur la couverture. C'est la langue de l'objet photographié, pas celle de l'œuvre d'origine : une traduction française de Dune a language='fr'. Toute langue a son code : le serbe 'sr', le croate 'hr', le bosniaque 'bs'. Ne choisis jamais une langue voisine faute de mieux. Le cyrillique n'est pas forcément du russe : les lettres ј, љ, њ, ћ, ђ ou џ désignent le serbe 'sr' (ou le macédonien 'mk'). Mets null si la couverture ne permet pas de trancher.
 
 ÉTAPE 4 — Relève la série si la couverture la mentionne. Les couvertures de livres l'affichent souvent explicitement (« Tome 3 », « Livre II », « Volume 2 », « Cycle de… »). Renseigne seriesName avec le nom de la série SEUL, sans le numéro, et volumeNumber avec le chiffre. Si rien n'indique une série, mets les deux à null — ne déduis pas une série d'un titre qui y ressemble.
+
+ÉTAPE 4 bis — Relève isbn13 uniquement si un ISBN-13 (978… ou 979…) est lisible sur l'image (quatrième de couverture, code-barres, fiche de librairie). Sinon mets null — n'invente jamais un ISBN.
 
 ÉTAPE 5 — Détermine postedBy. Si l'image est une capture d'écran d'un réseau social ou d'une plateforme vidéo (TikTok, Instagram, YouTube, X, Threads, Bluesky, Facebook…), relève le compte qui a publié la vidéo ou le message : le pseudo tel qu'affiché, avec son arobase quand l'interface en met une (« @lecturesdelea » sur TikTok, Instagram ou X), sinon le nom de la chaîne (YouTube) ou de la personne. Jamais l'auteur du livre, l'éditeur, un compte seulement mentionné dans la légende ni l'auteur d'un commentaire. Mets null pour une simple photo de couverture, et dès que le compte n'est pas lisible en entier.
 
@@ -89,10 +91,20 @@ const sagaLineOf = (series: ScanResult['series']) => {
 const hintLinesOf = (hints: EditionHints | undefined) => {
   if (!hints) return ''
   const lines: string[] = []
+  if (hints.coverIsbn13)
+    lines.push(
+      `ISBN-13 lu directement sur l'image : ${hints.coverIsbn13}. Reprends-le s'il correspond bien à ce livre.`,
+    )
   if (hints.watchedIsbn13)
     lines.push(
       `ISBN relevé pour ce tome par notre veille des parutions : ${hints.watchedIsbn13}. Vérifie-le : reprends-le s'il désigne bien ce tome dans cette édition, sinon cherche le bon.`,
     )
+  if (hints.catalogueEditions && hints.catalogueEditions.length > 0) {
+    const listed = hints.catalogueEditions.slice(0, 3).map(editionLineOf).join(' ; ')
+    lines.push(
+      `Éditions françaises vérifiées à la BnF pour ce livre (reprends l'ISBN et les pages de celle qui correspond à l'éditeur si c'est bien cette édition) : ${listed}.`,
+    )
+  }
   if (hints.releasedOn)
     lines.push(
       `Parution de ce tome dans cette édition, d'après notre veille : ${hints.releasedOn}.`,
@@ -129,6 +141,7 @@ ${sagaLineOf(series)}${formatLineOf(format)}${hintLinesOf(hints)}${editionOf(pub
 Renseigne :
 - title et authors : corrige-les si la recherche montre que la lecture de la couverture était fautive, sinon reprends-les tels quels. Corriger, c'est rectifier une faute de lecture : ne remplace jamais le titre par celui d'une traduction, d'une autre édition ou d'une autre œuvre du même auteur. Si tu ne trouves pas CETTE édition, garde le titre et les auteurs tels qu'ils sont donnés ci-dessus, dans leur langue, et mets isbn13 à null. Le titre est celui du livre SEUL, sans le nom de la série ni le numéro du tome, qui ont leurs propres champs ; un tome sans titre propre porte le nom de la série.
 - format : 'manga' pour un manga ou un manhwa, 'bande-dessinee' pour une bande dessinée franco-belge, 'comic' pour un comic américain ou un roman graphique de cette tradition, 'book' pour un livre de texte. Une adaptation dessinée d'un roman est un récit dessiné, pas le roman.
+- seriesName, volumeNumber, volumeKind : la série à laquelle ce livre appartient dans l'édition française, d'après les notices BnF ci-dessus ou si tu la connais avec certitude. volumeNumber est le numéro du tome dans toute la série ; volumeKind vaut 'main', 'prequel', 'spin-off', 'novella' ou 'companion'. Mets les trois à null pour un livre indépendant ou en cas de doute.
 - synopsis : un résumé de 3 à 5 phrases, SANS révéler le dénouement.
 - firstPublishedIn : l'année de première publication de l'ŒUVRE, pas de cette édition.
 - genre : UN SEUL genre, choisi dans la liste imposée par le schéma : le plus précis qui convienne au contenu. Le format de l'objet (manga, BD) et le public visé (jeunesse, young adult) ne sont pas des genres. Mets other si aucun ne convient.
@@ -151,6 +164,7 @@ const editionLineOf = (edition: LibraryEdition, index: number) =>
     edition.year && `paru en ${edition.year}`,
     edition.pageCount && `${edition.pageCount} p.`,
     edition.collection && `collection « ${edition.collection} »`,
+    edition.series && `série « ${edition.series} »`,
     edition.volume && `tome ${edition.volume}`,
   ]
     .filter(Boolean)
@@ -185,6 +199,7 @@ Renseigne :
 - edition : l'indice, entre crochets, de l'édition qui est CELLE-CI — même éditeur, même tome, même format. Une édition d'un autre tome ou d'un autre format est fausse, même si son titre ressemble. Si plusieurs conviennent, prends l'édition courante la plus récente. Mets null si aucune ne convient avec certitude : aucune édition vaut mieux qu'une fausse.
 - regularEdition : seulement si l'édition choisie est une édition spéciale (collector, limitée, de luxe, coffret) : l'indice de l'édition courante du même livre, chez le même éditeur. Sinon null.
 - format : 'manga' pour un manga ou un manhwa, 'bande-dessinee' pour une bande dessinée franco-belge, 'comic' pour un comic américain ou un roman graphique de cette tradition, 'book' pour un livre de texte. Une adaptation dessinée d'un roman est un récit dessiné, pas le roman.
+- seriesName, volumeNumber, volumeKind : la série à laquelle ce livre appartient dans l'édition française, d'après les notices BnF ci-dessus ou si tu la connais avec certitude. volumeNumber est le numéro du tome dans toute la série ; volumeKind vaut 'main', 'prequel', 'spin-off', 'novella' ou 'companion'. Mets les trois à null pour un livre indépendant ou en cas de doute.
 - synopsis : un résumé de 3 à 5 phrases, SANS révéler le dénouement, écrit UNIQUEMENT à partir des résumés trouvés ci-dessus. S'il n'y en a aucun, ou s'ils ne décrivent pas ce livre, mets null : n'écris jamais un résumé de mémoire.
 - firstPublishedIn : l'année où l'ŒUVRE a paru pour la première fois, dans sa langue d'origine. Ce n'est ni l'année de cette édition ni celle d'une traduction : les années des éditions ci-dessus ne la donnent que pour une œuvre écrite en français. Mets null si tu ne la connais pas avec certitude.
 - genre : UN SEUL genre, choisi dans la liste imposée par le schéma : le plus précis qui convienne au contenu. Le format de l'objet (manga, BD) et le public visé (jeunesse, young adult) ne sont pas des genres. Mets other si aucun ne convient.

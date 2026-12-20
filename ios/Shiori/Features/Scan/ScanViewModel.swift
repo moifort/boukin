@@ -48,6 +48,9 @@ final class ScanViewModel {
     /// Whether the saga's catalogue is being built, the first time anyone
     /// opens it, a few seconds.
     private(set) var isCataloguingSaga = false
+    /// Community rating loaded asynchronously once the review opens so the scan
+    /// itself never waits on Amazon or Audible.
+    private(set) var communityRating: CommunityRating?
 
     private let client: ScanClient
     /// How a book saved here reached the library: a scan, a typed title, a share.
@@ -72,6 +75,7 @@ final class ScanViewModel {
             track(.scanSucceeded)
             draft = scanned.asDraft
             ownedCopy = scanned.ownedCopy
+            communityRating = scanned.communityRating
             step = .review
         } catch let error as APIError where error.opensSubscription {
             track(.scanBlockedByQuota)
@@ -101,6 +105,7 @@ final class ScanViewModel {
             track(.scanSucceeded)
             draft = scanned.asDraft
             ownedCopy = scanned.ownedCopy
+            communityRating = scanned.communityRating
             step = .review
         } catch let error as APIError where error.opensSubscription {
             track(.scanBlockedByQuota)
@@ -130,6 +135,7 @@ final class ScanViewModel {
             track(.scanSucceeded)
             draft = scanned.asDraft
             ownedCopy = scanned.ownedCopy
+            communityRating = scanned.communityRating
             step = .review
         } catch let error as APIError where error.opensSubscription {
             track(.scanBlockedByQuota)
@@ -288,6 +294,25 @@ final class ScanViewModel {
         }
     }
 
+    /// Loads the community rating in the background while the reader reviews
+    /// the scanned record so the scan itself never waits on Amazon or Audible.
+    func loadPublicRating(language: BookLanguage?, format: BookFormat) async {
+        guard let draft, !draft.title.isEmpty else {
+            communityRating = nil
+            return
+        }
+        let title = draft.title
+        let author = draft.authors.first
+        let effectiveLanguage = language ?? .fr
+        do {
+            let rating = try await client.publicRating(title, author, effectiveLanguage, format)
+            guard self.draft?.title == title else { return }
+            withAnimation(.snappy) { communityRating = rating }
+        } catch {
+            // A failed rating lookup leaves the review clean; the book page asks later.
+        }
+    }
+
     /// The proposals under the review's sheets: a convenience, nil on failure.
     func vocabulary() async -> BookVocabulary? {
         try? await client.vocabulary()
@@ -312,6 +337,7 @@ final class ScanViewModel {
         failure = nil
         draft = nil
         ownedCopy = nil
+        communityRating = nil
         sagaVolumes = []
         step = .camera
     }

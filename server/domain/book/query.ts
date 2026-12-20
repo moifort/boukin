@@ -366,13 +366,14 @@ export namespace BookQuery {
     shelfKeysOf(await repository.findNamesByUser(userId))
 
   /** The record the reader already keeps of a book they are about to add, for
-   *  the scan to warn before a second copy lands on the shelf. */
+   *  the scan to warn before a second copy lands on the shelf. Scans the shelf
+   *  projection (without synopses) first, reading the full record only on a hit. */
   export const copyOf = async (
     userId: UserId,
     candidate: { title: string; authors: readonly string[]; isbn13?: string },
   ): Promise<BookView | undefined> => {
-    const copy = copyOfBook(await repository.findAllByUser(userId), candidate)
-    return copy ? await withCover(copy) : undefined
+    const copy = copyOfBook(await repository.findShelfByUser(userId), candidate)
+    return copy ? await byId(userId, copy.id) : undefined
   }
 
   /** Sign the covers of the books that are about to be drawn. */

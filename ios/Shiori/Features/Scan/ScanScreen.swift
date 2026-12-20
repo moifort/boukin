@@ -138,7 +138,8 @@ struct ScanScreen: View {
         case let .languageOrFormatChanged(language, format):
             async let awaitable: Void = viewModel.loadAwaitable(language: language, format: format)
             async let saga: Void = viewModel.loadSagaVolumes(language: language)
-            _ = await (awaitable, saga)
+            async let rating: Void = viewModel.loadPublicRating(language: language, format: format)
+            _ = await (awaitable, saga, rating)
         case let .openLacking(volume):
             open(volume)
         }
@@ -164,6 +165,7 @@ struct ScanScreen: View {
                 ScanReviewPage(
                     draft: draft,
                     ownedCopy: viewModel.ownedCopy,
+                    communityRating: viewModel.communityRating,
                     isSaving: viewModel.isSaving,
                     awaitable: viewModel.awaitable,
                     wishable: viewModel.wishable,
@@ -250,7 +252,7 @@ struct ScanScreen: View {
     private func scan(imageData data: Data) async {
         let jpeg = await Task.detached(priority: .userInitiated) {
             UIImage(data: data)
-                .flatMap { $0.resized(maxDimension: 1000).jpegData(compressionQuality: 0.7) }
+                .flatMap { $0.resized(maxDimension: 1000).jpegData(compressionQuality: 0.8) }
         }.value
         guard let jpeg else { return }
         await viewModel.capture(jpeg)
