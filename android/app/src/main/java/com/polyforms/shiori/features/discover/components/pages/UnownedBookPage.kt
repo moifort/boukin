@@ -131,6 +131,7 @@ fun UnownedBookPage(
     /** What the "+" offers: one, it adds at once; more, it opens a menu. */
     additions: List<UnownedBookAddition> = listOf(UnownedBookAddition.PILE),
     onAdd: suspend (UnownedBookAddition) -> Unit = {},
+    onEditionCover: ((String) -> Unit)? = null,
     onAddInFormat: (suspend (UnownedBookAddition, BookFormat) -> Unit)? = null,
     /**
      * Whether the book is on the wishlist, once it is out: "+ Ajouter" then offers it and says
@@ -325,9 +326,13 @@ fun UnownedBookPage(
             }
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
+        var choosing by remember(book.id) { mutableStateOf(false) }
+        if (choosing && onEditionCover != null) com.polyforms.shiori.features.discover.LocalEditionPicker.current?.invoke(
+            book, { choosing = false }, onEditionCover,
+        )
         ScreenBar {
             barTag?.invoke()
-            UnownedBookActionsMenu(onChooseCover, book = book, onRemoveFromList = onRemoveFromList)
+            UnownedBookActionsMenu(onChooseCover ?: onEditionCover?.let { { choosing = true } }, book = book, onRemoveFromList = onRemoveFromList)
         }
         GeneratingPillHost(isDescribing)
     }

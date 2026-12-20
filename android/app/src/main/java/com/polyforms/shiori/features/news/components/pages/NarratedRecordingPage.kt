@@ -1,6 +1,8 @@
 package com.polyforms.shiori.features.news.components.pages
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
@@ -31,8 +33,10 @@ fun NarratedRecordingPage(
 ) {
     // The recording, its narrator named in the hero.
     val book = news.cover.copy(narrators = listOf(news.narrator), narratorKeys = listOf(news.narratorKey))
+    var selectedCover by androidx.compose.runtime.remember(book.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     UnownedBookPage(
-        book = book,
+        book = book.copy(coverURL = selectedCover ?: book.coverURL),
+        onEditionCover = { selectedCover = it },
         releaseDate = news.date,
         store = null,
         isAlerted = false,

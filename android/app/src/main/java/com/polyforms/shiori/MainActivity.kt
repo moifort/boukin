@@ -30,6 +30,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             ShioriTheme(dark = appearance?.let { it == "dark" } ?: androidx.compose.foundation.isSystemInDarkTheme()) {
                 if (preview != null) DebugPreviews(preview) else androidx.compose.runtime.CompositionLocalProvider(
+                    com.polyforms.shiori.features.discover.LocalEditionPicker provides { book, dismiss, choose ->
+                        com.polyforms.shiori.features.discover.ReleaseCoverPicker(book, null, dismiss, onChosen = choose)
+                    },
                     com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides
                         com.polyforms.shiori.features.book.CommunityRatingSources.named,
                     com.polyforms.shiori.features.book.components.pages.LocalReporter provides { report ->

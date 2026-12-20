@@ -54,3 +54,5 @@ fun ReleaseCoverPicker(
         }
     }
 }
+
+val LocalEditionPicker = androidx.compose.runtime.staticCompositionLocalOf<(@Composable (Book, () -> Unit, (String) -> Unit) -> Unit)?> { null }
