@@ -276,21 +276,25 @@ const rewrite = async <Refusal extends string = never>(
   return repository.save({ ...book, ...changes, updatedAt: now }, batch)
 }
 
-/** The record as it reaches the library, saying which friend it came from: a
- *  book wished for or awaited at a friend's is recommended by that friend
- *  from its first day, however it arrives — a scan, an import, a sync. Read
- *  here, before the arrival deletes the wish and ends the wait. The name is
- *  the one the wish kept, else the friend's as it is now. A recommendation the
- *  record already carries is the reader's own word and stays. */
+/** The record as it reaches the library, saying who it came from: a book
+ *  wished for or awaited at a friend's is recommended by that friend from its
+ *  first day, however it arrives — a scan, an import, a sync —, and one wished
+ *  for or awaited from a scan by whom its review named. Read here, before the
+ *  arrival deletes the wish and ends the wait. The name is the one the wish or
+ *  the wait kept, else the friend's as it is now. A recommendation the record
+ *  already carries is the reader's own word and stays. */
 const advisedByFriend = async (userId: UserId, book: Book): Promise<Book> => {
   if (book.recommendation) return book
-  const [wished, awaitedAt] = await Promise.all([
-    WishQuery.friendBehind(userId, book),
-    AwaitedEditionQuery.friendBehind(userId, book),
+  const [wished, awaited] = await Promise.all([
+    WishQuery.recommendedBehind(userId, book),
+    AwaitedEditionQuery.recommendedBehind(userId, book),
   ])
-  const friendId = wished?.friendId ?? awaitedAt
+  const friendId =
+    wished?.friendId ?? (awaited && awaited.ownerId !== userId ? awaited.ownerId : undefined)
   const name =
-    wished?.label ?? (friendId ? (await UserQuery.namesOf([friendId])).get(friendId) : undefined)
+    wished?.label ??
+    awaited?.recommenderName ??
+    (friendId ? (await UserQuery.namesOf([friendId])).get(friendId) : undefined)
   return name ? { ...book, recommendation: { recommenderName: PersonName(name) } } : book
 }
 

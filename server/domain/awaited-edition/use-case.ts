@@ -240,6 +240,7 @@ export namespace AwaitedEditionUseCase {
       ...(scanned.series ? { series: scanned.series } : {}),
       ...(scanned.coverUrl ? { coverUrl: scanned.coverUrl } : {}),
       ...(scanned.genre ? { genre: scanned.genre } : {}),
+      ...(scanned.recommenderName ? { recommenderName: scanned.recommenderName } : {}),
     }
     return awaitSource(userId, source, format, appLanguage, now, origin)
   }
@@ -558,8 +559,9 @@ const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[
   return views.filter((view) => !held.includes(view))
 }
 
-/** The editions with the friend each was awaited at named: one getAll for
- *  every friend at once, and none for a reader who awaits only their own. */
+/** The editions with who recommended each named: the friend it was awaited
+ *  at, else whom the scan's review named. One getAll for every friend at
+ *  once, and none for a reader who awaits only their own. */
 const named = async <View extends AwaitedEditionView>(
   userId: UserId,
   views: readonly View[],
@@ -567,10 +569,9 @@ const named = async <View extends AwaitedEditionView>(
   const friendIds = [
     ...new Set(views.map((view) => view.source.ownerId).filter((id) => id !== userId)),
   ]
-  if (friendIds.length === 0) return [...views]
-  const names = await UserQuery.namesOf(friendIds)
+  const names = friendIds.length > 0 ? await UserQuery.namesOf(friendIds) : undefined
   return views.map((view) => {
-    const name = names.get(view.source.ownerId)
+    const name = names?.get(view.source.ownerId) ?? view.source.recommenderName
     return name ? { ...view, recommendedBy: name } : view
   })
 }

@@ -49,6 +49,13 @@ export const ScannedBookInput = builder.inputType('ScannedBookInput', {
     series: t.field({ type: SeriesPlacementInput, required: false }),
     coverUrl: t.field({ type: 'CoverUrl', required: false }),
     genre: t.field({ type: GenreEnum, required: false }),
+    recommenderName: t.field({
+      type: 'PersonName',
+      required: false,
+      description:
+        'Who recommended it, as the review named them: the account that posted a shared ' +
+        'screenshot, say. Shown on the awaited edition and carried to the book it becomes.',
+    }),
   }),
 })
 
@@ -111,6 +118,7 @@ builder.mutationFields((t) => ({
               : {}),
             ...(book.coverUrl ? { coverUrl: book.coverUrl } : {}),
             ...(book.genre ? { genre: book.genre } : {}),
+            ...(book.recommenderName ? { recommenderName: book.recommenderName } : {}),
           },
           format,
           await languageOfReader(context),

@@ -56,7 +56,9 @@ builder.mutationFields((t) => ({
       origin: t.arg({ type: WishOriginEnum, required: true }),
       originLabel: t.arg.string({
         required: false,
-        description: 'What the cover labels it with: the award’s name, say.',
+        description:
+          'What the cover labels it with: the award’s name, say; for a scan, who recommended ' +
+          'it, as the account that posted a shared screenshot, which the book takes on arrival.',
       }),
     },
     resolve: async (_root, { book, origin, originLabel }, context) => {

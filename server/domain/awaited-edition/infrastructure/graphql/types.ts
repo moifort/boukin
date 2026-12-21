@@ -163,8 +163,9 @@ export const AwaitedEditionType = builder
       recommendedBy: t.string({
         nullable: true,
         description:
-          'The first name of the friend whose book it was awaited from: who recommended ' +
-          'it. Null for one awaited from the reader’s own shelf or a scan.',
+          'Who recommended it: the first name of the friend whose book it was awaited ' +
+          'from, else whom the scan’s review named. Null for one awaited from the reader’s ' +
+          'own shelf or a scan that named nobody.',
         resolve: (view) => view.recommendedBy ?? null,
       }),
       ownerId: t.field({

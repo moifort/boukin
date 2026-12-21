@@ -12,7 +12,7 @@ import type {
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import type { Release } from '~/domain/release/types'
 import type { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/types'
-import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
+import type { AuthorName, BookTitle, PersonName, UserId } from '~/domain/shared/types'
 import type { WishOriginKind } from '~/domain/wish/types'
 import type { ObjectPath } from '~/system/object-store/types'
 
@@ -45,6 +45,10 @@ export type AwaitedSource = {
   /** The genre of the book it was awaited from, kept from the start so the
    *  wishlist can be narrowed to a genre. */
   genre?: Genre
+  /** Who recommended it, as the scan's review named them: the account that
+   *  posted a shared screenshot, say. Absent for a book awaited from a shelf,
+   *  where the friend who holds it is the one. */
+  recommenderName?: PersonName
 }
 
 /** A book a scan proposed, awaited from its review without being added to the
@@ -57,6 +61,7 @@ export type ScannedBook = {
   series?: { name: SeriesName; volume?: VolumeNumber }
   coverUrl?: CoverUrl
   genre?: Genre
+  recommenderName?: PersonName
 }
 
 /** A book a reader waits to see come out in the app's language, in one format:
@@ -122,9 +127,10 @@ export type AwaitedEditionView = AwaitedEdition & {
   /** When it became one the reader could have, once out: see
    *  `availableSinceOf`. Absent while it is not out. */
   availableSince?: Date
-  /** The first name of the friend whose book it was awaited from: who
-   *  recommended it. Absent for one awaited from the reader's own shelf or a
-   *  scan, and for a friend with no profile. */
+  /** Who recommended it: the first name of the friend whose book it was
+   *  awaited from, else whom the scan's review named. Absent for one awaited
+   *  from the reader's own shelf or a scan that named nobody, and for a friend
+   *  with no profile. */
   recommendedBy?: string
 }
 

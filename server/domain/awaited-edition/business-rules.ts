@@ -286,20 +286,21 @@ export const isHeld = (
   )
 }
 
-/** The friend whose book an arriving one was awaited at, if any: an edition
- *  awaited from a friend's shelf that tells the same story — the book as the
- *  friend holds it, or the edition found of it, whose title a translation
- *  changes. Whatever the format: a recording awaited and then bought in print
- *  still came from that friend. */
-export const friendAwaitedAt = (
+/** Where an arriving book was awaited from with someone behind it, if
+ *  anywhere: an edition awaited from a friend's shelf, or from a scan that
+ *  named who recommended it, that tells the same story — the book as it was
+ *  awaited, or the edition found of it, whose title a translation changes.
+ *  Whatever the format: a recording awaited and then bought in print still
+ *  came from them. */
+export const recommendedAwaitedOf = (
   awaited: readonly AwaitedEdition[],
   releases: ReadonlyMap<string, Pick<Release, 'found' | 'checkedAt'>>,
   userId: UserId,
   book: Pick<Book, 'title' | 'authors' | 'audibleAsin' | 'isbn13'>,
-): UserId | undefined => {
+): AwaitedSource | undefined => {
   const key = shelfKeyOf(book.title, book.authors[0])
   return awaited.find((edition) => {
-    if (edition.source.ownerId === userId) return false
+    if (!isRecommended(edition, userId)) return false
     const author = edition.source.authors[0]
     if (shelfKeyOf(edition.source.title, author) === key) return true
     const release = releases.get(edition.watchKey)
@@ -310,8 +311,13 @@ export const friendAwaitedAt = (
         (found.isbn13 !== undefined && book.isbn13 === found.isbn13) ||
         shelfKeyOf(found.title, author) === key)
     )
-  })?.source.ownerId
+  })?.source
 }
+
+/** Whether someone is behind an awaited edition: the friend it was awaited
+ *  at, or whom the scan's review named. */
+export const isRecommended = (edition: Pick<AwaitedEdition, 'source'>, userId: UserId): boolean =>
+  edition.source.ownerId !== userId || !!edition.source.recommenderName
 
 /** Whether an edition held stops being awaited: once the library holds it,
  *  but never on the day it comes out — a recording pre-ordered reaches the

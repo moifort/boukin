@@ -155,6 +155,19 @@ describe('a story the library comes to hold', () => {
     expect(fake.snapshot('wishes').size).toBe(0)
   })
 
+  // A TikTok screenshot shared and wished for: the account that posted it.
+  test('a book wished for from a scan that named who posted it arrives recommended by them', async () => {
+    await WishUseCase.wish(
+      bob,
+      { title: BookTitle('Piranesi'), authors: clarke, format: 'book' },
+      { kind: 'scan', label: '@lecturesdelea' },
+    )
+
+    const book = await BookCommand.add(bob, { title: BookTitle('Piranesi'), authors: clarke })
+
+    expect(book.recommendation).toEqual({ recommenderName: PersonName('@lecturesdelea') })
+  })
+
   test('a book wished for from a discovery arrives with no recommendation', async () => {
     await wish('Piranesi', new Date('2026-11-01'))
 

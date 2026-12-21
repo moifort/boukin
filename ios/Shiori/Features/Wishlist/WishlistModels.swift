@@ -28,6 +28,12 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
     let friendId: String?
     let wishedAt: Date
 
+    /// Who recommended it: the friend it was seen at, else whom the scan's
+    /// review named, as the account that posted a shared screenshot.
+    var recommendedBy: String? {
+        origin == .friend || origin == .scan ? originLabel : nil
+    }
+
     /// Under its cover in the pile and beside "Liste d'envies" on its page:
     /// where it came from — the friend's whole name, "Auteur", else the word
     /// its source has for one book ("Découverte", the award, "Scanné").

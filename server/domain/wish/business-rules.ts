@@ -47,17 +47,18 @@ export const rewishedOf = (known: Wish, book: WishedBook): Wish | undefined => {
 export const isHeld = (wish: Pick<Wish, 'title' | 'authors'>, shelfKeys: ReadonlySet<string>) =>
   shelfKeys.has(shelfKeyOf(wish.title, wish.authors[0]))
 
-/** Where the wish for a story came from when a friend showed it: the friend
- *  and their first name as the wish kept them. Nothing for a story never
- *  wished for, or wished from anywhere else. */
-export const friendOriginOf = (
+/** Where the wish for a story came from when someone recommended it: the
+ *  friend who showed it and their first name, or whom a scan's review named —
+ *  the account that posted a shared screenshot —, as the wish kept them.
+ *  Nothing for a story never wished for, or wished from anywhere else. */
+export const recommendingOriginOf = (
   wishes: readonly Wish[],
   userId: UserId,
   book: Pick<WishedBook, 'title' | 'authors'>,
 ): WishOrigin | undefined => {
   const id = wishIdOf(userId, book)
   const origin = wishes.find((wish) => wish.id === id)?.origin
-  return origin?.kind === 'friend' ? origin : undefined
+  return origin?.kind === 'friend' || (origin?.kind === 'scan' && origin.label) ? origin : undefined
 }
 
 /** The wishes as the list draws them: the latest wished first. */

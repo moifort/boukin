@@ -469,6 +469,9 @@ enum AwaitedAPI {
             format: LibraryAPI.graphQLFormat(draft.format),
             genre: GraphQLHelpers.graphQLNullable(draft.genre.map(LibraryAPI.graphQLGenre)),
             language: GraphQLHelpers.graphQLNullable(draft.language.map(LibraryAPI.graphQLLanguage)),
+            // Who posted a shared screenshot, kept on the awaited edition and
+            // carried to the book it becomes.
+            recommenderName: GraphQLHelpers.graphQLNullable(draft.recommendation?.recommenderName),
             series: GraphQLHelpers.graphQLNullable(
                 draft.series.map { membership in
                     ShioriGraphQL.SeriesPlacementInput(

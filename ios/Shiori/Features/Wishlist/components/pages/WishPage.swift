@@ -55,7 +55,7 @@ struct WishPage: View {
             onOpenVolume: onOpenSagaVolume,
             onOpenLacking: onOpenSagaLacking,
             onChooseCover: onChooseCover,
-            recommendedBy: wish.origin == .friend ? wish.originLabel : nil
+            recommendedBy: wish.recommendedBy
         )
     }
 }

@@ -682,6 +682,56 @@ describe('an edition awaited at a friend’s', () => {
   })
 })
 
+// A TikTok screenshot shared, its recording awaited from the review: the
+// account that posted it recommended the book.
+describe('an edition awaited from a scan that named who recommended it', () => {
+  const recommended = {
+    title: BookTitle('Wind and Truth'),
+    authors: [AuthorName('Brandon Sanderson')],
+    language: 'en' as const,
+    format: 'book' as const,
+    recommenderName: PersonName('@lecturesdelea'),
+  }
+
+  test('names whom the review named', async () => {
+    answers = { 'Wind and Truth': recorded }
+    const view = await AwaitedEditionUseCase.awaitScannedBook(
+      reader,
+      recommended,
+      'audiobook',
+      'fr',
+      now,
+      'scan',
+    )
+
+    const [listed] = await AwaitedEditionUseCase.awaited(reader, 'audiobook', now)
+
+    expect(view).toMatchObject({ recommendedBy: '@lecturesdelea' })
+    expect(listed.recommendedBy).toBe('@lecturesdelea')
+  })
+
+  test('reaches the library recommended by them', async () => {
+    answers = { 'Wind and Truth': recorded }
+    await AwaitedEditionUseCase.awaitScannedBook(
+      reader,
+      recommended,
+      'audiobook',
+      'fr',
+      now,
+      'scan',
+    )
+
+    const book = await BookUseCase.add(reader, {
+      title: BookTitle('Vent et vérité'),
+      authors: [AuthorName('Brandon Sanderson')],
+      language: 'fr',
+      format: 'audiobook',
+    })
+
+    expect(book.recommendation).toEqual({ recommenderName: PersonName('@lecturesdelea') })
+  })
+})
+
 describe('the editions awaited', () => {
   test('stop being awaited once the library holds the edition', async () => {
     answers = { 'Wind and Truth': recorded }

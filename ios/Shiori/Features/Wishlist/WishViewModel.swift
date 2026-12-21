@@ -85,8 +85,8 @@ extension Wish {
     /// Where it came from, under its author: the friend who recommended it,
     /// else the origin its cover is labelled with.
     var originLine: String {
-        if origin == .friend, let originLabel {
-            return String(localized: "Liste d'envies · conseillé par \(originLabel)")
+        if let recommendedBy {
+            return String(localized: "Liste d'envies · conseillé par \(recommendedBy)")
         }
         return String(localized: "Liste d'envies · \(originCaption)")
     }

@@ -1011,7 +1011,7 @@ type AwaitedEdition {
   ownerId: UserId!
 
   """
-  The first name of the friend whose book it was awaited from: who recommended it. Null for one awaited from the reader’s own shelf or a scan.
+  Who recommended it: the first name of the friend whose book it was awaited from, else whom the scan’s review named. Null for one awaited from the reader’s own shelf or a scan that named nobody.
   """
   recommendedBy: String
 
@@ -2656,7 +2656,7 @@ type FriendBook {
   favorite: Boolean!
 
   """
-  When its owner hearted it: what is new among their favourites. Null on a book not hearted, and on a heart given before the date was kept.
+  When its owner hearted it: what is new among their favourites. A heart given after the book was finished counts from the finish. Null on a book not hearted, and on a heart given before the date was kept.
   """
   favoritedAt: DateTime
 
@@ -4695,7 +4695,9 @@ type Mutation {
     book: WishedBookInput!
     origin: WishOrigin!
 
-    """What the cover labels it with: the award’s name, say."""
+    """
+    What the cover labels it with: the award’s name, say; for a scan, who recommended it, as the account that posted a shared screenshot, which the book takes on arrival.
+    """
     originLabel: String
   ): Wish!
 
@@ -6329,6 +6331,11 @@ input ScannedBookInput {
 
   """The language of this edition. Absent, it is taken to be the app’s."""
   language: BookLanguage
+
+  """
+  Who recommended it, as the review named them: the account that posted a shared screenshot, say. Shown on the awaited edition and carried to the book it becomes.
+  """
+  recommenderName: PersonName
   series: SeriesPlacementInput
   title: BookTitle!
 }
