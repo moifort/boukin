@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.shared.storeProductPage
 import com.polyforms.shiori.graphql.type.NarratorWorkReleaseInput
 import com.polyforms.shiori.graphql.type.AuthorWorkReleaseInput
 import com.polyforms.shiori.graphql.type.FriendWishReleaseInput
@@ -150,7 +151,7 @@ val ReleaseFields.asRelease: Release
         date = date,
         isbn13 = isbn13,
         coverURL = coverUrl,
-        storeURL = storeUrl,
+        storeURL = storeUrl?.storeProductPage,
         series = series?.let { series -> series.seriesId?.let { SeriesMembership(it, series.name, series.volume, VolumeKind.MAIN) } },
         publisher = publisher,
         firstPublishedIn = firstPublishedIn,

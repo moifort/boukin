@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.shared.storeProductPage
 import com.polyforms.shiori.graphql.FriendFriendsQuery
 import com.polyforms.shiori.graphql.FriendWishesQuery
 import com.polyforms.shiori.features.wishlist.Wish
@@ -198,8 +199,8 @@ object FriendsApi {
                 isbn13 = row.isbn13,
                 note = row.note,
                 authorKeys = row.authorKeys,
-                audibleURL = row.audibleUrl,
-                amazonURL = row.amazonUrl,
+                audibleURL = row.audibleUrl?.storeProductPage,
+                amazonURL = row.amazonUrl?.storeProductPage,
                 addedAt = parseISO8601(row.addedAt),
                 startedAt = parseISO8601(row.startedAt),
             ),

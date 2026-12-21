@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.shared.storeProductPage
 import com.polyforms.shiori.features.authors.asDomain
 import com.polyforms.shiori.features.book.BookAddition
 import com.polyforms.shiori.features.book.BookApi
@@ -135,7 +136,7 @@ object SagaReleasesCache {
 
 val SagaReleasesFields.asDomain: SagaReleases get() = SagaReleases(watched, next?.discoveredVolumeFields?.asDomain)
 
-val DiscoveredWorkFields.asDomain: DiscoveredWork get() = DiscoveredWork(title, date, isbn13, coverUrl, audibleUrl, seriesName, volume)
+val DiscoveredWorkFields.asDomain: DiscoveredWork get() = DiscoveredWork(title, date, isbn13, coverUrl, audibleUrl?.storeProductPage, seriesName, volume)
 
 val AuthorReleasesFields.asDomain: AuthorReleases
     get() = AuthorReleases(next?.discoveredWorkFields?.asDomain, recent.map { it.discoveredWorkFields.asDomain }, awaited.map { it.awaitedEditionFields.asDomain })

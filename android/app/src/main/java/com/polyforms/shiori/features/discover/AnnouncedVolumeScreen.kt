@@ -78,6 +78,9 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
     /** Why the addition failed, for the alert; null once read. */
     var addFailed by mutableStateOf<String?>(null)
 
+    /** The volume as the server described it: where it is ordered. */
+    val described: Release get() = describer.release
+
     /** The volume as its list drew it, then as the server described it. */
     val shown: Book get() = opened.book(describer.release)
     val isDescribing: Boolean get() = describer.isDescribing
@@ -271,6 +274,7 @@ fun AnnouncedVolumeScreen(
         awaitable = viewModel.awaitable,
         sagaVolumes = viewModel.sagaVolumes,
         isCataloguingSaga = viewModel.isCataloguingSaga,
+        described = viewModel.described,
     ) { action ->
         when (action) {
             AnnouncedVolumeAction.Close -> navigator.pop()

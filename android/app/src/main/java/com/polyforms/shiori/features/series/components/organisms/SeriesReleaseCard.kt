@@ -47,18 +47,22 @@ import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.components.styles.ActionButton
 import com.polyforms.shiori.shared.components.styles.Symbol
 import com.polyforms.shiori.shared.components.styles.plainClickable
-import java.net.URLEncoder
 import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 
-/** Where a volume to come is pre-ordered on amazon.fr, with Shiori's Associates tag. */
-fun DiscoveredVolume.amazonURL(author: String): String {
+/**
+ * Where a volume to come is pre-ordered on amazon.fr, with Shiori's Associates tag: its page when
+ * its ISBN has an ISBN-10, else a search on its ISBN, which lands on it. Null while no ISBN is
+ * known: a search on its title could list anything.
+ */
+@Suppress("UNUSED_PARAMETER")
+fun DiscoveredVolume.amazonURL(author: String): String? {
     val tag = "polyforms09-21"
-    val isbn10 = isbn13?.let(::isbn10Of)
+    val isbn13 = isbn13 ?: return null
+    val isbn10 = isbn10Of(isbn13)
     if (isbn10 != null) return "https://www.amazon.fr/dp/$isbn10?tag=$tag"
-    val query = URLEncoder.encode(listOf(title, author).filter { it.isNotEmpty() }.joinToString(" "), "UTF-8")
-    return "https://www.amazon.fr/s?k=$query&i=stripbooks&tag=$tag"
+    return "https://www.amazon.fr/s?k=$isbn13&tag=$tag"
 }
 
 private fun isbn10Of(isbn13: String): String? {
@@ -84,7 +88,7 @@ fun SeriesReleaseCard(
 ) {
     val uri = LocalUriHandler.current
     val book = Book(id = "release-${volume.number}", title = volume.title, authors = listOf(author), format = if (isAudio) BookFormat.AUDIOBOOK else BookFormat.BOOK, coverURL = volume.coverURL, status = ReadingStatus.TO_READ)
-    val store: Pair<String, Int>? = if (isAudio) volume.audibleURL?.let { it to R.drawable.audible_logo } else volume.amazonURL(author) to R.drawable.amazon_logo
+    val store: Pair<String, Int>? = if (isAudio) volume.audibleURL?.let { it to R.drawable.audible_logo } else volume.amazonURL(author)?.let { it to R.drawable.amazon_logo }
     ShioriTheme(dark = true) {
         // Drawn dark in either appearance, as iOS forces `.colorScheme(.dark)` on it.
         Box(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).plainClickable(onClick = onOpen)) {

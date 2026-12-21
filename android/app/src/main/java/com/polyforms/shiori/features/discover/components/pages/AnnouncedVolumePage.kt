@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.features.discover.Release
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.tooling.preview.Preview
@@ -71,6 +72,11 @@ fun AnnouncedVolumePage(
     sagaVolumes: List<SeriesStripItem> = emptyList(),
     /** The saga's catalogue is being built: covers wait in the row. */
     isCataloguingSaga: Boolean = false,
+    /**
+     * The volume as the server described it, whose store a row's volume may lack: the recording's
+     * page once Audible confirmed it. Null reads the volume as it was opened.
+     */
+    described: Release? = null,
     onAction: suspend (AnnouncedVolumeAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -79,10 +85,12 @@ fun AnnouncedVolumePage(
     }
     val series = opened.saga.series
     // Where it is ordered: its recording on Audible for a saga heard, once Audible confirmed it; Amazon for anything else.
+    val volume = described?.let { opened.volume.copy(isbn13 = it.isbn13 ?: opened.volume.isbn13, audibleURL = it.storeURL) }
+        ?: opened.volume
     val store = if (series.isAudio) {
-        opened.volume.audibleURL?.let { UnownedBookStore(it, isAudible = true) }
+        volume.audibleURL?.let { UnownedBookStore(it, isAudible = true) }
     } else {
-        UnownedBookStore(opened.volume.amazonURL(series.author ?: ""), isAudible = false)
+        volume.amazonURL(series.author ?: "")?.let { UnownedBookStore(it, isAudible = false) }
     }
     // Said on the detail line only when the calendar leaf does not say it: once added, once out, or with no date yet.
     val state = when {
