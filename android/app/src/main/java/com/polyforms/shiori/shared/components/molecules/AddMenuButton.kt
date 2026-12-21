@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +109,10 @@ sealed interface TakenState {
         }
 }
 
-/** A large card's foot (28) or a book page's hero (50). */
+internal const val ADD_MENU_FOLD_MS = 320L
+
+internal fun addIconOnly(taken: Boolean, round: Boolean, compact: Boolean) = if (taken) compact else round
+
 enum class AddMenuSize(val height: Dp) { CARD(28.dp), PAGE(50.dp) }
 
 /**
@@ -150,40 +152,35 @@ fun AddMenuButton(
     }
     val height = size.height
     Box(modifier.refusalShake(refusals)) {
-        AnimatedContent(
-            done,
-            transitionSpec = { (scaleIn(initialScale = 0.6f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)) + fadeIn()) togetherWith fadeOut() },
-            label = "taken",
-        ) { taken ->
-            if (taken != null) {
-                ActionButton(
-                    onClick = { confirmsUndo = true },
-                    fill = ActionFill.GLASS,
-                    shape = if (saysDoneByIcon) ActionShape.CIRCLE else ActionShape.CAPSULE,
-                    height = height,
-                    inert = onUndo == null,
-                    contentDescription = taken.accessibilityTitle,
-                ) {
-                    var shown by remember { mutableIntStateOf(0) }
-                    LaunchedEffect(Unit) { shown += 1 }
-                    Icon(Symbol(taken.symbol), null, Modifier.size(if (size == AddMenuSize.CARD) 13.dp else 20.dp).iconGesture(taken.gesture, shown), tint = LocalContentColor.current)
-                    if (!saysDoneByIcon) Text(taken.title, style = actionLabelStyle(height), color = LocalContentColor.current, maxLines = 1)
+        val iconOnly = addIconOnly(done != null, isRound, saysDoneByIcon)
+        val white = done == null && !isRound && !isGlass
+        ActionButton(
+            onClick = {
+                when {
+                    done != null -> confirmsUndo = true
+                    isTurnedDown -> onReconsider()
+                    else -> expanded = true
                 }
-            } else {
-                ActionButton(
-                    onClick = { if (isTurnedDown) onReconsider() else expanded = true },
-                    modifier = Modifier.graphicsLayer { alpha = if (isTurnedDown || isDisabled) 0.45f else 1f },
-                    fill = if (isRound || isGlass) ActionFill.GLASS else ActionFill.WHITE,
-                    shape = if (isRound) ActionShape.CIRCLE else ActionShape.CAPSULE,
-                    height = height,
-                    isRaised = !isRound && !isGlass && size == AddMenuSize.PAGE,
-                    enabled = isTurnedDown || !isDisabled,
-                    contentDescription = L("Ajouter"),
-                ) {
-                    Icon(Symbol("plus"), null, Modifier.size(if (size == AddMenuSize.CARD) 13.dp else 20.dp), tint = LocalContentColor.current)
-                    if (!isRound) Text(L("Ajouter"), style = actionLabelStyle(height), color = LocalContentColor.current, maxLines = 1)
-                }
+            },
+            modifier = Modifier.graphicsLayer {
+                alpha = if (done == null && isTurnedDown) 0.45f else 1f
+            },
+            fill = if (white) ActionFill.WHITE else ActionFill.GLASS,
+            shape = if (iconOnly) ActionShape.CIRCLE else ActionShape.CAPSULE,
+            height = height,
+            isRaised = white && size == AddMenuSize.PAGE,
+            enabled = done != null || isTurnedDown || !isDisabled,
+            inert = done != null && onUndo == null,
+            contentDescription = done?.accessibilityTitle ?: L("Ajouter"),
+        ) {
+            AnimatedContent(done, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "choice") { choice ->
+                var shown by remember { mutableIntStateOf(0) }
+                LaunchedEffect(choice) { if (choice != null) shown++ }
+                Icon(Symbol(choice?.symbol ?: "plus"), null,
+                    Modifier.size(if (size == AddMenuSize.CARD) 13.dp else 20.dp).iconGesture(choice?.gesture, shown),
+                    tint = LocalContentColor.current)
             }
+            if (!iconOnly) Text(done?.title ?: L("Ajouter"), style = actionLabelStyle(height), color = LocalContentColor.current, maxLines = 1)
         }
         MenuEntries(entries, expanded) { expanded = false }
     }
