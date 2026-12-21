@@ -49,8 +49,7 @@ fun FriendLibraryScreen(
 ) {
     // The view opens on its status and every format: that query's last first page is read now, so the first frame carries it.
     val initialStatus = (filter as? FriendShelfFilter.Status)?.status
-    // Opened from the hearts' rail: the books they love, until a status is chosen.
-    var loved by remember { mutableStateOf(filter == FriendShelfFilter.Loved) }
+    val loved = filter == FriendShelfFilter.Loved
     val model = remember(friendId) {
         FriendShelfListModel<FriendBook>({ it.id }, { it.copy(inLibrary = true) }, "friend-books-$friendId", FriendBook.serializer(), query = "${if (loved) "loved" else initialStatus ?: "all"}-all")
     }
@@ -100,7 +99,6 @@ fun FriendLibraryScreen(
                 }
                 is BookShelfAction.SelectStatus -> {
                     status = action.status
-                    loved = false
                 }
                 is BookShelfAction.SelectFormat -> format = action.format
                 // A friend's shelf offers no genre pill.
@@ -139,11 +137,10 @@ fun FriendLibraryScreen(
                 else -> null
             },
         ) {
-            MosaicStatusMenu(status) {
-                status = it
-                loved = false
-            }
+            if (filter.showsStatusMenu) MosaicStatusMenu(status) { status = it }
         }
     }
     model.addFailed?.let { ShioriAlert(L("Ajout impossible"), it, onDismiss = { model.addFailed = null }) }
 }
+
+internal val FriendShelfFilter.showsStatusMenu: Boolean get() = this != FriendShelfFilter.Loved
