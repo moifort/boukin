@@ -136,4 +136,16 @@ describe('Audible catalogue parsing', () => {
       ]),
     ).toBe(true)
   })
+
+  test('keeps in the humour chart only what no other genre claims', () => {
+    const humor = { ladder: [{ id: '24427740011', name: 'Comedy & Humor' }] }
+    const romance = { ladder: [{ id: '18580518011', name: 'Romance' }] }
+    const thriller = { ladder: [{ id: '21228876031', name: 'Policier' }] }
+    const memoir = { ladder: [{ id: '21228881031', name: 'Biographies et mémoires' }] }
+    expect(matchesAudibleChartGenre({ genres: ['humor'] }, [humor])).toBe(true)
+    expect(matchesAudibleChartGenre({ genres: ['humor'] }, [memoir, humor])).toBe(true)
+    expect(matchesAudibleChartGenre({ genres: ['humor'] }, [romance, humor])).toBe(false)
+    expect(matchesAudibleChartGenre({ genres: ['humor'] }, [thriller, humor])).toBe(false)
+    expect(matchesAudibleChartGenre({ genres: ['romance'] }, [romance, humor])).toBe(true)
+  })
 })

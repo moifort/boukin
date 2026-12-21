@@ -62,6 +62,22 @@ const AUDIBLE_FANTASY_IDS = new Set(['21229021031', '18580607011'])
 const AUDIBLE_SFF_ROOT_IDS = new Set(['21228885031', '18580606011'])
 const AUDIBLE_CRIME_IDS = new Set(['21228876031', '18574597011'])
 const AUDIBLE_ROMANCE_IDS = new Set(['21228893031', '18580518011'])
+/** The other genres' roots on audible.fr and audible.com. Audible files a novel
+ *  with a light touch — a romantic comedy, a cosy thriller, a comic fantasy —
+ *  under « Comedy & Humor > Literature & Fiction » as well as its own genre, so
+ *  the humour chart keeps only what no other genre claims. */
+const AUDIBLE_OTHER_GENRE_ROOT_IDS = new Set([
+  ...AUDIBLE_SFF_ROOT_IDS,
+  ...AUDIBLE_CRIME_IDS,
+  ...AUDIBLE_ROMANCE_IDS,
+  '21228884031', // Littérature, romans et fiction
+  '18574426011', // Literature & Fiction
+  '21228894031', // Érotisme
+  '18573351011', // Erotica
+  '21228895031', // Adolescents et jeunes adultes
+  '18580715011', // Teen & Young Adult
+  '21228883031', // LGBT
+])
 
 /** Detects sequels whose title omits the volume number ("Words of Radiance",
  *  "A Court of Mist and Fury") from the blurb Apple Books already returns. */
@@ -98,6 +114,10 @@ export const matchesAudibleChartGenre = (
   if (primary === 'science-fiction') {
     const hasFantasy = [...AUDIBLE_FANTASY_IDS].some((id) => ids.has(id))
     if (hasFantasy) return false
+  }
+  if (primary === 'humor') {
+    const roots = ladders.map((entry) => entry.ladder?.[0]?.id)
+    if (roots.some((id) => id !== undefined && AUDIBLE_OTHER_GENRE_ROOT_IDS.has(id))) return false
   }
   if (primary === 'literary-fiction') {
     const spillsFromOtherGenre = [
