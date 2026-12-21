@@ -2,6 +2,15 @@
 
 Traduction française de `CHANGELOG.md`, qui fait foi. Les deux fichiers avancent ensemble.
 
+## 1.4 (2026.12.21)
+
+- **Vos amis** : une page pour chacun, avec ses livres, ses coups de cœur et ce qu'il lit en ce moment. Vous pouvez aussi inviter ses amis.
+- **Découvrir** : Actualité devient Découvrir, tournée vers les livres que vous n'avez pas encore, avec les livres populaires du mois dans vos genres préférés.
+- **Widgets** : votre lecture en cours, directement sur l'écran d'accueil du téléphone.
+- **Livres audio** : un appui long sur une couverture lance l'écoute, ou la met à la suite. La minuterie de sommeil baisse le son en douceur.
+- **Auteurs et narrateurs** : chacun a sa page, avec sa photo et tous ses livres.
+- **Et aussi** : la note des lecteurs sur chaque livre, un avatar illustré pour chacun, vos genres préférés en images, une liste d'envies que vous pouvez partager, et un signalement en un geste quand une fiche se trompe.
+
 ## 1.3 (2026.12.12)
 
 - Un mode clair entièrement redessiné.

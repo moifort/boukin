@@ -7,6 +7,15 @@ subtitle has no impact on anyone and stays out.
 Each version heading carries the App Store version and its release date: `## 1.0 (2026.10.01)`.
 Entries are written when an App Store release is cut, never ahead of it.
 
+## 1.4 (2026.12.21)
+
+- **Your friends**: a page for each of them, with their books, their favourites and what they are reading right now. You can also invite their friends.
+- **Discover**: News becomes Discover, turned to the books you do not have yet, with the month's popular books in your favourite genres.
+- **Widgets**: your current read, right on your phone's Home Screen.
+- **Audiobooks**: a long press on a cover starts listening, or queues it next. The sleep timer fades the sound out gently.
+- **Authors and narrators**: each has their own page, with their photo and all their books.
+- **And also**: readers' ratings on every book, an illustrated avatar for everyone, your favourite genres in pictures, a wishlist you can share, and a one-tap report when a book page is wrong.
+
 ## 1.3 (2026.12.12)
 
 - A light mode, redesigned from the ground up.
