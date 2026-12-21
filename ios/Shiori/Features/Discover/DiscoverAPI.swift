@@ -35,8 +35,8 @@ struct DiscoveredVolume: Identifiable, Hashable, Codable, Sendable {
     var date: String? { release.date }
     var isbn13: String? { release.isbn13 }
     var coverURL: URL? { release.coverURL }
-    /// The recording's page on the reader's Audible store, or a search for it
-    /// there. Nil on a saga read.
+    /// The recording's page on the reader's Audible store. Nil on a saga
+    /// read, and until Audible confirmed the recording.
     var audibleURL: URL? { release.releaseFormat == .audiobook ? release.storeURL : nil }
 }
 
@@ -331,7 +331,7 @@ private extension DiscoveredWork {
             date: fields.date,
             isbn13: fields.isbn13,
             coverURL: fields.coverUrl.flatMap(URL.init(string:)),
-            audibleURL: fields.audibleUrl.flatMap(URL.init(string:)),
+            audibleURL: fields.audibleUrl.flatMap(URL.init(string:))?.storeProductPage,
             seriesName: fields.seriesName,
             volume: fields.volume
         )

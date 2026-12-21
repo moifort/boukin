@@ -132,7 +132,7 @@ extension Release {
             date: fields.date,
             isbn13: fields.isbn13,
             coverURL: fields.coverUrl.flatMap(URL.init(string:)),
-            storeURL: fields.storeUrl.flatMap(URL.init(string:)),
+            storeURL: fields.storeUrl.flatMap(URL.init(string:))?.storeProductPage,
             series: fields.series.flatMap { series in
                 series.seriesId.map {
                     SeriesMembership(id: $0, name: series.name, volume: series.volume, kind: .main)

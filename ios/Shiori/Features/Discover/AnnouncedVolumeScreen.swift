@@ -43,6 +43,7 @@ struct AnnouncedVolumeScreen: View {
             opened: viewModel.opened,
             shown: viewModel.shown,
             isDescribing: viewModel.isDescribing,
+            described: viewModel.described,
             added: viewModel.added,
             linksToSaga: linksToSaga,
             isFollowed: viewModel.isFollowed,

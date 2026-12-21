@@ -538,19 +538,17 @@ const AUDIBLE_DOMAINS: Partial<Record<BookLanguage, string>> = {
   ja: 'audible.co.jp',
 }
 
-/** Where to get an edition found, in its language's store: a recording's page
- *  on Audible once that store confirmed its ASIN, and nothing before — a
- *  recording another store sells alone (audible.com, which turns a French
- *  visitor back to audible.fr) has no page there, and a search for it lists
- *  nothing; a printed edition's page on
- *  Amazon, reached by the ISBN-10 Amazon files it under or else searched by its
- *  ISBN, and searched by its title and author among books while no ISBN is
- *  known — an edition announced often has none yet. */
+/** Where to get an edition found, in its language's store, only once there is
+ *  a book behind the link: a recording's page on Audible once that store
+ *  confirmed its ASIN — a recording another store sells alone (audible.com,
+ *  which turns a French visitor back to audible.fr) has no page there; a
+ *  printed edition's page on Amazon, reached by the ISBN-10 Amazon files it
+ *  under or else searched by its ISBN, which lands on it. Nothing while no
+ *  ISBN is known: a search on a title and an author may list anything. */
 export const storeUrlOf = (
   format: ReleaseFormat,
   language: BookLanguage,
-  found: Pick<FoundEdition, 'asin' | 'isbn13'> & { title?: string },
-  author?: string,
+  found: Pick<FoundEdition, 'asin' | 'isbn13'>,
 ): string | undefined => {
   if (format === 'audiobook') {
     const domain = AUDIBLE_DOMAINS[language]
@@ -558,12 +556,7 @@ export const storeUrlOf = (
     return found.asin ? `https://www.${domain}/pd/${found.asin}` : undefined
   }
   const store = AMAZON_STORES[language]
-  if (!store) return undefined
-  if (!found.isbn13) {
-    const keywords = [found.title, author].filter(Boolean).join(' ')
-    if (!keywords) return undefined
-    return `https://www.${store}/s?${new URLSearchParams({ k: keywords, i: 'stripbooks' })}`
-  }
+  if (!store || !found.isbn13) return undefined
   const isbn10 = isbn10Of(found.isbn13)
   return isbn10 ? `https://www.${store}/dp/${isbn10}` : `https://www.${store}/s?k=${found.isbn13}`
 }

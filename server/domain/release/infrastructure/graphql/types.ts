@@ -105,16 +105,13 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
         'Where to get it: the recording’s page on the reader’s Audible store, which the ' +
         'Audible app opens on the title, once the store of its language confirmed it, ' +
         'nothing before; the printed edition’s page on Amazon once its ' +
-        'ISBN is known, a search for its title and author until then. Null until the edition ' +
-        'is found.',
+        'ISBN is known, nothing before. Null until the edition is found.',
       resolve: async (view, _args, { userId }) => {
         const asin = view.releaseFormat === 'audiobook' ? view.asin : undefined
         const own = asin ? await AudibleQuery.recordingUrlOf(userId, asin) : undefined
         if (own) return own
         if (!view.found) return null
-        return (
-          storeUrlOf(view.releaseFormat, view.editionLanguage, view.found, view.authors[0]) ?? null
-        )
+        return storeUrlOf(view.releaseFormat, view.editionLanguage, view.found) ?? null
       },
     }),
     series: t.field({

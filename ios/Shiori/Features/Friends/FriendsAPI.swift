@@ -599,8 +599,8 @@ enum FriendsAPI {
         friendBook.book.isbn13 = row.isbn13
         friendBook.book.note = row.note
         friendBook.book.authorKeys = row.authorKeys
-        friendBook.book.audibleURL = row.audibleUrl.flatMap(URL.init(string:))
-        friendBook.book.amazonURL = URL(string: row.amazonUrl)
+        friendBook.book.audibleURL = row.audibleUrl.flatMap(URL.init(string:))?.storeProductPage
+        friendBook.book.amazonURL = URL(string: row.amazonUrl)?.storeProductPage
         friendBook.book.addedAt = GraphQLHelpers.parseISO8601(row.addedAt)
         friendBook.book.startedAt = row.startedAt.flatMap(GraphQLHelpers.parseISO8601)
         friendBook.ownerAvatarHero = row.ownerAvatarHero?.rawValue

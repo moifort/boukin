@@ -48,6 +48,8 @@ final class AnnouncedVolumeViewModel {
     /// The volume as its list drew it, then as the server described it.
     var shown: Book { opened.book(of: describer.release) }
     var isDescribing: Bool { describer.isDescribing }
+    /// The volume as the server described it: where it is ordered.
+    var described: Release { describer.release }
     /// The release the page shows: its cover is picked for every reader.
     var releaseKey: String { describer.release.key }
 

@@ -190,16 +190,17 @@ struct SeriesReleaseCard: View {
 extension DiscoveredVolume {
     /// Where the volume can be ordered on amazon.fr, tagged, as the server's
     /// `amazonUrlOf` builds a book's: the printed edition's page when its
-    /// ISBN has an ISBN-10, else a search on its title and author among books.
+    /// ISBN has an ISBN-10, else a search on its ISBN, which lands on it. Nil
+    /// while no ISBN is known: a search on its title could list anything.
     func amazonURL(author: String) -> URL? {
         let tag = "polyforms09-21"
-        if let isbn13, let isbn10 = Self.isbn10(of: isbn13) {
+        guard let isbn13 else { return nil }
+        if let isbn10 = Self.isbn10(of: isbn13) {
             return URL(string: "https://www.amazon.fr/dp/\(isbn10)?tag=\(tag)")
         }
         var components = URLComponents(string: "https://www.amazon.fr/s")
         components?.queryItems = [
-            URLQueryItem(name: "k", value: [title, author].filter { !$0.isEmpty }.joined(separator: " ")),
-            URLQueryItem(name: "i", value: "stripbooks"),
+            URLQueryItem(name: "k", value: isbn13),
             URLQueryItem(name: "tag", value: tag),
         ]
         return components?.url

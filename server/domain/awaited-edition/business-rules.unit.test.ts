@@ -384,7 +384,7 @@ describe('storeUrlOf', () => {
   })
 
   test('offers no Audible link for a recording the store never confirmed', () => {
-    expect(storeUrlOf('audiobook', 'fr', { title: 'OLYMPUS' }, 'Gabriel Kerguelen')).toBeUndefined()
+    expect(storeUrlOf('audiobook', 'fr', {})).toBeUndefined()
   })
 
   test('points a printed edition to Amazon by the ISBN-10 it is filed under', () => {
@@ -393,10 +393,7 @@ describe('storeUrlOf', () => {
     )
   })
 
-  test('searches a printed edition with no ISBN yet by its title and author among books', () => {
-    expect(storeUrlOf('book', 'fr', { title: 'Vent et vérité' }, 'Brandon Sanderson')).toBe(
-      'https://www.amazon.fr/s?k=Vent+et+v%C3%A9rit%C3%A9+Brandon+Sanderson&i=stripbooks',
-    )
+  test('offers no Amazon link for a printed edition with no ISBN yet', () => {
     expect(storeUrlOf('book', 'fr', {})).toBeUndefined()
   })
 })

@@ -149,7 +149,7 @@ export const AwardWinnerType = builder.objectRef<AwardedWorkView>('AwardWinner')
         if (!found) return null
         const asin = view.format === 'audiobook' ? found.asin : undefined
         const own = asin ? await AudibleQuery.recordingUrlOf(userId, asin) : undefined
-        return own ?? storeUrlOf(view.format, view.language, found, view.work.authors[0]) ?? null
+        return own ?? storeUrlOf(view.format, view.language, found) ?? null
       },
     }),
     awaitableFormats: t.field({

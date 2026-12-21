@@ -177,9 +177,7 @@ export const SuggestionType = builder.objectRef<SuggestionView>('Suggestion').im
         if (!found) return null
         const asin = view.format === 'audiobook' ? found.asin : undefined
         const own = asin ? await AudibleQuery.recordingUrlOf(userId, asin) : undefined
-        return (
-          own ?? storeUrlOf(view.format, view.language, found, view.suggestion.authors[0]) ?? null
-        )
+        return own ?? storeUrlOf(view.format, view.language, found) ?? null
       },
     }),
     awaitableFormats: t.field({

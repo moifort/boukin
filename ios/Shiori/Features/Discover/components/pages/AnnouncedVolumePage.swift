@@ -35,6 +35,10 @@ struct AnnouncedVolumePage: View {
     /// The book once described, or as the look on the web knows it until then.
     let shown: Book
     let isDescribing: Bool
+    /// The volume as the server described it, whose store a row's volume may
+    /// lack: the recording's page once Audible confirmed it. Nil reads the
+    /// volume as it was opened.
+    var described: Release? = nil
     let added: Bool
     /// Whether the saga's row leads to its page. Not when it was opened from
     /// the saga's page, which is right under it: the row leads back.
@@ -93,10 +97,11 @@ struct AnnouncedVolumePage: View {
     /// Audible confirmed it; Amazon for anything else.
     private var store: UnownedBookStore? {
         let series = opened.saga.series
+        let volume = DiscoveredVolume(number: opened.volume.number, release: described ?? opened.volume.release)
         if series.isAudio {
-            return opened.volume.audibleURL.map { UnownedBookStore(url: $0, isAudible: true) }
+            return volume.audibleURL.map { UnownedBookStore(url: $0, isAudible: true) }
         }
-        return opened.volume.amazonURL(author: series.author ?? "").map { UnownedBookStore(url: $0, isAudible: false) }
+        return volume.amazonURL(author: series.author ?? "").map { UnownedBookStore(url: $0, isAudible: false) }
     }
 
     /// Said on the detail line only when the calendar leaf in the corner does
