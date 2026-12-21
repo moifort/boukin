@@ -8,6 +8,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -32,6 +36,8 @@ fun reportEntry(book: Book, place: ReportPlace): MenuEntry {
     return MenuEntry.Item(L("Signaler une erreur"), "exclamationmark.bubble") { open = true }
 }
 
+internal fun reportHeight(current: Int, locked: Int?): Int = locked ?: current
+
 @Composable
 private fun DataReportSheet(close: () -> Unit, send: suspend (Problem, String) -> String?) {
     val scope = rememberCoroutineScope()
@@ -40,7 +46,17 @@ private fun DataReportSheet(close: () -> Unit, send: suspend (Problem, String) -
     var failure by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+    val scroll = rememberScrollState()
+    val focus = LocalFocusManager.current
+    var writing by remember { mutableStateOf(false) }
+    var measured by remember { mutableIntStateOf(0) }
+    var locked by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(writing, note, scroll.maxValue) {
+        if (writing && scroll.maxValue != Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue)
+    }
+    val size = with(LocalDensity.current) { locked?.let { Modifier.height(it.toDp()) } ?: Modifier }
+    Column(Modifier.fillMaxWidth().then(size).onSizeChanged { measured = reportHeight(it.height, locked) }
+        .verticalScroll(scroll).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L(if (sent) "Signalement envoyé" else "Signaler une erreur"), Modifier.weight(1f), style = Shiori.type.title3)
@@ -57,17 +73,22 @@ private fun DataReportSheet(close: () -> Unit, send: suspend (Problem, String) -
                     Text(L(option.label), Modifier.padding(start = 12.dp))
                 }
             }
-            if (problem == Problem.OTHER) OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(),
+            if (problem == Problem.OTHER) OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().onFocusChanged { writing = it.isFocused },
                 enabled = !busy, label = { Text(L("Dites-nous ce qui ne va pas")) }, isError = note.trim().length > 1000)
             failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !busy && problem?.accepts(note) == true, onClick = {
                 val selected = problem ?: return@Button
+                locked = measured.takeIf { it > 0 }
+                focus.clearFocus()
                 busy = true
                 scope.launch {
                     try {
                         failure = send(selected, note)
                         sent = failure == null
-                    } finally { busy = false }
+                    } finally {
+                        if (!sent) locked = null
+                        busy = false
+                    }
                 }
             }) { Text(L("Envoyer")) }
         }
