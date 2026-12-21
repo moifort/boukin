@@ -36,9 +36,26 @@ const NOT_THE_BOOK =
  *  collection, a study guide. */
 export const isNotTheBook = (title: string): boolean => NOT_THE_BOOK.test(title)
 
+/** A title before any subtitle: "Malice - Le Livre des Terres Bannies - Tome 1"
+ *  is "Malice". */
+const mainTitleOf = (title: string): string =>
+  title.split(/\s*[:–—]\s+|\s+-\s+/)[0]?.trim() || title
+
 /** The title as a search result must hold it: before any subtitle, so
  *  "Heretical Fishing: A Cozy Guide…" finds "Heretical Fishing". */
-const searchedTitleOf = (title: string) => slugify(title.split(/\s*[:–—]\s+|\s+-\s+/)[0] ?? title)
+const searchedTitleOf = (title: string) => slugify(mainTitleOf(title))
+
+/** The words a store is searched with, in turn: the whole title and the first
+ *  author, then, for a title that carries a subtitle, its main title alone —
+ *  a store's search finds nothing for a subtitle worded otherwise than its
+ *  own, as a saga's name and volume appended to the title. */
+export const searchWordsOf = (book: Pick<RatedBook, 'title' | 'author'>): string[] => [
+  ...new Set(
+    [book.title, mainTitleOf(book.title)].map((title) =>
+      [title, book.author].filter(Boolean).join(' '),
+    ),
+  ),
+]
 
 /** A title without the article it opens on, so "The Dispossessed" and
  *  "Dispossessed" read alike. */

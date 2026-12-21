@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { isLookupFresh, mostRatedOf, ratingKeyOf } from '~/domain/public-rating/business-rules'
+import {
+  isLookupFresh,
+  mostRatedOf,
+  ratingKeyOf,
+  searchWordsOf,
+} from '~/domain/public-rating/business-rules'
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n))
 
@@ -89,4 +94,22 @@ test('a book is keyed on its title, first author and language', () => {
   expect(ratingKeyOf({ title: 'Le Nom du vent', author: 'Patrick Rothfuss', language: 'fr' })).toBe(
     'nom-du-vent--patrick-rothfuss--fr',
   )
+})
+
+describe('the words a store is searched with', () => {
+  // A store finds nothing for a saga's name and volume appended to the title.
+  test('are the whole title, then its main title alone', () => {
+    expect(
+      searchWordsOf({
+        title: 'Malice - Le Livre des Terres Bannies - Tome 1',
+        author: 'John Gwynne',
+      }),
+    ).toEqual(['Malice - Le Livre des Terres Bannies - Tome 1 John Gwynne', 'Malice John Gwynne'])
+  })
+
+  test('are searched once for a title with no subtitle', () => {
+    expect(searchWordsOf({ title: 'Project Hail Mary', author: 'Andy Weir' })).toEqual([
+      'Project Hail Mary Andy Weir',
+    ])
+  })
 })

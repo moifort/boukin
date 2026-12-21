@@ -125,6 +125,30 @@ describe('what readers make of a book', () => {
       })
     })
 
+    // Audible finds nothing for "Malice - Le Livre des Terres Bannies - Tome 1".
+    test('is found by its main title when the whole one finds nothing', async () => {
+      const searched: string[] = []
+      spyOn(globalThis, 'fetch').mockImplementation((async (input: string | URL | Request) => {
+        const url = new URL(String(input))
+        const words = url.searchParams.get('keywords') ?? ''
+        if (url.hostname === 'api.audible.com') searched.push(words)
+        return url.hostname === 'api.audible.com' && words === 'Project Hail Mary Andy Weir'
+          ? new Response(audible('Project Hail Mary', 4.87, 319_399), { status: 200 })
+          : new Response(JSON.stringify({ products: [] }), { status: 200 })
+      }) as typeof fetch)
+
+      const rating = await PublicRatingUseCase.ratingOf(
+        { ...recording, title: 'Project Hail Mary: A Novel' },
+        day(1),
+      )
+
+      expect(rating).toEqual({ stars: 4.9, count: 319_399 })
+      expect(searched).toEqual([
+        'Project Hail Mary: A Novel Andy Weir',
+        'Project Hail Mary Andy Weir',
+      ])
+    })
+
     test('is Amazon’s readers when Audible sells none of that title', async () => {
       stores({
         'api.audible.com': audible('Artemis', 4.4, 60_000),

@@ -1,4 +1,9 @@
-import { isLookupFresh, mostRatedOf, ratingKeyOf } from '~/domain/public-rating/business-rules'
+import {
+  isLookupFresh,
+  mostRatedOf,
+  ratingKeyOf,
+  searchWordsOf,
+} from '~/domain/public-rating/business-rules'
 import {
   FALLBACK_STORE,
   searchAmazon,
@@ -18,7 +23,8 @@ export namespace PublicRatingUseCase {
    *  when Audible sells none of that title: read
    *  off the shared lookup while it is fresh, the store asked otherwise — that
    *  of the book's language first, amazon.com after when it turned the search
-   *  away or rated nothing of that title. Free: a store's search page, no
+   *  away or rated nothing of that title, each searched with the whole title,
+   *  then with its main title when it carries a subtitle. Free: a store's search page, no
    *  model. Undefined when no store rated it. */
   export const ratingOf = async (
     book: RatedBook,
@@ -35,15 +41,16 @@ export namespace PublicRatingUseCase {
   }
 
   const lookedUp = async (key: string, book: RatedBook, now: Date): Promise<RatingLookup> => {
-    const words = [book.title, book.author].filter(Boolean).join(' ')
+    // Each store with the whole title first, then with its main title alone.
+    const words = searchWordsOf(book)
     const searches = [
       ...(book.audio
-        ? [...new Set([audibleOf(book.language), FALLBACK_AUDIBLE])].map(
-            (domain) => () => searchAudible(domain, words, book.language),
+        ? [...new Set([audibleOf(book.language), FALLBACK_AUDIBLE])].flatMap((domain) =>
+            words.map((each) => () => searchAudible(domain, each, book.language)),
           )
         : []),
-      ...[...new Set([storeOf(book.language), FALLBACK_STORE])].map(
-        (store) => () => searchAmazon(store, words),
+      ...[...new Set([storeOf(book.language), FALLBACK_STORE])].flatMap((store) =>
+        words.map((each) => () => searchAmazon(store, each)),
       ),
     ]
     let reached = false
