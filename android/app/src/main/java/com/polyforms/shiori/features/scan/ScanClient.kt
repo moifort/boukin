@@ -34,7 +34,8 @@ interface ScanClient {
     suspend fun vocabulary(): BookVocabulary
     suspend fun subgenres(): List<String>
     suspend fun detectShelf(jpeg: ByteArray): List<DetectedBook>
-    suspend fun addDetected(book: DetectedBook): Book
+    suspend fun shelfCovers(books: List<DetectedBook>): List<String?>
+    suspend fun addDetected(books: List<DetectedBook>): List<Book>
     suspend fun wish(draft: BookDraft)
     /** The volumes of the scanned book's saga, held or lacking, for the row the review draws as a book's page does. */
     suspend fun sagaVolumes(seriesId: String, language: BookLanguage?): List<SeriesStripItem> = emptyList()
@@ -58,7 +59,8 @@ interface ScanClient {
             override suspend fun vocabulary() = BookApi.vocabulary()
             override suspend fun subgenres() = BookApi.subgenres()
             override suspend fun detectShelf(jpeg: ByteArray) = ScanApi.detect(jpeg)
-            override suspend fun addDetected(book: DetectedBook) = ScanApi.addDetected(book)
+            override suspend fun shelfCovers(books: List<DetectedBook>) = ScanApi.shelfCovers(books)
+            override suspend fun addDetected(books: List<DetectedBook>) = ScanApi.addDetected(books)
             override suspend fun wish(draft: BookDraft) {
                 // Who posted a shared screenshot is kept as the wish's source.
                 WishlistApi.wish(draft, Wish.Origin.SCAN, draft.recommendation?.recommenderName)

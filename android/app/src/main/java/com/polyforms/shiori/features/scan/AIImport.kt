@@ -39,14 +39,13 @@ object AIImport {
     /** What the pill reads. */
     val label: String get() = L("Import IA · %lld/%lld", prepared, total)
 
-    /** Three at a time: each add waits on a cover search, each description on a web search; one after the other a shelf would take minutes. */
-    private const val PARALLEL = 3
-    private val queue = ArrayDeque<DetectedBook>()
+    private const val PARALLEL = 5
+    private val queue = ArrayDeque<String>()
     private var workers = 0
 
     fun start(
         books: List<DetectedBook>,
-        add: suspend (DetectedBook) -> Book,
+        add: suspend (List<DetectedBook>) -> List<Book>,
         describe: suspend (String) -> Book = { BookApi.describe(it) },
     ) {
         if (books.isEmpty()) return
@@ -55,43 +54,45 @@ object AIImport {
             prepared = 0
         }
         total += books.size
-        queue.addAll(books)
-        while (workers < PARALLEL && queue.isNotEmpty()) {
-            workers += 1
-            AppScope.launch(Dispatchers.Main) { work(add, describe) }
-        }
-    }
-
-    private suspend fun work(add: suspend (DetectedBook) -> Book, describe: suspend (String) -> Book) {
-        while (queue.isNotEmpty()) {
-            val book = queue.removeFirst()
-            prepare(book, add, describe)
-            prepared += 1
-        }
-        workers -= 1
-    }
-
-    /** Added, then described. A book that could not be added is tried once more; one that could not be described keeps its flag for its page to ask again. */
-    private suspend fun prepare(book: DetectedBook, add: suspend (DetectedBook) -> Book, describe: suspend (String) -> Book) {
-        val added = try {
-            add(book)
-        } catch (error: Throwable) {
-            if (isCancellation(error)) throw error
-            try {
-                add(book)
-            } catch (again: Throwable) {
-                if (isCancellation(again)) throw again
-                reportError(error)
-                return
+        AppScope.launch(Dispatchers.Main) {
+            val added = try {
+                add(books)
+            } catch (error: Exception) {
+                if (isCancellation(error)) throw error
+                try {
+                    add(books)
+                } catch (again: Exception) {
+                    if (isCancellation(again)) throw again
+                    reportError(again)
+                    prepared += books.size
+                    return@launch
+                }
+            }
+            added.forEach { track(AnalyticsEvent.BookAdded(AnalyticsEvent.BookSource.SHELF)) }
+            val pending = added.filter { it.awaitingDescription }
+            prepared += books.size - pending.size
+            queue.addAll(pending.map { it.id })
+            while (workers < PARALLEL && queue.isNotEmpty()) {
+                workers++
+                AppScope.launch(Dispatchers.Main) { work(describe) }
             }
         }
-        track(AnalyticsEvent.BookAdded(AnalyticsEvent.BookSource.SHELF))
-        if (!added.awaitingDescription) return
+    }
+
+    private suspend fun work(describe: suspend (String) -> Book) {
         try {
-            describe(added.id)
-        } catch (error: Throwable) {
-            if (isCancellation(error)) throw error
-            reportError(error)
+            while (queue.isNotEmpty()) {
+                val id = queue.removeFirst()
+                try {
+                    describe(id)
+                } catch (error: Exception) {
+                    if (isCancellation(error)) throw error
+                    reportError(error)
+                }
+                prepared++
+            }
+        } finally {
+            workers--
         }
     }
 }

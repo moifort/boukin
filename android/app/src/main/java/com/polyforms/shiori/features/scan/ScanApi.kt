@@ -2,10 +2,19 @@ package com.polyforms.shiori.features.scan
 
 import com.polyforms.shiori.shared.BookRecommendation
 import android.util.Base64
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import com.polyforms.shiori.graphql.ShelfCoversQuery
+import com.polyforms.shiori.graphql.type.ShelfCoverInput
+import com.polyforms.shiori.graphql.type.ShelfTileInput
+import com.polyforms.shiori.graphql.type.ShelfTileRegionInput
+import com.polyforms.shiori.shared.platform.scaledJpeg
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.book.BookDraft
-import com.polyforms.shiori.graphql.AddDetectedBookMutation
-import com.polyforms.shiori.graphql.DetectBooksMutation
+import com.polyforms.shiori.graphql.AddDetectedBooksMutation
+import com.polyforms.shiori.graphql.DetectShelfMutation
 import com.polyforms.shiori.graphql.LookUpTitleMutation
 import com.polyforms.shiori.graphql.ScanBookMutation
 import com.polyforms.shiori.graphql.ScanLinkMutation
@@ -151,8 +160,34 @@ object ScanApi {
             changesLibrary = false,
         ).scanSeriesVolume.scannedRecord.asDomain
 
+    internal fun regions(width: Int, height: Int): List<NormalizedBox> = when {
+        maxOf(width, height) < 1200 -> listOf(NormalizedBox(0.0, 0.0, 1.0, 1.0))
+        width >= height -> listOf(0.0, 0.44).map { NormalizedBox(it, 0.0, 0.56, 1.0) }
+        else -> listOf(0.0, 0.44).map { NormalizedBox(0.0, it, 1.0, 0.56) }
+    }
+
+    private suspend fun tiles(jpeg: ByteArray) = withContext(Dispatchers.Default) {
+        val image = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+        val width = image?.width ?: 0
+        val height = image?.height ?: 0
+        val regions = regions(width, height)
+        regions.map { box ->
+            val bytes = if (image == null || regions.size == 1) jpeg else {
+                val x = (width * box.x).toInt()
+                val y = (height * box.y).toInt()
+                Bitmap.createBitmap(image, x, y,
+                    minOf(width - x, kotlin.math.ceil(width * box.width).toInt()),
+                    minOf(height - y, kotlin.math.ceil(height * box.height).toInt()),
+                ).scaledJpeg(2400, 85)
+            }
+            ShelfTileInput(imageBase64 = base64(bytes), region = ShelfTileRegionInput(
+                x = box.x, y = box.y, width = box.width, height = box.height,
+            ))
+        }
+    }
+
     suspend fun detect(jpeg: ByteArray): List<DetectedBook> =
-        GraphQLClient.perform(DetectBooksMutation(base64(jpeg)), changesLibrary = false).detectBooks.mapIndexed { index, book ->
+        GraphQLClient.perform(DetectShelfMutation(tiles(jpeg)), changesLibrary = false).detectShelf.mapIndexed { index, book ->
             DetectedBook(
                 id = index,
                 title = book.title,
@@ -165,14 +200,23 @@ object ScanApi {
                 volume = book.volume,
                 box = NormalizedBox(book.box.x, book.box.y, book.box.width, book.box.height),
                 owned = book.owned,
-                coverURL = book.coverUrl,
             )
         }
 
-    suspend fun addDetected(book: DetectedBook): Book =
+    suspend fun shelfCovers(books: List<DetectedBook>): List<String?> =
+        GraphQLClient.fetch(ShelfCoversQuery(books.map { book ->
+            ShelfCoverInput(
+                title = book.title.orEmpty(), authors = book.authors,
+                language = book.language?.graphQL.present(), publisher = book.publisher.present(),
+                volume = book.volume.present(),
+            )
+        })).shelfCovers
+
+    suspend fun addDetected(books: List<DetectedBook>): List<Book> =
         GraphQLClient.perform(
-            AddDetectedBookMutation(
+            AddDetectedBooksMutation(books.map { book ->
                 DetectedBookInput(
+                    coverUrl = book.coverURL.present(),
                     authors = book.authors,
                     format = book.format?.graphQL.present(),
                     language = book.language?.graphQL.present(),
@@ -181,9 +225,9 @@ object ScanApi {
                     seriesName = book.seriesName.present(),
                     title = book.title ?: "",
                     volume = book.volume.present(),
-                ),
-            ),
-        ).addDetectedBook.bookDetail.asBook
+                )
+            }),
+        ).addDetectedBooks.map { it.bookDetail.asBook }
 }
 
 val ScannedRecord.asDomain: ScannedBook
