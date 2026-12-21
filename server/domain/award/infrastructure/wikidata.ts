@@ -18,7 +18,14 @@ export const AWARD_ITEMS: Record<Award, string> = {
 /** How long a MediaWiki API call may take. The full 7-award pass runs in ~1.5 s. */
 const WINNERS_TIMEOUT_MS = 10_000
 
-const SEARCH_LIMIT = 50
+const SEARCH_LIMIT = 500
+/** The pages read at most: a bound, far above any award's works. */
+const SEARCH_PAGES = 4
+
+type SearchAnswer = {
+  query?: { search?: Array<{ title?: string }> }
+  continue?: { sroffset?: number | string }
+}
 const ENTITIES_PER_CALL = 50
 
 export type WikidataClaim = {
@@ -153,28 +160,30 @@ export const resolveWinners = (
   return byAward
 }
 
+/** Every work Wikidata records with the award and an author. A search answers
+ *  at most a page at a time, so it is read through to its last page: an award
+ *  with more works than one page — the Goncourt holds well over a hundred —
+ *  otherwise loses the winners its page leaves out. */
 const searchCandidateWorks = async (award: Award, timeoutMs: number): Promise<string[]> => {
-  const qid = AWARD_ITEMS[award]
-  const srsearch = `haswbstatement:P166=${qid} haswbstatement:P50`
-  const [recentEdited, recentCreated] = await Promise.all(
-    (['last_edit_desc', 'create_timestamp_desc'] as const).map(async (srsort) => {
-      const answer = await askWikidata<{ query?: { search?: Array<{ title?: string }> } }>(
-        {
-          action: 'query',
-          list: 'search',
-          srsearch,
-          srlimit: String(SEARCH_LIMIT),
-          srsort,
-          format: 'json',
-        },
-        AbortSignal.timeout(timeoutMs),
-      )
-      return (answer.query?.search ?? [])
-        .map((item) => item.title)
-        .filter((id): id is string => Boolean(id))
-    }),
-  )
-  return [...new Set([...recentEdited, ...recentCreated])]
+  const srsearch = `haswbstatement:P166=${AWARD_ITEMS[award]} haswbstatement:P50`
+  const ids: string[] = []
+  let offset: string | undefined = '0'
+  for (let page = 0; offset !== undefined && page < SEARCH_PAGES; page += 1) {
+    const answer: SearchAnswer = await askWikidata<SearchAnswer>(
+      {
+        action: 'query',
+        list: 'search',
+        srsearch,
+        srlimit: String(SEARCH_LIMIT),
+        sroffset: offset,
+        format: 'json',
+      },
+      AbortSignal.timeout(timeoutMs),
+    )
+    for (const item of answer.query?.search ?? []) if (item.title) ids.push(item.title)
+    offset = answer.continue?.sroffset === undefined ? undefined : String(answer.continue.sroffset)
+  }
+  return [...new Set(ids)]
 }
 
 const fetchEntities = async (

@@ -106,6 +106,35 @@ describe('winnersAfter & allWinnersAfter', () => {
     expect(urls.every((url) => !url.includes('wbgetentities'))).toBe(true)
   })
 
+  test('reads the search through to its last page, so no winner is left out', async () => {
+    const offsets: string[] = []
+    spyOn(globalThis, 'fetch').mockImplementation((async (url: string) => {
+      const params = new URL(String(url)).searchParams
+      if (params.get('list') === 'search') {
+        const offset = params.get('sroffset') ?? '0'
+        offsets.push(offset)
+        const page =
+          offset === '0'
+            ? { query: { search: [{ title: 'Q1' }] }, continue: { sroffset: 500 } }
+            : { query: { search: [{ title: 'Q2' }] } }
+        return new Response(JSON.stringify(page), { status: 200 })
+      }
+      const works: Record<string, WikidataEntity> = {
+        Q1: awardWork(AWARD_ITEMS.goncourt, '2001', ['Q9'], { fr: 'Premier' }),
+        Q2: awardWork(AWARD_ITEMS.goncourt, '2011', ['Q9'], { fr: 'Second' }),
+        Q9: { labels: { fr: { value: 'Une autrice' } } },
+      }
+      const ids = params.get('ids')?.split('|') ?? []
+      const entities = Object.fromEntries(ids.map((id) => [id, works[id]]))
+      return new Response(JSON.stringify({ entities }), { status: 200 })
+    }) as unknown as typeof fetch)
+
+    const winners = await winnersAfter('goncourt', 1990)
+
+    expect(offsets).toEqual(['0', '500'])
+    expect(winners.map(({ title }) => title).sort()).toEqual(['Premier', 'Second'])
+  })
+
   test('gives up on a query that outlasts its timeout', async () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       ((_url: string, init?: RequestInit) =>
