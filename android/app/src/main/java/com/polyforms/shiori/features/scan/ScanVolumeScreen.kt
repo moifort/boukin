@@ -97,6 +97,7 @@ fun ScanVolumeScreen(
                     sagaVolumes = viewModel.sagaVolumes,
                     isCataloguingSaga = viewModel.isCataloguingSaga,
                     wishable = viewModel.wishable,
+                    loadRating = com.polyforms.shiori.features.book.CommunityRatingSources.named,
                     onBack = { navigator.pop() },
                 ) { action ->
                     perform(action, viewModel, ::confirm) { next ->

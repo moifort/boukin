@@ -15,12 +15,12 @@ import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.graphql.AddDetectedBooksMutation
 import com.polyforms.shiori.graphql.DetectShelfMutation
-import com.polyforms.shiori.graphql.LookUpTitleMutation
-import com.polyforms.shiori.graphql.ScanBookMutation
-import com.polyforms.shiori.graphql.ScanLinkMutation
-import com.polyforms.shiori.graphql.ScanSeriesVolumeMutation
+import com.polyforms.shiori.graphql.ScanBookTitleMutation
+import com.polyforms.shiori.graphql.ScanCoverMutation
+import com.polyforms.shiori.graphql.ScanSharedLinkMutation
+import com.polyforms.shiori.graphql.ScanVolumeMutation
 import com.polyforms.shiori.graphql.SearchTitleMutation
-import com.polyforms.shiori.graphql.fragment.ScannedRecord
+import com.polyforms.shiori.graphql.fragment.ScannedBookRecord
 import com.polyforms.shiori.graphql.type.DetectedBookInput
 import com.polyforms.shiori.graphql.type.SeriesVolumeInput
 import com.polyforms.shiori.shared.Book
@@ -129,10 +129,10 @@ object ScanApi {
     private fun base64(jpeg: ByteArray) = Base64.encodeToString(jpeg, Base64.NO_WRAP)
 
     suspend fun scan(jpeg: ByteArray): ScannedBook =
-        GraphQLClient.perform(ScanBookMutation(base64(jpeg)), changesLibrary = false).scanBook.scannedRecord.asDomain
+        GraphQLClient.perform(ScanCoverMutation(base64(jpeg)), changesLibrary = false).scanBook.scannedBookRecord.asDomain
 
     suspend fun lookUpLink(link: String): ScannedBook =
-        GraphQLClient.perform(ScanLinkMutation(link), changesLibrary = false).scanLink.scannedRecord.asDomain
+        GraphQLClient.perform(ScanSharedLinkMutation(link), changesLibrary = false).scanLink.scannedBookRecord.asDomain
 
     suspend fun searchTitle(title: String): List<TitleCandidate> =
         GraphQLClient.perform(SearchTitleMutation(title), changesLibrary = false).searchTitle.map {
@@ -140,11 +140,11 @@ object ScanApi {
         }
 
     suspend fun lookUpTitle(title: String): ScannedBook =
-        GraphQLClient.perform(LookUpTitleMutation(title), changesLibrary = false).scanTitle.scannedRecord.asDomain
+        GraphQLClient.perform(ScanBookTitleMutation(title), changesLibrary = false).scanTitle.scannedBookRecord.asDomain
 
     suspend fun lookUpVolume(title: String, author: String, membership: SeriesMembership, format: BookFormat, media: List<BookMedium>, language: BookLanguage?): ScannedBook =
         GraphQLClient.perform(
-            ScanSeriesVolumeMutation(
+            ScanVolumeMutation(
                 SeriesVolumeInput(
                     authors = listOf(author),
                     format = Optional.present(format.graphQL),
@@ -158,7 +158,7 @@ object ScanApi {
                 ),
             ),
             changesLibrary = false,
-        ).scanSeriesVolume.scannedRecord.asDomain
+        ).scanSeriesVolume.scannedBookRecord.asDomain
 
     internal fun regions(width: Int, height: Int): List<NormalizedBox> = when {
         maxOf(width, height) < 1200 -> listOf(NormalizedBox(0.0, 0.0, 1.0, 1.0))
@@ -230,7 +230,7 @@ object ScanApi {
         ).addDetectedBooks.map { it.bookDetail.asBook }
 }
 
-val ScannedRecord.asDomain: ScannedBook
+val ScannedBookRecord.asDomain: ScannedBook
     get() = ScannedBook(
         recognized = recognized,
         title = title,
@@ -249,6 +249,5 @@ val ScannedRecord.asDomain: ScannedBook
         series = series?.let { SeriesMembership(it.id, it.name, it.volume, it.kind.asDomain) },
         // Its ISBN tells the very edition scanned again, which joins it rather than doubling it.
         ownedCopy = ownedCopy?.let { copy -> copy.bookSummary.asBook.copy(isbn13 = copy.isbn13) },
-        communityRating = publicRating?.let { com.polyforms.shiori.shared.CommunityRating(it.stars, it.count) },
         postedBy = postedBy,
     )

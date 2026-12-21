@@ -149,6 +149,7 @@ fun ScanScreen(
                         sagaVolumes = viewModel.sagaVolumes,
                         isCataloguingSaga = viewModel.isCataloguingSaga,
                         wishable = viewModel.wishable,
+                        loadRating = com.polyforms.shiori.features.book.CommunityRatingSources.named,
                         onClose = onDismiss,
                     ) { action ->
                         perform(action, viewModel, ::confirm) { lacking ->
