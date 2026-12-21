@@ -37,6 +37,18 @@ describe('newestFavoritesFirst', () => {
     expect(newestFavoritesFirst(favorites).map(({ title }) => title)).toEqual(['new', 'old'])
   })
 
+  // A heart given while cataloguing a book read years ago is not the latest.
+  test('ranks a heart given after the finish on the finish day', () => {
+    const favorites = [
+      { title: 'read long ago', addedAt: day(1), finishedAt: day(1), favoritedAt: day(9) },
+      { title: 'just finished', addedAt: day(1), finishedAt: day(8), favoritedAt: day(8) },
+    ]
+    expect(newestFavoritesFirst(favorites).map(({ title }) => title)).toEqual([
+      'just finished',
+      'read long ago',
+    ])
+  })
+
   // A heart given before the date was kept is older than any dated heart.
   test('ranks an undated heart on the book last activity, after a dated one', () => {
     const favorites = [

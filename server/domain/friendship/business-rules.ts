@@ -1,6 +1,7 @@
 import { authorKeyOf } from '~/domain/author/primitives'
 import type { AuthorKey } from '~/domain/author/types'
 import {
+  heartDateOf,
   lastActivityOf,
   outsideHeartedSagas,
   shelfDateOf,
@@ -18,12 +19,18 @@ import type { AuthorName, UserId } from '~/domain/shared/types'
 export const newestFavoritesFirst = <
   Favorite extends Pick<
     Book,
-    'favoritedAt' | 'addedAt' | 'statusChangedAt' | 'startedAt' | 'currentPageAt' | 'listenedAt'
+    | 'favoritedAt'
+    | 'finishedAt'
+    | 'addedAt'
+    | 'statusChangedAt'
+    | 'startedAt'
+    | 'currentPageAt'
+    | 'listenedAt'
   >,
 >(
   favorites: readonly Favorite[],
 ): Favorite[] => {
-  const heartedAt = (book: Favorite) => (book.favoritedAt ?? lastActivityOf(book)).getTime()
+  const heartedAt = (book: Favorite) => (heartDateOf(book) ?? lastActivityOf(book)).getTime()
   return [...favorites].sort((left, right) => heartedAt(right) - heartedAt(left))
 }
 
@@ -76,7 +83,7 @@ const newestHeartFirst = (left: { favoritedAt: Date }, right: { favoritedAt: Dat
  *  Only a dated heart counts — one given before the date was kept says nothing
  *  about being new. A saga held in two languages is hearted once. */
 export const recentHeartsOf = <
-  Favorite extends Pick<Book, 'favorite' | 'favoritedAt' | 'series'>,
+  Favorite extends Pick<Book, 'favorite' | 'favoritedAt' | 'finishedAt' | 'series'>,
   Saga extends { saga: SagaKey },
 >(
   shelves: readonly {
@@ -101,9 +108,10 @@ export const recentHeartsOf = <
     const favoriteSagaIds = new Set(favoriteSagas.keys())
     const bookHearts = books
       .filter((book) => book.favorite === true && outsideHeartedSagas(book, favoriteSagaIds))
-      .flatMap((book): RecentHeart<Favorite, Saga>[] =>
-        isRecent(book.favoritedAt) ? [{ friendId, favoritedAt: book.favoritedAt, book }] : [],
-      )
+      .flatMap((book): RecentHeart<Favorite, Saga>[] => {
+        const favoritedAt = heartDateOf(book)
+        return isRecent(favoritedAt) ? [{ friendId, favoritedAt, book }] : []
+      })
     return [...sagaHearts, ...bookHearts].sort(newestHeartFirst).slice(0, 1)
   })
   return hearts.sort(newestHeartFirst).slice(0, limit)
@@ -240,7 +248,7 @@ export const friendPicksOf = <
   for (const { friendId, books, sagas, favoriteSagas } of shelves) {
     for (const book of books) {
       if (book.favorite !== true) continue
-      const lovedAt = book.favoritedAt ?? lastActivityOf(book)
+      const lovedAt = heartDateOf(book) ?? lastActivityOf(book)
       bookHearts.push({
         friendId,
         key: shelfKeyOf(book.title, book.authors[0]),
@@ -322,7 +330,7 @@ export const mostRecentOf = <Item>(
  *  the day a book joined it. */
 export const railDates = {
   reading: (book: DatedBook) => book.startedAt ?? shelfDateOf(book),
-  favorites: (book: DatedBook) => book.favoritedAt ?? shelfDateOf(book),
+  favorites: (book: DatedBook) => heartDateOf(book) ?? shelfDateOf(book),
   finished: (book: DatedBook) => book.finishedAt,
   pile: (book: DatedBook) => book.addedAt,
 }

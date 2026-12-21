@@ -4,6 +4,7 @@ import { AudibleQuery } from '~/domain/audible/query'
 import { authorKeyOf } from '~/domain/author/primitives'
 import {
   amazonUrlOf,
+  heartDateOf,
   lastActivityOf,
   listeningProgressOf,
   shelfDateOf,
@@ -89,9 +90,10 @@ export const FriendBookType = builder.objectRef<FriendBook>('FriendBook').implem
       type: 'DateTime',
       nullable: true,
       description:
-        'When its owner hearted it: what is new among their favourites. Null ' +
-        'on a book not hearted, and on a heart given before the date was kept.',
-      resolve: (book) => book.favoritedAt ?? null,
+        'When its owner hearted it: what is new among their favourites. A heart given ' +
+        'after the book was finished counts from the finish. Null on a book not ' +
+        'hearted, and on a heart given before the date was kept.',
+      resolve: (book) => heartDateOf(book) ?? null,
     }),
     lastActivityAt: t.field({
       type: 'DateTime',

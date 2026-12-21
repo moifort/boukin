@@ -621,6 +621,16 @@ export const shelfDateOf = (
     : undefined) ??
   book.addedAt
 
+/** When a heart counts: the day it was given, or the day the book was
+ *  finished when that is earlier. A heart is a verdict on a reading, so one
+ *  given to a book read years ago — while cataloguing it — dates from that
+ *  reading, never stands as the latest favourite or as news. Undefined on a
+ *  heart given before the date was kept. */
+export const heartDateOf = (book: Pick<Book, 'favoritedAt' | 'finishedAt'>): Date | undefined =>
+  book.favoritedAt && book.finishedAt && book.finishedAt < book.favoritedAt
+    ? book.finishedAt
+    : book.favoritedAt
+
 const lastPageOrStart = (startedAt: Date, currentPageAt?: Date): Date =>
   currentPageAt && currentPageAt > startedAt ? currentPageAt : startedAt
 
@@ -1027,7 +1037,7 @@ export const recentActivityOf = <
       kind: 'hearted' as const,
       ...latest(
         books.filter((book) => book.favorite === true),
-        (book) => book.favoritedAt,
+        heartDateOf,
       ),
     },
     { kind: 'added' as const, book: added, at: added?.addedAt },

@@ -26,6 +26,7 @@ import type {
 } from '~/domain/analytics/types'
 import {
   coverSourcesOf,
+  heartDateOf,
   inSagaOrder,
   lastActivityOf,
   listeningOrderOf,
@@ -850,7 +851,7 @@ type HeartEntry = { saga?: SagaKey; books: readonly Book[]; lovedAt: number }
 
 /** When a book was hearted, as the feeds rank it: an undated heart on the
  *  book's last activity. */
-const heartedAtOf = (book: Book): number => (book.favoritedAt ?? lastActivityOf(book)).getTime()
+const heartedAtOf = (book: Book): number => (heartDateOf(book) ?? lastActivityOf(book)).getTime()
 
 /** The hearts of a shelf, each with what it brings, the newest first. */
 const heartEntriesOf = (
