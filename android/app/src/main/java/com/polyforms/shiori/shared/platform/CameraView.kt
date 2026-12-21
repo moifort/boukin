@@ -39,7 +39,7 @@ import kotlinx.coroutines.asExecutor
 import java.io.ByteArrayOutputStream
 
 /** A JPEG no larger than `maxDimension` on its long side, as the scan sends it. */
-fun Bitmap.scaledJpeg(maxDimension: Int = 1000, quality: Int = 70): ByteArray {
+fun Bitmap.scaledJpeg(maxDimension: Int = 1000, quality: Int = if (maxDimension > 1000) 85 else 80): ByteArray {
     val scale = minOf(1f, maxDimension.toFloat() / maxOf(width, height))
     val scaled = if (scale < 1f) Bitmap.createScaledBitmap(this, (width * scale).toInt(), (height * scale).toInt(), true) else this
     return ByteArrayOutputStream().use { out ->

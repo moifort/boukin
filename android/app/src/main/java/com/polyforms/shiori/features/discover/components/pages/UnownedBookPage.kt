@@ -198,7 +198,7 @@ fun UnownedBookPage(
         isSending = true
         scope.launch {
             val sent = launch { call() }
-            delay(450)
+            delay(com.polyforms.shiori.shared.components.molecules.ADD_MENU_FOLD_MS)
             shownTaken = taken
             shownAdded = added
             sent.join()

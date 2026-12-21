@@ -63,6 +63,8 @@ import com.polyforms.shiori.PreviewSurface
  * friends, "Le conseiller à" and their avatars under the stars: those picked get the book
  * recommended once it is read.
  */
+internal fun finishedRating(stars: Double): Double? = stars.takeIf { it > 0.0 }
+
 @Composable
 fun FinishedBookSheet(
     book: Book,
@@ -81,14 +83,14 @@ fun FinishedBookSheet(
     ShioriSheet(onCancel) { dismiss ->
         SheetBar(
             leading = { ToolbarIconButton(L("Annuler"), "xmark", onClick = dismiss) },
-            trailing = { ToolbarIconButton(L("Marquer lu"), "checkmark", prominent = true) { onDone(if (rating == 0.0) null else rating, picked.toList()) } },
+            trailing = { ToolbarIconButton(L("Marquer lu"), "checkmark", prominent = true) { onDone(finishedRating(rating), picked.toList()) } },
         )
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).navigationBarsPadding().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.padding(top = 4.dp).shadow(14.dp)) { BookCover(book, 116.dp, showsFormatBadge = false) }
             Text(L("Lecture terminée"), style = Shiori.type.title2, color = Shiori.colors.label, modifier = Modifier.padding(top = 22.dp))
             Text(book.title, style = Shiori.type.headline, color = Shiori.colors.label, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 4.dp, start = 24.dp, end = 24.dp))
             Text(L("Qu'en avez-vous pensé ?"), style = Shiori.type.subheadline, color = Shiori.colors.secondaryLabel, modifier = Modifier.padding(top = 2.dp))
-            Box(Modifier.padding(top = 16.dp)) { InteractiveStarRating(rating, { rating = it }, allowsUnset = false, scale = 1.25f) }
+            Box(Modifier.padding(top = 16.dp)) { InteractiveStarRating(rating, { rating = it }, scale = 1.25f) }
             AnimatedVisibility(friends.isNotEmpty(), enter = slideInVertically { it } + fadeIn()) {
                 FriendsRow(friends, picked, Modifier.padding(top = 26.dp)) { id ->
                     if (id in picked) picked.remove(id) else picked.add(id)

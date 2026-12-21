@@ -139,6 +139,9 @@ sealed interface ScanReviewAction {
 private enum class ReviewSheet { IDENTITY, SERIES, GENRE }
 
 /** The draft as the book's page would draw it once saved. */
+internal fun BookDraft.matchesScan(initial: BookDraft): Boolean =
+    title == initial.title && authors == initial.authors
+
 private fun BookDraft.asReviewedBook(renamed: SeriesPlacement?): Book = Book(
     id = "review",
     title = title,
@@ -221,6 +224,7 @@ fun ScanReviewPage(
     onClose: (() -> Unit)? = null,
     /** Pushed over another review — a volume opened from the saga's row —: the bar goes back rather than offering to retake the photo. */
     onBack: (() -> Unit)? = null,
+    loadRating: suspend (Book) -> com.polyforms.shiori.shared.CommunityRating? = { null },
     onAction: suspend (ScanReviewAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -237,9 +241,17 @@ fun ScanReviewPage(
     var askedDate by remember { mutableStateOf<ReadingStatus?>(null) }
     // The format the book is being added in, while its day is asked: the scanned one, or its recording taken from « Livre audio ».
     var askedFormat by remember { mutableStateOf<BookFormat?>(null) }
-    val book = draft.asReviewedBook(renamed).copy(communityRating = initial.communityRating?.takeIf {
-        draft.title == initial.title && draft.authors == initial.authors && draft.language == initial.language && draft.format == initial.format
-    })
+    val reviewed = draft.asReviewedBook(renamed)
+    val matches = draft.matchesScan(initial)
+    var rating by remember(matches, draft.language, draft.format) {
+        mutableStateOf(initial.communityRating?.takeIf {
+            matches && draft.language == initial.language && draft.format == initial.format
+        })
+    }
+    LaunchedEffect(matches, draft.language, draft.format) {
+        if (matches && rating == null && reviewed.title.isNotBlank()) rating = loadRating(reviewed)
+    }
+    val book = reviewed.copy(communityRating = rating)
     val colors = Shiori.colors
     fun send(action: ScanReviewAction) {
         scope.launch { onAction(action) }

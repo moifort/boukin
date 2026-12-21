@@ -148,8 +148,22 @@ class ShelfImportViewModel(private val client: ScanClient) {
     fun correct(id: Int, title: String, authors: List<String>) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
-        books = books.map { if (it.id == id) it.copy(title = trimmed, authors = authors) else it }
+        books = books.map { if (it.id == id) it.copy(title = trimmed, authors = authors, coverURL = null) else it }
         ticked = ticked + id
+    }
+
+    suspend fun loadCovers(candidates: List<DetectedBook>) {
+        for (batch in candidates.chunked(6)) {
+            val urls = try {
+                client.shelfCovers(batch)
+            } catch (error: Exception) {
+                if (isCancellation(error)) throw error
+                reportError(error)
+                continue
+            }
+            val covers = batch.zip(urls).toMap()
+            books = books.map { book -> covers[book]?.let { book.copy(coverURL = it) } ?: book }
+        }
     }
 
     /** The book's spine or cover, cut out of the photo. */
@@ -189,7 +203,7 @@ fun ShelfImportScreen(
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
                 val jpeg = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.scaledJpeg(2000)
+                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.scaledJpeg(2400)
                 } ?: return@launch
                 viewModel.detect(jpeg)
             }
@@ -202,7 +216,7 @@ fun ShelfImportScreen(
         Box(Modifier.fillMaxSize().background(if (onCamera) Color.Black else Shiori.colors.groupedBackground)) {
             when (viewModel.step) {
                 ShelfImportViewModel.Step.CAMERA -> {
-                    CameraView(captureRequest, Modifier.fillMaxSize(), maxDimension = 2000) { jpeg -> scope.launch { viewModel.detect(jpeg) } }
+                    CameraView(captureRequest, Modifier.fillMaxSize(), maxDimension = 2400) { jpeg -> scope.launch { viewModel.detect(jpeg) } }
                     Column(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 48.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -263,6 +277,10 @@ fun ShelfImportScreen(
 @Composable
 private fun ShelfChecklistPage(viewModel: ShelfImportViewModel, onAddTicked: () -> Unit) {
     val colors = Shiori.colors
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(viewModel) {
+        viewModel.loadCovers(viewModel.books.filter { !it.title.isNullOrBlank() && it.authors.isNotEmpty() && it.coverURL == null })
+    }
     var correcting by remember { mutableStateOf<DetectedBook?>(null) }
     val ticked = viewModel.ticked
     val books = viewModel.books
@@ -329,7 +347,11 @@ private fun ShelfChecklistPage(viewModel: ShelfImportViewModel, onAddTicked: () 
             ShioriButton(L("Ajouter %lld livres", ticked.size), large = true, fillWidth = true, enabled = ticked.isNotEmpty()) { onAddTicked() }
         }
     }
-    correcting?.let { book -> DetectedBookSheet(book, viewModel.crop(book), { correcting = null }) { title, authors -> viewModel.correct(book.id, title, authors) } }
+    correcting?.let { book -> DetectedBookSheet(book, viewModel.crop(book), { correcting = null }) { title, authors ->
+        viewModel.correct(book.id, title, authors)
+        val edited = viewModel.books.first { it.id == book.id }
+        if (!edited.title.isNullOrBlank()) scope.launch { viewModel.loadCovers(listOf(edited)) }
+    } }
 }
 
 /** The photo with a box on every book read off it, the one being looked at in yellow. */

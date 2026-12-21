@@ -352,7 +352,7 @@ fun HomeHeroCarousel(
         scope.launch {
             val accepted = async { onTakeRecommendation(recommendation, choice) }
             // Drawn while the menu folds back into the button, it went unseen.
-            if (choice != null) delay(450)
+            if (choice != null) delay(com.polyforms.shiori.shared.components.molecules.ADD_MENU_FOLD_MS)
             takenRecommendations[id] = choice?.taken
             if (!accepted.await()) {
                 if (had) takenRecommendations[id] = before else takenRecommendations.remove(id)

@@ -203,7 +203,7 @@ class DiscoveryChoices {
         val before = marks[id]
         scope.launch {
             val accepted = async { ask(item, choice) }
-            if (button == DiscoveryButton.ADD) delay(450)
+            if (button == DiscoveryButton.ADD) delay(com.polyforms.shiori.shared.components.molecules.ADD_MENU_FOLD_MS)
             marks[id] = Optional.ofNullable(mark)
             val taken = accepted.await()
             sending.remove(id)
