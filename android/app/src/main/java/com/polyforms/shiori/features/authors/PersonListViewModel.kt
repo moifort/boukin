@@ -127,7 +127,7 @@ class PersonListViewModel<Person : ShelvedPerson>(
             loadMoreFailed = true
             errorMessage = reportError(error)
         } finally {
-            isLoadingMore = false
+            if (requested == generation) isLoadingMore = false
         }
     }
 
