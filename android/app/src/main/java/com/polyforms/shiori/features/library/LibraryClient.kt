@@ -18,6 +18,7 @@ interface LibraryClient {
 
     /** An audiobook first in the listening order, its status unmoved. */
     suspend fun queueNext(id: String): Book
+    suspend fun removeRating(id: String): Book
     suspend fun rate(id: String, stars: Double): Book
     suspend fun delete(id: String)
 
@@ -31,6 +32,9 @@ interface LibraryClient {
             override suspend fun setStatus(id: String, status: ReadingStatus) = BookApi.setStatus(id, status)
             override suspend fun setFavorite(id: String, favorite: Boolean) = BookApi.setFavorite(id, favorite)
             override suspend fun queueNext(id: String) = BookApi.queueNext(id)
+            override suspend fun removeRating(id: String) = checkNotNull(
+                BookApi.save(id, com.polyforms.shiori.features.book.BookCorrection(), com.polyforms.shiori.features.book.RatingChange.Unrate),
+            )
             override suspend fun rate(id: String, stars: Double) = BookApi.rate(id, stars)
             override suspend fun delete(id: String) = BookApi.delete(id)
         }

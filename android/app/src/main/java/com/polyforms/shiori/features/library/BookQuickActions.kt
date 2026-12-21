@@ -58,7 +58,10 @@ fun rememberBookQuickActions(client: LibraryClient, open: (LibraryDestination) -
         }, onCancel = { state.finishing = null }, loadFriends = { FriendsApi.friends() })
     }
     state.rating?.let { book ->
-        RatingPromptSheet(book.rating, { state.rating = null }) { stars ->
+        RatingPromptSheet(book.rating, { state.rating = null }, onRemove = {
+            state.rating = null
+            write { client.removeRating(book.id) }
+        }) { stars ->
             state.rating = null
             write { client.rate(book.id, stars) }
         }
