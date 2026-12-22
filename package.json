@@ -25,7 +25,8 @@
     "infra:build": "bun install --frozen-lockfile && bunx nitro prepare && bun run generate:graphql && bun run build",
     "infra:init": "cd infra && ../scripts/tf init",
     "infra:plan": "bun run infra:build && cd infra && ../scripts/tf plan",
-    "infra:apply": "bun run infra:build && cd infra && ../scripts/tf apply"
+    "infra:apply": "bun run infra:build && cd infra && ../scripts/tf apply",
+    "stack:check": "bunx stack check && bunx stack doctor"
   },
   "devDependencies": {
     "@graphql-inspector/cli": "8.0.1",
@@ -36,7 +37,8 @@
     "nitropack": "2.14.0",
     "node-jq": "6.3.1",
     "ts-brand": "0.2.0",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "@moifort/stack": "1.0.0"
   },
   "dependencies": {
     "@apollo/server": "6.0.1",

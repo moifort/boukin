@@ -1,0 +1,27 @@
+{
+  "stacks": ["backend", "ios", "android", "ai", "paid", "admin", "e2e", "site"],
+  "placeholders": {
+    "AI_DAILY_ALERT": "3 euros",
+    "APPLE_TEAM_ID": "46C337T7YN",
+    "APP_NAME": "Boukin",
+    "APP_SLUG": "shiori",
+    "APP_STORE_ID": "6811938144",
+    "APP_TAGLINE": "Une photo pour cataloguer un livre.",
+    "APP_TAGLINE_EN": "Catalogue a book from a photo.",
+    "BILLING_TABLE": "vinarium-prod.billing_export.gcp_billing_export_v1_01B9B2_D51D23_1EF14D",
+    "BUNDLE_ID": "com.polyforms.shiori.app",
+    "CODE_DIR": "/Users/thibaut/Code",
+    "GITHUB_OWNER": "moifort",
+    "GITHUB_REPO": "moifort/boukin",
+    "REPO_NAME": "boukin",
+    "REVIEW_LANGUAGE": "French",
+    "SERVED_LANGUAGES": "English and French",
+    "SERVER_URL": "https://shiori-server-hvrhl6ox5q-ey.a.run.app",
+    "SOURCE_LANGUAGE": "English"
+  },
+  "ops": {
+    "enabled": true,
+    "profile": "production"
+  },
+  "exclude": []
+}
