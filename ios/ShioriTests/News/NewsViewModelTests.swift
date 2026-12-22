@@ -193,6 +193,22 @@ struct NewsViewModelTests {
         #expect(removed.all == ["wish-1"])
     }
 
+    @Test func wishingAnUpcomingReleaseHonoursTheChosenFormat() async {
+        let formats = Calls()
+        var client = NewsClient.preview
+        client.wishReleased = { draft in
+            formats.record(draft.format.rawValue)
+            return "wish-audio"
+        }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        let card = NewsCard.upcoming(UpcomingRelease.authorPreview)
+
+        await viewModel.wish(card, as: .audiobook)
+
+        #expect(formats.all == [BookFormat.audiobook.rawValue])
+        #expect(viewModel.wished.contains(card.key))
+    }
+
     @Test func aRefusedWishTurnsTheButtonBack() async {
         var client = NewsClient.preview
         client.wishReleased = { _ in throw Boom() }
