@@ -4,6 +4,15 @@ appId: ${APP_ID}
 name: Bibliothèque de l'ami B vue par A
 ---
 - runFlow: common/home.yaml
+# Earlier chapters can leave the Library on Books. Establish its root before checking that
+# a single tap after the friend visit restores the same accessible page.
+- runFlow:
+    file: common/tab.yaml
+    env:
+      TAB: "Bibliothèque"
+- extendedWaitUntil:
+    visible: "Auteurs"
+    timeout: 20000
 - runFlow:
     file: common/tab.yaml
     env:
