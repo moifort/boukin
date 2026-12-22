@@ -1,8 +1,8 @@
 # Android end-to-end tests
 
 Every night the test Pixel 8, plugged into pi6, plays Shiori's main journeys against
-**production** with two test Google accounts. The run leaves the system animation scales
-alone so the app opens its sheets and rotates its loaders just as it does outside the run.
+**production** with two test Google accounts. The run disables window, transition and animator animations while
+the phone is under test. The on-device guard restores the reader's settings.
 Routine: `e2e-nightly` of the stack lib; task
 `shiori-e2e-android` on pi6, started by the end of the Android catch-up (fallback 7:00).
 
@@ -114,6 +114,20 @@ Output: `~/.claude/taches-donnees/shiori-e2e-android/runs/latest/` (report, JUni
 failure screenshots, the night's video) and `screens/`, the library of every screen captured,
 replaced each night.
 
+### Temporary phone settings
+
+`guard-client.sh` starts `phone-guard.sh` detached on the Pixel. Under an exclusive lock in
+`/data/local/tmp/boukin-e2e`, the guard saves the three animation scales, both rotation settings,
+the stay-awake mask and the Do Not Disturb mode before changing anything. It restores the
+original values (including missing settings), checks them and releases the lock before video
+processing. An unconfirmed restore fails the run. Fixed performance mode ends, airplane mode
+goes off and Wi-Fi comes back on, including after an interrupted offline flow.
+
+The host renews the lease every ten seconds. If the host dies or USB disconnects, the Pixel
+starts cleanup after a minute without a renewal. If the Pixel itself reboots or its guard is
+killed, the next guard recovers the saved snapshot before taking a new one. Run
+`android/e2e/phone-guard.test.sh` on Linux to test recovery without a phone.
+
 ### The night's video
 
 Filmed only where `ffmpeg` is installed: without it the pickers could not be blacked out.
@@ -126,10 +140,12 @@ and look for what no assertion checks (a layout, a word, a spinner that lingers,
   (total silence: no heads-up), hides the status bar's notification icons and locks its shade
   (`cmd statusbar send-disable-flag statusbar-expansion notification-icons notification-peek`),
   and puts all of it back on exit, whatever happened. If the phone refuses one of them, nothing
-  is filmed that night (the log says why).
+  is filmed that night (the log says why). Existing priority-only and alarms-only rules
+  stay in place and prevent recording.
 - The phone films itself (`screenrecord --time-limit 0`, no limit since Android 14) at half its
-  resolution, 1 Mbit/s; `run.sh` stops it with SIGINT after A's deletion, or in its exit trap
-  whatever happened, and pulls it. A recorder killed outright leaves a file no player opens.
+  resolution, 1 Mbit/s. After A's deletion, `run.sh` stops it with SIGINT and streams it
+  into an unlinked file on pi6. Even a forced exit during masking leaves no raw video there.
+  On interruption the runner or the phone guard discards the recording on the Pixel.
 - **Chapters.** Each flow's start in the video, from Maestro's own timestamp of its first
   command, is written into the file (a player's chapter menu) and into `report.md`'s "Video"
   table, so a reviewer jumps straight to a flow.
