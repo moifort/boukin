@@ -15,8 +15,9 @@ export default defineEventHandler(async (event) => {
   // the request; a failure is the resolver's to meet when it awaits it.
   void UserQuery.languageOf(userId).catch(() => undefined)
   // A TestFlight tester is Premium from their first request: asked of App Store Connect at
-  // most once a day, and only for an account without a store subscription.
-  await EntitlementUseCase.checkTestFlightTester(userId, event.context.userEmail)
+  // most once a day, and only for an account without a store subscription. Settled once per
+  // instance for a few minutes, so the requests of an opening do not each wait on it.
+  await EntitlementUseCase.settleTestFlightTester(userId, event.context.userEmail)
   // No free plan: the paid model calls this request makes need its caller to be Premium.
   ;(event.context as SubscriberGateContext)._isSubscriber = async () =>
     (await EntitlementQuery.planOf(userId)) === 'premium'
