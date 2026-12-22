@@ -54,8 +54,10 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      # Booted early so simulator startup overlaps with cache restore and compilation.
-      - name: Boot the simulator the tests run on
+      # Only picked here: its first boot saturates the runner's three cores for minutes. Booted
+      # beside the restores and the build, it took them from 17 s to 5 min 33 and the package
+      # graph from 26 s to 4 min. It boots once the build is done, in « Unit tests ».
+      - name: Pick the simulator the tests run on
         run: |
           set -euo pipefail
           picked=$(xcrun simctl list devices available -j | jq -r '
@@ -69,7 +71,6 @@ jobs:
           udid=${picked%%$'\t'*}
           echo "Testing on ${picked#*$'\t'} ($udid)"
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl boot "$udid"
 
       - name: Materialize gitignored build files & cache keys
         run: |
@@ -85,7 +86,7 @@ jobs:
           xcode=$(basename "$MD_APPLE_SDK_ROOT" .app)
           echo "SPM_HASH=$spm_hash" >> "$GITHUB_ENV"
           echo "SPM_KEY=spm-sim-v2-${spm_hash}" >> "$GITHUB_ENV"
-          echo "CAS_KEY=cas-ios-sim-v1-${xcode}-${spm_hash}" >> "$GITHUB_ENV"
+          echo "CAS_KEY=cas-ios-sim-v2-${xcode}-${spm_hash}" >> "$GITHUB_ENV"
           echo "CI_CACHE_BUCKET=${{ vars.GCP_PROJECT_ID }}-ci-cache" >> "$GITHUB_ENV"
 
       - name: Authenticate to GCS CI cache
@@ -181,11 +182,8 @@ jobs:
         run: |
           set -euo pipefail
           if scripts/ci-cache.sh restore "$CI_CACHE_BUCKET" "$CAS_KEY" "" "$RUNNER_TEMP/CompilationCache"; then
-            before=$(du -sk "$RUNNER_TEMP/CompilationCache" | awk '{print $1}')
-            echo "before_kb=$before" >> "$GITHUB_OUTPUT"
             echo "hit=true" >> "$GITHUB_OUTPUT"
           else
-            echo "before_kb=0" >> "$GITHUB_OUTPUT"
             echo "hit=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -203,6 +201,7 @@ jobs:
             -enableCodeCoverage NO \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
+            GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
             COMPILER_INDEX_STORE_ENABLE=NO \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             "COMPILATION_CACHE_CAS_PATH=$RUNNER_TEMP/CompilationCache" \
@@ -217,40 +216,29 @@ jobs:
             exit 1
           }
 
+      # Written once per Xcode and package versions, on a miss. What a pull request adds is the
+      # app's own module, which any change to it invalidates whole: uploading it cost 40 to 75 s
+      # a run and grew what every run after downloads, for hits that never came.
       - name: Save Xcode compilation cache
-        if: steps.gcs-auth.outputs.access_token != ''
+        if: steps.gcs-auth.outputs.access_token != '' && steps.cas-restore.outputs.hit != 'true'
         env:
           GCS_ACCESS_TOKEN: ${{ steps.gcs-auth.outputs.access_token }}
-          BEFORE_KB: ${{ steps.cas-restore.outputs.before_kb || '0' }}
-        run: |
-          set -euo pipefail
-          after_kb=$(du -sk "$RUNNER_TEMP/CompilationCache" | awk '{print $1}')
-          delta_kb=$((after_kb - BEFORE_KB))
-          echo "CompilationCache: $((after_kb / 1024)) MB (delta +$((delta_kb / 1024)) MB)"
-          if [ "$BEFORE_KB" -eq 0 ] || [ "$delta_kb" -gt 5120 ]; then
-            scripts/ci-cache.sh save "$CI_CACHE_BUCKET" "$CAS_KEY" "$RUNNER_TEMP/CompilationCache" 2500
-          else
-            echo "CompilationCache barely changed — skipping upload"
-          fi
+        run: scripts/ci-cache.sh save "$CI_CACHE_BUCKET" "$CAS_KEY" "$RUNNER_TEMP/CompilationCache" 2500
 
+      # Run from the .xctestrun the build wrote rather than from the project, whose package graph
+      # xcodebuild would resolve again. The scheme's pre-action does not run then: it only adds
+      # the photo of the UI tests.
       - name: Unit tests
         run: |
           set -euo pipefail
           start=$SECONDS
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
-          echo "Simulator ready after a further $((SECONDS - start)) s"
-          xcodebuild -project ios/Shiori.xcodeproj -scheme Shiori \
+          echo "Simulator booted in $((SECONDS - start)) s"
+          xctestrun=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 1 -name '*.xctestrun')
+          xcodebuild test-without-building \
+            -xctestrun "$xctestrun" \
             -destination "id=$SIMULATOR_UDID" \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
-            -disableAutomaticPackageResolution \
-            -onlyUsePackageVersionsFromResolvedFile \
-            -only-testing:ShioriTests \
-            -enableCodeCoverage NO \
-            CODE_SIGNING_ALLOWED=NO \
-            SHIORI_TEST_PHOTO=NO \
-            test-without-building
-          cat /tmp/shiori-test-preaction.log 2>/dev/null || echo "The pre-action left no log"
+            -only-testing:ShioriTests
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -261,7 +249,10 @@ jobs:
 
   # Runs in parallel with Debug + tests on pull requests so Release-only errors
   # (e.g. symbols guarded by #if DEBUG) never reach main and add zero wall-clock time.
-  # Builds arm64 only (not x86_64) without dSYM generation, backed by its own CAS cache.
+  # Builds arm64 only (not x86_64), without debug information and without optimising: what
+  # this job looks for is settled when the sources are type-checked under Release's own
+  # conditions, and the optimiser was most of its time. The optimised build is the nightly
+  # archive's, and scripts/check-ios-release.sh's before a push. Backed by its own CAS cache.
   ios-release:
     name: 📱 iOS Release
     if: github.event_name == 'pull_request'
@@ -292,7 +283,7 @@ jobs:
           xcode=$(basename "$MD_APPLE_SDK_ROOT" .app)
           echo "SPM_HASH=$spm_hash" >> "$GITHUB_ENV"
           echo "SPM_KEY=spm-sim-v2-${spm_hash}" >> "$GITHUB_ENV"
-          echo "CAS_KEY=cas-ios-rel-v1-${xcode}-${spm_hash}" >> "$GITHUB_ENV"
+          echo "CAS_KEY=cas-ios-rel-v2-${xcode}-${spm_hash}" >> "$GITHUB_ENV"
           echo "CI_CACHE_BUCKET=${{ vars.GCP_PROJECT_ID }}-ci-cache" >> "$GITHUB_ENV"
 
       - name: Authenticate to GCS CI cache
@@ -366,10 +357,9 @@ jobs:
         run: |
           set -euo pipefail
           if scripts/ci-cache.sh restore "$CI_CACHE_BUCKET" "$CAS_KEY" "" "$RUNNER_TEMP/CompilationCache"; then
-            before=$(du -sk "$RUNNER_TEMP/CompilationCache" | awk '{print $1}')
-            echo "before_kb=$before" >> "$GITHUB_OUTPUT"
+            echo "hit=true" >> "$GITHUB_OUTPUT"
           else
-            echo "before_kb=0" >> "$GITHUB_OUTPUT"
+            echo "hit=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Compile in Release (arm64 simulator)
@@ -386,7 +376,9 @@ jobs:
             -showBuildTimingSummary \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
-            DEBUG_INFORMATION_FORMAT=dwarf \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            GCC_OPTIMIZATION_LEVEL=0 \
+            GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
             CODE_SIGNING_ALLOWED=NO \
             COMPILER_INDEX_STORE_ENABLE=NO \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
@@ -403,18 +395,11 @@ jobs:
           }
           echo "Release compile green"
 
+      # Written once per Xcode and package versions, on a miss. What a pull request adds is the
+      # app's own module, which any change to it invalidates whole: uploading it cost 40 to 75 s
+      # a run and grew what every run after downloads, for hits that never came.
       - name: Save Release compilation cache
-        if: steps.gcs-auth.outputs.access_token != ''
+        if: steps.gcs-auth.outputs.access_token != '' && steps.cas-restore.outputs.hit != 'true'
         env:
           GCS_ACCESS_TOKEN: ${{ steps.gcs-auth.outputs.access_token }}
-          BEFORE_KB: ${{ steps.cas-restore.outputs.before_kb || '0' }}
-        run: |
-          set -euo pipefail
-          after_kb=$(du -sk "$RUNNER_TEMP/CompilationCache" | awk '{print $1}')
-          delta_kb=$((after_kb - BEFORE_KB))
-          echo "Release CompilationCache: $((after_kb / 1024)) MB (delta +$((delta_kb / 1024)) MB)"
-          if [ "$BEFORE_KB" -eq 0 ] || [ "$delta_kb" -gt 5120 ]; then
-            scripts/ci-cache.sh save "$CI_CACHE_BUCKET" "$CAS_KEY" "$RUNNER_TEMP/CompilationCache" 2500
-          else
-            echo "Release CompilationCache barely changed — skipping upload"
-          fi
+        run: scripts/ci-cache.sh save "$CI_CACHE_BUCKET" "$CAS_KEY" "$RUNNER_TEMP/CompilationCache" 2500
