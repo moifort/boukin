@@ -234,12 +234,6 @@ jobs:
           start=$SECONDS
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           echo "Simulator booted in $((SECONDS - start)) s"
-          # Temporary: names what holds the cores between the boot and the first test.
-          (for _ in 1 2 3 4 5 6; do
-            echo "::group::load at $((SECONDS - start)) s"; uptime
-            top -l 2 -s 2 -o cpu -n 14 -stats pid,cpu,time,command | tail -15
-            echo "::endgroup::"; sleep 30
-          done) &
           xctestrun=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 1 -name '*.xctestrun')
           xcodebuild test-without-building \
             -xctestrun "$xctestrun" \
