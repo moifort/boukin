@@ -68,7 +68,7 @@ fun WishPage(
         onOpenVolume = onOpenSagaVolume,
         onOpenLacking = onOpenSagaLacking,
         onChooseCover = onChooseCover,
-        recommendedBy = if (wish.origin == Wish.Origin.FRIEND) wish.originLabel else null,
+        recommendedBy = wish.recommendedBy,
     )
 }
 

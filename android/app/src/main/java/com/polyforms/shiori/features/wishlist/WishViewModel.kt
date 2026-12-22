@@ -77,10 +77,7 @@ val Wish.release: Release
         coverURL = coverURL,
     )
 
-/** Where it came from, under its author: the friend who recommended it, else the origin its cover is labelled with. */
+/** Credit a friend or a named scan, otherwise show the source. */
 val Wish.originLine: String
-    get() = if (origin == Wish.Origin.FRIEND && originLabel != null) {
-        L("Liste d'envies · conseillé par %@", originLabel)
-    } else {
-        L("Liste d'envies · %@", originCaption)
-    }
+    get() = recommendedBy?.let { L("Liste d'envies · conseillé par %@", it) }
+        ?: L("Liste d'envies · %@", originCaption)
