@@ -52,12 +52,12 @@ name: Tour des écrans principaux
 - runFlow:
     file: common/tab.yaml
     env:
-      TAB: "Actu"
+      TAB: "Découvrir"
 - runFlow:
     file: common/shot.yaml
     env:
       SCREEN: actu
-      LOADED: "À la une|L'agenda|Activité des amis|Coups de cœur des amis|Auteurs préférés|Narrateurs préférés|Liste d'envies|Rien de neuf pour l'instant|Actualité indisponible"
+      LOADED: "À la une|L'agenda|Séries suivies|Activité des amis|Coups de cœur des amis|Auteurs préférés|Narrateurs préférés|Liste d'envies|Rien de neuf pour l'instant|Actualité indisponible|Découvrir indisponible"
 - runFlow:
     file: common/tab.yaml
     env:

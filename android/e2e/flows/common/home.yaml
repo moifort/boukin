@@ -18,31 +18,35 @@ appId: ${APP_ID}
           timeout: 2000
 - runFlow:
     when:
-      notVisible: "Accueil"
-    commands:
-      - swipe:
-          direction: DOWN
-      - swipe:
-          direction: DOWN
-- runFlow:
-    when:
-      visible: "Scanner"
-    commands:
-      - tapOn:
-          text: "Accueil"
-          optional: true
-      - tapOn:
-          text: "Accueil"
-          optional: true
-      # Home's own scroll back to its top, where the chapters read its figures.
-      - swipe:
-          direction: DOWN
-- runFlow:
-    when:
       notVisible: "Réglages"
     commands:
-      - launchApp:
-          stopApp: true
+      - runFlow:
+          when:
+            notVisible: "Accueil"
+          commands:
+            - swipe:
+                direction: DOWN
+            - swipe:
+                direction: DOWN
+      - runFlow:
+          when:
+            visible: "Scanner"
+          commands:
+            - tapOn:
+                text: "Accueil"
+                optional: true
+            - tapOn:
+                text: "Accueil"
+                optional: true
+            # Home's own scroll back to its top, where the chapters read its figures.
+            - swipe:
+                direction: DOWN
+      - runFlow:
+          when:
+            notVisible: "Réglages"
+          commands:
+            - launchApp:
+                stopApp: true
 - extendedWaitUntil:
     visible: "Réglages"
     timeout: 30000

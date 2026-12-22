@@ -18,7 +18,7 @@ Routine: `e2e-nightly` of the stack lib; task
 | `40-goodreads` | a 150-book Goodreads export previewed and imported |
 | `50-friend-library` | A looks at B's shelves, books and series |
 | `51-series-volumes` | a series' page, A's own volume, then volume to volume from its volumes row |
-| `52-news-release` | the Actu tab, then an announced volume's page from the home's "Prochaines sorties" |
+| `52-news-release` | the Découvrir tab, then an announced volume's page from the home's "Prochaines sorties" |
 | `53-wishlist-watch` | a volume wished from its page, a French edition watched (Guetter), the wishlist, both undone |
 | `54-friend-books` | a recording taken from B's shelf onto A's pile, another book of B's wished |
 | `55-edit-every-field` | every field of the edit form, as a paper book in a series then as a recording, each read back |
@@ -82,12 +82,22 @@ Routine: `e2e-nightly` of the stack lib; task
 
 ## Running
 
-On pi6, in the holyclaude container (adb, Java 21 and Maestro in `/opt/outils`):
+On pi6, in the native tools environment (`bun`, `adb`, Java 21 and Maestro in `/opt/outils`):
 
 ```sh
 android/e2e/run.sh                          # the whole night: install, journeys, monkey, deletion
 android/e2e/run.sh --no-install android/e2e/flows/30-scan.yaml   # one flow, installed build
+android/e2e/run.sh --maestro ...            # fallback to the standard Maestro CLI
 ```
+
+By default `run.sh` executes the YAML flows through `android/e2e/fast-runner.ts` (`bun`), which
+talks directly to Maestro's on-device gRPC instrumentation server (`dev.mobile.maestro.test`)
+over HTTP/2 + ADB. It runs the exact same flows, JUnit XML, `commands.json` chapters/masks and
+screenshots while eliminating Maestro CLI's per-tap settle loops, 7 s `notVisible` timeouts and
+JVM startup overhead. On full runs, `00-reset.yaml` is skipped (`RESET=0`) when the previous full
+run already confirmed A's deletion (just as on iOS), `focus.log` uses one persistent `adb shell`
+loop, the 3,000-event monkey uses `--throttle 25`, and `ffmpeg` masking uses `-preset ultrafast`.
+Pass `--maestro` to use the unmodified Maestro CLI.
 
 Output: `~/.claude/taches-donnees/shiori-e2e-android/runs/latest/` (report, JUnit, logs,
 failure screenshots, the night's video) and `screens/`, the library of every screen captured,
@@ -129,8 +139,9 @@ and look for what no assertion checks (a layout, a word, a spinner that lingers,
 
 While developing, replay only the flow you touched (`run.sh --no-install <flow>`, after
 `00-reset` and `10-sign-up-and-friends` when it needs A, then `flows/end`), never a full run:
-a full run signs A up and deletes it, and holds the phone for an hour. Full runs are the night's
-job.
+a full run signs A up and deletes it. Full runs are the night's job. Never cap a shell or
+background-command timeout (e.g. 10 min) below the duration of a chained reset + sign-up + retry
++ cleanup, or A's deletion can be killed mid-flight; run `flows/end` in its own command if needed.
 
 ### The Pixel from the Mac
 

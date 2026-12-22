@@ -11,6 +11,10 @@ name: Avatar changé
     visible: "Avatar"
     timeout: 10000
 - takeScreenshot: screens/avatar-choix
+- scrollUntilVisible:
+    element: "Gandalf"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Gandalf"
 - extendedWaitUntil:
     notVisible: "Fantasy"
