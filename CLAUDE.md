@@ -77,6 +77,12 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    fast-forward, a pull request by squash. GitHub enforces it (ruleset « main: linear history »,
    merge commits disabled); a rejected push is rebased, never forced.
 4. **The session that pushes repairs its red.** It follows CI to the end and fixes forward.
+   **Whoever opens a pull request, or takes one over, comes back to it until it is green, merged,
+   and `main` is green after it**: it fixes each red check on the branch (never by weakening the
+   check), merges by squash, follows every run of the merge commit, Deploy included, and replays
+   what only `main` can prove (the e2e suite the change repairs). A red after the merge is its own
+   too, in a new pull request. It hands back only what needs the user: a decision, a secret, a
+   release.
    What is still red on `main`, or red with no push behind it (the nightly TestFlight), is
    repaired once a day by the `ci-autofix` task on pi6 through a `claude/ci-*` pull request.
    The same daily round merges every green dependency pull request, majors included, repairs
