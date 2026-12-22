@@ -305,13 +305,14 @@ object AwaitedApi {
     }
 
     /** A book on no shelf as the server takes it to await. */
-    private fun scannedInput(draft: BookDraft): ScannedBookInput =
+    internal fun scannedInput(draft: BookDraft): ScannedBookInput =
         ScannedBookInput(
             authors = draft.authors.ifEmpty { null }.present(),
             coverUrl = draft.coverURL.asOptional(),
             format = draft.format.graphQL,
             genre = draft.genre?.graphQL.present(),
             language = draft.language?.graphQL.present(),
+            recommenderName = draft.recommendation?.recommenderName.asOptional(),
             series = draft.series?.let { SeriesPlacementInput(name = it.name, volume = it.volume.present()) }.present(),
             title = draft.title,
         )
