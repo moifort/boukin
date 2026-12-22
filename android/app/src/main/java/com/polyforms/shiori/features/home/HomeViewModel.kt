@@ -40,7 +40,7 @@ class HomeViewModel(
     private val client: HomeClient,
     private val scope: CoroutineScope,
     private val caching: Boolean = true,
-    private val seenStore: SeenReleases = SeenReleases(),
+    private val seenStore: SeenReleases? = if (caching) SeenReleases() else null,
     private val widgetOwner: String? = null,
 ) {
     private var dashboardAt: Long? = null
@@ -95,7 +95,7 @@ class HomeViewModel(
             return prompts.firstOrNull { it !in dismissedPrompts || it in heldPrompts }
         }
 
-    private var seenReleases by mutableStateOf(seenStore.all)
+    private var seenReleases by mutableStateOf(seenStore?.all ?: emptySet())
     private var heldReleases by mutableStateOf(emptySet<String>())
     val hiddenReleases: Set<String> get() = seenReleases - heldReleases
 
@@ -298,14 +298,19 @@ class HomeViewModel(
         heldReleases = emptySet()
         heldPrompts = emptySet()
         if (taken.isEmpty()) return
+        val hadPopular = taken.any { it.chartKey != null }
+        val hadDiscoveries = taken.any { it.chartKey == null }
         taken.clear()
-        loadDiscoveries()
+        coroutineScope {
+            if (hadPopular) launch { loadPopular() }
+            if (hadDiscoveries) launch { loadDiscoveries() }
+        }
     }
 
     fun see(release: HomeRelease) {
         heldReleases = heldReleases + release.id
         seenReleases = seenReleases + release.id
-        seenStore.see(release.id)
+        seenStore?.see(release.id)
     }
 
     /** A prompt turned down from the hero's closed eye: kept on the account, and on screen until the reader leaves. */
@@ -333,7 +338,7 @@ class HomeViewModel(
 
     fun unsee(release: HomeRelease) {
         seenReleases = seenReleases - release.id
-        seenStore.unsee(release.id)
+        seenStore?.unsee(release.id)
     }
 
     private fun keepingTaken(found: MonthlyDiscoveries): MonthlyDiscoveries {
