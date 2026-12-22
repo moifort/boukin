@@ -69,6 +69,14 @@ language.
 - **The phone always back as it was.** A flow that changes the phone's state (airplane mode
   for the offline journey) is undone by the script's exit trap and again before the journeys,
   so a failed or killed night never leaves the phone offline.
+- **Fast execution on the test phone.** By default `android/e2e/run.sh` drives the Maestro YAML
+  flows through a Bun gRPC runner (`android/e2e/fast-runner.ts`) talking directly to Maestro's
+  on-device instrumentation server (`dev.mobile.maestro.test`) over HTTP/2 + ADB, eliminating
+  Maestro CLI's per-tap settle loops, 7 s `notVisible` waits and JVM startup overhead while
+  producing the same JUnit XML, `commands.json` chapters/masks and screenshots (pass `--maestro`
+  to fall back to the standard Maestro CLI). On full runs, `00-reset` is skipped (`RESET=0`)
+  when the previous full run confirmed A's deletion, `focus.log` uses one persistent `adb shell`
+  loop, the 3,000-event monkey uses `--throttle 25`, and `ffmpeg` masking uses `-preset ultrafast`.
 - **Clean production.** The last flow deletes A, which wipes everything it created; the first
   flow deletes whatever A a failed night left. B is never deleted.
 - **A screen library.** Every journey captures each screen it opens; the run replaces one
@@ -114,7 +122,8 @@ day, whichever trigger comes first.
 
 ## Steps
 1. Fetch, and run the script from a detached worktree of `origin/main` (the main checkout is
-   shared with other sessions): `android/e2e/run.sh`, 60 minutes at most. It writes
+   shared with other sessions): `android/e2e/run.sh`, 20 minutes at most after acquiring the locks
+   (normal runs with the fast runner finish in about 10 to 12 minutes). It writes
    `<data dir>/runs/latest/report.md` with `junit.xml`, `maestro.log` and the screenshots of
    every failed step. Exit 0 all green, 1 a flow failed, 2 the run could not start.
 2. Exit 2: say why in one line at the top (phone unplugged, debugging not authorised,
@@ -127,7 +136,9 @@ day, whichever trigger comes first.
      `claude/e2e-<date>` that touches only `android/e2e/`, merge it once every check is green;
    - **the environment**: phone asleep, a system dialog, the network.
    Green on the second run: flaky, said so, not a failure.
-4. After a failure, run the deletion flow once so A is gone.
+4. Never impose a short shell or background-command timeout (such as 10 minutes) on a chained
+   reset + sign-up + retry + cleanup, or A's deletion can be killed mid-flight; run the deletion
+   flow (`android/e2e/flows/end`) in its own command after a failure so A is guaranteed gone.
 5. **QA.** From tonight's screens and the day's commits, list the journeys the suite does not
    cover yet, most valuable first, and add at most two flows a night (each green twice, no
    paid call) in the same kind of pull request.
