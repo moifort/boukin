@@ -20,6 +20,7 @@ import {
   seenAtOf,
   stateOf,
   storeUrlOf,
+  wantedFormatsOf,
   wishableFormatsOf,
   wishableFormatsOfBook,
 } from '~/domain/awaited-edition/business-rules'
@@ -693,5 +694,18 @@ describe('a book awaited again', () => {
     const again = reawaitedOf(awaited({ origin: 'scan' }), awaited().source, now)
     expect(again.origin).toBeUndefined()
     expect(again.source.bookId).toBe('b1' as never)
+  })
+})
+
+describe('the formats a scanned book is wanted in already', () => {
+  test('a wish in its format, and each edition awaited, the book first', () => {
+    expect(wantedFormatsOf(undefined, [])).toEqual([])
+    expect(wantedFormatsOf({ format: 'manga' }, [{ format: 'audiobook' }])).toEqual([
+      'book',
+      'audiobook',
+    ])
+    expect(wantedFormatsOf({ format: 'audiobook' }, [{ format: 'audiobook' }])).toEqual([
+      'audiobook',
+    ])
   })
 })

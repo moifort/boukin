@@ -24,6 +24,7 @@ import {
   releaseIdentityOf,
   releaseShownOf,
   viewOf,
+  wantedFormatsOf,
   wishableFormatsOfBook,
 } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionCommand } from '~/domain/awaited-edition/command'
@@ -65,6 +66,8 @@ import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import { SuggestionQuery } from '~/domain/suggestion/query'
 import { UserQuery } from '~/domain/user/query'
+import { wishIdOf } from '~/domain/wish/business-rules'
+import { WishQuery } from '~/domain/wish/query'
 import type { WishOriginKind } from '~/domain/wish/types'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
@@ -123,6 +126,31 @@ export namespace AwaitedEditionUseCase {
     const releases = keys.length ? await ReleaseQuery.byKeys([...new Set(keys)]) : new Map()
     return books.map((book, index) =>
       wishableFormatsOfBook(book, appLanguage, watchOf(releases.get(keys[index]))?.found),
+    )
+  }
+
+  /** The formats a book not added yet — the one a scan proposes — is wanted
+   *  in already: wished for, or its edition in the app's language awaited.
+   *  The review says so, and wishing for it again brings it to the top. Two
+   *  queries, the reader's wishes and awaited editions; looks nothing up. */
+  export const wantedFormatsForDraft = async (
+    userId: UserId,
+    draft: Pick<ScannedBook, 'title' | 'authors'>,
+    appLanguage: Language,
+  ): Promise<ReleaseFormat[]> => {
+    const [wishes, awaited] = await Promise.all([
+      WishQuery.byUser(userId),
+      AwaitedEditionQuery.byUser(userId),
+    ])
+    const wishId = wishIdOf(userId, draft)
+    const ids = new Set(
+      (['book', 'audiobook'] as const).map((format) =>
+        awaitedIdOf(userId, editionWatchKeyOf(draft, format, appLanguage)),
+      ),
+    )
+    return wantedFormatsOf(
+      wishes.find((wish) => wish.id === wishId),
+      awaited.filter((edition) => ids.has(edition.id)),
     )
   }
 

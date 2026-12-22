@@ -346,6 +346,27 @@ enum AwaitedAPI {
         }
     }
 
+    /// The formats a book not added yet is wanted in already: wished for,
+    /// or its edition awaited.
+    static func wantedFormats(title: String, author: String) async throws -> [ReleaseFormat] {
+        #if DEBUG
+        if Showcase.isOn {
+            return []
+        }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.DraftWantedFormatsQuery(title: title, author: author)
+        )
+        return data.draftWantedFormats.compactMap { format -> ReleaseFormat? in
+            switch format.value {
+            case .book: return .book
+            case .audiobook: return .audiobook
+            case nil: return nil
+            }
+        }
+    }
+
     /// What a book not added yet may be wished for in: the book, and its
     /// recording once the release watch found it.
     static func wishableFormats(title: String, author: String, language: BookLanguage, format: BookFormat) async throws -> [ReleaseFormat] {

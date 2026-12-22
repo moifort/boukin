@@ -21,6 +21,9 @@ struct ScanClient: Sendable {
     /// The formats a book not added yet may be wished for in: the book, and
     /// its recording once the release watch found it.
     var wishableFormats: @Sendable (_ title: String, _ author: String, BookLanguage, BookFormat) async throws -> [ReleaseFormat] = { _, _, _, _ in [.book] }
+    /// The formats a book not added yet is wanted in already: wished for,
+    /// or its edition awaited. None by default.
+    var wantedFormats: @Sendable (_ title: String, _ author: String) async throws -> [ReleaseFormat] = { _, _ in [] }
     var vocabulary: @Sendable () async throws -> BookVocabulary
     var subgenres: @Sendable () async throws -> [String]
     var detectShelf: @Sendable (_ jpeg: Data) async throws -> [DetectedBook]
@@ -54,6 +57,7 @@ extension ScanClient {
         recommend: { try await BookAPI.setRecommendation(id: $0, recommendation: $1) },
         awaitableFormats: { try await AwaitedAPI.formats(language: $0, format: $1) },
         wishableFormats: { try await AwaitedAPI.wishableFormats(title: $0, author: $1, language: $2, format: $3) },
+        wantedFormats: { try await AwaitedAPI.wantedFormats(title: $0, author: $1) },
         vocabulary: { try await BookAPI.vocabulary() },
         subgenres: { try await BookAPI.subgenres() },
         detectShelf: { try await ShelfAPI.detect(jpeg: $0) },
@@ -104,6 +108,7 @@ extension ScanClient {
         },
         awaitableFormats: { _, _ in [.audiobook] },
         wishableFormats: { _, _, _, _ in [.book, .audiobook] },
+        wantedFormats: { _, _ in [.audiobook] },
         vocabulary: { ([], []) },
         subgenres: { [] },
         detectShelf: { _ in ShelfImportFixtures.books },

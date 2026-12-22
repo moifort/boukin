@@ -415,10 +415,11 @@ struct ShowcaseScreen: View {
         page.defaultScrollAnchor(Self.anchor)
     }
 
-    /// The review's saga, after `-showcase-review cataloguing|held|held-edition|later|shared`:
+    /// The review's saga, after `-showcase-review cataloguing|held|held-edition|later|shared|wanted`:
     /// its catalogue being built, a book the reader holds already (another
     /// edition, or the very one by its ISBN), a later volume scanned, or a
-    /// screenshot shared from TikTok, its poster offered as the recommender.
+    /// screenshot shared from TikTok, its poster offered as the recommender,
+    /// or a book whose recording is on the wishlist already.
     private static var reviewState: String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-showcase-review"), index + 1 < arguments.count
@@ -706,6 +707,7 @@ struct ShowcaseScreen: View {
                         )
                         : nil,
                     isSaving: false, awaitable: [.audiobook],
+                    wanted: Self.reviewState == "wanted" ? [.audiobook] : [],
                     // While the catalogue is built, the scanned book and covers waiting.
                     sagaVolumes: Self.reviewState == "cataloguing" ? [] : ReviewShowcase.volumes,
                     isCataloguingSaga: Self.reviewState == "cataloguing"

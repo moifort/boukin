@@ -7705,6 +7705,22 @@
         }
       }
     },
+    "Déjà dans vos envies" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already on your wish list"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà dans vos envies"
+          }
+        }
+      }
+    },
     "Déjà dans votre bibliothèque" : {
       "localizations" : {
         "en" : {

@@ -71,6 +71,23 @@ builder.queryFields((t) => ({
         await languageOfReader(context),
       ),
   }),
+  draftWantedFormats: t.field({
+    type: [ReleaseFormatEnum],
+    description:
+      'The formats a book not added yet — the one a scan proposes — is wanted in already: ' +
+      'wished for, or its edition in the app’s language awaited. The review says so. ' +
+      'Reads the reader’s wishes and awaited editions; never looks anything up.',
+    args: {
+      title: t.arg({ type: 'BookTitle', required: true }),
+      author: t.arg({ type: 'AuthorName', required: true }),
+    },
+    resolve: async (_root, { title, author }, context) =>
+      AwaitedEditionUseCase.wantedFormatsForDraft(
+        context.userId,
+        { title, authors: [author] },
+        await languageOfReader(context),
+      ),
+  }),
   draftEditionFormats: t.field({
     type: [ReleaseFormatEnum],
     description:
