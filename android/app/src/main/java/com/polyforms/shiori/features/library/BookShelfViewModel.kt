@@ -155,6 +155,7 @@ class BookShelfViewModel(
         val asked = query
         isLoading = true
         errorMessage = null
+        isLoadingMore = false
         loadMoreFailed = false
         try {
             coroutineScope {
@@ -203,7 +204,7 @@ class BookShelfViewModel(
             loadMoreFailed = true
             errorMessage = reportError(error)
         } finally {
-            isLoadingMore = false
+            if (requested == generation) isLoadingMore = false
         }
     }
 

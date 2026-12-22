@@ -187,6 +187,7 @@ final class NewsViewModel {
         generation += 1
         let token = generation
         isLoading = !hasLoaded
+        isLoadingMore = false
         defer { if token == generation { isLoading = false } }
         let client = client
         async let silenced = client.alertsSilenced()
@@ -230,7 +231,7 @@ final class NewsViewModel {
         isLoadingMore = true
         pageFailed = false
         let token = generation
-        defer { isLoadingMore = false }
+        defer { if token == generation { isLoadingMore = false } }
         do {
             let page = try await client.feed(cursor, Self.pageSize)
             guard token == generation else { return }
@@ -239,7 +240,7 @@ final class NewsViewModel {
             self.cursor = page.endCursor
             moreOnServer = page.hasMore
         } catch {
-            guard !isCancellation(error) else { return }
+            guard token == generation, !isCancellation(error) else { return }
             pageFailed = true
             reportError(error)
         }

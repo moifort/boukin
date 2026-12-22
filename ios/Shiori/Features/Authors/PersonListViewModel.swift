@@ -213,20 +213,18 @@ final class PersonListViewModel<Person: ShelvedPerson> {
         let requested = generation
         isLoadingMore = true
         loadMoreFailed = false
+        defer { if requested == generation { isLoadingMore = false } }
         do {
             let page = try await list(pageSize, nextCursor, order)
             guard requested == generation else { return }
             people.append(contentsOf: page.items)
             nextCursor = page.endCursor ?? nextCursor
             hasMore = page.hasMore
-        } catch is CancellationError {
-            return
         } catch {
-            guard requested == generation else { return }
+            guard requested == generation, !isCancellation(error) else { return }
             loadMoreFailed = true
             errorMessage = reportError(error)
         }
-        isLoadingMore = false
     }
 
     /// Starts the next page when a row close to the end appears.
