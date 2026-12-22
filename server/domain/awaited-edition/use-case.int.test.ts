@@ -192,12 +192,16 @@ describe('awaiting a book of one’s own', () => {
     expect(asked).toEqual(['Wind and Truth (livre)'])
   })
 
-  test('answers the first when the same edition is awaited twice', async () => {
+  test('keeps one edition awaited twice, brought to the day it was asked again', async () => {
     const bookId = await stock(reader)
     await AwaitedEditionUseCase.awaitOwnBook(reader, bookId, 'book', 'fr', now)
-    await AwaitedEditionUseCase.awaitOwnBook(reader, bookId, 'book', 'fr', now)
+    const later = new Date(now.getTime() + 86_400_000)
+    const again = await AwaitedEditionUseCase.awaitOwnBook(reader, bookId, 'book', 'fr', later)
 
     expect(fake.snapshot('awaited-editions').size).toBe(1)
+    expect(again).toMatchObject({ format: 'book' })
+    expect([...fake.snapshot('awaited-editions').values()][0]?.awaitedAt).toEqual(later)
+    expect(asked).toEqual(['Wind and Truth (livre)'])
   })
 
   test('refuses a book in the reader’s own language translated', async () => {

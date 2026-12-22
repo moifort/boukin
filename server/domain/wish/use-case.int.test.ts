@@ -53,7 +53,7 @@ describe('the wishlist', () => {
   })
 })
 
-describe('a story wished for again in the other format', () => {
+describe('a story wished for again', () => {
   test('switches the one wish to that format', async () => {
     await wish('Piranesi', new Date('2026-11-01'))
     await WishUseCase.wish(
@@ -70,7 +70,18 @@ describe('a story wished for again in the other format', () => {
     const wishes = await WishUseCase.wishes(bob, 'fr')
 
     expect(wishes.map((one) => one.format)).toEqual(['audiobook'])
-    expect(wishes[0]?.origin).toEqual({ kind: 'discovery' })
+    expect(wishes[0]?.origin).toEqual({ kind: 'friend', friendId: 'alice' as UserId })
+    expect(wishes[0]?.wishedAt).toEqual(new Date('2026-11-02'))
+  })
+
+  test('in the same format, comes back to the top of the list', async () => {
+    await wish('Piranesi', new Date('2026-11-01'))
+    await wish('Jonathan Strange', new Date('2026-11-02'))
+    await wish('Piranesi', new Date('2026-11-03'))
+
+    const titles = (await WishUseCase.wishes(bob, 'fr')).map((one) => one.title)
+
+    expect(titles).toEqual([BookTitle('Piranesi'), BookTitle('Jonathan Strange')])
   })
 })
 

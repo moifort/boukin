@@ -15,6 +15,7 @@ import {
   isOutUnconfirmed,
   lookupDeferredUntilOf,
   passStateUnchanged,
+  reawaitedOf,
   releaseShownOf,
   seenAtOf,
   stateOf,
@@ -652,5 +653,45 @@ describe('wishableFormatsOfBook', () => {
     expect(wishableFormatsOfBook({ language: 'en', format: 'audiobook' }, 'fr', undefined)).toEqual(
       ['book'],
     )
+  })
+})
+
+describe('a book awaited again', () => {
+  const now = new Date('2026-12-22')
+  const scanned = {
+    ownerId: 'reader',
+    title: 'Wind and Truth',
+    authors: ['Brandon Sanderson'],
+    language: 'en',
+    coverUrl: 'https://covers.example/scan.jpg',
+    recommenderName: 'Altharic',
+  } as AwaitedEdition['source']
+
+  test('comes back to the top, credited to the scan rather than the friend’s book', () => {
+    const known = awaited({
+      source: {
+        ...awaited().source,
+        ownerId: 'guillaume' as UserId,
+        catalogueCoverUrl: 'c' as never,
+      },
+      notifiedAt: new Date('2026-12-01'),
+    })
+
+    const again = reawaitedOf(known, scanned, now, 'scan')
+
+    expect(again.awaitedAt).toEqual(now)
+    expect(again.origin).toBe('scan')
+    expect(again.source.ownerId).toBe('reader' as UserId)
+    expect(again.source.bookId).toBeUndefined()
+    expect(again.source.recommenderName).toBe('Altharic' as never)
+    expect(again.source.catalogueCoverUrl).toBe('c' as never)
+    expect(again.notifiedAt).toEqual(new Date('2026-12-01'))
+    expect(again.id).toBe(known.id)
+  })
+
+  test('awaited again from a shelf, drops the origin a scan left', () => {
+    const again = reawaitedOf(awaited({ origin: 'scan' }), awaited().source, now)
+    expect(again.origin).toBeUndefined()
+    expect(again.source.bookId).toBe('b1' as never)
   })
 })

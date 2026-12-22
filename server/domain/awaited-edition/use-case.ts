@@ -20,6 +20,7 @@ import {
   passCandidatesOf,
   passEntryOf,
   passStateUnchanged,
+  reawaitedOf,
   releaseIdentityOf,
   releaseShownOf,
   viewOf,
@@ -199,8 +200,10 @@ export namespace AwaitedEditionUseCase {
   /** Await a book's edition in the app's language, in one format, and look it
    *  up on the web at once when nobody did — one grounded call — so its page
    *  says straight away whether it is announced or already out. Awaiting it
-   *  twice answers the first. An edition already out when it is awaited is
-   *  never pushed: the reader sees it there and then. */
+   *  twice keeps the one awaited edition, brought to the top of the wishlist
+   *  and credited to where it came from the second time. An edition already
+   *  out when it is awaited is never pushed: the reader sees it there and
+   *  then. */
   export const awaitBook = async (
     userId: UserId,
     book: BookView,
@@ -259,7 +262,10 @@ export namespace AwaitedEditionUseCase {
     const today = todayOf(now)
     const watches = await AwaitedEditionQuery.watches([watchKey])
     const known = already.find((awaited) => awaited.id === id)
-    if (known) return (await named(userId, [viewOf(known, watches.get(watchKey), today)]))[0]
+    if (known) {
+      const again = await AwaitedEditionCommand.save(reawaitedOf(known, source, now, origin))
+      return (await named(userId, [viewOf(again, watches.get(watchKey), today)]))[0]
+    }
     if (already.length >= MAX_AWAITED) return 'too-many'
     // The first web search of an edition nobody looked up is the reader's to
     // pay once searches are paid, as a scan is: taken from their allowance, or,
