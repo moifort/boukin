@@ -333,7 +333,8 @@ final class NewsViewModel {
         case let .friend(move): await wish(move.lead, as: format ?? .book)
         case let .released(item): await wish(item, as: format)
         case let .upcoming(release):
-            let draft = ReleasedItem.release(release, day: .now).draft
+            let base = ReleasedItem.release(release, day: .now).draft
+            let draft = format.map { base.wished(as: $0) } ?? base
             await wish(key: card.key) { try await $0.wishReleased(draft) }
         case let .suggestion(suggestion):
             var draft = format.map { suggestion.draft.wished(as: $0) } ?? suggestion.draft

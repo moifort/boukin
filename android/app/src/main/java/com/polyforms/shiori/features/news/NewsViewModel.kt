@@ -276,7 +276,8 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
                 wish(card.key) { it.wishReleased(draft) }
             }
             is NewsCard.Upcoming -> {
-                val draft = ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft
+                val base = ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft
+                val draft = format?.let { base.wished(it) } ?: base
                 wish(card.key) { it.wishReleased(draft) }
             }
             is NewsCard.Discovery -> {
@@ -386,6 +387,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
                 if (perform { client.deleteBook(bookId) }) {
                     bookIds.remove(key)
                     wished = wished.did(null, key)
+                    if (card is NewsCard.Friend) taken = taken - key
                 }
             }
             is TakenState.Awaited -> {
