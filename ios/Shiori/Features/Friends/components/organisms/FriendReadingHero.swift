@@ -131,11 +131,7 @@ struct FriendReadingHero: View {
         guard let start = book.startedAt ?? book.shelvedAt else {
             return PosterLabel.of(book, in: .recent).caption
         }
-        switch start.daysAgo() {
-        case 0: return String(localized: "Aujourd'hui")
-        case 1: return String(localized: "Depuis hier")
-        case let days: return String(localized: "Depuis \(days) jours")
-        }
+        return PosterLabel.readingFor(start, now: .now)
     }
 
     private var pageIndicator: some View {
