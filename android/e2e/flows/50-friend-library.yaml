@@ -37,25 +37,24 @@ name: Bibliothèque de l'ami B vue par A
 - extendedWaitUntil:
     visible: "Voir la fiche.*"
     timeout: 10000
-- runFlow:
-    file: common/tab.yaml
-    env:
-      TAB: "Accueil"
+# Home was already at its root. Its contents must be readable immediately after one
+# tab selection, without a scroll or another tap to refresh the accessibility tree.
+- tapOn:
+    text: "Accueil"
+    leftOf: "Scanner"
 - extendedWaitUntil:
     visible: "LUS EN .*"
     timeout: 20000
 - assertNotVisible: "Voir la fiche.*"
-- runFlow:
-    file: common/tab.yaml
-    env:
-      TAB: "Bibliothèque"
+- tapOn:
+    text: "Bibliothèque"
+    leftOf: "Scanner"
 - extendedWaitUntil:
     visible: "Auteurs"
     timeout: 20000
-- runFlow:
-    file: common/tab.yaml
-    env:
-      TAB: "Amis"
+- tapOn:
+    text: "Amis"
+    leftOf: "Scanner"
 - extendedWaitUntil:
     visible: "Voir la fiche.*"
     timeout: 10000

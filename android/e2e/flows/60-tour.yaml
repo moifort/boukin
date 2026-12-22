@@ -67,10 +67,11 @@ name: Tour des écrans principaux
     env:
       SCREEN: amis
       LOADED: "Lecture en cours|Derniers coups de cœur|Terminés récemment|Lire, c.est mieux à plusieurs"
-- runFlow:
-    file: common/tab.yaml
-    env:
-      TAB: "Accueil"
+# Home was already at its root. Its contents must be readable immediately after one
+# tab selection, without a scroll or another tap to refresh the accessibility tree.
+- tapOn:
+    text: "Accueil"
+    leftOf: "Scanner"
 - extendedWaitUntil:
     visible: "LUS EN .*"
     timeout: 20000

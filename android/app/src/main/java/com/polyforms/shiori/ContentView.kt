@@ -16,6 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.polyforms.shiori.shared.components.styles.backdropSource
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -228,7 +232,11 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         Layout(modifier = Modifier.fillMaxSize().backdropSource(backdrop), content = {
         contentTabs.forEach { tab ->
             val visible = selectedTab == tab
-            Box(Modifier.fillMaxSize()) {
+            // Switching between already loaded pages may change no text at all. Give Android
+            // an explicit pane transition so accessibility services refresh the visible subtree.
+            val pane = if (visible) Modifier.semantics { paneTitle = tab.label }
+                else Modifier.clearAndSetSemantics { hideFromAccessibility() }
+            Box(Modifier.fillMaxSize().then(pane)) {
                 // A tab once opened stays alive under the others, as iOS keeps a TabView's tabs:
                 // coming back finds it as it was left, with nothing to compose or load again.
                 if (visible || tab in opened) {

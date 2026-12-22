@@ -24,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
@@ -119,7 +122,8 @@ fun <T> FloatingTabBar(
                             layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(0, 0) }
                         }
                         .graphicsLayer { alpha = (1f - fold() / 0.6f).coerceIn(0f, 1f) }
-                        .padding(4.dp),
+                        .padding(4.dp)
+                        .selectableGroup(),
                 ) {
                     tabs.forEach { tab ->
                         val on = tab.value == selected
@@ -130,7 +134,14 @@ fun <T> FloatingTabBar(
                                 .height(54.dp)
                                 .clip(CircleShape)
                                 .background(if (on) colors.fill else colors.fill.copy(alpha = 0f))
-                                .plainClickable(enabled = !minimized) { onSelect(tab.value) },
+                                .selectable(
+                                    selected = on,
+                                    interactionSource = null,
+                                    indication = null,
+                                    enabled = !minimized,
+                                    role = Role.Tab,
+                                    onClick = { onSelect(tab.value) },
+                                ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
