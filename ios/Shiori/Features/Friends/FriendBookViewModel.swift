@@ -34,10 +34,10 @@ final class FriendBookViewModel {
     /// What the friends said of the story, the reader's own note among
     /// them, for the conversation at the foot of the page.
     private(set) var opinions = FriendOpinions()
-    /// The volumes the friend shares of the book's saga, in reading order,
-    /// for its series row: empty until they come, and the row then holds
-    /// the book alone.
-    private(set) var sagaVolumes: [Book] = []
+    /// The book's saga in reading order for its series row: every volume of
+    /// its catalogue, the friend's in place of theirs. Empty until it comes,
+    /// and the row then holds the book alone.
+    private(set) var sagaVolumes: [SeriesStripItem] = []
     /// A write that failed, said in an alert.
     var addFailed: String?
 
@@ -93,8 +93,8 @@ final class FriendBookViewModel {
     func loadSagaVolumes() async {
         guard let book = entry?.book, let series = book.series else { return }
         do {
-            let fetched = Self.railVolumes(of: book, among: try await client.sagaVolumes(friendId, series.id))
-            guard fetched.map(\.id) != sagaVolumes.map(\.id) else { return }
+            let fetched = Self.sagaRow(of: book, in: try await client.sagaVolumes(friendId, series.id))
+            guard fetched != sagaVolumes else { return }
             withAnimation(.smooth) { sagaVolumes = fetched }
         } catch {
             guard !isCancellation(error) else { return }
@@ -109,6 +109,21 @@ final class FriendBookViewModel {
         let heard = book.format == .audiobook
         let kept = volumes.filter { ($0.format == .audiobook) == heard }
         return kept.contains { $0.id == book.id } ? kept : []
+    }
+
+    /// The series row of a friend's book: the saga's spine with the friend's
+    /// volumes in place, as the saga's screen lists it, then those they hold
+    /// off it. The book alone stands for theirs when it is not among them.
+    nonisolated static func sagaRow(of book: Book, in shelf: FriendSagaShelf) -> [SeriesStripItem] {
+        let held = railVolumes(of: book, among: shelf.volumes)
+        guard !held.isEmpty || !shelf.spine.isEmpty else { return [] }
+        return SeriesStripItem.sagaRow(
+            owned: held.isEmpty ? [book] : held,
+            spine: shelf.spine,
+            currentYear: Calendar.current.component(.year, from: .now),
+            language: book.language,
+            catalogedAt: shelf.catalogedAt
+        )
     }
 
     func loadAudio() async {

@@ -561,20 +561,28 @@ enum FriendsAPI {
         )
     }
 
-    /// The volumes a friend shares of a saga, in reading order, for the series
-    /// row of one of their books. Empty when they share none of it.
-    static func sagaVolumes(friendId: String, seriesId: String) async throws -> [Book] {
+    /// The volumes a friend shares of a saga, in reading order, and the saga's
+    /// catalogue when one is built, for the series row of one of their books.
+    static func sagaVolumes(friendId: String, seriesId: String) async throws -> FriendSagaShelf {
         #if DEBUG
         if Showcase.isOn {
-            return Showcase.shelved.filter { $0.series?.id == seriesId }
-                .sorted { ($0.series?.volume ?? 0) < ($1.series?.volume ?? 0) }
+            return FriendSagaShelf(
+                volumes: Showcase.shelved.filter { $0.series?.id == seriesId }
+                    .sorted { ($0.series?.volume ?? 0) < ($1.series?.volume ?? 0) },
+                spine: Showcase.seriesScreen(id: seriesId).series?.spine ?? []
+            )
         }
         #endif
         let data = try await GraphQLHelpers.fetch(
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.FriendSagaVolumesQuery(userId: friendId, id: seriesId)
         )
-        return data.friendSaga?.volumes.map { Book(row: $0.fragments.friendBookRow) } ?? []
+        let catalogue = data.series.flatMap { $0.awaitingCatalogue ? nil : $0.fragments.catalogueSpine }
+        return FriendSagaShelf(
+            volumes: data.friendSaga?.volumes.map { Book(row: $0.fragments.friendBookRow) } ?? [],
+            spine: catalogue?.spine.map(\.fragments.volumeEntry.asVolume) ?? [],
+            catalogedAt: catalogue.flatMap { GraphQLHelpers.parseISO8601($0.catalogedAt) }
+        )
     }
 
     /// Whether the reader may take a friend's book as an audiobook. Nil for a

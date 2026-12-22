@@ -134,13 +134,35 @@ struct FriendBookViewModelTests {
         #expect(viewModel.addFailed != nil)
     }
 
-    @Test func seriesRowHoldsEveryVolumeTheFriendShares() async {
+    @Test func seriesRowListsEveryVolumeOfTheCatalogue() async {
         let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: .preview, caching: false)
         await viewModel.load()
 
         await viewModel.loadSagaVolumes()
 
+        #expect(viewModel.sagaVolumes.map(\.id) == ["preview", "kkc-2", "kkc-3", "missing-main-4"])
+    }
+
+    @Test func seriesRowHoldsTheFriendsVolumesWithoutACatalogue() async {
+        var client = FriendsClient.preview
+        client.sagaVolumes = { _, _ in FriendSagaShelf(volumes: FriendBook.previewSaga) }
+        let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: client, caching: false)
+        await viewModel.load()
+
+        await viewModel.loadSagaVolumes()
+
         #expect(viewModel.sagaVolumes.map(\.id) == ["preview", "kkc-2", "kkc-3"])
+    }
+
+    @Test func seriesRowPlacesTheBookInTheCatalogueWhenTheFriendSharesNoOther() async {
+        var client = FriendsClient.preview
+        client.sagaVolumes = { _, _ in FriendSagaShelf(volumes: [], spine: FriendBook.previewSpine) }
+        let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: client, caching: false)
+        await viewModel.load()
+
+        await viewModel.loadSagaVolumes()
+
+        #expect(viewModel.sagaVolumes.map(\.id) == ["preview", "missing-main-2", "missing-main-3", "missing-main-4"])
     }
 
     @Test func seriesRowKeepsTheBookAloneWhenTheVolumesFail() async {

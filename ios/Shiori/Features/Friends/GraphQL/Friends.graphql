@@ -173,13 +173,19 @@ query FriendSeriesScreen($userId: UserId!, $id: SeriesId!) {
 }
 
 # The volumes a friend shares of the saga a book of theirs belongs to, in
-# reading order: the series row of that book's page.
+# reading order, and the saga's catalogue when one is built already: the
+# series row of that book's page lists every volume, as the saga's screen
+# does. Never builds a catalogue: that is a model call.
 query FriendSagaVolumes($userId: UserId!, $id: SeriesId!) {
   friendSaga(userId: $userId, seriesId: $id) {
     id
     volumes {
       ...FriendBookRow
     }
+  }
+  series(id: $id, waitForCatalogue: false) {
+    awaitingCatalogue
+    ...CatalogueSpine
   }
 }
 

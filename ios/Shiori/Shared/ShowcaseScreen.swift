@@ -464,13 +464,20 @@ struct ShowcaseScreen: View {
         return entry
     }
 
-    /// The saga of the friend's book as they share it: the book, then the
-    /// showcase's own later volumes of it.
-    private static func friendSaga(of book: Book) -> [Book] {
-        [book] + Showcase.shelved.filter { volume in
+    /// The saga of the friend's book: its catalogue, with the book and the
+    /// showcase's own later volumes of it in place.
+    private static func friendSaga(of book: Book) -> [SeriesStripItem] {
+        let held = [book] + Showcase.shelved.filter { volume in
             volume.authors == book.authors && (volume.series?.volume ?? 1) > (book.series?.volume ?? 1)
         }
         .sorted { ($0.series?.volume ?? 0) < ($1.series?.volume ?? 0) }
+        return FriendBookViewModel.sagaRow(
+            of: book,
+            in: FriendSagaShelf(
+                volumes: held,
+                spine: book.series.flatMap { Showcase.seriesScreen(id: $0.id).series?.spine } ?? FriendBook.previewSpine
+            )
+        )
     }
 
     @ViewBuilder private var page: some View {

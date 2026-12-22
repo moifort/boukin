@@ -133,6 +133,14 @@ extension FriendBook {
             status: number == 2 ? .reading : .toRead
         )
     }
+
+    /// The saga's catalogue: three volumes the friend holds, a fourth they lack.
+    static let previewSpine: [Volume] = [
+        Volume(number: 1, title: "Le Nom du vent", publishedIn: 2007, kind: .main),
+        Volume(number: 2, title: "La Peur du sage, première partie", publishedIn: 2011, kind: .main),
+        Volume(number: 3, title: "La Peur du sage, seconde partie", publishedIn: 2011, kind: .main),
+        Volume(number: 4, title: "Les Portes de pierre", publishedIn: nil, kind: .main),
+    ]
 }
 
 extension FriendInvitation {
