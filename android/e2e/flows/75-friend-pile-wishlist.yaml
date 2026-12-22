@@ -1,4 +1,4 @@
-# B's page (1309a4b7: opened from the Amis tab's « Détails »): its figures and the bars of its
+# B's page (1309a4b7: opened from the Amis tab's « Voir la fiche de … »): its figures and the bars of its
 # years, then its « Pile à lire » row, which opens B's « Livres » on « À lire », subtitled « Pile
 # à lire », and its « Liste d'envies » row, the wishlist « Livres » over B's wishes, read-only (no
 # « Retirer », no « Partager »). Reads only: no cover is opened (a wish's page may describe its
@@ -14,7 +14,7 @@ name: Pile, envies et statistiques de l'ami B
 - extendedWaitUntil:
     visible: "E2E-B"
     timeout: 20000
-- tapOn: "Détails"
+- tapOn: "Voir la fiche.*"
 - runFlow:
     file: common/shot.yaml
     env:
@@ -50,5 +50,5 @@ name: Pile, envies et statistiques de l'ami B
     timeout: 10000
 - back
 - extendedWaitUntil:
-    visible: "Détails"
+    visible: "Voir la fiche.*"
     timeout: 10000

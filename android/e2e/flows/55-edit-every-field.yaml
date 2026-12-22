@@ -62,9 +62,9 @@ name: Fiche modifiée en entier
 # A right-aligned value is tapped at its very end (99%): at 97% the cursor fell before its last
 # character, which the erase left ("Folio SFe", an ISBN of 14 digits refused).
 # The summary, tapped at its bottom right corner so the cursor lands after its last word.
+# By its own text: its label may have scrolled off with PUBLICATION in view.
 - tapOn:
-    below: "RÉSUMÉ"
-    above: "PUBLICATION"
+    text: "Georges Duroy.*"
     point: "97%,95%"
 - eraseText: 1200
 - inputText: "Résumé E2E : Trantor tombe"
