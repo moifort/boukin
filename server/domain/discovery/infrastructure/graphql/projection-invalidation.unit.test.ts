@@ -75,6 +75,35 @@ describe('the Découvrir projection after a mutation', () => {
     expect(stamped).toEqual([])
   })
 
+  test('stays fresh after Android entitlement sync, read-only scans, and account settings', async () => {
+    await answered('mutation { syncPlayEntitlement(purchaseToken: "tok") { plan } }')
+    await answered('mutation { scanBook(image: "x") { recognized } }')
+    await answered('mutation { scanLink(url: "https://example.com") { recognized } }')
+    await answered(
+      'mutation { scanSeriesVolume(seriesId: "s", volume: 1, format: BOOK) { recognized } }',
+    )
+    await answered('mutation { describeDetectedBook(book: { title: "Dune" }) { recognized } }')
+    await answered('mutation { previewGoodreadsExport(csv: "a") { bookCount } }')
+    await answered('mutation { setAlert(kind: RELEASES, enabled: false) { releases } }')
+    await answered('mutation { dismissHomePrompt(prompt: AUDIBLE) { id } }')
+    await answered('mutation { reportDataError(bookId: "b", reason: WRONG_COVER) }')
+    await answered('mutation { inviteFriendOfFriend(friendId: "f", targetId: "t") }')
+    await answered('mutation { recommendBook(bookId: "b", friendIds: ["f"]) }')
+    await answered('mutation { dismissRecommendation(id: "r") }')
+    await answered('mutation { completeAudibleLogin(code: "c") { connected } }')
+    await answered('mutation { setAudibleAutoSync(enabled: true) { connected } }')
+    await answered('mutation { disconnectAudible }')
+    await answered('mutation { completeKindleLogin(authorizationCode: "c") { connected } }')
+    await answered('mutation { setKindleAutoSync(enabled: true) { connected } }')
+    await answered('mutation { disconnectKindle }')
+    await answered(
+      'mutation { releaseOfEdition(edition: { title: "Dune", format: BOOK, language: FR }) }',
+    )
+
+    expect(stamped).toEqual([])
+    expect(refreshed).toEqual([])
+  })
+
   test('marks nothing without a reader', async () => {
     await answered('mutation { rateBook(id: "1", rating: 5) { id } }', '' as UserId)
 
