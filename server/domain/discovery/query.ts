@@ -74,6 +74,10 @@ export namespace DiscoveryQuery {
   export const projectionStates = (): Promise<DiscoveryProjectionState[]> =>
     repository.findProjectionStates()
 
+  /** One reader's projections without their rows. */
+  export const projectionStatesOf = (userId: UserId): Promise<DiscoveryProjectionState[]> =>
+    repository.findProjectionStatesOf(userId)
+
   /** The last change to what the reader's projections are drawn from, if any. */
   export const libraryChange = (userId: UserId): Promise<DiscoveryLibraryChange | undefined> =>
     repository.findLibraryChange(userId)

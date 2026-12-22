@@ -83,6 +83,9 @@ export default defineNitroConfig({
     // function's own URL a task falls back to, both set by Terraform. Blank on a
     // dev server: no task is queued, the app's own passes seek the covers.
     coverTasksQueue: '',
+    // The queue that works a reader's screens out again once they stopped changing
+    // their library, set by Terraform too. Blank: the next opening does it.
+    discoveryTasksQueue: '',
     selfUrl: '',
   },
 })

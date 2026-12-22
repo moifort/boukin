@@ -11,6 +11,13 @@ mock.module('~/domain/discovery/command', () => ({
   },
 }))
 
+const refreshed: UserId[] = []
+mock.module('~/domain/discovery/infrastructure/reader-refresh', () => ({
+  queueReaderRefresh: async (userId: UserId) => {
+    refreshed.push(userId)
+  },
+}))
+
 const { discoveryProjectionInvalidation } =
   await import('~/domain/discovery/infrastructure/graphql/projection-invalidation')
 
@@ -28,6 +35,7 @@ const answered = async (source: string, contextUserId: UserId | undefined = user
 
 beforeEach(() => {
   stamped.length = 0
+  refreshed.length = 0
 })
 
 describe('the Découvrir projection after a mutation', () => {
@@ -35,6 +43,7 @@ describe('the Découvrir projection after a mutation', () => {
     await answered('mutation { rateBook(id: "1", rating: 5) { id } }')
 
     expect(stamped).toEqual([[userId]])
+    expect(refreshed).toEqual([userId])
   })
 
   test('goes stale when a mutation mixes a library change with one that leaves it alone', async () => {
@@ -50,6 +59,7 @@ describe('the Découvrir projection after a mutation', () => {
     await answered('mutation { lookUpDiscovery(format: BOOK) { unwatched } }')
 
     expect(stamped).toEqual([])
+    expect(refreshed).toEqual([])
   })
 
   // The player sends a position about every minute; the use case tells

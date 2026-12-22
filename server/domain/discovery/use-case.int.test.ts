@@ -797,6 +797,30 @@ describe('the Découvrir projection', () => {
     })
   })
 
+  test('has the task of the last change work the tab out, once the reader is done', async () => {
+    await stock(reader)
+    await DiscoveryUseCase.watchDueSagas(now)
+    await opened()
+    await SeriesOpinionCommand.setFollowed(reader, carl, false, undefined, ['fr'])
+    const changedAt = new Date(now.getTime() + 40_000)
+    await DiscoveryCommand.recordLibraryChange([reader], changedAt)
+    const ranAt = new Date(now.getTime() + 90_000)
+
+    // The task of an earlier window leaves it to this change's own.
+    expect(
+      await DiscoveryUseCase.refreshReader(reader, new Date(now.getTime() + 30_000), ranAt),
+    ).toBe('superseded')
+    const quietSince = new Date(now.getTime() + 60_000)
+    expect(await DiscoveryUseCase.refreshReader(reader, quietSince, ranAt)).toEqual({
+      refreshed: 1,
+    })
+    expect((await DiscoveryQuery.projection(reader, 'book'))?.discovery.sagas).toEqual([])
+    // Run twice, it finds nothing to do.
+    expect(await DiscoveryUseCase.refreshReader(reader, quietSince, ranAt)).toEqual({
+      refreshed: 0,
+    })
+  })
+
   test('has the hourly pass work the tab out for the new day, not for a reader long gone', async () => {
     await stock(reader)
     await stock(other)

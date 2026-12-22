@@ -152,6 +152,23 @@ describe('reading the dashboard', () => {
     expect(fake.queryReads - before.queries).toBe(0)
   })
 
+  test('refreshes a stale view ahead of the next read, in its own time zone, once', async () => {
+    expect(await AnalyticsUseCase.refresh(reader)).toBe(false)
+    await addBook('Le Nom du vent', 'reading')
+    // Flagged, but no dashboard was ever read: there is no time zone to build in.
+    expect(await AnalyticsUseCase.refresh(reader)).toBe(false)
+    await AnalyticsUseCase.dashboard(reader, TimeZone('America/New_York'))
+    await addBook('La Peur du sage', 'reading')
+
+    expect(await AnalyticsUseCase.refresh(reader)).toBe(true)
+    expect(fake.data('analytics', reader)).toMatchObject({
+      stale: false,
+      timeZone: 'America/New_York',
+    })
+    expect(fake.data('analytics', reader)?.reading).toHaveLength(2)
+    expect(await AnalyticsUseCase.refresh(reader)).toBe(false)
+  })
+
   test('rebuilds a view a write left stale', async () => {
     await addBook('Le Nom du vent', 'reading')
     await AnalyticsUseCase.dashboard(reader, paris)

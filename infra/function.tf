@@ -98,8 +98,9 @@ locals {
     # rather than referenced: the queue routes to this service's URI, so a
     # reference would loop. The service's own deterministic Cloud Run URL is
     # what a task falls back to; the queue's routing overrides it.
-    NITRO_COVER_TASKS_QUEUE = local.cover_tasks_queue
-    NITRO_SELF_URL          = local.self_url
+    NITRO_COVER_TASKS_QUEUE     = local.cover_tasks_queue
+    NITRO_DISCOVERY_TASKS_QUEUE = local.discovery_tasks_queue
+    NITRO_SELF_URL              = local.self_url
     # The accounts whose Google ID tokens open /admin/* (admin-callers.tf).
     # Public: an account's email opens nothing without Google's signature.
     NITRO_ADMIN_CALLERS = join(",", local.admin_callers)

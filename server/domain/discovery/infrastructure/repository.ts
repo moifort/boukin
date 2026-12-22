@@ -289,6 +289,15 @@ export const findProjectionStates = async (): Promise<DiscoveryProjectionState[]
     await projections().select('userId', 'format', 'language', 'day', 'builtAt', 'openedAt').get()
   ).docs.map((doc) => storedProjectionOf(doc.data()))
 
+/** One reader's projections without their rows. */
+export const findProjectionStatesOf = async (userId: UserId): Promise<DiscoveryProjectionState[]> =>
+  (
+    await projections()
+      .where('userId', '==', userId)
+      .select('userId', 'format', 'language', 'day', 'builtAt', 'openedAt')
+      .get()
+  ).docs.map((doc) => storedProjectionOf(doc.data()))
+
 /** The reader opened the tab: one field, not the rows. Fails if the projection
  *  is gone, which a deleted account must not see come back. */
 export const recordProjectionOpened = async (

@@ -200,6 +200,8 @@ maintains** (updates, deletes) or **runs for nothing** (no write at all). Flag:
 
 - a job with no write over 8 days whose purpose is to write (a sync, a watch, a refresh): it is
   probably broken or targets nobody;
+- never `refresh-reader` for a run without a write: a task that finds the reader still changing
+  their library, or everything fresh, has nothing to do;
 - a job that reads a lot per run and writes nothing, run after run: reads paid for nothing, a
   candidate for an early exit or a lower cadence (propose, do not apply);
 - a job whose writes jumped or fell to zero from one day to the next;

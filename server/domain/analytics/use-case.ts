@@ -61,6 +61,16 @@ export namespace AnalyticsUseCase {
     return withCovers(dashboardOf(view, localDateOf(now, timeZone)))
   }
 
+  /** The view rebuilt ahead of the reader's next dashboard, in the time zone it
+   *  was last built in, when a write left it stale. A reader who never opened
+   *  their dashboard has none, and gets none here. */
+  export const refresh = async (userId: UserId, now = new Date()): Promise<boolean> => {
+    const stored = await AnalyticsQuery.view(userId)
+    if (!stored?.timeZone || (!stored.stale && stored.version === VIEW_VERSION)) return false
+    await rebuild(userId, stored.timeZone, now)
+    return true
+  }
+
   /** What the reader's genres say about their tastes. One read of the library,
    *  nothing stored: the page is opened rarely, and a stored copy would be
    *  marked stale by every write for nobody to read. */
