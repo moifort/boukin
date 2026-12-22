@@ -33,3 +33,29 @@ name: Bibliothèque de l'ami B vue par A
       LOADED: "Toutes les séries|.* sur [0-9]+ (lus|écoutés)|Séries indisponibles"
 - back
 - back
+# Check the pages themselves after returning from a friend, without any recovery or relaunch.
+- extendedWaitUntil:
+    visible: "Voir la fiche.*"
+    timeout: 10000
+- runFlow:
+    file: common/tab.yaml
+    env:
+      TAB: "Accueil"
+- extendedWaitUntil:
+    visible: "LUS EN .*"
+    timeout: 20000
+- assertNotVisible: "Voir la fiche.*"
+- runFlow:
+    file: common/tab.yaml
+    env:
+      TAB: "Bibliothèque"
+- extendedWaitUntil:
+    visible: "Auteurs"
+    timeout: 20000
+- runFlow:
+    file: common/tab.yaml
+    env:
+      TAB: "Amis"
+- extendedWaitUntil:
+    visible: "Voir la fiche.*"
+    timeout: 10000
