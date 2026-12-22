@@ -15,7 +15,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.polyforms.shiori.shared.components.styles.backdropSource
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -222,10 +226,17 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
     CompositionLocalProvider(LocalBottomCovered provides covered) {
     Box(Modifier.fillMaxSize().nestedScroll(fold.connection)) {
         // The tabs' pages, recorded so the floating bar blurs what scrolls under it.
-        Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
+        // Keep visited tabs composed, but only place the selected one. Transparent full-screen
+        // siblings can still occlude the selected tab in Android's accessibility tree.
+        val selectedTab = router.selectedTab
+        Layout(modifier = Modifier.fillMaxSize().backdropSource(backdrop), content = {
         contentTabs.forEach { tab ->
-            val visible = router.selectedTab == tab
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (visible) 1f else 0f }.zIndex(if (visible) 1f else 0f)) {
+            val visible = selectedTab == tab
+            // Switching between already loaded pages may change no text at all. Give Android
+            // an explicit pane transition so accessibility services refresh the visible subtree.
+            val pane = if (visible) Modifier.semantics { paneTitle = tab.label }
+                else Modifier.clearAndSetSemantics { hideFromAccessibility() }
+            Box(Modifier.fillMaxSize().then(pane)) {
                 // A tab once opened stays alive under the others, as iOS keeps a TabView's tabs:
                 // coming back finds it as it was left, with nothing to compose or load again.
                 if (visible || tab in opened) {
@@ -248,6 +259,9 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
                 }
             }
         }
+        }) { tabs, constraints ->
+            val selected = tabs[contentTabs.indexOf(selectedTab)].measure(constraints)
+            layout(selected.width, selected.height) { selected.placeRelative(0, 0) }
         }
         // The bar stays over pushed pages too, as iOS keeps it, folding as they scroll; each
         // scrolled page leaves [pageEndRoom] at its foot.

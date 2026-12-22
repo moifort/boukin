@@ -9,11 +9,7 @@
 appId: ${APP_ID}
 name: Livres pris et souhaités chez l'ami B
 ---
-# A relaunch, not common/home.yaml: back from a friend's page, the Amis tab's avatars and
-# « Voir la fiche » are drawn but left out of the accessibility tree (reported, 1309a4b7), so "E2E-B"
-# is never found.
-- launchApp:
-    stopApp: true
+- runFlow: common/home.yaml
 - runFlow:
     file: common/tab.yaml
     env:

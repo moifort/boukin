@@ -169,34 +169,17 @@ adb shell pm grant $APP_ID android.permission.POST_NOTIFICATIONS 2>/dev/null
 VIDEO_ON_PHONE=/sdcard/e2e-journey.mp4
 VIDEO_NIGHTS=3
 video_start=''
+raw_video=''
 #
 # Only the e2e app may show in it: the owner's notifications never. For the run, Do Not Disturb
 # silences everything (no heads-up over the app), the status bar shows no notification icon and
 # its shade cannot be pulled down (a Maestro swipe or a monkey gesture from the top edge would
 # otherwise open it on whatever the phone received); all three are put back on exit, whatever
 # happened. When the phone refuses any of them, nothing is filmed.
-zen_before=''
-privacy_on() {
-  zen_before=$(adb shell settings get global zen_mode | tr -d '\r')
-  adb shell cmd notification set_dnd none >/dev/null 2>&1 &&
-    adb shell cmd statusbar send-disable-flag statusbar-expansion notification-icons notification-peek >/dev/null 2>&1 &&
-    [ "$(adb shell settings get global zen_mode | tr -d '\r')" = 2 ]
-}
-privacy_off() {
-  [ -n "$zen_before" ] || return 0
-  adb shell cmd statusbar send-disable-flag none >/dev/null 2>&1
-  case $zen_before in
-    1) adb shell cmd notification set_dnd priority ;;
-    2) adb shell cmd notification set_dnd none ;;
-    3) adb shell cmd notification set_dnd alarms ;;
-    *) adb shell cmd notification set_dnd off ;;
-  esac >/dev/null 2>&1
-  zen_before=''
-}
+source "$REPO/android/e2e/guard-client.sh"
 record_start() {
-  if ! privacy_on; then
-    log "warning: Do Not Disturb or the status bar lock refused, no video tonight (the owner's notifications could show)"
-    privacy_off
+  if [ "$guard_mode" != private ]; then
+    log "warning: notification privacy unavailable, no video tonight"
     return 0
   fi
   # A film shows the phone's pickers until ffmpeg blacks them out: without it nothing is filmed.
@@ -209,11 +192,11 @@ record_start() {
   # would otherwise uncover that app in the film.
   adb shell input keyevent KEYCODE_HOME
   adb shell rm -f "$VIDEO_ON_PHONE"
-  adb shell "nohup screenrecord --time-limit 0 --size 540x1200 --bit-rate 1M $VIDEO_ON_PHONE >/dev/null 2>&1 &"
+  adb shell "nohup screenrecord --time-limit 0 --size 540x1200 --bit-rate 1M $VIDEO_ON_PHONE </dev/null >/dev/null 2>&1 & echo \$! >$guard_dir/recorder"
   # The host's clock, which Maestro's command timestamps use too: chapters are placed with it.
   video_start=$(date +%s.%N)
   sleep 1
-  if adb shell pidof screenrecord >/dev/null; then
+  if recorder_active; then
     log "recording the journey"
     # Which window has the focus, about every half second, for as long as it films: whatever is
     # not the e2e app (the launcher, a system picker, the shade, the share sheet) is blacked out
@@ -229,12 +212,14 @@ record_start() {
   else
     log "warning: screenrecord did not start, no video tonight"
     video_start=''
-    privacy_off
   fi
+}
+recorder_active() {
+  adb shell "tr '\000' '\n' </proc/\$(cat $guard_dir/recorder)/cmdline | grep -Fxq '$VIDEO_ON_PHONE'" 2>/dev/null
 }
 record_stop() {
   [ -n "$video_start" ] || return 0
-  adb shell pkill -INT screenrecord
+  recorder_active && adb shell "kill -INT \$(cat $guard_dir/recorder)"
   rm -f "$RUN/.filming"
   if [ -n "${focus_pid:-}" ]; then
     pkill -P "$focus_pid" 2>/dev/null || true
@@ -242,18 +227,23 @@ record_stop() {
     wait "$focus_pid" 2>/dev/null || true
   fi
   local waited=0
-  while adb shell pidof screenrecord >/dev/null && [ $waited -lt 30 ]; do sleep 1; waited=$((waited + 1)); done
-  adb pull "$VIDEO_ON_PHONE" "$RUN/journey-raw.mp4" >/dev/null 2>&1 || log "warning: the video could not be pulled"
-  adb shell rm -f "$VIDEO_ON_PHONE"
+  while recorder_active && [ $waited -lt 30 ]; do sleep 1; waited=$((waited + 1)); done
+  if [ "${1:-}" != discard ]; then
+    # Unlink before writing a single frame. Even SIGKILL during masking leaves no raw file.
+    local temp
+    if temp=$(mktemp "$RUN/.journey.XXXXXX") && exec 7<>"$temp" && rm "$temp" &&
+      adb exec-out cat "$VIDEO_ON_PHONE" >&7; then
+      raw_video=/proc/self/fd/7
+    else
+      log "warning: the video could not be pulled"
+    fi
+  fi
+  adb shell rm -f "$VIDEO_ON_PHONE" "$guard_dir/recorder"
   recorded_from=$video_start
   video_start=''
-  privacy_off
 }
 
-# 3. Leave the phone's animation scales alone, even if the run is interrupted.
-# The same Pixel runs the reader's app and its loaders and sheet transitions.
-# Held upright: the phone lies on a desk with auto-rotate on, and on 2026-12-12 it turned to
-# landscape mid-run and failed the offline flow.
+# 3. The phone owns the settings snapshot and expires it even if the host is killed.
 driver_pid=''
 stop_driver() {
   if [ -n "$driver_pid" ]; then
@@ -287,34 +277,30 @@ start_driver() {
   driver_pid=$!
 }
 
-rotation=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
-restore() {
+release_phone() {
   stop_driver
-  record_stop
-  privacy_off
+  record_stop discard
   adb shell 'rm -f /data/local/tmp/e2e-shot-*.raw'
-  adb shell cmd power set-fixed-performance-mode-enabled false >/dev/null 2>&1
-  adb shell settings put system accelerometer_rotation "${rotation:-1}"
-  # The offline flow's airplane mode, whatever became of the flow: never a phone offline all night.
-  adb shell cmd connectivity airplane-mode disable
-  adb shell svc wifi enable
   adb shell am force-stop $APP_ID
-  adb shell svc power stayon false
   adb shell input keyevent KEYCODE_SLEEP
+  guard_stop || { log "ERROR: could not confirm phone settings restoration"; return 1; }
+  log "phone settings restored"
+}
+restore() {
+  if [ -n "$guard_pid" ]; then release_phone || exit 1; fi
 }
 trap restore EXIT
+trap 'exit 1' HUP INT TERM
+guard_start || abort "could not arm the phone settings guard"
+log "phone settings guarded, animations disabled"
 # A night that died in the offline flow may have left airplane mode on.
 adb shell cmd connectivity airplane-mode disable
 adb shell svc wifi enable
 adb shell input keyevent KEYCODE_WAKEUP
-adb shell svc power stayon usb
 # The processor dozes between two taps: held at a steady speed, the screen is read twice as fast.
 # The app, a debug build interpreted at first, is compiled ahead: it starts a third faster (~4 s once).
-adb shell cmd power set-fixed-performance-mode-enabled true >/dev/null 2>&1
 adb shell cmd package compile -m speed -f $APP_ID >/dev/null 2>&1
 adb shell wm dismiss-keyguard
-adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 0
 
 # The cover the scan flow picks from the gallery: always the same bytes, so after the first
 # night the server answers from its scan cache (no Gemini call, see android/e2e/README.md).
@@ -452,12 +438,14 @@ if [ "$full_run" = 1 ]; then
   [ $monkey_status -ne 0 ] && status=1
 fi
 
+release_phone || status=1
+
 # The video's chapters: where each flow starts in it (Maestro's own timestamp of the flow's first
 # command, on this host's clock), written into the file for a player's chapter menu and into the
 # report for a session that jumps to a flow.
 video_report=''
-if [ -s "$RUN/journey-raw.mp4" ]; then
-  length=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$RUN/journey-raw.mp4" 2>/dev/null)
+if [ -s "$raw_video" ]; then
+  length=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$raw_video" 2>/dev/null)
   video_report=$(python3 - "$RUN" "$recorded_from" "${monkey_from:-}" "${length:-0}" <<'PY'
 import glob, json, os, sys
 run, start, monkey, length = sys.argv[1], float(sys.argv[2]), sys.argv[3], float(sys.argv[4] or 0)
@@ -486,7 +474,7 @@ PY
   masks=$(python3 "$REPO/android/e2e/video-masks.py" "$RUN" "$recorded_from" "${monkey_from:-}" "$APP_ID")
   log "video: masking $(wc -l <"$RUN/masks.txt" 2>/dev/null || echo 0) stretches"
   if [ -n "$masks" ] && command -v ffmpeg >/dev/null && nice ffmpeg -v error -y \
-      -i "$RUN/journey-raw.mp4" -i "$RUN/chapters.txt" -map 0:v -map_chapters 1 \
+      -i "$raw_video" -i "$RUN/chapters.txt" -map 0:v -map_chapters 1 \
       -vf "drawbox=enable='$masks':x=0:y=0:w=iw:h=ih:color=black:t=fill" -fps_mode passthrough \
       -c:v libx264 -preset ultrafast -crf 32 -movflags +faststart "$RUN/journey.mp4" 2>>"$RUN/run.log"; then
     log "video: masked"
@@ -494,7 +482,7 @@ PY
     log "warning: the video could not be masked, so it is not kept"
     rm -f "$RUN/journey.mp4"
   fi
-  rm -f "$RUN/journey-raw.mp4"
+  exec 7>&-
 fi
 
 # The screenshot library: every screen the journeys captured, one file per screen, replaced
