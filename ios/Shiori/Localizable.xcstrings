@@ -7945,6 +7945,22 @@
         }
       }
     },
+    "En cours de lecture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Currently reading"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours de lecture"
+          }
+        }
+      }
+    },
     "En cours · %lld sur %lld" : {
       "localizations" : {
         "en" : {

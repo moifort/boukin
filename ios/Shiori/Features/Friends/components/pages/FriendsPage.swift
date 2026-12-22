@@ -15,8 +15,9 @@ enum FriendsAction {
     case refresh
 }
 
-/// The avatars filter both the reading carousel and the shelves beneath it.
-/// With nobody picked, the book in view determines whose page opens.
+/// The avatars filter the shelves. One friend picked: their readings as a
+/// carousel over the rails. Nobody picked: a rail of each friend's latest
+/// reading leads the rails.
 struct FriendsPage: View {
     let friends: [Friend]
     let selected: String?
@@ -87,42 +88,46 @@ struct FriendsPage: View {
                 .accessibilityIdentifier("friends-avatars")
                 // Over the rails, so a welcome's confetti fall in front of them.
                 .zIndex(1)
-                if !shelf.reading.isEmpty {
-                    let index = readingIndex
-                    FriendReadingHero(
-                        entries: shelf.reading, index: index,
-                        owner: friends.first { $0.userId == shelf.reading[index].friendId },
-                        onTurn: { positions[selected] = $0 },
-                        onOpen: { entry in Task { await onAction(.openBook(entry)) } },
-                        onProfile: { friend in Task { await onAction(.openFriend(friend)) } }
-                    )
-                    .id(selected)
-                    .transition(.opacity)
-                } else if let last = shelf.finished.first {
-                    FriendLastReadHero(
-                        entry: last,
-                        owner: friends.first { $0.userId == last.friendId },
-                        isOne: isOne,
-                        onOpen: { Task { await onAction(.openBook(last)) } },
-                        onProfile: { friend in Task { await onAction(.openFriend(friend)) } }
-                    )
-                    .id(selected)
-                    .transition(.opacity)
-                } else if !isWaiting, !friends.isEmpty, !sharesNothing || soleFriend != nil {
-                    VStack(spacing: 14) {
-                        if !sharesNothing {
-                            Label("Aucune lecture en cours", systemImage: "book")
-                                .font(.headline)
-                                .foregroundStyle(.heroSecondary)
-                        }
-                        if let soleFriend {
-                            FriendProfileButton(friend: soleFriend) {
-                                Task { await onAction(.openFriend(soleFriend)) }
+                // One friend shown: their readings as a carousel. Every friend
+                // shown: a rail of each one's latest reading, with the others.
+                if isOne {
+                    if !shelf.reading.isEmpty {
+                        let index = readingIndex
+                        FriendReadingHero(
+                            entries: shelf.reading, index: index,
+                            owner: friends.first { $0.userId == shelf.reading[index].friendId },
+                            onTurn: { positions[selected] = $0 },
+                            onOpen: { entry in Task { await onAction(.openBook(entry)) } },
+                            onProfile: { friend in Task { await onAction(.openFriend(friend)) } }
+                        )
+                        .id(selected)
+                        .transition(.opacity)
+                    } else if let last = shelf.finished.first {
+                        FriendLastReadHero(
+                            entry: last,
+                            owner: friends.first { $0.userId == last.friendId },
+                            isOne: isOne,
+                            onOpen: { Task { await onAction(.openBook(last)) } },
+                            onProfile: { friend in Task { await onAction(.openFriend(friend)) } }
+                        )
+                        .id(selected)
+                        .transition(.opacity)
+                    } else if !isWaiting, !friends.isEmpty, !sharesNothing || soleFriend != nil {
+                        VStack(spacing: 14) {
+                            if !sharesNothing {
+                                Label("Aucune lecture en cours", systemImage: "book")
+                                    .font(.headline)
+                                    .foregroundStyle(.heroSecondary)
+                            }
+                            if let soleFriend {
+                                FriendProfileButton(friend: soleFriend) {
+                                    Task { await onAction(.openFriend(soleFriend)) }
+                                }
                             }
                         }
+                        .frame(maxWidth: .infinity)
+                        .transition(.opacity)
                     }
-                    .frame(maxWidth: .infinity)
-                    .transition(.opacity)
                 }
                 if sharesNothing {
                     nothingShared
@@ -176,6 +181,7 @@ struct FriendsPage: View {
     private var rails: some View {
         FriendShelfRails(
             shelf: shelf, friends: friends, isOne: isOne,
+            reading: isOne ? [] : latestReadings,
             onSeeAll: soleFriend.map { friend in
                 { filter in Task { await onAction(.openLibrary(friend, filter)) } }
             }
@@ -184,10 +190,15 @@ struct FriendsPage: View {
         }
     }
 
+    /// Every friend shown: each one's latest reading, the most recently active first.
+    private var latestReadings: [FriendsShelfEntry] { shelf.latestReadingPerFriend() }
+
     /// The colours under the avatars follow the book in view: the one being
-    /// read, else the last one finished.
+    /// read, else the last one finished. Every friend shown: the latest
+    /// reading of the friend active last.
     private var backdropURL: URL? {
-        if !shelf.reading.isEmpty { return shelf.reading[readingIndex].book.book.coverURL }
+        if !isOne, let latest = latestReadings.first { return latest.book.book.coverURL }
+        if isOne, !shelf.reading.isEmpty { return shelf.reading[readingIndex].book.book.coverURL }
         return (shelf.finished.first ?? shelf.favorites.first ?? shelf.pile.first)?.book.book.coverURL
     }
 }

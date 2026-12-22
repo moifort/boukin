@@ -101,6 +101,19 @@ struct FriendsShelf: Codable, Equatable, Sendable {
         let keep = { (entries: [FriendsShelfEntry]) in entries.filter { friendIds.contains($0.friendId) } }
         return FriendsShelf(reading: keep(reading), favorites: keep(favorites), finished: keep(finished), pile: keep(pile))
     }
+
+    /// Every friend's latest reading, one book each, for the friends who did
+    /// something with a book in progress in the last `days`: the most recently
+    /// active first.
+    func latestReadingPerFriend(days: Int = 30, now: Date = .now) -> [FriendsShelfEntry] {
+        let since = now.addingTimeInterval(-Double(days) * 86_400)
+        let latest = Dictionary(grouping: reading, by: \.friendId).compactMap { _, entries in
+            entries.max { $0.activityDate ?? .distantPast < $1.activityDate ?? .distantPast }
+        }
+        return latest
+            .filter { ($0.activityDate ?? .distantPast) >= since }
+            .sorted { ($0.activityDate ?? .distantPast) > ($1.activityDate ?? .distantPast) }
+    }
 }
 
 /// A book of the Amis tab, with whose shelf it is on.
@@ -117,6 +130,9 @@ struct FriendsShelfEntry: Identifiable, Codable, Equatable, Sendable {
     func avatar(among friends: [Friend]) -> AccountAvatar {
         friends.first { $0.userId == friendId }?.avatar ?? book.ownerAvatar
     }
+
+    /// When its friend last did anything with it, else when they opened it.
+    var activityDate: Date? { book.lastActivityAt ?? book.book.startedAt ?? book.book.shelvedAt }
 }
 
 /// A book on a friend's shelf, and whether the reader already owns the story —
