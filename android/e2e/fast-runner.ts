@@ -527,7 +527,7 @@ class AndroidFastDriver {
     this.port = port;
   }
 
-  adb(args: string[]): { stdout: string; stderr: string; exitCode: number } {
+  adb(args: string[]): { stdout: string; stderr: string; exitCode: number | null } {
     const res = Bun.spawnSync(["adb", "-s", this.serial, ...args], {
       stdin: "ignore",
       stdout: "pipe",
