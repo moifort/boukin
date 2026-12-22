@@ -2,14 +2,14 @@
 /**
  * Fast Android E2E runner for Maestro YAML flows.
  *
- * Talks directly to Maestro's on-device gRPC instrumentation server (dev.mobile.maestro.test)
- * over HTTP/2 + ADB, eliminating Maestro CLI's ~3.5s per-tap settle loops, 7s conditional
- * notVisible timeouts, and 35s JVM startup overhead while preserving full Maestro YAML
- * semantics, JUnit XML, commands.json (for video chapters & masking), and screenshots.
+ * Talks directly to Maestro's on-device gRPC driver (dev.mobile.maestro.test) and to adb, and waits
+ * on the frames the app draws rather than on fixed delays (see README.md, "Running"). Keeps Maestro's
+ * YAML semantics, JUnit XML, commands.json (video chapters and masking) and screenshots.
  */
 import http2 from "node:http2";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 
 // ---------- Protobuf helpers (minimal wire encoder/decoder for maestro_android.proto) ----------
 
@@ -112,6 +112,7 @@ export interface UiNode {
   contentDesc: string;
   hintText: string;
   resourceId: string;
+  packageName: string;
   className: string;
   clickable: boolean;
   enabled: boolean;
@@ -169,6 +170,7 @@ export function parseHierarchy(xml: string): UiNode[] {
     let contentDesc = "";
     let hintText = "";
     let resourceId = "";
+    let packageName = "";
     let className = "";
     let clickable = false;
     let enabled = true;
@@ -187,6 +189,7 @@ export function parseHierarchy(xml: string): UiNode[] {
         case "content-desc": contentDesc = unescapeXml(v); break;
         case "hintText": hintText = unescapeXml(v); break;
         case "resource-id": resourceId = unescapeXml(v); break;
+        case "package": packageName = v; break;
         case "class": className = v; break;
         case "clickable": clickable = v === "true"; break;
         case "enabled": enabled = v !== "false"; break;
@@ -203,6 +206,7 @@ export function parseHierarchy(xml: string): UiNode[] {
       contentDesc,
       hintText,
       resourceId,
+      packageName,
       className,
       clickable,
       enabled,
@@ -458,9 +462,76 @@ export function pickNode(
   return matches[idx] ?? null;
 }
 
+/**
+ * What the screen shows and where, as one string: two equal signatures in a row mean nothing moves
+ * any more. The system bars are left out, their clock and icons change on their own.
+ */
+export function screenSignature(nodes: UiNode[]): string {
+  const parts: string[] = [];
+  for (const n of nodes) {
+    if (n.packageName === "com.android.systemui") continue;
+    const b = n.bounds;
+    if (b.w <= 0 || b.h <= 0) continue;
+    parts.push(`${n.text}|${n.contentDesc}|${n.checked ? 1 : 0}${n.focused ? 1 : 0}|${b.x1},${b.y1},${b.x2},${b.y2}`);
+  }
+  return parts.join("\n");
+}
+
+function sameBounds(a: UiNode | null, b: UiNode | null): boolean {
+  if (!a || !b) return false;
+  return (
+    a.bounds.x1 === b.bounds.x1 && a.bounds.y1 === b.bounds.y1 && a.bounds.x2 === b.bounds.x2 && a.bounds.y2 === b.bounds.y2
+  );
+}
+
+const PNG_CRC = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4, "latin1");
+  data.copy(out, 8);
+  let crc = 0xffffffff;
+  for (let i = 4; i < 8 + data.length; i++) crc = PNG_CRC[(crc ^ out[i]) & 0xff] ^ (crc >>> 8);
+  out.writeUInt32BE((crc ^ 0xffffffff) >>> 0, 8 + data.length);
+  return out;
+}
+
+/** `screencap`'s raw output (a 16-byte header, then RGBA rows) as a PNG file. */
+export async function rawScreenToPng(raw: Buffer): Promise<Buffer> {
+  const w = raw.readUInt32LE(0);
+  const h = raw.readUInt32LE(4);
+  const format = raw.readUInt32LE(8);
+  if (format !== 1 || raw.length !== 16 + w * h * 4) throw new Error(`Unexpected raw screen ${w}x${h}, format ${format}`);
+  const stride = w * 4;
+  const rows = Buffer.alloc((stride + 1) * h);
+  for (let y = 0; y < h; y++) raw.copy(rows, y * (stride + 1) + 1, 16 + y * stride, 16 + (y + 1) * stride);
+  const packed = await new Promise<Buffer>((resolve, reject) =>
+    zlib.deflate(rows, { level: 3 }, (error, out) => (error ? reject(error) : resolve(out))),
+  );
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk("IHDR", head),
+    pngChunk("IDAT", packed),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 // ---------- ADB & gRPC Driver ----------
 
-class AndroidFastDriver {
+export class AndroidFastDriver {
   serial: string;
   port: number;
   client: http2.ClientHttp2Session | null = null;
@@ -470,14 +541,33 @@ class AndroidFastDriver {
   height = 2400;
   defaultIme = "";
   maestroImeEnabled = false;
-  private cachedHierarchy: { nodes: UiNode[]; at: number } | null = null;
+  private lastLook = "";
+
+  /** Where the run's time goes, by kind of wait, printed at its end. */
+  readonly spent: Record<string, { times: number; ms: number }> = {};
+
+  private async timed<T>(kind: string, work: () => Promise<T>): Promise<T> {
+    const start = performance.now();
+    try {
+      return await work();
+    } finally {
+      this.spent[kind] ??= { times: 0, ms: 0 };
+      this.spent[kind].times++;
+      this.spent[kind].ms += performance.now() - start;
+    }
+  }
+
+  /** The app under test, whose drawn frames tell when its screen changes. */
+  appId = "";
+  private seen: { nodes: UiNode[]; state: string; rest: boolean; at: number } | null = null;
   private shellProc: ReturnType<typeof Bun.spawn> | null = null;
   private shellReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private shellBuf = "";
   private shellSeq = 0;
 
   invalidateCache(): void {
-    this.cachedHierarchy = null;
+    this.seen = null;
+    this.lastLook = "";
   }
 
   private async ensureShell(): Promise<void> {
@@ -491,7 +581,16 @@ class AndroidFastDriver {
     this.shellBuf = "";
   }
 
-  async adbShellAsync(cmd: string): Promise<string> {
+  private shellTurn: Promise<unknown> = Promise.resolve();
+
+  /** One command at a time: a capture saved in the background shares this shell with the steps. */
+  adbShellAsync(cmd: string): Promise<string> {
+    const turn = this.shellTurn.then(() => this.shellCommand(cmd));
+    this.shellTurn = turn.catch(() => {});
+    return turn;
+  }
+
+  private async shellCommand(cmd: string): Promise<string> {
     try {
       await this.ensureShell();
       const marker = `__E2E_END_${++this.shellSeq}__`;
@@ -653,21 +752,15 @@ class AndroidFastDriver {
     }
   }
 
-  async viewHierarchy(maxCacheMs = 0): Promise<UiNode[]> {
-    // Validated across consecutive read-only steps; immediately invalidated by every mutating
-    // action and by polled transitions (extendedWaitUntil/scrollUntilVisible).
-    if (maxCacheMs > 0 && this.cachedHierarchy && Date.now() - this.cachedHierarchy.at < maxCacheMs) {
-      return this.cachedHierarchy.nodes;
-    }
+  /** The accessibility tree, read now: 0.4 to 1 s on a full page. `screen()` reads it only when needed. */
+  async viewHierarchy(): Promise<UiNode[]> {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const res = await this.grpcCall("viewHierarchy", new Uint8Array(), 10000);
         const f = decodeProtoFields(res);
         const raw = f.get(1)?.[0];
         const xml = Buffer.isBuffer(raw) ? raw.toString("utf8") : "";
-        const nodes = parseHierarchy(xml);
-        this.cachedHierarchy = { nodes, at: Date.now() };
-        return nodes;
+        return parseHierarchy(xml);
       } catch (e) {
         if (attempt === 2) throw e;
         await this.ensureConnected();
@@ -677,11 +770,63 @@ class AndroidFastDriver {
     return [];
   }
 
+  /**
+   * The frames the app has drawn and the window that has the focus (~0.1 s). While neither moves the
+   * screen is the same, so a tree read before still holds. Empty while no window has the focus.
+   */
+  async state(): Promise<string> {
+    const out = await this.adbShellAsync(
+      `dumpsys gfxinfo ${this.appId} 2>/dev/null | grep -m1 'Total frames' & dumpsys window 2>/dev/null | grep -m1 mCurrentFocus; wait`,
+    );
+    const focus = /mCurrentFocus=Window\{([^}]*)\}/.exec(out)?.[1];
+    return focus ? `${/frames rendered: (\d+)/.exec(out)?.[1] ?? "-"} ${focus}` : "";
+  }
+
+  /** Waits until nothing is drawn between two looks. False when it never rests within `maxMs`. */
+  async quiet(maxMs = 1500): Promise<{ rest: boolean; state: string }> {
+    const deadline = Date.now() + maxMs;
+    // What the last action's answer was read as counts for the first look.
+    let state = this.lastLook || (await this.state());
+    this.lastLook = "";
+    while (true) {
+      const next = await this.state();
+      if (next && next === state) return { rest: true, state };
+      state = next;
+      if (Date.now() >= deadline) return { rest: false, state };
+    }
+  }
+
+  /**
+   * What is on screen once it rests. `rest` is false when it cannot be told: the app keeps drawing,
+   * or the window is a system one (account chooser, pickers, share sheet), whose frames are not
+   * counted. The caller then reads twice before it trusts a position.
+   */
+  async screen(): Promise<{ nodes: UiNode[]; rest: boolean }> {
+    const { seen } = this;
+    if (seen?.rest && Date.now() - seen.at < 2500 && (await this.state()) === seen.state) return seen;
+    const { rest, state } = await this.timed("waiting for the screen to rest", () => this.quiet(450));
+    // The state is taken before the reading: whatever is drawn during it makes the next look read again.
+    const nodes = await this.timed("reading the screen", () => this.viewHierarchy());
+    this.seen = { nodes, state, rest: rest && state.includes(`${this.appId}/`), at: Date.now() };
+    return this.seen;
+  }
+
+  /** After an action, waits for the screen to answer it, or `maxMs` when it changes nothing. */
+  async waitForChange(before: string, maxMs: number): Promise<void> {
+    await this.timed("waiting for an answer to an action", async () => {
+      const deadline = Date.now() + maxMs;
+      while (Date.now() < deadline) {
+        this.lastLook = await this.state();
+        if (this.lastLook !== before) return;
+      }
+    });
+  }
+
   async tap(x: number, y: number): Promise<void> {
     this.invalidateCache();
     const rx = Math.max(0, Math.min(this.width - 1, Math.round(x)));
     const ry = Math.max(0, Math.min(this.height - 1, Math.round(y)));
-    await this.grpcCall("tap", Buffer.concat([encodeInt(1, rx), encodeInt(2, ry)]));
+    await this.timed("tapping", () => this.adbShellAsync(`input tap ${rx} ${ry}`));
   }
 
   async longPress(x: number, y: number): Promise<void> {
@@ -698,35 +843,51 @@ class AndroidFastDriver {
     );
   }
 
-  async screenshot(): Promise<Buffer> {
-    const res = await this.grpcCall("screenshot", new Uint8Array(), 10000);
-    const f = decodeProtoFields(res);
-    const bytes = f.get(1)?.[0];
-    if (Buffer.isBuffer(bytes) && bytes.length > 100) return bytes;
-    const raw = Bun.spawnSync(["adb", "-s", this.serial, "exec-out", "screencap", "-p"], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
+  private shots = 0;
+  private pulls: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Captures the screen on the phone (~0.3 s, against 1.5 s for a PNG made there) and returns;
+   * the pull and the compression go on behind the next steps, one capture at a time.
+   */
+  async screenshotTo(outPath: string): Promise<{ saved: Promise<void> }> {
+    const onPhone = `/data/local/tmp/e2e-shot-${process.pid}-${++this.shots}.raw`;
+    await this.adbShellAsync(`screencap ${onPhone}`);
+    const saved = this.pulls.then(async () => {
+      const local = `${outPath}.raw`;
+      await fs.promises.mkdir(path.dirname(outPath), { recursive: true });
+      const pull = Bun.spawn(["adb", "-s", this.serial, "pull", onPhone, local], {
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+      });
+      await pull.exited;
+      try {
+        await fs.promises.writeFile(outPath, await rawScreenToPng(await fs.promises.readFile(local)));
+      } finally {
+        await fs.promises.rm(local, { force: true });
+        await this.adbShellAsync(`rm -f ${onPhone}`);
+      }
     });
-    return Buffer.from(raw.stdout);
+    this.pulls = saved.catch(() => {});
+    return { saved };
   }
 
   async inputText(text: string): Promise<void> {
     this.invalidateCache();
-    // Short printable ASCII goes directly via gRPC inputText (keeps Gboard visible, e.g. 76-sheet-keyboard)
-    const isShortAscii = text.length <= 10 && /^[\x20-\x7e]+$/.test(text);
-    if (isShortAscii) {
-      await this.grpcCall("inputText", encodeString(1, text), 15000);
+    // Plain ASCII is typed as keys, which keeps the phone's own keyboard up (76-sheet-keyboard).
+    if (/^[\x20-\x7e]+$/.test(text) && !text.includes("%")) {
+      await this.adbShellAsync(`input text '${text.replace(/ /g, "%s").replace(/'/g, "'\\''")}'`);
       return;
     }
-    // Non-ASCII or long text: commit atomically via Maestro's Unicode IME receiver (~300ms vs 3-5s)
+    // Accents: committed at once by Maestro's own keyboard, which must be bound to the field first.
     if (!this.maestroImeEnabled) {
       await this.adbShellAsync("ime enable dev.mobile.maestro/.input.MaestroInputMethodService >/dev/null 2>&1");
       this.maestroImeEnabled = true;
     }
     const prev = (await this.adbShellAsync("settings get secure default_input_method")) || this.defaultIme;
     await this.adbShellAsync("ime set dev.mobile.maestro/.input.MaestroInputMethodService >/dev/null 2>&1");
-    await Bun.sleep(100);
+    await Bun.sleep(350);
     const b64 = Buffer.from(text, "utf8").toString("base64");
     await this.adbShellAsync(
       `am broadcast -a dev.mobile.maestro.ime.commitText -n dev.mobile.maestro/.receivers.UnicodeInputReceiver --es textBase64 '${b64}' >/dev/null 2>&1`,
@@ -744,7 +905,7 @@ class AndroidFastDriver {
       await this.adbShellAsync("input keycombination 113 29 && input keyevent 67");
       await Bun.sleep(80);
       // Safety tail erase in case a custom input ignored Ctrl+A
-      const nodes = await this.viewHierarchy(0);
+      const { nodes } = await this.screen();
       const focused = nodes.find((n) => n.focused);
       if (!focused || focused.text.length === 0) return;
       // Fallback: move to end and erase exact remaining length
@@ -877,6 +1038,8 @@ export class FlowRunner {
   seq = 0;
   flowArtifactDir: string;
   pendingWrites: Promise<void>[] = [];
+  /** When a share sheet's Copy was last tapped: Android then floats a card over the screen's bottom. */
+  copiedAt = 0;
 
   constructor(driver: AndroidFastDriver, flowArtifactDir: string) {
     this.driver = driver;
@@ -927,7 +1090,8 @@ export class FlowRunner {
       if (c.true === "false" || c.true === "") return false;
       return this.evalConditionJs(String(c.true), env);
     }
-    const nodes = await this.driver.viewHierarchy(1200);
+    // A dialog or a page still coming in would be taken for absent.
+    const { nodes } = await this.driver.screen();
     if (c.visible !== undefined) {
       return pickNode(nodes, c.visible, this.driver.width, this.driver.height) !== null;
     }
@@ -941,23 +1105,58 @@ export class FlowRunner {
     sel: string | SelectorObj,
     wantVisible: boolean,
     timeoutMs: number,
-    initialCacheMs = 1200,
-  ): Promise<{ ok: boolean; node: UiNode | null; waited: boolean }> {
+  ): Promise<{ ok: boolean; node: UiNode | null }> {
     const deadline = Date.now() + timeoutMs;
-    let first = true;
     while (true) {
-      const nodes = await this.driver.viewHierarchy(first ? initialCacheMs : 0);
-      const wasFirst = first;
-      first = false;
+      const { nodes } = await this.driver.screen();
       const node = pickNode(nodes, sel, this.driver.width, this.driver.height);
-      if (wantVisible ? node !== null : node === null) {
-        return { ok: true, node, waited: !wasFirst };
-      }
-      if (Date.now() >= deadline) {
-        return { ok: false, node, waited: true };
-      }
-      await Bun.sleep(60);
+      if (wantVisible ? node !== null : node === null) return { ok: true, node };
+      if (Date.now() >= deadline) return { ok: false, node };
     }
+  }
+
+  /**
+   * Waits for an element that no longer moves, on a screen at rest: a tap on a position read during
+   * a transition lands on whatever comes there (the other Google account, the next menu row).
+   */
+  private async restingElement(sel: string | SelectorObj, timeoutMs: number): Promise<UiNode | null> {
+    const { width, height } = this.driver;
+    const deadline = Date.now() + timeoutMs;
+    while (true) {
+      const { nodes, rest } = await this.driver.screen();
+      const node = pickNode(nodes, sel, width, height);
+      if (node && rest) return node;
+      if (node) {
+        const again = pickNode(await this.driver.viewHierarchy(), sel, width, height);
+        if (again && (sameBounds(node, again) || Date.now() >= deadline)) return again;
+      } else if (Date.now() >= deadline) return null;
+    }
+  }
+
+  /** Waits for a text field to hold the focus: text sent before it is lost, or lands in the previous one. */
+  private async waitForField(): Promise<UiNode | null> {
+    const deadline = Date.now() + 2500;
+    while (true) {
+      const { nodes } = await this.driver.screen();
+      const field = nodes.find((n) => n.focused && n.className.includes("EditText")) ?? null;
+      if (field || Date.now() >= deadline) return field;
+    }
+  }
+
+  /** Types, and types again when the field shows nothing new: a keyboard just bound can drop it all. */
+  private async typeInField(text: string): Promise<void> {
+    const before = await this.waitForField();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await this.driver.inputText(text);
+      if (!before) return;
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline) {
+        const { nodes } = await this.driver.screen();
+        const field = nodes.find((n) => n.focused && n.className.includes("EditText"));
+        if (!field || field.text !== before.text) return;
+      }
+    }
+    throw new Error(`The field did not take the text: "${text}"`);
   }
 
   private record(
@@ -1049,60 +1248,47 @@ export class FlowRunner {
             sel.rightOf === undefined &&
             sel.checked === undefined;
 
+          let x: number;
+          let y: number;
           if (hasOnlyPoint) {
-            // Raw coordinate taps have no selector to wait for; let any preceding menu or
-            // form expansion animation finish laying out the target at these coordinates.
-            await Bun.sleep(280);
-            const [x, y] = parsePercentPoint(sel.point!, this.driver.width, this.driver.height);
-            await this.driver.tap(x, y);
-            await Bun.sleep(60);
+            [x, y] = parsePercentPoint(sel.point!, this.driver.width, this.driver.height);
           } else {
-            const timeout = sel.optional ? 1000 : 17000;
-            // Reuse static cache (invalidated by every mutating command and polled transition)
-            const { ok, node, waited } = await this.waitForSelector(sel, true, timeout, 1500);
-            if (!ok || !node) {
+            let target = await this.restingElement(sel, sel.optional ? 1000 : 17000);
+            if (!target) {
               if (sel.optional) {
                 this.record(this.toVideoMaskCommand(name, arg), "SKIPPED", ts, depth);
                 return;
               }
               throw new Error(`Element not found: ${this.formatSelectorForLog(sel)}`);
             }
-            // If the element just appeared during polling (e.g. sheet/activity entrance), give it
-            // a brief settle and re-read bounds so the tap lands on its resting position.
-            let target = node;
-            if (waited) {
-              await Bun.sleep(100);
-              const freshNodes = await this.driver.viewHierarchy(0);
-              const fresh = pickNode(freshNodes, sel, this.driver.width, this.driver.height);
-              if (fresh) target = fresh;
-            }
-            // If Android's floating clipboard overlay (after Share > Copy) covers a bottom button
-            // like "Continuer avec Google", wait for it to fade before tapping.
-            if (target.bounds.y2 > this.driver.height * 0.82) {
-              const checkNodes = await this.driver.viewHierarchy(1500);
-              const clipOverlay = checkNodes.find(
-                (n) =>
-                  n.resourceId.includes("clipboard") &&
-                  isVisibleNode(n, this.driver.width, this.driver.height),
-              );
-              if (clipOverlay) {
-                const clipDeadline = Date.now() + 4500;
-                while (Date.now() < clipDeadline) {
-                  await Bun.sleep(250);
-                  const ns = await this.driver.viewHierarchy(0);
-                  if (!ns.some((n) => n.resourceId.includes("clipboard"))) break;
-                }
+            // Android's floating clipboard card (after Share > Copy) covers a bottom button such as
+            // "Continuer avec Google": it is waited out.
+            if (Date.now() - this.copiedAt < 15000 && target.bounds.y2 > this.driver.height * 0.82) {
+              const clipDeadline = Date.now() + 8000;
+              const covered = (nodes: UiNode[]) =>
+                nodes.some(
+                  (n) => n.resourceId.includes("clipboard") && isVisibleNode(n, this.driver.width, this.driver.height),
+                );
+              if (covered(await this.driver.viewHierarchy())) {
+                while (Date.now() < clipDeadline && covered(await this.driver.viewHierarchy()));
+                target = (await this.restingElement(sel, 3000)) ?? target;
               }
             }
-            let x = target.bounds.cx;
-            let y = target.bounds.cy;
+            x = target.bounds.cx;
+            y = target.bounds.cy;
             if (sel.point) {
               [x, y] = parsePercentPoint(sel.point, target.bounds.w, target.bounds.h, target.bounds.x1, target.bounds.y1);
             }
-            await this.driver.tap(x, y);
-            // Android's share-sheet Copy action writes the clipboard asynchronously before closing
-            const postWait = sel.id?.includes("intentresolver:id/copy") ? 450 : 120;
-            await Bun.sleep(postWait);
+          }
+          const { state } = hasOnlyPoint ? await this.driver.quiet(2000) : { state: await this.driver.state() };
+          await this.driver.tap(x, y);
+          // The next step must not read the screen this tap is about to replace. An optional tap (a
+          // tab tapped again) often changes nothing.
+          await this.driver.waitForChange(state, sel.optional ? 250 : 1000);
+          // Android's share sheet writes the clipboard on its own time before it closes.
+          if (sel.id?.includes("intentresolver:id/copy")) {
+            await Bun.sleep(450);
+            this.copiedAt = Date.now();
           }
           this.record(this.toVideoMaskCommand(name, arg), "COMPLETED", ts, depth);
           break;
@@ -1110,8 +1296,8 @@ export class FlowRunner {
 
         case "longPressOn": {
           const sel = normalizeSelector(arg);
-          const { ok, node } = await this.waitForSelector(sel, true, 8000);
-          if (!ok || !node) throw new Error(`Element not found for longPressOn: ${this.formatSelectorForLog(sel)}`);
+          const node = await this.restingElement(sel, 17000);
+          if (!node) throw new Error(`Element not found for longPressOn: ${this.formatSelectorForLog(sel)}`);
           await this.driver.longPress(node.bounds.cx, node.bounds.cy);
           await Bun.sleep(150);
           this.record({ longPressOn: arg }, "COMPLETED", ts, depth);
@@ -1120,7 +1306,7 @@ export class FlowRunner {
 
         case "assertVisible": {
           const sel = normalizeSelector(arg);
-          const { ok } = await this.waitForSelector(sel, true, 5000);
+          const { ok } = await this.waitForSelector(sel, true, 10000);
           if (!ok) {
             if (sel.optional) {
               this.record({ assertVisible: arg }, "SKIPPED", ts, depth);
@@ -1134,7 +1320,7 @@ export class FlowRunner {
 
         case "assertNotVisible": {
           const sel = normalizeSelector(arg);
-          const { ok } = await this.waitForSelector(sel, false, 3000);
+          const { ok } = await this.waitForSelector(sel, false, 5000);
           if (!ok) {
             if (sel.optional) {
               this.record({ assertNotVisible: arg }, "SKIPPED", ts, depth);
@@ -1150,7 +1336,7 @@ export class FlowRunner {
           const timeout = Number(arg.timeout ?? 15000);
           const wantVisible = arg.visible !== undefined;
           const target = wantVisible ? arg.visible : arg.notVisible;
-          const { ok, waited } = await this.waitForSelector(target, wantVisible, timeout);
+          const { ok } = await this.waitForSelector(target, wantVisible, timeout);
           if (!ok) {
             if (arg.optional) {
               this.record({ extendedWaitUntil: arg }, "SKIPPED", ts, depth);
@@ -1159,11 +1345,6 @@ export class FlowRunner {
             throw new Error(
               `Assertion is false: ${this.formatSelectorForLog(target)} is ${wantVisible ? "visible" : "not visible"}`,
             );
-          }
-          // If the target just appeared mid-transition, let the page finish settling and force fresh bounds next
-          if (waited) {
-            await Bun.sleep(100);
-            this.driver.invalidateCache();
           }
           this.record({ extendedWaitUntil: arg }, "COMPLETED", ts, depth);
           break;
@@ -1177,45 +1358,43 @@ export class FlowRunner {
           const deadline = Date.now() + timeout;
           const W = this.driver.width;
           const H = this.driver.height;
-          let first = true;
-          let scrolled = false;
           let prevFoundCy: number | null = null;
+          let prevSignature = "";
+          let way = dir;
+          let turns = 0;
 
           while (true) {
-            const nodes = await this.driver.viewHierarchy(first ? 800 : 0);
-            first = false;
+            // Each look is at a list at rest: a fling still running would move what is found.
+            const { nodes } = await this.driver.screen();
             const found = pickNode(nodes, element, W, H);
             const inSafeBand = found && found.bounds.cy >= H * 0.08 && found.bounds.cy <= H * 0.84;
             if (found && inSafeBand) {
               if (centerElement && (found.bounds.cy > H * 0.74 || found.bounds.cy < H * 0.16)) {
                 const dy = found.bounds.cy > H * 0.74 ? -Math.round(H * 0.24) : Math.round(H * 0.24);
                 await this.driver.swipe(W * 0.5, H * 0.5, W * 0.5, H * 0.5 + dy, 300);
-                scrolled = true;
               }
               break;
             }
-            // End-of-scroll detection: if the element is already visible and a swipe did not
-            // move it (e.g. bottom of a form), stop immediately instead of spinning until timeout.
-            if (found && prevFoundCy !== null && Math.abs(found.bounds.cy - prevFoundCy) < 12) {
-              break;
-            }
+            // Visible but the last swipe did not move it: the end of the page, it is as good as it gets.
+            if (found && prevFoundCy !== null && Math.abs(found.bounds.cy - prevFoundCy) < 12) break;
             prevFoundCy = found ? found.bounds.cy : null;
             if (Date.now() >= deadline) {
               if (found) break;
               throw new Error(`Element not found after scrolling ${dir}: ${this.formatSelectorForLog(element)}`);
             }
-            scrolled = true;
+            // The end of the page without it: a block that loaded late may have come in behind, so
+            // the page is read back the other way.
+            const signature = screenSignature(nodes);
+            if (!found && signature === prevSignature && turns < 3) {
+              way = { DOWN: "UP", UP: "DOWN", LEFT: "RIGHT", RIGHT: "LEFT" }[way] ?? way;
+              turns++;
+            }
+            prevSignature = signature;
             // Controlled 310ms swipe: keeps tall fields (e.g. RÉSUMÉ..PUBLICATION) in view without fling
-            if (dir === "DOWN") await this.driver.swipe(W * 0.5, H * 0.72, W * 0.5, H * 0.34, 310);
-            else if (dir === "UP") await this.driver.swipe(W * 0.5, H * 0.30, W * 0.5, H * 0.68, 310);
-            else if (dir === "RIGHT") await this.driver.swipe(W * 0.82, H * 0.5, W * 0.18, H * 0.5, 300);
-            else if (dir === "LEFT") await this.driver.swipe(W * 0.18, H * 0.5, W * 0.82, H * 0.5, 300);
-            await Bun.sleep(120);
-          }
-          if (scrolled) {
-            // Ensure list momentum fully stopped and next tap reads resting coordinates
-            await Bun.sleep(150);
-            this.driver.invalidateCache();
+            if (way === "DOWN") await this.driver.swipe(W * 0.5, H * 0.72, W * 0.5, H * 0.34, 310);
+            else if (way === "UP") await this.driver.swipe(W * 0.5, H * 0.30, W * 0.5, H * 0.68, 310);
+            else if (way === "RIGHT") await this.driver.swipe(W * 0.82, H * 0.5, W * 0.18, H * 0.5, 300);
+            else if (way === "LEFT") await this.driver.swipe(W * 0.18, H * 0.5, W * 0.82, H * 0.5, 300);
           }
           this.record({ scrollUntilVisible: arg }, "COMPLETED", ts, depth);
           break;
@@ -1224,8 +1403,8 @@ export class FlowRunner {
         case "scroll": {
           const W = this.driver.width;
           const H = this.driver.height;
+          await this.driver.quiet();
           await this.driver.swipe(W * 0.5, H * 0.76, W * 0.5, H * 0.24, 240);
-          await Bun.sleep(150);
           this.record({ scroll: true }, "COMPLETED", ts, depth);
           break;
         }
@@ -1234,6 +1413,7 @@ export class FlowRunner {
           const W = this.driver.width;
           const H = this.driver.height;
           const dur = Number(arg.duration ?? 250);
+          await this.driver.quiet();
           if (arg.start && arg.end) {
             const [x1, y1] = parsePercentPoint(String(arg.start), W, H);
             const [x2, y2] = parsePercentPoint(String(arg.end), W, H);
@@ -1246,27 +1426,27 @@ export class FlowRunner {
             else if (dir === "LEFT") await this.driver.swipe(W * 0.85, H * 0.5, W * 0.15, H * 0.5, dur);
             else if (dir === "RIGHT") await this.driver.swipe(W * 0.15, H * 0.5, W * 0.85, H * 0.5, dur);
           }
-          await Bun.sleep(120);
           this.record({ swipe: arg }, "COMPLETED", ts, depth);
           break;
         }
 
         case "back": {
+          const { state } = await this.driver.quiet();
           await this.driver.back();
-          await Bun.sleep(280);
+          await this.driver.waitForChange(state, 1000);
           this.record({ back: true }, "COMPLETED", ts, depth);
           break;
         }
 
         case "inputText": {
-          await this.driver.inputText(String(arg));
-          await Bun.sleep(100);
+          await this.typeInField(String(arg));
           this.record({ inputText: arg }, "COMPLETED", ts, depth);
           break;
         }
 
         case "eraseText": {
           const count = Number(arg ?? 50);
+          await this.waitForField();
           await this.driver.eraseText(count);
           this.record({ eraseText: count }, "COMPLETED", ts, depth);
           break;
@@ -1319,11 +1499,7 @@ export class FlowRunner {
         }
 
         case "waitForAnimationToEnd": {
-          const requested = Number(arg?.timeout ?? 1500);
-          // Navigation transitions (<=3000ms, e.g. tab/home) only need a brief settle;
-          // screenshot captures (5000ms, shot.yaml) get extra time for cover fade-in.
-          await Bun.sleep(requested >= 4500 ? 420 : 200);
-          this.driver.invalidateCache();
+          await this.driver.quiet(Math.min(Number(arg?.timeout ?? 1500), 2000));
           this.record({ waitForAnimationToEnd: arg }, "COMPLETED", ts, depth);
           break;
         }
@@ -1335,10 +1511,8 @@ export class FlowRunner {
             "takeScreenshot",
             relPath.endsWith(".png") ? relPath : `${relPath}.png`,
           );
-          const png = await this.driver.screenshot();
-          this.pendingWrites.push(
-            fs.promises.mkdir(path.dirname(outPath), { recursive: true }).then(() => fs.promises.writeFile(outPath, png)),
-          );
+          await this.driver.quiet(1000);
+          this.pendingWrites.push((await this.driver.screenshotTo(outPath)).saved);
           this.record({ takeScreenshot: relPath }, "COMPLETED", ts, depth);
           break;
         }
@@ -1500,6 +1674,7 @@ async function main() {
   fs.mkdirSync(batchDir, { recursive: true });
 
   const driver = new AndroidFastDriver(device);
+  driver.appId = env.APP_ID ?? "";
   const results: Array<{ name: string; file: string; time: number; ok: boolean; error?: string }> = [];
   let anyFailed = false;
 
@@ -1524,12 +1699,16 @@ async function main() {
         ok = false;
         errMsg = e?.message ? String(e.message) : String(e);
         anyFailed = true;
-        // Capture failure screenshot outside takeScreenshot/
+        // The failed screen, outside takeScreenshot/, and what the app shows on it as text (the
+        // app's own nodes only: a system sheet lists the phone's contacts and accounts).
         try {
-          const failDir = path.join(flowDir, "screenshots");
-          fs.mkdirSync(failDir, { recursive: true });
-          const png = await driver.screenshot();
-          fs.writeFileSync(path.join(failDir, `step-${String(runner.seq).padStart(3, "0")}-failure.png`), png);
+          const failed = path.join(flowDir, "screenshots", `step-${String(runner.seq).padStart(3, "0")}-failure`);
+          runner.pendingWrites.push((await driver.screenshotTo(`${failed}.png`)).saved);
+          const shown = (await driver.viewHierarchy())
+            .filter((n) => n.packageName === env.APP_ID && (n.text || n.contentDesc || n.resourceId))
+            .map((n) => `${n.bounds.x1},${n.bounds.y1} ${n.bounds.w}x${n.bounds.h} ${n.text || n.contentDesc || n.resourceId}`);
+          fs.mkdirSync(path.dirname(failed), { recursive: true });
+          fs.writeFileSync(`${failed}.txt`, `${shown.join("\n")}\n`);
         } catch {}
       } finally {
         if (Array.isArray(header.onFlowComplete)) {
@@ -1539,7 +1718,9 @@ async function main() {
             console.error(`  onFlowComplete warning (${flowName}): ${ce?.message ?? ce}`);
           }
         }
-        await Promise.all(runner.pendingWrites);
+        for (const write of await Promise.allSettled(runner.pendingWrites)) {
+          if (write.status === "rejected") console.error(`  capture lost (${flowName}): ${write.reason}`);
+        }
         fs.writeFileSync(path.join(flowDir, "commands.json"), JSON.stringify(runner.records));
       }
 
@@ -1554,6 +1735,8 @@ async function main() {
     }
   } finally {
     driver.close();
+    const spent = Object.entries(driver.spent).sort(([, a], [, b]) => b.ms - a.ms);
+    console.log(`Time: ${spent.map(([kind, { times, ms }]) => `${kind} ${Math.round(ms / 1000)}s (${times})`).join(", ")}`);
   }
 
   if (junitOut) {

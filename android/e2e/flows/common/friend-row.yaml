@@ -1,11 +1,11 @@
 # Opens one of a friend's rows (Livres, Séries, Pile à lire, Liste d'envies) from the Amis tab, one
-# friend picked: since 1309a4b7 they live on the friend's page, opened by the tab's « Détails »
-# row, under their figures and the bars of their years. `back` from the row returns to that page,
+# friend picked: since 1309a4b7 they live on the friend's page, opened by the reading
+# hero's « Voir la fiche de … », under their figures and the bars of their years. `back` from the row returns to that page,
 # as scrolled as it was left (wait for a row, not its header), a second `back` to the Amis tab.
 # ROW is the row's title.
 appId: ${APP_ID}
 ---
-- tapOn: "Détails"
+- tapOn: "Voir la fiche.*"
 - extendedWaitUntil:
     visible: "Amis depuis .*"
     timeout: 15000
@@ -17,7 +17,12 @@ appId: ${APP_ID}
     direction: DOWN
     timeout: 30000
 - scrollUntilVisible:
-    element: "${ROW}"
+    element:
+      text: "${ROW}"
+      below: "Coups de cœur"
     direction: UP
     centerElement: true
-- tapOn: "${ROW}"
+# Below the first of the rows: case is ignored, and « LIVRES » is also the label of a figure above.
+- tapOn:
+    text: "${ROW}"
+    below: "Coups de cœur"

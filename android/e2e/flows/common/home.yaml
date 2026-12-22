@@ -16,9 +16,13 @@ appId: ${APP_ID}
       - back
       - waitForAnimationToEnd:
           timeout: 2000
+# Home's title, over the tab bar: "Réglages" alone is on every tab, and the tab bar says "Accueil"
+# wherever it is.
 - runFlow:
     when:
-      notVisible: "Réglages"
+      notVisible:
+        text: "Accueil"
+        above: "Scanner"
     commands:
       - runFlow:
           when:

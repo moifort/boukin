@@ -16,6 +16,11 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
 # inside the poster's description.
 - assertVisible: ".*Aujourd'hui.*"
 - takeScreenshot: screens/accueil-pile
+# The poster sits under the tab bar once A holds other books.
+- scrollUntilVisible:
+    element: "Bel-Ami, .*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Bel-Ami, .*"
 - extendedWaitUntil:
     visible: "Commencer"

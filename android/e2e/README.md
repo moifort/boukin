@@ -90,20 +90,33 @@ android/e2e/run.sh --no-install android/e2e/flows/30-scan.yaml   # one flow, ins
 android/e2e/run.sh --maestro ...            # fallback to the standard Maestro CLI
 ```
 
-By default `run.sh` executes the YAML flows through `android/e2e/fast-runner.ts` (`bun`), which
-talks directly to Maestro's on-device gRPC instrumentation server (`dev.mobile.maestro.test`)
-over HTTP/2 + ADB. It runs the exact same flows, JUnit XML, `commands.json` chapters/masks and
-screenshots while eliminating Maestro CLI's per-tap settle loops, 7 s `notVisible` timeouts and
-JVM startup overhead. On full runs, `00-reset.yaml` is skipped (`RESET=0`) when the previous full
-run already confirmed A's deletion (just as on iOS), `focus.log` uses one persistent `adb shell`
-loop, the 3,000-event monkey uses `--throttle 25`, and `ffmpeg` masking uses `-preset ultrafast`.
-Pass `--maestro` to use the unmodified Maestro CLI.
+By default `run.sh` plays the YAML flows through `android/e2e/fast-runner.ts` (`bun`), which talks
+to Maestro's on-device driver (`dev.mobile.maestro.test`) and `adb` directly: about 25 minutes for
+a night, against 80 with the Maestro CLI, same flows, `junit.xml`, `commands.json` and screenshots.
+
+- **It waits for the screen, never for a fixed delay.** The frames the app has drawn
+  (`dumpsys gfxinfo`) and the focused window tell in 0.1 s whether anything moved. A step acts once
+  nothing is drawn any more, and the accessibility tree (0.1 to 0.4 s) is read again only if
+  something was. A system window (account chooser, pickers, share sheet) does not count its frames:
+  there an element must be read twice at the same place. A fixed sleep added to go faster makes a
+  tap land on what is still sliding in: B's Google account for A's, the next row of a menu.
+- **Typed text is checked** in its field, and typed again when the keyboard dropped it.
+- **A failed step** leaves its screenshot and `step-*-failure.txt`, the app's own texts and their
+  places. A tab drawn but absent from that text is out of the accessibility tree.
+- `run.sh` installs Maestro's driver when it is missing: the Maestro CLI removes it as it ends. It
+  also holds the phone at a fixed performance level for the run and compiles the app ahead.
+- The last lines of `maestro.log` say where the time went, by kind of wait.
+
+A change to the runner is judged on whole nights, two green in a row: a flow played alone starts from
+another state and proves little. Pass `--maestro` to compare with the unmodified Maestro CLI.
 
 Output: `~/.claude/taches-donnees/shiori-e2e-android/runs/latest/` (report, JUnit, logs,
 failure screenshots, the night's video) and `screens/`, the library of every screen captured,
 replaced each night.
 
 ### The night's video
+
+Filmed only where `ffmpeg` is installed: without it the pickers could not be blacked out.
 
 A whole night is filmed in one take, from A's reset to A's deletion, journeys and monkey
 included, the chapters following each other without a relaunch: `runs/<night>/journey.mp4`, so a session can watch the journey as a reader lives it

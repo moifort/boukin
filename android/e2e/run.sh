@@ -199,6 +199,12 @@ record_start() {
     privacy_off
     return 0
   fi
+  # A film shows the phone's pickers until ffmpeg blacks them out: without it nothing is filmed.
+  # Do Not Disturb stays on all the same, a heads-up would cover what a step taps.
+  if ! command -v ffmpeg >/dev/null; then
+    log "no ffmpeg here: the journey is not filmed"
+    return 0
+  fi
   # The launcher, not whatever app was left in front: clearing the e2e app (an account switch)
   # would otherwise uncover that app in the film.
   adb shell input keyevent KEYCODE_HOME
@@ -260,10 +266,20 @@ stop_driver() {
 }
 start_driver() {
   [ "$use_maestro" -eq 0 ] || return 0
-  if ! adb shell pm path dev.mobile.maestro.test >/dev/null 2>&1; then
-    log "dev.mobile.maestro.test not installed; falling back to maestro CLI"
-    use_maestro=1
-    return 0
+  # The Maestro CLI uninstalls its driver when it ends, so any --maestro run takes it away: it is
+  # put back from the CLI's own jar, or this run would fall back to the CLI and its 80 minutes.
+  if [ -z "$(adb shell pm path dev.mobile.maestro.test 2>/dev/null)" ] || [ -z "$(adb shell pm path dev.mobile.maestro 2>/dev/null)" ]; then
+    local apks; apks=$(mktemp -d "$JAVA_TMP/driver.XXXXXX")
+    if python3 -I -m zipfile -e "$TOOLS/maestro/lib/maestro-client.jar" "$apks" 2>/dev/null &&
+      adb install -r -t -g "$apks/maestro-app.apk" >/dev/null 2>&1 &&
+      adb install -r -t -g "$apks/maestro-server.apk" >/dev/null 2>&1; then
+      log "Maestro's driver installed again"
+    else
+      log "warning: Maestro's driver could not be installed, falling back to the slow maestro CLI"
+      use_maestro=1
+    fi
+    rm -rf "$apks"
+    [ "$use_maestro" -eq 0 ] || return 0
   fi
   adb shell "am force-stop dev.mobile.maestro; am force-stop dev.mobile.maestro.test" >/dev/null 2>&1 || true
   adb forward tcp:7001 tcp:7001 >/dev/null 2>&1 || true
@@ -276,6 +292,8 @@ restore() {
   stop_driver
   record_stop
   privacy_off
+  adb shell 'rm -f /data/local/tmp/e2e-shot-*.raw'
+  adb shell cmd power set-fixed-performance-mode-enabled false >/dev/null 2>&1
   adb shell settings put system accelerometer_rotation "${rotation:-1}"
   # The offline flow's airplane mode, whatever became of the flow: never a phone offline all night.
   adb shell cmd connectivity airplane-mode disable
@@ -290,6 +308,10 @@ adb shell cmd connectivity airplane-mode disable
 adb shell svc wifi enable
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell svc power stayon usb
+# The processor dozes between two taps: held at a steady speed, the screen is read twice as fast.
+# The app, a debug build interpreted at first, is compiled ahead: it starts a third faster (~4 s once).
+adb shell cmd power set-fixed-performance-mode-enabled true >/dev/null 2>&1
+adb shell cmd package compile -m speed -f $APP_ID >/dev/null 2>&1
 adb shell wm dismiss-keyguard
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0

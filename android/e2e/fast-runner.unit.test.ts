@@ -9,6 +9,8 @@ import {
   parseHierarchy,
   parsePercentPoint,
   pickNode,
+  rawScreenToPng,
+  screenSignature,
 } from './fast-runner'
 
 describe('fast-runner protobuf framing', () => {
@@ -85,7 +87,7 @@ describe('fast-runner utilities & conditional flow execution', () => {
     const fakeDriver = {
       width: 1080,
       height: 2400,
-      viewHierarchy: async () => nodes,
+      screen: async () => ({ nodes, rest: true }),
     }
     const runner = new FlowRunner(fakeDriver as never, '/tmp/fast-runner-test')
     await runner.runCommands(
@@ -103,5 +105,51 @@ describe('fast-runner utilities & conditional flow execution', () => {
     )
     expect(runner.output.readBefore).toBe(0)
     expect(Number.isNaN(runner.output.readBefore)).toBe(false)
+  })
+})
+
+describe('fast-runner waits for the screen instead of a fixed delay', () => {
+  const screen = (y: number, clock = '10:00') =>
+    parseHierarchy(`<hierarchy>
+      <node text="${clock}" package="com.android.systemui" bounds="[0,0][100,50]"/>
+      <node text="Compte A" package="app" bounds="[0,${y}][400,${y + 100}]" clickable="true"/>
+    </hierarchy>`)
+
+  test('the signature follows what moves in the app, never the status bar', () => {
+    expect(screenSignature(screen(100))).not.toBe(screenSignature(screen(140)))
+    expect(screenSignature(screen(100, '10:00'))).toBe(screenSignature(screen(100, '10:01')))
+  })
+
+  test('a tap lands where the element comes to rest, not where it was first read', async () => {
+    const readings = [screen(900), screen(600), screen(300), screen(300)]
+    const taps: [number, number][] = []
+    const driver = {
+      width: 1080,
+      height: 2400,
+      viewHierarchy: async () => readings.shift() ?? screen(300),
+      screen: async () => ({ nodes: readings.shift() ?? screen(300), rest: false }),
+      state: async () => '1 app/Main',
+      waitForChange: async () => {},
+      tap: async (x: number, y: number) => {
+        taps.push([x, y])
+      },
+    }
+    await new FlowRunner(driver as never, '/tmp/fast-runner-test').runCommands(
+      [{ tapOn: 'Compte A' }],
+      '/tmp',
+      {},
+    )
+    expect(taps).toEqual([[200, 350]])
+  })
+
+  test('a raw capture becomes a valid PNG', async () => {
+    const raw = Buffer.alloc(16 + 2 * 1 * 4, 0xff)
+    raw.writeUInt32LE(2, 0)
+    raw.writeUInt32LE(1, 4)
+    raw.writeUInt32LE(1, 8)
+    const png = await rawScreenToPng(raw)
+    expect(png.subarray(1, 4).toString()).toBe('PNG')
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2, 1])
+    expect(rawScreenToPng(Buffer.alloc(20))).rejects.toThrow()
   })
 })

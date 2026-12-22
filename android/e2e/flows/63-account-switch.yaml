@@ -55,15 +55,15 @@ onFlowComplete:
     visible: "E2E-A"
     timeout: 20000
 # B has two friends since the iOS reader joined (E2E-iOS): its Amis tab opens on "Tous", every
-# friend's rails mixed, and A is picked from the avatars row (its name above A's first rail; the
-# covers' badges carry the name too, below it).
+# friend's rails mixed, and A is picked from the avatars row, the first to carry its name (the
+# covers' badges carry it too, below).
 - runFlow:
     when:
       visible: "Tous"
     commands:
       - tapOn:
           text: "E2E-A"
-          above: "Lecture en cours"
+          index: 0
 # A's books on its pile, through the « Sur sa pile » rail's title: the « Livres » row of a
 # friend's page whose years' bars span many years does not respond (reported, 1309a4b7).
 - scrollUntilVisible:

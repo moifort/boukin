@@ -17,7 +17,7 @@ name: Actualité et sortie annoncée
     file: common/shot.yaml
     env:
       SCREEN: actu-fil
-      LOADED: "À la une|L'agenda|Séries suivies|Activité des amis|Coups de cœur des amis|Auteurs préférés|Narrateurs préférés|Liste d'envies|Rien de neuf pour l'instant|Actualité indisponible|Découvrir indisponible"
+      LOADED: "À la une|Sorties à venir|L'agenda|Séries suivies|Activité des amis|Coups de cœur des amis|Auteurs préférés|Narrateurs préférés|Liste d'envies|Rien de neuf pour l'instant|Actualité indisponible|Découvrir indisponible"
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
