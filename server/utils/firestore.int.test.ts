@@ -79,6 +79,27 @@ describe('findDocumentsPerRequest', () => {
     expect(again.map((note) => note.text)).toEqual(['A'])
     expect(fake.docReads).toBe(2)
   })
+
+  test('reads what the rows of a list ask one by one in one round trip', async () => {
+    startFakeRequest()
+    const firestore = fakeDb()
+    const trips: number[] = []
+    const getAll = firestore.getAll.bind(firestore)
+    firestore.getAll = (...refs) => {
+      trips.push(refs.length)
+      return getAll(...refs)
+    }
+    fake.seed('notes', 'a', { userId: 'r', text: 'A' })
+    fake.seed('notes', 'c', { userId: 'r', text: 'C' })
+    const read = (id: string) => findDocumentsPerRequest(notes(), [id], (key) => `notes:${key}`)
+
+    const rows = await Promise.all(['a', 'b', 'c', 'a'].map(read))
+
+    expect(rows.map(([note]) => note?.text)).toEqual(['A', undefined, 'C', 'A'])
+    expect(trips).toEqual([3])
+    await read('d')
+    expect(trips).toEqual([3, 1])
+  })
 })
 
 describe('setInBatches', () => {

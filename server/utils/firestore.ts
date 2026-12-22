@@ -151,15 +151,60 @@ export const findDocuments = async <T extends DocumentData>(
 
 /** `findDocuments`, each document memoized for the request under
  *  `cacheKeyOf(id)` from the moment it is asked: a document read here, or by
- *  a lookup of one under the same key, is not read again in the request. */
+ *  a lookup of one under the same key, is not read again in the request.
+ *
+ *  What the rows of a list ask one by one, in the same turn, leaves in one
+ *  round trip: seventy releases asked by seventy resolvers were seventy calls
+ *  to Firestore, for the same documents. */
 export const findDocumentsPerRequest = async <T extends DocumentData>(
   collection: CollectionReference<T>,
   ids: readonly string[],
   cacheKeyOf: (id: string) => string,
 ): Promise<T[]> =>
   (
-    await memoizedManyPerRequest(ids, cacheKeyOf, (missing) => readDocuments(collection, missing))
+    await memoizedManyPerRequest(ids, cacheKeyOf, (missing) =>
+      readTogether(collection, missing, cacheKeyOf),
+    )
   ).filter(isPresent)
+
+type Gathering = { ids: Set<string>; read: Promise<Map<string, unknown>> }
+
+/** `readDocuments`, joined with what the same request asks of the same
+ *  documents' collection before the current turn ends. */
+const readTogether = async <T extends DocumentData>(
+  collection: CollectionReference<T>,
+  ids: readonly string[],
+  cacheKeyOf: (id: string) => string,
+): Promise<(T | undefined)[]> => {
+  if (ids.length === 0) return []
+  // One holder a request, and a holder of its own for each call outside one.
+  const holder = memoizedPerRequest<{ gathering?: Gathering }>(
+    `gathering:${cacheKeyOf('')}`,
+    () => ({}),
+  )
+  if (!holder.gathering) {
+    const asked = new Set<string>()
+    holder.gathering = {
+      ids: asked,
+      read: endOfTurn().then(async () => {
+        delete holder.gathering
+        const wanted = [...asked]
+        const documents = await readDocuments(collection, wanted)
+        return new Map(wanted.map((id, index) => [id, documents[index]]))
+      }),
+    }
+  }
+  const { ids: asked, read } = holder.gathering
+  for (const id of ids) asked.add(id)
+  const documents = await read
+  return ids.map((id) => documents.get(id) as T | undefined)
+}
+
+/** Once every promise already settled has run what waited on it. */
+const endOfTurn = () =>
+  new Promise<void>((resolve) => {
+    void Promise.resolve().then(() => process.nextTick(resolve))
+  })
 
 // Runs `enlist` against a fresh WriteBatch and commits it once: either every
 // enlisted write lands or none does. Reads inside `enlist` see pre-batch state —
