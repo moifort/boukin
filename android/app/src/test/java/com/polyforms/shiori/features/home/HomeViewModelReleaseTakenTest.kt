@@ -26,7 +26,7 @@ class HomeViewModelReleaseTakenTest {
         reason = "Reason",
         short = "Short",
         references = emptyList(),
-        state = AwaitedState.OUT,
+        state = AwaitedState.AVAILABLE,
         watched = false,
         date = null,
         coverURL = null,
