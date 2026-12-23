@@ -1,14 +1,16 @@
 import SwiftUI
 
 /// Whose book it is, in the top corner of a cover: the friend's avatar and
-/// first name on a dark glass capsule, white like every label on a cover.
+/// first name on a dark glass capsule, white like every label on a cover. On
+/// the wishlist, who recommended it, a friend or an account's handle.
 struct FriendCoverTag: View {
     let name: String
     let avatar: AccountAvatar
 
     var body: some View {
         HStack(spacing: 5) {
-            AccountAvatarView(avatar: avatar, firstName: name, size: 18)
+            // An account's handle, "@lecturesdelea", by its first letter.
+            AccountAvatarView(avatar: avatar, firstName: name.hasPrefix("@") ? String(name.dropFirst()) : name, size: 18)
             Text(name)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.white)

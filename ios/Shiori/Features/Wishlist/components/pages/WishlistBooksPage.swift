@@ -7,6 +7,8 @@ enum WishlistBooksAction {
     case drop(WishlistEntry)
     case selectGenre(BookGenre?)
     case selectSource(WishlistSource?)
+    /// "Trier par", in the toolbar's menu.
+    case selectOrder(WishlistOrder)
     /// "Disponibles", the pill after "Tout": what can be had now alone.
     case selectAvailable(Bool)
     /// Pulled down: the wishlist asked again, as every other list.
@@ -17,7 +19,8 @@ enum WishlistBooksAction {
 /// edge to edge, under the month each came onto the list. Every cover says at
 /// its foot what the rail of its way in says, an edition announced its day; one
 /// not to be had yet is greyed. The pills narrow it to what can be had now and
-/// to a genre; the toolbar's menu to a way in. A saga's own page draws it bare,
+/// to a genre; the toolbar's menu sorts it — by month added, or under whoever
+/// recommended each book — and narrows it to a way in. A saga's own page draws it bare,
 /// without either.
 struct WishlistBooksPage: View {
     let title: String
@@ -26,6 +29,9 @@ struct WishlistBooksPage: View {
     var selectedGenre: BookGenre?
     var sources: [WishlistSource] = []
     var selectedSource: WishlistSource?
+    /// The orders the menu offers; one alone offers no "Trier par".
+    var orders: [WishlistOrder] = []
+    var selectedOrder: WishlistOrder = .added
     /// The "Disponibles" pill; nil offers none, as on a saga's page or a list
     /// with nothing to wait for.
     var available: Bool?
@@ -68,7 +74,7 @@ struct WishlistBooksPage: View {
                         .transition(.opacity)
                     LazyVGrid(columns: columns, spacing: 2) {
                         ForEach(month.entries) { entry in
-                            let foot = entry.mosaicFoot
+                            let foot = month.rail.map { entry.foot(in: $0) } ?? entry.mosaicFoot
                             Button { onAction(.open(entry)) } label: { cell(entry, foot: foot) }
                                 .buttonStyle(.plain)
                                 .accessibilityElement(children: .ignore)
@@ -85,6 +91,7 @@ struct WishlistBooksPage: View {
             .animation(.smooth, value: months)
             .animation(.smooth, value: selectedGenre)
             .animation(.smooth, value: available)
+            .animation(.smooth, value: selectedOrder)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(title)
@@ -138,16 +145,26 @@ struct WishlistBooksPage: View {
         return parts.joined(separator: ", ")
     }
 
-    /// The way in: the pills hold what can be had and the genres. Only what
-    /// the list holds is offered; a single way in offers no menu.
+    /// The order and the way in: the pills hold what can be had and the
+    /// genres. Only what the list holds is offered; a single order and a
+    /// single way in offer no menu.
     @ToolbarContentBuilder private var filterMenu: some ToolbarContent {
-        if sources.count > 1 {
+        if sources.count > 1 || orders.count > 1 {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Section("Provenance") {
-                        choice(String(localized: "Toutes"), isOn: selectedSource == nil) { onAction(.selectSource(nil)) }
-                        ForEach(sources) { source in
-                            choice(source.label, isOn: selectedSource == source) { onAction(.selectSource(source)) }
+                    if orders.count > 1 {
+                        Section("Trier par") {
+                            ForEach(orders) { order in
+                                choice(order.label, isOn: selectedOrder == order) { onAction(.selectOrder(order)) }
+                            }
+                        }
+                    }
+                    if sources.count > 1 {
+                        Section("Provenance") {
+                            choice(String(localized: "Toutes"), isOn: selectedSource == nil) { onAction(.selectSource(nil)) }
+                            ForEach(sources) { source in
+                                choice(source.label, isOn: selectedSource == source) { onAction(.selectSource(source)) }
+                            }
                         }
                     }
                 } label: {
@@ -176,6 +193,21 @@ struct WishlistBooksPage: View {
             months: Wishlist.preview.months(),
             genres: Wishlist.preview.genres,
             sources: Wishlist.preview.sources,
+            available: false
+        ) { _ in }
+    }
+    .environment(\.colorScheme, .dark)
+}
+
+#Preview("Conseillé par") {
+    NavigationStack {
+        WishlistBooksPage(
+            title: "Livres",
+            months: Wishlist.preview.recommenders(),
+            genres: Wishlist.preview.genres,
+            sources: Wishlist.preview.sources,
+            orders: WishlistOrder.allCases,
+            selectedOrder: .recommender,
             available: false
         ) { _ in }
     }

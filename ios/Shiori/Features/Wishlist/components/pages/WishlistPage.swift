@@ -12,15 +12,18 @@ enum WishlistAction {
     case openBooks(WishlistSource?)
     /// "Livres" with "Disponibles" on, from "Récemment disponibles".
     case openAvailableBooks
+    /// "Livres" sorted by "Conseillé par", from "Conseillés".
+    case openRecommended
     case openSeries
     case refresh
 }
 
 /// "Liste d'envies", cut as the pile is: what came on last, each at the day it
 /// was added, then the editions awaited that are out, the one the reader could
-/// have last first —
-/// then a rail per way a book came onto the list: the reader's own shelf, a
-/// friend's, the discoveries, the award winners, a followed author's, the
+/// have last first —, what someone recommended, a friend or the account a
+/// screenshot was scanned from, each under its recommender —
+/// then a rail per way a book came onto the list: the reader's own shelf,
+/// the discoveries, the award winners, a followed author's, the
 /// scans, the Goodreads import. An edition awaited sits in the rail of the
 /// page it was awaited from: what can be had first, then what is announced
 /// under its day, then — greyed — what is not to be had yet, so a way in
@@ -68,8 +71,8 @@ struct WishlistPage: View {
                 // whole list from the newest rail, else its own way in.
                 rail("Récemment ajoutés", wishlist.recentlyAdded.map { item($0, in: .recent) }, id: "recent", opens: .openBooks(nil))
                 rail("Récemment disponibles", wishlist.recentlyAvailable.map { item(.edition($0), in: .available) }, id: "available", opens: .openAvailableBooks)
+                rail("Conseillés", wishlist.recommended.map { item($0, in: .recommended) }, id: "recommended", opens: .openRecommended)
                 rail("De votre bibliothèque", items(of: .library), id: "library", opens: .openBooks(.library))
-                rail("Conseillés par vos amis", items(of: .friend), id: "friends", opens: .openBooks(.friend))
                 rail("Découvertes", items(of: .discovery), id: "discovered", opens: .openBooks(.discovery))
                 rail("Primés", items(of: .award), id: "awarded", opens: .openBooks(.award))
                 rail("De vos auteurs", items(of: .author), id: "authors", opens: .openBooks(.author))
@@ -113,6 +116,7 @@ struct WishlistPage: View {
             return PosterRow.Item(
                 book: wish.cover,
                 caption: foot.text,
+                tag: rail == .recommended ? entry.recommendedBy.map(WishlistEntry.recommenderLabel) : nil,
                 open: { onAction(.openWish(wish)) },
                 dropWished: { onAction(.dropWish(wish)) }
             )
@@ -122,6 +126,7 @@ struct WishlistPage: View {
                 caption: foot.text,
                 greyed: edition.isUnavailable,
                 spokenState: edition.isUnavailable ? String(localized: "Indisponible") : nil,
+                tag: rail == .recommended ? entry.recommendedBy.map(WishlistEntry.recommenderLabel) : nil,
                 open: { onAction(.openEdition(edition)) },
                 dropWished: { onAction(.dropEdition(edition)) }
             )

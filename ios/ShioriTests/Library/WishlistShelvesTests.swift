@@ -171,6 +171,40 @@ struct WishlistShelvesTests {
         #expect(list.narrowed(source: .friend).months().flatMap { $0.entries.map(\.id) } == rail)
     }
 
+    @Test func recommendersGroupTheListLatestRecommendedFirstTheRestLast() {
+        func at(_ seconds: TimeInterval) -> Date { Date(timeIntervalSince1970: seconds) }
+        let scanned = Wish(
+            id: "scanned", title: "Piranesi", authors: ["Susanna Clarke"], format: .book, language: nil,
+            seriesName: nil, volume: nil, coverURL: nil, isbn13: nil, genre: .fantasy, origin: .scan,
+            originLabel: "@lecturesdelea", friendId: nil, wishedAt: at(6_000)
+        )
+        let discovered = Wish(
+            id: "discovered", title: "Silo", authors: ["Hugh Howey"], format: .book, language: nil,
+            seriesName: nil, volume: nil, coverURL: nil, isbn13: nil, origin: .discovery,
+            originLabel: nil, friendId: nil, wishedAt: at(5_000)
+        )
+        let list = Wishlist(wishes: [scanned, discovered], awaited: [
+            edition("lea-new", state: .available, awaitedAt: at(4_000), recommendedBy: "Léa"),
+            edition("tok-old", state: .available, awaitedAt: at(3_000), recommendedBy: "@lecturesdelea"),
+            edition("lea-old", state: .available, awaitedAt: at(2_000), recommendedBy: "Léa"),
+            edition("blank", state: .available, awaitedAt: at(1_000), recommendedBy: " "),
+        ])
+        let sections = list.recommenders()
+        #expect(sections.map(\.title) == ["@lecturesdelea", "Léa", "Sans conseil"])
+        #expect(sections.map { $0.entries.map(\.id) } == [
+            ["wish-scanned", "edition-tok-old"],
+            ["edition-lea-new", "edition-lea-old"],
+            ["wish-discovered", "edition-blank"],
+        ])
+        // Under a recommender the foot says the genre; the rest keeps its rail's word.
+        #expect(sections[0].entries[0].foot(in: sections[0].rail!).text == BookGenre.fantasy.shortLabel)
+        #expect(sections[2].rail == nil)
+        // "Conseillés": those someone recommended, a handle whole, a friend by first name.
+        #expect(list.recommended.map(\.id) == ["wish-scanned", "edition-lea-new", "edition-tok-old", "edition-lea-old"])
+        #expect(WishlistEntry.recommenderLabel("Léa Martin") == "Léa")
+        #expect(WishlistEntry.recommenderLabel("@lecturesdelea") == "@lecturesdelea")
+    }
+
     @Test func aWayInWithNothingToBeHadYetStillHasItsBooks() {
         let list = Wishlist(awaited: [
             edition("scan-a", state: .unannounced, bookId: nil),

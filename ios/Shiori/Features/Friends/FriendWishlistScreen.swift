@@ -65,7 +65,7 @@ struct FriendWishlistScreen: View {
             case .refresh: Task { await load() }
             case let .open(.wish(wish)): openedWish = wish
             // A friend's list holds no edition awaited, and is never the reader's to drop.
-            case .open(.edition), .drop, .selectAvailable: break
+            case .open(.edition), .drop, .selectAvailable, .selectOrder: break
             }
         }
         // The list it belongs to under the title, as the reader's own says it.

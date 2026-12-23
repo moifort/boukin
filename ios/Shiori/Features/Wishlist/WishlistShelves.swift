@@ -80,6 +80,18 @@ extension WishlistEntry {
         }
     }
 
+    /// Who recommended it — a friend, or the account that posted the
+    /// screenshot it was scanned from —: what "Conseillés" and the "Livres"
+    /// page sorted by "Conseillé par" go by.
+    var recommendedBy: String? {
+        let name = switch self {
+        case let .wish(wish): wish.recommendedBy
+        case let .edition(edition): edition.recommendedBy
+        }
+        guard let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return nil }
+        return name
+    }
+
     /// The saga it belongs to, by name: what the "Séries" page groups by.
     var seriesName: String? {
         switch self {
@@ -102,12 +114,19 @@ extension WishlistEntry {
         let text: String = switch rail {
         case .recent: addedAt.map { PosterLabel.added($0, now: now, calendar: calendar) } ?? listedDay
         case .available: availableSince.map { PosterLabel.since($0, now: now, calendar: calendar) } ?? listedDay
+        case .recommended, .recommender: genre?.shortLabel ?? listedDay
         case .source(.friend): friendName.map(PileSection.firstName) ?? listedDay
         case .source(.award): awardName ?? listedDay
         case .source(.author): authors.first.map { NewsPersonTile.shortName($0) } ?? listedDay
         case .source(.library), .source(.discovery), .source(.scan), .source(.goodreads): genre?.shortLabel ?? listedDay
         }
         return WishlistFoot(text: text)
+    }
+
+    /// A recommender as a cover's foot has room for: an account's handle
+    /// whole, "@lecturesdelea", a friend by their first name.
+    static func recommenderLabel(_ name: String) -> String {
+        name.hasPrefix("@") ? name : PileSection.firstName(name)
     }
 
     /// Once out, when the reader could have it: an edition's alone.
@@ -195,6 +214,12 @@ enum WishlistRail: Hashable, Sendable {
     case recent
     /// "Récemment disponibles".
     case available
+    /// "Conseillés": the recommender in a pill across the top, the genre at
+    /// the foot.
+    case recommended
+    /// A recommender's section of "Livres" sorted by "Conseillé par": the
+    /// header names them, the foot says the genre.
+    case recommender
     /// One way in's rail.
     case source(WishlistSource)
 }
@@ -231,11 +256,29 @@ struct WishlistSeries: Identifiable, Hashable {
     }
 }
 
-/// The books added in one month, as the "Livres" page cuts them.
+/// One section of the "Livres" page: the books added in one month, or
+/// those one person recommended.
 struct WishlistMonth: Identifiable, Hashable {
     let title: String
     let entries: [WishlistEntry]
+    /// What its covers say at their foot; nil, what their way in's rail says.
+    var rail: WishlistRail? = nil
     var id: String { title }
+}
+
+/// How the "Livres" page orders the list: by the day each book came onto
+/// it, or under whoever recommended it.
+enum WishlistOrder: String, CaseIterable, Identifiable, Sendable {
+    case added, recommender
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .added: String(localized: "Date d’ajout")
+        case .recommender: String(localized: "Conseillé par")
+        }
+    }
 }
 
 extension Wishlist {
@@ -273,6 +316,39 @@ extension Wishlist {
             wishes: wishes.filter { $0.seriesName == name },
             awaited: awaited.filter { $0.release.series?.name == name }
         )
+    }
+
+    /// The books someone recommended, the latest added first: the
+    /// "Conseillés" rail.
+    var recommended: [WishlistEntry] {
+        entries.filter { $0.recommendedBy != nil }
+    }
+
+    /// The covers under whoever recommended them, the one recommended to
+    /// last first, each the latest added first; the rest last under "Sans
+    /// conseil", saying what their way in's rail says.
+    func recommenders() -> [WishlistMonth] {
+        var sections: [(name: String, entries: [WishlistEntry])] = []
+        var rest: [WishlistEntry] = []
+        for entry in entries {
+            guard let name = entry.recommendedBy else { rest.append(entry); continue }
+            if let index = sections.firstIndex(where: { $0.name == name }) {
+                sections[index].entries.append(entry)
+            } else {
+                sections.append((name, [entry]))
+            }
+        }
+        var result = sections.map { WishlistMonth(title: $0.name, entries: $0.entries, rail: .recommender) }
+        if !rest.isEmpty { result.append(WishlistMonth(title: String(localized: "Sans conseil"), entries: rest)) }
+        return result
+    }
+
+    /// The covers as the "Livres" page orders them.
+    func sections(by order: WishlistOrder) -> [WishlistMonth] {
+        switch order {
+        case .added: months()
+        case .recommender: recommenders()
+        }
     }
 
     /// The sagas on the list, alphabetical.

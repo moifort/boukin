@@ -52,7 +52,7 @@ name: Tour des écrans principaux
           file: common/shot.yaml
           env:
             SCREEN: liste-envies
-            LOADED: "Prochaines sorties|Disponibles|Conseillés par vos amis|Découvertes|Scannés|Pas encore annoncés|Aucune envie|Liste d'envies indisponible"
+            LOADED: "Prochaines sorties|Disponibles|Conseillés|Découvertes|Scannés|Pas encore annoncés|Aucune envie|Liste d'envies indisponible"
       - runFlow: common/back.yaml
 - tapOn: "Découvrir"
 - runFlow:

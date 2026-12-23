@@ -188,6 +188,9 @@ struct PosterRow: View {
         /// "Retirer" on the long press, for a cover of the wishlist:
         /// what takes it off the list, when it is not the row's own.
         var dropWished: (() -> Void)?
+        /// Who it comes from, in a pill across the cover's top, as the Amis
+        /// tab names a friend's book: on the wishlist, who recommended it.
+        var tag: String?
         var id: String { book.id }
         var caption: String { label.caption }
 
@@ -199,6 +202,7 @@ struct PosterRow: View {
             caption: String,
             greyed: Bool = false,
             spokenState: String? = nil,
+            tag: String? = nil,
             open: (() -> Void)? = nil,
             dropWished: (() -> Void)? = nil
         ) {
@@ -208,6 +212,7 @@ struct PosterRow: View {
                 : PosterLabel(caption: caption)
             label.spokenState = spokenState
             self.label = label
+            self.tag = tag
             self.open = open
             self.dropWished = dropWished
         }
@@ -252,12 +257,17 @@ struct PosterRow: View {
     private var posters: some View {
         ForEach(items) { item in
             Button { item.open?() ?? onOpen(item.book) } label: {
-                PosterCover(book: item.book, label: item.label, width: coverWidth)
+                PosterCover(book: item.book, label: item.label, width: coverWidth, clearsTopPill: item.tag != nil)
+                    .overlay(alignment: .topLeading) {
+                        if let tag = item.tag {
+                            FriendCoverTag(name: tag, avatar: .initials).padding(6)
+                        }
+                    }
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text([item.book.title, item.label.spokenState, item.caption, item.label.cornerTag].compactMap { $0 }.joined(separator: ", ")))
+            .accessibilityLabel(Text([item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.tag].compactMap { $0 }.joined(separator: ", ")))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("book-tile")
             .bookContextMenu(item.book, onAction: onMenu.map { menu in { menu(item.book, $0) } })

@@ -19,18 +19,20 @@ struct WishlistBooksScreen: View {
     @State private var genre: BookGenre?
     @State private var source: WishlistSource?
     @State private var available = false
+    @State private var order: WishlistOrder = .added
 
     /// A rail's header opens it narrowed to that rail's way in — or to what
     /// can be had, for "Récemment disponibles" —, and to the genre the list's
     /// pills hold.
     init(
         viewModel: WishlistViewModel, series: String? = nil, source: WishlistSource? = nil,
-        genre: BookGenre? = nil, available: Bool = false
+        genre: BookGenre? = nil, available: Bool = false, order: WishlistOrder = .added
     ) {
         self.viewModel = viewModel
         self.series = series
         _source = State(initialValue: source)
         _available = State(initialValue: series == nil && available)
+        _order = State(initialValue: series == nil ? order : .added)
         _genre = State(initialValue: series == nil ? genre : nil)
     }
     @State private var openedEdition: AwaitedEdition?
@@ -52,11 +54,14 @@ struct WishlistBooksScreen: View {
         let filtered = base.narrowed(source: source).narrowed(available: available)
         WishlistBooksPage(
             title: series ?? String(localized: "Livres"),
-            months: filtered.narrowed(format: nil, genre: genre).months(),
+            months: filtered.narrowed(format: nil, genre: genre).sections(by: order),
             genres: genres(in: filtered),
             selectedGenre: genre,
             sources: series == nil ? base.sources : [],
             selectedSource: source,
+            // "Conseillé par" while the list holds a book someone recommended.
+            orders: series == nil && !base.recommended.isEmpty ? WishlistOrder.allCases : [],
+            selectedOrder: order,
             // Offered while something cannot be had yet, or it is on.
             available: series == nil && (available || base.entries.contains { !$0.isAvailable })
                 ? available : nil,
@@ -73,6 +78,7 @@ struct WishlistBooksScreen: View {
             case let .drop(.edition(edition)): Task { await viewModel.stopAwaiting(edition) }
             case let .selectGenre(genre): withAnimation(.smooth) { self.genre = genre }
             case let .selectSource(source): withAnimation(.smooth) { self.source = source; dropGenreLeftOut() }
+            case let .selectOrder(order): withAnimation(.smooth) { self.order = order }
             case let .selectAvailable(on): withAnimation(.smooth) { available = on; dropGenreLeftOut() }
             case .refresh: Task { await viewModel.load() }
             }

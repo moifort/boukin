@@ -22,7 +22,7 @@ struct ShowcaseScreen: View {
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
         "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments",
-                "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-series", "pile", "pile-books", "pile-series",
+                "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-pile", "friend-loved", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
@@ -369,8 +369,8 @@ struct ShowcaseScreen: View {
                 wish("leviathan", local("L'Éveil du Léviathan", "Leviathan Wakes"), "James S. A. Corey", .award, "Hugo 2012", days: 6),
                 wish("main-gauche-nuit", local("La Main gauche de la nuit", "The Left Hand of Darkness"), "Ursula K. Le Guin", .award, "Nebula 1970", days: 7),
                 wish("depossedes", local("Les Dépossédés", "The Dispossessed"), "Ursula K. Le Guin", .author, days: 8),
-                wish("fondation", local("Fondation", "Foundation"), "Isaac Asimov", .scan, days: 9),
-                wish("rama", local("Rendez-vous avec Rama", "Rendezvous with Rama"), "Arthur C. Clarke", .scan, days: 10),
+                wish("fondation", local("Fondation", "Foundation"), "Isaac Asimov", .scan, "@lecturesdelea", days: 9),
+                wish("rama", local("Rendez-vous avec Rama", "Rendezvous with Rama"), "Arthur C. Clarke", .scan, "@lecturesdelea", days: 10),
                 wish("ender", local("La Stratégie Ender", "Ender's Game"), "Orson Scott Card", .scan, days: 11),
                 wish("silo", "Silo", "Hugh Howey", .goodreads, days: 12),
             ],
@@ -1013,9 +1013,9 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack {
                 BookShelfScreen(view: ShelvesView(genre: .scienceFiction), status: .dropped, client: .preview)
             } }
-        case "wishlist-books":
+        case "wishlist-books", "wishlist-recommended":
             inTab(.library) { NavigationStack {
-                ShowcaseWishlistBooks(wishlist: Self.wishlist)
+                ShowcaseWishlistBooks(wishlist: Self.wishlist, order: name == "wishlist-books" ? .added : .recommender)
             } }
         case "wishlist-series":
             inTab(.library) { NavigationStack {
@@ -1545,16 +1545,19 @@ private struct ShowcaseGenreEnd: ViewModifier {
 /// can be tried on the showcase's list.
 private struct ShowcaseWishlistBooks: View {
     let wishlist: Wishlist
+    @State var order: WishlistOrder = .added
     @State private var available = false
     @State private var genre: BookGenre?
 
     var body: some View {
         let shown = wishlist.narrowed(available: available)
         WishlistBooksPage(
-            title: String(localized: "Livres"), months: shown.narrowed(format: nil, genre: genre).months(),
-            genres: shown.genres, selectedGenre: genre, sources: wishlist.sources, available: available
+            title: String(localized: "Livres"), months: shown.narrowed(format: nil, genre: genre).sections(by: order),
+            genres: shown.genres, selectedGenre: genre, sources: wishlist.sources,
+            orders: WishlistOrder.allCases, selectedOrder: order, available: available
         ) { action in
             switch action {
+            case let .selectOrder(picked): withAnimation(.smooth) { order = picked }
             case let .selectAvailable(on): withAnimation(.smooth) { available = on }
             case let .selectGenre(picked): withAnimation(.smooth) { genre = picked }
             default: break

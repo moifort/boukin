@@ -6393,18 +6393,18 @@
         }
       }
     },
-    "Conseillés par vos amis" : {
+    "Conseillés" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recommended by friends"
+            "value" : "Recommended"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conseillés par vos amis"
+            "value" : "Conseillés"
           }
         }
       }
@@ -6949,6 +6949,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Date"
+          }
+        }
+      }
+    },
+    "Date d’ajout" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date added"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date d’ajout"
           }
         }
       }
@@ -17433,6 +17449,22 @@
         }
       }
     },
+    "Sans conseil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recommendation"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans conseil"
+          }
+        }
+      }
+    },
     "Sans couverture" : {
       "localizations" : {
         "en" : {
@@ -19861,6 +19893,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tranches bien lisibles, ou couvertures posées à plat."
+          }
+        }
+      }
+    },
+    "Trier par" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trier par"
           }
         }
       }
