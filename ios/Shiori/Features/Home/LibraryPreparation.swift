@@ -121,11 +121,11 @@ struct LibraryPreparationView: View {
         case .profile:
             return .done
         case .library(.audible):
-            return await passOutcome(deadline: deadline, isSyncing: { audibleSync.isSyncing }, error: { audibleSync.errorMessage })
+            return await Self.passOutcome(deadline: deadline, isSyncing: { audibleSync.isSyncing }, error: { audibleSync.errorMessage })
         case .library(.kindle):
-            return await passOutcome(deadline: deadline, isSyncing: { kindleSync.isSyncing }, error: { kindleSync.errorMessage })
+            return await Self.passOutcome(deadline: deadline, isSyncing: { kindleSync.isSyncing }, error: { kindleSync.errorMessage })
         case .goodreads:
-            return await passOutcome(deadline: deadline, isSyncing: { goodreads.isRunning }, error: {
+            return await Self.passOutcome(deadline: deadline, isSyncing: { goodreads.isRunning }, error: {
                 if case let .failed(message) = goodreads.phase { return message }
                 return nil
             })
@@ -142,13 +142,15 @@ struct LibraryPreparationView: View {
         return String(localized: "\(sought) couvertures sur \(outcome.pendingCovers)")
     }
 
-    private func passOutcome(
+    /// Looks at the pass until it ends or the time is up. A wait called off stops looking: its
+    /// sleep returns at once from then on, and the loop would hold the main actor until the deadline.
+    static func passOutcome(
         deadline: ContinuousClock.Instant,
         isSyncing: () -> Bool,
         error: () -> String?
     ) async -> PreparationLine.State {
         let clock = ContinuousClock()
-        while isSyncing(), clock.now < deadline {
+        while isSyncing(), clock.now < deadline, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(300))
         }
         if isSyncing() { return .continuing }
