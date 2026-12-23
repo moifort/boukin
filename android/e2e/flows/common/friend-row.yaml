@@ -2,7 +2,7 @@
 # friend picked: since 1309a4b7 they live on the friend's page, opened by the reading
 # hero's « Voir la fiche de … », under their figures and the bars of their years. `back` from the row returns to that page,
 # as scrolled as it was left (wait for a row, not its header), a second `back` to the Amis tab.
-# ROW is the row's title.
+# ROW is the row's resource ID.
 appId: ${APP_ID}
 ---
 - tapOn: "Voir la fiche.*"
@@ -18,11 +18,8 @@ appId: ${APP_ID}
     timeout: 30000
 - scrollUntilVisible:
     element:
-      text: "${ROW}"
-      below: "Coups de cœur"
+      id: "${ROW}"
     direction: UP
     centerElement: true
-# Below the first of the rows: case is ignored, and « LIVRES » is also the label of a figure above.
 - tapOn:
-    text: "${ROW}"
-    below: "Coups de cœur"
+    id: "${ROW}"

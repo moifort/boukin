@@ -24,7 +24,7 @@ name: Pile, envies et statistiques de l'ami B
 - runFlow:
     file: common/friend-row.yaml
     env:
-      ROW: "Pile à lire"
+      ROW: "friend-pile"
 - runFlow:
     file: common/shot.yaml
     env:

@@ -33,7 +33,7 @@ name: Tour des écrans principaux
           file: common/shot.yaml
           env:
             SCREEN: bibliotheque-series
-            LOADED: "Toutes les séries|.* sur [0-9]+ (lus|écoutés)|Séries indisponibles"
+            LOADED: "Toutes les séries|.* sur [0-9]+ (lus|écoutés)|Aucune série|Séries indisponibles"
       - back
       - tapOn: "Auteurs"
       - runFlow:
