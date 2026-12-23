@@ -4,6 +4,7 @@ import { DiscoveryCommand } from '~/domain/discovery/command'
 import { queueReaderRefresh } from '~/domain/discovery/infrastructure/reader-refresh'
 import type { GraphQLContext } from '~/domain/shared/graphql/builder'
 import { createLogger } from '~/system/logger'
+import { clientBuildOf, userAgentOf } from '~/utils/client-build'
 
 const logger = createLogger('discovery')
 
@@ -73,19 +74,22 @@ const rootFieldsOf = (operation: OperationDefinitionNode) =>
  *  their Découvrir tab are stale, so the next opening works the tab out again
  *  rather than read rows the mutation outdated. Marked even when the mutation
  *  failed part way: what it wrote before failing counts. A task is queued beside
- *  it to work them out once the reader is done, ahead of that opening. */
+ *  it to work them out once the reader is done, ahead of that opening — skipped
+ *  for end-to-end test runs (`e2eBuild`), which keep mutating and resetting
+ *  test accounts and otherwise fill the queue with no-op tasks. */
 export const discoveryProjectionInvalidation: ApolloServerPlugin<GraphQLContext> = {
   requestDidStart: async () => ({
     willSendResponse: async ({ operation, contextValue }) => {
       if (operation?.operation !== 'mutation' || !contextValue.userId) return
       if (rootFieldsOf(operation).every((field) => LEAVE_DISCOVERY_ALONE.has(field))) return
-      const { userId } = contextValue
+      const { userId, event } = contextValue
       const now = new Date()
+      const { e2eBuild } = clientBuildOf(userAgentOf(event))
       await Promise.all([
         DiscoveryCommand.recordLibraryChange([userId], now).catch((error) =>
           logger.warn('discovery projection not marked stale', { error }),
         ),
-        queueReaderRefresh(userId, now),
+        e2eBuild ? Promise.resolve() : queueReaderRefresh(userId, now),
       ])
     },
   }),

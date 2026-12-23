@@ -29,6 +29,12 @@
         <meta-data
             android:name="google_analytics_adid_collection_enabled"
             android:value="false" />
+        <!-- Analytics starts from ShioriApplication, only in a non-debug, non-test build:
+             without this flag, FirebaseInitProvider counts first_open and sessions before
+             Application.onCreate can turn collection off. -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
         <!-- Sentry starts from ShioriApplication, only in a release build with a DSN. -->
         <meta-data android:name="io.sentry.auto-init" android:value="false" />
         <!-- An alert the system draws while the app is closed: the flat book, in the alerts
