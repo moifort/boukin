@@ -5,7 +5,12 @@ import {
   memoizedPerRequest,
   rememberInRequestCache,
 } from '~/system/request-cache'
-import { compositeId, deleteAllOwnedBy, withoutAbsentFields } from '~/utils/firestore'
+import {
+  compositeId,
+  deleteAllOwnedBy,
+  transactionally,
+  withoutAbsentFields,
+} from '~/utils/firestore'
 
 // The two shapes most private documents take, written once for every
 // repository that stores one: a document per user, and a document per user and
@@ -41,6 +46,27 @@ export const oneDocumentPerUser = <T extends OwnedDocument>({
     await collection().doc(document.userId).set(withoutAbsentFields(document))
     rememberInRequestCache(cacheKeyOf(document.userId), Promise.resolve(document))
     return document
+  },
+
+  /** Rewrite the document from what is stored right now, inside a transaction:
+   *  another request may have written it, or deleted it, since this one read it.
+   *  Never the memoized copy, which a pass of a minute would write back over
+   *  both. `change` answers nothing to leave what is stored alone; the document
+   *  as it then stands is answered. */
+  revise: async (
+    userId: T['userId'],
+    change: (current: T | undefined) => T | undefined,
+  ): Promise<T | undefined> => {
+    const revised = await transactionally(async (tx) => {
+      const ref = collection().doc(userId)
+      const current = (await tx.get(ref)).data()
+      const next = change(current)
+      if (!next) return current
+      tx.set(ref, withoutAbsentFields(next))
+      return next
+    })
+    rememberInRequestCache(cacheKeyOf(userId), Promise.resolve(revised))
+    return revised
   },
 
   remove: async (userId: T['userId']): Promise<void> => {

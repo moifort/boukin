@@ -16,7 +16,7 @@ const connections = oneDocumentPerUser({
   cacheKeyOf: (userId) => `kindle:connection:${userId}`,
 })
 
-export const { findByUser, save, remove } = connections
+export const { findByUser, save, revise, remove } = connections
 
 /** Every reader's connection, for the nightly job — the one caller that works
  *  across accounts. A whole-collection read rather than a query on `autoSync`,
