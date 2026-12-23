@@ -48,6 +48,23 @@ beforeEach(() => {
   fcmAnswer = 'sent'
 })
 
+// Switching an alert on also registers the phone: the two mutations leave the
+// app together, and each used to write the whole document back.
+describe('two changes arriving together', () => {
+  test('keep both the switch and the phone', async () => {
+    await NotificationCommand.setAlert(reader, 'digest', false)
+
+    await Promise.all([
+      NotificationCommand.registerDevice(reader, phone, 'production'),
+      NotificationCommand.setAlert(reader, 'digest', true),
+    ])
+
+    const settings = await NotificationQuery.settings(reader)
+    expect(settings.devices.map(({ token }) => token)).toEqual([phone])
+    expect(settings.alerts).toContain('digest')
+  })
+})
+
 describe('pushing an alert', () => {
   test('reaches every device of a reader, the alert being on by default', async () => {
     await NotificationCommand.registerDevice(reader, phone, 'production')

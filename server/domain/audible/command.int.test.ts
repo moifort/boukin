@@ -41,6 +41,7 @@ mock.module('~/domain/audible/infrastructure/audible-api', () => fakeAudibleApi)
 
 const { AudibleCommand } = await import('~/domain/audible/command')
 const { AudibleQuery } = await import('~/domain/audible/query')
+const { withRequestCacheScope } = await import('~/system/request-cache')
 
 const reader = 'reader-1' as UserId
 const NOW = new Date('2026-09-19T10:00:00.000Z')
@@ -141,6 +142,36 @@ describe('finishing the sign-in', () => {
       'Device registration failed',
     )
     expect(await AudibleQuery.accountOf(reader)).toBeUndefined()
+  })
+})
+
+// An import or a nightly pass is one request that lasts as long as Amazon takes,
+// and reads the connection at its start. What the reader does meanwhile, in a
+// request of its own, must outlive the pass's last write.
+describe('a pass ending after the reader changed the connection', () => {
+  const duringAPass = async (change: () => Promise<unknown>) => {
+    await connect()
+    await withRequestCacheScope(async () => {
+      await AudibleQuery.accountOf(reader)
+      await withRequestCacheScope(change)
+      await AudibleCommand.recordImport(reader, NOW)
+    })
+    startFakeRequest()
+  }
+
+  test('does not bring a disconnected account back', async () => {
+    await duringAPass(() => AudibleCommand.disconnect(reader))
+
+    expect(fake.data('audible-connections', reader)).toBeNull()
+  })
+
+  test('keeps the nightly sync the reader turned off', async () => {
+    await duringAPass(() => AudibleCommand.setAutoSync(reader, false))
+
+    expect(await AudibleQuery.accountOf(reader)).toMatchObject({
+      autoSync: false,
+      lastImportedAt: NOW,
+    })
   })
 })
 

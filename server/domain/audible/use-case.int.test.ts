@@ -835,9 +835,11 @@ describe('the nightly sync', () => {
 
     // One scan of the shelf and one of its deletions; the documents are the
     // Audible connection and each book as it stands when written, twice a book
-    // here: finished, then its listening position.
+    // here: finished, then its listening position. The connection is read again
+    // by each of its two writes, the rotated token and the date of the pass,
+    // over whatever the reader changed meanwhile.
     expect(fake.queryReads - before.queries).toBe(2)
-    expect(fake.docReads - before.docs).toBe(1 + 2 * titles.length)
+    expect(fake.docReads - before.docs).toBe(1 + 2 + 2 * titles.length)
   })
 
   test('moves the cutoff forward, so the next pass finds nothing to redo', async () => {

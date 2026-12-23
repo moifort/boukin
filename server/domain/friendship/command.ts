@@ -4,7 +4,7 @@ import {
   friendshipIdOf,
   invitationCodeIn,
 } from '~/domain/friendship/primitives'
-import type { Friendship, Invitation } from '~/domain/friendship/types'
+import type { Friendship, Invitation, InvitationCode } from '~/domain/friendship/types'
 import type { UserId } from '~/domain/shared/types'
 
 /** How long an invitation stands. Long enough to be sent and picked up a few
@@ -36,10 +36,14 @@ export namespace FriendshipCommand {
     })
   }
 
-  /** Remember that the invitation went to a friend of a friend, so asking
-   *  again for them while it stands sends nothing more. */
-  export const recordSent = (invitation: Invitation, to: UserId): Promise<Invitation> =>
-    repository.saveInvitation({ ...invitation, sentTo: [...(invitation.sentTo ?? []), to] })
+  /** Remember that the invitation goes to a friend of a friend, so asking
+   *  again for them while it stands sends nothing more: `already-sent` then.
+   *  `gone` when somebody took it up in between, which must not bring back a
+   *  code already spent. */
+  export const recordSent = (
+    code: InvitationCode,
+    to: UserId,
+  ): Promise<'recorded' | 'already-sent' | 'gone'> => repository.recordInvitationSent(code, to)
 
   /** Take an invitation up.
    *
