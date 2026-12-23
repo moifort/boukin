@@ -76,7 +76,8 @@ struct PileBooksScreen: View {
             withAnimation(.smooth) { entries = pile.shelfEntries }
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            guard !isCancellation(error) else { return }
+            errorMessage = reportError(error)
         }
     }
 }
