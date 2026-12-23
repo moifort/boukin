@@ -71,12 +71,19 @@ language.
   so a failed or killed night never leaves the phone offline.
 - **Fast execution on the test phone.** By default `android/e2e/run.sh` drives the Maestro YAML
   flows through a Bun gRPC runner (`android/e2e/fast-runner.ts`) talking directly to Maestro's
-  on-device instrumentation server (`dev.mobile.maestro.test`) over HTTP/2 + ADB, eliminating
-  Maestro CLI's per-tap settle loops, 7 s `notVisible` waits and JVM startup overhead while
-  producing the same JUnit XML, `commands.json` chapters/masks and screenshots (pass `--maestro`
+  on-device instrumentation server (`dev.mobile.maestro.test`) over HTTP/2 + ADB: about 25 minutes
+  against 80, with the same JUnit XML, `commands.json` chapters/masks and screenshots (pass `--maestro`
   to fall back to the standard Maestro CLI). On full runs, `00-reset` is skipped (`RESET=0`)
   when the previous full run confirmed A's deletion, `focus.log` uses one persistent `adb shell`
   loop, the 3,000-event monkey uses `--throttle 25`, and `ffmpeg` masking uses `-preset ultrafast`.
+- **Wait for the screen, never for a fixed delay.** A runner that saves time with fixed sleeps taps
+  what is still sliding in: another account, the next row of a menu. The runner reads whether the app
+  is still drawing (its frame counter, `dumpsys gfxinfo`, and the focused window, 0.1 s) and reads the
+  accessibility tree again only when it drew something; a system window, whose frames it cannot count,
+  is read twice; typed text is checked in its field. The script installs the driver when it is missing
+  (the Maestro CLI removes it as it ends) and films nothing without `ffmpeg`, which masks the pickers.
+- **A speed or stability claim is a whole night.** A runner change is accepted after two whole green
+  nights in a row, and the time cap is set from their measured duration, never from a partial run.
 - **Clean production.** The last flow deletes A, which wipes everything it created; the first
   flow deletes whatever A a failed night left. B is never deleted.
 - **A screen library.** Every journey captures each screen it opens; the run replaces one
@@ -122,8 +129,8 @@ day, whichever trigger comes first.
 
 ## Steps
 1. Fetch, and run the script from a detached worktree of `origin/main` (the main checkout is
-   shared with other sessions): `android/e2e/run.sh`, 20 minutes at most after acquiring the locks
-   (normal runs with the fast runner finish in about 10 to 12 minutes). It writes
+   shared with other sessions): `android/e2e/run.sh`, 40 minutes at most after acquiring the locks
+   (a green night takes about 25). It writes
    `<data dir>/runs/latest/report.md` with `junit.xml`, `maestro.log` and the screenshots of
    every failed step. Exit 0 all green, 1 a flow failed, 2 the run could not start.
 2. Exit 2: say why in one line at the top (phone unplugged, debugging not authorised,
