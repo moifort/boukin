@@ -43,6 +43,10 @@ export type ReadingNote = Brand<string, 'ReadingNote'>
 /** What the friend who recommended a book said of it: why they pressed it on
  *  the reader, in their words or the reader's recollection of them. */
 export type RecommendationComment = Brand<string, 'RecommendationComment'>
+/** Who recommended a book, folded so that two spellings of one name are one
+ *  recommender: `@LecturesDeLea` and `@lecturesdelea`. What an influencer's
+ *  page finds their books by. */
+export type RecommenderKey = Brand<string, 'RecommenderKey'>
 /** Where the app loads a cover image from: the reader's own photo behind a signed
  *  URL, or the publisher's cover found by ISBN. Always HTTPS — iOS refuses to load
  *  anything else. */

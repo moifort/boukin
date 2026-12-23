@@ -1,4 +1,5 @@
 import { BOOK_LANGUAGES, DRAWN_FORMATS, GENRES } from '~/domain/book/types'
+import { SOCIAL_PLATFORMS } from '~/domain/influencer/types'
 import { SEEN_FORMATS } from '~/domain/scan/business-rules'
 import { VOLUME_KINDS } from '~/domain/series/types'
 
@@ -66,6 +67,12 @@ export const VISION_SCHEMA = {
         'Sur une capture d’écran de réseau social ou de vidéo, le pseudo ou la chaîne qui a ' +
         'publié, tel qu’affiché',
     },
+    postedOn: {
+      type: 'string',
+      enum: [...SOCIAL_PLATFORMS],
+      nullable: true,
+      description: 'Le réseau social de la capture, reconnu à son interface ; null sans postedBy',
+    },
   },
   required: ['recognized', 'title', 'authors'],
   propertyOrdering: [
@@ -79,6 +86,7 @@ export const VISION_SCHEMA = {
     'volumeNumber',
     'isbn13',
     'postedBy',
+    'postedOn',
   ],
 } as const
 
@@ -321,6 +329,7 @@ export type VisionOutput = {
   volumeNumber?: number | null
   isbn13?: string | null
   postedBy?: string | null
+  postedOn?: string | null
 }
 
 export type ShelfOutput = {

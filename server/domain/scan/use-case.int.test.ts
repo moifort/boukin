@@ -156,6 +156,28 @@ describe('a metered scan', () => {
   })
 })
 
+describe('a screenshot from a social network', () => {
+  test('records who posted it and where, once per account, networks merged', async () => {
+    answers = [{ ...aCover, postedBy: '@LecturesDeLea', postedOn: 'tiktok' }, anEnrichment]
+    await ScanUseCase.scanCover(reader, image, 'fr')
+    answers = [{ ...aCover, postedBy: '@lecturesdelea', postedOn: 'instagram' }, anEnrichment]
+    await ScanUseCase.scanCover(reader, Buffer.from('another screenshot'), 'fr')
+
+    expect(fake.data('influencer-sightings', `${reader}~@lecturesdelea`)).toMatchObject({
+      userId: reader,
+      handle: '@lecturesdelea',
+      platforms: ['tiktok', 'instagram'],
+    })
+  })
+
+  test('records nobody for a photo of a cover', async () => {
+    answers = [aCover, anEnrichment]
+    await ScanUseCase.scanCover(reader, image, 'fr')
+
+    expect(fake.snapshot('influencer-sightings').size).toBe(0)
+  })
+})
+
 describe('a title search', () => {
   // Picking between the books a title may mean is free: the scan is the lookup
   // that follows.

@@ -14,6 +14,7 @@ import { EntitlementCommand } from '~/domain/entitlement/command'
 import { FriendshipCommand } from '~/domain/friendship/command'
 import { FriendshipQuery } from '~/domain/friendship/query'
 import { GoodreadsCommand } from '~/domain/goodreads/command'
+import { InfluencerCommand } from '~/domain/influencer/command'
 import { KindleCommand } from '~/domain/kindle/command'
 import { KindleQuery } from '~/domain/kindle/query'
 import { NarratorCommand } from '~/domain/narrator/command'
@@ -156,6 +157,7 @@ export namespace UserUseCase {
       AwardCommand.deleteAllForUser(userId),
       AcclaimedCommand.deleteAllForUser(userId),
       SuggestionCommand.deleteAllForUser(userId),
+      InfluencerCommand.deleteAllForUser(userId),
     ])
     await Promise.all([
       objectStore().removeByPrefix(coverPrefixOf(userId)),

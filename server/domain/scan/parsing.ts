@@ -16,6 +16,7 @@ import {
   Synopsis,
 } from '~/domain/book/primitives'
 import type { Isbn13 as Isbn13Type, Publisher as PublisherType } from '~/domain/book/types'
+import { SOCIAL_PLATFORMS, type SocialPlatform } from '~/domain/influencer/types'
 import { boxOf, heldFormatOf } from '~/domain/scan/business-rules'
 import type {
   CandidatesOutput,
@@ -74,8 +75,18 @@ export const coverReadingFrom = (value: VisionOutput): ScanResult => {
       authors,
       held.format,
     ),
-    postedBy: optional(value.postedBy?.trim(), PersonName),
+    ...postedFrom(value),
   }
+}
+
+/** Who posted a screenshot and where: the network only beside the account, and
+ *  only one the app knows, else `other`. */
+const postedFrom = (value: VisionOutput): Pick<ScanResult, 'postedBy' | 'postedOn'> => {
+  const postedBy = optional(value.postedBy?.trim(), PersonName)
+  if (!postedBy) return {}
+  const known = SOCIAL_PLATFORMS.find((platform) => platform === value.postedOn)
+  const postedOn: SocialPlatform | undefined = known ?? (value.postedOn ? 'other' : undefined)
+  return { postedBy, ...(postedOn ? { postedOn } : {}) }
 }
 
 /** Step 2's answer, laid over what step 1 read. */

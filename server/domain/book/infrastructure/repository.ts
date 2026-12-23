@@ -22,12 +22,14 @@ import {
   removeLibrarySnapshot,
   saveLibrarySnapshot,
 } from '~/domain/book/infrastructure/library-snapshot'
+import { recommenderKeyOf } from '~/domain/book/primitives'
 import type {
   Book,
   BookFormat,
   BookId,
   BookMedium,
   ReadingStatus,
+  RecommenderKey,
   ShelfBook,
   SyncedBookRemoval,
   SyncSource,
@@ -72,6 +74,10 @@ import {
 // tab pages on it with a Firestore cursor rather than scanning the library for
 // each page. A storage field only — it is stripped on the way back to a `Book`.
 //
+// Stored with its recommender's key too, derived on every write from the
+// recommendation's name: an influencer's page finds their books by an equality
+// on it rather than reading the library. Stripped on the way back as well.
+//
 // A record written before paper and screen were told apart from the format —
 // `ebook`, and no `media` — reads as one written now: migration 014 rewrites
 // them, and this covers the minutes between a deploy and its migration.
@@ -79,14 +85,21 @@ type StoredBook = Omit<Book, 'format' | 'media'> & {
   format: BookFormat | 'ebook'
   media?: BookMedium[]
   shelvedAt: Date
+  recommenderKey?: RecommenderKey
 }
 
 const books = () => db().collection('books').withConverter(genericDataConverter<StoredBook>())
 
 const stored = (book: Book): StoredBook =>
-  withoutAbsentFields({ ...book, shelvedAt: shelfDateOf(book) })
+  withoutAbsentFields({
+    ...book,
+    shelvedAt: shelfDateOf(book),
+    recommenderKey: book.recommendation?.recommenderName
+      ? recommenderKeyOf(book.recommendation.recommenderName)
+      : undefined,
+  })
 
-const asBook = ({ shelvedAt: _, format, media, ...book }: StoredBook): Book =>
+const asBook = ({ shelvedAt: _, recommenderKey: __, format, media, ...book }: StoredBook): Book =>
   format === 'ebook'
     ? { ...book, format: 'book', media: mediaFor('book', [...(media ?? []), 'digital']) }
     : { ...book, format, media: mediaFor(format, media) }
@@ -150,6 +163,7 @@ const SHELF_FIELDS = [
   'startedAt',
   'finishedAt',
   'shelvedAt',
+  'recommenderKey',
 ] as const satisfies readonly Exclude<keyof StoredBook, 'synopsis'>[]
 
 type FieldsLeftOut = Exclude<keyof StoredBook, 'synopsis' | (typeof SHELF_FIELDS)[number]>
@@ -474,6 +488,19 @@ export const findBySaga = async (userId: UserId, saga: SagaKey): Promise<Book[]>
   if (isInRequestCache(allCacheKey(userId)))
     return (await findAllByUser(userId)).filter((book) => book.series?.saga === saga)
   const snapshot = await ownedBy(userId).where('series.saga', '==', saga).get()
+  return seen(snapshot.docs.map((doc) => asBook(doc.data())))
+}
+
+// The reader's books one recommender advised, by their folded name: what an
+// influencer's page lists. Two equalities, merged from their single-field indexes.
+export const findByRecommender = async (userId: UserId, key: RecommenderKey): Promise<Book[]> => {
+  if (isInRequestCache(allCacheKey(userId)))
+    return (await findAllByUser(userId)).filter(
+      (book) =>
+        book.recommendation?.recommenderName !== undefined &&
+        recommenderKeyOf(book.recommendation.recommenderName) === key,
+    )
+  const snapshot = await ownedBy(userId).where('recommenderKey', '==', key).get()
   return seen(snapshot.docs.map((doc) => asBook(doc.data())))
 }
 

@@ -74,6 +74,20 @@ describe('coverReadingFrom', () => {
     expect(coverReadingFrom({ ...base, postedBy: null }).postedBy).toBeUndefined()
   })
 
+  test('reads the network a screenshot was posted on only beside who posted it', () => {
+    const base = { recognized: true, title: 'Dune', authors: ['Frank Herbert'] }
+    expect(coverReadingFrom({ ...base, postedBy: '@lea', postedOn: 'tiktok' }).postedOn).toBe(
+      'tiktok',
+    )
+    expect(coverReadingFrom({ ...base, postedBy: '@lea', postedOn: 'myspace' }).postedOn).toBe(
+      'other',
+    )
+    expect(coverReadingFrom({ ...base, postedBy: '@lea', postedOn: null }).postedOn).toBeUndefined()
+    expect(
+      coverReadingFrom({ ...base, postedBy: null, postedOn: 'tiktok' }).postedOn,
+    ).toBeUndefined()
+  })
+
   test('drops what does not validate', () => {
     const read = coverReadingFrom({
       recognized: true,

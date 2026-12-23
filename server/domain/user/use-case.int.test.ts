@@ -54,6 +54,7 @@ const perReader: Record<string, (userId: UserId) => string> = {
   'acclaimed-dismissals': (userId) => `${userId}~acclaimed`,
   'suggestion-queues': (userId) => userId,
   'suggestion-dismissals': (userId) => `${userId}~book`,
+  'influencer-sightings': (userId) => `${userId}~@lecturesdelea`,
 }
 
 // Shared by every reader and naming none: an account deletion leaves them.

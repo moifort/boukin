@@ -36,6 +36,8 @@ export const visionPrompt = (language: ScanLanguage) =>
 
 ÉTAPE 5 — Détermine postedBy. Si l'image est une capture d'écran d'un réseau social ou d'une plateforme vidéo (TikTok, Instagram, YouTube, X, Threads, Bluesky, Facebook…), relève le compte qui a publié la vidéo ou le message : le pseudo tel qu'affiché, avec son arobase quand l'interface en met une (« @lecturesdelea » sur TikTok, Instagram ou X), sinon le nom de la chaîne (YouTube) ou de la personne. Jamais l'auteur du livre, l'éditeur, un compte seulement mentionné dans la légende ni l'auteur d'un commentaire. Mets null pour une simple photo de couverture, et dès que le compte n'est pas lisible en entier.
 
+ÉTAPE 6 — Détermine postedOn, le réseau de la capture, d'après son interface (icônes, disposition, logo) : 'tiktok', 'instagram', 'youtube', 'x', 'threads', 'bluesky', 'facebook', sinon 'other'. Mets null quand postedBy est null.
+
 N'INVENTE RIEN. Si une information n'est pas visible sur l'image, mets null. Le titre, les auteurs, l'éditeur, la série et postedBy sont recopiés tels qu'imprimés, jamais traduits ; toute autre valeur textuelle est en ${LANGUAGE_NAMES[language]}.`
 
 /** What step 1 read off the cover that step 2 needs to name the edition, not

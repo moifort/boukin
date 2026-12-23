@@ -11,6 +11,7 @@ import type {
   Subgenre,
   Synopsis,
 } from '~/domain/book/types'
+import type { SocialPlatform } from '~/domain/influencer/types'
 import type {
   ReleaseDate,
   SagaKey,
@@ -68,6 +69,9 @@ export type ScanResult = {
    *  review offers it as the book's recommender. Absent on a plain cover photo,
    *  when it was not legible, and on scans cached before it was read. */
   postedBy?: PersonName
+  /** The network the screenshot was posted on, read off its interface: what the
+   *  account's page links to. Only beside `postedBy`. */
+  postedOn?: SocialPlatform
 }
 
 /** One edition a library catalogue lists for a book: what the legal deposit

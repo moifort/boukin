@@ -45,6 +45,7 @@ import type {
   LibrarySection,
   LibraryView,
   ReadingStatus,
+  RecommenderKey,
   ShelfBook,
   ShelfVocabulary,
   Subgenre,
@@ -278,6 +279,11 @@ export namespace BookQuery {
     const kept = edition ? held.filter((book) => book.language === edition) : held
     return withCovers(inSagaOrder(kept))
   }
+
+  /** The reader's books one recommender advised, by their folded name,
+   *  without reading the whole library. */
+  export const recommendedBy = (userId: UserId, key: RecommenderKey): Promise<Book[]> =>
+    repository.findByRecommender(userId, key)
 
   /** The reader's books linked to one Audible title — one, as a recording is
    *  its own record — without reading the whole library. */

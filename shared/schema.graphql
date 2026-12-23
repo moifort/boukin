@@ -3476,6 +3476,50 @@ type ImportableKindleBook {
 }
 
 """
+An account the reader met on a social network screenshot they scanned, and the reader’s books it recommended. Private to the reader, derived from their books and the screenshots they scanned; nothing is read from the network itself.
+"""
+type Influencer {
+  """
+  The reader’s average rating of the books it recommended, to one decimal. Null until one of them is rated.
+  """
+  averageRating: Float
+
+  """The handle as last shown on a screenshot, `@lecturesdelea`."""
+  handle: PersonName!
+
+  """
+  Its address on each network that has one for its handle; none for a channel named with spaces.
+  """
+  links: [InfluencerLink!]!
+
+  """
+  The networks it was met on, first met first. Empty for a recommender typed by hand.
+  """
+  platforms: [SocialPlatform!]!
+
+  """Finished, the latest finished first."""
+  read: [Book!]!
+
+  """Those the reader finished."""
+  readCount: Count!
+
+  """The reader’s books it recommended, whatever their status."""
+  recommendedCount: Count!
+
+  """On the pile or open, the latest added first."""
+  toRead: [Book!]!
+
+  """Those on the pile or open."""
+  toReadCount: Count!
+}
+
+"""The address of the account on one network, built from its handle."""
+type InfluencerLink {
+  platform: SocialPlatform!
+  url: String!
+}
+
+"""
 A 13-digit ISBN, hyphens and spaces removed, validated on its check digit.
 
 The check digit is enforced rather than assumed: models invent ISBNs that look right, and a wrong one silently poisons every later lookup. Example: "9780756404741".
@@ -5440,6 +5484,11 @@ type Query {
   goodreadsImport: GoodreadsImport
 
   """
+  The page of the account a recommendation names, by that name as the book or wish carries it: case and accents set aside. Null when the reader holds neither a screenshot of it nor a book it recommended.
+  """
+  influencer(name: PersonName!): Influencer
+
+  """
   The reader's Kindle connection, or null when there is none.
   
   A sign-in left half-finished reads as null: the screen must offer to connect, not claim a library no credentials back.
@@ -6631,6 +6680,20 @@ type ShelfVocabulary {
   Every subgenre the reader has used in their language, the most used first.
   """
   subgenres: [Subgenre!]!
+}
+
+"""
+Where a screenshot the reader scanned was posted, read off its interface. `OTHER` for a network the app has no address for. A value the app does not know reads as `OTHER`.
+"""
+enum SocialPlatform {
+  BLUESKY
+  FACEBOOK
+  INSTAGRAM
+  OTHER
+  THREADS
+  TIKTOK
+  X
+  YOUTUBE
 }
 
 """

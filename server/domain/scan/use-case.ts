@@ -4,6 +4,8 @@ import { BookQuery } from '~/domain/book/query'
 import type { BookLanguage, CoverUrl } from '~/domain/book/types'
 import { watchKeyOf } from '~/domain/discovery/business-rules'
 import { DiscoveryQuery } from '~/domain/discovery/query'
+import { InfluencerCommand } from '~/domain/influencer/command'
+import type { SocialPlatform } from '~/domain/influencer/types'
 import { refusalOf, type WebLookup, webLookupFor } from '~/domain/quota/business-rules'
 import { QuotaCommand } from '~/domain/quota/command'
 import { QuotaQuery } from '~/domain/quota/query'
@@ -23,7 +25,7 @@ import type {
 import { SeriesQuery } from '~/domain/series/query'
 import type { VolumeKind, VolumeNumber } from '~/domain/series/types'
 import { BookTitle } from '~/domain/shared/primitives'
-import type { BookTitle as BookTitleValue, Plan, UserId } from '~/domain/shared/types'
+import type { BookTitle as BookTitleValue, PersonName, Plan, UserId } from '~/domain/shared/types'
 import { freeSearchesLeft } from '~/system/gemini/free-searches'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
@@ -68,13 +70,17 @@ export type ShelfOutcome = DetectedBook[] | 'quota-exhausted' | ModelFailure
 export namespace ScanUseCase {
   /** Read a cover. A cover already scanned is served from the cache and spends
    *  nothing; a model failure spends nothing either. */
-  export const scanCover = (userId: UserId, image: Buffer, language: ScanLanguage) =>
-    metered(
+  export const scanCover = async (userId: UserId, image: Buffer, language: ScanLanguage) => {
+    const outcome = await metered(
       userId,
       'cover scan failed',
       async () => ScanCommand.scanWithCache(image, language),
       async () => ScanCommand.scanFromCatalogues(image, language),
     )
+    if (typeof outcome === 'object' && 'postedBy' in outcome && outcome.postedBy)
+      await recordSighting(userId, outcome.postedBy, outcome.postedOn)
+    return outcome
+  }
 
   /** Look a book up from a title the reader typed. Never cached, so it always
    *  spends one scan. */
@@ -383,6 +389,13 @@ const isExhausted = async (userId: UserId) => {
 /** One lookup, served as `lookupFor` says: with its web search, spending the reader's
  *  allowance only when that search is paid and only once the model answered (a cache hit
  *  costs nothing), or from the free catalogues when it has a way to be. */
+/** The account a scanned screenshot came from, kept for its page. Telemetry
+ *  of a kind: the scan succeeded, so a failed write is logged, never shown. */
+const recordSighting = (userId: UserId, handle: PersonName, platform?: SocialPlatform) =>
+  InfluencerCommand.sighted(userId, handle, platform).catch((error) =>
+    logger.warn('influencer sighting not recorded', { error, userId }),
+  )
+
 const metered = async (
   userId: UserId,
   failure: string,

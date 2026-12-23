@@ -34,6 +34,11 @@ import '~/domain/series-opinion/infrastructure/graphql/types'
 import '~/domain/series-opinion/infrastructure/graphql/queries'
 import '~/domain/series-opinion/infrastructure/graphql/mutations'
 
+// An account met on a social network screenshot, and the reader's books it
+// recommended. After book, whose Book type its rails draw.
+import '~/domain/influencer/infrastructure/graphql/types'
+import '~/domain/influencer/infrastructure/graphql/queries'
+
 // What a reader says is wrong with a book page, kept for the nightly catch-up.
 // After book, whose BookFormat and BookLanguage enums it borrows.
 import '~/domain/data-report/infrastructure/graphql/mutations'

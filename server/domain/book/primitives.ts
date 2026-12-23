@@ -14,11 +14,13 @@ import type {
   Publisher as PublisherType,
   ReadingNote as ReadingNoteType,
   RecommendationComment as RecommendationCommentType,
+  RecommenderKey as RecommenderKeyType,
   Subgenre as SubgenreType,
   Synopsis as SynopsisType,
 } from '~/domain/book/types'
 import { BOOK_FORMATS, BOOK_LANGUAGES, GENRES } from '~/domain/book/types'
-import { documentIdPart } from '~/domain/shared/primitives'
+import { documentIdPart, singleSpaced } from '~/domain/shared/primitives'
+import { foldedText } from '~/utils/slug'
 
 export { BookTitle, StarRating, Year } from '~/domain/shared/primitives'
 
@@ -186,6 +188,12 @@ export const RecommendationComment = (value: unknown) => {
   const v = z.string().trim().min(1).max(2000).parse(value)
   return make<RecommendationCommentType>()(v)
 }
+
+/** The key a recommender's name folds to: accents and case set aside, spaces
+ *  single. Built from a name already bounded by `PersonName`, never parsed
+ *  from input. */
+export const recommenderKeyOf = (name: string): RecommenderKeyType =>
+  make<RecommenderKeyType>()(foldedText(singleSpaced(name)))
 
 export const GenreValue = (value: unknown): Genre => z.enum(GENRES).parse(value)
 

@@ -86,6 +86,7 @@ import { primalHunterVolumeCorrected } from '~/system/migration/migrations/081-p
 import { reportedRatingsAndLinks } from '~/system/migration/migrations/082-reported-ratings-and-links'
 import { unratedLookupsAskedAgain } from '~/system/migration/migrations/083-unrated-lookups-asked-again'
 import { booksCaughtUpOnDecember22 } from '~/system/migration/migrations/084-books-caught-up-2026-12-22'
+import { booksCarryTheirRecommenderKey } from '~/system/migration/migrations/085-books-carry-their-recommender-key'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -169,4 +170,5 @@ export const migrations: Migration[] = [
   reportedRatingsAndLinks,
   unratedLookupsAskedAgain,
   booksCaughtUpOnDecember22,
+  booksCarryTheirRecommenderKey,
 ]

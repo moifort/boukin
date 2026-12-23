@@ -441,7 +441,13 @@ export namespace ScanCommand {
   /** Who posted the screenshot, read in step 1, kept past the steps that rebuild
    *  the record from what the search found. */
   const postedAlongside = (result: ScanResult, seen: ScanResult): ScanResult =>
-    seen.postedBy ? { ...result, postedBy: seen.postedBy } : result
+    seen.postedBy
+      ? {
+          ...result,
+          postedBy: seen.postedBy,
+          ...(seen.postedOn ? { postedOn: seen.postedOn } : {}),
+        }
+      : result
 
   /** Step 1. Not grounded: the answer is in the image, and letting the model
    *  search here invites it to "correct" a cover it read correctly. High media
