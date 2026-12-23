@@ -12,6 +12,9 @@ const accessToken = () => scopedAccessToken('https://www.googleapis.com/auth/and
 
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}`
 
+// The app waits on both calls when it opens: Google staying silent must not hold it.
+const TIMEOUT_MS = 10_000
+
 export namespace GooglePlay {
   // What Google says a purchase token bought. 'invalid-token' when Google does not know it —
   // a token made up, or one from another app.
@@ -20,7 +23,10 @@ export namespace GooglePlay {
   ): Promise<PlaySubscription | 'invalid-token'> => {
     const response = await fetch(
       `${API}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`,
-      { headers: { authorization: `Bearer ${await accessToken()}` } },
+      {
+        headers: { authorization: `Bearer ${await accessToken()}` },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
     )
     if (response.status === 400 || response.status === 404 || response.status === 410) {
       return 'invalid-token'
@@ -39,19 +45,21 @@ export namespace GooglePlay {
     const url =
       `${API}/purchases/subscriptions/${encodeURIComponent(subscription.productId)}` +
       `/tokens/${encodeURIComponent(subscription.purchaseToken)}:acknowledge`
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${await accessToken()}`,
-        'content-type': 'application/json',
-      },
-      body: '{}',
-    })
-    if (!response.ok) {
-      logger.warn('play acknowledgement failed', {
-        status: response.status,
-        productId: subscription.productId,
+    const { productId } = subscription
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${await accessToken()}`,
+          'content-type': 'application/json',
+        },
+        body: '{}',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       })
+      if (!response.ok)
+        logger.warn('play acknowledgement failed', { status: response.status, productId })
+    } catch (error) {
+      logger.warn('play acknowledgement failed', { error, productId })
     }
   }
 }

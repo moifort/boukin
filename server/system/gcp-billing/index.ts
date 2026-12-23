@@ -13,6 +13,10 @@ const GEMINI_SERVICE = 'Gemini API'
 // One day's net amount: its cost plus its credits (the free tier, negative).
 const NET = 'cost + IFNULL((SELECT SUM(c.amount) FROM UNNEST(credits) c), 0)'
 
+// How long BigQuery may work before it answers without rows; the call itself is
+// given up on a little later.
+const QUERY_TIMEOUT_MS = 30_000
+
 export namespace GcpBilling {
   // What the bill says each day of the month cost this project, read from the
   // billing export in BigQuery — the only place actual spend exists, and what
@@ -54,8 +58,9 @@ export namespace GcpBilling {
             parameter('first', 'DATE', `${month}-01`),
             parameter('last', 'DATE', `${month}-${String(lastDay).padStart(2, '0')}`),
           ],
-          timeoutMs: 30_000,
+          timeoutMs: QUERY_TIMEOUT_MS,
         }),
+        signal: AbortSignal.timeout(QUERY_TIMEOUT_MS + 5_000),
       },
     )
     if (!response.ok) {

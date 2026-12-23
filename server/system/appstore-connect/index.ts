@@ -10,6 +10,9 @@ const API_URL = 'https://api.appstoreconnect.apple.com/v1/salesReports'
 
 const logger = createLogger('appstore-connect')
 
+// One day's report; the admin projection keeps its last figure when one does not come.
+const REPORT_TIMEOUT_MS = 20_000
+
 export namespace AppStoreConnect {
   // What the App Store sold over the month so far, summed from its daily sales
   // reports (the monthly report only exists once the month has closed). Returns
@@ -110,6 +113,7 @@ export namespace AppStoreConnect {
     })
     const response = await fetch(`${API_URL}?${params}`, {
       headers: { authorization: `Bearer ${jwt}` },
+      signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
     })
     if (response.status === 404) return undefined
     if (!response.ok) {
