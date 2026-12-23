@@ -313,8 +313,10 @@ export namespace FriendshipUseCase {
     if (personId === userId || mine.includes(personId)) return 'already-friends'
     if (!theirs.includes(personId)) return 'not-found'
     const invitation = await FriendshipCommand.invite(userId, now)
-    if ((invitation.sentTo ?? []).includes(personId)) return 'sent'
-    await FriendshipCommand.recordSent(invitation, personId)
+    const recorded = await FriendshipCommand.recordSent(invitation.code, personId)
+    if (recorded === 'already-sent') return 'sent'
+    // Taken up by somebody since it was read: a fresh one is made and sent.
+    if (recorded === 'gone') return inviteFriendOfFriend(userId, friendId, personId, language, now)
     const [names, languages] = await Promise.all([
       UserQuery.namesOf([userId, friendId]),
       UserQuery.languagesOf([personId]),

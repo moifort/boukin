@@ -29,8 +29,7 @@ export namespace KindleCommand {
     now = new Date(),
   ): Promise<KindleLogin> => {
     const { loginUrl, session, cookies } = await api.login(marketplace)
-    const existing = await repository.findByUser(userId)
-    await repository.save({
+    await repository.revise(userId, (existing) => ({
       userId,
       account: existing?.account,
       pending: {
@@ -39,7 +38,7 @@ export namespace KindleCommand {
         serial: session.serial,
         startedAt: now,
       },
-    })
+    }))
     return { url: loginUrl, cookies, redirectUrl: api.landingUrlFor(marketplace) }
   }
 
@@ -55,7 +54,9 @@ export namespace KindleCommand {
     const pending = connection?.pending
     if (!pending) return 'no-pending-login'
     if (now.getTime() - pending.startedAt.getTime() > PENDING_LOGIN_TTL_MS) {
-      await repository.save({ userId, account: connection?.account })
+      await repository.revise(userId, (current) =>
+        current?.pending ? { userId, account: current.account } : undefined,
+      )
       return 'login-expired'
     }
 
@@ -92,16 +93,18 @@ export namespace KindleCommand {
     userId: UserId,
     readAsins: readonly KindleAsin[] | undefined,
     now = new Date(),
-  ): Promise<void> =>
-    patchAccount(userId, {
+  ): Promise<void> => {
+    await patchAccount(userId, {
       lastImportedAt: now,
       ...(readAsins ? { readAsins: [...readAsins] } : {}),
       lastSyncFailedAt: undefined,
     })
+  }
 
   /** Note a nightly pass that failed, for the app to offer a reconnection. */
-  export const recordFailure = async (userId: UserId, now = new Date()): Promise<void> =>
-    patchAccount(userId, { lastSyncFailedAt: now })
+  export const recordFailure = async (userId: UserId, now = new Date()): Promise<void> => {
+    await patchAccount(userId, { lastSyncFailedAt: now })
+  }
 
   /** Turn the nightly sync on or off. `not-connected` rather than a setting
    *  written onto nothing: without an account there is no library to sync. */
@@ -109,11 +112,7 @@ export namespace KindleCommand {
     userId: UserId,
     enabled: boolean,
   ): Promise<ConnectedKindleAccount | 'not-connected'> => {
-    const connection = await repository.findByUser(userId)
-    if (!connection?.account) return 'not-connected'
-    const account: ConnectedKindleAccount = { ...connection.account, autoSync: enabled }
-    await repository.save({ ...connection, account })
-    return account
+    return (await patchAccount(userId, { autoSync: enabled })) ?? 'not-connected'
   }
 
   /** Forget the connection. Only our copy of the credentials goes: the device
@@ -133,14 +132,22 @@ export namespace KindleCommand {
     bulkSave([...reads], repository.saveReadTitle)
 }
 
-/** Change fields of the stored account, on whatever is stored right now.
- *  Re-read rather than patched onto the caller's copy, which may predate a write
- *  made during the same pass. */
+/** Change fields of the stored account, on whatever is stored right now, and
+ *  answer it as it then stands.
+ *
+ *  In a transaction rather than patched onto what the request read: an import
+ *  or a nightly pass holds the connection it read at its start for as long as
+ *  Amazon takes, and writing that copy back would undo a switch the reader
+ *  turned meanwhile, or bring back, credentials included, an account they
+ *  disconnected. Without an account there is nothing to patch. */
 const patchAccount = async (
   userId: UserId,
   patch: Partial<ConnectedKindleAccount>,
-): Promise<void> => {
-  const connection = await repository.findByUser(userId)
-  if (!connection?.account) return
-  await repository.save({ ...connection, account: { ...connection.account, ...patch } })
-}
+): Promise<ConnectedKindleAccount | undefined> =>
+  (
+    await repository.revise(userId, (connection) =>
+      connection?.account
+        ? { ...connection, account: { ...connection.account, ...patch } }
+        : undefined,
+    )
+  )?.account

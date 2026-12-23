@@ -43,6 +43,7 @@ mock.module('~/domain/kindle/infrastructure/kindle-api', () => ({
 
 const { KindleCommand } = await import('~/domain/kindle/command')
 const { KindleQuery } = await import('~/domain/kindle/query')
+const { withRequestCacheScope } = await import('~/system/request-cache')
 const { openCredentials } = await import('~/domain/kindle/infrastructure/credentials-vault')
 const { KindleAsin } = await import('~/domain/kindle/primitives')
 
@@ -189,6 +190,36 @@ describe('governing and dropping the connection', () => {
     await KindleCommand.startLogin(reader, 'fr', NOW)
 
     expect(await KindleQuery.accountOf(reader)).toBeUndefined()
+  })
+})
+
+// An import or a nightly pass is one request that lasts as long as Amazon takes,
+// and reads the connection at its start. What the reader does meanwhile, in a
+// request of its own, must outlive the pass's last write.
+describe('a pass ending after the reader changed the connection', () => {
+  const duringAPass = async (change: () => Promise<unknown>) => {
+    await connect()
+    await withRequestCacheScope(async () => {
+      await KindleQuery.accountOf(reader)
+      await withRequestCacheScope(change)
+      await KindleCommand.recordPass(reader, [], NOW)
+    })
+    startFakeRequest()
+  }
+
+  test('does not bring a disconnected account back', async () => {
+    await duringAPass(() => KindleCommand.disconnect(reader))
+
+    expect(fake.data('kindle-connections', reader)).toBeNull()
+  })
+
+  test('keeps the nightly sync the reader turned off', async () => {
+    await duringAPass(() => KindleCommand.setAutoSync(reader, false))
+
+    expect(await KindleQuery.accountOf(reader)).toMatchObject({
+      autoSync: false,
+      lastImportedAt: NOW,
+    })
   })
 })
 
