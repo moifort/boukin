@@ -24,7 +24,7 @@ name: Bibliothèque de l'ami B vue par A
 - runFlow:
     file: common/friend-row.yaml
     env:
-      ROW: "Livres"
+      ROW: "friend-library"
 - runFlow:
     file: common/shot.yaml
     env:
@@ -32,9 +32,11 @@ name: Bibliothèque de l'ami B vue par A
       LOADED: "(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre) [0-9]{4}"
 - back
 - extendedWaitUntil:
-    visible: "Séries"
+    visible:
+      id: "friend-series"
     timeout: 10000
-- tapOn: "Séries"
+- tapOn:
+    id: "friend-series"
 - runFlow:
     file: common/shot.yaml
     env:

@@ -44,9 +44,9 @@ fun LibraryLinkRows(showsSeries: Boolean, showsAuthors: Boolean, showsNarrators:
 
 /** One of the library's rows: the symbol, the title, the chevron, the hairline. The Amis tab draws its own with it. */
 @Composable
-fun LibraryLinkRow(symbol: String, title: String, onClick: () -> Unit) {
+fun LibraryLinkRow(symbol: String, title: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = Shiori.colors
-    Box(Modifier.fillMaxWidth().height(52.dp).plainClickable(onClick = onClick)) {
+    Box(modifier.fillMaxWidth().height(52.dp).plainClickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { Icon(Symbol(symbol), null, Modifier.size(22.dp), tint = colors.label) }
             Text(title, style = Shiori.type.title3, color = colors.label, modifier = Modifier.weight(1f))
