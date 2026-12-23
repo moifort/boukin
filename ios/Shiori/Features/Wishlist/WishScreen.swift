@@ -7,6 +7,7 @@ struct WishScreen: View {
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
     @State private var openedFromSaga: ReleaseSagaDestination?
+    @State private var openedAccount: InfluencerDestination?
     @State private var viewModel: WishViewModel
     @Environment(\.dismiss) private var dismissPresentation
     @Environment(\.detailClosing) private var closing
@@ -41,8 +42,10 @@ struct WishScreen: View {
             sagaCurrentId: viewModel.saga.currentId,
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
             onOpenSagaVolume: { openedFromSaga = .volume($0) },
-            onOpenSagaLacking: { openedFromSaga = .lacking($0) }
+            onOpenSagaLacking: { openedFromSaga = .lacking($0) },
+            onOpenRecommender: { openedAccount = InfluencerDestination(name: $0) }
         )
+        .pushesDetail(item: $openedAccount) { InfluencerScreen(name: $0.name) }
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)

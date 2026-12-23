@@ -108,6 +108,9 @@ struct UnownedBookPage: View {
     /// over their word on it under the facts, as a book's page draws who
     /// recommended it. Nil draws nothing.
     var recommendedBy: String? = nil
+    /// The page of the account that posted it, from their name over its
+    /// bubble. Nil leaves the name plain: a friend's word.
+    var onOpenRecommender: (() -> Void)? = nil
 
     /// Bumped on each tap of the bell, which swings as a bell rings.
     @State private var rings = 0
@@ -168,7 +171,11 @@ struct UnownedBookPage: View {
         if let recommendedBy {
             VStack(alignment: .leading, spacing: 12) {
                 RowHeader(title: "Commentaires")
-                MessageBubble(text: String(localized: "Je te le conseille."), sender: recommendedBy)
+                MessageBubble(
+                    text: String(localized: "Je te le conseille."),
+                    sender: recommendedBy,
+                    onOpenSender: onOpenRecommender
+                )
                     .accessibilityIdentifier("unowned-recommendation-comment")
             }
         }

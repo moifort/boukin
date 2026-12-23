@@ -1,0 +1,24 @@
+# The page of an account that recommended books to the reader: the networks it
+# was met on, a link to each, and the reader's books it recommended, still to
+# read and read. Null when the reader holds nothing it recommended and never
+# scanned one of its posts. One document and one query on the server.
+query InfluencerPage($name: PersonName!) {
+  influencer(name: $name) {
+    handle
+    platforms
+    links {
+      platform
+      url
+    }
+    recommendedCount
+    readCount
+    toReadCount
+    averageRating
+    toRead {
+      ...BookSummary
+    }
+    read {
+      ...BookSummary
+    }
+  }
+}

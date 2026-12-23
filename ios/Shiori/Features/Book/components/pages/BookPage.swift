@@ -23,6 +23,8 @@ struct BookPage: View {
     let onEdit: () -> Void
     let onEditGenre: () -> Void
     let onEditRecommendation: () -> Void
+    /// The page of whoever recommended the book, from their name over it.
+    var onOpenRecommender: (String) -> Void = { _ in }
     let onEditNote: () -> Void
     let onEditField: (BookField) -> Void
     /// The page sheet, from "Progression" and the hero's page line.
@@ -598,7 +600,8 @@ struct BookPage: View {
                         MessageBubble(
                             text: recommendation.comment ?? String(localized: "Je te le conseille."),
                             sender: recommendation.recommenderName ?? String(localized: "Conseillé"),
-                            action: onEditRecommendation
+                            action: onEditRecommendation,
+                            onOpenSender: recommendation.recommenderName.map { name in { onOpenRecommender(name) } }
                         )
                         .id(Self.recommendationAnchor)
                         .accessibilityIdentifier("book-recommendation-comment")

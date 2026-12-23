@@ -27,6 +27,8 @@ struct WishPage: View {
     var onOpenSaga: () -> Void = {}
     var onOpenSagaVolume: (Book) -> Void = { _ in }
     var onOpenSagaLacking: (DiscoveredVolume) -> Void = { _ in }
+    /// The page of the account whose screenshot it was scanned from.
+    var onOpenRecommender: ((String) -> Void)? = nil
 
     var body: some View {
         UnownedBookPage(
@@ -55,7 +57,11 @@ struct WishPage: View {
             onOpenVolume: onOpenSagaVolume,
             onOpenLacking: onOpenSagaLacking,
             onChooseCover: onChooseCover,
-            recommendedBy: wish.recommendedBy
+            recommendedBy: wish.recommendedBy,
+            // A scanned screenshot's account has a page; a friend's word, not here.
+            onOpenRecommender: wish.origin == .scan
+                ? wish.recommendedBy.flatMap { name in onOpenRecommender.map { open in { open(name) } } }
+                : nil
         )
     }
 }

@@ -9,6 +9,8 @@ enum WishlistBooksAction {
     case selectSource(WishlistSource?)
     /// "Trier par", in the toolbar's menu.
     case selectOrder(WishlistOrder)
+    /// A section's title under "Conseillé par": the account's page.
+    case openAccount(String)
     /// "Disponibles", the pill after "Tout": what can be had now alone.
     case selectAvailable(Bool)
     /// Pulled down: the wishlist asked again, as every other list.
@@ -65,8 +67,7 @@ struct WishlistBooksPage: View {
                     .padding(.bottom, 8)
                 }
                 ForEach(months) { month in
-                    Text(month.title)
-                        .font(.subheadline.weight(.semibold))
+                    sectionTitle(month)
                         .padding(.horizontal, 20)
                         .padding(.top, 14)
                         .padding(.bottom, 8)
@@ -121,6 +122,28 @@ struct WishlistBooksPage: View {
     /// One cover, as the library's mosaic draws it, its way in's word at its
     /// foot; an edition not to be had yet in black and white and dimmed, as a
     /// volume a series lacks.
+    /// A section's title: the month, the recommender; an account met on a
+    /// screenshot opens its page, a chevron after its name.
+    @ViewBuilder private func sectionTitle(_ month: WishlistMonth) -> some View {
+        if let account = month.account {
+            Button { onAction(.openAccount(account)) } label: {
+                HStack(spacing: 4) {
+                    Text(month.title)
+                    Image(systemName: "chevron.forward")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+                }
+                .font(.subheadline.weight(.semibold))
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("wishlist-account")
+        } else {
+            Text(month.title)
+                .font(.subheadline.weight(.semibold))
+        }
+    }
+
     private func cell(_ entry: WishlistEntry, foot: WishlistFoot) -> some View {
         GeometryReader { proxy in
             BookCover(book: entry.cover, width: proxy.size.width, showsFormatBadge: false, cornerRadius: 0)

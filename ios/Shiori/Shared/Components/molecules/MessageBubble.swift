@@ -20,6 +20,9 @@ struct MessageBubble: View {
     var showsSender = true
     var showsAvatar = true
     var action: (() -> Void)?
+    /// Opens the sender's page from their name, a chevron after it: an
+    /// account whose posts recommended the book. Nil leaves the name plain.
+    var onOpenSender: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -32,9 +35,7 @@ struct MessageBubble: View {
             }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 3) {
                 if !isMine, showsSender, let sender {
-                    Text(sender)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    senderName(sender)
                         .padding(.leading, 12)
                 }
                 bubble
@@ -58,6 +59,27 @@ struct MessageBubble: View {
                 .buttonStyle(.plain)
         } else {
             content
+        }
+    }
+
+    @ViewBuilder private func senderName(_ sender: String) -> some View {
+        if let onOpenSender {
+            Button(action: onOpenSender) {
+                HStack(spacing: 3) {
+                    Text(sender)
+                    Image(systemName: "chevron.forward")
+                        .font(.caption2.weight(.bold))
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("message-sender")
+        } else {
+            Text(sender)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -121,6 +143,7 @@ struct BubbleShape: Shape {
         MessageBubble(text: "Si tu as aimé Hypérion, la suite est encore plus belle.", sender: "Camille", action: {})
         MessageBubble(text: "Le ton change complètement après les deux premiers tomes : moins de pèlerins, plus de fuite.", isMine: true, action: {})
         MessageBubble(text: "Oui.", isMine: true)
+        MessageBubble(text: "Je te le conseille.", sender: "@lecturesdelea", onOpenSender: {})
     }
     .padding(20)
     .background(Color(.systemGroupedBackground))

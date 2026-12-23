@@ -92,6 +92,14 @@ extension WishlistEntry {
         return name
     }
 
+    /// The account that posted the screenshot it was scanned from: whose
+    /// influencer page its section of "Conseillé par" opens. Nil for a
+    /// friend's, who has a page of their own.
+    var postedBy: String? {
+        guard case let .wish(wish) = self, wish.origin == .scan else { return nil }
+        return recommendedBy
+    }
+
     /// The saga it belongs to, by name: what the "Séries" page groups by.
     var seriesName: String? {
         switch self {
@@ -263,6 +271,9 @@ struct WishlistMonth: Identifiable, Hashable {
     let entries: [WishlistEntry]
     /// What its covers say at their foot; nil, what their way in's rail says.
     var rail: WishlistRail? = nil
+    /// The account whose influencer page the section's title opens: a
+    /// recommender met on a screenshot. Nil draws a plain title.
+    var account: String? = nil
     var id: String { title }
 }
 
@@ -338,7 +349,14 @@ extension Wishlist {
                 sections.append((name, [entry]))
             }
         }
-        var result = sections.map { WishlistMonth(title: $0.name, entries: $0.entries, rail: .recommender) }
+        var result = sections.map { section in
+            WishlistMonth(
+                title: section.name,
+                entries: section.entries,
+                rail: .recommender,
+                account: section.entries.contains { $0.postedBy != nil } ? section.name : nil
+            )
+        }
         if !rest.isEmpty { result.append(WishlistMonth(title: String(localized: "Sans conseil"), entries: rest)) }
         return result
     }

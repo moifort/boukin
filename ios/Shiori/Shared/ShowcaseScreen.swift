@@ -28,7 +28,7 @@ struct ShowcaseScreen: View {
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
-        "author", "author-empty", "narrator", "search", "search-empty", "search-results", "search-none",
+        "author", "author-empty", "narrator", "influencer", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
     ]
 
@@ -1250,6 +1250,10 @@ struct ShowcaseScreen: View {
                     name: "Robin Hobb", page: name == "author" ? .preview : nil,
                     isLoading: false, errorMessage: nil
                 ) { _ in }
+            } }
+        case "influencer":
+            inTab(.library) { NavigationStack {
+                InfluencerDetailPage(name: "@lecturesdelea", page: .preview, isLoading: false, errorMessage: nil) { _ in }
             } }
         case "narrator":
             inTab(.library) { NavigationStack {

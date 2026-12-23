@@ -3241,6 +3241,22 @@
         }
       }
     },
+    "Aucun conseil dans la bibliothèque" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recommendations in the library"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun conseil dans la bibliothèque"
+          }
+        }
+      }
+    },
     "Aucun coup de cœur" : {
       "localizations" : {
         "en" : {
@@ -3381,6 +3397,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun livre audio sur ce compte."
+          }
+        }
+      }
+    },
+    "Aucun livre conseillé par %@ dans votre bibliothèque." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No book recommended by %@ in your library."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun livre conseillé par %@ dans votre bibliothèque."
           }
         }
       }
@@ -6405,6 +6437,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conseillés"
+          }
+        }
+      }
+    },
+    "Conseils" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommendations"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conseils"
           }
         }
       }
@@ -11701,6 +11749,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les livres audio en cours et à lire s'enchaîneront ici, une fois ce livre fini."
+          }
+        }
+      }
+    },
+    "Les livres conseillés par %@ et ajoutés à la pile s'affichent ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Books recommended by %@ and added to the pile show here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les livres conseillés par %@ et ajoutés à la pile s'affichent ici."
           }
         }
       }
@@ -20489,6 +20553,22 @@
         }
       }
     },
+    "Voir sur %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View on %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir sur %@"
+          }
+        }
+      }
+    },
     "Voir sur Amazon" : {
       "localizations" : {
         "en" : {
@@ -21605,6 +21685,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "commencé aujourd'hui"
+          }
+        }
+      }
+    },
+    "conseils" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recommended"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "conseils"
           }
         }
       }
