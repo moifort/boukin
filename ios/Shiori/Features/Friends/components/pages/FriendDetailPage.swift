@@ -153,7 +153,9 @@ struct FriendDetailPage: View {
             LibraryLinkRow(symbol: "heart", title: BookShelf.loved.title) { send(.openLoved) }
                 .accessibilityIdentifier("friend-loved")
             LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) { send(.openLibrary) }
+                .accessibilityIdentifier("friend-library")
             LibraryLinkRow(symbol: "square.stack", title: String(localized: "Séries")) { send(.openSeries) }
+                .accessibilityIdentifier("friend-series")
             LibraryLinkRow(symbol: "books.vertical", title: BookShelf.toRead.title) { send(.openPile) }
                 .accessibilityIdentifier("friend-pile")
             LibraryLinkRow(symbol: "bookmark", title: String(localized: "Liste d'envies")) { send(.openWishlist) }

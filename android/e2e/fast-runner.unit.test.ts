@@ -1,0 +1,155 @@
+import { describe, expect, test } from 'bun:test'
+import {
+  decodeProtoFields,
+  encodeInt,
+  encodeString,
+  findMatchingNodes,
+  FlowRunner,
+  grpcFrame,
+  parseHierarchy,
+  parsePercentPoint,
+  pickNode,
+  rawScreenToPng,
+  screenSignature,
+} from './fast-runner'
+
+describe('fast-runner protobuf framing', () => {
+  test('encodes and decodes varint and string fields inside a gRPC frame', () => {
+    const payload = Buffer.concat([encodeInt(1, 1080), encodeInt(2, 2400), encodeString(3, 'hello')])
+    const framed = grpcFrame(payload)
+    const fields = decodeProtoFields(framed)
+    expect(fields.get(1)?.[0]).toBe(1080)
+    expect(fields.get(2)?.[0]).toBe(2400)
+    expect((fields.get(3)?.[0] as Buffer).toString('utf8')).toBe('hello')
+  })
+})
+
+describe('fast-runner XML hierarchy & selectors', () => {
+  const sampleXml = `
+    <hierarchy rotation="0">
+      <node text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]" clickable="false">
+        <node text="ABONNEMENT" class="android.widget.TextView" bounds="[40,200][400,260]" clickable="false"/>
+        <node text="Tout" class="android.widget.TextView" bounds="[40,320][180,380]" clickable="false"/>
+        <node text="Tout" class="android.widget.Button" bounds="[40,520][220,600]" clickable="true"/>
+        <node text="Déc. 2026" class="android.widget.TextView" bounds="[40,700][260,750]" clickable="false"/>
+        <node text="Décembre 2026" class="android.widget.TextView" bounds="[40,860][420,920]" clickable="false"/>
+        <node text="" content-desc="Bel-Ami, Guy de Maupassant" class="android.view.View" bounds="[40,940][340,1360]" clickable="true"/>
+        <node text="Où &amp; quand" class="android.widget.TextView" bounds="[40,1420][340,1480]" clickable="false"/>
+      </node>
+    </hierarchy>
+  `
+
+  test('unescapes XML entities and parses bounds', () => {
+    const nodes = parseHierarchy(sampleXml)
+    const target = pickNode(nodes, 'Où & quand', 1080, 2400)
+    expect(target).not.toBeNull()
+    expect(target?.bounds.cx).toBe(190)
+    expect(target?.bounds.cy).toBe(1450)
+  })
+
+  test('matches text regex case-insensitively like Maestro', () => {
+    const nodes = parseHierarchy(sampleXml)
+    expect(pickNode(nodes, 'Abonnement', 1080, 2400)?.text).toBe('ABONNEMENT')
+    expect(pickNode(nodes, '(?i)abonnement', 1080, 2400)?.text).toBe('ABONNEMENT')
+  })
+
+  test('prefers clickable without index, preserves top-to-bottom order with explicit index', () => {
+    const nodes = parseHierarchy(sampleXml)
+    const defaultPick = pickNode(nodes, 'Tout', 1080, 2400)
+    expect(defaultPick?.clickable).toBe(true)
+    expect(defaultPick?.bounds.y1).toBe(520)
+
+    const indexedZero = pickNode(nodes, { text: 'Tout', index: 0 }, 1080, 2400)
+    expect(indexedZero?.bounds.y1).toBe(320)
+    const indexedOne = pickNode(nodes, { text: 'Tout', index: 1 }, 1080, 2400)
+    expect(indexedOne?.bounds.y1).toBe(520)
+  })
+
+  test('resolves relative below selector preferring clickable element below full month header', () => {
+    const nodes = parseHierarchy(sampleXml)
+    const cover = pickNode(nodes, { below: '[A-Za-zÀ-ÿ]{4,} 20\\d\\d' }, 1080, 2400)
+    expect(cover?.contentDesc).toBe('Bel-Ami, Guy de Maupassant')
+    // Full-month regex must not match abbreviated "Déc. 2026"
+    const headers = findMatchingNodes(nodes, '[A-Za-zÀ-ÿ]{4,} 20\\d\\d', 1080, 2400)
+    expect(headers.map((n) => n.text)).toEqual(['Décembre 2026'])
+  })
+})
+
+describe('fast-runner utilities & conditional flow execution', () => {
+  test('parses percent and pixel points', () => {
+    expect(parsePercentPoint('50%, 25%', 1080, 2400)).toEqual([540, 600])
+    expect(parsePercentPoint('100, 200', 1080, 2400, 10, 20)).toEqual([110, 220])
+  })
+
+  test('does not evaluate evalScript inside a skipped conditional runFlow', async () => {
+    const emptyXml = `<hierarchy><node text="Accueil" bounds="[0,0][200,100]" clickable="true"/></hierarchy>`
+    const nodes = parseHierarchy(emptyXml)
+    const fakeDriver = {
+      width: 1080,
+      height: 2400,
+      screen: async () => ({ nodes, rest: true }),
+    }
+    const runner = new FlowRunner(fakeDriver as never, '/tmp/fast-runner-test')
+    await runner.runCommands(
+      [
+        { evalScript: '${output.readBefore = 0}' },
+        {
+          runFlow: {
+            when: { visible: 'LUS EN .*' },
+            commands: [{ evalScript: '${output.readBefore = parseInt(maestro.copiedText)}' }],
+          },
+        },
+      ],
+      '/tmp',
+      {},
+    )
+    expect(runner.output.readBefore).toBe(0)
+    expect(Number.isNaN(runner.output.readBefore)).toBe(false)
+  })
+})
+
+describe('fast-runner waits for the screen instead of a fixed delay', () => {
+  const screen = (y: number, clock = '10:00') =>
+    parseHierarchy(`<hierarchy>
+      <node text="${clock}" package="com.android.systemui" bounds="[0,0][100,50]"/>
+      <node text="Compte A" package="app" bounds="[0,${y}][400,${y + 100}]" clickable="true"/>
+    </hierarchy>`)
+
+  test('the signature follows what moves in the app, never the status bar', () => {
+    expect(screenSignature(screen(100))).not.toBe(screenSignature(screen(140)))
+    expect(screenSignature(screen(100, '10:00'))).toBe(screenSignature(screen(100, '10:01')))
+  })
+
+  test('a tap lands where the element comes to rest, not where it was first read', async () => {
+    const readings = [screen(900), screen(600), screen(300), screen(300)]
+    const taps: [number, number][] = []
+    const driver = {
+      width: 1080,
+      height: 2400,
+      viewHierarchy: async () => readings.shift() ?? screen(300),
+      screen: async () => ({ nodes: readings.shift() ?? screen(300), rest: false }),
+      state: async () => '1 app/Main',
+      waitForChange: async () => {},
+      tap: async (x: number, y: number) => {
+        taps.push([x, y])
+      },
+    }
+    await new FlowRunner(driver as never, '/tmp/fast-runner-test').runCommands(
+      [{ tapOn: 'Compte A' }],
+      '/tmp',
+      {},
+    )
+    expect(taps).toEqual([[200, 350]])
+  })
+
+  test('a raw capture becomes a valid PNG', async () => {
+    const raw = Buffer.alloc(16 + 2 * 1 * 4, 0xff)
+    raw.writeUInt32LE(2, 0)
+    raw.writeUInt32LE(1, 4)
+    raw.writeUInt32LE(1, 8)
+    const png = await rawScreenToPng(raw)
+    expect(png.subarray(1, 4).toString()).toBe('PNG')
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2, 1])
+    expect(rawScreenToPng(Buffer.alloc(20))).rejects.toThrow()
+  })
+})

@@ -39,6 +39,9 @@ data class Wish(
 ) {
     enum class Origin { FRIEND, DISCOVERY, AWARD, AUTHOR, SCAN, GOODREADS }
 
+    val recommendedBy: String?
+        get() = if (origin == Origin.FRIEND || origin == Origin.SCAN) originLabel else null
+
     /**
      * Under its cover in the pile and beside "Liste d'envies" on its page: where it came from — the
      * friend's whole name, "Auteur", else the word its source has for one book ("Découverte", the

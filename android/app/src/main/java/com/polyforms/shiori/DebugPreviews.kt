@@ -89,12 +89,13 @@ fun DebugPreviews(name: String) {
             "add", "add-title" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
                 com.polyforms.shiori.features.library.components.organisms.AddBookSheet({ emptyList() }, {}, focusesTitle = name == "add-title") {}
             }
-            "review" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
+            "review", "review-wanted" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
                 com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
                     DebugFixtures.reviewDraft,
                     null,
                     isSaving = false,
-                    awaitable = emptyList(),
+                    awaitable = if (name == "review-wanted") listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK) else emptyList(),
+                    wanted = if (name == "review-wanted") listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK) else emptyList(),
                     loadSubgenres = { emptyList() },
                     loadVocabulary = { null },
                 ) {}

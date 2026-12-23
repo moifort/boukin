@@ -39,6 +39,11 @@ const currentTesterList = (now: Date): Promise<TesterList> => {
   return lastTesterList.answer
 }
 
+// The accounts whose tester check this instance has settled, or is settling, and when.
+const TESTER_SETTLED_MS = 10 * 60 * 1000
+const MAX_SETTLED_TESTERS = 1_000
+const settledTesters = new Map<UserId, { at: number; check: Promise<void> }>()
+
 // A transaction we can act on: signed by Apple, naming an account, and granting
 // time (a one-off purchase would carry no expiry — there is none in this app, but
 // the wire cannot promise that).
@@ -168,8 +173,35 @@ export namespace EntitlementUseCase {
     }
   }
 
-  // Drops the shared tester list, so each test starts from an instance that has asked nothing.
+  // `checkTestFlightTester` for a request about to be served: once an instance has settled an
+  // account, the requests that follow for a few minutes read nothing and wait for nothing, and
+  // those sent side by side share one check. The plan itself is still read by whoever asks it;
+  // only the daily question to App Store Connect may come these few minutes later. A failure
+  // is not kept: the next request asks again.
+  export const settleTestFlightTester = (
+    userId: UserId,
+    email: string | undefined,
+    now = new Date(),
+  ): Promise<void> => {
+    const known = settledTesters.get(userId)
+    if (known && now.getTime() - known.at < TESTER_SETTLED_MS) return known.check
+    const check = checkTestFlightTester(userId, email, now)
+    settledTesters.delete(userId)
+    settledTesters.set(userId, { at: now.getTime(), check })
+    check.catch(() => {
+      if (settledTesters.get(userId)?.check === check) settledTesters.delete(userId)
+    })
+    if (settledTesters.size > MAX_SETTLED_TESTERS) {
+      const oldest = settledTesters.keys().next().value
+      if (oldest !== undefined) settledTesters.delete(oldest)
+    }
+    return check
+  }
+
+  // Drops the shared tester list and the settled accounts, so each test starts from an
+  // instance that has asked nothing.
   export const forgetTesterList = (): void => {
     lastTesterList = undefined
+    settledTesters.clear()
   }
 }

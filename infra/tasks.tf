@@ -13,6 +13,8 @@
 # operations a month: a 1,500-book import is a handful.
 locals {
   cover_tasks_queue = "projects/${var.project_id}/locations/${var.region}/queues/goodreads-covers"
+
+  discovery_tasks_queue = "projects/${var.project_id}/locations/${var.region}/queues/reader-refresh"
 }
 
 resource "google_cloud_tasks_queue" "goodreads_covers" {
@@ -70,6 +72,60 @@ resource "google_cloud_tasks_queue_iam_member" "function_enqueuer" {
   project  = google_project.this.project_id
   location = var.region
   name     = google_cloud_tasks_queue.goodreads_covers.name
+  role     = "roles/cloudtasks.enqueuer"
+  member   = "serviceAccount:${google_service_account.function.email}"
+}
+
+# A reader's home and Découvrir worked out again once they stopped changing their
+# library, so their next opening reads them instead of working them out. Each task
+# is named after its reader and a half-minute window: an afternoon of ratings makes
+# one task per window, and only the last one finds something to do. A task lost
+# costs nothing but that opening's wait, and the hourly pass catches up: two
+# attempts, never more. Free under a million operations a month.
+resource "google_cloud_tasks_queue" "reader_refresh" {
+  project  = google_project.this.project_id
+  location = var.region
+  name     = "reader-refresh"
+
+  # One at a time: the work is CPU on the instance serving the readers.
+  rate_limits {
+    max_dispatches_per_second = 1
+    max_concurrent_dispatches = 1
+  }
+
+  retry_config {
+    max_attempts = 2
+    min_backoff  = "30s"
+  }
+
+  http_target {
+    http_method = "POST"
+
+    uri_override {
+      scheme                    = "HTTPS"
+      host                      = trimprefix(google_cloud_run_v2_service.server.uri, "https://")
+      uri_override_enforce_mode = "ALWAYS"
+      path_override {
+        path = "/admin/refresh-reader"
+      }
+    }
+
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
+    }
+  }
+
+  depends_on = [
+    google_project_service.apis,
+    google_service_account_iam_member.admin_invoker_token_minters,
+  ]
+}
+
+resource "google_cloud_tasks_queue_iam_member" "function_refresh_enqueuer" {
+  project  = google_project.this.project_id
+  location = var.region
+  name     = google_cloud_tasks_queue.reader_refresh.name
   role     = "roles/cloudtasks.enqueuer"
   member   = "serviceAccount:${google_service_account.function.email}"
 }

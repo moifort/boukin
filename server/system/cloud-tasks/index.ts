@@ -16,7 +16,9 @@ type Enqueued = 'enqueued' | 'already-enqueued' | 'no-queue'
 export const taskNameOf = (...parts: string[]): string =>
   createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 32)
 
-/** Queue a POST of `body` to `path` on this server, after `delaySeconds`.
+/** Queue a POST of `body` to `path` on this server, after `delaySeconds`, on
+ *  the Goodreads covers' queue unless another is named: a queue sends all its
+ *  tasks to one route.
  *
  *  The queue itself (infra/tasks.tf) routes every task to the function's own
  *  URI and signs it with a Google ID token for the invoker account, so no
@@ -30,14 +32,18 @@ export const enqueue = async ({
   body,
   delaySeconds = 0,
   now = new Date(),
+  queue = config().coverTasksQueue,
+  timeoutMs = 10_000,
 }: {
   name: string
   path: string
   body: unknown
   delaySeconds?: number
   now?: Date
+  queue?: string
+  timeoutMs?: number
 }): Promise<Enqueued> => {
-  const { coverTasksQueue: queue, selfUrl } = config()
+  const { selfUrl } = config()
   if (!queue || !selfUrl) {
     if (!import.meta.dev) logger.warn('no task queue configured', { path })
     return 'no-queue'
@@ -61,7 +67,7 @@ export const enqueue = async ({
         },
       },
     }),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   // A task of that name exists, or ran within the hour: the work is in hand.
   if (response.status === 409) return 'already-enqueued'

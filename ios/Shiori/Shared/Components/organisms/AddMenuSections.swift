@@ -80,6 +80,9 @@ struct AddMenuSections: View {
     var offersReading = false
     /// The formats already on the wish list: their row is ticked and idle.
     var wished: Set<ReleaseFormat> = []
+    /// The formats on the wish list already, from somewhere else: their row
+    /// says so and stays live, a second wish bringing the book to the top.
+    var wanted: Set<ReleaseFormat> = []
     /// Each row's accessibility identifier, as each screen named it.
     let identifier: (AddMenuRow, AddMenuSection) -> String
     let onChoose: (AddMenuRow, AddMenuSection) -> Void
@@ -105,8 +108,17 @@ struct AddMenuSections: View {
         }
         if let wishRow = section.wishRow {
             let isWished = section.wishes && wished.contains(format)
-            row(wishRow, section, String(localized: "Ajouter aux envies"), isWished ? "checkmark" : "bookmark")
-                .disabled(isWished)
+            if !isWished, wanted.contains(format) {
+                Button { onChoose(wishRow, section) } label: {
+                    Text("Ajouter aux envies")
+                    Text("Déjà dans vos envies")
+                    Image(systemName: "bookmark.fill")
+                }
+                .accessibilityIdentifier(identifier(wishRow, section))
+            } else {
+                row(wishRow, section, String(localized: "Ajouter aux envies"), isWished ? "checkmark" : "bookmark")
+                    .disabled(isWished)
+            }
         }
     }
 
@@ -114,6 +126,19 @@ struct AddMenuSections: View {
         Button(title, systemImage: symbol) { onChoose(kind, section) }
             .accessibilityIdentifier(identifier(kind, section))
     }
+}
+
+#Preview("Menu « + Ajouter », audio déjà dans les envies") {
+    Menu("Ajouter") {
+        AddMenuSections(
+            sections: AddMenuSection.of(taken: [.book], wishable: [.book, .audiobook], awaitable: [], takesEveryFormat: true),
+            offersReading: true,
+            wanted: [.audiobook],
+            identifier: { _, _ in "" },
+            onChoose: { _, _ in }
+        )
+    }
+    .padding()
 }
 
 #Preview("Menu « + Ajouter »") {

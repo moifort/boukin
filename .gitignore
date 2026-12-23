@@ -73,7 +73,10 @@ infra/fastlane/screenshots/
 infra/fastlane/test_output/
 
 # Claude Code
-.claude/
+.claude/*
+!.claude/skills/
+!.claude/hooks/
+!.claude/settings.json
 
 # Terraform auto-installed binary (pinned version, managed by scripts/install-terraform.sh)
 infra/.bin/

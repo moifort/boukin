@@ -5196,6 +5196,11 @@ type Query {
   draftEditionOffer(book: ScannedBookInput!): EditionOffer!
 
   """
+  The formats a book not added yet — the one a scan proposes — is wanted in already: wished for, or its edition in the app’s language awaited. The review says so. Reads the reader’s wishes and awaited editions; never looks anything up.
+  """
+  draftWantedFormats(author: AuthorName!, title: BookTitle!): [ReleaseFormat!]!
+
+  """
   The formats a book not added yet — the one a scan proposes — may be wished for in: the book, and its recording in the app’s language once the release watch found it. Reads what the watch stored; never looks anything up.
   """
   draftWishableFormats(author: AuthorName!, format: BookFormat!, language: BookLanguage!, title: BookTitle!): [ReleaseFormat!]!

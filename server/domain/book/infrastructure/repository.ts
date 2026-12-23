@@ -16,6 +16,12 @@ import {
   storeCachedLibrary,
   writeEpochOf,
 } from '~/domain/book/infrastructure/library-cache'
+import {
+  fieldsMark,
+  findLibrarySnapshot,
+  removeLibrarySnapshot,
+  saveLibrarySnapshot,
+} from '~/domain/book/infrastructure/library-snapshot'
 import type {
   Book,
   BookFormat,
@@ -150,6 +156,8 @@ type FieldsLeftOut = Exclude<keyof StoredBook, 'synopsis' | (typeof SHELF_FIELDS
 const everyFieldButTheSynopsis: [FieldsLeftOut] extends [never] ? true : FieldsLeftOut = true
 void everyFieldButTheSynopsis
 
+const SHELF_FIELDS_MARK = fieldsMark(SHELF_FIELDS)
+
 /** The books this request read only without their synopsis, by reader. Saving
  *  one of them would write the record back without it, so `save` refuses to;
  *  a book read whole since, by any path, leaves the set. */
@@ -179,7 +187,10 @@ const seen = (read: Book[]): Book[] => {
  *  shares the per-request profile read already started for the reader's
  *  language). On a cold miss, avoids an extra document read when the profile
  *  is not already in the request cache and this instance holds the version it
- *  last wrote — safe because any write elsewhere writes a distinct UUID. */
+ *  last wrote — safe because any write elsewhere writes a distinct UUID.
+ *
+ *  Without the library in memory, the shelf and the names are taken from the
+ *  reader's snapshot when it holds this very version, before any scan. */
 async function loadLibrary(
   userId: UserId,
   tier: 'all',
@@ -210,6 +221,28 @@ async function loadLibrary(
     else storeCachedLibrary(userId, { tier: 'names', version, books: scanned as BookName[] })
   }
 
+  /** The library at `version`: from its snapshot, else scanned — and a shelf
+   *  scanned is kept as the next snapshot. That write is not waited for: a
+   *  snapshot lost only costs the next cold instance a scan. */
+  const readAt = async (version: string | undefined) => {
+    const epochBefore = writeEpochOf(userId)
+    const unchanged = () => writeEpochOf(userId) === epochBefore && !hasActiveWriteSession(userId)
+    if (tier !== 'all') {
+      const kept = await findLibrarySnapshot(userId, version, SHELF_FIELDS_MARK)
+      if (kept) {
+        if (unchanged()) storeCachedLibrary(userId, { tier: 'shelf', version, books: kept })
+        return tier === 'shelf' ? kept : kept.map(({ title, authors }) => ({ title, authors }))
+      }
+    }
+    const scanned = await scan()
+    if (unchanged()) {
+      store(version, scanned)
+      if (tier === 'shelf')
+        void saveLibrarySnapshot(userId, version, SHELF_FIELDS_MARK, scanned as ShelfBook[])
+    }
+    return scanned
+  }
+
   const cached = peekCachedLibrary(userId)
   if (cached) {
     const version = await readLibraryVersion(userId)
@@ -225,12 +258,7 @@ async function loadLibrary(
           ? readCachedLibrary(userId, 'shelf', version)
           : readCachedLibrary(userId, 'names', version)
     if (hit) return hit
-    const epochBefore = writeEpochOf(userId)
-    const scanned = await scan()
-    if (writeEpochOf(userId) === epochBefore && !hasActiveWriteSession(userId)) {
-      store(version, scanned)
-    }
-    return scanned
+    return readAt(version)
   }
 
   // On a cold miss: if the request already started reading `users/{userId}`
@@ -249,12 +277,7 @@ async function loadLibrary(
     return scan()
   }
 
-  const epochBefore = writeEpochOf(userId)
-  const scanned = await scan()
-  if (writeEpochOf(userId) === epochBefore && !hasActiveWriteSession(userId)) {
-    store(version, scanned)
-  }
-  return scanned
+  return readAt(version)
 }
 
 /** Run a bulk sequence of book writes for one reader without stamping
@@ -613,7 +636,7 @@ const forgetLibrary = (userId: UserId) => {
 // In batches of a few hundred: a library imported from Audible easily runs past
 // the 500 writes one batch accepts.
 export const removeAllByUser = async (userId: UserId): Promise<void> => {
-  await deleteAllOwnedBy(books(), userId)
+  await Promise.all([deleteAllOwnedBy(books(), userId), removeLibrarySnapshot(userId)])
   if (hasActiveWriteSession(userId)) {
     recordLocalLibraryWrite(userId)
   } else {

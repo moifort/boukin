@@ -27,6 +27,7 @@ import { AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import type { Language } from '~/domain/shared/language'
 import { dayMinus, lastDayOf } from '~/domain/shared/release-date'
 import type { BookTitle, UserId } from '~/domain/shared/types'
+import type { Wish, WishOriginKind } from '~/domain/wish/types'
 import { slugify } from '~/utils/slug'
 
 /** How often the web is searched again for an edition awaited and not yet out
@@ -49,6 +50,45 @@ export const editionWatchKeyOf = (
 
 export const awaitedIdOf = (userId: UserId, watchKey: string) =>
   AwaitedEditionId(`${userId}--${watchKey}`)
+
+/** The formats a book on no shelf is wanted in already: wished for, or its
+ *  edition awaited, as the scan's review ticks them. A story has one wish,
+ *  in one format; each awaited edition is one format. Book first. */
+export const wantedFormatsOf = (
+  wish: Pick<Wish, 'format'> | undefined,
+  awaited: readonly Pick<AwaitedEdition, 'format'>[],
+): ReleaseFormat[] => {
+  const formats = new Set<ReleaseFormat>(awaited.map((edition) => edition.format))
+  if (wish) formats.add(releaseFormatOf(wish.format))
+  return (['book', 'audiobook'] as const).filter((format) => formats.has(format))
+}
+
+/** The edition a book awaited again turns into: the one awaited, brought to
+ *  the top of the wishlist on the day it was asked again and credited to
+ *  where it came from this time — the friend whose book it is, or whom a
+ *  scan's review named — so the reader sees what they just did. What was
+ *  found of it and its alert stay. */
+export const reawaitedOf = (
+  known: AwaitedEdition,
+  source: AwaitedSource,
+  now: Date,
+  origin?: WishOriginKind,
+): AwaitedEdition => {
+  const {
+    bookId: _bookId,
+    ownerId: _ownerId,
+    coverPath: _coverPath,
+    recommenderName: _recommenderName,
+    ...kept
+  } = known.source
+  const { origin: _origin, ...rest } = known
+  return {
+    ...rest,
+    source: { ...kept, ...source },
+    awaitedAt: now,
+    ...(origin ? { origin } : {}),
+  }
+}
 
 /** The formats a book's edition in the app's language may be awaited in. A
  *  book in another language may be awaited translated, and recorded; a printed

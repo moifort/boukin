@@ -169,6 +169,7 @@ struct ScanScreen: View {
                     isSaving: viewModel.isSaving,
                     awaitable: viewModel.awaitable,
                     wishable: viewModel.wishable,
+                    wanted: viewModel.wanted,
                     sagaVolumes: viewModel.sagaVolumes,
                     isCataloguingSaga: viewModel.isCataloguingSaga,
                     loadSubgenres: viewModel.subgenres,

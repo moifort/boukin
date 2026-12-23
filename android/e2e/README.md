@@ -1,8 +1,8 @@
 # Android end-to-end tests
 
 Every night the test Pixel 8, plugged into pi6, plays Shiori's main journeys against
-**production** with two test Google accounts. The run leaves the system animation scales
-alone so the app opens its sheets and rotates its loaders just as it does outside the run.
+**production** with two test Google accounts. The run disables window, transition and animator animations while
+the phone is under test. The on-device guard restores the reader's settings.
 Routine: `e2e-nightly` of the stack lib; task
 `shiori-e2e-android` on pi6, started by the end of the Android catch-up (fallback 7:00).
 
@@ -18,7 +18,7 @@ Routine: `e2e-nightly` of the stack lib; task
 | `40-goodreads` | a 150-book Goodreads export previewed and imported |
 | `50-friend-library` | A looks at B's shelves, books and series |
 | `51-series-volumes` | a series' page, A's own volume, then volume to volume from its volumes row |
-| `52-news-release` | the Actu tab, then an announced volume's page from the home's "Prochaines sorties" |
+| `52-news-release` | the Découvrir tab, then an announced volume's page from the home's "Prochaines sorties" |
 | `53-wishlist-watch` | a volume wished from its page, a French edition watched (Guetter), the wishlist, both undone |
 | `54-friend-books` | a recording taken from B's shelf onto A's pile, another book of B's wished |
 | `55-edit-every-field` | every field of the edit form, as a paper book in a series then as a recording, each read back |
@@ -82,18 +82,55 @@ Routine: `e2e-nightly` of the stack lib; task
 
 ## Running
 
-On pi6, in the holyclaude container (adb, Java 21 and Maestro in `/opt/outils`):
+On pi6, in the native tools environment (`bun`, `adb`, Java 21 and Maestro in `/opt/outils`):
 
 ```sh
 android/e2e/run.sh                          # the whole night: install, journeys, monkey, deletion
 android/e2e/run.sh --no-install android/e2e/flows/30-scan.yaml   # one flow, installed build
+android/e2e/run.sh --maestro ...            # fallback to the standard Maestro CLI
 ```
+
+By default `run.sh` plays the YAML flows through `android/e2e/fast-runner.ts` (`bun`), which talks
+to Maestro's on-device driver (`dev.mobile.maestro.test`) and `adb` directly: about 25 minutes for
+a night, against 80 with the Maestro CLI, same flows, `junit.xml`, `commands.json` and screenshots.
+
+- **It waits for the screen, never for a fixed delay.** The frames the app has drawn
+  (`dumpsys gfxinfo`) and the focused window tell in 0.1 s whether anything moved. A step acts once
+  nothing is drawn any more, and the accessibility tree (0.1 to 0.4 s) is read again only if
+  something was. A system window (account chooser, pickers, share sheet) does not count its frames:
+  there an element must be read twice at the same place. A fixed sleep added to go faster makes a
+  tap land on what is still sliding in: B's Google account for A's, the next row of a menu.
+- **Typed text is checked** in its field, and typed again when the keyboard dropped it.
+- **A failed step** leaves its screenshot and `step-*-failure.txt`, the app's own texts and their
+  places. A tab drawn but absent from that text is out of the accessibility tree.
+- `run.sh` installs Maestro's driver when it is missing: the Maestro CLI removes it as it ends. It
+  also holds the phone at a fixed performance level for the run and compiles the app ahead.
+- The last lines of `maestro.log` say where the time went, by kind of wait.
+
+A change to the runner is judged on whole nights, two green in a row: a flow played alone starts from
+another state and proves little. Pass `--maestro` to compare with the unmodified Maestro CLI.
 
 Output: `~/.claude/taches-donnees/shiori-e2e-android/runs/latest/` (report, JUnit, logs,
 failure screenshots, the night's video) and `screens/`, the library of every screen captured,
 replaced each night.
 
+### Temporary phone settings
+
+`guard-client.sh` starts `phone-guard.sh` detached on the Pixel. Under an exclusive lock in
+`/data/local/tmp/boukin-e2e`, the guard saves the three animation scales, both rotation settings,
+the stay-awake mask and the Do Not Disturb mode before changing anything. It restores the
+original values (including missing settings), checks them and releases the lock before video
+processing. An unconfirmed restore fails the run. Fixed performance mode ends, airplane mode
+goes off and Wi-Fi comes back on, including after an interrupted offline flow.
+
+The host renews the lease every ten seconds. If the host dies or USB disconnects, the Pixel
+starts cleanup after a minute without a renewal. If the Pixel itself reboots or its guard is
+killed, the next guard recovers the saved snapshot before taking a new one. Run
+`android/e2e/phone-guard.test.sh` on Linux to test recovery without a phone.
+
 ### The night's video
+
+Filmed only where `ffmpeg` is installed: without it the pickers could not be blacked out.
 
 A whole night is filmed in one take, from A's reset to A's deletion, journeys and monkey
 included, the chapters following each other without a relaunch: `runs/<night>/journey.mp4`, so a session can watch the journey as a reader lives it
@@ -103,10 +140,12 @@ and look for what no assertion checks (a layout, a word, a spinner that lingers,
   (total silence: no heads-up), hides the status bar's notification icons and locks its shade
   (`cmd statusbar send-disable-flag statusbar-expansion notification-icons notification-peek`),
   and puts all of it back on exit, whatever happened. If the phone refuses one of them, nothing
-  is filmed that night (the log says why).
+  is filmed that night (the log says why). Existing priority-only and alarms-only rules
+  stay in place and prevent recording.
 - The phone films itself (`screenrecord --time-limit 0`, no limit since Android 14) at half its
-  resolution, 1 Mbit/s; `run.sh` stops it with SIGINT after A's deletion, or in its exit trap
-  whatever happened, and pulls it. A recorder killed outright leaves a file no player opens.
+  resolution, 1 Mbit/s. After A's deletion, `run.sh` stops it with SIGINT and streams it
+  into an unlinked file on pi6. Even a forced exit during masking leaves no raw video there.
+  On interruption the runner or the phone guard discards the recording on the Pixel.
 - **Chapters.** Each flow's start in the video, from Maestro's own timestamp of its first
   command, is written into the file (a player's chapter menu) and into `report.md`'s "Video"
   table, so a reviewer jumps straight to a flow.
@@ -129,8 +168,9 @@ and look for what no assertion checks (a layout, a word, a spinner that lingers,
 
 While developing, replay only the flow you touched (`run.sh --no-install <flow>`, after
 `00-reset` and `10-sign-up-and-friends` when it needs A, then `flows/end`), never a full run:
-a full run signs A up and deletes it, and holds the phone for an hour. Full runs are the night's
-job.
+a full run signs A up and deletes it. Full runs are the night's job. Never cap a shell or
+background-command timeout (e.g. 10 min) below the duration of a chained reset + sign-up + retry
++ cleanup, or A's deletion can be killed mid-flight; run `flows/end` in its own command if needed.
 
 ### The Pixel from the Mac
 

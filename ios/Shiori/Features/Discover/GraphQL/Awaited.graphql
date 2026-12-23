@@ -35,6 +35,12 @@ query DraftWishableFormats(
   draftWishableFormats(title: $title, author: $author, language: $language, format: $format)
 }
 
+# The formats a book not added yet is wanted in already: wished for, or its
+# edition awaited. The scan's review says so on its "+ Ajouter".
+query DraftWantedFormats($title: BookTitle!, $author: AuthorName!) {
+  draftWantedFormats(title: $title, author: $author)
+}
+
 query DraftEditionFormats($language: BookLanguage!, $format: BookFormat!) {
   draftEditionFormats(language: $language, format: $format)
 }

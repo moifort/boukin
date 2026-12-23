@@ -9,11 +9,7 @@
 appId: ${APP_ID}
 name: Livres pris et souhaités chez l'ami B
 ---
-# A relaunch, not common/home.yaml: back from a friend's page, the Amis tab's avatars and
-# « Détails » are drawn but left out of the accessibility tree (reported, 1309a4b7), so "E2E-B"
-# is never found.
-- launchApp:
-    stopApp: true
+- runFlow: common/home.yaml
 - runFlow:
     file: common/tab.yaml
     env:
@@ -21,16 +17,9 @@ name: Livres pris et souhaités chez l'ami B
 - extendedWaitUntil:
     visible: "E2E-B"
     timeout: 20000
-# B's « Livres » on what it is reading, through the Amis tab's « Lecture en cours » title
-# (1309a4b7): the « Livres » row of B's page does not respond (reported), and the newest book B
-# reads is the one taken.
-- tapOn: "Lecture en cours"
-- extendedWaitUntil:
-    visible: "Novembre 2026"
-    timeout: 15000
-# The newest book, a recording B is listening to, put on A's pile as a recording.
-- tapOn:
-    point: "9%,24%"
+# The hero opens on the newest book B reads, a recording it is listening to: put on A's pile as a
+# recording.
+- tapOn: "En cours · 1 sur .*|Lecture en cours"
 - extendedWaitUntil:
     visible: "Chez E2E-B"
     timeout: 15000

@@ -55,6 +55,9 @@ struct ScanReviewPage: View {
     /// The formats it may be wished for in — the book, and its recording once
     /// the server found it — and so taken in from the "+".
     let wishable: [ReleaseFormat]
+    /// The formats it is wanted in already, wished for or awaited: said under
+    /// "Ajouter", and its "Ajouter aux envies" brings it to the top again.
+    let wanted: [ReleaseFormat]
     /// The saga's volumes, held or lacking, as the book's page will list them.
     let sagaVolumes: [SeriesStripItem]
     /// The saga's catalogue is being built: covers wait in the row.
@@ -92,6 +95,7 @@ struct ScanReviewPage: View {
         isSaving: Bool,
         awaitable: [ReleaseFormat] = [],
         wishable: [ReleaseFormat] = [],
+        wanted: [ReleaseFormat] = [],
         sagaVolumes: [SeriesStripItem] = [],
         isCataloguingSaga: Bool = false,
         loadSubgenres: @escaping () async -> [String] = { [] },
@@ -105,6 +109,7 @@ struct ScanReviewPage: View {
         self.isSaving = isSaving
         self.awaitable = awaitable
         self.wishable = wishable
+        self.wanted = wanted
         self.sagaVolumes = sagaVolumes
         self.isCataloguingSaga = isCataloguingSaga
         self.loadSubgenres = loadSubgenres
@@ -249,6 +254,7 @@ struct ScanReviewPage: View {
                 takesEveryFormat: true
             ),
             offersReading: draft.format != .audiobook,
+            wanted: Set(wanted),
             identifier: identifier
         ) { row, section in
             let taken = section.taken == draft.format ? nil : section.taken
@@ -294,13 +300,20 @@ struct ScanReviewPage: View {
             VStack(spacing: 0) {
                 BookHero(book: book) {
                     // Sideways past the width rather than a label cut.
-                    ScrollView(.horizontal) {
-                        heroButtons
-                            .padding(.horizontal, 20)
+                    VStack(alignment: .leading, spacing: 12) {
+                        ScrollView(.horizontal) {
+                            heroButtons
+                                .padding(.horizontal, 20)
+                        }
+                        .scrollIndicators(.hidden)
+                        .scrollClipDisabled()
+                        .padding(.horizontal, -20)
+                        if !wanted.isEmpty {
+                            wantedLine
+                                .transition(.opacity)
+                        }
                     }
-                    .scrollIndicators(.hidden)
-                    .scrollClipDisabled()
-                    .padding(.horizontal, -20)
+                    .animation(.smooth, value: wanted)
                 }
                 VStack(alignment: .leading, spacing: 28) {
                     if let ownedCopy {
@@ -426,6 +439,23 @@ struct ScanReviewPage: View {
         .font(.subheadline.weight(.semibold))
         .controlSize(.regular)
         .fixedSize()
+    }
+
+    /// The book is on the wishlist already, wished for or awaited: said
+    /// under "Ajouter" so a second wish is not taken for a first.
+    private var wantedLine: some View {
+        Label {
+            Text(wanted == [.audiobook]
+                ? String(localized: "Dans votre liste d'envie · audio")
+                : String(localized: "Dans votre liste d'envie"))
+        } icon: {
+            Image(systemName: "bookmark.fill")
+                .imageScale(.small)
+        }
+        .labelStyle(.titleAndIcon)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("review-wanted")
     }
 
     // MARK: - Facts
@@ -728,6 +758,22 @@ private extension BookCorrection.Change {
                 .missing(key: "kkc-1", number: 1, title: "Le Nom du vent", forthcoming: false),
                 .missing(key: "kkc-2", number: 2, title: "La Peur du sage", forthcoming: false),
             ]
+        ) { _ in }
+    }
+}
+
+#Preview("Audio wanted already") {
+    NavigationStack {
+        ScanReviewPage(
+            draft: BookDraft(
+                title: "Le Nom du vent",
+                authors: ["Patrick Rothfuss"],
+                synopsis: "Kvothe raconte sa propre légende.",
+                genre: .fantasy
+            ),
+            isSaving: false,
+            awaitable: [.audiobook],
+            wanted: [.audiobook]
         ) { _ in }
     }
 }

@@ -189,6 +189,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
         generation += 1
         val token = generation
         isLoading = !hasLoaded
+        isLoadingMore = false
         // The bell's state is asked alongside the opening rather than after it.
         val (opening, silenced) = coroutineScope {
             val silenced = async { client.alertsSilenced() }
@@ -237,11 +238,11 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
             cursor = page.endCursor
             moreOnServer = page.hasMore
         } catch (error: Exception) {
-            if (isCancellation(error)) return
+            if (isCancellation(error) || token != generation) return
             pageFailed = true
             reportError(error)
         } finally {
-            isLoadingMore = false
+            if (token == generation) isLoadingMore = false
         }
     }
 
@@ -275,7 +276,8 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
                 wish(card.key) { it.wishReleased(draft) }
             }
             is NewsCard.Upcoming -> {
-                val draft = ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft
+                val base = ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft
+                val draft = format?.let { base.wished(it) } ?: base
                 wish(card.key) { it.wishReleased(draft) }
             }
             is NewsCard.Discovery -> {
@@ -385,6 +387,7 @@ class NewsViewModel(private val client: NewsClient, private val scope: Coroutine
                 if (perform { client.deleteBook(bookId) }) {
                     bookIds.remove(key)
                     wished = wished.did(null, key)
+                    if (card is NewsCard.Friend) taken = taken - key
                 }
             }
             is TakenState.Awaited -> {

@@ -52,6 +52,10 @@ class ScanViewModel(
     /** The formats the book under review may be wished for in, and so taken in from its "+": the book, and its recording once the server found it. */
     var wishable by mutableStateOf<List<ReleaseFormat>>(emptyList())
         private set
+    /** A previous wish or awaited edition is informative. The reader can wish again. */
+    var wanted by mutableStateOf<List<ReleaseFormat>>(emptyList())
+        private set
+
     /** The scanned book's saga, every volume of it, as its page will list them. */
     var sagaVolumes by mutableStateOf<List<SeriesStripItem>>(emptyList())
         private set
@@ -73,6 +77,7 @@ class ScanViewModel(
             }
             track(AnalyticsEvent.ScanSucceeded)
             draft = scanned.asDraft
+            wanted = emptyList()
             ownedCopy = scanned.ownedCopy
             step = Step.REVIEW
         } catch (failed: ApiError) {
@@ -176,13 +181,26 @@ class ScanViewModel(
         }
     }
 
-    suspend fun loadAwaitable(language: BookLanguage?, format: BookFormat) {
+    suspend fun loadAwaitable(language: BookLanguage?, format: BookFormat) = kotlinx.coroutines.coroutineScope {
+        val scanned = draft
+        val previous = async {
+            val author = scanned?.authors?.firstOrNull()
+            if (scanned == null || scanned.title.isBlank() || author.isNullOrBlank()) {
+                emptyList()
+            } else {
+                try {
+                    client.wantedFormats(scanned.title, author)
+                } catch (failed: Exception) {
+                    if (isCancellation(failed)) throw failed
+                    reportError(failed)
+                    emptyList()
+                }
+            }
+        }
         if (language == null) {
             awaitable = emptyList()
             wishable = emptyList()
-            return
-        }
-        kotlinx.coroutines.coroutineScope {
+        } else {
             val wishes = async { loadWishable(language, format) }
             try {
                 awaitable = client.awaitableFormats(language, format)
@@ -191,6 +209,8 @@ class ScanViewModel(
             }
             wishes.await()
         }
+        val formats = previous.await()
+        if (draft === scanned) wanted = formats
     }
 
     /** Asked with the awaitable editions. A failure leaves the book alone. */
@@ -248,6 +268,7 @@ class ScanViewModel(
     /** Reviews a volume of the saga opened from the row: no scan, the draft and the row given. */
     fun review(draft: BookDraft, sagaVolumes: List<SeriesStripItem>) {
         this.draft = draft
+        wanted = emptyList()
         this.sagaVolumes = sagaVolumes
         step = Step.REVIEW
     }
@@ -258,6 +279,7 @@ class ScanViewModel(
         sharedLink = null
         failure = null
         draft = null
+        wanted = emptyList()
         ownedCopy = null
         sagaVolumes = emptyList()
         step = Step.CAMERA

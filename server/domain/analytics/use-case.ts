@@ -61,11 +61,26 @@ export namespace AnalyticsUseCase {
     return withCovers(dashboardOf(view, localDateOf(now, timeZone)))
   }
 
-  /** What the reader's genres say about their tastes. One read of the library,
-   *  nothing stored: the page is opened rarely, and a stored copy would be
-   *  marked stale by every write for nobody to read. */
-  export const genreInsights = async (userId: UserId): Promise<GenreInsights> =>
-    genreInsightsOf(await BookQuery.shelf(userId))
+  /** The view rebuilt ahead of the reader's next dashboard, in the time zone it
+   *  was last built in, when a write left it stale. A reader who never opened
+   *  their dashboard has none, and gets none here. */
+  export const refresh = async (userId: UserId, now = new Date()): Promise<boolean> => {
+    const stored = await AnalyticsQuery.view(userId)
+    if (!stored?.timeZone || (!stored.stale && stored.version === VIEW_VERSION)) return false
+    await rebuild(userId, stored.timeZone, now)
+    return true
+  }
+
+  /** What the reader's genres say about their tastes. Two queries (library and
+   *  saga opinions), nothing stored: the page is opened rarely, and a stored
+   *  copy would be marked stale by every write for nobody to read. */
+  export const genreInsights = async (userId: UserId): Promise<GenreInsights> => {
+    const [books, opinions] = await Promise.all([
+      BookQuery.shelf(userId),
+      SeriesOpinionQuery.all(userId),
+    ])
+    return genreInsightsOf(books, opinions)
+  }
 
   /** The years of reading the statistics page draws, a cover per book. One
    *  read of the library, nothing stored, as the genres: the page is opened

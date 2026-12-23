@@ -31,6 +31,7 @@ interface ScanClient {
 
     /** The formats a book not added yet may be wished for in: the book, and its recording once the release watch found it. */
     suspend fun wishableFormats(title: String, author: String, language: BookLanguage, format: BookFormat): List<ReleaseFormat> = listOf(ReleaseFormat.BOOK)
+    suspend fun wantedFormats(title: String, author: String): List<ReleaseFormat> = emptyList()
     suspend fun vocabulary(): BookVocabulary
     suspend fun subgenres(): List<String>
     suspend fun detectShelf(jpeg: ByteArray): List<DetectedBook>
@@ -56,6 +57,7 @@ interface ScanClient {
             override suspend fun awaitableFormats(language: BookLanguage, format: BookFormat) = AwaitedApi.formats(language, format)
             override suspend fun wishableFormats(title: String, author: String, language: BookLanguage, format: BookFormat) =
                 AwaitedApi.wishableFormats(title, author, language, format)
+            override suspend fun wantedFormats(title: String, author: String) = AwaitedApi.wantedFormats(title, author)
             override suspend fun vocabulary() = BookApi.vocabulary()
             override suspend fun subgenres() = BookApi.subgenres()
             override suspend fun detectShelf(jpeg: ByteArray) = ScanApi.detect(jpeg)

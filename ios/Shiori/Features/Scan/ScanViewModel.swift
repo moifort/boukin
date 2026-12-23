@@ -43,6 +43,10 @@ final class ScanViewModel {
     /// The formats the book under review may be wished for in, and so taken
     /// in from its "+": the book, and its recording once the server found it.
     private(set) var wishable: [ReleaseFormat] = []
+    /// The formats the book under review is wanted in already: wished for,
+    /// or its edition awaited. The review says so; wishing again brings it to
+    /// the top of the wishlist.
+    private(set) var wanted: [ReleaseFormat] = []
     /// The scanned book's saga, every volume of it, as its page will list them.
     private(set) var sagaVolumes: [SeriesStripItem] = []
     /// Whether the saga's catalogue is being built, the first time anyone
@@ -240,8 +244,10 @@ final class ScanViewModel {
     /// switched to the app's language is left only its recording to await. A
     /// failure leaves the offer out — the book's page makes it once added.
     func loadAwaitable(language: BookLanguage?, format: BookFormat) async {
+        async let wanted: Void = loadWanted()
         guard let language else {
             awaitable = []
+            await wanted
             return
         }
         async let wishable: Void = loadWishable(language: language, format: format)
@@ -251,6 +257,22 @@ final class ScanViewModel {
             _ = reportError(error)
         }
         await wishable
+        await wanted
+    }
+
+    /// Asked with the awaitable editions. A failure says nothing: the wish
+    /// still goes through.
+    private func loadWanted() async {
+        guard let draft, !draft.title.isEmpty, let author = draft.authors.first else {
+            wanted = []
+            return
+        }
+        do {
+            wanted = try await client.wantedFormats(draft.title, author)
+        } catch {
+            wanted = []
+            _ = reportError(error)
+        }
     }
 
     /// Asked with the awaitable editions. A failure leaves the book alone.

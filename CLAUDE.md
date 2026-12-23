@@ -1,5 +1,30 @@
 # Boukin — Project Directives
 
+<!-- stack:rules -->
+Read the relevant indexed rules below before working. Local product constraints and device policy take precedence.
+Propose reusable improvements with evidence, scope, risks and a check in the final report. Await explicit approval only for propagation. Finish the original task independently. Never publish a version without permission.
+@stack/rules/00-collaboration.md
+@stack/rules/01-workflow.md
+@stack/rules/02-commits.md
+@stack/rules/03-code-review.md
+@stack/rules/04-push.md
+@stack/rules/05-release.md
+@stack/rules/06-changelog.md
+@stack/rules/07-appstore.md
+@stack/rules/08-copy.md
+@stack/rules/09-backend.md
+@stack/rules/10-ios.md
+@stack/rules/11-ops.md
+@stack/rules/12-ci.md
+@stack/rules/13-ai.md
+@stack/rules/14-infra.md
+@stack/rules/15-tooling.md
+@stack/rules/16-routines.md
+@stack/rules/17-landing.md
+@stack/rules/18-design.md
+@stack/rules/19-android.md
+<!-- /stack:rules -->
+
 Boukin turns a photo of a book cover into a catalogued, rated, annotated
 record, and groups a library into series. It is built on the Vinarium stack: everything
 structural is transposed from `../vinarium` rather than invented. Shiori (栞, "bookmark"), its first
@@ -77,11 +102,14 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    fast-forward, a pull request by squash. GitHub enforces it (ruleset « main: linear history »,
    merge commits disabled); a rejected push is rebased, never forced.
 4. **The session that pushes repairs its red.** It follows CI to the end and fixes forward.
+   **Whoever opens a pull request, or takes one over, comes back to it until it is green, merged,
+   and `main` is green after it**: it fixes each red check on the branch (never by weakening the
+   check), merges by squash, follows every run of the merge commit, Deploy included, and replays
+   what only `main` can prove (the e2e suite the change repairs). A red after the merge is its own
+   too, in a new pull request. It hands back only what needs the user: a decision, a secret, a
+   release.
    What is still red on `main`, or red with no push behind it (the nightly TestFlight), is
-   repaired once a day by the `ci-autofix` task on pi6 through a `claude/ci-*` pull request.
-   The same daily round merges every green dependency pull request, majors included, repairs
-   the red ones, reruns a routine's pull request left on a cancelled or missing check, and
-   opens the pull request a routine branch lacks.
+   handled by the CI repair task. Dedicated upgrade tasks own dependency pull requests.
 5. **The repository holds `main` and a week of live work.** The daily round closes or deletes
    any pull request (Renovate's apart) or branch with no commit for 7 days, a person's
    included, merged or not. An unmerged branch is first archived under a tag
@@ -277,19 +305,9 @@ The Firestore emulator needs a JDK and the Firebase CLI, neither of which is req
 
 ## Scheduled tasks
 
-They run on pi6 (systemd timers `tache@<name>`, in the HolyClaude container; each prompt is
-`/opt/taches/<name>/prompt.md`, its state `~/.claude/taches-donnees/<name>/state.md`) and reach
-`main` through `claude/*` pull requests.
-
-| Paris time | Task | What it does |
-|---|---|---|
-| 23:30 | `shiori-gemini-audit` | Gemini's audit, in rotation: performance, security, server, app |
-| 1:00 | `sentry-autofix` | fixes the Sentry issues of every project |
-| 2:00 | `shiori-nightly-audit` | code audit |
-| 3:00 | `shiori-data-catch-up` | catches the books' data up |
-| 4:00 | `shiori-android-catch-up` | ports the iOS commits of `main` to Android, then starts the Android e2e suite (`shiori-e2e-android` at 7:00 is its fallback) |
-| 5:45 | `shiori-e2e-ios` | the iOS e2e suite, on the Mac |
-| 9:00 | `shiori-daily-health` | [the daily health pass](docs/daily-health.md) |
-| 11:00 | `ci-autofix` | the daily round of Workflow rules 4 and 5 |
-
-Neon is the Gemini agent of pi6 (holygemini, described in `~/Code/polyforms-stack`).
+The private supervisor on pi6 reconciles this project's opted-in configuration with T3.
+Each task owns its outcome through verification on main and reports in its own conversation.
+Dependency review and stack migrations have independent owners. The production procedure
+is in [daily health](docs/daily-health.md). The host supplies private capabilities, quota
+checks and runbooks. No fallback may expand permissions. Visual work is Codex-only.
+Project-specific rules above take precedence over generic examples in generated files.

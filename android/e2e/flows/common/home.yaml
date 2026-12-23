@@ -16,33 +16,41 @@ appId: ${APP_ID}
       - back
       - waitForAnimationToEnd:
           timeout: 2000
+# Home's title, over the tab bar: "Réglages" alone is on every tab, and the tab bar says "Accueil"
+# wherever it is.
 - runFlow:
     when:
-      notVisible: "Accueil"
+      notVisible:
+        text: "Accueil"
+        above: "Scanner"
     commands:
-      - swipe:
-          direction: DOWN
-      - swipe:
-          direction: DOWN
-- runFlow:
-    when:
-      visible: "Scanner"
-    commands:
-      - tapOn:
-          text: "Accueil"
-          optional: true
-      - tapOn:
-          text: "Accueil"
-          optional: true
-      # Home's own scroll back to its top, where the chapters read its figures.
-      - swipe:
-          direction: DOWN
-- runFlow:
-    when:
-      notVisible: "Réglages"
-    commands:
-      - launchApp:
-          stopApp: true
+      - runFlow:
+          when:
+            notVisible: "Accueil"
+          commands:
+            - swipe:
+                direction: DOWN
+            - swipe:
+                direction: DOWN
+      - runFlow:
+          when:
+            visible: "Scanner"
+          commands:
+            - tapOn:
+                text: "Accueil"
+                optional: true
+            - tapOn:
+                text: "Accueil"
+                optional: true
+            # Home's own scroll back to its top, where the chapters read its figures.
+            - swipe:
+                direction: DOWN
+      - runFlow:
+          when:
+            notVisible: "Réglages"
+          commands:
+            - launchApp:
+                stopApp: true
 - extendedWaitUntil:
     visible: "Réglages"
     timeout: 30000

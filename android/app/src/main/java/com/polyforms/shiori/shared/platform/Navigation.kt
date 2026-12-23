@@ -19,6 +19,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import com.polyforms.shiori.shared.components.styles.Shiori
 
 /**
@@ -100,13 +102,16 @@ fun NavigationStack(navigator: Navigator = remember { Navigator() }, active: Boo
 /**
  * A screen of the stack, kept composed whatever lies over it. It is drawn while nothing covers
  * it whole: on top, or under a screen on its way in or out, drawn back a little as iOS does. The
- * slide is read in the layer alone, so a push or a pop recomposes nothing.
+ * slide is read in the layer alone, so the animation does not recompose the screen on each frame.
  */
 @Composable
 private fun Layer(navigator: Navigator, index: Int, content: @Composable () -> Unit) {
+    // During a slide both pages draw, but only the destination owns accessibility focus.
+    val foreground = index == navigator.entries.indexOfLast { !it.isLeaving }
     Box(
         Modifier
             .fillMaxSize()
+            .then(if (foreground) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() })
             .graphicsLayer {
                 val entries = navigator.entries
                 val own = entries.getOrNull(index)?.slide?.value ?: 0f

@@ -57,18 +57,34 @@ describe('a wish described for its page', () => {
   })
 })
 
-describe('a story wished for in one format, then the other', () => {
-  test('takes the recording, dropping the printed edition’s ISBN, and keeps its origin', () => {
-    const known = wished({ isbn13: Isbn13('9782070612758') })
-    const rewished = rewishedOf(known, { ...known, format: 'audiobook', isbn13: undefined })
-    expect(rewished?.format).toBe('audiobook')
-    expect(rewished?.isbn13).toBeUndefined()
-    expect(rewished?.origin).toEqual(known.origin)
-    expect(rewished?.wishedAt).toEqual(known.wishedAt)
+describe('a story wished for again', () => {
+  const now = new Date('2026-12-22')
+  const scan = { kind: 'scan', label: 'Altharic' } as const
+
+  test('comes back to the top, credited to where it came from this time', () => {
+    const rewished = rewishedOf(wished(), wished(), scan, now)
+    expect(rewished.origin).toEqual(scan)
+    expect(rewished.wishedAt).toEqual(now)
+    expect(rewished.format).toBe('book')
   })
 
-  test('stays as it was in the same format, a manga counting as the book', () => {
-    expect(rewishedOf(wished(), wished({ format: 'manga' }))).toBeUndefined()
+  test('in the other format, takes the recording and drops the printed edition’s ISBN', () => {
+    const known = wished({ isbn13: Isbn13('9782070612758') })
+    const rewished = rewishedOf(
+      known,
+      { ...known, format: 'audiobook', isbn13: undefined },
+      scan,
+      now,
+    )
+    expect(rewished.format).toBe('audiobook')
+    expect(rewished.isbn13).toBeUndefined()
+  })
+
+  test('in the same format, keeps its edition, a manga counting as the book', () => {
+    const known = wished({ isbn13: Isbn13('9782070612758') })
+    const rewished = rewishedOf(known, wished({ format: 'manga' }), scan, now)
+    expect(rewished.format).toBe('book')
+    expect(rewished.isbn13).toEqual(known.isbn13)
   })
 })
 

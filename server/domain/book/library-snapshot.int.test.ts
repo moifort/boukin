@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import type { BookId } from '~/domain/book/types'
+import type { UserId } from '~/domain/shared/types'
+import {
+  fakeDb,
+  type FakeFirestore,
+  resetFakeFirestore,
+  startFakeRequest,
+} from '~/test/fake-firestore'
+
+mock.module('~/system/firebase', () => ({ db: fakeDb }))
+
+const { BookCommand } = await import('~/domain/book/command')
+const { BookQuery } = await import('~/domain/book/query')
+const { clearLibraryCache } = await import('~/domain/book/infrastructure/library-cache')
+const { SNAPSHOT_FROM_BOOKS } = await import('~/domain/book/infrastructure/library-snapshot')
+const { readUserDoc } = await import('~/system/library-version')
+const bookRepository = await import('~/domain/book/infrastructure/repository')
+
+const reader = 'reader-1' as UserId
+const NOTED_INSTANT = '2026-01-02T03:04:05.000Z'
+let fake: FakeFirestore
+
+const seedLibrary = (count: number) => {
+  for (let index = 0; index < count; index += 1)
+    fake.seed('books', `b${index}`, {
+      id: `b${index}`,
+      userId: reader,
+      title: `Book ${index}`,
+      authors: ['Frank Herbert'],
+      format: 'book',
+      media: ['print'],
+      subgenres: [],
+      narrators: [],
+      status: 'read',
+      note: NOTED_INSTANT,
+      synopsis: 'Long.',
+      hidden: false,
+      addedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+      shelvedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+    })
+  fake.seed('users', reader, { userId: reader, libraryVersion: 'v1' })
+}
+
+/** A request served by an instance that holds nothing in memory, which read
+ *  the reader's record for their language, as every one does. */
+const onColdInstance = async <T>(read: () => Promise<T>) => {
+  clearLibraryCache()
+  startFakeRequest()
+  await readUserDoc(reader)
+  const before = { docs: fake.docReads, books: fake.queriedDocs }
+  const answer = await read()
+  await settled()
+  return { answer, docs: fake.docReads - before.docs, books: fake.queriedDocs - before.books }
+}
+
+/** The snapshot is written behind the answer. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+beforeEach(() => {
+  fake = resetFakeFirestore()
+})
+
+describe('the library snapshot', () => {
+  test('answers a cold instance in one document, the very shelf that was scanned', async () => {
+    seedLibrary(SNAPSHOT_FROM_BOOKS)
+    const scanned = await onColdInstance(() => BookQuery.shelf(reader))
+    expect(scanned.books).toBe(SNAPSHOT_FROM_BOOKS)
+
+    const read = await onColdInstance(() => BookQuery.shelf(reader))
+
+    expect(read).toMatchObject({ docs: 1, books: 0 })
+    expect(read.answer).toEqual(scanned.answer)
+    expect(read.answer[0]?.addedAt).toEqual(new Date(Date.UTC(2026, 0, 1)))
+    // A note that reads as an instant is still a note.
+    expect(read.answer[0]?.note as unknown).toBe(NOTED_INSTANT)
+    const names = await onColdInstance(() => BookQuery.shelfKeys(reader))
+    expect(names).toMatchObject({ docs: 1, books: 0 })
+  })
+
+  test('is not read once a book changed, and follows at the next scan', async () => {
+    seedLibrary(SNAPSHOT_FROM_BOOKS)
+    await onColdInstance(() => BookQuery.shelf(reader))
+    startFakeRequest()
+    await BookCommand.remove(reader, 'b0' as BookId)
+
+    const after = await onColdInstance(() => BookQuery.shelf(reader))
+    // The record names the version the snapshot holds: no read to find out.
+    expect(after).toMatchObject({ docs: 0, books: SNAPSHOT_FROM_BOOKS - 1 })
+    expect(after.answer.some((book) => book.id === 'b0')).toBe(false)
+  })
+
+  test('is not read when made with other fields, nor when unreadable', async () => {
+    seedLibrary(SNAPSHOT_FROM_BOOKS)
+    await onColdInstance(() => BookQuery.shelf(reader))
+    const kept = fake.data('library-snapshots', reader)
+    if (!kept) throw new Error('no snapshot kept')
+    for (const broken of [{ fields: 'older' }, { rows: 'not a gzip' }, { version: 'v0' }]) {
+      fake.seed('library-snapshots', reader, { ...kept, ...broken })
+      const read = await onColdInstance(() => BookQuery.shelf(reader))
+      expect(read.books).toBe(SNAPSHOT_FROM_BOOKS)
+    }
+  })
+
+  test('keeps the synopsis out of what a save may write back', async () => {
+    seedLibrary(SNAPSHOT_FROM_BOOKS)
+    await onColdInstance(() => BookQuery.shelf(reader))
+    clearLibraryCache()
+    startFakeRequest()
+    await readUserDoc(reader)
+    const [book] = await BookQuery.shelf(reader)
+    if (!book) throw new Error('no book')
+
+    await expect(bookRepository.save(book)).rejects.toThrow('without its synopsis')
+  })
+
+  test('is not kept for a small library, nor for a reader gone', async () => {
+    seedLibrary(SNAPSHOT_FROM_BOOKS - 1)
+    await onColdInstance(() => BookQuery.shelf(reader))
+    expect(fake.data('library-snapshots', reader)).toBeNull()
+
+    seedLibrary(SNAPSHOT_FROM_BOOKS)
+    clearLibraryCache()
+    startFakeRequest()
+    await readUserDoc(reader)
+    const reading = BookQuery.shelf(reader)
+    await fake.db.collection('users').doc(reader).delete()
+    await reading
+    await settled()
+    expect(fake.data('library-snapshots', reader)).toBeNull()
+    expect(fake.data('users', reader)).toBeNull()
+  })
+
+  test('goes with the reader’s books', async () => {
+    seedLibrary(SNAPSHOT_FROM_BOOKS)
+    await onColdInstance(() => BookQuery.shelf(reader))
+    expect(fake.data('library-snapshots', reader)).not.toBeNull()
+
+    await bookRepository.removeAllByUser(reader)
+    expect(fake.data('library-snapshots', reader)).toBeNull()
+  })
+})

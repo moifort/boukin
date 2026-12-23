@@ -576,6 +576,35 @@ describe('one entitlement per store', () => {
   })
 })
 
+describe('settling the tester check of the requests of an opening', () => {
+  const now = new Date('2026-11-28T10:15:00.000Z')
+  const later = (minutes: number) => new Date(now.getTime() + minutes * 60 * 1000)
+  const settle = (at = now, id = 'u1') =>
+    EntitlementUseCase.settleTestFlightTester(user(id), 'reader@example.com', at)
+
+  test('requests side by side share one check, and those after read nothing', async () => {
+    testerEmails = ['reader@example.com']
+    await Promise.all([settle(), settle(), settle()])
+    expect(await EntitlementQuery.planOf(user('u1'))).toBe('premium')
+
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    await settle(later(9))
+    expect({ docs: fake.docReads, queries: fake.queryReads }).toEqual(before)
+    expect(testerCalls).toBe(1)
+  })
+
+  test('is asked again once the few minutes are over, and for another account at once', async () => {
+    await settle()
+    startFakeRequest()
+    const before = fake.queryReads
+    await settle(later(10))
+    expect(fake.queryReads).toBe(before + 1)
+    await settle(later(10), 'u2')
+    expect(fake.queryReads).toBe(before + 2)
+  })
+})
+
 describe('a TestFlight tester signing in', () => {
   const now = new Date('2026-11-28T10:15:00.000Z')
   const later = (hours: number) => new Date(now.getTime() + hours * 60 * 60 * 1000)

@@ -4,6 +4,15 @@ appId: ${APP_ID}
 name: Bibliothèque de l'ami B vue par A
 ---
 - runFlow: common/home.yaml
+# Earlier chapters can leave the Library on Books. Establish its root before checking that
+# a single tap after the friend visit restores the same accessible page.
+- runFlow:
+    file: common/tab.yaml
+    env:
+      TAB: "Bibliothèque"
+- extendedWaitUntil:
+    visible: "Auteurs"
+    timeout: 20000
 - runFlow:
     file: common/tab.yaml
     env:
@@ -15,7 +24,7 @@ name: Bibliothèque de l'ami B vue par A
 - runFlow:
     file: common/friend-row.yaml
     env:
-      ROW: "Livres"
+      ROW: "friend-library"
 - runFlow:
     file: common/shot.yaml
     env:
@@ -23,9 +32,11 @@ name: Bibliothèque de l'ami B vue par A
       LOADED: "(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre) [0-9]{4}"
 - back
 - extendedWaitUntil:
-    visible: "Séries"
+    visible:
+      id: "friend-series"
     timeout: 10000
-- tapOn: "Séries"
+- tapOn:
+    id: "friend-series"
 - runFlow:
     file: common/shot.yaml
     env:
@@ -33,3 +44,28 @@ name: Bibliothèque de l'ami B vue par A
       LOADED: "Toutes les séries|.* sur [0-9]+ (lus|écoutés)|Séries indisponibles"
 - back
 - back
+# Check the pages themselves after returning from a friend, without any recovery or relaunch.
+- extendedWaitUntil:
+    visible: "Voir la fiche.*"
+    timeout: 10000
+# Home was already at its root. Its contents must be readable immediately after one
+# tab selection, without a scroll or another tap to refresh the accessibility tree.
+- tapOn:
+    text: "Accueil"
+    leftOf: "Scanner"
+- extendedWaitUntil:
+    visible: "LUS EN .*"
+    timeout: 20000
+- assertNotVisible: "Voir la fiche.*"
+- tapOn:
+    text: "Bibliothèque"
+    leftOf: "Scanner"
+- extendedWaitUntil:
+    visible: "Auteurs"
+    timeout: 20000
+- tapOn:
+    text: "Amis"
+    leftOf: "Scanner"
+- extendedWaitUntil:
+    visible: "Voir la fiche.*"
+    timeout: 10000

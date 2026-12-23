@@ -187,6 +187,7 @@ final class NewsViewModel {
         generation += 1
         let token = generation
         isLoading = !hasLoaded
+        isLoadingMore = false
         defer { if token == generation { isLoading = false } }
         let client = client
         async let silenced = client.alertsSilenced()
@@ -230,7 +231,7 @@ final class NewsViewModel {
         isLoadingMore = true
         pageFailed = false
         let token = generation
-        defer { isLoadingMore = false }
+        defer { if token == generation { isLoadingMore = false } }
         do {
             let page = try await client.feed(cursor, Self.pageSize)
             guard token == generation else { return }
@@ -239,7 +240,7 @@ final class NewsViewModel {
             self.cursor = page.endCursor
             moreOnServer = page.hasMore
         } catch {
-            guard !isCancellation(error) else { return }
+            guard token == generation, !isCancellation(error) else { return }
             pageFailed = true
             reportError(error)
         }
@@ -332,7 +333,8 @@ final class NewsViewModel {
         case let .friend(move): await wish(move.lead, as: format ?? .book)
         case let .released(item): await wish(item, as: format)
         case let .upcoming(release):
-            let draft = ReleasedItem.release(release, day: .now).draft
+            let base = ReleasedItem.release(release, day: .now).draft
+            let draft = format.map { base.wished(as: $0) } ?? base
             await wish(key: card.key) { try await $0.wishReleased(draft) }
         case let .suggestion(suggestion):
             var draft = format.map { suggestion.draft.wished(as: $0) } ?? suggestion.draft

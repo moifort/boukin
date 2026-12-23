@@ -20,9 +20,11 @@ import {
   passCandidatesOf,
   passEntryOf,
   passStateUnchanged,
+  reawaitedOf,
   releaseIdentityOf,
   releaseShownOf,
   viewOf,
+  wantedFormatsOf,
   wishableFormatsOfBook,
 } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionCommand } from '~/domain/awaited-edition/command'
@@ -64,6 +66,8 @@ import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import { SuggestionQuery } from '~/domain/suggestion/query'
 import { UserQuery } from '~/domain/user/query'
+import { wishIdOf } from '~/domain/wish/business-rules'
+import { WishQuery } from '~/domain/wish/query'
 import type { WishOriginKind } from '~/domain/wish/types'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
@@ -122,6 +126,31 @@ export namespace AwaitedEditionUseCase {
     const releases = keys.length ? await ReleaseQuery.byKeys([...new Set(keys)]) : new Map()
     return books.map((book, index) =>
       wishableFormatsOfBook(book, appLanguage, watchOf(releases.get(keys[index]))?.found),
+    )
+  }
+
+  /** The formats a book not added yet — the one a scan proposes — is wanted
+   *  in already: wished for, or its edition in the app's language awaited.
+   *  The review says so, and wishing for it again brings it to the top. Two
+   *  queries, the reader's wishes and awaited editions; looks nothing up. */
+  export const wantedFormatsForDraft = async (
+    userId: UserId,
+    draft: Pick<ScannedBook, 'title' | 'authors'>,
+    appLanguage: Language,
+  ): Promise<ReleaseFormat[]> => {
+    const [wishes, awaited] = await Promise.all([
+      WishQuery.byUser(userId),
+      AwaitedEditionQuery.byUser(userId),
+    ])
+    const wishId = wishIdOf(userId, draft)
+    const ids = new Set(
+      (['book', 'audiobook'] as const).map((format) =>
+        awaitedIdOf(userId, editionWatchKeyOf(draft, format, appLanguage)),
+      ),
+    )
+    return wantedFormatsOf(
+      wishes.find((wish) => wish.id === wishId),
+      awaited.filter((edition) => ids.has(edition.id)),
     )
   }
 
@@ -199,8 +228,10 @@ export namespace AwaitedEditionUseCase {
   /** Await a book's edition in the app's language, in one format, and look it
    *  up on the web at once when nobody did — one grounded call — so its page
    *  says straight away whether it is announced or already out. Awaiting it
-   *  twice answers the first. An edition already out when it is awaited is
-   *  never pushed: the reader sees it there and then. */
+   *  twice keeps the one awaited edition, brought to the top of the wishlist
+   *  and credited to where it came from the second time. An edition already
+   *  out when it is awaited is never pushed: the reader sees it there and
+   *  then. */
   export const awaitBook = async (
     userId: UserId,
     book: BookView,
@@ -259,7 +290,10 @@ export namespace AwaitedEditionUseCase {
     const today = todayOf(now)
     const watches = await AwaitedEditionQuery.watches([watchKey])
     const known = already.find((awaited) => awaited.id === id)
-    if (known) return (await named(userId, [viewOf(known, watches.get(watchKey), today)]))[0]
+    if (known) {
+      const again = await AwaitedEditionCommand.save(reawaitedOf(known, source, now, origin))
+      return (await named(userId, [viewOf(again, watches.get(watchKey), today)]))[0]
+    }
     if (already.length >= MAX_AWAITED) return 'too-many'
     // The first web search of an edition nobody looked up is the reader's to
     // pay once searches are paid, as a scan is: taken from their allowance, or,

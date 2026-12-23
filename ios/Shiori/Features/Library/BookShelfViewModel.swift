@@ -172,6 +172,7 @@ final class BookShelfViewModel {
         let asked = query
         isLoading = true
         errorMessage = nil
+        isLoadingMore = false
         loadMoreFailed = false
         do {
             var fetched: [Book] = []
@@ -210,6 +211,7 @@ final class BookShelfViewModel {
         let requested = generation
         isLoadingMore = true
         loadMoreFailed = false
+        defer { if requested == generation { isLoadingMore = false } }
         do {
             let page = try await client.shelf(query, pageSize, last.id)
             guard requested == generation else { return }
@@ -220,14 +222,11 @@ final class BookShelfViewModel {
                 formats.append(format)
             }
             CoverImages.prefetch(added.compactMap(\.coverURL))
-        } catch is CancellationError {
-            return
         } catch {
-            guard requested == generation else { return }
+            guard requested == generation, !isCancellation(error) else { return }
             loadMoreFailed = true
             errorMessage = reportError(error)
         }
-        isLoadingMore = false
     }
 
     func prefetchIfNeeded(for bookId: String) {

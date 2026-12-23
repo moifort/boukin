@@ -28,13 +28,15 @@ export const isHeldFormat = (held: BookFormat, asked?: ReleaseFormat): boolean =
 export const wishedFormatOf = (held: BookFormat, asked?: ReleaseFormat): BookFormat =>
   isHeldFormat(held, asked) ? held : asked === 'audiobook' ? 'audiobook' : 'book'
 
-/** The wish a story wished for again turns into: the first one, unless it is
- *  now wished for in the other format — the recording after the book, or
- *  back — which it then takes, with that wish's edition facts, keeping where
- *  and when it was first wished. Nothing when it stays as it was. */
-export const rewishedOf = (known: Wish, book: WishedBook): Wish | undefined => {
-  if (releaseFormatOf(known.format) === releaseFormatOf(book.format)) return undefined
-  const { isbn13: _isbn13, ...rest } = known
+/** The wish a story wished for again turns into: the latest wish, brought to
+ *  the top of the list on the day it was made and credited to where it came
+ *  from this time, so the reader sees what they just did. In the other format
+ *  — the recording after the book, or back — it takes that wish's edition
+ *  facts; in the same one it keeps its own. */
+export const rewishedOf = (known: Wish, book: WishedBook, origin: WishOrigin, now: Date): Wish => {
+  const again = { ...known, origin, wishedAt: now }
+  if (releaseFormatOf(known.format) === releaseFormatOf(book.format)) return again
+  const { isbn13: _isbn13, ...rest } = again
   return {
     ...rest,
     format: book.format,

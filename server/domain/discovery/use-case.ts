@@ -710,6 +710,27 @@ export namespace DiscoveryUseCase {
     return { refreshed, failed, deferred: 0 }
   }
 
+  /** One reader's stale projections worked out again, when they opened the tab
+   *  lately: what the task queued by their last change runs, so their next
+   *  opening reads the tab at once. `superseded` when the library changed since
+   *  `quietSince`: that change queued a task of its own. */
+  export const refreshReader = async (
+    userId: UserId,
+    quietSince: Date,
+    now = new Date(),
+  ): Promise<{ refreshed: number } | 'superseded'> => {
+    const [states, change] = await Promise.all([
+      DiscoveryQuery.projectionStatesOf(userId),
+      DiscoveryQuery.libraryChange(userId),
+    ])
+    if (change && change.changedAt.getTime() >= quietSince.getTime()) return 'superseded'
+    const changes = new Map(change ? [[userId, change]] : [])
+    const due = projectionsToRefreshOf(states, changes, now)
+    for (const state of due)
+      await projectDiscovery(userId, state.language, state.format, now, projectionOpenedAt(state))
+    return { refreshed: due.length }
+  }
+
   /** The morning pass: every volume that came out, pushed to the readers who
    *  follow its saga, and every work out by an author they hold and hearted or read by a
    *  narrator they follow, once. No model is called; the hourly pass already

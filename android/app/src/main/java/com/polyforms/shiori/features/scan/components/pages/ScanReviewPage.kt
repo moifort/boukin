@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -220,6 +221,7 @@ fun ScanReviewPage(
     isCataloguingSaga: Boolean = false,
     /** The formats it may be wished for in — the book, and its recording once the server found it — and so taken in from the "+". */
     wishable: List<ReleaseFormat> = emptyList(),
+    wanted: List<ReleaseFormat> = emptyList(),
     /** Closes the scan, beside "Reprendre". */
     onClose: (() -> Unit)? = null,
     /** Pushed over another review — a volume opened from the saga's row —: the bar goes back rather than offering to retake the photo. */
@@ -313,6 +315,7 @@ fun ScanReviewPage(
             takesEveryFormat = true,
         ),
         offersReading = draft.format != BookFormat.AUDIOBOOK,
+        wanted = wanted.toSet(),
     ) { row, section ->
         val taken = if (section.taken == draft.format) null else section.taken
         when (row) {
@@ -327,15 +330,32 @@ fun ScanReviewPage(
     Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !isSaving && working == null)) {
             BookHero(book) {
-                // "Ajouter" white, as the book's page sets its next step, every way in under its menu.
-                HeroButton(
-                    null,
-                    null,
-                    prominent = true,
-                    menu = if (canSave) addChoices else emptyList(),
-                    menuOnTap = true,
-                    content = { AddLabel(isWorking = working == HeroWork.BOOK) },
-                ) {}
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // "Ajouter" white, as the book's page sets its next step, every way in under its menu.
+                    HeroButton(
+                        null,
+                        null,
+                        prominent = true,
+                        menu = if (canSave) addChoices else emptyList(),
+                        menuOnTap = true,
+                        content = { AddLabel(isWorking = working == HeroWork.BOOK) },
+                    ) {}
+                    if (wanted.isNotEmpty()) {
+                        Row(
+                            Modifier.testTag("review-wanted"),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Symbol("bookmark.fill"), null, Modifier.size(14.dp), tint = colors.secondaryLabel)
+                            Text(
+                                if (wanted == listOf(ReleaseFormat.AUDIOBOOK)) L("Dans votre liste d'envie · audio")
+                                else L("Dans votre liste d'envie"),
+                                style = Shiori.type.subheadline,
+                                color = colors.secondaryLabel,
+                            )
+                        }
+                    }
+                }
             }
             Column(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = pageEndRoom()),
@@ -610,7 +630,8 @@ private fun ScanReviewPagePreview() = PreviewSurface {
         DebugFixtures.reviewDraft,
         ownedCopy = null,
         isSaving = false,
-        awaitable = emptyList(),
+        awaitable = listOf(ReleaseFormat.AUDIOBOOK),
+        wanted = listOf(ReleaseFormat.AUDIOBOOK),
         loadSubgenres = { emptyList() },
         loadVocabulary = { null },
         sagaVolumes = listOf(

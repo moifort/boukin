@@ -21,7 +21,7 @@ COPY .output/server ./
 RUN bun build index.mjs \
     --compile \
     --bytecode \
-    --minify \
+    --minify --keep-names \
     --sourcemap=external \
     --outfile /app/server
 

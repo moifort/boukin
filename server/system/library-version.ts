@@ -24,6 +24,8 @@ const BATCH_LIMIT = 400
 
 export type StoredUserDoc = Record<string, unknown> & {
   libraryVersion?: string
+  /** The `libraryVersion` the reader's library snapshot holds, if any. */
+  librarySnapshotVersion?: string
 }
 
 const userDocs = () => db().collection('users').withConverter(genericDataConverter<StoredUserDoc>())

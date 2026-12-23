@@ -26,6 +26,7 @@ const neighbour = 'reader-2' as UserId
 const perReader: Record<string, (userId: UserId) => string> = {
   users: (userId) => userId,
   books: (userId) => `${userId}-book`,
+  'library-snapshots': (userId) => userId,
   'book-sync-removals': (userId) => `${userId}~kindle~B000`,
   analytics: (userId) => userId,
   'shared-hearts': (userId) => userId,

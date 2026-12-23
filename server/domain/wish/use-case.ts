@@ -22,9 +22,9 @@ export type WishOutcome = Wish | 'in-library' | 'too-many'
 
 export namespace WishUseCase {
   /** Wish for a book the reader came across — a friend's, a discovery, a
-   *  scan. Wishing for it twice answers the first wish, from wherever it came
-   *  — switched to the format wished for the second time, if it differs.
-   *  A story the library holds already is not wished for. */
+   *  scan. Wishing for it twice keeps the one wish, brought to the top and
+   *  credited to where it came from the second time, in the format then
+   *  wished for. A story the library holds already is not wished for. */
   export const wish = async (
     userId: UserId,
     book: WishedBook,
@@ -38,10 +38,7 @@ export namespace WishUseCase {
     if (isHeld(book, shelfKeys)) return 'in-library'
     const id = wishIdOf(userId, book)
     const known = all.find((wish) => wish.id === id)
-    if (known) {
-      const rewished = rewishedOf(known, book)
-      return rewished ? WishCommand.save(rewished) : known
-    }
+    if (known) return WishCommand.save(rewishedOf(known, book, origin, now))
     if (all.length >= MAX_WISHES) return 'too-many'
     return WishCommand.save({ ...book, id, userId, origin, wishedAt: now })
   }
