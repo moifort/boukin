@@ -6,6 +6,7 @@ import com.polyforms.shiori.graphql.AwaitScannedEditionMutation
 import com.polyforms.shiori.graphql.AwaitedEditionsQuery
 import com.polyforms.shiori.graphql.BookEditionOfferQuery
 import com.polyforms.shiori.graphql.DraftEditionFormatsQuery
+import com.polyforms.shiori.graphql.DraftWantedFormatsQuery
 import com.polyforms.shiori.graphql.DraftWishableFormatsQuery
 import com.polyforms.shiori.graphql.DraftEditionOfferQuery
 import com.polyforms.shiori.graphql.FriendBookEditionOfferQuery
@@ -261,6 +262,12 @@ object AwaitedApi {
     suspend fun formats(language: BookLanguage, format: BookFormat): List<ReleaseFormat> {
         if (Showcase.isOn) return emptyList()
         return GraphQLClient.fetch(DraftEditionFormatsQuery(language.graphQL, format.graphQL)).draftEditionFormats.mapNotNull(ReleaseFormat::of)
+    }
+
+    suspend fun wantedFormats(title: String, author: String): List<ReleaseFormat> {
+        if (Showcase.isOn) return emptyList()
+        return GraphQLClient.fetch(DraftWantedFormatsQuery(title = title, author = author))
+            .draftWantedFormats.mapNotNull(ReleaseFormat::of)
     }
 
     /** What a book not added yet may be wished for in: the book, and its recording once the release watch found it. */

@@ -93,6 +93,7 @@ fun addMenuEntries(
     sections: List<AddMenuSection>,
     offersReading: Boolean = false,
     wished: Set<ReleaseFormat> = emptySet(),
+    wanted: Set<ReleaseFormat> = emptySet(),
     onChoose: (AddMenuRow, AddMenuSection) -> Unit,
 ): List<MenuEntry> = buildList {
     sections.forEachIndexed { index, section ->
@@ -109,7 +110,19 @@ fun addMenuEntries(
         val wishRow = section.wishRow
         if (wishRow != null) {
             val isWished = section.wishes && section.format in wished
-            add(MenuEntry.Item(L("Ajouter aux envies"), if (isWished) "checkmark" else "bookmark", enabled = !isWished) { onChoose(wishRow, section) })
+            val alreadyWanted = !isWished && section.format in wanted
+            add(
+                MenuEntry.Item(
+                    L("Ajouter aux envies"),
+                    when {
+                        isWished -> "checkmark"
+                        alreadyWanted -> "bookmark.fill"
+                        else -> "bookmark"
+                    },
+                    subtitle = if (alreadyWanted) L("Déjà dans vos envies") else null,
+                    enabled = !isWished,
+                ) { onChoose(wishRow, section) },
+            )
         }
     }
 }
