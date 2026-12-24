@@ -17,7 +17,6 @@ struct LibraryExportFile: Identifiable, Equatable {
     /// Writes the export under the name the reader finds it by, "Boukin
     /// 2026-12-24.csv", in place of the one before: the file is the reader's
     /// library, so the app never keeps more than the last.
-    @concurrent
     static func write(_ csv: String, on date: Date) async throws -> LibraryExportFile {
         let folder = URL.temporaryDirectory.appending(path: "library-export", directoryHint: .isDirectory)
         try? FileManager.default.removeItem(at: folder)

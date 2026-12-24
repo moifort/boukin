@@ -23137,6 +23137,22 @@
         }
       }
     },
+    "Exporter ma bibliothèque" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export my library"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter ma bibliothèque"
+          }
+        }
+      }
+    },
     "Œil-de-Nuit" : {
       "localizations" : {
         "en" : {
@@ -23181,22 +23197,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "−%@"
-          }
-        }
-      }
-    },
-    "Exporter ma bibliothèque" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Export my library"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exporter ma bibliothèque"
           }
         }
       }
