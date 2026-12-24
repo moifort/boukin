@@ -5,7 +5,7 @@ import { builder } from '~/domain/shared/graphql/builder'
 const AlertSwitchType = builder
   .objectRef<{ kind: (typeof ALERT_KINDS)[number]; enabled: boolean }>('AlertSwitch')
   .implement({
-    description: 'One alert and whether the reader switched it on.',
+    description: 'One alert and whether it is on: it is until the reader switches it off.',
     fields: (t) => ({
       kind: t.field({ type: AlertKindEnum, resolve: (entry) => entry.kind }),
       enabled: t.exposeBoolean('enabled'),
@@ -17,7 +17,7 @@ export const NotificationSettingsType = builder
   .implement({
     description:
       'What the reader wants to hear about, and whether any device can hear it. ' +
-      'Every alert starts switched off.',
+      'Every alert starts switched on.',
     fields: (t) => ({
       alerts: t.field({
         type: [AlertSwitchType],
