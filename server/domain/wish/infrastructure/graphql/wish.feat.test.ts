@@ -135,6 +135,39 @@ describe('wishing for a book', () => {
   })
 })
 
+describe('the latest wishes', () => {
+  const titled = (title: string) => ({ ...piranesi, title })
+  const latest = async (userId: UserId, first?: number) => {
+    const result = await as(userId)(
+      'query ($first: Int) { latestWishes(first: $first) { count wishes { title } } }',
+      { first },
+    )
+    expect(result.errors).toBeUndefined()
+    return (result.data as { latestWishes: { count: number; wishes: { title: string }[] } })
+      .latestWishes
+  }
+
+  test('shows the first ones and counts the whole list, reading a release only for those shown', async () => {
+    for (const title of ['Piranesi', 'Klara', 'Ubik']) await wishBook(alice, titled(title))
+    const before = fake.docReads
+    const glimpse = await latest(alice, 2)
+    expect(glimpse.count).toBe(3)
+    expect(glimpse.wishes).toHaveLength(2)
+    expect(fake.docReads - before).toBeLessThanOrEqual(2)
+  })
+
+  test('leaves out and does not count a story the library holds', async () => {
+    await wishBook(alice, titled('Piranesi'))
+    await wishBook(alice, titled('Klara'))
+    await shelve(alice, 'Klara', 'Susanna Clarke')
+    expect(await latest(alice)).toEqual({ count: 1, wishes: [{ title: 'Piranesi' }] })
+  })
+
+  test('is empty for a reader who wished for nothing', async () => {
+    expect(await latest(bob)).toEqual({ count: 0, wishes: [] })
+  })
+})
+
 describe('wishing for a friend’s book', () => {
   test('re-reads the book and names the friend, never their photo', async () => {
     await befriend()

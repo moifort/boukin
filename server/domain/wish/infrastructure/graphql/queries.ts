@@ -1,7 +1,8 @@
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { builder } from '~/domain/shared/graphql/builder'
+import { pageSizeOf } from '~/domain/shared/graphql/pagination'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
-import { WishlistType } from '~/domain/wish/infrastructure/graphql/types'
+import { LatestWishesType, WishlistType } from '~/domain/wish/infrastructure/graphql/types'
 import { WishUseCase } from '~/domain/wish/use-case'
 
 builder.queryFields((t) => ({
@@ -18,5 +19,18 @@ builder.queryFields((t) => ({
       ])
       return { wishes, awaited }
     },
+  }),
+  latestWishes: t.field({
+    type: LatestWishesType,
+    description:
+      'The latest books wished for, as the home shows them under the pile, and how many ' +
+      'the wishlist holds. Only the wishes shown read their release.',
+    args: { first: t.arg.int({ description: 'How many wishes, 10 by default, 30 at most.' }) },
+    resolve: async (_root, { first }, context) =>
+      WishUseCase.latestWishes(
+        context.userId,
+        await languageOfReader(context),
+        pageSizeOf(first, { fallback: 10, ceiling: 30 }),
+      ),
   }),
 }))

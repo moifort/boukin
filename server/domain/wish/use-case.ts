@@ -55,16 +55,28 @@ export namespace WishUseCase {
    *  longer wished for: the book's arrival deleted its wish
    *  (`WishCommand.forgetHeld`), and one the library held before that rule is
    *  left out here all the same. */
-  export const wishes = async (userId: UserId, appLanguage: Language): Promise<Wish[]> => {
+  export const wishes = async (userId: UserId, appLanguage: Language): Promise<Wish[]> =>
+    (await latestWishes(userId, appLanguage)).wishes
+
+  /** The `first` latest wishes (every one when absent), as `wishes` gives
+   *  them, and how many the list holds. Only the wishes shown read their
+   *  release, so the home's glimpse costs a handful of reads, not the list's. */
+  export const latestWishes = async (
+    userId: UserId,
+    appLanguage: Language,
+    first?: number,
+  ): Promise<{ wishes: Wish[]; count: number }> => {
     const all = await WishQuery.byUser(userId)
-    if (all.length === 0) return []
+    if (all.length === 0) return { wishes: [], count: 0 }
     const shelfKeys = await BookQuery.shelfKeys(userId)
-    const wished = all.filter((wish) => !isHeld(wish, shelfKeys))
+    const wished = newestFirst(all.filter((wish) => !isHeld(wish, shelfKeys)))
+    const shown = first === undefined ? wished : wished.slice(0, first)
     // A cover picked for its release is drawn on the wish too, as on its page.
     const keyOf = (wish: Wish) => releaseIdentityOf(wish, appLanguage).key
-    const releases = await ReleaseQuery.byKeys(wished.map(keyOf))
-    return newestFirst(
-      wished.map((wish) => {
+    const releases = await ReleaseQuery.byKeys(shown.map(keyOf))
+    return {
+      count: wished.length,
+      wishes: shown.map((wish) => {
         const release = releases.get(keyOf(wish))
         const chosen = release?.chosenCover
         // A wish kept no genre when its page had none: its description's, if
@@ -79,7 +91,7 @@ export namespace WishUseCase {
           ...(genre ? { genre } : {}),
         }
       }),
-    )
+    }
   }
 
   /** Describe a wish for its page, as a discovery is: the shared release of

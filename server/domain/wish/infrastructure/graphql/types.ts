@@ -78,6 +78,23 @@ export const WishType = builder.objectRef<Wish>('Wish').implement({
   }),
 })
 
+export const LatestWishesType = builder
+  .objectRef<{ wishes: Wish[]; count: number }>('LatestWishes')
+  .implement({
+    description: 'A glimpse of the wishlist: its latest wishes, and how many it holds.',
+    fields: (t) => ({
+      wishes: t.field({
+        type: [WishType],
+        description: 'The latest wishes, the latest first.',
+        resolve: (latest) => latest.wishes,
+      }),
+      count: t.int({
+        description: 'How many books the wishlist holds, the ones not shown included.',
+        resolve: (latest) => latest.count,
+      }),
+    }),
+  })
+
 type WishlistView = { wishes: Wish[]; awaited: AwaitedEditionView[] }
 
 export const WishlistType = builder.objectRef<WishlistView>('Wishlist').implement({

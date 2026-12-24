@@ -3727,6 +3727,15 @@ type KindleSync {
   updated: Int!
 }
 
+"""A glimpse of the wishlist: its latest wishes, and how many it holds."""
+type LatestWishes {
+  """How many books the wishlist holds, the ones not shown included."""
+  count: Int!
+
+  """The latest wishes, the latest first."""
+  wishes: [Wish!]!
+}
+
 """
 The reader's library as a file other apps can read. Private to its owner.
 """
@@ -5662,6 +5671,14 @@ type Query {
   Fails with `KINDLE_NOT_CONNECTED` when no library is linked, and `KINDLE_UNAVAILABLE` when Amazon refuses the call — a deregistered device or a changed password lands here, and the fix is to connect again.
   """
   kindleLibrary: [ImportableKindleBook!]!
+
+  """
+  The latest books wished for, as the home shows them under the pile, and how many the wishlist holds. Only the wishes shown read their release.
+  """
+  latestWishes(
+    """How many wishes, 10 by default, 30 at most."""
+    first: Int
+  ): LatestWishes!
 
   """
   The reader whole library, grouped into series sections.
