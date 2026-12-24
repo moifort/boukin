@@ -66,7 +66,9 @@ enum HomeHeroItem: Identifiable {
     /// out within the week, the soonest first, then the discoveries. A
     /// release the reader marked seen is left out. A month with no selection
     /// for want of a rated book closes on its page; one whose discoveries ran
-    /// out has none: the hero goes.
+    /// out has none: the hero goes. A release out that the alert tapped told
+    /// stays in the line however long ago it came out: an alert may be two
+    /// weeks behind the day.
     static func items(
         recommendations: [ReceivedRecommendation] = [],
         releases: [HomeRelease],
@@ -74,6 +76,7 @@ enum HomeHeroItem: Identifiable {
         popular: [AcclaimedBook] = [],
         needsRatingsMonth: String? = nil,
         seen: Set<HomeRelease.ID> = [],
+        told: HeroFocus? = nil,
         prompt: HomePrompt? = nil,
         today: Date = .now
     ) -> [HomeHeroItem] {
@@ -97,7 +100,7 @@ enum HomeHeroItem: Identifiable {
             guard let days = daysFromToday(date, today: today) else { continue }
             if days > 0 {
                 if days <= releaseWindow { coming.append((release, days)) }
-            } else if -days <= recentWindow || date.hasPrefix(month) {
+            } else if -days <= recentWindow || date.hasPrefix(month) || told?.names(release) == true {
                 out.append((release, days))
             }
         }
@@ -116,8 +119,23 @@ enum HomeHeroItem: Identifiable {
             + (prompt.map { [HomeHeroItem.prompt($0)] } ?? [])
     }
 
-    /// The page of the newest release out, which a release alert told: the
-    /// first release page, out ones leading. Nil when none is out.
+    /// The page a release alert opens on: the release it names, a recording
+    /// before the book of the same title when it told a recording, else the
+    /// newest one out. Nil when none is out.
+    static func page(told focus: HeroFocus, in items: [HomeHeroItem], today: Date = .now) -> HomeHeroItem.ID? {
+        let named = items.filter { item in
+            guard case let .release(release) = item else { return false }
+            return focus.names(release)
+        }
+        let exact = named.first { item in
+            guard case let .release(release) = item else { return false }
+            return (release.recordingTitle != nil) == focus.tellsRecording
+        }
+        return (exact ?? named.first)?.id ?? newestReleaseOut(in: items, today: today)
+    }
+
+    /// The page of the newest release out: the first release page, out ones
+    /// leading. Nil when none is out.
     static func newestReleaseOut(in items: [HomeHeroItem], today: Date = .now) -> HomeHeroItem.ID? {
         items.first { item in
             guard case let .release(release) = item, let date = release.date else { return false }
@@ -231,10 +249,13 @@ struct HomeHeroCarousel: View {
     /// much from their foot, so the pull never uncovers what lies above them.
     var pull = HeroPull()
     /// Changed when a release alert is tapped: the carousel turns to the
-    /// newest release out, which the alert told.
-    var focus: UUID?
+    /// release it told.
+    var focus: HeroFocus?
 
     @State private var current: HomeHeroItem.ID?
+    /// The alert already turned to: the task below runs again each time the
+    /// home comes back on screen, and the page the reader left stays.
+    @State private var turnedTo: HeroFocus?
     /// The stars just given on the rating page, drawn at once.
     @State private var givenRating: Double?
     /// The releases just marked seen, whose eye fills to say so: they leave
@@ -320,7 +341,9 @@ struct HomeHeroCarousel: View {
         .scrollIndicators(.hidden)
         .scrollPosition(id: $current)
         .task(id: focus) {
-            guard focus != nil, let release = HomeHeroItem.newestReleaseOut(in: items) else { return }
+            guard let focus, focus != turnedTo else { return }
+            turnedTo = focus
+            guard let release = HomeHeroItem.page(told: focus, in: items) else { return }
             // Once the pages are laid out: set at once, the pager ignores it.
             try? await Task.sleep(for: .milliseconds(350))
             withAnimation(.smooth(duration: 0.55)) { current = release }

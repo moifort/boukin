@@ -80,8 +80,8 @@ struct HomePage: View {
     /// The releases the reader marked seen: the carousel leaves them out.
     var seenReleases: Set<HomeRelease.ID> = []
     /// Changed when a release alert is tapped: the page goes back to its top
-    /// and the hero turns to the newest release out.
-    var heroFocus: UUID?
+    /// and the hero turns to the release it told.
+    var heroFocus: HeroFocus?
     /// The one thing the hero asks the reader to set up, after its pages.
     var prompt: HomePrompt?
     /// The month's discoveries, chosen for the reader.
@@ -303,6 +303,7 @@ struct HomePage: View {
             popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
             seen: seenReleases,
+            told: heroFocus,
             prompt: prompt,
             today: today
         )
@@ -322,6 +323,7 @@ struct HomePage: View {
         recommendations: [ReceivedRecommendation] = [],
         releases: [HomeRelease],
         seenReleases: Set<HomeRelease.ID> = [],
+        heroFocus: HeroFocus? = nil,
         discoveries: MonthlyDiscoveries?,
         popular: [AcclaimedBook] = [],
         isSearchingDiscoveries: Bool,
@@ -338,6 +340,7 @@ struct HomePage: View {
             popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
             seen: seenReleases,
+            told: heroFocus,
             prompt: prompt,
             today: today
         )

@@ -74,6 +74,20 @@ struct HomeViewModelTests {
         #expect(!lined.contains { $0.id.hasSuffix("old") || $0.id.hasSuffix("soon") })
     }
 
+    /// A recording two hearted narrators read together is one release.
+    @Test func aRecordingReadByTwoNarratorsIsShownOnce() {
+        let news = ["kneip", "gallienne"].map { key in
+            HomeReleaseSources.narratorsNews(NarratorNews(
+                id: "\(key)~duo", narratorKey: key, narrator: key, title: "Duo",
+                authors: ["Isaac Asimov"], date: "2026-12-10", coverURL: nil, format: .audiobook
+            ))
+        }
+        let lined = HomeViewModel.withFavouriteAuthorsNews(
+            [], announced: news, today: "2026-12-11", since: "2026-11-11"
+        )
+        #expect(lined.map(\.id) == ["announced-narrator~kneip~duo"])
+    }
+
     @Test func loadShowsTheDashboardAndItsReleases() async {
         let viewModel = HomeViewModel(client: .preview, caching: false)
         #expect(viewModel.dashboard == nil)

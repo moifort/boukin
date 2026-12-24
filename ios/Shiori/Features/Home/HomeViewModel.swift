@@ -496,15 +496,15 @@ final class HomeViewModel {
     ) -> [HomeRelease] {
         let isComing = { (date: String) in date == today || ReleaseDateText.isUpcoming(date) }
         // A recording the rows or the editions awaited already list stays
-        // theirs.
-        let recordings = Set(releases.compactMap(\.recordingTitle))
+        // theirs, and one read by two hearted narrators is shown once.
+        var recordings = Set(releases.compactMap(\.recordingTitle))
         let news = announced.filter { release in
             if release.source == .narrator {
                 // A narrator's recording out since `since`, to the day: the
                 // morning alert told it. What is to come stays Actualités'.
                 guard let date = release.date, date.count == 10, let title = release.title,
-                      !recordings.contains(title.lowercased()) else { return false }
-                return date >= since && date <= today
+                      date >= since, date <= today else { return false }
+                return recordings.insert(title.lowercased()).inserted
             }
             guard release.isFavoriteAuthor else { return false }
             switch release.source {
@@ -761,6 +761,15 @@ enum HomeRelease: Identifiable, Codable, Sendable {
         }
     }
 
+    /// The title an alert names it by.
+    var title: String? {
+        switch self {
+        case let .volume(release): release.volume.title
+        case let .awaited(edition): edition.title
+        case let .announced(release): release.title
+        }
+    }
+
     /// What orders two releases out the same day: the saga, or the title.
     var name: String {
         switch self {
@@ -768,5 +777,26 @@ enum HomeRelease: Identifiable, Codable, Sendable {
         case let .awaited(edition): edition.title
         case let .announced(release): release.title ?? release.seriesName ?? ""
         }
+    }
+}
+
+/// A release alert tapped, which the home's hero turns to: two taps on the
+/// same alert are two.
+struct HeroFocus: Equatable, Sendable {
+    let id = UUID()
+    /// What the alert said; nil when it is not known.
+    let alert: String?
+
+    /// Whether the alert names this release: every one quotes its title, in
+    /// the reader's language.
+    func names(_ release: HomeRelease) -> Bool {
+        guard let alert, let title = release.title, !title.isEmpty else { return false }
+        return ["« \(title) »", "\"\(title)\""].contains { alert.localizedCaseInsensitiveContains($0) }
+    }
+
+    /// Whether it told a recording rather than a book.
+    var tellsRecording: Bool {
+        guard let alert else { return false }
+        return alert.hasSuffix("en livre audio.") || alert.hasSuffix("as an audiobook.")
     }
 }

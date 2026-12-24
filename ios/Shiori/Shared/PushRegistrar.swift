@@ -142,7 +142,7 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
         let link = (content.userInfo["link"] as? String).flatMap(URL.init(string:))
         let code = link.flatMap(InvitationLink.code(from:))
         let route: WidgetRoute? = link?.host() == "home"
-            ? (content.threadIdentifier == "translation" ? WidgetRoute(.release) : WidgetRoute(.home))
+            ? (content.threadIdentifier == "translation" ? WidgetRoute(.release, alert: content.body) : WidgetRoute(.home))
             : nil
         DispatchQueue.main.async {
             if let code {

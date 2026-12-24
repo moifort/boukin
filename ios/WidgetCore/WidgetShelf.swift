@@ -131,10 +131,14 @@ struct WidgetRoute: Identifiable, Equatable {
     enum Destination: String { case book, progress, pile, audio, release, statistics, discovery, home }
     let destination: Destination
     let item: String?
+    /// What the alert tapped said, which names the release it told: never in
+    /// a widget's link.
+    let alert: String?
 
-    init(_ destination: Destination, _ item: String? = nil) {
+    init(_ destination: Destination, _ item: String? = nil, alert: String? = nil) {
         self.destination = destination
         self.item = item
+        self.alert = alert
     }
 
     init?(url: URL) {

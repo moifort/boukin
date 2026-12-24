@@ -52,6 +52,34 @@ struct HomeHeroItemTests {
         #expect(HomeHeroItem.newestReleaseOut(in: items, today: today) == "release-announced-out")
     }
 
+    /// The alert's own release, not the newest: even out before the line's
+    /// window, and the recording when a book shares its title.
+    @Test func turnsToTheReleaseTheAlertNames() {
+        func work(_ id: String, _ title: String, _ date: String, _ format: BookFormat = .book) -> HomeRelease {
+            .announced(UpcomingRelease(
+                id: id, source: .author, format: format, title: title, authors: ["Martha Wells"], date: date,
+                coverURL: nil, seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
+                favoriteAuthor: true
+            ))
+        }
+        let early = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 12))!
+        let releases = [
+            work("newest", "Autre", "2026-11-02"), work("book", "Fondation", "2026-10-20"),
+            work("audio", "Fondation", "2026-10-20", .audiobook), work("old", "Ancien", "2026-10-20"),
+        ]
+        func page(_ alert: String?) -> HomeHeroItem.ID? {
+            let focus = HeroFocus(alert: alert)
+            let items = HomeHeroItem.items(releases: releases, discoveries: [], told: focus, today: early)
+            #expect(!items.contains { $0.id == "release-announced-old" })
+            return HomeHeroItem.page(told: focus, in: items, today: early)
+        }
+        #expect(page("« Fondation » de Martha Wells est sorti.") == "release-announced-book")
+        #expect(page("« Fondation », lu par Frédéric Kneip, est sorti en livre audio.") == "release-announced-audio")
+        #expect(page("\"Fondation\" by Martha Wells is out.") == "release-announced-book")
+        #expect(page("« Inconnu » est sorti.") == "release-announced-newest")
+        #expect(page(nil) == "release-announced-newest")
+    }
+
     @Test func leavesOutWhatIsTooFarOrUndated() {
         let releases = [
             release(1, "2026-11-04"),

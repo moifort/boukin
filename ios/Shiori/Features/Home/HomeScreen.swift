@@ -27,8 +27,8 @@ struct HomeScreen: View {
     /// What the dashboard opened: pushed over it on a phone, beside it on an
     /// unfolded iPhone Duo, as Mail shows a message beside its inbox.
     @State private var detail: HomeDetail?
-    /// Set by a release alert tapped: the hero turns to what came out.
-    @State private var heroFocus: UUID?
+    /// Set by a release alert tapped: the hero turns to what it told.
+    @State private var heroFocus: HeroFocus?
     /// Regular on the Duo's inner screen, where a detail opens beside the
     /// dashboard rather than over it.
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -103,8 +103,8 @@ struct HomeScreen: View {
             else { detail = .book(book) }
         case .release where request.item == nil:
             // A release alert tapped: the page back at its top, the hero on
-            // the newest release out.
-            heroFocus = UUID()
+            // the release it told.
+            heroFocus = HeroFocus(alert: request.alert)
         case .release:
             guard let release = viewModel.releases.first(where: { $0.id == request.item }) else { return }
             switch release {
@@ -335,6 +335,7 @@ struct HomeScreen: View {
             recommendations: viewModel.recommendations,
             releases: viewModel.releases,
             seenReleases: viewModel.hiddenReleases,
+            heroFocus: heroFocus,
             discoveries: viewModel.discoveries,
             popular: viewModel.popular,
             isSearchingDiscoveries: viewModel.isSearchingDiscoveries,
