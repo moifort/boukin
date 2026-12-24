@@ -21,7 +21,10 @@
   },
   "ops": {
     "enabled": true,
-    "profile": "production"
+    "profile": "production",
+    "overrides": {
+      "data-catch-up": { "time": "05:00" }
+    }
   },
   "exclude": []
 }
