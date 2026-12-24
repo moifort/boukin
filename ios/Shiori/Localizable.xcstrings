@@ -2505,6 +2505,22 @@
         }
       }
     },
+    "Ajoutez un premier livre pour l'exporter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a first book to export it"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez un premier livre pour l'exporter"
+          }
+        }
+      }
+    },
     "Ajoutez-y un livre depuis Découvrir ou chez un ami, ou guettez sa traduction." : {
       "localizations" : {
         "en" : {
@@ -8441,6 +8457,22 @@
         }
       }
     },
+    "Exporter ma bibliothèque" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export my library"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter ma bibliothèque"
+          }
+        }
+      }
+    },
     "Facturation indisponible" : {
       "localizations" : {
         "en" : {
@@ -8629,6 +8661,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fiche indisponible"
+          }
+        }
+      }
+    },
+    "Fichier CSV, pour tableur ou autre app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV file, for a spreadsheet or another app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier CSV, pour tableur ou autre app"
           }
         }
       }
@@ -11273,6 +11321,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le fichier n'a pas pu être lu."
+          }
+        }
+      }
+    },
+    "Le fichier n'a pas pu être préparé. Réessayez." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file couldn't be prepared. Try again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier n'a pas pu être préparé. Réessayez."
           }
         }
       }
@@ -16249,6 +16313,22 @@
         }
       }
     },
+    "Préparation du fichier…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing the file…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation du fichier…"
+          }
+        }
+      }
+    },
     "Préquelle" : {
       "localizations" : {
         "en" : {
@@ -20757,6 +20837,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos dates de lecture"
+          }
+        }
+      }
+    },
+    "Vos données" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos données"
           }
         }
       }

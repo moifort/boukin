@@ -290,6 +290,9 @@ export namespace BookQuery {
   export const byAudibleAsin = (userId: UserId, asin: AudibleAsin): Promise<Book[]> =>
     repository.findByAudibleAsin(userId, asin)
 
+  /** Whether the reader holds a single book, for one document read. */
+  export const holdsAny = (userId: UserId): Promise<boolean> => repository.existsForUser(userId)
+
   export const all = async (userId: UserId): Promise<Book[]> => repository.findAllByUser(userId)
 
   /** The reader's books without their synopsis: what a screen listing the

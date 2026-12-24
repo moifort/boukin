@@ -24,6 +24,22 @@ enum SettingsAPI {
         }
     }
 
+    /// Whether the reader has neither book nor wish to export.
+    static func libraryIsEmpty() async throws -> Bool {
+        try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.LibraryExportIsEmptyQuery()
+        ).libraryExport.isEmpty
+    }
+
+    /// The whole library and the wish list as CSV, dated by the phone's days.
+    static func libraryCsv() async throws -> String {
+        try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.LibraryExportCsvQuery(timeZone: TimeZone.current.identifier)
+        ).libraryExport.csv
+    }
+
     /// Erases the account and everything it owns, then the Firebase identity.
     /// Irreversible, and required by App Review for any app that creates an
     /// account. Does NOT cancel an App Store subscription — Apple owns that

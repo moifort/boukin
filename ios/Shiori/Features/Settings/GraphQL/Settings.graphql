@@ -9,3 +9,16 @@ query Changelog {
 mutation DeleteAccount {
   deleteAccount
 }
+
+# Asked when the settings open: whether the export row has anything to export.
+query LibraryExportIsEmpty {
+  libraryExport {
+    isEmpty
+  }
+}
+
+query LibraryExportCsv($timeZone: TimeZone!) {
+  libraryExport {
+    csv(timeZone: $timeZone)
+  }
+}

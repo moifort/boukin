@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The settings, connected: the account from the auth session, the
 /// Premium mark from the store, the notification permission read on opening
-/// and each time the app comes back, and every sheet and push of
+/// and each time the app comes back, the export of the library, and every sheet and push of
 /// `SettingsHomePage`.
 struct SettingsHomeScreen: View {
-    var client: SettingsClient = .live
+    private let client: SettingsClient
 
     @Environment(SubscriptionStore.self) private var subscriptions
     @Environment(AuthSession.self) private var authSession
@@ -17,6 +17,12 @@ struct SettingsHomeScreen: View {
     @State private var openSource: ImportSource?
     @State private var goodreadsShown = false
     @State private var notificationsBlocked = false
+    @State private var libraryExport: LibraryExportViewModel
+
+    init(client: SettingsClient = .live) {
+        self.client = client
+        _libraryExport = State(initialValue: LibraryExportViewModel(client: client))
+    }
 
     var body: some View {
         NavigationStack {
@@ -26,6 +32,7 @@ struct SettingsHomeScreen: View {
                 profileSubtitle: authSession.user?.displayName ?? authSession.user?.email,
                 isPremium: subscriptions.isPremium,
                 notificationsBlocked: notificationsBlocked,
+                export: libraryExport.state,
                 appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
                 buildNumber: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
             ) { action in
@@ -33,6 +40,7 @@ struct SettingsHomeScreen: View {
                 case .showFeedback: feedbackShown = true
                 case let .openSource(source): openSource = source
                 case .openGoodreads: goodreadsShown = true
+                case .exportLibrary: Task { await libraryExport.export() }
                 }
             }
             .navigationDestination(for: SettingsDestination.self) { destination in
@@ -56,17 +64,27 @@ struct SettingsHomeScreen: View {
             .sheet(isPresented: $goodreadsShown) {
                 GoodreadsSourceScreen(onClose: { goodreadsShown = false })
             }
+            .sheet(item: $libraryExport.file) { file in
+                ActivityView(file: file.url)
+                    .presentationDetents([.medium, .large])
+                    .ignoresSafeArea()
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
             }
             .task { await readNotificationPermission() }
+            // An import closes back onto the settings: the first book makes the
+            // export possible.
+            .task(id: importShown) { if !importShown { await libraryExport.load() } }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await readNotificationPermission() } }
             }
         }
     }
+
+    private var importShown: Bool { openSource != nil || goodreadsShown }
 
     /// Read on opening and again when the app comes back, as it does from the
     /// iPhone's settings where the permission is given or taken away.

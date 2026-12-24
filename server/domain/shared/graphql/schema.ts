@@ -54,6 +54,7 @@ import '~/domain/narrator/infrastructure/graphql/mutations'
 // The Library tab's entry screen: its rails of books, series and authors. After
 // the three domains it draws.
 import '~/domain/library/infrastructure/graphql/queries'
+import '~/domain/library-export/infrastructure/graphql/queries'
 
 // What readers make of a book, as Amazon rates it: shared, no reader in it.
 import '~/domain/public-rating/infrastructure/graphql/queries'

@@ -17,6 +17,10 @@ struct SettingsClient: Sendable {
     var forgetDevice: @Sendable () async -> Void
     /// Keeps the avatar the reader chose, and answers what the server keeps.
     var changeAvatar: @Sendable (AccountAvatar) async throws -> AccountAvatar
+    /// Whether there is neither book nor wish to export.
+    var libraryIsEmpty: @Sendable () async throws -> Bool
+    /// The whole library and the wish list, as CSV.
+    var libraryCsv: @Sendable () async throws -> String
 }
 
 extension SettingsClient {
@@ -29,7 +33,9 @@ extension SettingsClient {
         notificationAuthorization: { await PushRegistrar.shared.authorizationStatus() },
         requestNotificationPermission: { _ = await PushRegistrar.shared.requestPermission() },
         forgetDevice: { await PushRegistrar.shared.forgetDevice() },
-        changeAvatar: { try await OnboardingAPI.changeAvatar($0) }
+        changeAvatar: { try await OnboardingAPI.changeAvatar($0) },
+        libraryIsEmpty: { try await SettingsAPI.libraryIsEmpty() },
+        libraryCsv: { try await SettingsAPI.libraryCsv() }
     )
 
     static let preview = SettingsClient(
@@ -45,7 +51,9 @@ extension SettingsClient {
         notificationAuthorization: { .authorized },
         requestNotificationPermission: {},
         forgetDevice: {},
-        changeAvatar: { $0 }
+        changeAvatar: { $0 },
+        libraryIsEmpty: { false },
+        libraryCsv: { "title,authors\r\nDune,Frank Herbert\r\n" }
     )
 }
 
