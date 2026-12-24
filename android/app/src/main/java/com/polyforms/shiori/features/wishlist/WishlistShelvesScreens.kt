@@ -103,8 +103,8 @@ fun WishlistBooksScreen(
             bar,
             showsAccount = false,
             onBack = { navigator.pop() },
-            // Three pages are titled « Livres »: the list they belong to, under it.
-            subtitle = if (series == null) L("Liste d'envies") else null,
+            // Three pages are titled « Livres »: the list they belong to, under it. A saga's page says it too.
+            subtitle = L("Liste d'envies"),
             pinned = {
                 if (series == null) {
                     // "Partager" beside the filter; a saga's page offers none.
