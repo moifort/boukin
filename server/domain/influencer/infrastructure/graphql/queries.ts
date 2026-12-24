@@ -55,7 +55,8 @@ builder.queryFields((t) => ({
   influencers: t.field({
     type: [FollowedInfluencerType],
     description:
-      'The accounts the reader scanned a post of that recommend one of their books: the ' +
+      'The accounts the reader scanned a post of that recommend one of their books, ' +
+      'on the shelf or in the wishlist: the ' +
       'Library’s « Influenceurs » list. Nothing is asked of the web.',
     args: { order: t.arg({ type: InfluencerOrderEnum, defaultValue: 'recent' }) },
     resolve: async (_root, { order }, { event, userId }) =>

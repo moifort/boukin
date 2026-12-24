@@ -1,5 +1,6 @@
 import { AdminCommand } from '~/domain/admin/command'
 import {
+  accountBehind,
   alertIsDue,
   alertMayStillBeDue,
   alertOf,
@@ -44,8 +45,9 @@ import type {
   ScannedBook,
 } from '~/domain/awaited-edition/types'
 import { coverSourcesOf, drawnFormatOf } from '~/domain/book/business-rules'
+import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
-import type { BookFormat, BookId, BookView } from '~/domain/book/types'
+import type { BookFormat, BookId, BookView, RecommenderKey } from '~/domain/book/types'
 import { todayOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
@@ -393,6 +395,21 @@ export namespace AwaitedEditionUseCase {
     now = new Date(),
   ): Promise<AwaitedEditionView[]> =>
     inShelfOrder(await viewsFor(userId, await AwaitedEditionQuery.byUser(userId), now), now)
+
+  /** The editions awaited from a scan whose review named a recommender — the
+   *  account that posted the screenshot —, one account's alone when
+   *  `recommender` names it. No release is read for a reader with none. */
+  export const recommendedByAccounts = async (
+    userId: UserId,
+    recommender?: RecommenderKey,
+    now = new Date(),
+  ): Promise<AwaitedEditionView[]> => {
+    const recommended = (await AwaitedEditionQuery.byUser(userId)).filter((edition) => {
+      const name = accountBehind(edition, userId)
+      return !!name && (!recommender || recommenderKeyOf(name) === recommender)
+    })
+    return inShelfOrder(await viewsFor(userId, recommended, now), now)
+  }
 
   /** The hourly pass's share: every edition anybody awaits whose watch was
    *  never looked up, then every one two weeks old, until the budget is spent;

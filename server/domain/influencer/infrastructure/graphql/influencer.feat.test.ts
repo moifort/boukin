@@ -115,16 +115,17 @@ describe('influencer', () => {
     expect(result.data?.influencer).toBeNull()
   })
 
-  // The sighting, the heart, the reader's profile for their language, and the
-  // books by an equality on their recommender: never the library.
-  test('reads three documents and one query', async () => {
+  // The sighting, the heart, the reader's profile for their language, the books
+  // by an equality on their recommender, the wishes and the awaited editions:
+  // never the library, for a reader whose wishlist holds none of theirs.
+  test('reads three documents and three queries', async () => {
     await addRecommended('Dune', '@lecturesdelea')
 
     startFakeRequest()
     const before = { docs: fake.docReads, queries: fake.queryReads }
     await execute('{ influencer(name: "@lecturesdelea") { handle toRead { title } } }')
 
-    expect(fake.queryReads - before.queries).toBe(1)
+    expect(fake.queryReads - before.queries).toBe(3)
     expect(fake.docReads - before.docs).toBe(3)
   })
 
@@ -181,6 +182,57 @@ describe('influencer', () => {
       libraryShelves: { influencerCount: 1 },
     })
     expect(calls).toBe(0)
+  })
+
+  test('shows the books of the wishlist it recommended, with none on the shelf', async () => {
+    sightLea()
+    const awaited = (id: string, title: string, source: object, origin = 'scan') =>
+      fake.seed('awaited-editions', `${userId}--${id}`, {
+        id: `${userId}--${id}`,
+        userId,
+        format: 'audiobook',
+        language: 'fr',
+        source: { ownerId: userId, title, authors: ['A'], language: 'fr', ...source },
+        watchKey: `${id}--a--audiobook--fr`,
+        awaitedAt: new Date('2026-12-23'),
+        origin,
+      })
+    awaited('veuf', 'Veuf', { recommenderName: '@LecturesDeLéa' })
+    awaited('malice', 'Malice', { recommenderName: '@someone' })
+    awaited('spin', 'Spin', {})
+    await execute(`mutation { wishBook(
+      book: { title: "Dune", authors: ["B"], format: BOOK }, origin: SCAN, originLabel: "@lecturesdelea"
+    ) { id } }`)
+    await execute(`mutation { wishBook(
+      book: { title: "Solaris", authors: ["C"], format: BOOK }, origin: AWARD, originLabel: "@lecturesdelea"
+    ) { id } }`)
+    const drawn = 'recommendedCount wishes { title } awaited { title }'
+
+    const result = await execute(`{
+      influencer(name: "@lecturesdelea", waitForCatalogue: false) { ${drawn} toRead { title } }
+      influencers(order: RECENT) { handle ${drawn} books { title } }
+    }`)
+
+    expect(result.errors).toBeUndefined()
+    const theirs = {
+      recommendedCount: 2,
+      wishes: [{ title: 'Dune' }],
+      awaited: [{ title: 'Veuf' }],
+    }
+    expect(result.data).toEqual({
+      influencer: { ...theirs, toRead: [] },
+      influencers: [{ handle: '@lecturesdelea', ...theirs, books: [] }],
+    })
+  })
+
+  test('opens the page of an account named on a wish alone, never sighted', async () => {
+    await execute(`mutation { wishBook(
+      book: { title: "Dune", authors: ["B"], format: BOOK }, origin: SCAN, originLabel: "@lecturesdelea"
+    ) { id } }`)
+
+    const result = await execute('{ influencer(name: "@lecturesdelea") { handle correctable } }')
+
+    expect(result.data?.influencer).toEqual({ handle: '@lecturesdelea', correctable: false })
   })
 
   test('hearts an account and takes the heart back', async () => {

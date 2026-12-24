@@ -63,6 +63,11 @@ export const recommendingOriginOf = (
   return origin?.kind === 'friend' || (origin?.kind === 'scan' && origin.label) ? origin : undefined
 }
 
+/** The account that posted the screenshot a wish was scanned from, as the
+ *  scan's review named it. Nothing for a friend's: they have their own page. */
+export const accountBehind = ({ origin }: Pick<Wish, 'origin'>): string | undefined =>
+  origin.kind === 'scan' ? origin.label : undefined
+
 /** The wishes as the list draws them: the latest wished first. */
 export const newestFirst = (wishes: readonly Wish[]): Wish[] =>
   [...wishes].sort((a, b) => b.wishedAt.getTime() - a.wishedAt.getTime())

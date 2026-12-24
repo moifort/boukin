@@ -26,7 +26,7 @@ import type {
 import { AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import type { Language } from '~/domain/shared/language'
 import { dayMinus, lastDayOf } from '~/domain/shared/release-date'
-import type { BookTitle, UserId } from '~/domain/shared/types'
+import type { BookTitle, PersonName, UserId } from '~/domain/shared/types'
 import type { Wish, WishOriginKind } from '~/domain/wish/types'
 import { slugify } from '~/utils/slug'
 
@@ -358,6 +358,13 @@ export const recommendedAwaitedOf = (
  *  at, or whom the scan's review named. */
 export const isRecommended = (edition: Pick<AwaitedEdition, 'source'>, userId: UserId): boolean =>
   edition.source.ownerId !== userId || !!edition.source.recommenderName
+
+/** The account that posted the screenshot an edition was awaited from, as the
+ *  scan's review named it. Nothing for a friend's: they have their own page. */
+export const accountBehind = (
+  { source }: Pick<AwaitedEdition, 'source'>,
+  userId: UserId,
+): PersonName | undefined => (source.ownerId === userId ? source.recommenderName : undefined)
 
 /** Whether an edition held stops being awaited: once the library holds it,
  *  but never on the day it comes out — a recording pre-ordered reaches the

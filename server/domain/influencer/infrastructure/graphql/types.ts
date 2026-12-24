@@ -1,3 +1,4 @@
+import { AwaitedEditionType } from '~/domain/awaited-edition/infrastructure/graphql/types'
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
 import type {
@@ -9,6 +10,7 @@ import type {
 import type { FollowedInfluencer } from '~/domain/influencer/use-case'
 import { builder } from '~/domain/shared/graphql/builder'
 import { Count } from '~/domain/shared/primitives'
+import { WishType } from '~/domain/wish/infrastructure/graphql/types'
 import { objectStore } from '~/system/object-store'
 
 export const SocialPlatformEnum = builder.enumType('SocialPlatform', {
@@ -135,7 +137,9 @@ export const InfluencerType = builder.objectRef<InfluencerPage>('Influencer').im
     }),
     recommendedCount: t.field({
       type: 'Count',
-      description: 'The reader’s books it recommended, whatever their status.',
+      description:
+        'The books it recommended: the reader’s, whatever their status, and those of ' +
+        'their wishlist.',
       resolve: (profile) => Count(profile.recommendedCount),
     }),
     readCount: t.field({
@@ -170,6 +174,18 @@ export const InfluencerType = builder.objectRef<InfluencerPage>('Influencer').im
       description: 'Given up on, the latest dropped first.',
       resolve: (profile) => BookQuery.withSignedCovers(profile.dropped),
     }),
+    wishes: t.field({
+      type: [WishType],
+      description: 'Its recommendations the reader wishes for, the latest first.',
+      resolve: (profile) => profile.wishlist.wishes,
+    }),
+    awaited: t.field({
+      type: [AwaitedEditionType],
+      description:
+        'Its recommendations whose edition the reader awaits, in both formats, in the ' +
+        'wishlist’s order.',
+      resolve: (profile) => profile.wishlist.awaited,
+    }),
   }),
 })
 
@@ -200,13 +216,26 @@ export const FollowedInfluencerType = builder
       }),
       recommendedCount: t.field({
         type: 'Count',
-        description: 'The reader’s books it recommended.',
-        resolve: (row) => Count(row.books.length),
+        description: 'The books it recommended, on the shelf and in the wishlist.',
+        resolve: ({ books, wishlist }) =>
+          Count(books.length + wishlist.wishes.length + wishlist.awaited.length),
       }),
       books: t.field({
         type: [BookType],
         description: `Its recommendations still to read, then those read; ${RAIL_BOOKS} at most.`,
         resolve: (row) => BookQuery.withSignedCovers(row.books.slice(0, RAIL_BOOKS)),
+      }),
+      wishes: t.field({
+        type: [WishType],
+        description: 'Its recommendations the reader wishes for, the latest first.',
+        resolve: (row) => row.wishlist.wishes,
+      }),
+      awaited: t.field({
+        type: [AwaitedEditionType],
+        description:
+          'Its recommendations whose edition the reader awaits, in both formats, in the ' +
+          'wishlist’s order.',
+        resolve: (row) => row.wishlist.awaited,
       }),
     }),
   })

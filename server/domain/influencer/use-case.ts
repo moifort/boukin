@@ -1,5 +1,7 @@
 import { match } from 'ts-pattern'
 import { AdminCommand } from '~/domain/admin/command'
+import { accountBehind as accountBehindEdition } from '~/domain/awaited-edition/business-rules'
+import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
 import type { Book, RecommenderKey } from '~/domain/book/types'
@@ -20,10 +22,13 @@ import type {
   InfluencerPage,
   InfluencerPortraitChoice,
   InfluencerProfile,
+  InfluencerWishlist,
   SocialPlatform,
 } from '~/domain/influencer/types'
 import type { Language } from '~/domain/shared/language'
 import type { PersonName, UserId } from '~/domain/shared/types'
+import { accountBehind as accountBehindWish } from '~/domain/wish/business-rules'
+import { WishUseCase } from '~/domain/wish/use-case'
 import { createLogger } from '~/system/logger'
 import type { ObjectPath } from '~/system/object-store/types'
 import { USER_AGENT } from '~/utils/fetch'
@@ -52,7 +57,7 @@ const servesImage = async (url: string): Promise<boolean> => {
 }
 
 /** An account in the Library's list: its picture and the reader's books it
- *  recommended, the latest added first. */
+ *  recommended, the latest added first, those of the wishlist apart. */
 export type FollowedInfluencer = {
   key: RecommenderKey
   handle: PersonName
@@ -60,6 +65,7 @@ export type FollowedInfluencer = {
   avatarPath?: ObjectPath
   lastSeenAt: Date
   books: Book[]
+  wishlist: InfluencerWishlist
 }
 
 export type InfluencerOrder = 'recent' | 'name'
@@ -69,10 +75,26 @@ export type InfluencerOrder = 'recent' | 'name'
 const seenAccountsOf = ({ platforms, handle }: InfluencerProfile): InfluencerAccount[] =>
   platforms.filter((platform) => platform !== 'other').map((platform) => ({ platform, handle }))
 
+/** The wishlist's books a screenshot's account recommended, one account's
+ *  alone when `recommender` names it. */
+const wishlistOf = async (
+  userId: UserId,
+  language: Language,
+  recommender?: RecommenderKey,
+): Promise<InfluencerWishlist> => {
+  const [wishes, awaited] = await Promise.all([
+    WishUseCase.recommendedByAccounts(userId, language, recommender),
+    AwaitedEditionUseCase.recommendedByAccounts(userId, recommender),
+  ])
+  return { wishes, awaited }
+}
+
+const sizeOf = ({ wishes, awaited }: InfluencerWishlist) => wishes.length + awaited.length
+
 /** The profile with what the web found: each network's address from the
  *  account's own handle there. */
 const withCatalogue = (
-  profile: InfluencerProfile,
+  profile: InfluencerProfile & { wishlist: InfluencerWishlist },
   seen: readonly InfluencerAccount[],
   catalogue: InfluencerCatalogue | undefined,
   awaitingCatalogue: boolean,
@@ -109,8 +131,10 @@ export namespace InfluencerUseCase {
     language: Language,
     { waitForCatalogue = true }: { waitForCatalogue?: boolean } = {},
   ): Promise<InfluencerPage | undefined> => {
-    const profile = await InfluencerQuery.profile(userId, name)
-    if (!profile) return undefined
+    const wishlist = await wishlistOf(userId, language, recommenderKeyOf(name))
+    const held = await InfluencerQuery.profile(userId, name, sizeOf(wishlist))
+    if (!held) return undefined
+    const profile = { ...held, wishlist }
     if (!profile.sighted) return { ...profile, accounts: [], awaitingCatalogue: false }
     const { key } = profile
     const seen = seenAccountsOf(profile)
@@ -184,17 +208,18 @@ export namespace InfluencerUseCase {
   }
 
   /** The accounts the reader scanned a post of and that still recommend one
-   *  of their books, with their pictures: the Library's « Influenceurs »
-   *  list. The library once, the sightings once, their catalogues in one
-   *  getAll; nothing is asked of the web. */
+   *  of their books, on the shelf or in the wishlist, with their pictures:
+   *  the Library's « Influenceurs » list. The library, the wishlist and the
+   *  sightings once, their catalogues in one getAll; nothing is asked of the web. */
   export const followed = async (
     userId: UserId,
     language: Language,
     order: InfluencerOrder,
   ): Promise<FollowedInfluencer[]> => {
-    const [sightings, books] = await Promise.all([
+    const [sightings, books, wished] = await Promise.all([
       InfluencerQuery.sightings(userId),
       BookQuery.shelf(userId),
+      wishlistOf(userId, language),
     ])
     const byKey = new Map<string, Book[]>()
     for (const book of books) {
@@ -203,7 +228,16 @@ export namespace InfluencerUseCase {
       const key = recommenderKeyOf(recommender)
       byKey.set(key, [...(byKey.get(key) ?? []), book])
     }
-    const kept = sightings.filter((sighting) => byKey.has(sighting.key))
+    const wishlistBy = (key: RecommenderKey): InfluencerWishlist => {
+      const isTheirs = (name: string | undefined) => !!name && recommenderKeyOf(name) === key
+      return {
+        wishes: wished.wishes.filter((wish) => isTheirs(accountBehindWish(wish))),
+        awaited: wished.awaited.filter((view) => isTheirs(accountBehindEdition(view, userId))),
+      }
+    }
+    const kept = sightings
+      .map((sighting) => ({ ...sighting, wishlist: wishlistBy(sighting.key) }))
+      .filter(({ key, wishlist }) => byKey.has(key) || sizeOf(wishlist) > 0)
     const catalogues = await InfluencerQuery.catalogues(
       kept.map((sighting) => sighting.key),
       language,
@@ -219,6 +253,7 @@ export namespace InfluencerUseCase {
         avatarPath: pictureOf(sighting.key),
         lastSeenAt: sighting.lastSeenAt,
         books: [...toRead, ...read, ...dropped],
+        wishlist: sighting.wishlist,
       }
     })
     return match(order)

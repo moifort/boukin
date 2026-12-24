@@ -93,6 +93,7 @@ import { sagaKeysWithoutEditionMention } from '~/system/migration/migrations/088
 import { horusHeresyOneSaga } from '~/system/migration/migrations/089-horus-heresy-one-saga'
 import { tiktokAccountsSighted } from '~/system/migration/migrations/090-tiktok-accounts-sighted'
 import { influencerPhotosFromTheirNetwork } from '~/system/migration/migrations/091-influencer-photos-from-their-network'
+import { awaitedRecommendersSighted } from '~/system/migration/migrations/092-awaited-recommenders-sighted'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -183,4 +184,5 @@ export const migrations: Migration[] = [
   horusHeresyOneSaga,
   tiktokAccountsSighted,
   influencerPhotosFromTheirNetwork,
+  awaitedRecommendersSighted,
 ]

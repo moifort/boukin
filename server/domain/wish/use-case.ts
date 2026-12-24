@@ -1,4 +1,6 @@
+import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
+import type { RecommenderKey } from '~/domain/book/types'
 import { keptDescriptionOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
@@ -6,6 +8,7 @@ import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import {
+  accountBehind,
   isHeld,
   MAX_WISHES,
   newestFirst,
@@ -58,6 +61,21 @@ export namespace WishUseCase {
   export const wishes = async (userId: UserId, appLanguage: Language): Promise<Wish[]> =>
     (await latestWishes(userId, appLanguage)).wishes
 
+  /** The wishes a scan's review named a recommender for — the account that
+   *  posted the screenshot —, the latest first, one account's alone when
+   *  `recommender` names it. Nothing more is read for a reader with none. */
+  export const recommendedByAccounts = async (
+    userId: UserId,
+    appLanguage: Language,
+    recommender?: RecommenderKey,
+  ): Promise<Wish[]> =>
+    (
+      await latestWishes(userId, appLanguage, undefined, (wish) => {
+        const name = accountBehind(wish)
+        return !!name && (!recommender || recommenderKeyOf(name) === recommender)
+      })
+    ).wishes
+
   /** The `first` latest wishes (every one when absent), as `wishes` gives
    *  them, and how many the list holds. Only the wishes shown read their
    *  release, so the home's glimpse costs a handful of reads, not the list's. */
@@ -65,8 +83,9 @@ export namespace WishUseCase {
     userId: UserId,
     appLanguage: Language,
     first?: number,
+    keeps: (wish: Wish) => boolean = () => true,
   ): Promise<{ wishes: Wish[]; count: number }> => {
-    const all = await WishQuery.byUser(userId)
+    const all = (await WishQuery.byUser(userId)).filter(keeps)
     if (all.length === 0) return { wishes: [], count: 0 }
     const shelfKeys = await BookQuery.shelfKeys(userId)
     const wished = newestFirst(all.filter((wish) => !isHeld(wish, shelfKeys)))

@@ -1,7 +1,9 @@
 import type { Brand } from 'ts-brand'
+import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
 import type { Book, RecommenderKey } from '~/domain/book/types'
 import type { Language } from '~/domain/shared/language'
 import type { PersonName, UserId } from '~/domain/shared/types'
+import type { Wish } from '~/domain/wish/types'
 import type { ObjectPath } from '~/system/object-store/types'
 
 /** Where a screenshot the reader scanned was posted, as the scan read it off the
@@ -91,6 +93,7 @@ export type InfluencerProfile = {
   toRead: Book[]
   read: Book[]
   dropped: Book[]
+  /** The books of the shelf and of the wishlist alike. */
   recommendedCount: number
   averageRating?: number
   /** The reader hearted the account. */
@@ -100,8 +103,14 @@ export type InfluencerProfile = {
   sighted: boolean
 }
 
-/** The page as it is drawn: the profile and what the web says of the account. */
+/** The books an account recommended that the reader wants and does not hold:
+ *  wished for, or awaited as an edition, from a screenshot it posted. */
+export type InfluencerWishlist = { wishes: Wish[]; awaited: AwaitedEditionView[] }
+
+/** The page as it is drawn: the profile, the wishlist's books it recommended
+ *  and what the web says of the account. */
 export type InfluencerPage = InfluencerProfile & {
+  wishlist: InfluencerWishlist
   biography?: InfluencerBiography
   avatarPath?: ObjectPath
   /** Its handle on each network, as its links are built: what the page's
