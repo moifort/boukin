@@ -16,6 +16,7 @@ import type {
   CoverSource,
   CoverUrl,
   DrawnFormat,
+  Gift,
   Isbn13,
   LibrarySection,
   LibraryView,
@@ -387,6 +388,16 @@ export const storedRecommendation = (
           ? { recommenderName: recommendation.recommenderName }
           : {}),
         ...(recommendation.comment ? { comment: recommendation.comment } : {}),
+      }
+    : undefined
+
+/** The gift to store: the one given, unless it names nobody and says nothing,
+ *  which is a gift taken back. */
+export const storedGift = (gift: Gift | undefined): Gift | undefined =>
+  gift?.giverName || gift?.message
+    ? {
+        ...(gift.giverName ? { giverName: gift.giverName } : {}),
+        ...(gift.message ? { message: gift.message } : {}),
       }
     : undefined
 

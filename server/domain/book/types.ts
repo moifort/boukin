@@ -43,6 +43,7 @@ export type ReadingNote = Brand<string, 'ReadingNote'>
 /** What the friend who recommended a book said of it: why they pressed it on
  *  the reader, in their words or the reader's recollection of them. */
 export type RecommendationComment = Brand<string, 'RecommendationComment'>
+export type GiftMessage = Brand<string, 'GiftMessage'>
 /** Who recommended a book, folded so that two spellings of one name are one
  *  recommender: `@LecturesDeLea` and `@lecturesdelea`. What an influencer's
  *  page finds their books by. */
@@ -378,6 +379,15 @@ export type Recommendation = {
   comment?: RecommendationComment
 }
 
+/** Who gave a book to the reader, and the words that came with it. Apart from
+ *  the recommendation: one friend may advise a book another one gives. Either
+ *  half may be missing, never both, and the name is copied from the contacts
+ *  like a recommender's. */
+export type Gift = {
+  giverName?: PersonName
+  message?: GiftMessage
+}
+
 /** How a book reached the library: the screen or the source it was added from.
  *  Written once, when the record is created, and never moved after: what the
  *  library's statistics count additions by (scans against Découvrir against
@@ -535,6 +545,9 @@ export type Book = {
   /** Who recommended the book, when the reader recorded it. Private, unlike
    *  the note: a friend browsing the library never sees it. */
   recommendation?: Recommendation
+  /** Who gave the book, when the reader recorded it. Private like the
+   *  recommendation. */
+  gift?: Gift
   /** How the book reached the library. Absent on books added before the field
    *  existed, which stay of unknown origin. */
   origin?: BookOrigin

@@ -6,6 +6,7 @@ import type {
   BookLanguage,
   CoverUrl as CoverUrlType,
   Genre,
+  GiftMessage as GiftMessageType,
   Isbn13 as Isbn13Type,
   KindlePosition as KindlePositionType,
   ListeningMinutes as ListeningMinutesType,
@@ -187,6 +188,11 @@ export const ReadingNote = (value: unknown) => {
 export const RecommendationComment = (value: unknown) => {
   const v = z.string().trim().min(1).max(2000).parse(value)
   return make<RecommendationCommentType>()(v)
+}
+
+export const GiftMessage = (value: unknown) => {
+  const v = z.string().trim().min(1).max(2000).parse(value)
+  return make<GiftMessageType>()(v)
 }
 
 /** The key a recommender's name folds to: accents and case set aside, spaces

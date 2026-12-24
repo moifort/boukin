@@ -5,6 +5,7 @@ import { withoutAbsent } from '~/domain/book/copies'
 import { heldAs, ReadingStatusEnum } from '~/domain/book/infrastructure/graphql/enums'
 import {
   BookEditInput,
+  GiftInput,
   NewBookInput,
   RecommendationInput,
 } from '~/domain/book/infrastructure/graphql/inputs'
@@ -418,6 +419,33 @@ builder.mutationFields((t) => ({
           ? {
               recommenderName: args.recommendation.recommenderName ?? undefined,
               comment: args.recommendation.comment ?? undefined,
+            }
+          : undefined,
+      )
+      return match(result)
+        .with('not-found', () => notFound('Book not found'))
+        .otherwise((book) => readBack(context.userId, book.id))
+    },
+  }),
+
+  setBookGift: t.field({
+    type: BookType,
+    description:
+      'Record who gave the book and the words that came with it, replacing any gift ' +
+      'already there. Passing null, or a gift with neither a name nor a message, ' +
+      'clears it. Leaves the recommendation alone.',
+    args: {
+      id: t.arg({ type: 'BookId', required: true }),
+      gift: t.arg({ type: GiftInput, required: false }),
+    },
+    resolve: async (_root, args, context) => {
+      const result = await BookUseCase.recordGift(
+        context.userId,
+        args.id,
+        args.gift
+          ? {
+              giverName: args.gift.giverName ?? undefined,
+              message: args.gift.message ?? undefined,
             }
           : undefined,
       )

@@ -55,6 +55,7 @@ const LEAVE_DISCOVERY_ALONE = new Set([
   'setAlert',
   'setAudibleAutoSync',
   'setAuthorFavorite',
+  'setBookGift',
   'setInfluencerFavorite',
   'setKindleAutoSync',
   'startAudibleLogin',

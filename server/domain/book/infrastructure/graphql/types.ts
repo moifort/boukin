@@ -21,6 +21,7 @@ import type {
   BookOrigin,
   BookView,
   CoverChoice,
+  Gift,
   LibrarySection,
   Recommendation,
   SeriesMembership,
@@ -52,6 +53,27 @@ export const RecommendationType = builder.objectRef<Recommendation>('Recommendat
       nullable: true,
       description: 'What they said of it.',
       resolve: (recommendation) => recommendation.comment ?? null,
+    }),
+  }),
+})
+
+export const GiftType = builder.objectRef<Gift>('Gift').implement({
+  description:
+    'Who gave a book to the reader, and the words that came with it. Either field ' +
+    'may be null, never both: a gift that says nothing is not kept.\n\n' +
+    'Private like the note: a friend browsing the library never sees it.',
+  fields: (t) => ({
+    giverName: t.field({
+      type: 'PersonName',
+      nullable: true,
+      description: 'Who gave the book, as the reader recorded them.',
+      resolve: (gift) => gift.giverName ?? null,
+    }),
+    message: t.field({
+      type: 'GiftMessage',
+      nullable: true,
+      description: 'The words that came with it.',
+      resolve: (gift) => gift.message ?? null,
     }),
   }),
 })
@@ -360,6 +382,12 @@ export const BookType = builder.objectRef<BookView>('Book').implement({
       nullable: true,
       description: 'Who recommended the book to the reader. Null when nobody was recorded.',
       resolve: (book) => book.recommendation ?? null,
+    }),
+    gift: t.field({
+      type: GiftType,
+      nullable: true,
+      description: 'Who gave the book to the reader. Null when nobody was recorded.',
+      resolve: (book) => book.gift ?? null,
     }),
     origin: t.field({
       type: BookOriginType,

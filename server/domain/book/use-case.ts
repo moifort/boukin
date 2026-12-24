@@ -29,6 +29,7 @@ import type {
   ChosenCover,
   CoverChoice,
   CoverUrl,
+  Gift,
   PageCount,
   Publisher,
   ReadingNote,
@@ -602,6 +603,9 @@ export namespace BookUseCase {
     withAnalytics(userId, (batch) =>
       BookCommand.recommend(userId, bookId, recommendation, undefined, batch),
     )
+
+  export const recordGift = (userId: UserId, bookId: BookId, gift: Gift | undefined) =>
+    withAnalytics(userId, (batch) => BookCommand.recordGift(userId, bookId, gift, undefined, batch))
 
   export const setFavorite = (userId: UserId, bookId: BookId, favorite: boolean) =>
     withAnalytics(userId, (batch) =>

@@ -47,7 +47,7 @@ describe('the exported file', () => {
     expect(libraryCsvOf([], [], paris)).toBe(
       'title,authors,series,volume,format,genre,language,status,rating,isbn13,kindle_asin,' +
         'audible_asin,media,favorite,note,publisher,first_published_year,pages,' +
-        'duration_minutes,narrators,recommended_by,added_at,started_at,finished_at\r\n',
+        'duration_minutes,narrators,recommended_by,gifted_by,added_at,started_at,finished_at\r\n',
     )
   })
 
@@ -78,6 +78,7 @@ describe('the exported file', () => {
       firstPublishedIn: Year(2003),
       pageCount: PageCount(56),
       recommendation: { recommenderName: PersonName('Marie') },
+      gift: { giverName: PersonName('Camille') },
       hidden: true,
       startedAt: new Date('2026-10-01T10:00:00.000Z'),
       finishedAt: new Date('2026-10-02T10:00:00.000Z'),
@@ -106,6 +107,7 @@ describe('the exported file', () => {
         duration_minutes: '',
         narrators: '',
         recommended_by: 'Marie',
+        gifted_by: 'Camille',
         added_at: '2026-09-14',
         started_at: '2026-10-01',
         finished_at: '2026-10-02',

@@ -70,6 +70,21 @@ export const RecommendationInput = builder.inputType('RecommendationInput', {
   }),
 })
 
+/** Who gave a book, as the reader records it from the book's sheet. */
+export const GiftInput = builder.inputType('GiftInput', {
+  description:
+    'Who gave a book and the words that came with it. Both fields are optional; ' +
+    'leaving both out clears the gift.',
+  fields: (t) => ({
+    giverName: t.field({
+      type: 'PersonName',
+      required: false,
+      description: 'Who gave the book, typically picked from the contacts.',
+    }),
+    message: t.field({ type: 'GiftMessage', required: false }),
+  }),
+})
+
 /** The screen a book is added from, as the app knows it. */
 export const BookOriginInput = builder.inputType('BookOriginInput', {
   description: 'How the book reached the library, as the app knows it.',

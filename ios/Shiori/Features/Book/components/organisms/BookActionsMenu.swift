@@ -7,6 +7,8 @@ enum BookMenuAction {
     case chooseCover
     case joinSeries
     case recommend
+    /// Who gave the book: "Offert par".
+    case recordGift
     /// Pressed on a friend: "Partager avec un ami".
     case recommendToFriend
     case awaitEdition(ReleaseFormat)
@@ -72,6 +74,12 @@ struct BookActionsMenu: View {
                 onAction(.recommend)
             }
             .accessibilityIdentifier("book-recommend")
+
+            // Who gave it, recorded and corrected the same way.
+            Button("Offert par", systemImage: "gift") {
+                onAction(.recordGift)
+            }
+            .accessibilityIdentifier("book-gift")
 
             // Its French edition watched for and announced the day it is out.
             ForEach(offer.awaitable) { format in

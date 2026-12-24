@@ -9,6 +9,7 @@ import type { AwaitedEditionId } from '~/domain/awaited-edition/types'
 import type {
   BookId,
   CoverUrl,
+  GiftMessage,
   Isbn13,
   ListeningMinutes,
   NarratorName,
@@ -87,6 +88,7 @@ export const builder = new SchemaBuilder<{
     StarRating: { Input: StarRating; Output: StarRating }
     ReadingNote: { Input: ReadingNote; Output: ReadingNote }
     DataReportNote: { Input: DataReportNote; Output: DataReportNote }
+    GiftMessage: { Input: GiftMessage; Output: GiftMessage }
     RecommendationComment: { Input: RecommendationComment; Output: RecommendationComment }
     SeriesId: { Input: SeriesId; Output: SeriesId }
     SeriesName: { Input: SeriesName; Output: SeriesName }

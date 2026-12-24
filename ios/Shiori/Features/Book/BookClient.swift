@@ -21,6 +21,7 @@ struct BookClient: Sendable {
     var describe: @Sendable (_ id: String) async throws -> Book
     var setFavorite: @Sendable (_ id: String, Bool) async throws -> Book
     var setRecommendation: @Sendable (_ id: String, BookRecommendation?) async throws -> Book
+    var setGift: @Sendable (_ id: String, BookGift?) async throws -> Book
     var setNote: @Sendable (_ id: String, String?) async throws -> Book
     var setHidden: @Sendable (_ id: String, Bool) async throws -> Book
     var delete: @Sendable (_ id: String) async throws -> Void
@@ -62,6 +63,7 @@ extension BookClient {
         describe: { try await BookAPI.describe(id: $0) },
         setFavorite: { try await BookAPI.setFavorite(id: $0, favorite: $1) },
         setRecommendation: { try await BookAPI.setRecommendation(id: $0, recommendation: $1) },
+        setGift: { try await BookAPI.setGift(id: $0, gift: $1) },
         setNote: { try await BookAPI.setNote(id: $0, note: $1) },
         setHidden: { try await BookAPI.setHidden(id: $0, hidden: $1) },
         delete: { try await BookAPI.delete(id: $0) },
@@ -112,6 +114,11 @@ extension BookClient {
         setRecommendation: { _, recommendation in
             var book = Book.preview
             book.recommendation = recommendation
+            return book
+        },
+        setGift: { _, gift in
+            var book = Book.preview
+            book.gift = gift
             return book
         },
         setNote: { _, note in

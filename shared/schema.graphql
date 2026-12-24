@@ -1275,6 +1275,9 @@ type Book {
   """Null for a book added by hand, or when the reader cleared it."""
   genre: Genre
 
+  """Who gave the book to the reader. Null when nobody was recorded."""
+  gift: Gift
+
   """Excluded from any shared view. Sharing itself is not built yet."""
   hidden: Boolean!
   id: BookId!
@@ -3243,6 +3246,33 @@ type GenreTaste {
   subgenre: Subgenre
 }
 
+"""
+Who gave a book to the reader, and the words that came with it. Either field may be null, never both: a gift that says nothing is not kept.
+
+Private like the note: a friend browsing the library never sees it.
+"""
+type Gift {
+  """Who gave the book, as the reader recorded them."""
+  giverName: PersonName
+
+  """The words that came with it."""
+  message: GiftMessage
+}
+
+"""
+Who gave a book and the words that came with it. Both fields are optional; leaving both out clears the gift.
+"""
+input GiftInput {
+  """Who gave the book, typically picked from the contacts."""
+  giverName: PersonName
+  message: GiftMessage
+}
+
+"""
+The words that came with a book given to the reader, 1 to 2000 characters. Example: "Happy birthday! Tell me what you think of the ending."
+"""
+scalar GiftMessage
+
 """What the reader decided on the preview."""
 input GoodreadsChoicesInput {
   keepDates: Boolean!
@@ -4703,6 +4733,11 @@ type Mutation {
 
   """Keep a book close, or stop. Leaves the star rating alone."""
   setBookFavorite(favorite: Boolean!, id: BookId!): Book!
+
+  """
+  Record who gave the book and the words that came with it, replacing any gift already there. Passing null, or a gift with neither a name nor a message, clears it. Leaves the recommendation alone.
+  """
+  setBookGift(gift: GiftInput, id: BookId!): Book!
 
   """
   Mark a book as excluded from any shared view. Sharing is not built yet; the flag exists now so adding it later costs no migration.

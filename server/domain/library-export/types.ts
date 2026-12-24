@@ -24,6 +24,7 @@ export const EXPORT_COLUMNS = [
   'duration_minutes',
   'narrators',
   'recommended_by',
+  'gifted_by',
   'added_at',
   'started_at',
   'finished_at',

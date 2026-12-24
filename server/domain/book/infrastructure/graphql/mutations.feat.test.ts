@@ -415,6 +415,69 @@ describe('recording who recommended a book through the API', () => {
   })
 })
 
+describe('recording who gave a book through the API', () => {
+  test('stores the gift beside the recommendation, reads it back, and clears it on null', async () => {
+    const book = await addBook('Le Nom du vent')
+    await execute(
+      `mutation { setBookRecommendation(id: "${book.id}", recommendation: { recommenderName: "Marie" }) { id } }`,
+    )
+
+    const given = await execute(
+      `mutation { setBookGift(id: "${book.id}", gift: { giverName: "Camille", message: "Joyeux anniversaire !" }) { id } }`,
+    )
+    expect(given.errors).toBeUndefined()
+
+    const read = await execute(
+      `{ book(id: "${book.id}") { gift { giverName message } recommendation { recommenderName } } }`,
+    )
+    expect(read.data?.book).toEqual({
+      gift: { giverName: 'Camille', message: 'Joyeux anniversaire !' },
+      recommendation: { recommenderName: 'Marie' },
+    })
+
+    const cleared = await execute(
+      `mutation { setBookGift(id: "${book.id}", gift: null) { gift { giverName } recommendation { recommenderName } } }`,
+    )
+    expect(cleared.data?.setBookGift).toEqual({
+      gift: null,
+      recommendation: { recommenderName: 'Marie' },
+    })
+  })
+
+  test('clears the gift when it names nobody and says nothing', async () => {
+    const book = await addBook('Le Nom du vent')
+    await execute(
+      `mutation { setBookGift(id: "${book.id}", gift: { giverName: "Camille" }) { id } }`,
+    )
+
+    const emptied = await execute(
+      `mutation { setBookGift(id: "${book.id}", gift: {}) { gift { giverName } } }`,
+    )
+
+    expect(emptied.errors).toBeUndefined()
+    expect(emptied.data?.setBookGift).toEqual({ gift: null })
+  })
+
+  test('refuses a blank name as bad input, and a book the reader does not own', async () => {
+    const book = await addBook('Le Nom du vent')
+
+    const blank = await execute(
+      `mutation { setBookGift(id: "${book.id}", gift: { giverName: "  " }) { id } }`,
+    )
+    const unknown = await execute(
+      'mutation { setBookGift(id: "nope", gift: { giverName: "Camille" }) { id } }',
+    )
+
+    expect(blank.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(unknown.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
+  })
+
+  test('never shows the gift on a friend shelf', () => {
+    const friendBook = schema.getType('FriendBook') as { getFields: () => Record<string, unknown> }
+    expect(Object.keys(friendBook.getFields())).not.toContain('gift')
+  })
+})
+
 describe('rating through the API', () => {
   test('marks the book read and stamps both reading dates', async () => {
     const book = await addBook('Le Nom du vent')

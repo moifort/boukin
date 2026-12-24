@@ -15,6 +15,7 @@ import {
   retaggedAfterEdit,
   statusAfterRating,
   statusMoveOf,
+  storedGift,
   storedRecommendation,
   syncRemovalsOf,
   titleWithoutAuthor,
@@ -32,6 +33,7 @@ import type {
   CoverUrl,
   DrawnFormat,
   Genre,
+  Gift,
   Isbn13,
   KindlePosition,
   ListeningMinutes,
@@ -729,6 +731,17 @@ export namespace BookCommand {
     rewrite(userId, bookId, now, batch, () => ({
       recommendation: storedRecommendation(recommendation),
     }))
+
+  /** Record who gave the book, or forget it: passing none — or a gift that
+   *  names nobody and says nothing — clears it. */
+  export const recordGift = (
+    userId: UserId,
+    bookId: BookId,
+    gift: Gift | undefined,
+    now = new Date(),
+    batch?: WriteBatch,
+  ): Promise<Book | 'not-found'> =>
+    rewrite(userId, bookId, now, batch, () => ({ gift: storedGift(gift) }))
 
   /** A heart sits on three stars or more: giving it keeps the reader's rating
    *  when it can hold one, else rates the book five — which marks it read, as

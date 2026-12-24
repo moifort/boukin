@@ -232,6 +232,7 @@ extension ShioriGraphQL.BookDetail {
             recommendation: recommendation.map {
                 BookRecommendation(recommenderName: $0.recommenderName, comment: $0.comment)
             },
+            gift: gift.map { BookGift(giverName: $0.giverName, message: $0.message) },
             origin: origin.flatMap { origin in
                 origin.kind.value.map { BookOrigin($0.asDomain, friendName: origin.friendName) }
             },

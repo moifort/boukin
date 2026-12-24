@@ -155,6 +155,7 @@ const SHELF_FIELDS = [
   'note',
   'notedAt',
   'recommendation',
+  'gift',
   'origin',
   'hidden',
   'addedAt',

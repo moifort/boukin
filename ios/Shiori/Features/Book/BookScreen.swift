@@ -20,6 +20,7 @@ struct BookScreen: View {
     @State private var showGenreEditor = false
     @State private var showSeriesJoin = false
     @State private var showRecommendation = false
+    @State private var showGift = false
     /// The reader's friends, whom a book read may be recommended to.
     @State private var friends: [Friend] = []
     /// The friends this book went to already, read as the picker opens.
@@ -122,6 +123,7 @@ struct BookScreen: View {
                     onEdit: { showEditor = true },
                     onEditGenre: { showGenreEditor = true },
                     onEditRecommendation: { showRecommendation = true },
+                    onEditGift: { showGift = true },
                     onOpenRecommender: { openRecommender = InfluencerDestination(name: $0) },
                     onEditNote: { isComposingNote = true },
                     onEditField: { editedField = $0 },
@@ -244,6 +246,17 @@ struct BookScreen: View {
             if let book = viewModel.book {
                 RecommendationSheet(current: book.recommendation) { recommendation in
                     let saved = await viewModel.setRecommendation(recommendation)
+                    if let book = viewModel.book { onChanged(book) }
+                    guard !saved else { return nil }
+                    defer { viewModel.dismissError() }
+                    return viewModel.errorMessage ?? String(localized: "Enregistrement impossible")
+                }
+            }
+        }
+        .sheet(isPresented: $showGift) {
+            if let book = viewModel.book {
+                GiftSheet(current: book.gift) { gift in
+                    let saved = await viewModel.setGift(gift)
                     if let book = viewModel.book { onChanged(book) }
                     guard !saved else { return nil }
                     defer { viewModel.dismissError() }
@@ -456,6 +469,7 @@ struct BookScreen: View {
             case .chooseCover: showCoverPicker = true
             case .joinSeries: showSeriesJoin = true
             case .recommend: showRecommendation = true
+            case .recordGift: showGift = true
             case .recommendToFriend: openRecommendToFriend()
             case let .awaitEdition(format): viewModel.awaitEdition(format)
             case let .stopAwaiting(edition): Task { await viewModel.stopAwaiting(edition) }

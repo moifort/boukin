@@ -5081,6 +5081,22 @@
         }
       }
     },
+    "Ce qu'on vous a écrit ou dit…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What they wrote or said…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu'on vous a écrit ou dit…"
+          }
+        }
+      }
+    },
     "Ce qu'on vous en a dit…" : {
       "localizations" : {
         "en" : {
@@ -10605,6 +10621,22 @@
         }
       }
     },
+    "Je te l'offre." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This one's for you."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je te l'offre."
+          }
+        }
+      }
+    },
     "Je te le conseille." : {
       "localizations" : {
         "en" : {
@@ -12453,6 +12485,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Livre introuvable"
+          }
+        }
+      }
+    },
+    "Livre offert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gifted book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livre offert"
           }
         }
       }
@@ -14533,6 +14581,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Obélix"
+          }
+        }
+      }
+    },
+    "Offert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A gift"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offert"
+          }
+        }
+      }
+    },
+    "Offert par" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gift from"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offert par"
+          }
+        }
+      }
+    },
+    "Offert par %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gift from %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offert par %@"
           }
         }
       }
@@ -17205,6 +17301,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer la note"
+          }
+        }
+      }
+    },
+    "Retirer le cadeau" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove gift"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le cadeau"
           }
         }
       }
@@ -20485,6 +20597,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un livre que vous avez aussi en papier garde une seule fiche."
+          }
+        }
+      }
+    },
+    "Un mot avec le cadeau ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A note with the gift?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mot avec le cadeau ?"
           }
         }
       }

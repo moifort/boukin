@@ -102,6 +102,14 @@ mutation SetBookRecommendation($id: BookId!, $recommendation: RecommendationInpu
   }
 }
 
+# Who gave the book: null forgets it, as does a gift that names nobody and
+# says nothing.
+mutation SetBookGift($id: BookId!, $gift: GiftInput) {
+  setBookGift(id: $id, gift: $gift) {
+    ...BookDetail
+  }
+}
+
 mutation SetBookNote($id: BookId!, $note: ReadingNote) {
   setBookNote(id: $id, note: $note) {
     ...BookDetail
@@ -151,6 +159,10 @@ fragment BookDetail on Book {
   recommendation {
     recommenderName
     comment
+  }
+  gift {
+    giverName
+    message
   }
   origin {
     kind

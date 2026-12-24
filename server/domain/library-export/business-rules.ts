@@ -49,6 +49,7 @@ export const libraryCsvOf = (
       duration_minutes: book.durationMinutes,
       narrators: listed(book.narrators),
       recommended_by: book.recommendation?.recommenderName,
+      gifted_by: book.gift?.giverName,
       added_at: day(book.addedAt),
       started_at: day(book.startedAt),
       finished_at: day(book.finishedAt),

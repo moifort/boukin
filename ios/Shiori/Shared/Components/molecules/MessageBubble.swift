@@ -11,6 +11,10 @@ struct MessageBubble: View {
     var isMine = false
     /// Who else speaks, over their bubble. Ignored for the reader's own.
     var sender: String?
+    /// Drawn over the bubble in place of the bare name, with its symbol: what
+    /// the sender did, « Offert par Camille ». The name still gives the initial.
+    var caption: String?
+    var captionSymbol: String?
     /// What the sender wears beside their bubble; their initial on grey
     /// without one.
     var avatar: AccountAvatar?
@@ -34,7 +38,7 @@ struct MessageBubble: View {
                 Color.clear.frame(width: 28, height: 1)
             }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 3) {
-                if !isMine, showsSender, let sender {
+                if !isMine, showsSender, let sender = caption ?? sender {
                     senderName(sender)
                         .padding(.leading, 12)
                 }
@@ -77,9 +81,14 @@ struct MessageBubble: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("message-sender")
         } else {
-            Text(sender)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                if let captionSymbol {
+                    Image(systemName: captionSymbol).accessibilityHidden(true)
+                }
+                Text(sender)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -142,6 +151,7 @@ struct BubbleShape: Shape {
     VStack(spacing: 12) {
         MessageBubble(text: "Si tu as aimé Hypérion, la suite est encore plus belle.", sender: "Camille", action: {})
         MessageBubble(text: "Le ton change complètement après les deux premiers tomes : moins de pèlerins, plus de fuite.", isMine: true, action: {})
+        MessageBubble(text: "Joyeux anniversaire !", sender: "Camille", caption: "Offert par Camille", captionSymbol: "gift", action: {})
         MessageBubble(text: "Oui.", isMine: true)
         MessageBubble(text: "Je te le conseille.", sender: "@lecturesdelea", onOpenSender: {})
     }

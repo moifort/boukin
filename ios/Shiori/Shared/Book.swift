@@ -276,6 +276,14 @@ struct BookRecommendation: Hashable, Codable, Sendable {
     var comment: String?
 }
 
+/// Who gave the reader a book, and the words that came with it. Either half may
+/// be missing, never both. Apart from the recommendation: one friend may advise
+/// a book another one gives.
+struct BookGift: Hashable, Codable, Sendable {
+    var giverName: String?
+    var message: String?
+}
+
 /// How a book reached the library, recorded once when it was added: the
 /// screen, the share or the import it came from. Absent on books added before
 /// origins were recorded.
@@ -398,6 +406,8 @@ struct Book: Identifiable, Hashable, Codable, Sendable {
     /// Who recommended the book, when the reader recorded it. Nil when nobody
     /// was: the server never keeps one that names nobody and says nothing.
     var recommendation: BookRecommendation?
+    /// Who gave the book, when the reader recorded it.
+    var gift: BookGift?
     /// How the book reached the library; nil on books added before it was kept.
     var origin: BookOrigin?
     var hidden: Bool = false

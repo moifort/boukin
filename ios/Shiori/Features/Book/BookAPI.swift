@@ -396,6 +396,23 @@ enum BookAPI {
         return data.setBookRecommendation.fragments.bookDetail.asBook
     }
 
+    /// Records who gave the book, replacing what was there. Nil forgets it; so
+    /// does a gift whose two halves are empty.
+    static func setGift(id: String, gift: BookGift?) async throws -> Book {
+        let input = gift.map {
+            ShioriGraphQL.GiftInput(
+                giverName: GraphQLHelpers.graphQLNullable($0.giverName),
+                message: GraphQLHelpers.graphQLNullable($0.message)
+            )
+        }
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            concerning: .book(id: id),
+            mutation: ShioriGraphQL.SetBookGiftMutation(id: id, gift: input.map { .some($0) } ?? .null)
+        )
+        return data.setBookGift.fragments.bookDetail.asBook
+    }
+
     /// Writes the reader's own comment on the book, replacing what was there.
     /// Nil deletes it: the server never stores an empty one.
     static func setNote(id: String, note: String?) async throws -> Book {

@@ -6,6 +6,7 @@ import { AwaitedEditionId } from '~/domain/awaited-edition/primitives'
 import {
   BookId,
   CoverUrl,
+  GiftMessage,
   Isbn13,
   ListeningMinutes,
   NarratorName,
@@ -256,6 +257,14 @@ builder.scalarType('RecommendationComment', {
     'Example: "The best heist story you will ever read."',
   serialize: (value) => value as string,
   parseValue: validatedParse('RecommendationComment', RecommendationComment),
+})
+
+builder.scalarType('GiftMessage', {
+  description:
+    'The words that came with a book given to the reader, 1 to 2000 characters. ' +
+    'Example: "Happy birthday! Tell me what you think of the ending."',
+  serialize: (value) => value as string,
+  parseValue: validatedParse('GiftMessage', GiftMessage),
 })
 
 builder.scalarType('SeriesId', {

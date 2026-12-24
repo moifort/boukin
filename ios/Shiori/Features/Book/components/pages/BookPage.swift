@@ -23,6 +23,7 @@ struct BookPage: View {
     let onEdit: () -> Void
     let onEditGenre: () -> Void
     let onEditRecommendation: () -> Void
+    let onEditGift: () -> Void
     /// The page of whoever recommended the book, from their name over it.
     var onOpenRecommender: (String) -> Void = { _ in }
     let onEditNote: () -> Void
@@ -85,6 +86,7 @@ struct BookPage: View {
     @State private var lovedBursts = 0
     private static let noteAnchor = "book-note-anchor"
     private static let recommendationAnchor = "book-recommendation-anchor"
+    private static let giftAnchor = "book-gift-anchor"
     /// The foot of the page, where a first comment will stand.
     private static let endAnchor = "book-page-end"
 
@@ -133,6 +135,9 @@ struct BookPage: View {
         }
         .onChange(of: book.recommendation) { old, new in
             if new != nil, new != old { revealComment(Self.recommendationAnchor) }
+        }
+        .onChange(of: book.gift) { old, new in
+            if new != nil, new != old { revealComment(Self.giftAnchor) }
         }
         // Once the keyboard is up, the comment sits right over the field.
         .onChange(of: isComposingNote) {
@@ -578,7 +583,7 @@ struct BookPage: View {
     // MARK: - Reading
 
     /// What was said of the book, as a conversation in Messages: the
-    /// recommender's words first, then the friends who keep the same story —
+    /// recommender's words first, then the giver's, then the friends who keep the same story —
     /// each one's note, then their verdict in words — and the reader's own
     /// note in its place, the oldest first, the month written over each
     /// month's first line. Friends in grey on the leading edge, signed with
@@ -590,7 +595,7 @@ struct BookPage: View {
             note: book.note,
             noteDate: friendOpinions.noteDate
         )
-        if book.recommendation != nil || !lines.isEmpty {
+        if book.recommendation != nil || book.gift != nil || !lines.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 RowHeader(title: "Commentaires")
                 VStack(spacing: 10) {
@@ -606,12 +611,26 @@ struct BookPage: View {
                         .id(Self.recommendationAnchor)
                         .accessibilityIdentifier("book-recommendation-comment")
                     }
+                    if let gift = book.gift {
+                        MessageBubble(
+                            text: gift.message ?? String(localized: "Je te l'offre."),
+                            sender: gift.giverName,
+                            caption: gift.giverName.map { String(localized: "Offert par \($0)") }
+                                ?? String(localized: "Offert"),
+                            captionSymbol: "gift",
+                            action: onEditGift
+                        )
+                        .id(Self.giftAnchor)
+                        .accessibilityIdentifier("book-gift-comment")
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
                     ForEach(lines) { line in
                         commentLine(line)
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
                 .animation(.smooth, value: lines)
+                .animation(.smooth, value: book.gift)
             }
         }
     }
@@ -717,6 +736,7 @@ extension Book {
         status: .reading,
         note: "La scène de l'auberge, au début, vaut le livre entier.",
         recommendation: BookRecommendation(recommenderName: "Marie Curie", comment: "Lis-le cet été."),
+        gift: BookGift(giverName: "Camille", message: "Joyeux anniversaire !"),
         hidden: true,
         addedAt: .now.addingTimeInterval(-86400 * 32),
         startedAt: .now.addingTimeInterval(-86400 * 20)
@@ -778,6 +798,7 @@ extension BookPage {
             onEdit: {},
             onEditGenre: {},
             onEditRecommendation: {},
+            onEditGift: {},
             onEditNote: {},
             onEditField: { _ in },
             seriesVolumes: volumes,

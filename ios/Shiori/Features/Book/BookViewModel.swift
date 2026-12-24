@@ -307,6 +307,20 @@ final class BookViewModel {
 
     /// Returns false when the call failed, so the sheet stays open with what
     /// the reader typed.
+    func setGift(_ gift: BookGift?) async -> Bool {
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            book = try await client.setGift(bookId, gift)
+            return true
+        } catch {
+            errorMessage = reportError(error)
+            return false
+        }
+    }
+
+    /// Returns false when the call failed, so the sheet stays open with what
+    /// the reader typed.
     func setNote(_ note: String?) async -> Bool {
         isSaving = true
         defer { isSaving = false }
