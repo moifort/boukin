@@ -57,7 +57,10 @@ describe('a push posted to APNs', () => {
       createServer((socket: Socket) => socket.on('data', () => socket.destroy())),
     )
 
-    await expect(post(host)).rejects.toThrow('closed before its answer')
+    // The drop reaches the client either as a stream ended with no status or
+    // as a reset of the session, by a race of the two events: both give up at
+    // once, never by the deadline.
+    await expect(post(host)).rejects.toThrow(/closed before its answer|ECONNRESET/)
   })
 
   test('gives up at once on a gateway nobody can reach', async () => {
