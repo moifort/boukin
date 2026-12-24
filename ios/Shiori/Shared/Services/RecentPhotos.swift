@@ -66,7 +66,17 @@ final class RecentPhotos {
 
     private func fetchRecentAssets() -> [PHAsset] {
         let options = PHFetchOptions()
+        #if E2E
+        // The night's simulator is shared with other apps' suites, whose photos
+        // may be dated after the test cover: that cover alone, by its size
+        // (android/e2e/assets/cover.jpg), so no other photo is ever scanned.
+        options.predicate = NSPredicate(
+            format: "mediaType == %d AND pixelWidth == 445 AND pixelHeight == 720",
+            PHAssetMediaType.image.rawValue
+        )
+        #else
         options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        #endif
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.fetchLimit = Self.limit
         let result = PHAsset.fetchAssets(with: options)
