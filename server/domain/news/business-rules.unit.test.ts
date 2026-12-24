@@ -188,6 +188,20 @@ describe('upcomingOf', () => {
     expect(releases.filter((release) => String(release.title) === 'Light Bringer')).toHaveLength(2)
     expect(releases.map((release) => release.format)).toContain('audiobook')
   })
+
+  test('shows an author’s work as the book, even found among the recordings, once', () => {
+    const heard = { ...discovery, sagas: [] } as unknown as Discovery
+    const onlyHeard = upcomingOf([{ format: 'audiobook', discovery: heard }])
+    expect(onlyHeard.map(({ id, format }) => [id, format])).toEqual([
+      ['author~andy-weir~nouveau-roman~book', 'book'],
+      ['awaited~a1', 'audiobook'],
+    ])
+    const both = upcomingOf([
+      { format: 'book', discovery: heard },
+      { format: 'audiobook', discovery: heard },
+    ])
+    expect(both.filter((release) => release.source === 'author')).toHaveLength(1)
+  })
 })
 
 describe('the format of an upcoming release', () => {

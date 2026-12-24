@@ -296,12 +296,15 @@ export const watchedWorkOf = (watches: readonly AuthorWatch[], title: BookTitle)
 }
 
 /** The release of a work an author's watch found, announced or just out, as
- *  Home and Actualités show it: the edition looked up, announced until the
- *  last day of its date has passed. */
+ *  Home and Actualités show it: the written edition, even when only the
+ *  recordings' watch found it (an author's news shows the book; only a
+ *  narrator's shows the recording), announced until the last day of its date
+ *  has passed. */
 export const watchedWorkReleaseOf = (
-  { work, author, format, language }: NonNullable<ReturnType<typeof watchedWorkOf>>,
+  { work, author, language }: NonNullable<ReturnType<typeof watchedWorkOf>>,
   today: string,
 ): { identity: ReleaseIdentity; shown: ReleaseShown } => {
+  const format = 'book' as const
   const key = releaseKeyOf(work.title, author, format, language)
   const series =
     work.seriesName && work.volume ? { name: work.seriesName, volume: work.volume } : undefined
@@ -336,7 +339,6 @@ export const watchedWorkReleaseOf = (
         title: work.title,
         ...(work.date ? { date: work.date } : {}),
         ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
-        ...(work.asin ? { asin: work.asin } : {}),
         ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
       },
       ...(work.coverUrl ? { fallbackCoverUrl: work.coverUrl } : {}),

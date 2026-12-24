@@ -176,18 +176,14 @@ const authorFormatOf = (books: readonly Pick<Book, 'format'>[]): BookFormat => {
   return [...counts].sort(([, left], [, right]) => right - left)[0]?.[0] ?? 'book'
 }
 
-/** One work of an author's row, under the id it keeps from announced to out. */
-const authorWorkRelease = (
-  row: AuthorDiscovery,
-  work: FoundWork,
-  format: ReleaseFormat,
-): UpcomingRelease => ({
-  id: `author~${row.author.key}~${slugify(work.title)}~${format}`,
+/** One work of an author's row, under the id it keeps from announced to out.
+ *  Always the written work, whichever watch found it: an author's news shows
+ *  the book, even to a reader who listens to them, and a work both watches
+ *  found is listed once. Only a narrator's news shows the recording. */
+const authorWorkRelease = (row: AuthorDiscovery, work: FoundWork): UpcomingRelease => ({
+  id: `author~${row.author.key}~${slugify(work.title)}~book`,
   source: 'author' as const,
-  format:
-    format === 'audiobook'
-      ? ('audiobook' as const)
-      : (work.format ?? authorFormatOf(row.author.books)),
+  format: work.format ?? authorFormatOf(row.author.books),
   title: work.title,
   authors: [row.author.name],
   ...(work.date ? { date: work.date } : {}),
@@ -204,7 +200,7 @@ const authorWorkRelease = (
 })
 
 const authorRelease = (row: AuthorDiscovery, format: ReleaseFormat): UpcomingRelease[] => {
-  const works = row.next ? [authorWorkRelease(row, row.next, format)] : []
+  const works = row.next ? [authorWorkRelease(row, row.next)] : []
   const awaited = row.awaited.flatMap((view): UpcomingRelease[] =>
     view.state === 'announced' ? [awaitedRelease(view, format)] : [],
   )
@@ -345,13 +341,13 @@ export const yearReleasesOf = (
       )
       .map((view) => awaitedRelease(view, view.format)),
   ]
-  const works = authors.flatMap(({ format, rows }) =>
+  const works = authors.flatMap(({ rows }) =>
     rows
       .filter((row) => row.author.favorite === true)
       .flatMap((row) =>
         row.recent
           .filter((work) => work.date !== undefined && work.date.startsWith(year))
-          .map((work) => authorWorkRelease(row, work, format)),
+          .map((work) => authorWorkRelease(row, work)),
       ),
   )
   const seen = new Set<string>()
