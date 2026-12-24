@@ -312,6 +312,7 @@ private extension FollowedSeries {
             isAudio: followed.audio,
             saga: followed.saga,
             author: followed.author,
+            authorKey: followed.authorKey,
             language: followed.language?.asDomain,
             state: followed.state?.asDomain,
             genre: followed.genre?.asDomain,

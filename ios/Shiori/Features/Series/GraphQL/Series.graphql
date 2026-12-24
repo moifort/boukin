@@ -161,6 +161,7 @@ fragment FollowedSeriesRow on FollowedSeries {
   name
   audio
   author
+  authorKey
   language
   genre
   state

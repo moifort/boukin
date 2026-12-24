@@ -13,6 +13,9 @@ struct Release: Hashable, Codable, Sendable {
     var title: String
     var originalTitle: String
     var authors: [String]
+    /// The key of each author's page, in the order of `authors`. Empty when
+    /// the server did not say, as in a snapshot kept before it did.
+    var authorKeys: [String]? = nil
     /// What the book is: a novel, a manga, a recording.
     var format: BookFormat
     var releaseFormat: ReleaseFormat
@@ -123,6 +126,7 @@ extension Release {
             title: fields.title,
             originalTitle: fields.originalTitle,
             authors: fields.authors,
+            authorKeys: fields.authorKeys,
             format: fields.format.asDomain,
             releaseFormat: fields.releaseFormat.value == .audiobook ? .audiobook : .book,
             language: fields.language.asDomain,

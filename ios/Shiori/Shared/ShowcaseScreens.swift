@@ -189,6 +189,7 @@ extension Showcase {
             name: saga.name,
             isAudio: saga.isAudio,
             author: saga.authors.first,
+            authorKey: saga.authors.first.map { $0.lowercased().replacingOccurrences(of: " ", with: "-") },
             language: language,
             state: state,
             genre: saga.genre,

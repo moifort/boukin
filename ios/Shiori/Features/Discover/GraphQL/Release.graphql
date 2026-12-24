@@ -6,6 +6,7 @@ fragment ReleaseFields on Release {
   title
   originalTitle
   authors
+  authorKeys
   format
   releaseFormat
   language

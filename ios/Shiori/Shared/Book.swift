@@ -820,6 +820,9 @@ struct FollowedSeries: Identifiable, Codable, Sendable {
     /// Taken from a volume the reader owns, which is what answers for a saga the
     /// catalogue has never described.
     let author: String?
+    /// The key of `author`'s page, as the server folds it. Nil without an
+    /// author, and in a snapshot kept before the server said it.
+    var authorKey: String? = nil
     /// The language the reader holds these volumes in. Nil on a saga whose
     /// volumes carry no recorded language.
     let language: BookLanguage?

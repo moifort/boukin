@@ -377,7 +377,12 @@ struct HomeHeroCarousel: View {
         // An author whose page is known gets a line of their own, with its
         // chevron; the tome then goes under it.
         let author = release.authorPage
-        let volume = tile.series?.volume.map { String(localized: "Tome \($0)") }
+        // The tome said again under a title that carries it ("Frieren, tome
+        // 15") says nothing.
+        let volume = tile.series.flatMap { series in
+            tile.title.localizedCaseInsensitiveContains(series.name) ? nil : series.volume
+        }
+        .map { String(localized: "Tome \($0)") }
         return page(
             id: id,
             cover: tile,
