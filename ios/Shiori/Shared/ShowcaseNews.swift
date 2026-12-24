@@ -98,7 +98,7 @@ extension Showcase {
                 language: language, favoriteAuthor: true
             ),
             novel("murderbot", local("Journal d'un AssaSynth", "The Murderbot Diaries"), "Martha Wells",
-                  days: 34, hearted: true),
+                  days: Showcase.heroIsAuthor ? -3 : 34, hearted: true),
             seriesRelease("one-piece", 114, "One Piece", "Eiichiro Oda", .manga, days: 45),
             seriesRelease("blue-lock", 35, "Blue Lock", "Muneyuki Kaneshiro", .manga, days: 50),
             UpcomingRelease(

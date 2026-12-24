@@ -396,6 +396,8 @@ struct HomeScreen: View {
                 friendName: recommendation.friendName,
                 isRecommended: true
             )
+        case let .author(author):
+            AuthorScreen(key: author.key, name: author.name, isOffered: false)
         case .genres:
             GenreInsightsScreen(model: viewModel.statistics)
         case .statistics:
@@ -419,7 +421,7 @@ struct HomeScreen: View {
         case .popular: Task { await viewModel.loadPopular() }
         // Added or wished from the friend's page: the hero lets it go.
         case .recommendation: Task { await viewModel.load() }
-        case .book, .release, .awaited, .upcoming, .genres, .statistics: break
+        case .book, .release, .awaited, .upcoming, .author, .genres, .statistics: break
         }
     }
 
@@ -473,6 +475,7 @@ struct HomeScreen: View {
                     case let .openRelease(.volume(volume)): detail = .release(volume)
                     case let .openRelease(.awaited(edition)): detail = .awaited(edition)
                     case let .openRelease(.announced(release)): detail = .upcoming(release)
+                    case let .openAuthor(author): detail = .author(author)
                     case let .openDiscovery(suggestion): detail = .discovery(suggestion)
                     case let .openPopular(book): detail = .popular(book)
                     case let .seeRelease(release): viewModel.see(release)
@@ -537,6 +540,7 @@ private enum HomeDetail: Identifiable {
     case popular(AcclaimedBook)
     /// A friend's recommendation: their copy's page.
     case recommendation(ReceivedRecommendation)
+    case author(AuthorDestination)
     case genres
     case statistics
 
@@ -550,6 +554,7 @@ private enum HomeDetail: Identifiable {
         case let .discovery(suggestion): "discovery-\(suggestion.id)"
         case let .popular(book): "popular-\(book.id)"
         case let .recommendation(recommendation): "recommendation-\(recommendation.id)"
+        case let .author(author): "author-\(author.key)"
         case .genres: "genres"
         case .statistics: "statistics"
         }

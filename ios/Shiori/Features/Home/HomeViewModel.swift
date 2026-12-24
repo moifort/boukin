@@ -697,6 +697,16 @@ enum HomeRelease: Identifiable, Codable, Sendable {
         }
     }
 
+    /// The author whose page the release names: a hearted author's news.
+    /// Nil for a saga's volume and an edition awaited, which carry only the
+    /// author's name.
+    var authorPage: AuthorDestination? {
+        switch self {
+        case .volume, .awaited: nil
+        case let .announced(release): UpcomingReleaseDestination.author(of: release)
+        }
+    }
+
     /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; nil for what is announced undated.
     var date: String? {
         switch self {

@@ -2,8 +2,8 @@ import Foundation
 
 /// What a release of "À venir" opens, as the home page, the saga screen and the
 /// wishlist open their own: a saga's next volume on its announced page, an
-/// edition awaited on its page, an author's work on the author, a narrator's
-/// recording on the narrator. Never the full list, which only the section's
+/// edition awaited on its page, an author's work on its own page (the author
+/// when the work has no title yet), a narrator's recording on the narrator. Never the full list, which only the section's
 /// title opens.
 ///
 /// Never awaited before a push: a tap pushes `UpcomingReleaseScreen`, which
@@ -12,7 +12,16 @@ enum UpcomingReleaseDestination {
     case announced(DiscoveryVolume)
     case awaited(AwaitedEdition)
     case author(AuthorDestination)
+    /// A work an author's watch announced, on the page any of the author's
+    /// works opens on.
+    case work(AuthorWork, authorKey: String, author: String)
     case narrator(NarratorDestination)
+
+    /// The author a release of a hearted author names, as its author line
+    /// opens them. Nil for a release that names no author's page.
+    static func author(of release: UpcomingRelease) -> AuthorDestination? {
+        release.author.map { AuthorDestination(key: $0.key, name: $0.name) }
+    }
 
     /// What the release itself names, with nothing to fetch: an author's
     /// page, a narrator's. Nil for a volume or an edition, which the release
@@ -22,7 +31,18 @@ enum UpcomingReleaseDestination {
         case .saga, .awaited:
             return nil
         case .author:
-            return release.author.map { .author(AuthorDestination(key: $0.key, name: $0.name)) }
+            guard let author = release.author else { return nil }
+            guard let title = release.title else {
+                return .author(AuthorDestination(key: author.key, name: author.name))
+            }
+            let work = AuthorWork(
+                title: title,
+                publishedIn: release.date.flatMap { Int($0.prefix(4)) },
+                coverURL: release.coverURL,
+                language: release.language,
+                format: release.format == .audiobook ? .audiobook : nil
+            )
+            return .work(work, authorKey: author.key, author: author.name)
         case .narrator:
             // "narrator~<narrator key>~<title>".
             let parts = release.id.split(separator: "~", omittingEmptySubsequences: false)

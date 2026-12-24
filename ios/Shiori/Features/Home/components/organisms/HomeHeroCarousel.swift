@@ -198,6 +198,8 @@ struct HomeHeroCarousel: View {
     var onSeeRelease: (HomeRelease) -> Void = { _ in }
     /// The eye pressed again: the release comes back.
     var onUnseeRelease: (HomeRelease) -> Void = { _ in }
+    /// A release's author line: the author's page.
+    var onOpenAuthor: (AuthorDestination) -> Void = { _ in }
     /// The books read, to rate them, from the page that asks for a rating:
     /// "Autre livre" once the last one finished is offered there.
     var onRate: () -> Void = {}
@@ -372,12 +374,17 @@ struct HomeHeroCarousel: View {
     private func releasePage(_ release: HomeRelease, id: HomeHeroItem.ID) -> some View {
         let tile = HomePage.releaseTile(release)
         let isSeen = seen.contains(release.id)
+        // An author whose page is known gets a line of their own, with its
+        // chevron; the tome then goes under it.
+        let author = release.authorPage
+        let volume = tile.series?.volume.map { String(localized: "Tome \($0)") }
         return page(
             id: id,
             cover: tile,
             badge: release.date.map { HomeHeroItem.releaseBadge($0) } ?? String(localized: "Bientôt"),
             title: tile.title,
-            meta: [tile.authorLine, tile.series?.volume.map { String(localized: "Tome \($0)") }]
+            author: author.map { author in (name: author.name, open: { onOpenAuthor(author) }) },
+            meta: (author == nil ? [tile.authorLine, volume] : [volume])
                 .compactMap { $0 }
                 .filter { !$0.isEmpty }
                 .joined(separator: " · "),
@@ -847,6 +854,8 @@ struct HomeHeroCarousel: View {
         cover: Book,
         badge: String,
         title: String,
+        /// The author on a line of their own that opens their page.
+        author: (name: String, open: () -> Void)? = nil,
         meta: String,
         reason: String?,
         rating: CommunityRating? = nil,
@@ -881,12 +890,33 @@ struct HomeHeroCarousel: View {
                         .lineLimit(3)
                         .minimumScaleFactor(0.8)
                         .padding(.top, 10)
+                    // As the book page heads its author: a chevron after
+                    // the name, which opens their page.
+                    if let author {
+                        Button(action: author.open) {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text(author.name)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.primary.opacity(0.85))
+                                    .lineLimit(2)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.heroInk(0.6))
+                                    .accessibilityHidden(true)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(Text("Ouvre la fiche de l'auteur"))
+                        .accessibilityIdentifier("home-release-author")
+                        .padding(.top, 5)
+                    }
                     if !meta.isEmpty {
                         Text(meta)
                             .font(.subheadline)
                             .foregroundStyle(Color.primary.opacity(0.85))
                             .lineLimit(2)
-                            .padding(.top, 5)
+                            .padding(.top, author == nil ? 5 : 2)
                     }
                     if let rating {
                         CommunityRatingLine(rating: rating)

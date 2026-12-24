@@ -3,9 +3,9 @@ import SwiftUI
 /// A release opened from a list, connected: pushed in the frame of the tap on
 /// `PendingReleasePage`, the cover and title the list already had, while it
 /// looks the release up among the release watches; then the page it opens
-/// in its place — the announced volume, the awaited edition, the author, the
-/// narrator. An author's or a narrator's page needs no lookup and is drawn at
-/// once.
+/// in its place — the announced volume, the awaited edition, the author's
+/// work, the narrator. An author's work or a narrator's page needs no lookup
+/// and is drawn at once.
 struct UpcomingReleaseScreen: View {
     let release: UpcomingRelease
     private let client: DiscoverClient
@@ -50,6 +50,8 @@ struct UpcomingReleaseScreen: View {
             AwaitedEditionScreen(edition: edition)
         case let .author(author):
             AuthorScreen(key: author.key, name: author.name, isOffered: false)
+        case let .work(work, authorKey, author):
+            AuthorWorkScreen(work: work, item: .authorWork(authorKey: authorKey, title: work.title), author: author)
         case let .narrator(narrator):
             NarratorScreen(key: narrator.key, name: narrator.name)
         }

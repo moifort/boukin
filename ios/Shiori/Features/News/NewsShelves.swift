@@ -40,6 +40,7 @@ struct NewsShelfItem: Identifiable, Hashable, Sendable {
         case let .released(.release(release, _)), let .upcoming(release):
             switch UpcomingReleaseDestination.immediate(release) {
             case let .author(author): return .author(author)
+            case .work: return UpcomingReleaseDestination.author(of: release).map(NewsPersonTarget.author)
             case let .narrator(narrator): return .narrator(narrator)
             default: return nil
             }

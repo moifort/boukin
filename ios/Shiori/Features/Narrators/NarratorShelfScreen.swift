@@ -95,7 +95,7 @@ struct NarratorShelfScreen: View {
         switch UpcomingReleaseDestination.immediate(release) {
         case let .narrator(narrator): destination = .narrator(narrator)
         case let .author(author): destination = .author(author)
-        case .announced, .awaited, nil: break
+        case .announced, .awaited, .work, nil: break
         }
     }
 }

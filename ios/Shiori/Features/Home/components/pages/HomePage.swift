@@ -34,6 +34,8 @@ enum HomeAction {
     case importGoodreads
     /// A volume just out or announced, or a recording awaited.
     case openRelease(HomeRelease)
+    /// A release's author line: the author's page.
+    case openAuthor(AuthorDestination)
     case openDiscovery(Suggestion)
     /// A popular book of the hero, on the page a book offered opens on.
     case openPopular(AcclaimedBook)
@@ -161,6 +163,7 @@ struct HomePage: View {
                         choices: discoveryChoices,
                         onSeeRelease: { onAction(.seeRelease($0)) },
                         onUnseeRelease: { onAction(.unseeRelease($0)) },
+                        onOpenAuthor: { onAction(.openAuthor($0)) },
                         onRate: { onAction(.showLibrary(LibraryRequest(filter: .status(.read)))) },
                         lastFinished: dashboard.lastFinished,
                         onRateBook: { onAction(.rateLastFinished($0, $1)) },
