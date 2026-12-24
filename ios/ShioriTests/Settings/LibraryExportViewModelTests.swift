@@ -4,7 +4,9 @@ import Testing
 
 @MainActor
 struct LibraryExportViewModelTests {
-    private nonisolated static let noon = Date(timeIntervalSince1970: 1_798_110_000)
+    /// A day long gone: the other tests export under the real day, and two
+    /// exports of one day share one file, so a fixed day equal to today races.
+    private nonisolated static let noon = Date(timeIntervalSince1970: 1_767_268_800)
 
     @Test func exportHandsOverAFileNamedAfterTheDay() async throws {
         var client = SettingsClient.preview
