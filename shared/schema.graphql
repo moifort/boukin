@@ -233,7 +233,9 @@ enum AlertKind {
   TRANSLATION
 }
 
-"""One alert and whether the reader switched it on."""
+"""
+One alert and whether it is on: it is until the reader switches it off.
+"""
 type AlertSwitch {
   enabled: Boolean!
   kind: AlertKind!
@@ -4867,7 +4869,7 @@ input NewBookInput {
 }
 
 """
-What the reader wants to hear about, and whether any device can hear it. Every alert starts switched off.
+What the reader wants to hear about, and whether any device can hear it. Every alert starts switched on.
 """
 type NotificationSettings {
   """Every alert there is, in a fixed order, each with its switch."""
@@ -5679,7 +5681,7 @@ type Query {
     limit: Int = 20
   ): FeedPage!
 
-  """The alerts the reader switched on, for the settings screen."""
+  """Every alert with its switch, on or off, for the settings screen."""
   notificationSettings: NotificationSettings!
 
   """
