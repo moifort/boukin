@@ -58,6 +58,8 @@ fun BoxScope.ScreenBar(
     onBack: (() -> Unit)? = LocalNavigator.current?.let { nav -> { nav.pop() } },
     /** A sheet's root: Fermer, an xmark, in place of Back. */
     onClose: (() -> Unit)? = null,
+    /** A line under the title, as a navigation subtitle; alone where the page names itself. */
+    subtitle: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 16.dp)) {
@@ -67,15 +69,13 @@ fun BoxScope.ScreenBar(
             Box(Modifier.align(Alignment.CenterStart)) { ToolbarIconButton(L("Retour"), "chevron.left", onClick = onBack) }
         }
         val shown = title ?: LocalScreenTitle.current?.text
-        if (shown != null) {
-            Text(
-                shown,
-                style = Shiori.type.headline,
-                color = Shiori.colors.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 112.dp),
-            )
+        Column(Modifier.align(Alignment.Center).padding(horizontal = 112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (shown != null) {
+                Text(shown, style = Shiori.type.headline, color = Shiori.colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (subtitle != null) {
+                Text(subtitle, style = Shiori.type.footnote, color = Shiori.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(8.dp), content = trailing)
     }

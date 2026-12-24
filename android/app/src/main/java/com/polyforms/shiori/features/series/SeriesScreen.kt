@@ -123,7 +123,12 @@ fun SeriesScreen(
         }
         GeneratingPillHost(viewModel.isGenerating)
         if (viewModel.isSaving) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        ScreenBar(title = if (viewModel.series == null) viewModel.name.ifEmpty { L("Série") } else null) {
+        val isFirstLoad = viewModel.isLoading && viewModel.series == null && viewModel.owned.isEmpty()
+        ScreenBar(
+            title = if (viewModel.series == null) viewModel.name.ifEmpty { L("Série") } else null,
+            // Whose copy of the saga this is, once there is one to show.
+            subtitle = if (isFirstLoad) null else viewModel.friend?.name,
+        ) {
             if (viewModel.friend == null) {
                 AsyncToolbarButton(if (viewModel.isFavorite) L("Retirer des favoris") else L("Ajouter aux favoris"), if (viewModel.isFavorite) "heart.fill" else "heart", Modifier.iconGesture(IconGesture.BEAT, viewModel.isFavorite), showsRing = false) {
                     viewModel.setFavorite(!viewModel.isFavorite)
