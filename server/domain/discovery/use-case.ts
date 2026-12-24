@@ -464,7 +464,7 @@ export namespace DiscoveryUseCase {
       now,
     )
     if (typeof view === 'string' || 'failed' in view) return view
-    await recordVolumeCover(shown, view, catalogue === undefined)
+    await recordVolumeCover(userId, shown, view, catalogue === undefined)
     return view
   }
 
@@ -480,6 +480,7 @@ export namespace DiscoveryUseCase {
    *  it is read only when a described cover would be written, so a cover the
    *  catalogue already holds is kept (audit, 2026-12-13). */
   const recordVolumeCover = async (
+    userId: UserId,
     shown: ShownVolume,
     view: ReleaseView,
     fromWatch: boolean,
@@ -496,6 +497,8 @@ export namespace DiscoveryUseCase {
       await SeriesCommand.recordReleases(shown.saga.seriesId, shown.saga.language, [
         { volume: shown.number, title: shown.title, coverUrl },
       ])
+      // The reader's tab draws the volume with it at their next opening.
+      await DiscoveryCommand.recordLibraryChange([userId])
     } catch (error) {
       logger.warn('volume cover not recorded', { error, saga: shown.saga.seriesId })
     }

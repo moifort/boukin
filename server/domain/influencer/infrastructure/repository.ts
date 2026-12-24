@@ -54,9 +54,6 @@ export const findCatalogue = (key: RecommenderKey, language: Language) =>
 export const findCatalogues = (keys: readonly RecommenderKey[], language: Language) =>
   catalogues.findManyByKeys(keys.map((key) => catalogueId(key, language)))
 
-export const saveCatalogue = (catalogue: InfluencerCatalogue) =>
-  catalogues.revise(catalogueId(catalogue.key, catalogue.language), () => catalogue)
-
 /** Rewrites a catalogue from what it holds now, in one transaction. */
 export const reviseCatalogue = (
   key: RecommenderKey,

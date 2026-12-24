@@ -14,7 +14,9 @@ const logger = createLogger('discovery')
  *  every minute, and each used to make the next opening work the tab out
  *  again. `saveAudiblePosition` tells Découvrir itself when a position moves
  *  a status. `lookUpDiscovery` keeps the projection it works out itself, and
- *  `deleteAccount` must not leave a document behind. */
+ *  `deleteAccount` must not leave a document behind. `describeReleaseOf` tells
+ *  Découvrir itself when it drew a volume's cover, and an author's heart is put
+ *  on the kept rows as they are read. */
 const LEAVE_DISCOVERY_ALONE = new Set([
   'acceptFriendInvitation',
   'audibleFairPlayKey',
@@ -23,9 +25,11 @@ const LEAVE_DISCOVERY_ALONE = new Set([
   'completeAudibleLogin',
   'completeKindleLogin',
   'completeOnboarding',
+  'correctInfluencer',
   'deleteAccount',
   'describeDetectedBook',
   'describeRelease',
+  'describeReleaseOf',
   'detectBooks',
   'detectShelf',
   'disconnectAudible',
@@ -49,6 +53,8 @@ const LEAVE_DISCOVERY_ALONE = new Set([
   'searchTitle',
   'setAlert',
   'setAudibleAutoSync',
+  'setAuthorFavorite',
+  'setInfluencerFavorite',
   'setKindleAutoSync',
   'startAudibleLogin',
   'startAudiblePlayback',

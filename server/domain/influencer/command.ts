@@ -3,6 +3,7 @@ import type { RecommenderKey } from '~/domain/book/types'
 import {
   accountsAfter,
   avatarSourcesOf,
+  lookedUpOver,
   platformsAfter,
   withCorrection,
 } from '~/domain/influencer/business-rules'
@@ -114,15 +115,19 @@ export namespace InfluencerCommand {
     }
   }
 
-  /** Stores the catalogue, logging a failed write rather than failing the
-   *  page: the reader still sees what was found. */
-  const saved = async (catalogue: InfluencerCatalogue): Promise<InfluencerCatalogue> => {
+  /** Stores what a lookup found over the catalogue as it stands, and answers
+   *  what is then stored, logging a failed write rather than failing the page:
+   *  the reader still sees what was found. */
+  const saved = async (found: InfluencerCatalogue): Promise<InfluencerCatalogue> => {
     try {
-      await repository.saveCatalogue(catalogue)
+      const stored = await repository.reviseCatalogue(found.key, found.language, (current) =>
+        lookedUpOver(current, found),
+      )
+      return stored ?? found
     } catch (error) {
-      logger.warn('influencer catalogue not recorded', { error, key: catalogue.key })
+      logger.warn('influencer catalogue not recorded', { error, key: found.key })
+      return found
     }
-    return catalogue
   }
 
   /** Hearts the account, or takes the heart back. Answers what is now true. */

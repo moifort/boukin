@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
-import { parse } from 'graphql'
+import { buildSchema, parse } from 'graphql'
 import type { UserId } from '~/domain/shared/types'
 
 const stamped: UserId[][] = []
@@ -32,6 +32,64 @@ const answered = async (source: string, contextUserId: UserId | undefined = user
     contextValue: { userId: contextUserId },
   } as never)
 }
+
+/** The mutations after which the tab may be drawn otherwise. */
+const REDRAW_DISCOVERY = [
+  'addAudibleSeriesVolume',
+  'addBook',
+  'addDetectedBook',
+  'addDetectedBooks',
+  'addFriendBook',
+  'awaitBookEdition',
+  'awaitFriendBookEdition',
+  'awaitScannedEdition',
+  'chooseBookCover',
+  'chooseReleaseCover',
+  'correctAuthor',
+  'correctNarrator',
+  'correctSeries',
+  'declareSeriesVolumeCount',
+  'deleteBook',
+  'deleteSeries',
+  'describeBook',
+  'dismissAcclaimedBook',
+  'dismissAwardWinner',
+  'dismissSuggestion',
+  'importAudibleBooks',
+  'importGoodreadsExport',
+  'importKindleLibrary',
+  'lookUpSagaReleases',
+  'mergeSeries',
+  'orderListening',
+  'queueListeningNext',
+  'rateBook',
+  'rateSeries',
+  'reconsiderAcclaimedBook',
+  'reconsiderAwardWinner',
+  'reconsiderSuggestion',
+  'recordReadingPage',
+  'refreshAuthor',
+  'refreshBook',
+  'refreshSeries',
+  'removeBookRating',
+  'removeSeriesRating',
+  'removeWish',
+  'seekGoodreadsCovers',
+  'setBookFavorite',
+  'setBookHidden',
+  'setBookNote',
+  'setBookRecommendation',
+  'setNarratorFavorite',
+  'setReadingStatus',
+  'setSeriesFavorite',
+  'setSeriesFollowed',
+  'stopAwaitingEdition',
+  'syncAudibleNow',
+  'syncKindleNow',
+  'updateBook',
+  'wishBook',
+  'wishFriendBook',
+]
 
 beforeEach(() => {
   stamped.length = 0
@@ -102,6 +160,31 @@ describe('the Découvrir projection after a mutation', () => {
 
     expect(stamped).toEqual([])
     expect(refreshed).toEqual([])
+  })
+
+  test('stays fresh after a release described, an account hearted or corrected', async () => {
+    await answered('mutation { describeReleaseOf(item: { wishId: "w" }) { title } }')
+    await answered('mutation { setInfluencerFavorite(name: "@lea", favorite: true) }')
+    await answered('mutation { correctInfluencer(name: "@lea", biography: "b") { handle } }')
+    await answered('mutation { setAuthorFavorite(key: "a", favorite: true) }')
+
+    expect(stamped).toEqual([])
+    expect(refreshed).toEqual([])
+  })
+
+  // A mutation in neither list marks the tab stale without anybody having
+  // decided it: each one added to the schema is put on one side.
+  test('is decided for every mutation of the schema', async () => {
+    const mutation = buildSchema(await Bun.file('shared/schema.graphql').text()).getMutationType()
+    const names = Object.keys(mutation?.getFields() ?? {})
+    const redrawing: string[] = []
+    for (const name of names) {
+      stamped.length = 0
+      await answered(`mutation { ${name} }`)
+      if (stamped.length > 0) redrawing.push(name)
+    }
+
+    expect(redrawing.sort()).toEqual([...REDRAW_DISCOVERY].sort())
   })
 
   test('marks nothing without a reader', async () => {
