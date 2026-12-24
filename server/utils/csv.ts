@@ -1,5 +1,5 @@
-/** Reading the CSV files readers export from other services: an Amazon data
- *  export, a Goodreads library export. */
+/** Reading the CSV files readers export from other services — an Amazon data
+ *  export, a Goodreads library export — and writing the one Boukin exports. */
 
 /** The separators a spreadsheet writes. Amazon serves commas; a French Excel
  *  that opened and saved the file writes semicolons, and the reader is not going
@@ -68,3 +68,11 @@ export const csvRowsOf = (text: string, delimiter: string): string[][] => {
   }
   return rows.filter((entry) => entry.some((value) => value.trim() !== ''))
 }
+
+/** Write rows as a standard CSV (RFC 4180): commas, Windows line endings, and
+ *  quotes only around a field that needs them, those inside it doubled. */
+export const csvOf = (rows: readonly (readonly string[])[]): string =>
+  rows.map((row) => `${row.map(quotedWhenNeeded).join(',')}\r\n`).join('')
+
+const quotedWhenNeeded = (field: string): string =>
+  /[",\r\n]|^\s|\s$/.test(field) ? `"${field.replaceAll('"', '""')}"` : field

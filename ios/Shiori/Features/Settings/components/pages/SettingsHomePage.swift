@@ -12,6 +12,7 @@ enum SettingsHomeAction {
     case showFeedback
     case openSource(ImportSource)
     case openGoodreads
+    case exportLibrary
 }
 
 /// The settings, reached from the dashboard: the account (the subscription
@@ -28,6 +29,7 @@ struct SettingsHomePage: View {
     let isPremium: Bool?
     /// The reader refused the system permission for notifications.
     let notificationsBlocked: Bool
+    let export: LibraryExportState
     let appVersion: String
     let buildNumber: String
     let onAction: (SettingsHomeAction) -> Void
@@ -80,6 +82,16 @@ struct SettingsHomePage: View {
                 .accessibilityIdentifier("settings-source-goodreads")
             }
 
+            Section {
+                exportRow
+            } header: {
+                Text("Vos données")
+            } footer: {
+                if export == .failed {
+                    Text("Le fichier n'a pas pu être préparé. Réessayez.").foregroundStyle(.red)
+                }
+            }
+
             Section("Application") {
                 NavigationLink(value: SettingsDestination.changelog) {
                     SettingsRow(
@@ -104,6 +116,36 @@ struct SettingsHomePage: View {
         }
         .navigationTitle("Réglages")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// One tap, no option: the file is prepared, then the share sheet opens.
+    private var exportRow: some View {
+        Button {
+            onAction(.exportLibrary)
+        } label: {
+            HStack {
+                SettingsRow(
+                    icon: "square.and.arrow.up",
+                    title: "Exporter ma bibliothèque",
+                    subtitle: exportSubtitle
+                )
+                if export == .preparing { WorkingRing() }
+            }
+            .opacity(export == .empty ? 0.4 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(export == .empty)
+        // At work, not unavailable: the row keeps its colours and ignores taps.
+        .allowsHitTesting(export != .preparing)
+        .accessibilityIdentifier("settings-export")
+    }
+
+    private var exportSubtitle: String {
+        switch export {
+        case .ready, .failed: String(localized: "Fichier CSV, pour tableur ou autre app")
+        case .empty: String(localized: "Ajoutez un premier livre pour l'exporter")
+        case .preparing: String(localized: "Préparation du fichier…")
+        }
     }
 
     /// The reader's face and name, and, once the store says so, that they are
@@ -142,7 +184,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: "lecteur@example.com", isPremium: false, notificationsBlocked: false,
+            profileSubtitle: "lecteur@example.com", isPremium: false, notificationsBlocked: false, export: .ready,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
@@ -152,7 +194,37 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: true, notificationsBlocked: true,
+            profileSubtitle: nil, isPremium: true, notificationsBlocked: true, export: .ready,
+            appVersion: "1.4", buildNumber: "212"
+        ) { _ in }
+    }
+}
+
+#Preview("Export under way") {
+    NavigationStack {
+        SettingsHomePage(
+            firstName: "Thibaut", avatar: .hero(.carl),
+            profileSubtitle: nil, isPremium: false, notificationsBlocked: false, export: .preparing,
+            appVersion: "1.4", buildNumber: "212"
+        ) { _ in }
+    }
+}
+
+#Preview("Export failed") {
+    NavigationStack {
+        SettingsHomePage(
+            firstName: "Thibaut", avatar: .hero(.carl),
+            profileSubtitle: nil, isPremium: false, notificationsBlocked: false, export: .failed,
+            appVersion: "1.4", buildNumber: "212"
+        ) { _ in }
+    }
+}
+
+#Preview("Nothing to export") {
+    NavigationStack {
+        SettingsHomePage(
+            firstName: "Thibaut", avatar: .hero(.carl),
+            profileSubtitle: nil, isPremium: false, notificationsBlocked: false, export: .empty,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }

@@ -16,7 +16,7 @@ struct ShowcaseScreen: View {
         "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
         "scan-analyzing", "shelf-detecting", "title-searching",
-        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications", "notifications-blocked", "settings-free", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
+        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications", "notifications-blocked", "settings-free", "settings-exporting", "settings-export-failed", "settings-export-empty", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
@@ -596,7 +596,8 @@ struct ShowcaseScreen: View {
             PlayerPage(item: .preview.withSleep(20)) { _ in }
                 // Dark in both schemes: the showcase draws what the app draws dark.
                 .environment(\.colorScheme, .dark)
-        case "settings", "settings-blocked", "settings-free":
+        case "settings", "settings-blocked", "settings-free", "settings-exporting", "settings-export-failed",
+            "settings-export-empty":
             // A subscriber's settings: behind the wall, every reader is one
             // (`settings-free` draws a lapsed one, the Premium mark gone).
             NavigationStack {
@@ -604,6 +605,12 @@ struct ShowcaseScreen: View {
                     firstName: "Thibaut", avatar: .hero(.carl),
                     profileSubtitle: "lecteur@example.com", isPremium: name != "settings-free",
                     notificationsBlocked: name == "settings-blocked",
+                    export: switch name {
+                    case "settings-exporting": .preparing
+                    case "settings-export-failed": .failed
+                    case "settings-export-empty": .empty
+                    default: .ready
+                    },
                     appVersion: "1.4", buildNumber: "212"
                 ) { _ in }
             }

@@ -309,6 +309,10 @@ export const withLibraryWrites = async <T>(userId: UserId, run: () => Promise<T>
   }
 }
 
+// One document read, whatever the library holds.
+export const existsForUser = async (userId: UserId): Promise<boolean> =>
+  !(await ownedBy(userId).limit(1).get()).empty
+
 // The library list, the series sections and the home screen all want the same
 // rows in one request. Memoizing the scan means they cost one query between
 // them rather than one each. Shared in flight too: the app opens on some ten

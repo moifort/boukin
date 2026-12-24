@@ -3592,6 +3592,26 @@ type KindleSync {
 }
 
 """
+The reader's library as a file other apps can read. Private to its owner.
+"""
+type LibraryExport {
+  """
+  Every book, whatever its status and those kept to oneself included, then every wish under the status `wishlist`, one row each.
+  
+  Comma separated, UTF-8, a heading row. Headings and fixed values are in English whatever the reader's language: `status` is `to-read`, `reading`, `read`, `dropped` or `wishlist`; `format` is `book`, `audiobook`, `graphic-novel`, `comic` or `manga`. Several authors, narrators or media are separated by `;`, dates are `YYYY-MM-DD`, what is unknown is empty.
+  """
+  csv(
+    """The zone the reader lives in: the file's dates are their own days"""
+    timeZone: TimeZone!
+  ): String!
+
+  """
+  Whether there is nothing to export, neither book nor wish. Cheap: it never reads the library.
+  """
+  isEmpty: Boolean!
+}
+
+"""
 One page of the Library tab. Cursor-less: the page carries its books plus a `hasMore` signal, and the id of its last book is the cursor for the next one.
 """
 type LibraryPage {
@@ -5464,6 +5484,11 @@ type Query {
     """Keep only books in this status. Omit for every status but dropped."""
     status: ReadingStatus
   ): [LibrarySection!]!
+
+  """
+  The reader's whole library and wish list, to take elsewhere as a CSV file.
+  """
+  libraryExport: LibraryExport!
 
   """
   One page of the Library tab, for a list that draws as it scrolls.
