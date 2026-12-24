@@ -159,6 +159,10 @@ struct HomeScreen: View {
         } message: {
             Text("\(audibleSync.errorMessage ?? kindleSync.errorMessage ?? "") Vous pouvez relancer la synchronisation depuis les réglages.")
         }
+        // A wish made or dropped from any tab comes into the rail, or leaves.
+        .onReceive(NotificationCenter.default.publisher(for: .shioriWishlistDidChange)) { _ in
+            Task { await viewModel.reloadWishes() }
+        }
         // A recording awaited or given up comes into the releases, or leaves.
         .onReceive(NotificationCenter.default.publisher(for: .shioriAwaitedEditionsDidChange)) { _ in
             Task { await viewModel.reloadReleases() }
@@ -375,6 +379,8 @@ struct HomeScreen: View {
             }
         case let .upcoming(release):
             UpcomingReleaseScreen(release: release)
+        case let .wish(wish):
+            WishScreen(wish: wish)
         case let .discovery(suggestion):
             SuggestionScreen(
                 suggestion: suggestion,
@@ -421,7 +427,7 @@ struct HomeScreen: View {
         case .popular: Task { await viewModel.loadPopular() }
         // Added or wished from the friend's page: the hero lets it go.
         case .recommendation: Task { await viewModel.load() }
-        case .book, .release, .awaited, .upcoming, .author, .genres, .statistics: break
+        case .book, .release, .awaited, .upcoming, .wish, .author, .genres, .statistics: break
         }
     }
 
@@ -434,6 +440,7 @@ struct HomeScreen: View {
                     dashboard: dashboard,
                     recommendations: viewModel.recommendations,
                     releases: viewModel.releases,
+                    wishes: viewModel.wishes,
                     seenReleases: viewModel.hiddenReleases,
                     heroFocus: heroFocus,
                     prompt: viewModel.shownPrompt,
@@ -458,6 +465,7 @@ struct HomeScreen: View {
                     case let .showSeries(request): onShowSeries(request)
                     case let .openSeries(id, opening): detail = .series(id, opening)
                     case let .openBook(book): detail = .book(book)
+                    case let .openWish(wish): detail = .wish(wish)
                     case .openGenres: detail = .genres
                     case .showStatistics: detail = .statistics
                     case let .finishBook(book):
@@ -536,6 +544,8 @@ private enum HomeDetail: Identifiable {
     case awaited(AwaitedEdition)
     /// A favourite author's news, opened as Actualités opens it.
     case upcoming(UpcomingRelease)
+    /// A book of "Liste d'envies".
+    case wish(Wish)
     case discovery(Suggestion)
     case popular(AcclaimedBook)
     /// A friend's recommendation: their copy's page.
@@ -551,6 +561,7 @@ private enum HomeDetail: Identifiable {
         case let .release(volume): "release-\(volume.id)"
         case let .awaited(edition): "awaited-\(edition.id)"
         case let .upcoming(release): "upcoming-\(release.id)"
+        case let .wish(wish): "wish-\(wish.id)"
         case let .discovery(suggestion): "discovery-\(suggestion.id)"
         case let .popular(book): "popular-\(book.id)"
         case let .recommendation(recommendation): "recommendation-\(recommendation.id)"

@@ -47,6 +47,8 @@ struct HomeClient: Sendable {
     var finish: @Sendable (_ bookId: String) async throws -> Void = { _ in }
     /// The books friends recommended that lead the hero. None by default.
     var recommendations: @Sendable () async throws -> [ReceivedRecommendation] = { [] }
+    /// The wishlist's latest books, the rail under the pile.
+    var latestWishes: @Sendable () async throws -> LatestWishes = { LatestWishes() }
     /// A book just finished, recommended to the friends picked under its stars.
     var recommend: @Sendable (_ bookId: String, _ friendIds: [String]) async throws -> [String] = { _, ids in ids }
     /// A recommendation's book onto the pile or among the books read, from
@@ -94,6 +96,7 @@ extension HomeClient {
         awaitEdition: { try await AwaitedAPI.awaitScanned($0, format: $1, origin: .discovery).id },
         finish: { _ = try await BookAPI.setStatus(id: $0, status: .read) },
         recommendations: { try await RecommendationAPI.received() },
+        latestWishes: { try await HomeAPI.latestWishes() },
         recommend: { try await RecommendationAPI.recommend(bookId: $0, friendIds: $1) },
         addRecommended: { friendId, bookId, status, format in
             try await FriendsAPI.addBook(friendId: friendId, bookId: bookId, status: status, format: format)
@@ -127,6 +130,7 @@ extension HomeClient {
         dismissSuggestion: { _, _ in },
         stopAwaiting: { _ in },
         genreInsights: { .preview },
-        readingYears: { ReadingYear.preview }
+        readingYears: { ReadingYear.preview },
+        latestWishes: { .preview }
     )
 }

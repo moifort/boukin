@@ -9,6 +9,8 @@ enum HomeAction {
     /// A card of "Séries en cours".
     case openSeries(String, SeriesOpening?)
     case openBook(Book)
+    /// A cover of "Liste d'envies": the wish's page.
+    case openWish(Wish)
     /// The figures over the hero: the statistics, beside or over the page.
     case showStatistics
     /// The statistics' genre card.
@@ -73,6 +75,8 @@ struct HomePage: View {
     /// The books friends recommended that lead the hero.
     var recommendations: [ReceivedRecommendation] = []
     var releases: [HomeRelease] = []
+    /// The wishlist's latest books, under the pile, and how many it holds.
+    var wishes = LatestWishes()
     /// The releases the reader marked seen: the carousel leaves them out.
     var seenReleases: Set<HomeRelease.ID> = []
     /// Changed when a release alert is tapped: the page goes back to its top
@@ -214,6 +218,7 @@ struct HomePage: View {
                             VStack(alignment: .leading, spacing: 30) {
                                 readingRow
                                 pileRow
+                                wishRow
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             newsRow
@@ -222,6 +227,7 @@ struct HomePage: View {
                     } else {
                         readingRow
                         pileRow
+                        wishRow
                         newsRow
                     }
                     seriesRow
@@ -449,6 +455,34 @@ struct HomePage: View {
                 }
             }
             .accessibilityIdentifier("home-pile")
+        }
+    }
+
+    /// The wishlist's latest books, the last wished first, each under where
+    /// it came from: the friend, the award, "Découverte".
+    @ViewBuilder private var wishRow: some View {
+        if !wishes.wishes.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                RowHeader(title: "Liste d'envies", style: headerStyle) {
+                    onAction(.showLibrary(LibraryRequest(opensWishlist: true)))
+                }
+                if isCompact {
+                    PosterRow(
+                        items: wishes.wishes.map { wish in
+                            .init(book: wish.cover, caption: wish.originCaption) { onAction(.openWish(wish)) }
+                        }
+                    ) { _ in }
+                } else {
+                    CoverRow(
+                        items: wishes.wishes.map { .init(book: $0.cover, caption: $0.originCaption) }
+                    ) { book in
+                        if let wish = wishes.wishes.first(where: { $0.cover.id == book.id }) {
+                            onAction(.openWish(wish))
+                        }
+                    }
+                }
+            }
+            .accessibilityIdentifier("home-wishes")
         }
     }
 
@@ -791,13 +825,13 @@ extension Dashboard {
 
 #Preview("With data") {
     NavigationStack {
-        HomePage(dashboard: .preview, discoveries: .preview) { _ in }
+        HomePage(dashboard: .preview, wishes: .preview, discoveries: .preview) { _ in }
     }
 }
 
 #Preview("Phone") {
     NavigationStack {
-        HomePage(dashboard: .preview, discoveries: .preview, isCompact: true) { _ in }
+        HomePage(dashboard: .preview, wishes: .preview, discoveries: .preview, isCompact: true) { _ in }
     }
 }
 

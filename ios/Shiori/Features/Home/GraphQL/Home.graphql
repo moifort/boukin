@@ -25,6 +25,17 @@ query HomeOpening($timeZone: TimeZone!) {
   }
 }
 
+# The wishlist's latest books, under the pile, and how many it holds. Only the
+# wishes shown read their release.
+query HomeWishes($first: Int) {
+  latestWishes(first: $first) {
+    count
+    wishes {
+      ...WishFields
+    }
+  }
+}
+
 # A home prompt turned down from the hero's closed eye, or taken back.
 mutation DismissHomePrompt($prompt: HomePrompt!, $dismissed: Boolean!) {
   dismissHomePrompt(prompt: $prompt, dismissed: $dismissed) {

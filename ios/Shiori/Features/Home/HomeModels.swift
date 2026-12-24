@@ -143,6 +143,13 @@ enum HomePrompt: String, Sendable, Hashable, CaseIterable {
 
 /// What the home's releases are drawn from, asked in one request: Découvrir's
 /// rows in both formats and the editions awaited in both.
+/// The wishlist's latest books, as the home shows them under the pile, and
+/// how many the list holds.
+struct LatestWishes: Equatable, Sendable {
+    var wishes: [Wish] = []
+    var count = 0
+}
+
 struct HomeReleaseSources: Sendable {
     let books: DiscoveryPage
     let audiobooks: DiscoveryPage

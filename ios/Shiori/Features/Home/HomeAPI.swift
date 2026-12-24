@@ -65,6 +65,24 @@ enum HomeAPI {
         )
     }
 
+    /// The wishlist's latest books, the rail under the pile: ten, as many as
+    /// the pile shows.
+    static func latestWishes() async throws -> LatestWishes {
+        #if DEBUG
+        if Showcase.isOn {
+            return Showcase.isLibraryEmpty ? LatestWishes() : .preview
+        }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.HomeWishesQuery(first: 10)
+        )
+        return LatestWishes(
+            wishes: data.latestWishes.wishes.map { Wish(fields: $0.fragments.wishFields) },
+            count: data.latestWishes.count
+        )
+    }
+
     /// What the home's releases are drawn from, in one request: Découvrir's
     /// rows and the editions awaited, in both formats.
     static func releaseSources() async throws -> HomeReleaseSources {

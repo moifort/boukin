@@ -74,3 +74,7 @@ extension Wishlist {
         ]
     )
 }
+
+extension LatestWishes {
+    static let preview = LatestWishes(wishes: Wish.previews, count: Wish.previews.count + 9)
+}

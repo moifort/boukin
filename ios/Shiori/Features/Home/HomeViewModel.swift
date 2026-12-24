@@ -82,6 +82,8 @@ final class HomeViewModel {
     private(set) var releases: [HomeRelease] = []
     /// The books friends recommended that lead the hero, the latest first.
     private(set) var recommendations: [ReceivedRecommendation] = []
+    /// The wishlist's latest books, the rail under the pile.
+    private(set) var wishes = LatestWishes()
     /// What the hero's "+ Ajouter" made of each recommendation, with the id
     /// of what it made — the book, the wish, the edition awaited — which its
     /// capsule takes back.
@@ -172,6 +174,7 @@ final class HomeViewModel {
         let client = client
         async let releases = Self.fetchReleases(client)
         async let recommended = try? client.recommendations()
+        async let wished = try? client.latestWishes()
         do {
             let started = Date.now
             let fetched = try await fetchTop()
@@ -197,6 +200,7 @@ final class HomeViewModel {
         if let fetched = await recommended {
             withAnimation(.smooth) { recommendations = fetched }
         }
+        keep(wishes: await wished)
     }
 
     /// A choice from a friend's recommendation's "+ Ajouter", in the hero,
@@ -409,6 +413,19 @@ final class HomeViewModel {
             suggestions.insert(suggestion, at: min(index, suggestions.count))
         }
         return MonthlyDiscoveries(month: found.month, status: found.status, suggestions: suggestions)
+    }
+
+    /// The wishes alone, when one was made or dropped: the figures around
+    /// them have not moved.
+    func reloadWishes() async {
+        keep(wishes: try? await client.latestWishes())
+    }
+
+    /// Wishes that came back replace the rail; a failure keeps the one on
+    /// screen.
+    private func keep(wishes fetched: LatestWishes?) {
+        guard let fetched, fetched != wishes else { return }
+        withAnimation(.smooth) { wishes = fetched }
     }
 
     /// The releases alone, when an edition was awaited or given up: the
