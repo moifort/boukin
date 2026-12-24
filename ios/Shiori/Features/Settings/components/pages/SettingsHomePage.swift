@@ -131,9 +131,9 @@ struct SettingsHomePage: View {
                 )
                 if export == .preparing { WorkingRing() }
             }
-            .opacity(export == .empty ? 0.4 : 1)
         }
         .buttonStyle(.plain)
+        // Disabled already dims the row; its subtitle has to stay readable.
         .disabled(export == .empty)
         // At work, not unavailable: the row keeps its colours and ignores taps.
         .allowsHitTesting(export != .preparing)
