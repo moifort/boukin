@@ -433,8 +433,7 @@ final class HomeViewModel {
             .map(HomeRelease.volume)
         // Découvrir's window for a volume just out, applied to the editions
         // awaited: only a day known to the day says when it came out.
-        let since = Date.now.addingTimeInterval(-Double(recentDays) * 86_400)
-            .formatted(.iso8601.year().month().day())
+        let since = recentSince()
         let recentAwaited = awaited
             .filter { edition in
                 guard edition.state == .available, let date = edition.date, date.count == 10 else { return false }
@@ -470,11 +469,14 @@ final class HomeViewModel {
     /// out — a work their own watch found, an edition awaited still undated —
     /// slotted among the dated by their day, the undated after everything,
     /// however many: what Actualités' "Auteurs préférés" holds is on the home
-    /// too. Their followed sagas' volumes and the dated editions are already
-    /// there.
+    /// too. A work out since `since` joins the ones out, newest first: the
+    /// morning alert told it, and its tap opens the home. Their followed
+    /// sagas' volumes and the dated editions are already there.
     static func withFavouriteAuthorsNews(
-        _ releases: [HomeRelease], announced: [UpcomingRelease], today: String
+        _ releases: [HomeRelease], announced: [UpcomingRelease], today: String,
+        since: String = recentSince()
     ) -> [HomeRelease] {
+        let isComing = { (date: String) in date == today || ReleaseDateText.isUpcoming(date) }
         let news = announced.filter { release in
             guard release.isFavoriteAuthor else { return false }
             switch release.source {
@@ -483,23 +485,28 @@ final class HomeViewModel {
             case .saga, .narrator: return false
             }
             guard let date = release.date else { return true }
-            return date == today || ReleaseDateText.isUpcoming(date)
+            return isComing(date) || (date.count == 10 && date >= since)
         }
         let dated = news.filter { $0.date != nil }.map(HomeRelease.announced)
         let undated = news.filter { $0.date == nil }.map(HomeRelease.announced)
         guard !dated.isEmpty else { return releases + undated }
         // The ones out lead, newest first; what is to come follows, soonest
         // first: an announcement takes its place among the latter.
-        let out = releases.filter { release in
-            guard let date = release.date else { return false }
-            return !(date == today || ReleaseDateText.isUpcoming(date))
-        }
-        let coming = (releases.filter { !out.map(\.id).contains($0.id) } + dated)
+        let all = releases + dated
+        let out = all
+            .filter { release in release.date.map { !isComing($0) } ?? false }
+            .sorted { ($0.date ?? "", $1.name) > ($1.date ?? "", $0.name) }
+        let coming = all.filter { release in !out.map(\.id).contains(release.id) }
             .sorted { left, right in
                 let (l, r) = (ReleaseDateText.lastDay(left.date ?? "9999"), ReleaseDateText.lastDay(right.date ?? "9999"))
                 return l != r ? l < r : left.name.localizedStandardCompare(right.name) == .orderedAscending
             }
         return out + coming + undated
+    }
+
+    /// The first day of the window a release out stays in, `YYYY-MM-DD`.
+    static func recentSince(now: Date = .now) -> String {
+        now.addingTimeInterval(-Double(recentDays) * 86_400).formatted(.iso8601.year().month().day())
     }
 
     /// The four sections in one request, which reads the library once for

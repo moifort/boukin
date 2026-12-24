@@ -2,8 +2,12 @@ import UIKit
 import UserNotifications
 
 extension Notification.Name {
-    /// A release alert was tapped: the app opens on the Actu tab.
+    /// An alert about what is announced was tapped: the app opens on the
+    /// Découvrir tab.
     static let shioriOpenNews = Notification.Name("ShioriOpenNews")
+    /// An alert linking to the home was tapped: the app opens on it, the
+    /// route taken from `PushRegistrar.takePendingHomeRoute()`.
+    static let shioriOpenHome = Notification.Name("ShioriOpenHome")
     /// « Voir ma bibliothèque » at the end of a flow shown over a tab: the
     /// flow closes and the Library tab comes forward.
     static let shioriOpenLibrary = Notification.Name("ShioriOpenLibrary")
@@ -29,6 +33,15 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
     /// An invitation tapped before the app's root was there to hear it: a
     /// notification that launched the app.
     private var pendingInvitation: String?
+    /// Where on the home a tapped alert leads, until the root takes it: a
+    /// notification that launched the app comes before the root exists.
+    private var pendingHomeRoute: WidgetRoute?
+
+    /// The home route a tapped alert asked for, handed over once.
+    func takePendingHomeRoute() -> WidgetRoute? {
+        defer { pendingHomeRoute = nil }
+        return pendingHomeRoute
+    }
 
     /// The invitation a tap launched the app on, handed over once.
     func takePendingInvitation() -> String? {
@@ -123,14 +136,21 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         nonisolated(unsafe) let completionHandler = completionHandler
-        // An invitation opens itself; every other alert opens the Actu tab.
-        let code = (response.notification.request.content.userInfo["link"] as? String)
-            .flatMap(URL.init(string:))
-            .flatMap(InvitationLink.code(from:))
+        // An invitation opens itself; a release out opens the home on its
+        // hero page, a recommendation the home; every other alert Découvrir.
+        let content = response.notification.request.content
+        let link = (content.userInfo["link"] as? String).flatMap(URL.init(string:))
+        let code = link.flatMap(InvitationLink.code(from:))
+        let route: WidgetRoute? = link?.host() == "home"
+            ? (content.threadIdentifier == "translation" ? WidgetRoute(.release) : WidgetRoute(.home))
+            : nil
         DispatchQueue.main.async {
             if let code {
                 MainActor.assumeIsolated { PushRegistrar.shared.pendingInvitation = code }
                 NotificationCenter.default.post(name: .shioriOpenInvitation, object: nil)
+            } else if let route {
+                MainActor.assumeIsolated { PushRegistrar.shared.pendingHomeRoute = route }
+                NotificationCenter.default.post(name: .shioriOpenHome, object: nil)
             } else {
                 NotificationCenter.default.post(name: .shioriOpenNews, object: nil)
             }

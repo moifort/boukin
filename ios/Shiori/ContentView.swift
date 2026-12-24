@@ -284,10 +284,16 @@ struct ContentView: View {
                     refreshAfterAbsence()
                 }
             }
-            // A release alert tapped: its book is in the Actu tab.
+            // An announcement tapped: it is in Découvrir.
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenNews)) { _ in
                 selectedTab = .news
             }
+            // A release out tapped: the home's hero turns to it. Taken on
+            // appearing too, for the alert that launched the app.
+            .onReceive(NotificationCenter.default.publisher(for: .shioriOpenHome)) { _ in
+                openHomeFromAlert()
+            }
+            .onAppear(perform: openHomeFromAlert)
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenLibrary)) { _ in
                 selectedTab = .library
             }
@@ -306,6 +312,13 @@ struct ContentView: View {
                 welcomeInShowcase(on: tab)
                 #endif
             }
+    }
+
+    private func openHomeFromAlert() {
+        guard let route = PushRegistrar.shared.takePendingHomeRoute() else { return }
+        showPlayer = false
+        selectedTab = .home
+        homeRoute = route
     }
 
     #if DEBUG

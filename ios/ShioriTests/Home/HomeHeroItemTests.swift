@@ -34,6 +34,24 @@ struct HomeHeroItemTests {
         #expect(dates(items) == ["2026-10-28", "2026-10-26", "2026-10-03", "2026-10", "2026-10-29", "2026-11-02"])
     }
 
+    /// A favourite author's work leads once out, the day its alert is sent:
+    /// to come, it stays in the releases rail.
+    @Test func showsAnAuthorsWorkOnceOutAndTurnsToIt() {
+        func work(_ id: String, _ date: String) -> HomeRelease {
+            .announced(UpcomingRelease(
+                id: id, source: .author, format: .book, title: id, authors: ["Martha Wells"], date: date,
+                coverURL: nil, seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
+                favoriteAuthor: true
+            ))
+        }
+        let items = HomeHeroItem.items(
+            releases: [release(1, "2026-10-29"), work("coming", "2026-10-30"), work("out", "2026-10-28")],
+            discoveries: [], today: today
+        )
+        #expect(items.map(\.id) == ["release-announced-out", "release-\(release(1, "2026-10-29").id)"])
+        #expect(HomeHeroItem.newestReleaseOut(in: items, today: today) == "release-announced-out")
+    }
+
     @Test func leavesOutWhatIsTooFarOrUndated() {
         let releases = [
             release(1, "2026-11-04"),

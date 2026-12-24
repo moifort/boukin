@@ -73,6 +73,9 @@ struct HomePage: View {
     var releases: [HomeRelease] = []
     /// The releases the reader marked seen: the carousel leaves them out.
     var seenReleases: Set<HomeRelease.ID> = []
+    /// Changed when a release alert is tapped: the page goes back to its top
+    /// and the hero turns to the newest release out.
+    var heroFocus: UUID?
     /// The one thing the hero asks the reader to set up, after its pages.
     var prompt: HomePrompt?
     /// The month's discoveries, chosen for the reader.
@@ -169,7 +172,8 @@ struct HomePage: View {
                         onDismissRecommendation: { onAction(.dismissRecommendation($0, $1)) },
                         backdropCover: dashboard.leadCoverURL,
                         discoveryMonth: discoveries?.month ?? MonthlyDiscoveries.month(of: today),
-                        pull: pull
+                        pull: pull,
+                        focus: heroFocus
                     )
                 } else if dashboard.libraryIsEmpty, opensOnHero {
                     HomeEmptyHero(
@@ -241,6 +245,10 @@ struct HomePage: View {
             guard shows, !openedUnderBar, !opensOnBareBackdrop else { return }
             openedUnderBar = true
             position.scrollTo(y: Self.openingOffset)
+        }
+        .onChange(of: heroFocus) { _, focus in
+            guard focus != nil else { return }
+            withAnimation(.smooth) { position.scrollTo(y: opensOnHero ? Self.openingOffset : 0) }
         }
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top

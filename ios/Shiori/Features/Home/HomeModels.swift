@@ -160,16 +160,17 @@ struct HomeReleaseSources: Sendable {
             ?? Self.favouriteAuthorsNews(books: books, audiobooks: audiobooks, awaited: awaited)
     }
 
-    /// Each hearted author's next work, in both formats, and the editions
-    /// awaited of theirs: the shape Actualités gives them, so the home opens
-    /// them as it does.
+    /// Each hearted author's next work and the ones out lately, in both
+    /// formats, and the editions awaited of theirs: the shape Actualités gives
+    /// them, so the home opens them as it does. A work out is what the
+    /// morning alert told: tapped, it opens the home, which must show it.
     static func favouriteAuthorsNews(
         books: DiscoveryPage, audiobooks: DiscoveryPage, awaited: [AwaitedEdition]
     ) -> [UpcomingRelease] {
         let works = [(books, BookFormat.book), (audiobooks, BookFormat.audiobook)].flatMap { page, format in
-            page.authors.compactMap { row -> UpcomingRelease? in
-                guard row.author.favorite, let next = row.next else { return nil }
-                return UpcomingRelease(
+            page.authors.flatMap { row -> [UpcomingRelease] in
+                guard row.author.favorite else { return [] }
+                return ([row.next].compactMap { $0 } + row.recent).map { next in UpcomingRelease(
                     id: "author~\(row.author.key)~\(format)~\(next.title)", source: .author, format: format,
                     title: next.title, authors: [row.author.name], date: next.date, coverURL: next.coverURL,
                     seriesName: next.seriesName, volume: next.volume,
@@ -178,7 +179,7 @@ struct HomeReleaseSources: Sendable {
                         portraitURL: row.author.portraitURL
                     ),
                     sagaRating: nil, sagaFavorite: false, favoriteAuthor: true
-                )
+                ) }
             }
         }
         let editions = awaited.filter { $0.favoriteAuthor == true && $0.state == .announced }.map { edition in

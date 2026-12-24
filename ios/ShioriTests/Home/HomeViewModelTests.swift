@@ -20,8 +20,22 @@ struct HomeViewModelTests {
             announced("not-hearted", .author, "2999-01-10", hearted: false),
             announced("gone", .author, "2000-01-01"),
         ]
-        let lined = HomeViewModel.withFavouriteAuthorsNews([], announced: news, today: "2026-12-11")
+        let lined = HomeViewModel.withFavouriteAuthorsNews([], announced: news, today: "2026-12-11", since: "2026-11-11")
         #expect(lined.map(\.id) == ["announced-next-novel", "announced-undated-wait"])
+    }
+
+    /// A work out lately, which the morning alert told, leads the line: the
+    /// alert's tap opens the home.
+    @Test func favouriteAuthorsWorkOutLatelyLeads() {
+        let out = UpcomingRelease(
+            id: "out", source: .author, format: .book, title: "Out", authors: ["Martha Wells"], date: "2026-12-10",
+            coverURL: nil, seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
+            favoriteAuthor: true
+        )
+        let lined = HomeViewModel.withFavouriteAuthorsNews(
+            [.volume(.preview)], announced: [out], today: "2026-12-11", since: "2026-11-11"
+        )
+        #expect(lined.first?.id == "announced-out")
     }
 
     @Test func loadShowsTheDashboardAndItsReleases() async {

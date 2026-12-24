@@ -82,9 +82,13 @@ enum HomeHeroItem: Identifiable {
         var thisMonth: [HomeRelease] = []
         var coming: [(HomeRelease, Int)] = []
         for release in releases where !seen.contains(release.id) {
-            // A favourite author's news stays in "Prochaines sorties": the
-            // hero tells the sagas' volumes and the editions awaited.
-            if case .announced = release { continue }
+            // A favourite author's work to come stays in "Prochaines
+            // sorties": the hero tells it once out, as the morning alert does,
+            // whose tap opens here.
+            if case .announced = release {
+                guard let date = release.date, date.count == 10,
+                      let days = daysFromToday(date, today: today), days <= 0 else { continue }
+            }
             guard let date = release.date else { continue }
             if date.count == 7 {
                 if date == month { thisMonth.append(release) }
@@ -110,6 +114,16 @@ enum HomeHeroItem: Identifiable {
             + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery)
             + popular.prefix(popularLimit).map(HomeHeroItem.popular) + done
             + (prompt.map { [HomeHeroItem.prompt($0)] } ?? [])
+    }
+
+    /// The page of the newest release out, which a release alert told: the
+    /// first release page, out ones leading. Nil when none is out.
+    static func newestReleaseOut(in items: [HomeHeroItem], today: Date = .now) -> HomeHeroItem.ID? {
+        items.first { item in
+            guard case let .release(release) = item, let date = release.date else { return false }
+            if date.count == 7 { return date == localMonth(today) }
+            return (daysFromToday(date, today: today) ?? 1) <= 0
+        }?.id
     }
 
     /// What a release's badge says, as near as the day allows: "Sortie
@@ -214,6 +228,9 @@ struct HomeHeroCarousel: View {
     /// How far the page is pulled down past its top: the backdrops grow by as
     /// much from their foot, so the pull never uncovers what lies above them.
     var pull = HeroPull()
+    /// Changed when a release alert is tapped: the carousel turns to the
+    /// newest release out, which the alert told.
+    var focus: UUID?
 
     @State private var current: HomeHeroItem.ID?
     /// The stars just given on the rating page, drawn at once.
@@ -300,6 +317,12 @@ struct HomeHeroCarousel: View {
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
         .scrollPosition(id: $current)
+        .task(id: focus) {
+            guard focus != nil, let release = HomeHeroItem.newestReleaseOut(in: items) else { return }
+            // Once the pages are laid out: set at once, the pager ignores it.
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation(.smooth(duration: 0.55)) { current = release }
+        }
         #if DEBUG
         .task {
             guard Showcase.heroOpensOnPopular else { return }

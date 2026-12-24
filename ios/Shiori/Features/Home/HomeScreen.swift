@@ -27,6 +27,8 @@ struct HomeScreen: View {
     /// What the dashboard opened: pushed over it on a phone, beside it on an
     /// unfolded iPhone Duo, as Mail shows a message beside its inbox.
     @State private var detail: HomeDetail?
+    /// Set by a release alert tapped: the hero turns to what came out.
+    @State private var heroFocus: UUID?
     /// Regular on the Duo's inner screen, where a detail opens beside the
     /// dashboard rather than over it.
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -99,6 +101,10 @@ struct HomeScreen: View {
             guard let book = books.first(where: { $0.id == request.item }) else { return }
             if request.destination == .progress, book.tracksPages { progressBook = book }
             else { detail = .book(book) }
+        case .release where request.item == nil:
+            // A release alert tapped: the page back at its top, the hero on
+            // the newest release out.
+            heroFocus = UUID()
         case .release:
             guard let release = viewModel.releases.first(where: { $0.id == request.item }) else { return }
             switch release {
@@ -125,7 +131,13 @@ struct HomeScreen: View {
         }
         .task(id: widgetRoute) {
             guard let request = widgetRoute else { return }
-            if viewModel.dashboard == nil { await viewModel.load() }
+            if viewModel.dashboard == nil {
+                await viewModel.load()
+            } else if request.destination == .release, request.item == nil {
+                // What the alert told may have come out since the releases on
+                // screen were read.
+                await viewModel.reloadReleases()
+            }
             guard !Task.isCancelled else { return }
             widgetRoute = nil
             openWidget(request)
@@ -421,6 +433,7 @@ struct HomeScreen: View {
                     recommendations: viewModel.recommendations,
                     releases: viewModel.releases,
                     seenReleases: viewModel.hiddenReleases,
+                    heroFocus: heroFocus,
                     prompt: viewModel.shownPrompt,
                     discoveries: viewModel.discoveries,
                     popular: viewModel.popular,
