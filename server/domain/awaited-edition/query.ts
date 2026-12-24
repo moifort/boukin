@@ -2,6 +2,7 @@ import { isRecommended, recommendedAwaitedOf } from '~/domain/awaited-edition/bu
 import * as repository from '~/domain/awaited-edition/infrastructure/repository'
 import type {
   AwaitedEdition,
+  AwaitedEditionId,
   AwaitedSource,
   EditionPassState,
   EditionWatch,
@@ -11,6 +12,9 @@ import { ReleaseQuery } from '~/domain/release/query'
 import type { UserId } from '~/domain/shared/types'
 
 export namespace AwaitedEditionQuery {
+  export const byId = (userId: UserId, id: AwaitedEditionId): Promise<AwaitedEdition | undefined> =>
+    repository.findById(userId, id)
+
   export const byUser = (userId: UserId): Promise<AwaitedEdition[]> =>
     repository.findAllByUser(userId)
 

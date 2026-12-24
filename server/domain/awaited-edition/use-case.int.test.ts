@@ -1030,6 +1030,94 @@ describe('the editions awaited', () => {
     expect(await AwaitedEditionUseCase.stopAwaiting(reader, view.id)).toBe(true)
     expect(fake.snapshot('awaited-editions').size).toBe(0)
   })
+
+  test('offerForBook, describe, stopAwaiting and single-format awaited read only matching editions and releases', async () => {
+    // Seed 20 awaited editions (10 book, 10 audiobook) and 20 releases so
+    // any full-list release scan or shelf scan stands out clearly.
+    const bookIds: string[] = []
+    for (let index = 0; index < 20; index++) {
+      const format = index < 10 ? 'book' : 'audiobook'
+      const key = `awaited-title-${index}--author-${index}--${format}--fr`
+      const id = `${reader}--${key}`
+      bookIds.push(id)
+      fake.seed('awaited-editions', id, {
+        id,
+        userId: reader,
+        format,
+        language: 'fr',
+        source: {
+          ownerId: reader,
+          title: `Awaited Title ${index}`,
+          authors: [`Author ${index}`],
+          language: 'en',
+        },
+        watchKey: key,
+        awaitedAt: now,
+      })
+      fake.seed('releases', key, {
+        key,
+        title: `Awaited Title ${index}`,
+        author: `Author ${index}`,
+        originalLanguage: 'en',
+        format,
+        language: 'fr',
+        checkedAt: now,
+        found: index < 10 ? undefined : { title: `Awaited Title ${index}`, date: '2027-06-01' },
+        descriptions: {
+          fr: {
+            description: {
+              book: {
+                title: `Awaited Title ${index}`,
+                synopsis: 'Synopsis.',
+                coverUrl: 'https://covers.example/awaited.jpg',
+              },
+              narrators: [],
+            },
+            describedAt: now,
+            describedFrom: `awaited-title-${index}~en`,
+          },
+        },
+      })
+    }
+    const unawaitedBookId = await stock(reader)
+
+    // 1. offerForBook on a book not awaited: 1 book docRead + 1 awaited query,
+    //    0 release docReads and 0 shelf scans (previously 20 release docReads + shelf).
+    startFakeRequest()
+    let [docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
+    const offer = await AwaitedEditionUseCase.offerForBook(reader, unawaitedBookId, 'fr', now)
+    expect(offer?.awaited).toEqual([])
+    expect(fake.docReads - docReads).toBe(1)
+    expect(fake.queryReads - queryReads).toBe(1)
+    expect(fake.queriedDocs - queriedDocs).toBe(20)
+
+    // 2. single-format awaited('book'): reads only the 10 book releases, not the 10 audiobook ones
+    //    (and skips shelf scan since none of the book editions are found).
+    startFakeRequest()
+    ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
+    const bookViews = await AwaitedEditionUseCase.awaited(reader, 'book', now)
+    expect(bookViews).toHaveLength(10)
+    expect(fake.docReads - docReads).toBe(10)
+    expect(fake.queryReads - queryReads).toBe(1)
+    expect(fake.queriedDocs - queriedDocs).toBe(20)
+
+    // 3. describe(id): reads 1 awaited-edition doc + 1 release doc (0 queries, previously 20+20).
+    startFakeRequest()
+    ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
+    const described = await AwaitedEditionUseCase.describe(reader, bookIds[0] as never, 'fr', now)
+    expect(typeof described).toBe('object')
+    expect(fake.docReads - docReads).toBe(2)
+    expect(fake.queryReads - queryReads).toBe(0)
+    expect(fake.queriedDocs - queriedDocs).toBe(0)
+
+    // 4. stopAwaiting(id): reads 1 awaited-edition doc (0 queries, previously 20 queriedDocs).
+    startFakeRequest()
+    ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
+    expect(await AwaitedEditionUseCase.stopAwaiting(reader, bookIds[0] as never)).toBe(true)
+    expect(fake.docReads - docReads).toBe(1)
+    expect(fake.queryReads - queryReads).toBe(0)
+    expect(fake.queriedDocs - queriedDocs).toBe(0)
+  })
 })
 
 // The pass used to read every edition awaited and every watch behind them,
