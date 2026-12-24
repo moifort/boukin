@@ -287,14 +287,25 @@ export type ReleaseDescription = {
 /** The watch keys of each kind, as the hourly pass groups them. */
 export type WatchKeys = { sagas: string[]; authors: string[]; narrators: string[] }
 
+/** Epoch milliseconds of each followed watch's last `checkedAt`, by kind. */
+export type WatchCheckedAt = {
+  sagas: Record<string, number>
+  authors: Record<string, number>
+  narrators: Record<string, number>
+}
+
 /** What the hourly pass leaves for the next one, so that it asks Firestore for
- *  what can be due rather than for every watch: the keys every reader followed,
- *  and among them the ones that had no watch yet. Watches are only ever
- *  written, never deleted, so a key with no watch now either had none then or
- *  was not followed then. */
+ *  what can be due rather than for every watch or any unfollowed stale watch:
+ *  the keys every reader followed, the ones without a watch yet, each followed
+ *  watch's last `checkedAt`, and the furthest volumes already known to be
+ *  covered by a saga's watch. Watches are only ever written forward in time
+ *  and never deleted, so a key whose recorded `checkedAt` is fresher than its
+ *  interval cannot be stale yet. */
 export type DiscoveryPassState = {
   followed: WatchKeys
   unwatched: WatchKeys
+  checkedAt?: WatchCheckedAt
+  covered?: Record<string, number[]>
   savedAt: Date
 }
 

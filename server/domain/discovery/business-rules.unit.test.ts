@@ -35,7 +35,9 @@ import {
   sagasByAuthorOf,
   sagasToListOnAudible,
   shownVolumeOf,
+  staleKeysOf,
   volumeCoverFoundOf,
+  WATCH_EVERY_MS,
   watchedAuthorsOf,
   watchedSagasOf,
   watchIsStale,
@@ -1236,14 +1238,35 @@ describe('passStateUnchanged', () => {
     authors,
     narrators,
   })
-  const state = (followed = keys(['a', 'b'], ['x']), unwatched = keys(['b'])) => ({
+  const checkedAt = (
+    sagas: Record<string, number> = { a: 1_000 },
+    authors: Record<string, number> = { x: 2_000 },
+    narrators: Record<string, number> = {},
+  ) => ({ sagas, authors, narrators })
+  const state = (
+    followed = keys(['a', 'b'], ['x']),
+    unwatched = keys(['b']),
+    recorded = checkedAt(),
+    covered?: Record<string, number[]>,
+  ) => ({
     followed,
     unwatched,
+    checkedAt: recorded,
+    ...(covered ? { covered } : {}),
     savedAt: new Date('2026-11-21T10:15:00Z'),
   })
 
   test('a pass with no state before it is always saved', () => {
     expect(passStateUnchanged(undefined, state())).toBe(false)
+  })
+
+  test('a legacy state without checkedAt is always upgraded', () => {
+    const legacy = {
+      followed: keys(['a', 'b'], ['x']),
+      unwatched: keys(['b']),
+      savedAt: new Date('2026-11-21T10:15:00Z'),
+    }
+    expect(passStateUnchanged(legacy, state())).toBe(false)
   })
 
   test('the same keys, in another order and saved later, are unchanged', () => {
@@ -1261,6 +1284,56 @@ describe('passStateUnchanged', () => {
 
   test('a narrator newly followed changes it', () => {
     expect(passStateUnchanged(state(), state(keys(['a', 'b'], ['x'], ['n'])))).toBe(false)
+  })
+
+  test('a newer checkedAt timestamp or covered volume changes it', () => {
+    expect(passStateUnchanged(state(), state(undefined, undefined, checkedAt({ a: 2_000 })))).toBe(
+      false,
+    )
+    expect(passStateUnchanged(state(), state(undefined, undefined, undefined, { a: [3] }))).toBe(
+      false,
+    )
+  })
+})
+
+describe('staleKeysOf', () => {
+  const now = new Date('2026-12-24T12:00:00Z')
+  const followed = {
+    sagas: ['fresh', 'stale', 'missing'],
+    authors: ['a-fresh'],
+    narrators: ['n-stale'],
+  }
+
+  test('returns every followed key when the pass state lacks checkedAt', () => {
+    expect(staleKeysOf(followed, undefined, now)).toEqual(followed)
+    expect(
+      staleKeysOf(
+        followed,
+        { followed, unwatched: { sagas: [], authors: [], narrators: [] }, savedAt: now },
+        now,
+      ),
+    ).toEqual(followed)
+  })
+
+  test('returns only keys whose recorded checkedAt is missing or past its interval', () => {
+    const state = {
+      followed,
+      unwatched: { sagas: ['missing'], authors: [], narrators: [] },
+      checkedAt: {
+        sagas: {
+          fresh: now.getTime() - 10 * 86_400_000,
+          stale: now.getTime() - WATCH_EVERY_MS - 1,
+        },
+        authors: { 'a-fresh': now.getTime() - 30 * 86_400_000 },
+        narrators: { 'n-stale': now.getTime() - 8 * 86_400_000 },
+      },
+      savedAt: now,
+    }
+    expect(staleKeysOf(followed, state, now)).toEqual({
+      sagas: ['stale', 'missing'],
+      authors: [],
+      narrators: ['n-stale'],
+    })
   })
 })
 
