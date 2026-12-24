@@ -22,6 +22,7 @@ import type {
 } from '~/domain/kindle/types'
 import { seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
+import { withoutEditionMention } from '~/domain/shared/saga-title'
 import type { UserId } from '~/domain/shared/types'
 import { isPresent, optionally } from '~/utils/input'
 import { slugify } from '~/utils/slug'
@@ -76,9 +77,6 @@ export const isAmazonDocument = ({
   (authors.length > 0 && authors.every((name) => AMAZON_AUTHOR.test(name.trim()))) ||
   DEVICE_GUIDE.test(title)
 
-/** What Amazon appends to the title of a translated edition. */
-const EDITION_SUFFIX = /\s*\((?:[A-Za-zÀ-ÿ]+ Edition|[EÉ]dition [A-Za-zÀ-ÿ]+)\)\s*$/i
-
 /** The word a saga's volume number follows, in the languages the stores sell. */
 const VOLUME_WORD = String.raw`(?:tome|t\.|livre|volume|vol\.|book|band|libro)`
 const SEPARATOR = String.raw`\s*[-–—:]\s*`
@@ -121,7 +119,7 @@ const SAGA_PATTERNS: RegExp[] = [
 type Split = { title: string; series?: { name: string; volume?: number } }
 
 export const sagaOf = (rawTitle: string): Split => {
-  const title = rawTitle.replace(EDITION_SUFFIX, '').trim()
+  const title = withoutEditionMention(rawTitle).trim()
   for (const pattern of SAGA_PATTERNS) {
     const groups = title.match(pattern)?.groups
     if (!groups) continue

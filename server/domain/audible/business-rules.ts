@@ -35,7 +35,7 @@ import { isAudioSeries, seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/s
 import type { SagaKey, VolumeNumber as VolumeNumberValue } from '~/domain/series/types'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
-import { titleWithoutSaga } from '~/domain/shared/saga-title'
+import { titleWithoutSaga, withoutEditionMention } from '~/domain/shared/saga-title'
 import type {
   AuthorName as AuthorNameValue,
   UserId,
@@ -265,17 +265,13 @@ export const heardByAsin = (
 ): ReadonlyMap<string, LastPosition> =>
   new Map(positions.map((position) => [position.asin, position]))
 
-/** What a few publishers append to a title or a saga's name on Audible,
- *  "(French Edition)", when the language is a field of its own. */
-const EDITION_MENTION = /\s*\((?:\p{L}+ Edition|[EÉ]dition \p{L}+)\)\s*$/iu
-
 /** The title alone. Audible keeps the saga in a field of its own, but some
  *  publishers repeat it in the title — "System Universe - Torith - Tome 2",
  *  "La Trilogie Baryonique - Tome 1 : La Tragédie de l'Orque". */
 export const titleOf = (item: AudibleItem): string =>
   titleWithoutSaga(
-    item.title.replace(EDITION_MENTION, ''),
-    item.series?.name?.replace(EDITION_MENTION, ''),
+    withoutEditionMention(item.title),
+    item.series?.name && withoutEditionMention(item.series.name),
   )
 
 /** The saga the title belongs to, keyed the way a scan keys a recording — the
@@ -288,7 +284,7 @@ const seriesMembershipOf = (
   item: AudibleItem,
   authors: readonly AuthorNameValue[],
 ): ImportableBook['series'] => {
-  const name = optionally(item.series?.name?.replace(EDITION_MENTION, '').trim(), SeriesName)
+  const name = optionally(withoutEditionMention(item.series?.name ?? '').trim(), SeriesName)
   if (!name || authors.length === 0) return undefined
   return {
     saga: seriesKeyOf(name, authors[0], 'audiobook'),

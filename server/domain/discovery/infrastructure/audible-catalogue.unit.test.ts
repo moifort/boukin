@@ -278,6 +278,16 @@ describe('audibleEditionOf', () => {
   })
 
   // A namesake, or the same title recorded in another language, is not it.
+  test('finds a recording the store sells with its edition in the title', async () => {
+    storesAnswer({
+      fr: { search: [neuromancien(FR_ASIN, { title: 'Neuromancien (French Edition)' })] },
+    })
+
+    expect(await audibleEditionOf('Neuromancien', 'William Gibson', 'fr')).toMatchObject({
+      title: 'Neuromancien',
+    })
+  })
+
   test('answers unknown when no recording carries that title, author and language', async () => {
     storesAnswer({
       fr: {

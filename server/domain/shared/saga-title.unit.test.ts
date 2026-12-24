@@ -1,5 +1,19 @@
 import { describe, expect, test } from 'bun:test'
-import { titleWithoutSaga } from '~/domain/shared/saga-title'
+import { titleWithoutSaga, withoutEditionMention } from '~/domain/shared/saga-title'
+
+describe('withoutEditionMention', () => {
+  test('drops the language a translated edition is sold under', () => {
+    expect(withoutEditionMention('Solo Leveling (French Edition)')).toBe('Solo Leveling')
+    expect(withoutEditionMention('Outsphere (Édition française)')).toBe('Outsphere')
+  })
+
+  test('keeps what sets a recording apart, and a name that is nothing else', () => {
+    expect(withoutEditionMention('Harry Potter (Full-Cast Edition)')).toBe(
+      'Harry Potter (Full-Cast Edition)',
+    )
+    expect(withoutEditionMention('(French Edition)')).toBe('(French Edition)')
+  })
+})
 
 describe('titleWithoutSaga', () => {
   test('drops the saga and the volume written in front of the title', () => {
