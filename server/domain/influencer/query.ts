@@ -2,7 +2,8 @@ import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
 import { profileLinksOf, recommendationsRead } from '~/domain/influencer/business-rules'
 import * as repository from '~/domain/influencer/infrastructure/repository'
-import type { InfluencerProfile } from '~/domain/influencer/types'
+import type { InfluencerCatalogue, InfluencerProfile } from '~/domain/influencer/types'
+import type { Language } from '~/domain/shared/language'
 import type { PersonName, UserId } from '~/domain/shared/types'
 
 export namespace InfluencerQuery {
@@ -27,8 +28,27 @@ export namespace InfluencerQuery {
       handle,
       platforms,
       links: profileLinksOf(platforms, handle),
+      sighted: sighting !== undefined,
       recommendedCount: books.length,
       ...recommendationsRead(books),
     }
   }
+
+  /** What the web said of an account in this language, if anyone asked. */
+  export const catalogue = (
+    key: InfluencerProfile['key'],
+    language: Language,
+  ): Promise<InfluencerCatalogue | undefined> => repository.findCatalogue(key, language)
+
+  /** The catalogues of these accounts in this language, in one getAll. */
+  export const catalogues = (
+    keys: readonly InfluencerProfile['key'][],
+    language: Language,
+  ): Promise<InfluencerCatalogue[]> => repository.findCatalogues(keys, language)
+
+  /** The accounts the reader met. */
+  export const sightings = (userId: UserId) => repository.findAllBy(userId)
+
+  /** How many accounts the reader met: one aggregation. */
+  export const count = (userId: UserId): Promise<number> => repository.countBy(userId)
 }

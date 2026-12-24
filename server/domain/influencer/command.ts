@@ -1,8 +1,37 @@
 import { recommenderKeyOf } from '~/domain/book/primitives'
-import { platformsAfter } from '~/domain/influencer/business-rules'
+import type { RecommenderKey } from '~/domain/book/types'
+import { accountsAfter, avatarSourcesOf, platformsAfter } from '~/domain/influencer/business-rules'
+import { copiedAvatar } from '~/domain/influencer/infrastructure/avatar'
 import * as repository from '~/domain/influencer/infrastructure/repository'
-import type { SocialPlatform } from '~/domain/influencer/types'
+import { InfluencerBiography } from '~/domain/influencer/primitives'
+import { influencerPrompt } from '~/domain/influencer/prompts'
+import { INFLUENCER_SCHEMA, type InfluencerOutput } from '~/domain/influencer/schemas'
+import {
+  type InfluencerAccount,
+  type InfluencerCatalogue,
+  SOCIAL_PLATFORMS,
+  type SocialPlatform,
+} from '~/domain/influencer/types'
+import type { Language } from '~/domain/shared/language'
+import { PersonName as PersonNameOf } from '~/domain/shared/primitives'
 import type { PersonName, UserId } from '~/domain/shared/types'
+import { generate } from '~/system/gemini'
+import { withinDailyCap } from '~/system/gemini/daily-cap'
+import type { AiStepUsage } from '~/system/gemini/usage'
+import { createLogger } from '~/system/logger'
+import { isSubscriptionRequired, requireSubscriber } from '~/system/subscriber-gate'
+import { isPresent, optionally } from '~/utils/input'
+
+const logger = createLogger('influencer')
+
+/** Accounts looked up a day, for every reader together: about €0.05 each. */
+export const INFLUENCER_DAILY_CAP = 30
+
+const accountOf = ({ platform, handle }: InfluencerOutput['accounts'][number]) => {
+  const known = SOCIAL_PLATFORMS.find((value) => value === platform && value !== 'other')
+  const name = optionally(handle, PersonNameOf)
+  return known && name ? { platform: known, handle: name } : undefined
+}
 
 export namespace InfluencerCommand {
   /** The reader scanned a screenshot this account posted, on this network when
@@ -22,6 +51,71 @@ export namespace InfluencerCommand {
       platforms: platformsAfter(known?.platforms ?? [], platform),
       lastSeenAt: new Date(),
     })
+  }
+
+  /** Ask the web who an account is, once for every reader in this language:
+   *  its handle on the other networks (kept only when a source links them),
+   *  two sentences on it, and its picture, copied into the app's storage.
+   *  One grounded call, within the day's cap for the whole app.
+   *
+   *  Never throws: the page draws the reader's books. An answer with nothing
+   *  in it, or a failed call, is remembered as a miss and no opening asks
+   *  again for a month. Refused for a caller without Premium, or past the
+   *  day's cap, nothing is stored and a later opening asks again. */
+  export const catalogueFromWeb = async (
+    key: RecommenderKey,
+    seen: readonly InfluencerAccount[],
+    language: Language,
+    at: Date = new Date(),
+  ): Promise<{ catalogue?: InfluencerCatalogue; usage?: AiStepUsage }> => {
+    try {
+      await requireSubscriber()
+    } catch (error) {
+      if (isSubscriptionRequired(error)) return {}
+      throw error
+    }
+    if (!(await withinDailyCap('influencer', INFLUENCER_DAILY_CAP, at))) return {}
+    const missed: InfluencerCatalogue = {
+      key,
+      language,
+      accounts: [...seen],
+      missedAt: at,
+    }
+    try {
+      const { value, usage } = await generate<InfluencerOutput>({
+        step: 'influencer',
+        parts: [{ text: influencerPrompt([...seen], language) }],
+        responseSchema: INFLUENCER_SCHEMA,
+        grounded: true,
+      })
+      const accounts = accountsAfter(seen, value.accounts.map(accountOf).filter(isPresent))
+      const biography = optionally(value.biography ?? undefined, InfluencerBiography)
+      const avatarPath = await copiedAvatar(
+        key,
+        avatarSourcesOf(value.avatarUrl ?? undefined, accounts),
+      )
+      const found =
+        biography !== undefined || avatarPath !== undefined || accounts.length > seen.length
+      const catalogue: InfluencerCatalogue = found
+        ? { key, language, accounts, biography, avatarPath, cataloguedAt: at }
+        : missed
+      return { catalogue: await saved(catalogue), usage }
+    } catch (error) {
+      if (isSubscriptionRequired(error)) return {}
+      logger.error('influencer catalogue generation failed', { error, key })
+      return { catalogue: await saved(missed) }
+    }
+  }
+
+  /** Stores the catalogue, logging a failed write rather than failing the
+   *  page: the reader still sees what was found. */
+  const saved = async (catalogue: InfluencerCatalogue): Promise<InfluencerCatalogue> => {
+    try {
+      await repository.saveCatalogue(catalogue)
+    } catch (error) {
+      logger.warn('influencer catalogue not recorded', { error, key: catalogue.key })
+    }
+    return catalogue
   }
 
   export const deleteAllForUser = (userId: UserId): Promise<void> =>

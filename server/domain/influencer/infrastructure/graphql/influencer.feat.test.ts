@@ -10,6 +10,24 @@ mock.module('~/system/object-store', () => ({
   objectStore: () => ({ downloadUrl: async () => 'https://fake.store/cover' }),
 }))
 
+let calls = 0
+mock.module('~/system/gemini', () => ({
+  generate: async () => {
+    calls += 1
+    return {
+      value: {
+        accounts: [{ platform: 'instagram', handle: '@lea.lit' }],
+        biography: 'Fantasy et SF. Une critique chaque dimanche.',
+        avatarUrl: null,
+      },
+      usage: { promptTokens: 10, outputTokens: 5, thinkingTokens: 20, searches: 1 },
+    }
+  },
+}))
+mock.module('~/domain/influencer/infrastructure/avatar', () => ({
+  copiedAvatar: async () => 'influencers/lea',
+}))
+
 const { schema } = await import('~/domain/shared/graphql/schema')
 
 const userId = 'reader-1' as UserId
@@ -17,7 +35,17 @@ let fake = resetFakeFirestore()
 
 beforeEach(() => {
   fake = resetFakeFirestore()
+  calls = 0
 })
+
+const sightLea = () =>
+  fake.seed('influencer-sightings', `${userId}~@lecturesdelea`, {
+    userId,
+    key: '@lecturesdelea',
+    handle: '@lecturesdelea',
+    platforms: ['tiktok'],
+    lastSeenAt: new Date('2026-12-01'),
+  })
 
 const execute = (source: string) => graphql({ schema, source, contextValue: { event: {}, userId } })
 
@@ -86,8 +114,9 @@ describe('influencer', () => {
     expect(result.data?.influencer).toBeNull()
   })
 
-  // The sighting, and the books by an equality on their recommender: never the library.
-  test('reads one document and one query', async () => {
+  // The sighting, the reader's profile for their language, and the books by an
+  // equality on their recommender: never the library.
+  test('reads two documents and one query', async () => {
     await addRecommended('Dune', '@lecturesdelea')
 
     startFakeRequest()
@@ -95,6 +124,61 @@ describe('influencer', () => {
     await execute('{ influencer(name: "@lecturesdelea") { handle toRead { title } } }')
 
     expect(fake.queryReads - before.queries).toBe(1)
-    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.docReads - before.docs).toBe(2)
+  })
+
+  test('answers at once, then looks the account up when asked to wait', async () => {
+    sightLea()
+    await addRecommended('Dune', '@lecturesdelea')
+    const ask = (wait: boolean) =>
+      execute(`{ influencer(name: "@lecturesdelea", waitForCatalogue: ${wait}) {
+        awaitingCatalogue biography avatarUrl links { platform url }
+      } }`)
+
+    const quick = await ask(false)
+    const full = await ask(true)
+
+    expect(quick.data?.influencer).toEqual({
+      awaitingCatalogue: true,
+      biography: null,
+      avatarUrl: null,
+      links: [{ platform: 'TIKTOK', url: 'https://www.tiktok.com/@lecturesdelea' }],
+    })
+    expect(full.errors).toBeUndefined()
+    expect(full.data?.influencer).toEqual({
+      awaitingCatalogue: false,
+      biography: 'Fantasy et SF. Une critique chaque dimanche.',
+      avatarUrl: 'https://fake.store/cover',
+      links: [
+        { platform: 'TIKTOK', url: 'https://www.tiktok.com/@lecturesdelea' },
+        { platform: 'INSTAGRAM', url: 'https://www.instagram.com/lea.lit/' },
+      ],
+    })
+    expect(calls).toBe(1)
+  })
+
+  test('lists the accounts met that recommend a book, and counts them for the Library', async () => {
+    sightLea()
+    await addRecommended('Dune', '@lecturesdelea')
+
+    const result = await execute(`{
+      influencers(order: NAME) { handle platforms avatarUrl recommendedCount books { title } }
+      libraryShelves { influencerCount }
+    }`)
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data).toEqual({
+      influencers: [
+        {
+          handle: '@lecturesdelea',
+          platforms: ['TIKTOK'],
+          avatarUrl: null,
+          recommendedCount: 1,
+          books: [{ title: 'Dune' }],
+        },
+      ],
+      libraryShelves: { influencerCount: 1 },
+    })
+    expect(calls).toBe(0)
   })
 })

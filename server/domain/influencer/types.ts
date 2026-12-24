@@ -1,5 +1,8 @@
+import type { Brand } from 'ts-brand'
 import type { Book, RecommenderKey } from '~/domain/book/types'
+import type { Language } from '~/domain/shared/language'
 import type { PersonName, UserId } from '~/domain/shared/types'
+import type { ObjectPath } from '~/system/object-store/types'
 
 /** Where a screenshot the reader scanned was posted, as the scan read it off the
  *  interface. `other` for a network the app has no address for. */
@@ -31,6 +34,29 @@ export type InfluencerSighting = {
 /** One network's address for an account. */
 export type InfluencerLink = { platform: SocialPlatform; url: string }
 
+/** The account's handle on one network: one person often signs differently on
+ *  each, `@lecturesdelea` on TikTok and `@lea.lit` on Instagram. */
+export type InfluencerAccount = { platform: SocialPlatform; handle: PersonName }
+
+/** Two sentences on who an account is and what they read, in the reader's
+ *  language. */
+export type InfluencerBiography = Brand<string, 'InfluencerBiography'>
+
+/** What the web says of an account, asked once for every reader and kept per
+ *  language: its handle on each network, a short biography and its picture,
+ *  copied into the app's storage because the networks' own links expire. Holds
+ *  no reference to any reader. A failed lookup is remembered as `missedAt`, and
+ *  no opening asks again for a month. */
+export type InfluencerCatalogue = {
+  key: RecommenderKey
+  language: Language
+  accounts: InfluencerAccount[]
+  biography?: InfluencerBiography
+  avatarPath?: ObjectPath
+  cataloguedAt?: Date
+  missedAt?: Date
+}
+
 /** What an influencer's page shows: the account and the reader's books it
  *  recommended, read apart from what is still to come. */
 export type InfluencerProfile = {
@@ -42,4 +68,15 @@ export type InfluencerProfile = {
   read: Book[]
   recommendedCount: number
   averageRating?: number
+  /** The reader scanned one of its posts: only then is the web asked about it.
+   *  A name typed by hand on a book is somebody the web cannot tell apart. */
+  sighted: boolean
+}
+
+/** The page as it is drawn: the profile and what the web says of the account. */
+export type InfluencerPage = InfluencerProfile & {
+  biography?: InfluencerBiography
+  avatarPath?: ObjectPath
+  /** Nobody looked the account up yet, and the page did not wait for it. */
+  awaitingCatalogue: boolean
 }

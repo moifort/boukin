@@ -1,5 +1,10 @@
 import type { Book } from '~/domain/book/types'
-import type { InfluencerLink, SocialPlatform } from '~/domain/influencer/types'
+import type {
+  InfluencerAccount,
+  InfluencerCatalogue,
+  InfluencerLink,
+  SocialPlatform,
+} from '~/domain/influencer/types'
 
 /** The address of an account on one network, built from its handle; none for
  *  a handle with a space in it, a channel's display name rather than a handle,
@@ -68,4 +73,66 @@ export const recommendationsRead = (
       ? undefined
       : Math.round((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) * 10) / 10
   return { toRead, read, ...(averageRating === undefined ? {} : { averageRating }) }
+}
+
+/** A failed lookup is asked again after this many days. */
+export const CATALOGUE_RETRY_DAYS = 30
+
+/** Whether the web is to be asked about an account: never once described, and
+ *  not within a month of a lookup that found nothing. */
+export const isWorthCataloguing = (known: InfluencerCatalogue | undefined, now: Date): boolean => {
+  if (!known) return true
+  if (known.cataloguedAt) return false
+  if (!known.missedAt) return true
+  return now.getTime() - known.missedAt.getTime() >= CATALOGUE_RETRY_DAYS * 86_400_000
+}
+
+/** The account's handle on each network: what the screenshots showed first,
+ *  then what the web linked to it, one per network. A handle the app can build
+ *  no address from is dropped, unless a screenshot showed it. */
+export const accountsAfter = (
+  seen: readonly InfluencerAccount[],
+  found: readonly InfluencerAccount[],
+): InfluencerAccount[] => {
+  const accounts: InfluencerAccount[] = []
+  for (const account of seen)
+    if (!accounts.some((known) => known.platform === account.platform)) accounts.push(account)
+  for (const account of found)
+    if (
+      !accounts.some((known) => known.platform === account.platform) &&
+      profileLinkOf(account.platform, account.handle)
+    )
+      accounts.push(account)
+  return accounts
+}
+
+/** Every network's address, each from the account's own handle there. */
+export const linksOfAccounts = (accounts: readonly InfluencerAccount[]): InfluencerLink[] =>
+  accounts.flatMap(({ platform, handle }) => {
+    const url = profileLinkOf(platform, handle)
+    return url ? [{ platform, url }] : []
+  })
+
+/** The networks unavatar.io reads a profile picture from. */
+const AVATAR_NETWORKS: readonly SocialPlatform[] = [
+  'tiktok',
+  'instagram',
+  'youtube',
+  'x',
+  'bluesky',
+]
+
+/** Where the account's picture may be fetched, the likeliest first: the
+ *  address the web gave, then unavatar.io for each of its accounts. */
+export const avatarSourcesOf = (
+  avatarUrl: string | undefined,
+  accounts: readonly InfluencerAccount[],
+): string[] => {
+  const given = avatarUrl?.startsWith('https://') ? [avatarUrl] : []
+  const read = accounts.flatMap(({ platform, handle }) => {
+    const bare = handle.trim().replace(/^@/u, '')
+    if (!AVATAR_NETWORKS.includes(platform) || bare === '' || /\s/u.test(bare)) return []
+    return [`https://unavatar.io/${platform}/${encodeURIComponent(bare)}?fallback=false`]
+  })
+  return [...given, ...read]
 }

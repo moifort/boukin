@@ -1,11 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import type { Book } from '~/domain/book/types'
 import {
+  accountsAfter,
+  avatarSourcesOf,
+  isWorthCataloguing,
+  linksOfAccounts,
   platformsAfter,
   profileLinkOf,
   profileLinksOf,
   recommendationsRead,
 } from '~/domain/influencer/business-rules'
+import type { InfluencerAccount, InfluencerCatalogue } from '~/domain/influencer/types'
 
 const aBook = (overrides: Record<string, unknown> = {}): Book =>
   ({
@@ -82,5 +87,72 @@ describe('the recommended books as the page reads them', () => {
 
     expect(recommendationsRead(books).averageRating).toBe(3.7)
     expect(recommendationsRead([aBook()]).averageRating).toBeUndefined()
+  })
+})
+
+const lea = (platform: 'tiktok' | 'instagram' | 'youtube', handle: string) =>
+  ({ platform, handle }) as InfluencerAccount
+
+describe('whether an account is looked up on the web', () => {
+  const now = new Date('2026-12-24T00:00:00.000Z')
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000)
+  const known = (overrides: Partial<InfluencerCatalogue>) =>
+    ({ key: '@lea', language: 'fr', accounts: [], ...overrides }) as InfluencerCatalogue
+
+  test('when nobody asked yet', () => {
+    expect(isWorthCataloguing(undefined, now)).toBe(true)
+  })
+
+  test('never again once described', () => {
+    expect(isWorthCataloguing(known({ cataloguedAt: daysAgo(400) }), now)).toBe(false)
+  })
+
+  test('a month after a lookup that found nothing', () => {
+    expect(isWorthCataloguing(known({ missedAt: daysAgo(29) }), now)).toBe(false)
+    expect(isWorthCataloguing(known({ missedAt: daysAgo(30) }), now)).toBe(true)
+  })
+})
+
+describe('the accounts of one person', () => {
+  test('keep what the screenshots showed, then one more per network the web linked', () => {
+    const seen = [lea('tiktok', '@lecturesdelea')]
+    const found = [
+      lea('tiktok', '@someone-else'),
+      lea('instagram', '@lea.lit'),
+      lea('instagram', '@lea.again'),
+      lea('youtube', 'Les lectures de Léa'),
+    ]
+
+    expect(accountsAfter(seen, found)).toEqual([
+      lea('tiktok', '@lecturesdelea'),
+      lea('instagram', '@lea.lit'),
+    ])
+  })
+
+  test('link each network to its own handle', () => {
+    expect(
+      linksOfAccounts([lea('tiktok', '@lecturesdelea'), lea('instagram', '@lea.lit')]),
+    ).toEqual([
+      { platform: 'tiktok', url: 'https://www.tiktok.com/@lecturesdelea' },
+      { platform: 'instagram', url: 'https://www.instagram.com/lea.lit/' },
+    ])
+  })
+})
+
+describe('where a profile picture is fetched', () => {
+  test('the address the web gave first, then unavatar.io per network it reads', () => {
+    expect(
+      avatarSourcesOf('https://cdn.example/lea.jpg', [
+        lea('tiktok', '@lecturesdelea'),
+        { platform: 'threads', handle: '@lea' } as InfluencerAccount,
+      ]),
+    ).toEqual([
+      'https://cdn.example/lea.jpg',
+      'https://unavatar.io/tiktok/lecturesdelea?fallback=false',
+    ])
+  })
+
+  test('never an address that is not https', () => {
+    expect(avatarSourcesOf('http://cdn.example/lea.jpg', [])).toEqual([])
   })
 })

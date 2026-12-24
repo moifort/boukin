@@ -61,6 +61,7 @@ const perReader: Record<string, (userId: UserId) => string> = {
 const shared = new Set([
   'acclaimed-charts',
   'admin-metrics',
+  'ai-daily-calls',
   'ai-usage',
   'author-misses',
   'author-watches',
@@ -70,6 +71,7 @@ const shared = new Set([
   'edition-pass',
   'edition-watches',
   'grounding-months',
+  'influencers',
   'kindle-titles',
   'narrator-watches',
   'narrators',

@@ -3,6 +3,7 @@ import { AwardMentionType } from '~/domain/award/infrastructure/graphql/types'
 import { BookFormatEnum, GenreEnum, heldAs } from '~/domain/book/infrastructure/graphql/enums'
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import type { BookView } from '~/domain/book/types'
+import { InfluencerQuery } from '~/domain/influencer/query'
 import type {
   GenreShelf,
   LibraryShelves,
@@ -142,6 +143,13 @@ LibraryShelvesType.implement({
         'with their faces: their entries in one getAll. Empty when the view holds no ' +
         'audiobook.',
       resolve: (shelves) => LibraryUseCase.narrators(shelves.userId, shelves.view),
+    }),
+    influencerCount: t.field({
+      type: 'Count',
+      description:
+        'How many accounts the reader scanned a post of: the app offers the « Influenceurs » ' +
+        'row past ten. One aggregation, whatever the view.',
+      resolve: async (shelves) => Count(await InfluencerQuery.count(shelves.userId)),
     }),
   }),
 })

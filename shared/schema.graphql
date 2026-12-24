@@ -2381,6 +2381,22 @@ type FollowedAuthorPage {
 }
 
 """
+An account in the Library’s list of influencers: its picture and the reader’s books it recommended.
+"""
+type FollowedInfluencer {
+  """Its profile picture, signed. Null until looked up, or when none."""
+  avatarUrl: String
+
+  """Its recommendations still to read, then those read; 20 at most."""
+  books: [Book!]!
+  handle: PersonName!
+  platforms: [SocialPlatform!]!
+
+  """The reader’s books it recommended."""
+  recommendedCount: Count!
+}
+
+"""
 Who reads recordings the reader holds. Derived from the books on every request, never stored.
 """
 type FollowedNarrator {
@@ -3476,19 +3492,34 @@ type ImportableKindleBook {
 }
 
 """
-An account the reader met on a social network screenshot they scanned, and the reader’s books it recommended. Private to the reader, derived from their books and the screenshots they scanned; nothing is read from the network itself.
+An account the reader met on a social network screenshot they scanned, and the reader’s books it recommended, with what the web says of it once looked up: its handle on the other networks, two sentences on it, its picture. The books and the networks it was met on are the reader’s own; the rest is shared by every reader.
 """
 type Influencer {
+  """
+  Its profile picture, a signed address valid for a while. Null when none.
+  """
+  avatarUrl: String
+
   """
   The reader’s average rating of the books it recommended, to one decimal. Null until one of them is rated.
   """
   averageRating: Float
 
+  """
+  Answered to `influencer(waitForCatalogue: false)` when the account was never looked up: the app draws the page, then asks again with `waitForCatalogue: true`.
+  """
+  awaitingCatalogue: Boolean!
+
+  """
+  Two sentences on who it is and what it reads, in the reader’s language. Null until looked up, or when the web says nothing reliable.
+  """
+  biography: String
+
   """The handle as last shown on a screenshot, `@lecturesdelea`."""
   handle: PersonName!
 
   """
-  Its address on each network that has one for its handle; none for a channel named with spaces.
+  Its address on each network, each from its own handle there: the networks it was met on first, then those the web linked to it. None for a channel named with spaces.
   """
   links: [InfluencerLink!]!
 
@@ -3517,6 +3548,15 @@ type Influencer {
 type InfluencerLink {
   platform: SocialPlatform!
   url: String!
+}
+
+"""The order of the Library’s list of influencers."""
+enum InfluencerOrder {
+  """By handle, from A to Z, the `@` set aside."""
+  NAME
+
+  """The account met last first."""
+  RECENT
 }
 
 """
@@ -3715,6 +3755,11 @@ type LibraryShelves {
 
   """Whether the view holds a book given up on: the "Abandonnés" row."""
   hasDropped: Boolean! @deprecated(reason: "The entry screen no longer draws the \"Abandonnés\" row: \"Tous les livres\" filters by status.")
+
+  """
+  How many accounts the reader scanned a post of: the app offers the « Influenceurs » row past ten. One aggregation, whatever the view.
+  """
+  influencerCount: Count!
 
   """
   The sagas of "Coups de cœur": those the reader hearted holding a book of the view, the one shelved last first, set aside or not. Reads those catalogues in one getAll.
@@ -5484,9 +5529,21 @@ type Query {
   goodreadsImport: GoodreadsImport
 
   """
-  The page of the account a recommendation names, by that name as the book or wish carries it: case and accents set aside. Null when the reader holds neither a screenshot of it nor a book it recommended.
+  The page of the account a recommendation names, by that name as the book or wish carries it: case and accents set aside. Null when the reader holds neither a screenshot of it nor a book it recommended. An account met on a screenshot is looked up on the web on its first opening, once for every reader in a language.
   """
-  influencer(name: PersonName!): Influencer
+  influencer(
+    name: PersonName!
+
+    """
+    `false` answers at once with what is stored, `awaitingCatalogue` saying a lookup would come next. Defaults to `true`: the answer waits for the lookup.
+    """
+    waitForCatalogue: Boolean
+  ): Influencer
+
+  """
+  The accounts the reader scanned a post of that recommend one of their books: the Library’s « Influenceurs » list. Nothing is asked of the web.
+  """
+  influencers(order: InfluencerOrder = RECENT): [FollowedInfluencer!]!
 
   """
   The reader's Kindle connection, or null when there is none.
