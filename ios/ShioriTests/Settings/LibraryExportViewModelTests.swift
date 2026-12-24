@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct LibraryExportViewModelTests {
-    private static let noon = Date(timeIntervalSince1970: 1_798_110_000)
+    private nonisolated static let noon = Date(timeIntervalSince1970: 1_798_110_000)
 
     @Test func exportHandsOverAFileNamedAfterTheDay() async throws {
         var client = SettingsClient.preview
