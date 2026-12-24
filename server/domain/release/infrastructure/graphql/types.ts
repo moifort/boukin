@@ -1,4 +1,5 @@
 import { AudibleQuery } from '~/domain/audible/query'
+import { authorKeyOf } from '~/domain/author/primitives'
 import { storeUrlOf } from '~/domain/awaited-edition/business-rules'
 import { AwaitedStateEnum } from '~/domain/awaited-edition/infrastructure/graphql/types'
 import {
@@ -65,6 +66,13 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
     }),
     originalTitle: t.field({ type: 'BookTitle', resolve: (view) => view.originalTitle }),
     authors: t.field({ type: ['AuthorName'], resolve: (view) => view.authors }),
+    authorKeys: t.field({
+      type: ['AuthorKey'],
+      description:
+        'The key of each author, in the order of `authors`: what opens their page, folded ' +
+        'as the author pages are keyed.',
+      resolve: (view) => view.authors.map(authorKeyOf),
+    }),
     format: t.field({
       type: BookFormatEnum,
       description: 'What the book is: a novel, a manga, a recording.',

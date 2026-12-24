@@ -1,3 +1,4 @@
+import { authorKeyOf } from '~/domain/author/primitives'
 import { BookLanguageEnum, GenreEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
@@ -74,6 +75,13 @@ export const FollowedSeriesType = builder.objectRef<FollowedSeries>('FollowedSer
         'The author of a volume the reader owns, which is what answers for a saga ' +
         'the catalogue has never described.',
       resolve: (followed) => followed.author ?? null,
+    }),
+    authorKey: t.field({
+      type: 'AuthorKey',
+      nullable: true,
+      description:
+        'The key of `author`, folded as the author pages are keyed: what opens their page.',
+      resolve: (followed) => (followed.author ? authorKeyOf(followed.author) : null),
     }),
     language: t.field({
       type: BookLanguageEnum,

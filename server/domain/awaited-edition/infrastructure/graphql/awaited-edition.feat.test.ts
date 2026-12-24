@@ -413,7 +413,7 @@ describe('an awaited edition’s release', () => {
       'mutation ($bookId: BookId!) { awaitBookEdition(bookId: $bookId, format: AUDIOBOOK) { id } }',
       { bookId },
     )
-    const RELEASE = 'key title authors date storeUrl synopsis narrators described state'
+    const RELEASE = 'key title authors authorKeys date storeUrl synopsis narrators described state'
 
     const listed = await as(bob)(`{ wishlist { awaited { id release { ${RELEASE} } } } }`)
     const wishlist = listed.data?.wishlist as
@@ -429,6 +429,7 @@ describe('an awaited edition’s release', () => {
       key,
       title: 'Vent et vérité',
       authors: ['Brandon Sanderson'],
+      authorKeys: ['brandon-sanderson'],
       date: '2026-09-20',
       storeUrl: 'https://www.audible.fr/pd/B0DM67WR2V',
       synopsis: 'La guerre arrive.',

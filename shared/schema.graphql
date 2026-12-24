@@ -2481,6 +2481,11 @@ type FollowedSeries {
   author: AuthorName
 
   """
+  The key of `author`, folded as the author pages are keyed: what opens their page.
+  """
+  authorKey: AuthorKey
+
+  """
   What the world knows of the saga. Null until somebody scans a volume of it or opens it with `series`: an import and a manual entry both name a saga without describing it.
   """
   catalogue: Series
@@ -6171,6 +6176,10 @@ type RecordingNotHeld {
 A book the reader does not hold — an edition awaited, an award winner, a discovery, a saga’s volume — as every list and its page show it: one record, shared by every reader, made of what the web found of the edition and what its page described. Nothing is to be merged on the device: a tile and the page it opens draw this.
 """
 type Release {
+  """
+  The key of each author, in the order of `authors`: what opens their page, folded as the author pages are keyed.
+  """
+  authorKeys: [AuthorKey!]!
   authors: [AuthorName!]!
 
   """
