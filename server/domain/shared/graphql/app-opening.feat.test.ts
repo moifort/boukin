@@ -168,11 +168,12 @@ describe("the home's opening", () => {
     expect(total([top, releases])).toBeLessThan(total(separate) * 0.6)
     expect(total([top, releases])).toBeLessThanOrEqual(280)
 
-    // Opened again: the two Découvrir projections, the last change and the
-    // reader's profile, for their language; nothing else.
+    // Opened again: the two Découvrir projections, the last change, the
+    // reader's profile, for their language, and their discovery record, for
+    // the narrators they hearted; nothing else.
     const again = await request('HomeReleases')
     expect(again.queriedDocs).toBe(0)
-    expect(again.billed).toBeLessThanOrEqual(4)
+    expect(again.billed).toBeLessThanOrEqual(5)
   })
 })
 
@@ -207,9 +208,10 @@ describe("the Actu tab's opening", () => {
     expect(byReference(upcoming)).toBe(45)
     // The composed openings read both tabs back from their projections: the
     // Actu tab adds the year's releases and the queue of the month's
-    // discoveries over the catalogues and watches, the home nothing more.
+    // discoveries over the catalogues and watches, the home only the reader's
+    // discovery record, for the narrators they hearted.
     expect(byReference(opening)).toBe(30)
-    expect(byReference(releases)).toBe(4)
+    expect(byReference(releases)).toBe(5)
   })
 })
 
