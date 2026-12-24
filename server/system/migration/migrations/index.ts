@@ -89,6 +89,7 @@ import { booksCaughtUpOnDecember22 } from '~/system/migration/migrations/084-boo
 import { booksCarryTheirRecommenderKey } from '~/system/migration/migrations/085-books-carry-their-recommender-key'
 import { scannedRecommendersBecomeSightings } from '~/system/migration/migrations/086-scanned-recommenders-become-sightings'
 import { namesWithoutEditionMention } from '~/system/migration/migrations/087-names-without-edition-mention'
+import { sagaKeysWithoutEditionMention } from '~/system/migration/migrations/088-saga-keys-without-edition-mention'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -175,4 +176,5 @@ export const migrations: Migration[] = [
   booksCarryTheirRecommenderKey,
   scannedRecommendersBecomeSightings,
   namesWithoutEditionMention,
+  sagaKeysWithoutEditionMention,
 ]
