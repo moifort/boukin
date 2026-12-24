@@ -148,7 +148,7 @@ LibraryShelvesType.implement({
       type: 'Count',
       description:
         'How many accounts the reader scanned a post of: the app offers the « Influenceurs » ' +
-        'row past ten. One aggregation, whatever the view.',
+        'row from the first. One aggregation, whatever the view.',
       resolve: async (shelves) => Count(await InfluencerQuery.count(shelves.userId)),
     }),
   }),

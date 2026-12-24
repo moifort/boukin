@@ -3779,7 +3779,7 @@ type LibraryShelves {
   hasDropped: Boolean! @deprecated(reason: "The entry screen no longer draws the \"Abandonnés\" row: \"Tous les livres\" filters by status.")
 
   """
-  How many accounts the reader scanned a post of: the app offers the « Influenceurs » row past ten. One aggregation, whatever the view.
+  How many accounts the reader scanned a post of: the app offers the « Influenceurs » row from the first. One aggregation, whatever the view.
   """
   influencerCount: Count!
 

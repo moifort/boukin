@@ -31,11 +31,11 @@ struct LibraryShelves: Codable, Sendable {
     /// without an audiobook.
     var narrators: [NarratorRow] = []
     /// How many accounts the reader scanned a post of: the « Influenceurs »
-    /// row shows past ten.
+    /// row shows from the first.
     var influencerCount = 0
 
-    /// Past ten accounts, the Library offers their list.
-    var showsInfluencers: Bool { influencerCount > 10 }
+    /// From the first account, the Library offers their list.
+    var showsInfluencers: Bool { influencerCount > 0 }
 
     /// Nothing at all in the view: the empty library.
     var isEmpty: Bool { recent.isEmpty }
