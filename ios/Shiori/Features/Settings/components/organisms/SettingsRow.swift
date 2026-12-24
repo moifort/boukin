@@ -12,6 +12,8 @@ struct SettingsRow: View {
     /// The subscription's row: the badge in Premium gold, the glyph in its ink,
     /// the same pair as `PremiumBadge`, the one coloured mark of the app.
     private var isGold = false
+    /// Nothing to tap for now: see `unavailable()`.
+    private var isUnavailable = false
 
     /// The badge box scales with Dynamic Type; the glyph is sized to a fixed
     /// fraction of it, so its inset stays constant at every text size.
@@ -36,10 +38,20 @@ struct SettingsRow: View {
         self.logo = logo
     }
 
+    /// The row drawn out of reach: its icon and title fade, while the subtitle,
+    /// which says why, reads as on any other row. In place of `.disabled`,
+    /// which fades the subtitle's grey past reading.
+    func unavailable() -> SettingsRow {
+        var row = self
+        row.isUnavailable = true
+        return row
+    }
+
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
+                    .foregroundStyle(isUnavailable ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
                 if let subtitle {
                     Text(verbatim: subtitle)
                         .font(.footnote)
@@ -51,7 +63,7 @@ struct SettingsRow: View {
                 .font(.system(size: glyphSize))
                 // Monochrome like every icon, the glyph in the text's colour,
                 // but for the subscription's gold.
-                .foregroundStyle(isGold ? AnyShapeStyle(PremiumGold.ink) : AnyShapeStyle(.primary))
+                .foregroundStyle(glyphStyle)
                 .frame(width: iconBadgeSize, height: iconBadgeSize)
                 .background(
                     isGold ? AnyShapeStyle(PremiumGold.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)),
@@ -62,6 +74,11 @@ struct SettingsRow: View {
         // shaped, the whole row is the target, not just its title.
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
+    }
+
+    private var glyphStyle: AnyShapeStyle {
+        if isGold { return AnyShapeStyle(PremiumGold.ink) }
+        return isUnavailable ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary)
     }
 
     @ViewBuilder private var glyph: some View {
@@ -80,5 +97,10 @@ struct SettingsRow: View {
     List {
         SettingsRow(icon: "person.crop.circle.fill", title: "Profil", subtitle: "thibaut@example.com")
         SettingsRow(goldIcon: "sparkles", title: "Boukin Premium", subtitle: "Import IA illimité")
+        SettingsRow(
+            icon: "square.and.arrow.up", title: "Exporter ma bibliothèque",
+            subtitle: "Ajoutez un premier livre pour l'exporter"
+        )
+        .unavailable()
     }
 }

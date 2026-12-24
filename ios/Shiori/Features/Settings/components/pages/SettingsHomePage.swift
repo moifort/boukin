@@ -119,25 +119,34 @@ struct SettingsHomePage: View {
     }
 
     /// One tap, no option: the file is prepared, then the share sheet opens.
-    private var exportRow: some View {
-        Button {
-            onAction(.exportLibrary)
-        } label: {
-            HStack {
-                SettingsRow(
-                    icon: "square.and.arrow.up",
-                    title: "Exporter ma bibliothèque",
-                    subtitle: exportSubtitle
-                )
-                if export == .preparing { WorkingRing() }
+    /// With nothing to export, the row only says what to do first.
+    @ViewBuilder private var exportRow: some View {
+        if export == .empty {
+            exportLabel.unavailable()
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("settings-export")
+        } else {
+            Button {
+                onAction(.exportLibrary)
+            } label: {
+                HStack {
+                    exportLabel
+                    if export == .preparing { WorkingRing() }
+                }
             }
+            .buttonStyle(.plain)
+            // At work, not unavailable: the row keeps its colours and ignores taps.
+            .allowsHitTesting(export != .preparing)
+            .accessibilityIdentifier("settings-export")
         }
-        .buttonStyle(.plain)
-        // Disabled already dims the row; its subtitle has to stay readable.
-        .disabled(export == .empty)
-        // At work, not unavailable: the row keeps its colours and ignores taps.
-        .allowsHitTesting(export != .preparing)
-        .accessibilityIdentifier("settings-export")
+    }
+
+    private var exportLabel: SettingsRow {
+        SettingsRow(
+            icon: "square.and.arrow.up",
+            title: "Exporter ma bibliothèque",
+            subtitle: exportSubtitle
+        )
     }
 
     private var exportSubtitle: String {
