@@ -6,7 +6,7 @@ import type {
 } from '~/domain/awaited-edition/types'
 import type { UserId } from '~/domain/shared/types'
 import { db } from '~/system/firebase'
-import { evictFromRequestCache, memoizedPerRequest } from '~/system/request-cache'
+import { evictFromRequestCache, isInRequestCache, memoizedPerRequest } from '~/system/request-cache'
 import {
   deleteAllOwnedBy,
   deleteInBatches,
@@ -20,6 +20,22 @@ const awaitedEditions = () =>
   db().collection('awaited-editions').withConverter(genericDataConverter<AwaitedEdition>())
 
 const allCacheKey = (userId: UserId) => `awaited-editions:all:${userId}`
+const oneCacheKey = (id: AwaitedEditionId) => `awaited-editions:one:${id}`
+
+/** One awaited edition of the reader by its document id, without scanning the
+ *  reader's whole list. Reuses the per-request list cache when already read. */
+export const findById = async (
+  userId: UserId,
+  id: AwaitedEditionId,
+): Promise<AwaitedEdition | undefined> => {
+  if (isInRequestCache(allCacheKey(userId))) {
+    return (await findAllByUser(userId)).find((edition) => edition.id === id)
+  }
+  const stored = await memoizedPerRequest(oneCacheKey(id), async () =>
+    (await awaitedEditions().doc(id).get()).data(),
+  )
+  return stored?.userId === userId ? stored : undefined
+}
 
 // The Découvrir strip and a book's page read the same list in one request, and
 // Découvrir's other sections, sent alongside, read it too.
@@ -76,6 +92,7 @@ export const savePassState = async (state: EditionPassState): Promise<void> => {
 export const save = async (awaited: AwaitedEdition): Promise<AwaitedEdition> => {
   await awaitedEditions().doc(awaited.id).set(withoutAbsentFields(awaited))
   evictFromRequestCache(allCacheKey(awaited.userId))
+  evictFromRequestCache(oneCacheKey(awaited.id))
   return awaited
 }
 
@@ -94,13 +111,17 @@ export const markNotified = async (
     tx.set(ref, withoutAbsentFields(next))
     return next
   })
-  if (marked) evictFromRequestCache(allCacheKey(marked.userId))
+  if (marked) {
+    evictFromRequestCache(allCacheKey(marked.userId))
+    evictFromRequestCache(oneCacheKey(id))
+  }
   return marked
 }
 
 export const remove = async (userId: UserId, ids: readonly AwaitedEditionId[]): Promise<void> => {
   await deleteInBatches(ids.map((id) => awaitedEditions().doc(id)))
   evictFromRequestCache(allCacheKey(userId))
+  for (const id of ids) evictFromRequestCache(oneCacheKey(id))
 }
 
 export const removeAllByUser = async (userId: UserId): Promise<void> => {

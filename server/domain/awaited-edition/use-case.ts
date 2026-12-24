@@ -185,7 +185,8 @@ export namespace AwaitedEditionUseCase {
   }
 
   /** What a book's page offers: the formats its edition in the app's language
-   *  may be awaited in, and the ones the reader awaits already. */
+   *  may be awaited in, and the ones the reader awaits already. Only the
+   *  editions matching this book read their release and check the shelf. */
   export const offerFor = async (
     userId: UserId,
     book: BookView,
@@ -193,7 +194,6 @@ export namespace AwaitedEditionUseCase {
     appLanguage: Language,
     now = new Date(),
   ): Promise<EditionOffer> => {
-    const awaited = await awaitedOf(userId, now)
     // One awaited from the book's scan, before it was added, is this book's
     // too: it carries no record, so it is known by the edition it watches.
     const source = sourceOf(book, ownerId, userId, appLanguage)
@@ -202,13 +202,14 @@ export namespace AwaitedEditionUseCase {
         editionWatchKeyOf(source, format, appLanguage),
       ),
     )
+    const matching = (await AwaitedEditionQuery.byUser(userId)).filter((edition) =>
+      edition.source.bookId
+        ? edition.source.bookId === book.id && edition.source.ownerId === ownerId
+        : unshelved.has(edition.watchKey),
+    )
     return {
       formats: awaitableFormatsOf(book, appLanguage),
-      awaited: awaited.filter((view) =>
-        view.source.bookId
-          ? view.source.bookId === book.id && view.source.ownerId === ownerId
-          : unshelved.has(view.watchKey),
-      ),
+      awaited: await viewsFor(userId, matching, now),
     }
   }
 
@@ -346,8 +347,7 @@ export namespace AwaitedEditionUseCase {
     )
   /** Stop awaiting an edition. False when the reader awaits nothing by that id. */
   export const stopAwaiting = async (userId: UserId, id: AwaitedEditionId): Promise<boolean> => {
-    const awaited = await AwaitedEditionQuery.byUser(userId)
-    if (!awaited.some((edition) => edition.id === id)) return false
+    if (!(await AwaitedEditionQuery.byId(userId, id))) return false
     await AwaitedEditionCommand.remove(userId, [id])
     return true
   }
@@ -360,7 +360,9 @@ export namespace AwaitedEditionUseCase {
     appLanguage: Language,
     now = new Date(),
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
-    const view = (await awaitedOf(userId, now)).find((awaited) => awaited.id === id)
+    const edition = await AwaitedEditionQuery.byId(userId, id)
+    if (!edition) return 'not-found'
+    const [view] = await viewsFor(userId, [edition], now)
     if (!view) return 'not-found'
     return ReleaseUseCase.describeShown(
       userId,
@@ -372,23 +374,25 @@ export namespace AwaitedEditionUseCase {
   }
 
   /** The editions the reader awaits in one format, in the shelf's order, the
-   *  ones just awaited first. */
+   *  ones just awaited first. Reads only the releases of that format. */
   export const awaited = async (
     userId: UserId,
     format: ReleaseFormat,
     now = new Date(),
-  ): Promise<AwaitedEditionView[]> =>
-    inShelfOrder(
-      (await awaitedOf(userId, now)).filter((view) => view.format === format),
-      now,
+  ): Promise<AwaitedEditionView[]> => {
+    const matching = (await AwaitedEditionQuery.byUser(userId)).filter(
+      (edition) => edition.format === format,
     )
+    return inShelfOrder(await viewsFor(userId, matching, now), now)
+  }
 
   /** Every edition the reader awaits, in both formats, in the shelf's order:
    *  what the wishlist draws beside the wishes. */
   export const everyAwaited = async (
     userId: UserId,
     now = new Date(),
-  ): Promise<AwaitedEditionView[]> => inShelfOrder(await awaitedOf(userId, now), now)
+  ): Promise<AwaitedEditionView[]> =>
+    inShelfOrder(await viewsFor(userId, await AwaitedEditionQuery.byUser(userId), now), now)
 
   /** The hourly pass's share: every edition anybody awaits whose watch was
    *  never looked up, then every one two weeks old, until the budget is spent;
@@ -571,17 +575,20 @@ const editionsForThePass = async (now: Date) => {
   }
 }
 
-/** Every edition the reader awaits, as it stands. The ones the library now
- *  holds — bought and brought in by the Audible sync, or added by hand — are
- *  no longer awaited, and go. */
-const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[]> => {
-  const all = await AwaitedEditionQuery.byUser(userId)
-  if (all.length === 0) return []
-  const releases = await ReleaseQuery.byKeys(all.map((awaited) => awaited.watchKey))
+/** The given awaited editions as they stand. The ones the library now holds —
+ *  bought and brought in by the Audible sync, or added by hand — are no longer
+ *  awaited, and go. Only these editions read their releases and check the shelf. */
+const viewsFor = async (
+  userId: UserId,
+  editions: readonly AwaitedEdition[],
+  now: Date,
+): Promise<AwaitedEditionView[]> => {
+  if (editions.length === 0) return []
+  const releases = await ReleaseQuery.byKeys(editions.map((awaited) => awaited.watchKey))
   const today = todayOf(now)
   const views = await named(
     userId,
-    all.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today)),
+    editions.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today)),
   )
   if (!views.some((view) => view.found)) return views
   const books = await BookQuery.shelf(userId)
