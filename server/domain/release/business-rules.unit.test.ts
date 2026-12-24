@@ -331,13 +331,13 @@ describe('the cover a list draws for a work it found', () => {
     )
   })
 
-  test('is the edition found before the description', () => {
+  test('is the description’s before the edition found, as the page draws it', () => {
     expect(
       listedCoverOf(
         { found: { coverUrl: found } as never, descriptions: { fr: kept() } },
         undefined,
       ),
-    ).toBe(found)
+    ).toBe('https://covers.example/described.jpg' as CoverUrl)
   })
 
   test('keeps its own over what the page found', () => {
@@ -346,6 +346,12 @@ describe('the cover a list draws for a work it found', () => {
 
   test('is the one a reader picked, over its own', () => {
     expect(listedCoverOf({ chosenCover: { url: picked, chosenAt: now } }, own)).toBe(picked)
+  })
+
+  test('is the bibliography’s when it lists the work, its own only for want of any other', () => {
+    const listed = { coverUrl: 'https://covers.example/listed.jpg' as CoverUrl }
+    expect(listedCoverOf({ descriptions: { fr: kept() } }, own, { listed })).toBe(listed.coverUrl)
+    expect(listedCoverOf(undefined, own, { listed: {} })).toBe(own)
   })
 
   test('is its own when nobody described the work', () => {

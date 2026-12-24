@@ -1,4 +1,4 @@
-import type { AuthorWork } from '~/domain/author/types'
+import type { AuthorBibliography, AuthorWork } from '~/domain/author/types'
 import type { EditionWatch } from '~/domain/awaited-edition/types'
 import { type CoversFound, coverSourceOfAddress } from '~/domain/book/business-rules'
 import { shelfKeyOf } from '~/domain/book/copies'
@@ -250,20 +250,31 @@ export const knownCoversOf = (
 ]
 
 /** The cover a list draws for a work it found on its own (an author's watch),
- *  as the work's page draws it: the one a reader picked first, then the list's
- *  own, then the edition found, then the one a description found. A watch looks
- *  its works up once a month, and a cover published since is known first by the
- *  page that described the work: without this the list and its page differ. */
+ *  as the work's page draws it: the one a reader picked first, then the one the
+ *  page starts from (the bibliography's when it lists the work, the watch's
+ *  otherwise), then the one the page's description found, the list's language
+ *  first. A watch keeps its works for months, and a cover published since is
+ *  known first by the page. */
 export const listedCoverOf = (
   release: Pick<Release, 'chosenCover' | 'found' | 'descriptions'> | undefined,
   own: CoverUrl | undefined,
-): CoverUrl | undefined =>
-  release?.chosenCover?.url ??
-  own ??
-  release?.found?.coverUrl ??
-  Object.values(release?.descriptions ?? {})
-    .map((kept) => kept?.description.book?.coverUrl)
-    .find((url): url is CoverUrl => url !== undefined)
+  { listed, language }: { listed?: { coverUrl?: CoverUrl }; language?: BookLanguage } = {},
+): CoverUrl | undefined => {
+  const descriptions = Object.entries(release?.descriptions ?? {})
+  const described = [
+    ...descriptions.filter(([kept]) => kept === language),
+    ...descriptions.filter(([kept]) => kept !== language),
+  ]
+    .map(([, kept]) => kept?.description.book?.coverUrl)
+    .find((url) => url !== undefined)
+  return (
+    release?.chosenCover?.url ??
+    (listed ? listed.coverUrl : own) ??
+    described ??
+    release?.found?.coverUrl ??
+    own
+  )
+}
 
 /** The ISBN a release's covers are sought by:its edition's once found, else
  *  the one a description found. A recording has none of its own. */
@@ -310,6 +321,15 @@ export const watchedWorkOf = (watches: readonly AuthorWatch[], title: BookTitle)
   }
   return undefined
 }
+
+/** What an author's bibliography offers under this title: a book, or a saga by
+ *  its first volume. */
+export const offeredWorkOf = (
+  bibliography: Pick<AuthorBibliography, 'books' | 'series'>,
+  title: BookTitle,
+): { coverUrl?: CoverUrl } | undefined =>
+  bibliography.books.find((listed) => listed.title === title) ??
+  bibliography.series.find((listed) => (listed.firstVolumeTitle ?? listed.name) === title)
 
 /** The release of a work an author's watch found, announced or just out, as
  *  Home and Actualités show it: the written edition, even when only the

@@ -5,7 +5,12 @@ import { awaitedByAuthorOf, viewOf } from '~/domain/awaited-edition/business-rul
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
 import { BookQuery } from '~/domain/book/query'
-import type { Book, BookLanguage, CoverUrl } from '~/domain/book/types'
+import {
+  type Book,
+  type BookLanguage,
+  type CoverUrl,
+  DEFAULT_BOOK_LANGUAGE,
+} from '~/domain/book/types'
 import {
   alertDaysOf,
   alertOf,
@@ -108,7 +113,7 @@ import { shelvedNarratorsOf } from '~/domain/narrator/business-rules'
 import { NarratorQuery } from '~/domain/narrator/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import { QuotaCommand } from '~/domain/quota/command'
-import { listedCoverOf, releaseKeyOf } from '~/domain/release/business-rules'
+import { listedCoverOf, offeredWorkOf, releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
@@ -433,7 +438,10 @@ export namespace DiscoveryUseCase {
       todayOf(now),
       titlesOf(awaited),
     )
-    return { ...releases, awaited }
+    const [row] = await withListedCovers([
+      { ...releases, author: shelved, language: watched.language },
+    ])
+    return { ...(row.next ? { next: row.next } : {}), recent: row.recent, awaited }
   }
 
   /** Describe one volume of a saga for its page, as its release: the volume as
@@ -1175,31 +1183,49 @@ const authorRowsOf = async (
   }
 }
 
-/** The authors' works drawn with the cover their page draws: the one a reader
- *  picked, else the watch's, else the one found when the page described the
- *  work, read from the shared releases under the key that page keeps them by,
- *  in one getAll. */
-const withListedCovers = async (rows: AuthorDiscovery[]): Promise<AuthorDiscovery[]> => {
-  const keyOf = (row: AuthorDiscovery, work: FoundWork) =>
-    row.language ? releaseKeyOf(work.title, row.author.name, 'book', row.language) : undefined
-  const keys = rows.flatMap((row) =>
-    [row.next, ...row.recent].flatMap((work) => {
-      const key = work && keyOf(row, work)
-      return key ? [key] : []
-    }),
+/** The authors' works drawn with the cover their page draws (`listedCoverOf`),
+ *  off the shared releases that page keeps them in and the authors'
+ *  bibliographies it starts from: one getAll each, and none for no work. */
+const withListedCovers = async <
+  Row extends Pick<AuthorReleases, 'next' | 'recent'> & {
+    author: Pick<ShelvedAuthor<Book>, 'key' | 'name'>
+    language?: BookLanguage
+  },
+>(
+  rows: Row[],
+): Promise<Row[]> => {
+  const worked = rows.filter((row) => row.language && (row.next || row.recent.length > 0))
+  if (worked.length === 0) return rows
+  const keyOf = (row: Row, work: FoundWork) =>
+    releaseKeyOf(work.title, row.author.name, 'book', row.language ?? DEFAULT_BOOK_LANGUAGE)
+  const keys = worked.flatMap((row) =>
+    [...(row.next ? [row.next] : []), ...row.recent].map((work) => keyOf(row, work)),
   )
-  if (keys.length === 0) return rows
-  const kept = await ReleaseQuery.byKeys([...new Set(keys)])
-  const covered = (row: AuthorDiscovery, work: FoundWork): FoundWork => {
-    const key = keyOf(row, work)
-    const coverUrl = listedCoverOf(key ? kept.get(key) : undefined, work.coverUrl)
+  const [kept, catalogues] = await Promise.all([
+    ReleaseQuery.byKeys([...new Set(keys)]),
+    AuthorQuery.byKeys(worked.map((row) => row.author.key)),
+  ])
+  const authors = new Map(catalogues.map((author) => [author.key, author]))
+  const covered = (row: Row, work: FoundWork): FoundWork => {
+    const author = authors.get(row.author.key)
+    const bibliography = Object.entries(author?.bibliographies ?? {}).find(
+      ([language]) => language === row.language,
+    )?.[1]
+    const coverUrl = listedCoverOf(kept.get(keyOf(row, work)), work.coverUrl, {
+      listed: bibliography && offeredWorkOf(bibliography, work.title),
+      language: row.language,
+    })
     return coverUrl ? { ...work, coverUrl } : work
   }
-  return rows.map((row) => ({
-    ...row,
-    ...(row.next ? { next: covered(row, row.next) } : {}),
-    recent: row.recent.map((work) => covered(row, work)),
-  }))
+  return rows.map((row) =>
+    worked.includes(row)
+      ? {
+          ...row,
+          ...(row.next ? { next: covered(row, row.next) } : {}),
+          recent: row.recent.map((work) => covered(row, work)),
+        }
+      : row,
+  )
 }
 
 /** The watches the hourly pass decides on, read by what can be due rather than

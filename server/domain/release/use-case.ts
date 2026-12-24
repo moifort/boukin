@@ -14,6 +14,7 @@ import {
   releaseDescriptionOf,
   releaseEditionOf,
 } from '~/domain/discovery/business-rules'
+import { DiscoveryCommand } from '~/domain/discovery/command'
 import { DiscoveryQuery } from '~/domain/discovery/query'
 import type { ReleaseSeed } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
@@ -125,7 +126,10 @@ export namespace ReleaseUseCase {
     const work = bibliography?.books.find((listed) => listed.title === title)
     if (author && work) {
       const { identity, shown } = authorWorkReleaseOf(author.name, work, appLanguage)
-      return describeShown(userId, identity, shown, appLanguage, now)
+      return withListsRedrawn(
+        userId,
+        await describeShown(userId, identity, shown, appLanguage, now),
+      )
     }
     // A saga is offered by its first volume, whose page shows the saga.
     const saga = bibliography?.series.find(
@@ -142,7 +146,25 @@ export namespace ReleaseUseCase {
         volume: VolumeNumber(1),
       },
     )
-    return describeShown(userId, identity, shown, appLanguage, now)
+    return withListsRedrawn(userId, await describeShown(userId, identity, shown, appLanguage, now))
+  }
+
+  /** The author's work just described, the reader's Découvrir and home marked
+   *  stale when its cover is one only its description knows: their kept rows
+   *  would draw the stand-in until the next day. One write; one that fails
+   *  leaves the page as it was answered. */
+  const withListsRedrawn = async (
+    userId: UserId,
+    answer: ReleaseView | DescribeRefusal,
+  ): Promise<ReleaseView | DescribeRefusal> => {
+    if (typeof answer === 'string' || 'failed' in answer) return answer
+    if (answer.chosenCoverUrl || answer.coverUrl || !answer.describedCoverUrl) return answer
+    try {
+      await DiscoveryCommand.recordLibraryChange([userId])
+    } catch (error) {
+      logger.warn('author work cover not redrawn', { error, release: answer.key })
+    }
+    return answer
   }
 
   /** A work an author's watch announced, which their bibliography may not
@@ -168,7 +190,7 @@ export namespace ReleaseUseCase {
     const found = watchedWorkOf(ordered, title)
     if (!found) return 'not-found'
     const { identity, shown } = watchedWorkReleaseOf(found, todayOf(now))
-    return describeShown(userId, identity, shown, appLanguage, now)
+    return withListsRedrawn(userId, await describeShown(userId, identity, shown, appLanguage, now))
   }
 
   /** Describe a recording a narrator's page offers to discover — as

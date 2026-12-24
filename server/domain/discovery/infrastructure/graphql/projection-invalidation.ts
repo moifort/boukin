@@ -16,8 +16,8 @@ const logger = createLogger('discovery')
  *  again. `saveAudiblePosition` tells Découvrir itself when a position moves
  *  a status. `lookUpDiscovery` keeps the projection it works out itself, and
  *  `deleteAccount` must not leave a document behind. `describeReleaseOf` tells
- *  Découvrir itself when it drew a volume's cover, and an author's heart is put
- *  on the kept rows as they are read. */
+ *  Découvrir itself when it drew a volume's or an author's work's cover, and an
+ *  author's heart is put on the kept rows as they are read. */
 const LEAVE_DISCOVERY_ALONE = new Set([
   'acceptFriendInvitation',
   'audibleFairPlayKey',

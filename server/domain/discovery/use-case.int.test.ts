@@ -998,11 +998,46 @@ describe('the Authors shelf', () => {
     })
 
     const [row] = (await DiscoveryUseCase.discover(reader, 'fr', 'book', now)).authors
+    const page = await DiscoveryUseCase.authorReleases(
+      reader,
+      authorKeyOf('Matt Dinniman'),
+      'book',
+      now,
+    )
 
+    // The author's page draws the same works, with the same covers.
+    expect([page.next, ...page.recent].map((work) => work?.coverUrl)).toEqual(
+      [row.next, ...row.recent].map((work) => work?.coverUrl),
+    )
     expect(row.next?.coverUrl).toBe(CoverUrl('https://covers.example/described.jpg'))
     expect(row.recent.map((work) => work.coverUrl)).toEqual([
       CoverUrl('https://covers.example/picked.jpg'),
     ])
+  })
+
+  test('draws an author’s work with the cover their bibliography lists it with', async () => {
+    await stock(reader)
+    await DiscoveryUseCase.watchDueSagas(now)
+    const key = authorKeyOf('Matt Dinniman')
+    fake.seed('authors', key, {
+      key,
+      name: 'Matt Dinniman',
+      cataloguedAt: now,
+      bibliographies: {
+        fr: {
+          series: [],
+          books: [
+            { title: 'Kaiju Battlefield Surgeon', coverUrl: 'https://covers.example/listed.jpg' },
+          ],
+          cataloguedAt: now,
+        },
+      },
+    })
+    startFakeRequest()
+
+    const [row] = (await DiscoveryUseCase.discover(reader, 'fr', 'book', now)).authors
+
+    expect(row.next?.coverUrl).toBe(CoverUrl('https://covers.example/listed.jpg'))
   })
 
   test('watches an author only in the formats the reader holds them in', async () => {
