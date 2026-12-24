@@ -35,6 +35,21 @@ enum CoverImages {
     private static let downloads = Downloads()
 
     private static let folder = URL.cachesDirectory.appending(path: "covers", directoryHint: .isDirectory)
+    private static let effectsFolder = folder.appending(path: "effects", directoryHint: .isDirectory)
+
+    /// Rounds a view's longest side in points up to one of a few pixel buckets
+    /// so covers decode near their drawn size without fragmenting the memory
+    /// cache across slight layout differences.
+    static func bucketedPixelSize(points: CGFloat, scale: CGFloat) -> Int {
+        let pixels = Int((max(points, 1) * max(scale, 1)).rounded(.up))
+        switch pixels {
+        case ...180: return 180
+        case ...360: return 360
+        case ...540: return 540
+        case ...720: return 720
+        default: return 1080
+        }
+    }
 
     /// The URL without its signature: a signed Cloud Storage link keeps the
     /// object in its path and the expiry in `X-Goog-*` query items. Any other
@@ -84,24 +99,50 @@ enum CoverImages {
         memory.object(forKey: memoryKey(key(for: url), effect))
     }
 
-    /// The cover with `effect` computed once, off the main thread: drawn as a
-    /// plain image, nothing is blurred again on each frame of a scroll.
+    /// The cover with `effect` computed once, off the main thread, and kept on
+    /// disk across launches: drawn as a plain image, nothing is blurred again
+    /// on each frame of a scroll or on the next launch.
     static func load(_ url: URL, effect: CoverEffect) async throws -> UIImage {
-        let memoryKey = memoryKey(key(for: url), effect)
+        let key = key(for: url)
+        let memoryKey = memoryKey(key, effect)
         if let image = memory.object(forKey: memoryKey) { return image }
+        let effectFile = effectsFolder.appending(path: fileName(for: "\(key)@\(effect.cacheKey)"))
+        if let stored = await Task.detached(operation: {
+            guard let data = try? Data(contentsOf: effectFile) else { return nil as UIImage? }
+            return UIImage(data: data)?.preparingForDisplay()
+        }).value {
+            memory.setObject(stored, forKey: memoryKey, cost: stored.decodedBytes)
+            return stored
+        }
         let source = try await load(url, maxPixelSize: effect.sourcePixelSize)
         guard let image = await Task.detached(operation: { effect.applied(to: source) }).value
         else { throw URLError(.cannotDecodeContentData) }
         memory.setObject(image, forKey: memoryKey, cost: image.decodedBytes)
+        Task.detached(priority: .utility) {
+            guard let encoded = effect.encode(image) else { return }
+            try? FileManager.default.createDirectory(at: effectsFolder, withIntermediateDirectories: true)
+            try? encoded.write(to: effectFile, options: .atomic)
+        }
         return image
     }
 
     /// Fetches to disk, a few at a time, the covers of rows not drawn yet, so
-    /// they show at once when scrolled to. Skips the ones already stored.
+    /// they show at once when scrolled to. Skips the ones already stored and
+    /// skips speculative downloads in Low Power Mode.
     static func prefetch(_ urls: [URL]) {
+        guard !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
         Task.detached(priority: .utility) {
-            let pending = urls.map { ($0, file(for: key(for: $0))) }
-            let missing = pending.filter { !FileManager.default.fileExists(atPath: $0.1.path()) }
+            var seen = Set<String>()
+            var missing: [(URL, URL)] = []
+            for url in urls {
+                let imageKey = key(for: url)
+                guard seen.insert(imageKey).inserted else { continue }
+                let target = file(for: imageKey)
+                if !FileManager.default.fileExists(atPath: target.path()) {
+                    missing.append((url, target))
+                }
+            }
+            guard !missing.isEmpty else { return }
             await withTaskGroup(of: Void.self) { group in
                 for (index, (url, file)) in missing.enumerated() {
                     if index >= 4 { await group.next() }
@@ -169,6 +210,24 @@ enum CoverEffect: Hashable, Sendable {
     case melt(width: Int, height: Int, blur: Int, fadeStart: Double, fadeEnd: Double, dimming: Double)
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
+
+    /// Stable disk cache identifier independent of Swift's debug formatting.
+    fileprivate var cacheKey: String {
+        switch self {
+        case .backdrop:
+            "v1-backdrop"
+        case let .melt(width, height, blur, fadeStart, fadeEnd, dimming):
+            "v1-melt-\(width)x\(height)-\(blur)-\(Int((fadeStart * 100).rounded()))-\(Int((fadeEnd * 100).rounded()))-\(Int((dimming * 100).rounded()))"
+        }
+    }
+
+    /// Opaque backdrops store as compact JPEG; alpha-masked melts keep PNG alpha.
+    fileprivate func encode(_ image: UIImage) -> Data? {
+        switch self {
+        case .backdrop: image.jpegData(compressionQuality: 0.82)
+        case .melt: image.pngData()
+        }
+    }
 
     /// The largest side the cover is decoded at: enough to fill the canvas
     /// whichever way the photo's proportions crop it.

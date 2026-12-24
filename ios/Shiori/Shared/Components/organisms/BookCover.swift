@@ -49,6 +49,13 @@ struct BookCover: View {
     /// consistently and placeholders sit at the same size as real ones.
     private var height: CGFloat { max(width * 1.5, minHeight ?? 0) }
     private var radius: CGFloat { cornerRadius ?? width * (isBound ? 0.02 : 0.07) }
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.coverMaxPixelSize) private var environmentMaxPixelSize
+
+    private var decodePixelSize: Int {
+        let target = CoverImages.bucketedPixelSize(points: max(width, height), scale: displayScale)
+        return environmentMaxPixelSize.map { min($0, target) } ?? target
+    }
 
     var body: some View {
         Group {
@@ -63,6 +70,7 @@ struct BookCover: View {
                 } fallback: {
                     placeholder
                 }
+                .environment(\.coverMaxPixelSize, decodePixelSize)
             } else {
                 placeholder
             }

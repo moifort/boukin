@@ -9,10 +9,13 @@ struct PlayerArtwork: View {
     var cornerRadius: CGFloat = 8
     var isRound = false
 
+    @Environment(\.displayScale) private var displayScale
+
     var body: some View {
         Group {
             if let url {
                 CoverImage(url: url) { placeholder } fallback: { placeholder }
+                    .environment(\.coverMaxPixelSize, CoverImages.bucketedPixelSize(points: size, scale: displayScale))
             } else {
                 placeholder
             }
