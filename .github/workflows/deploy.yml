@@ -151,8 +151,10 @@ jobs:
           build-args: BUN_VERSION=${{ steps.bun-version.outputs.version }}
           push: true
           tags: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server:${{ github.sha }}
-          cache-from: type=registry,ref=europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server-cache:latest
-          cache-to: type=registry,ref=europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server-cache:latest,mode=max
+          # GitHub Actions cache avoids pulling the ~125 MB buildx cache out of
+          # Artifact Registry over the public internet on every deploy.
+          cache-from: type=gha,scope=docker-server
+          cache-to: type=gha,scope=docker-server,mode=max
 
       # Run Terraform only when infra/firestore/workflow changed, on manual dispatch,
       # or if the legacy Cloud Functions Gen 2 wrapper still needs detaching.
