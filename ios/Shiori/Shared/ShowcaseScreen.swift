@@ -16,7 +16,7 @@ struct ShowcaseScreen: View {
         "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
         "scan-analyzing", "shelf-detecting", "title-searching",
-        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "notifications", "notifications-blocked", "settings-free", "settings-exporting", "settings-export-failed", "settings-export-empty", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
+        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "settings-not-asked", "notifications", "notifications-blocked", "notifications-not-asked", "settings-free", "settings-exporting", "settings-export-failed", "settings-export-empty", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
