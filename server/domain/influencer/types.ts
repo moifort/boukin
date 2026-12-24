@@ -55,7 +55,31 @@ export type InfluencerCatalogue = {
   avatarPath?: ObjectPath
   cataloguedAt?: Date
   missedAt?: Date
+  /** The fields a reader corrected by hand. A corrected catalogue counts as
+   *  looked up, so no lookup writes over it, and corrected accounts replace
+   *  what the screenshots showed. */
+  corrected?: InfluencerCorrectableField[]
 }
+
+export const INFLUENCER_CORRECTABLE_FIELDS = ['biography', 'accounts', 'avatarPath'] as const
+export type InfluencerCorrectableField = (typeof INFLUENCER_CORRECTABLE_FIELDS)[number]
+
+/** A reader's correction of an account's catalogue: a field absent is left
+ *  alone, a biography set to undefined is cleared. The picture is already
+ *  copied into the app's storage. */
+export type InfluencerCorrection = Partial<Pick<InfluencerCatalogue, InfluencerCorrectableField>>
+
+/** A picture the reader may give an account: its photo on one network, or the
+ *  one drawn now (`platform` absent when it came from the web). */
+export type InfluencerPortraitChoice = {
+  platform?: SocialPlatform
+  url: string
+  isCurrent: boolean
+}
+
+/** A reader's heart on an account: their own, never shared. Flat, keyed by the
+ *  pair; an account not hearted has no document. */
+export type InfluencerFavorite = { userId: UserId; key: RecommenderKey; favoritedAt: Date }
 
 /** What an influencer's page shows: the account and the reader's books it
  *  recommended, read apart from what is still to come. */
@@ -69,6 +93,8 @@ export type InfluencerProfile = {
   dropped: Book[]
   recommendedCount: number
   averageRating?: number
+  /** The reader hearted the account. */
+  favorite: boolean
   /** The reader scanned one of its posts: only then is the web asked about it.
    *  A name typed by hand on a book is somebody the web cannot tell apart. */
   sighted: boolean
@@ -78,6 +104,9 @@ export type InfluencerProfile = {
 export type InfluencerPage = InfluencerProfile & {
   biography?: InfluencerBiography
   avatarPath?: ObjectPath
+  /** Its handle on each network, as its links are built: what the page's
+   *  edit form opens on. */
+  accounts: InfluencerAccount[]
   /** Nobody looked the account up yet, and the page did not wait for it. */
   awaitingCatalogue: boolean
 }

@@ -22,6 +22,7 @@ import type {
 } from '~/domain/book/types'
 import type { KindleAsin } from '~/domain/kindle/types'
 import type { NarratorBiography, NarratorKey } from '~/domain/narrator/types'
+import type { InfluencerBiography } from '~/domain/influencer/types'
 import type { DeviceToken } from '~/domain/notification/types'
 import type { RecommendationId } from '~/domain/recommendation/types'
 import type { SeriesDescription, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
@@ -78,6 +79,7 @@ export const builder = new SchemaBuilder<{
     NarratorName: { Input: NarratorName; Output: NarratorName }
     NarratorKey: { Input: NarratorKey; Output: NarratorKey }
     NarratorBiography: { Input: NarratorBiography; Output: NarratorBiography }
+    InfluencerBiography: { Input: InfluencerBiography; Output: InfluencerBiography }
     Subgenre: { Input: Subgenre; Output: Subgenre }
     Synopsis: { Input: Synopsis; Output: Synopsis }
     PageCount: { Input: PageCount; Output: PageCount }

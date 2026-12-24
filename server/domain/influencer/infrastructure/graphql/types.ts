@@ -1,6 +1,11 @@
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
-import type { InfluencerLink, InfluencerPage } from '~/domain/influencer/types'
+import type {
+  InfluencerAccount,
+  InfluencerLink,
+  InfluencerPage,
+  InfluencerPortraitChoice,
+} from '~/domain/influencer/types'
 import type { FollowedInfluencer } from '~/domain/influencer/use-case'
 import { builder } from '~/domain/shared/graphql/builder'
 import { Count } from '~/domain/shared/primitives'
@@ -30,6 +35,41 @@ const InfluencerLinkType = builder.objectRef<InfluencerLink>('InfluencerLink').i
   }),
 })
 
+const InfluencerAccountType = builder.objectRef<InfluencerAccount>('InfluencerAccount').implement({
+  description: 'The account’s handle on one network: what its link is built from.',
+  fields: (t) => ({
+    platform: t.field({ type: SocialPlatformEnum, resolve: (account) => account.platform }),
+    handle: t.field({ type: 'PersonName', resolve: (account) => account.handle }),
+  }),
+})
+
+export const InfluencerAccountInput = builder.inputType('InfluencerAccountInput', {
+  description: 'The account’s handle on one network, as the reader corrects it.',
+  fields: (t) => ({
+    platform: t.field({ type: SocialPlatformEnum, required: true }),
+    handle: t.field({ type: 'PersonName', required: true }),
+  }),
+})
+
+export const InfluencerPortraitChoiceType = builder
+  .objectRef<InfluencerPortraitChoice>('InfluencerPortraitChoice')
+  .implement({
+    description: 'A picture the reader may give an account, as the portrait picker offers it.',
+    fields: (t) => ({
+      platform: t.field({
+        type: SocialPlatformEnum,
+        nullable: true,
+        description: 'The network whose profile photo it is. Null for the one drawn now.',
+        resolve: (choice) => choice.platform ?? null,
+      }),
+      url: t.string({ resolve: (choice) => choice.url }),
+      isCurrent: t.boolean({
+        description: 'The picture the account is drawn with now.',
+        resolve: (choice) => choice.isCurrent,
+      }),
+    }),
+  })
+
 export const InfluencerType = builder.objectRef<InfluencerPage>('Influencer').implement({
   description:
     'An account the reader met on a social network screenshot they scanned, and the ' +
@@ -55,6 +95,24 @@ export const InfluencerType = builder.objectRef<InfluencerPage>('Influencer').im
         'was met on first, then those the web linked to it. None for a channel named with ' +
         'spaces.',
       resolve: (profile) => profile.links,
+    }),
+    accounts: t.field({
+      type: [InfluencerAccountType],
+      description:
+        'Its handle on each network its links are built from: what the edit form opens on. ' +
+        'Empty for a recommender typed by hand.',
+      resolve: (profile) => profile.accounts,
+    }),
+    favorite: t.boolean({
+      description: 'The reader hearted the account: their own heart, never shared.',
+      resolve: (profile) => profile.favorite,
+    }),
+    correctable: t.boolean({
+      description:
+        'The reader scanned one of its posts, so `correctInfluencer` and ' +
+        '`influencerPortraitChoices` take it. A name typed by hand is somebody the app ' +
+        'cannot tell apart, and is corrected on the book.',
+      resolve: (profile) => profile.sighted,
     }),
     biography: t.string({
       nullable: true,

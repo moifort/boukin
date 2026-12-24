@@ -28,7 +28,7 @@ struct ShowcaseScreen: View {
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
-        "author", "author-empty", "narrator", "influencer", "influencer-pending", "influencers", "search", "search-empty", "search-results", "search-none",
+        "author", "author-empty", "narrator", "influencer", "influencer-edit", "influencer-pending", "influencers", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
     ]
 
@@ -1264,9 +1264,12 @@ struct ShowcaseScreen: View {
                 ) { _ in }
             } }
         case "influencer":
+            // Connected on the preview client: the bar's heart and menu drawn.
             inTab(.library) { NavigationStack {
-                InfluencerDetailPage(name: "@lecturesdelea", page: .preview, isLoading: false, errorMessage: nil) { _ in }
+                InfluencerScreen(name: "@lecturesdelea", client: .preview)
             } }
+        case "influencer-edit":
+            InfluencerEditSheet(biography: InfluencerPage.preview.biography, accounts: InfluencerPage.preview.accounts) { _ in nil }
         case "influencer-pending":
             inTab(.library) { NavigationStack {
                 InfluencerDetailPage(name: "@lecturesdelea", page: .previewUnknown, isLoading: false, errorMessage: nil) { _ in }

@@ -1,11 +1,13 @@
 import {
   FollowedInfluencerType,
   InfluencerOrderEnum,
+  InfluencerPortraitChoiceType,
   InfluencerType,
 } from '~/domain/influencer/infrastructure/graphql/types'
 import { InfluencerUseCase } from '~/domain/influencer/use-case'
 import { builder } from '~/domain/shared/graphql/builder'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
+import { objectStore } from '~/system/object-store'
 
 builder.queryFields((t) => ({
   influencer: t.field({
@@ -29,6 +31,26 @@ builder.queryFields((t) => ({
       InfluencerUseCase.page(userId, name, await languageOfReader({ event, userId }), {
         waitForCatalogue: waitForCatalogue ?? true,
       }),
+  }),
+  influencerPortraitChoices: t.field({
+    type: [InfluencerPortraitChoiceType],
+    nullable: true,
+    description:
+      'The pictures the reader may give an account they scanned a post of: the one drawn ' +
+      'now first, then its profile photo on each of its networks that serves one. Free: ' +
+      'no model call, one fetch per network. Null for an account they never scanned a ' +
+      'post of.',
+    args: { name: t.arg({ type: 'PersonName', required: true }) },
+    resolve: async (_root, { name }, { event, userId }) => {
+      const found = await InfluencerUseCase.portraitChoices(
+        userId,
+        name,
+        await languageOfReader({ event, userId }),
+      )
+      if (!found) return null
+      const current = found.current ? await objectStore().downloadUrl(found.current) : undefined
+      return [...(current ? [{ url: current, isCurrent: true }] : []), ...found.choices]
+    },
   }),
   influencers: t.field({
     type: [FollowedInfluencerType],

@@ -1,33 +1,76 @@
 # The page of an account that recommended books to the reader: its handle on
 # each network and a link to each, two sentences on it and its picture once
-# looked up on the web, and the reader's books it recommended, still to read,
-# read and dropped. Null when the reader holds nothing it recommended and never scanned
-# one of its posts. `waitForCatalogue: false` answers at once; the app asks
+# looked up on the web, the reader's heart, and the reader's books it
+# recommended, still to read, read and dropped. Null when the reader holds
+# nothing it recommended and never scanned one of its posts. `waitForCatalogue: false` answers at once; the app asks
 # again waiting when `awaitingCatalogue` says a lookup comes next.
 query InfluencerPage($name: PersonName!, $waitForCatalogue: Boolean) {
   influencer(name: $name, waitForCatalogue: $waitForCatalogue) {
+    ...InfluencerPageFields
+  }
+}
+
+fragment InfluencerPageFields on Influencer {
+  handle
+  platforms
+  links {
+    platform
+    url
+  }
+  accounts {
+    platform
     handle
-    platforms
-    links {
-      platform
-      url
-    }
-    biography
-    avatarUrl
-    awaitingCatalogue
-    recommendedCount
-    readCount
-    toReadCount
-    averageRating
-    toRead {
-      ...BookSummary
-    }
-    read {
-      ...BookSummary
-    }
-    dropped {
-      ...BookSummary
-    }
+  }
+  favorite
+  correctable
+  biography
+  avatarUrl
+  awaitingCatalogue
+  recommendedCount
+  readCount
+  toReadCount
+  averageRating
+  toRead {
+    ...BookSummary
+  }
+  read {
+    ...BookSummary
+  }
+  dropped {
+    ...BookSummary
+  }
+}
+
+# Hearts an account, or takes the heart back: the reader's own, never shared.
+mutation SetInfluencerFavorite($name: PersonName!, $favorite: Boolean!) {
+  setInfluencerFavorite(name: $name, favorite: $favorite)
+}
+
+# Corrects what the web says of an account the reader scanned a post of, for
+# every reader: its two sentences, its handle on each network, its picture.
+mutation CorrectInfluencer(
+  $name: PersonName!
+  $biography: InfluencerBiography
+  $accounts: [InfluencerAccountInput!]
+  $avatarUrl: PortraitUrl
+) {
+  correctInfluencer(
+    name: $name
+    biography: $biography
+    accounts: $accounts
+    avatarUrl: $avatarUrl
+  ) {
+    ...InfluencerPageFields
+  }
+}
+
+# The pictures the portrait picker offers: the one drawn now, then each
+# network's profile photo.
+query InfluencerPortraitChoices($name: PersonName!) {
+  influencerPortraitChoices(name: $name) {
+    platform
+    url
+    isCurrent
   }
 }
 

@@ -10,13 +10,22 @@ struct InfluencersClient: Sendable {
     var catalogue: @Sendable (_ name: String) async throws -> InfluencerPage?
     /// The Library's list of influencers, in the order asked.
     var list: @Sendable (_ order: InfluencerListOrder) async throws -> [FollowedInfluencer]
+    /// Hearts the account or takes the heart back; answers what is now true.
+    var setFavorite: @Sendable (_ name: String, _ favorite: Bool) async throws -> Bool = { $1 }
+    /// Writes a correction for every reader; answers the page as it now reads.
+    var correct: @Sendable (_ name: String, _ correction: InfluencerCorrection) async throws -> InfluencerPage? = { _, _ in nil }
+    /// The pictures the portrait picker offers.
+    var portraitChoices: @Sendable (_ name: String) async throws -> [PortraitChoice] = { _ in [] }
 }
 
 extension InfluencersClient {
     static let live = InfluencersClient(
         page: { try await InfluencersAPI.page(name: $0, waitForCatalogue: false) },
         catalogue: { try await InfluencersAPI.page(name: $0, waitForCatalogue: true) },
-        list: { try await InfluencersAPI.list(order: $0) }
+        list: { try await InfluencersAPI.list(order: $0) },
+        setFavorite: { try await InfluencersAPI.setFavorite(name: $0, favorite: $1) },
+        correct: { try await InfluencersAPI.correct(name: $0, correction: $1) },
+        portraitChoices: { try await InfluencersAPI.portraitChoices(name: $0) }
     )
 }
 

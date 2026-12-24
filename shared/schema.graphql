@@ -3503,6 +3503,11 @@ An account the reader met on a social network screenshot they scanned, and the r
 """
 type Influencer {
   """
+  Its handle on each network its links are built from: what the edit form opens on. Empty for a recommender typed by hand.
+  """
+  accounts: [InfluencerAccount!]!
+
+  """
   Its profile picture, a signed address valid for a while. Null when none.
   """
   avatarUrl: String
@@ -3522,8 +3527,16 @@ type Influencer {
   """
   biography: String
 
+  """
+  The reader scanned one of its posts, so `correctInfluencer` and `influencerPortraitChoices` take it. A name typed by hand is somebody the app cannot tell apart, and is corrected on the book.
+  """
+  correctable: Boolean!
+
   """Given up on, the latest dropped first."""
   dropped: [Book!]!
+
+  """The reader hearted the account: their own heart, never shared."""
+  favorite: Boolean!
 
   """The handle as last shown on a screenshot, `@lecturesdelea`."""
   handle: PersonName!
@@ -3554,6 +3567,23 @@ type Influencer {
   toReadCount: Count!
 }
 
+"""The account’s handle on one network: what its link is built from."""
+type InfluencerAccount {
+  handle: PersonName!
+  platform: SocialPlatform!
+}
+
+"""The account’s handle on one network, as the reader corrects it."""
+input InfluencerAccountInput {
+  handle: PersonName!
+  platform: SocialPlatform!
+}
+
+"""
+Two sentences on who an account is and what it reads, 1 to 400 characters, in the language of the reader who wrote or corrected them.
+"""
+scalar InfluencerBiography
+
 """The address of the account on one network, built from its handle."""
 type InfluencerLink {
   platform: SocialPlatform!
@@ -3567,6 +3597,18 @@ enum InfluencerOrder {
 
   """The account met last first."""
   RECENT
+}
+
+"""
+A picture the reader may give an account, as the portrait picker offers it.
+"""
+type InfluencerPortraitChoice {
+  """The picture the account is drawn with now."""
+  isCurrent: Boolean!
+
+  """The network whose profile photo it is. Null for the one drawn now."""
+  platform: SocialPlatform
+  url: String!
 }
 
 """
@@ -4160,6 +4202,22 @@ type Mutation {
   ): AuthorPage!
 
   """
+  Correct what the web says of an account the reader scanned a post of: its two sentences, its handle on each network, its picture. Omitted fields are left alone; a `biography` passed as null is cleared, `accounts` replaces the whole list. Written into the shared catalogue of the reader’s language, for every reader, and never written over by a later lookup. Free: no model call.
+  
+  Answers the page as `influencer` with `waitForCatalogue: false` would. `NOT_FOUND` for an account the reader never scanned a post of; `PORTRAIT_NOT_AN_IMAGE` when `avatarUrl` does not serve an image.
+  """
+  correctInfluencer(
+    accounts: [InfluencerAccountInput!]
+
+    """
+    One `influencerPortraitChoices` offered, or an address the reader pasted.
+    """
+    avatarUrl: PortraitUrl
+    biography: InfluencerBiography
+    name: PersonName!
+  ): Influencer!
+
+  """
   Correct what the world knows of a narrator, where the model or Wikipedia was wrong or found nothing. Omitted fields are left alone; one passed as null is cleared. Written into the shared entry, for every reader, and never written over by a later catalogue call or portrait lookup. Free: no model call.
   
   Answers the narrator’s page as `narratorPage` with `waitForCatalogue: false` would. `NOT_FOUND` when the reader holds no recording of theirs; `PORTRAIT_NOT_AN_IMAGE` when `portraitUrl` does not serve an image.
@@ -4649,6 +4707,15 @@ type Mutation {
   Record who recommended the book and what they said of it, replacing any recommendation already there. Passing null, or a recommendation with neither a name nor a comment, clears it.
   """
   setBookRecommendation(id: BookId!, recommendation: RecommendationInput): Book!
+
+  """
+  Heart an account, or take the heart back: the reader’s own, never shared. Answers what is now true. One write.
+  """
+  setInfluencerFavorite(
+    """True hearts, false takes it back"""
+    favorite: Boolean!
+    name: PersonName!
+  ): Boolean!
 
   """
   Turn the nightly Kindle sync on or off.
@@ -5569,6 +5636,11 @@ type Query {
     """
     waitForCatalogue: Boolean
   ): Influencer
+
+  """
+  The pictures the reader may give an account they scanned a post of: the one drawn now first, then its profile photo on each of its networks that serves one. Free: no model call, one fetch per network. Null for an account they never scanned a post of.
+  """
+  influencerPortraitChoices(name: PersonName!): [InfluencerPortraitChoice!]
 
   """
   The accounts the reader scanned a post of that recommend one of their books: the Library’s « Influenceurs » list. Nothing is asked of the web.

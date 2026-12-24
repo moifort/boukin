@@ -3,10 +3,12 @@ import { AdminCommand } from '~/domain/admin/command'
 import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
 import type { Book, RecommenderKey } from '~/domain/book/types'
+import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/command'
 import {
-  accountsAfter,
+  accountsShown,
   isWorthCataloguing,
   linksOfAccounts,
+  networkPhotosOf,
   recommendationsRead,
 } from '~/domain/influencer/business-rules'
 import { InfluencerCommand } from '~/domain/influencer/command'
@@ -14,7 +16,9 @@ import { InfluencerQuery } from '~/domain/influencer/query'
 import type {
   InfluencerAccount,
   InfluencerCatalogue,
+  InfluencerCorrection,
   InfluencerPage,
+  InfluencerPortraitChoice,
   InfluencerProfile,
   SocialPlatform,
 } from '~/domain/influencer/types'
@@ -22,9 +26,30 @@ import type { Language } from '~/domain/shared/language'
 import type { PersonName, UserId } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
 import type { ObjectPath } from '~/system/object-store/types'
+import { USER_AGENT } from '~/utils/fetch'
 import { foldedText } from '~/utils/slug'
 
 const logger = createLogger('influencer')
+
+/** A corrected value as the correction log keeps it: a text, or null. */
+const textOf = (value: unknown): string | null =>
+  value === undefined ? null : typeof value === 'string' ? value : JSON.stringify(value)
+
+/** Whether an address answers with an image, within a few seconds. */
+const servesImage = async (url: string): Promise<boolean> => {
+  try {
+    const response = await fetch(url, {
+      headers: { 'user-agent': USER_AGENT },
+      signal: AbortSignal.timeout(6_000),
+      redirect: 'follow',
+    })
+    await response.body?.cancel()
+    return response.ok && (response.headers.get('content-type') ?? '').startsWith('image/')
+  } catch (error) {
+    logger.info('influencer photo not answered', { error, host: URL.parse(url)?.host })
+    return false
+  }
+}
 
 /** An account in the Library's list: its picture and the reader's books it
  *  recommended, the latest added first. */
@@ -52,18 +77,20 @@ const withCatalogue = (
   catalogue: InfluencerCatalogue | undefined,
   awaitingCatalogue: boolean,
 ): InfluencerPage => {
-  if (!catalogue?.cataloguedAt) return { ...profile, awaitingCatalogue }
-  const accounts = accountsAfter(seen, catalogue.accounts)
-  const platforms = [
-    ...profile.platforms,
-    ...accounts.map((account) => account.platform).filter((p) => !profile.platforms.includes(p)),
-  ]
+  if (!catalogue?.cataloguedAt) return { ...profile, accounts: [...seen], awaitingCatalogue }
+  const accounts = accountsShown(seen, catalogue)
+  const corrected = catalogue.corrected?.includes('accounts') === true
+  const fromAccounts = accounts.map((account) => account.platform)
+  const platforms = corrected
+    ? fromAccounts
+    : [...profile.platforms, ...fromAccounts.filter((p) => !profile.platforms.includes(p))]
   return {
     ...profile,
     platforms,
     links: linksOfAccounts(accounts),
     biography: catalogue.biography,
     avatarPath: catalogue.avatarPath,
+    accounts,
     awaitingCatalogue,
   }
 }
@@ -84,7 +111,7 @@ export namespace InfluencerUseCase {
   ): Promise<InfluencerPage | undefined> => {
     const profile = await InfluencerQuery.profile(userId, name)
     if (!profile) return undefined
-    if (!profile.sighted) return { ...profile, awaitingCatalogue: false }
+    if (!profile.sighted) return { ...profile, accounts: [], awaitingCatalogue: false }
     const { key } = profile
     const seen = seenAccountsOf(profile)
     const known = await InfluencerQuery.catalogue(key, language)
@@ -102,6 +129,58 @@ export namespace InfluencerUseCase {
         logger.warn('AI usage not recorded', { error }),
       )
     return withCatalogue(profile, seen, catalogue ?? known, false)
+  }
+
+  /** A reader's correction of an account they scanned a post of, for every
+   *  reader in this language: its biography, its handle on each network, its
+   *  picture, chosen among `portraitChoices` or pasted, copied into the app's
+   *  storage. Free: no AI call. Answers the page as it now reads; undefined
+   *  for an account the reader never scanned a post of (a name typed by hand
+   *  is somebody the app cannot tell apart), `not-an-image` for a picture
+   *  address that serves none. */
+  export const correct = async (
+    userId: UserId,
+    name: PersonName,
+    language: Language,
+    { avatarUrl, ...fields }: Omit<InfluencerCorrection, 'avatarPath'> & { avatarUrl?: string },
+  ): Promise<InfluencerPage | undefined | 'not-an-image'> => {
+    const profile = await InfluencerQuery.profile(userId, name)
+    if (!profile?.sighted) return undefined
+    const correction: InfluencerCorrection = { ...fields }
+    if (avatarUrl !== undefined) {
+      const avatarPath = await InfluencerCommand.copyPortrait(profile.key, avatarUrl)
+      if (!avatarPath) return 'not-an-image'
+      correction.avatarPath = avatarPath
+    }
+    const known = await InfluencerQuery.catalogue(profile.key, language)
+    await InfluencerCommand.correct(profile.key, language, seenAccountsOf(profile), correction)
+    await CatalogueCorrectionCommand.record(
+      userId,
+      'influencer',
+      profile.key,
+      (Object.keys(correction) as (keyof InfluencerCorrection)[]).map((field) => ({
+        field,
+        before: textOf(known?.[field]),
+        after: textOf(correction[field]),
+      })),
+    )
+    return page(userId, name, language, { waitForCatalogue: false })
+  }
+
+  /** The pictures the reader may give an account: the one drawn now, apart,
+   *  and its photo on each of its networks unavatar.io answers for. Free.
+   *  Undefined for
+   *  an account the reader never scanned a post of. */
+  export const portraitChoices = async (
+    userId: UserId,
+    name: PersonName,
+    language: Language,
+  ): Promise<{ current?: ObjectPath; choices: InfluencerPortraitChoice[] } | undefined> => {
+    const shown = await page(userId, name, language, { waitForCatalogue: false })
+    if (!shown?.sighted) return undefined
+    const photos = networkPhotosOf(shown.accounts)
+    const answered = await Promise.all(photos.map((photo) => servesImage(photo.url)))
+    return { current: shown.avatarPath, choices: photos.filter((_, index) => answered[index]) }
   }
 
   /** The accounts the reader scanned a post of and that still recommend one

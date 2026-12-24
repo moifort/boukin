@@ -13,13 +13,17 @@ const MAX_BYTES = 2_000_000
 const TIMEOUT_MS = 8_000
 
 /** The first picture one of `sources` serves, copied into the app's storage
- *  under the account's key: a network's own link expires within days. Nil when
+ *  under the account's key, and `variant`'s hash when given, so a picture the
+ *  reader chose gets an address of its own that no cached copy of the old one
+ *  answers for: a network's own link expires within days. Nil when
  *  none answers with an image; each failure is expected (a private account, a
  *  network that refuses) and logged at info. */
 export const copiedAvatar = async (
   key: RecommenderKey,
   sources: readonly string[],
+  variant?: string,
 ): Promise<ObjectPathValue | undefined> => {
+  const hash = (text: string) => createHash('sha1').update(text).digest('hex')
   for (const source of sources) {
     try {
       const response = await fetch(source, {
@@ -37,7 +41,8 @@ export const copiedAvatar = async (
       }
       const body = Buffer.from(await response.arrayBuffer())
       if (body.length === 0 || body.length > MAX_BYTES) continue
-      const path = ObjectPath(`influencers/${createHash('sha1').update(key).digest('hex')}`)
+      const suffix = variant === undefined ? '' : `-${hash(variant).slice(0, 12)}`
+      const path = ObjectPath(`influencers/${hash(key)}${suffix}`)
       await objectStore().write(path, body, ContentType(type.split(';')[0]))
       return path
     } catch (error) {

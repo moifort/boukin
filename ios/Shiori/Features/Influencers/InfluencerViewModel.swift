@@ -11,7 +11,12 @@ final class InfluencerViewModel {
     private(set) var isLoading = true
     /// The AI is looking them up on the web: the pill says so.
     private(set) var isCataloguing = false
-    private(set) var errorMessage: String?
+    var errorMessage: String?
+    /// The pictures the portrait picker offers: nil while they are sought.
+    private(set) var portraitChoices: [PortraitChoice]?
+    private(set) var portraitChoicesFailed: String?
+
+    var isFavorite: Bool { page?.favorite ?? false }
 
     private let client: InfluencersClient
 
@@ -46,6 +51,51 @@ final class InfluencerViewModel {
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)
+        }
+    }
+
+    /// Hearts the account, or takes the heart back: drawn at once, put back
+    /// if the server refused.
+    func toggleFavorite() async {
+        guard page != nil else { return }
+        let wanted = !isFavorite
+        page?.favorite = wanted
+        do {
+            page?.favorite = try await client.setFavorite(name, wanted)
+        } catch {
+            page?.favorite = !wanted
+            guard !isCancellation(error) else { return }
+            errorMessage = reportError(error)
+        }
+    }
+
+    /// The account corrected from the edit form or the portrait picker: the
+    /// page takes the server's answer. Answers the message to show, or nil
+    /// once saved.
+    func correct(_ correction: InfluencerCorrection) async -> String? {
+        do {
+            if let corrected = try await client.correct(name, correction) {
+                withAnimation(.smooth) { page = corrected }
+            }
+            return nil
+        } catch let error as APIError where error.domainCode == "PORTRAIT_NOT_AN_IMAGE" {
+            // The link to a page, pasted for its photo: the reader's slip,
+            // nothing for Sentry.
+            return String(localized: "Cette adresse mène à une page, pas à une image. Ouvrez la photo seule, puis copiez son adresse.")
+        } catch {
+            return reportError(error)
+        }
+    }
+
+    /// The pictures the portrait picker offers, sought when it opens.
+    func loadPortraitChoices() async {
+        portraitChoices = nil
+        portraitChoicesFailed = nil
+        do {
+            portraitChoices = try await client.portraitChoices(name)
+        } catch {
+            guard !isCancellation(error) else { return }
+            portraitChoicesFailed = reportError(error)
         }
     }
 }

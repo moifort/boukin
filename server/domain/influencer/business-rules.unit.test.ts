@@ -2,13 +2,16 @@ import { describe, expect, test } from 'bun:test'
 import type { Book } from '~/domain/book/types'
 import {
   accountsAfter,
+  accountsShown,
   avatarSourcesOf,
   isWorthCataloguing,
   linksOfAccounts,
+  networkPhotosOf,
   platformsAfter,
   profileLinkOf,
   profileLinksOf,
   recommendationsRead,
+  withCorrection,
 } from '~/domain/influencer/business-rules'
 import type { InfluencerAccount, InfluencerCatalogue } from '~/domain/influencer/types'
 
@@ -161,5 +164,60 @@ describe('where a profile picture is fetched', () => {
 
   test('never an address that is not https', () => {
     expect(avatarSourcesOf('http://cdn.example/lea.jpg', [])).toEqual([])
+  })
+})
+
+describe('a reader’s correction', () => {
+  const at = new Date('2026-12-24')
+  const missed: InfluencerCatalogue = {
+    key: 'lea' as InfluencerCatalogue['key'],
+    language: 'fr' as InfluencerCatalogue['language'],
+    accounts: [lea('tiktok', '@lea')],
+    missedAt: new Date('2026-12-01'),
+  }
+
+  test('counts as looked up, the miss forgotten, the fields named marked', () => {
+    const corrected = withCorrection(
+      missed,
+      { biography: 'Polars.' as never, accounts: [lea('youtube', '@lealit')] },
+      at,
+    )
+
+    expect(corrected.cataloguedAt).toEqual(at)
+    expect(corrected.missedAt).toBeUndefined()
+    expect(corrected.corrected).toEqual(['biography', 'accounts'])
+    expect(corrected.accounts).toEqual([lea('youtube', '@lealit')])
+    expect(String(corrected.biography)).toBe('Polars.')
+  })
+
+  test('clears a biography set to undefined, and leaves what it does not name', () => {
+    const described = withCorrection(missed, { biography: 'Polars.' as never }, at)
+
+    const cleared = withCorrection(described, { biography: undefined }, at)
+
+    expect(cleared.biography).toBeUndefined()
+    expect(cleared.accounts).toEqual(missed.accounts)
+    expect(cleared.cataloguedAt).toEqual(at)
+  })
+
+  test('corrected accounts stand alone; otherwise the screenshots come first', () => {
+    const seen = [lea('tiktok', '@lecturesdelea')]
+    const found = { ...missed, accounts: [lea('tiktok', '@lea'), lea('instagram', '@lea.lit')] }
+
+    expect(accountsShown(seen, found)).toEqual([
+      lea('tiktok', '@lecturesdelea'),
+      lea('instagram', '@lea.lit'),
+    ])
+    expect(accountsShown(seen, { ...found, corrected: ['accounts'] })).toEqual(found.accounts)
+  })
+
+  test('offers unavatar.io’s photo of each network it reads', () => {
+    expect(networkPhotosOf([lea('tiktok', '@Lea'), lea('instagram', 'Les lectures')])).toEqual([
+      {
+        platform: 'tiktok',
+        url: 'https://unavatar.io/tiktok/Lea?fallback=false',
+        isCurrent: false,
+      },
+    ])
   })
 })

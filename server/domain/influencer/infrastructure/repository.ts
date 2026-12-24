@@ -1,6 +1,10 @@
 import type { RecommenderKey } from '~/domain/book/types'
 import { documentKeyOf } from '~/domain/influencer/primitives'
-import type { InfluencerCatalogue, InfluencerSighting } from '~/domain/influencer/types'
+import type {
+  InfluencerCatalogue,
+  InfluencerFavorite,
+  InfluencerSighting,
+} from '~/domain/influencer/types'
 import type { Language } from '~/domain/shared/language'
 import { db } from '~/system/firebase'
 import { compositeId, genericDataConverter, oneDocumentByKey } from '~/utils/firestore'
@@ -52,3 +56,26 @@ export const findCatalogues = (keys: readonly RecommenderKey[], language: Langua
 
 export const saveCatalogue = (catalogue: InfluencerCatalogue) =>
   catalogues.revise(catalogueId(catalogue.key, catalogue.language), () => catalogue)
+
+/** Rewrites a catalogue from what it holds now, in one transaction. */
+export const reviseCatalogue = (
+  key: RecommenderKey,
+  language: Language,
+  revise: (stored: InfluencerCatalogue | undefined) => InfluencerCatalogue,
+) => catalogues.revise(catalogueId(key, language), revise)
+
+// The reader's hearts, flat and keyed by the pair as a narrator's are.
+const favorites = oneDocumentPerUserAndKey({
+  collection: () =>
+    db()
+      .collection('influencer-favorites')
+      .withConverter(genericDataConverter<InfluencerFavorite>()),
+  keyOf: (favorite) => documentKeyOf(favorite.key),
+})
+
+export const findFavorite = (userId: InfluencerFavorite['userId'], key: RecommenderKey) =>
+  favorites.findOne(userId, documentKeyOf(key))
+export const saveFavorite = favorites.save
+export const removeFavorite = (userId: InfluencerFavorite['userId'], key: RecommenderKey) =>
+  favorites.remove(userId, documentKeyOf(key))
+export const removeFavoritesOf = favorites.removeAllByUser

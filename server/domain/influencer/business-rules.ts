@@ -1,9 +1,12 @@
 import type { Book } from '~/domain/book/types'
-import type {
-  InfluencerAccount,
-  InfluencerCatalogue,
-  InfluencerLink,
-  SocialPlatform,
+import {
+  INFLUENCER_CORRECTABLE_FIELDS,
+  type InfluencerAccount,
+  type InfluencerCatalogue,
+  type InfluencerCorrection,
+  type InfluencerLink,
+  type InfluencerPortraitChoice,
+  type SocialPlatform,
 } from '~/domain/influencer/types'
 
 /** The address of an account on one network, built from its handle; none for
@@ -166,3 +169,49 @@ const networkAvatarSourcesOf = (accounts: readonly InfluencerAccount[]): string[
     if (!AVATAR_NETWORKS.includes(platform) || bare === '' || /\s/u.test(bare)) return []
     return [`https://unavatar.io/${platform}/${encodeURIComponent(bare)}?fallback=false`]
   })
+
+/** The catalogue with a reader's correction written in, the fields it names
+ *  marked as corrected for good. A catalogue nobody looked up counts as looked
+ *  up from then on: the web is not asked to write over a reader's words. */
+export const withCorrection = (
+  catalogue: InfluencerCatalogue,
+  correction: InfluencerCorrection,
+  at: Date,
+): InfluencerCatalogue => {
+  const named = INFLUENCER_CORRECTABLE_FIELDS.filter((field) => field in correction)
+  const { missedAt: _missed, ...rest } = catalogue
+  const written: InfluencerCatalogue = {
+    ...rest,
+    cataloguedAt: catalogue.cataloguedAt ?? at,
+    corrected: [...new Set([...(catalogue.corrected ?? []), ...named])],
+  }
+  for (const field of named) {
+    if (field === 'accounts') written.accounts = [...(correction.accounts ?? [])]
+    else if (correction[field] === undefined) delete written[field]
+    else Object.assign(written, { [field]: correction[field] })
+  }
+  return written
+}
+
+/** The account's handle on each network as the page shows it: what the
+ *  screenshots showed first, then what the web linked, unless a reader
+ *  corrected them, whose list stands alone. */
+export const accountsShown = (
+  seen: readonly InfluencerAccount[],
+  catalogue: InfluencerCatalogue,
+): InfluencerAccount[] =>
+  catalogue.corrected?.includes('accounts')
+    ? [...catalogue.accounts]
+    : accountsAfter(seen, catalogue.accounts)
+
+/** unavatar.io's address of the account's photo on each network it reads. */
+export const networkPhotosOf = (
+  accounts: readonly InfluencerAccount[],
+): InfluencerPortraitChoice[] =>
+  accounts.flatMap((account) =>
+    networkAvatarSourcesOf([account]).map((url) => ({
+      platform: account.platform,
+      url,
+      isCurrent: false,
+    })),
+  )

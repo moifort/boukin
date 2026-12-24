@@ -25,7 +25,8 @@ mock.module('~/system/gemini', () => ({
   },
 }))
 mock.module('~/domain/influencer/infrastructure/avatar', () => ({
-  copiedAvatar: async () => 'influencers/lea',
+  copiedAvatar: async (_key: string, sources: string[]) =>
+    sources[0]?.includes('not-an-image') ? undefined : 'influencers/lea',
 }))
 
 const { schema } = await import('~/domain/shared/graphql/schema')
@@ -114,9 +115,9 @@ describe('influencer', () => {
     expect(result.data?.influencer).toBeNull()
   })
 
-  // The sighting, the reader's profile for their language, and the books by an
-  // equality on their recommender: never the library.
-  test('reads two documents and one query', async () => {
+  // The sighting, the heart, the reader's profile for their language, and the
+  // books by an equality on their recommender: never the library.
+  test('reads three documents and one query', async () => {
     await addRecommended('Dune', '@lecturesdelea')
 
     startFakeRequest()
@@ -124,7 +125,7 @@ describe('influencer', () => {
     await execute('{ influencer(name: "@lecturesdelea") { handle toRead { title } } }')
 
     expect(fake.queryReads - before.queries).toBe(1)
-    expect(fake.docReads - before.docs).toBe(2)
+    expect(fake.docReads - before.docs).toBe(3)
   })
 
   test('answers at once, then looks the account up when asked to wait', async () => {
@@ -180,5 +181,111 @@ describe('influencer', () => {
       libraryShelves: { influencerCount: 1 },
     })
     expect(calls).toBe(0)
+  })
+
+  test('hearts an account and takes the heart back', async () => {
+    sightLea()
+    await addRecommended('Dune', '@lecturesdelea')
+    const heart = (favorite: boolean) =>
+      execute(`mutation { setInfluencerFavorite(name: "@LecturesDeLéa", favorite: ${favorite}) }`)
+    const favorite = async () =>
+      (await execute('{ influencer(name: "@lecturesdelea") { favorite } }')).data?.influencer
+
+    expect((await heart(true)).data?.setInfluencerFavorite).toBe(true)
+    expect(await favorite()).toEqual({ favorite: true })
+    await heart(false)
+    expect(await favorite()).toEqual({ favorite: false })
+  })
+
+  test('corrects the biography and the accounts for good, no lookup after', async () => {
+    sightLea()
+    await addRecommended('Dune', '@lecturesdelea')
+
+    const result = await execute(`mutation { correctInfluencer(
+      name: "@lecturesdelea",
+      biography: "Polars et romans noirs.",
+      accounts: [{ platform: TIKTOK, handle: "@lea.reads" }, { platform: YOUTUBE, handle: "@lealit" }]
+    ) { correctable biography accounts { platform handle } links { platform url } platforms } }`)
+    const reopened = await execute(
+      '{ influencer(name: "@lecturesdelea", waitForCatalogue: true) { biography awaitingCatalogue } }',
+    )
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.correctInfluencer).toEqual({
+      correctable: true,
+      biography: 'Polars et romans noirs.',
+      accounts: [
+        { platform: 'TIKTOK', handle: '@lea.reads' },
+        { platform: 'YOUTUBE', handle: '@lealit' },
+      ],
+      links: [
+        { platform: 'TIKTOK', url: 'https://www.tiktok.com/@lea.reads' },
+        { platform: 'YOUTUBE', url: 'https://www.youtube.com/@lealit' },
+      ],
+      platforms: ['TIKTOK', 'YOUTUBE'],
+    })
+    expect(reopened.data?.influencer).toEqual({
+      biography: 'Polars et romans noirs.',
+      awaitingCatalogue: false,
+    })
+    expect(calls).toBe(0)
+  })
+
+  test('takes a picture that serves an image, and refuses one that does not', async () => {
+    sightLea()
+    await addRecommended('Dune', '@lecturesdelea')
+    const correct = (url: string) =>
+      execute(`mutation { correctInfluencer(name: "@lecturesdelea", avatarUrl: "${url}") {
+        avatarUrl
+      } }`)
+
+    const taken = await correct('https://unavatar.io/tiktok/lecturesdelea')
+    const refused = await correct('https://example.com/not-an-image')
+
+    expect(taken.data?.correctInfluencer).toEqual({ avatarUrl: 'https://fake.store/cover' })
+    expect(refused.errors?.[0]?.extensions?.code).toBe('PORTRAIT_NOT_AN_IMAGE')
+  })
+
+  test('refuses to correct a name typed by hand', async () => {
+    await addRecommended('Dune', 'Marie')
+
+    const result = await execute(
+      'mutation { correctInfluencer(name: "Marie", biography: "Une amie.") { handle } }',
+    )
+    const choices = await execute('{ influencerPortraitChoices(name: "Marie") { url } }')
+
+    expect(result.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
+    expect(choices.data?.influencerPortraitChoices).toBeNull()
+  })
+
+  test('offers the photo of each network that serves one', async () => {
+    sightLea()
+    await addRecommended('Dune', '@lecturesdelea')
+    await execute(`mutation { correctInfluencer(
+      name: "@lecturesdelea",
+      accounts: [{ platform: TIKTOK, handle: "@lecturesdelea" }, { platform: INSTAGRAM, handle: "lea" }]
+    ) { handle } }`)
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: string | URL | Request) =>
+      String(input).includes('/tiktok/')
+        ? new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/jpeg' } })
+        : new Response('{}', { status: 403 })) as typeof fetch
+
+    try {
+      const result = await execute(
+        '{ influencerPortraitChoices(name: "@lecturesdelea") { platform url isCurrent } }',
+      )
+
+      expect(result.errors).toBeUndefined()
+      expect(result.data?.influencerPortraitChoices).toEqual([
+        {
+          platform: 'TIKTOK',
+          url: 'https://unavatar.io/tiktok/lecturesdelea?fallback=false',
+          isCurrent: false,
+        },
+      ])
+    } finally {
+      globalThis.fetch = realFetch
+    }
   })
 })

@@ -2025,6 +2025,22 @@
         }
       }
     },
+    "@pseudo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@handle"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@pseudo"
+          }
+        }
+      }
+    },
     "Abandonner" : {
       "localizations" : {
         "en" : {
@@ -3673,18 +3689,18 @@
         }
       }
     },
-    "Aucun portrait trouvé pour cet auteur. Collez l'adresse d'une image." : {
+    "Aucun portrait trouvé. Collez l'adresse d'une image." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No portrait found for this author. Paste an image address."
+            "value" : "No portrait found. Paste the address of an image."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun portrait trouvé pour cet auteur. Collez l'adresse d'une image."
+            "value" : "Aucun portrait trouvé. Collez l'adresse d'une image."
           }
         }
       }
@@ -6069,6 +6085,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compte Audible déconnecté"
+          }
+        }
+      }
+    },
+    "Comptes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accounts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comptes"
           }
         }
       }
@@ -10969,6 +11001,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La Créature"
+          }
+        }
+      }
+    },
+    "La biographie compte au plus 400 caractères." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The biography holds 400 characters at most."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La biographie compte au plus 400 caractères."
           }
         }
       }

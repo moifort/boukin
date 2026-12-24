@@ -32,6 +32,24 @@ struct InfluencerLink: Codable, Sendable, Hashable {
     let url: URL
 }
 
+/// The account's handle on one network, what its link is built from:
+/// `@lecturesdelea` on TikTok, `@lea.lit` on Instagram.
+struct InfluencerAccount: Codable, Sendable, Hashable {
+    let platform: SocialPlatform
+    let handle: String
+}
+
+/// A reader's correction of an account, for every reader: a field nil is left
+/// alone. `accounts` replaces the whole list; the picture is one the portrait
+/// picker offered or an address pasted.
+struct InfluencerCorrection: Equatable, Sendable {
+    var biography: BookCorrection.Change<String>?
+    var accounts: [InfluencerAccount]?
+    var avatarURL: URL?
+
+    var isEmpty: Bool { self == InfluencerCorrection() }
+}
+
 /// Everything an influencer's page draws: who they are on which networks, and
 /// the reader's books they recommended.
 struct InfluencerPage: Codable, Sendable {
@@ -40,6 +58,14 @@ struct InfluencerPage: Codable, Sendable {
     /// First met first. Empty for someone typed by hand on a book.
     let platforms: [SocialPlatform]
     let links: [InfluencerLink]
+    /// The handle on each network its links are built from: what the edit
+    /// form opens on.
+    var accounts: [InfluencerAccount] = []
+    /// The reader hearted them: the heart in the bar.
+    var favorite = false
+    /// The reader scanned one of their posts, so the "…" menu corrects them.
+    /// Someone typed by hand on a book is corrected there.
+    var isCorrectable = false
     /// Two sentences on who they are and what they read, once the web was
     /// asked. Nil until then, or when it said nothing reliable.
     var biography: String?

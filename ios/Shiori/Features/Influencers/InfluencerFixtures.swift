@@ -43,6 +43,11 @@ extension InfluencerPage {
                 InfluencerLink(platform: .tiktok, url: URL(string: "https://www.tiktok.com/@lecturesdelea")!),
                 InfluencerLink(platform: .instagram, url: URL(string: "https://www.instagram.com/lecturesdelea/")!),
             ],
+            accounts: [
+                InfluencerAccount(platform: .tiktok, handle: "@lecturesdelea"),
+                InfluencerAccount(platform: .instagram, handle: "lecturesdelea"),
+            ],
+            isCorrectable: true,
             biography: "Fantasy, SF et pavés qui font pleurer. Une critique chaque dimanche, depuis Lyon.",
             avatarURL: Showcase.cover("portrait-lecturesdelea"),
             recommendedCount: 4,

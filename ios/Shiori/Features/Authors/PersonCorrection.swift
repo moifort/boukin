@@ -32,6 +32,8 @@ struct PortraitChoice: Identifiable, Hashable, Sendable {
         case openLibrary
         /// An image no known source serves: most often one pasted.
         case web
+        /// An account's profile photo on one network.
+        case network(SocialPlatform)
     }
 
     let source: Source

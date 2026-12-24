@@ -20,6 +20,7 @@ import {
 import { DataReportNote } from '~/domain/data-report/primitives'
 import { KindleAsin } from '~/domain/kindle/primitives'
 import { NarratorBiography, NarratorKey } from '~/domain/narrator/primitives'
+import { InfluencerBiography } from '~/domain/influencer/primitives'
 import { DeviceToken } from '~/domain/notification/primitives'
 import { RecommendationId } from '~/domain/recommendation/primitives'
 import { SeriesDescription, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/primitives'
@@ -367,4 +368,12 @@ builder.scalarType('DeviceToken', {
     'registration token Firebase Cloud Messaging hands an Android phone.',
   serialize: (value) => value as string,
   parseValue: validatedParse('DeviceToken', DeviceToken),
+})
+
+builder.scalarType('InfluencerBiography', {
+  description:
+    'Two sentences on who an account is and what it reads, 1 to 400 characters, in the ' +
+    'language of the reader who wrote or corrected them.',
+  serialize: (value) => value as string,
+  parseValue: validatedParse('InfluencerBiography', InfluencerBiography),
 })

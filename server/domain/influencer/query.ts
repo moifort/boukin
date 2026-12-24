@@ -9,16 +9,17 @@ import type { PersonName, UserId } from '~/domain/shared/types'
 export namespace InfluencerQuery {
   /** The page of the account a recommendation names: the networks it was met
    *  on and the reader's books it recommended. Undefined when the reader holds
-   *  neither a sighting of it nor a book it recommended. Two reads: the
-   *  sighting, and the books by their recommender's key. */
+   *  neither a sighting of it nor a book it recommended. Three reads: the
+   *  sighting, the heart, and the books by their recommender's key. */
   export const profile = async (
     userId: UserId,
     name: PersonName,
   ): Promise<InfluencerProfile | undefined> => {
     const key = recommenderKeyOf(name)
-    const [sighting, books] = await Promise.all([
+    const [sighting, books, favorite] = await Promise.all([
       repository.findBy(userId, key),
       BookQuery.recommendedBy(userId, key),
+      repository.findFavorite(userId, key),
     ])
     if (!sighting && books.length === 0) return undefined
     const handle = sighting?.handle ?? books[0]?.recommendation?.recommenderName ?? name
@@ -29,6 +30,7 @@ export namespace InfluencerQuery {
       platforms,
       links: profileLinksOf(platforms, handle),
       sighted: sighting !== undefined,
+      favorite: favorite !== undefined,
       recommendedCount: books.length,
       ...recommendationsRead(books),
     }

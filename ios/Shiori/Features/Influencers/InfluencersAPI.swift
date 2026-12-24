@@ -13,7 +13,54 @@ enum InfluencersAPI {
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.InfluencerPageQuery(name: name, waitForCatalogue: .some(waitForCatalogue))
         )
-        return data.influencer.map(InfluencerPage.init(fields:))
+        return data.influencer.map { InfluencerPage(fields: $0.fragments.influencerPageFields) }
+    }
+
+    /// Hearts the account, or takes the heart back. Answers what is now true.
+    static func setFavorite(name: String, favorite: Bool) async throws -> Bool {
+        #if DEBUG
+        if Showcase.isOn { return favorite }
+        #endif
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.SetInfluencerFavoriteMutation(name: name, favorite: favorite)
+        )
+        return data.setInfluencerFavorite
+    }
+
+    /// Writes the reader's correction, for every reader. Answers the page as
+    /// it now reads.
+    static func correct(name: String, correction: InfluencerCorrection) async throws -> InfluencerPage {
+        let accounts: GraphQLNullable<[ShioriGraphQL.InfluencerAccountInput]> = correction.accounts.map { list in
+            .some(list.map { .init(handle: $0.handle, platform: .init($0.platform.graphQL)) })
+        } ?? .none
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.CorrectInfluencerMutation(
+                name: name,
+                biography: AuthorsAPI.nullable(correction.biography),
+                accounts: accounts,
+                avatarUrl: correction.avatarURL.map { .some($0.absoluteString) } ?? .none
+            )
+        )
+        return InfluencerPage(fields: data.correctInfluencer.fragments.influencerPageFields)
+    }
+
+    /// The pictures the reader may give the account: the one drawn now first,
+    /// then each network's profile photo.
+    static func portraitChoices(name: String) async throws -> [PortraitChoice] {
+        #if DEBUG
+        if Showcase.isOn { return [] }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.InfluencerPortraitChoicesQuery(name: name)
+        )
+        return (data.influencerPortraitChoices ?? []).compactMap { choice in
+            guard let url = URL(string: choice.url) else { return nil }
+            let platform = choice.platform?.value.map(SocialPlatform.init(_:))
+            return PortraitChoice(source: platform.map { .network($0) } ?? .web, url: url, isCurrent: choice.isCurrent)
+        }
     }
 
     /// The Library's list of the accounts the reader scanned a post of.
@@ -38,7 +85,7 @@ enum InfluencersAPI {
 }
 
 private extension InfluencerPage {
-    init(fields page: ShioriGraphQL.InfluencerPageQuery.Data.Influencer) {
+    init(fields page: ShioriGraphQL.InfluencerPageFields) {
         self.init(
             handle: page.handle,
             platforms: page.platforms.compactMap { $0.value.map(SocialPlatform.init(_:)) },
@@ -46,6 +93,11 @@ private extension InfluencerPage {
                 guard let platform = link.platform.value, let url = URL(string: link.url) else { return nil }
                 return InfluencerLink(platform: SocialPlatform(platform), url: url)
             },
+            accounts: page.accounts.compactMap { account in
+                account.platform.value.map { InfluencerAccount(platform: SocialPlatform($0), handle: account.handle) }
+            },
+            favorite: page.favorite,
+            isCorrectable: page.correctable,
             biography: page.biography,
             avatarURL: page.avatarUrl.flatMap(URL.init(string:)),
             isAwaitingCatalogue: page.awaitingCatalogue,
@@ -71,6 +123,21 @@ private extension SocialPlatform {
         case .bluesky: self = .bluesky
         case .facebook: self = .facebook
         case .other: self = .other
+        }
+    }
+}
+
+private extension SocialPlatform {
+    var graphQL: ShioriGraphQL.SocialPlatform {
+        switch self {
+        case .tiktok: .tiktok
+        case .instagram: .instagram
+        case .youtube: .youtube
+        case .x: .x
+        case .threads: .threads
+        case .bluesky: .bluesky
+        case .facebook: .facebook
+        case .other: .other
         }
     }
 }

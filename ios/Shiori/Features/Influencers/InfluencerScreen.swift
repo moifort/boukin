@@ -1,9 +1,15 @@
 import SwiftUI
 
 /// An influencer's page, connected: `InfluencerViewModel` loads it, this
-/// screen holds the pushes, and `InfluencerDetailPage` draws it.
+/// screen holds the bar, the sheets and the pushes, and `InfluencerDetailPage`
+/// draws it. The bar carries the heart and, for an account the reader scanned
+/// a post of, the "…" menu correcting it, as a narrator's does.
 struct InfluencerScreen: View {
     @Environment(\.openURL) private var openURL
+    /// The form correcting the account's biography and handles.
+    @State private var isEditing = false
+    /// The sheet giving the account another picture.
+    @State private var isPickingPortrait = false
     @State private var viewModel: InfluencerViewModel
     @State private var selectedBook: Book?
     @State private var destination: LibraryDestination?
@@ -43,6 +49,61 @@ struct InfluencerScreen: View {
         }
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: library) }
         .performsBookQuickActions($quick, client: library) { destination = $0 }
+        .toolbar {
+            if let page = viewModel.page {
+                ToolbarItem(placement: .primaryAction) {
+                    AsyncToolbarButton(
+                        title: viewModel.isFavorite ? "Retirer des préférés" : "Préféré",
+                        systemImage: viewModel.isFavorite ? "heart.fill" : "heart",
+                        gesture: .beat,
+                        showsRing: false
+                    ) {
+                        await viewModel.toggleFavorite()
+                    }
+                    .accessibilityIdentifier("influencer-favorite")
+                }
+                // Only an account the reader scanned a post of: a name typed
+                // by hand is corrected on the book.
+                if page.isCorrectable {
+                    ToolbarItem(placement: .primaryAction) {
+                        PersonActionsMenu { action in
+                            switch action {
+                            case .edit: isEditing = true
+                            case .portrait: isPickingPortrait = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $isEditing) {
+            if let page = viewModel.page {
+                InfluencerEditSheet(biography: page.biography, accounts: page.accounts) { correction in
+                    await viewModel.correct(correction)
+                }
+            }
+        }
+        .sheet(isPresented: $isPickingPortrait) {
+            PortraitPickerSheet(
+                initials: viewModel.page?.initial ?? "",
+                choices: viewModel.portraitChoices,
+                loadFailed: viewModel.portraitChoicesFailed
+            ) { choice in
+                await viewModel.correct(InfluencerCorrection(avatarURL: choice.url))
+            }
+            .task { await viewModel.loadPortraitChoices() }
+        }
+        .alert(
+            "Action impossible",
+            isPresented: .init(
+                get: { viewModel.errorMessage != nil && viewModel.page != nil },
+                set: { if !$0 { viewModel.errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { viewModel.errorMessage = nil }
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
     }
 }
 

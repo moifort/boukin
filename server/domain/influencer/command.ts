@@ -1,6 +1,11 @@
 import { recommenderKeyOf } from '~/domain/book/primitives'
 import type { RecommenderKey } from '~/domain/book/types'
-import { accountsAfter, avatarSourcesOf, platformsAfter } from '~/domain/influencer/business-rules'
+import {
+  accountsAfter,
+  avatarSourcesOf,
+  platformsAfter,
+  withCorrection,
+} from '~/domain/influencer/business-rules'
 import { copiedAvatar } from '~/domain/influencer/infrastructure/avatar'
 import * as repository from '~/domain/influencer/infrastructure/repository'
 import { InfluencerBiography } from '~/domain/influencer/primitives'
@@ -9,6 +14,7 @@ import { INFLUENCER_SCHEMA, type InfluencerOutput } from '~/domain/influencer/sc
 import {
   type InfluencerAccount,
   type InfluencerCatalogue,
+  type InfluencerCorrection,
   SOCIAL_PLATFORMS,
   type SocialPlatform,
 } from '~/domain/influencer/types'
@@ -119,6 +125,38 @@ export namespace InfluencerCommand {
     return catalogue
   }
 
-  export const deleteAllForUser = (userId: UserId): Promise<void> =>
-    repository.removeAllByUser(userId)
+  /** Hearts the account, or takes the heart back. Answers what is now true. */
+  export const setFavorite = async (
+    userId: UserId,
+    key: RecommenderKey,
+    favorite: boolean,
+    at: Date = new Date(),
+  ): Promise<boolean> => {
+    if (favorite) await repository.saveFavorite({ userId, key, favoritedAt: at })
+    else await repository.removeFavorite(userId, key)
+    return favorite
+  }
+
+  /** Writes a reader's correction into the account's catalogue in this
+   *  language, for every reader, on the catalogue as it stands. One nobody
+   *  looked up starts from the accounts the screenshots showed. */
+  export const correct = (
+    key: RecommenderKey,
+    language: Language,
+    seen: readonly InfluencerAccount[],
+    correction: InfluencerCorrection,
+    at: Date = new Date(),
+  ): Promise<InfluencerCatalogue | undefined> =>
+    repository.reviseCatalogue(key, language, (stored) =>
+      withCorrection(stored ?? { key, language, accounts: [...seen] }, correction, at),
+    )
+
+  /** Copies a picture the reader chose into the app's storage, under a path
+   *  of its own. Undefined when the address serves no image. */
+  export const copyPortrait = (key: RecommenderKey, source: string) =>
+    copiedAvatar(key, [source], source)
+
+  export const deleteAllForUser = async (userId: UserId): Promise<void> => {
+    await Promise.all([repository.removeAllByUser(userId), repository.removeFavoritesOf(userId)])
+  }
 }

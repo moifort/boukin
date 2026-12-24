@@ -38,6 +38,7 @@ import '~/domain/series-opinion/infrastructure/graphql/mutations'
 // recommended. After book, whose Book type its rails draw.
 import '~/domain/influencer/infrastructure/graphql/types'
 import '~/domain/influencer/infrastructure/graphql/queries'
+import '~/domain/influencer/infrastructure/graphql/mutations'
 
 // What a reader says is wrong with a book page, kept for the nightly catch-up.
 // After book, whose BookFormat and BookLanguage enums it borrows.

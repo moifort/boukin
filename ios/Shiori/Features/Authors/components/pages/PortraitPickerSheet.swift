@@ -69,7 +69,7 @@ struct PortraitPickerSheet: View {
     private var portraits: some View {
         if let choices {
             if offered.isEmpty {
-                Text("Aucun portrait trouvé pour cet auteur. Collez l'adresse d'une image.")
+                Text("Aucun portrait trouvé. Collez l'adresse d'une image.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -222,6 +222,7 @@ struct PortraitPickerSheet: View {
         case .wikidata: "Wikidata"
         case .openLibrary: "Open Library"
         case .web: "Web"
+        case let .network(platform): LocalizedStringKey(stringLiteral: platform.name ?? "Web")
         }
     }
 }
