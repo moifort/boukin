@@ -116,8 +116,8 @@ is gone, its slot is clean and detached, and `main` is clean, and cleans up what
 ## The checks, and when each runs
 
 The mechanical checks are one command, `scripts/orchestrator-sweep.sh`: what waits on `main`,
-the slots, stray worktrees and branches, the build slot and heavy processes, the open pull
-requests, and what waits on pi6. A line starting with `!` is something to act on.
+the slots, stray worktrees and branches, the build slot and heavy processes, and the open pull
+requests. A line starting with `!` is something to act on.
 
 | When | What |
 |---|---|
@@ -133,9 +133,9 @@ requests, and what waits on pi6. A line starting with `!` is something to act on
   « Réserve libérée » with a ticket untouched is not cleared.
 - **An idle session is not a finished one.** A child's « j'attends » is a claim to check: the
   process it waits on exists and its log still moves; nothing waits on it (a pull request green
-  and unmerged, a pi6 `state.md` that awaits it, a question the user left in it). An idle child
-  with nothing running, or with work waiting, is woken at once with what waits, named. A task
-  on pi6 cannot wake a session on the Mac: only this check does.
+  and unmerged, a question the user left in it). An idle child with nothing running, or with
+  work waiting, is woken at once with what waits, named. The scheduled tasks run in T3 Code,
+  which shows what they wait for.
 - The user hears of each ticket sent back and each wake-up in one line.
 
 ## The board matches production

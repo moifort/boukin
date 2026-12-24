@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The parent session's mechanical checks, in one command and a few lines: what waits on main,
-# the build slots, stray worktrees and branches, heavy processes, open pull requests, and what
-# waits on pi6. A line starting with "!" is something to act on; the rest is state.
+# the build slots, stray worktrees and branches, heavy processes and open pull requests.
+# A line starting with "!" is something to act on; the rest is state.
 #
 #   scripts/orchestrator-sweep.sh           everything
-#   scripts/orchestrator-sweep.sh --local   without GitHub and pi6
+#   scripts/orchestrator-sweep.sh --local   without GitHub
 #
 # It reads and never changes anything. The one check it cannot make is counting the free
 # standbys: sessions are listed by the app (list_sessions), not by the shell.
@@ -84,17 +84,3 @@ for pull in pulls:
         state, mark = "green, not merged", "!"
     print("%s PR #%s %s: %s" % (mark, pull["number"], pull["headRefName"], state))
 ' | sed 's/^  //'
-
-# pi6: a task running now, and any state file that says it waits for a session.
-if pi6=$(ssh -o ConnectTimeout=5 -o BatchMode=yes pi6 '
-  systemctl list-units "tache@*.service" --state=running --no-legend 2>/dev/null | awk "{print \"running \" \$1}"
-  docker exec -u claude holyclaude sh -c "grep -il awaiting /home/claude/.claude/taches-donnees/*/state.md 2>/dev/null" | sed "s/^/awaiting /"
-' 2>/dev/null); then
-  if [ -z "$pi6" ]; then
-    echo "pi6: nothing running, nothing awaiting"
-  else
-    printf '%s\n' "$pi6" | sed 's/^awaiting /! pi6 awaits a session: /; s/^running /pi6 running: /'
-  fi
-else
-  echo "pi6: unreachable"
-fi
