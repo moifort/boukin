@@ -12,6 +12,15 @@ import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SeriesState
+import com.polyforms.shiori.shared.Volume
+import java.time.Instant
+
+/**
+ * A saga as a friend holds it: the volumes they share, in reading order, and the saga's catalogue
+ * (empty until somebody built it), so the row under one of their books lists every volume, as the
+ * saga's screen does.
+ */
+data class FriendSagaShelf(val volumes: List<Book> = emptyList(), val spine: List<Volume> = emptyList(), val catalogedAt: Instant? = null)
 
 /** Everything the friends' screens ask of the server: `live` goes through `FriendsApi`. */
 interface FriendsClient {
@@ -52,8 +61,8 @@ interface FriendsClient {
     /** What the friends said of a friend's book, and the reader's own note. */
     suspend fun opinions(friendId: String, bookId: String): FriendOpinions = FriendOpinions()
 
-    /** The volumes a friend shares of a saga, in reading order: the series row of one of their books. */
-    suspend fun sagaVolumes(friendId: String, seriesId: String): List<Book> = emptyList()
+    /** The volumes a friend shares of a saga, in reading order, and its catalogue: the series row of one of their books. */
+    suspend fun sagaVolumes(friendId: String, seriesId: String): FriendSagaShelf = FriendSagaShelf()
 
     companion object {
         val live: FriendsClient = object : FriendsClient {

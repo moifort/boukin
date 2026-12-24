@@ -5,6 +5,9 @@ import { type DailySessionCount, parseSessionsReport } from './sessions-report'
 
 const logger = createLogger('google-analytics')
 
+// The hourly pass keeps the last figure when a report does not come.
+const REPORT_TIMEOUT_MS = 20_000
+
 export namespace GoogleAnalytics {
   // How many sessions GA4 counted each day between two calendar days, both
   // included — the `session_start` events Firebase Analytics already sends. GA4
@@ -34,6 +37,7 @@ export namespace GoogleAnalytics {
           dimensions: [{ name: 'date' }],
           metrics: [{ name: 'sessions' }],
         }),
+        signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
       },
     )
     if (!response.ok) {

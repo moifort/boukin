@@ -27,6 +27,23 @@ export const saveInvitation = async (invitation: Invitation): Promise<Invitation
   return invitation
 }
 
+/** Add a person to those the invitation went to, as it stands right now, in one
+ *  transaction: two people invited at once are both kept, one asked twice at
+ *  once is added once, and an invitation spent meanwhile stays spent. */
+export const recordInvitationSent = (
+  code: InvitationCode,
+  to: UserId,
+): Promise<'recorded' | 'already-sent' | 'gone'> =>
+  transactionally(async (transaction) => {
+    const ref = invitations().doc(code)
+    const invitation = (await transaction.get(ref)).data()
+    if (!invitation) return 'gone' as const
+    const sentTo = invitation.sentTo ?? []
+    if (sentTo.includes(to)) return 'already-sent' as const
+    transaction.set(ref, withoutAbsentFields({ ...invitation, sentTo: [...sentTo, to] }))
+    return 'recorded' as const
+  })
+
 export const removeInvitations = async (codes: readonly InvitationCode[]): Promise<void> =>
   deleteInBatches(codes.map((code) => invitations().doc(code)))
 

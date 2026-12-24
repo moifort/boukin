@@ -41,6 +41,7 @@ import com.polyforms.shiori.shared.components.styles.Symbol
 import com.polyforms.shiori.shared.components.styles.plainClickable
 import com.polyforms.shiori.shared.platform.SheetBar
 import com.polyforms.shiori.shared.platform.ShioriSheet
+import com.polyforms.shiori.shared.platform.pickedPhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,7 +65,7 @@ fun AvatarPickerSheet(current: AccountAvatar, firstName: String?, onDismiss: () 
             uri ?: return@rememberLauncherForActivityResult
             loadingPhoto = true
             scope.launch {
-                val square = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let(::squarePhoto) }
+                val square = withContext(Dispatchers.IO) { pickedPhoto(context, uri, maxDimension = 2400)?.let(::squarePhoto) }
                 loadingPhoto = false
                 square?.let { pick(AccountAvatar.PickedPhoto(it)) }
             }

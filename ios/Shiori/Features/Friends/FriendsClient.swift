@@ -41,9 +41,20 @@ struct FriendsClient: Sendable {
     var opinions: @Sendable (_ friendId: String, _ bookId: String) async throws -> FriendOpinions = { _, _ in
         FriendOpinions()
     }
-    /// The volumes a friend shares of a saga, in reading order: the series
-    /// row of one of their books.
-    var sagaVolumes: @Sendable (_ friendId: String, _ seriesId: String) async throws -> [Book] = { _, _ in [] }
+    /// The volumes a friend shares of a saga, in reading order, and its
+    /// catalogue: the series row of one of their books.
+    var sagaVolumes: @Sendable (_ friendId: String, _ seriesId: String) async throws -> FriendSagaShelf = { _, _ in
+        FriendSagaShelf(volumes: [])
+    }
+}
+
+/// A saga as a friend holds it: the volumes they share, in reading order, and
+/// the saga's catalogue (empty until somebody built it), so the row under one
+/// of their books lists every volume, as the saga's screen does.
+struct FriendSagaShelf: Sendable {
+    var volumes: [Book]
+    var spine: [Volume] = []
+    var catalogedAt: Date?
 }
 
 extension FriendsClient {
@@ -92,6 +103,6 @@ extension FriendsClient {
         statistics: { _ in FriendStatistics(dashboard: .preview, years: ReadingYear.preview) },
         friendsOf: { _ in FriendOfFriend.previews },
         opinions: { _, _ in .friendBookPreview },
-        sagaVolumes: { _, _ in FriendBook.previewSaga }
+        sagaVolumes: { _, _ in FriendSagaShelf(volumes: FriendBook.previewSaga, spine: FriendBook.previewSpine) }
     )
 }

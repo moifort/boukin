@@ -3,7 +3,6 @@ package com.polyforms.shiori.features.library
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +26,7 @@ import com.polyforms.shiori.features.subscription.components.pages.PremiumSheet
 import com.polyforms.shiori.features.subscription.components.pages.PremiumTrigger
 import com.polyforms.shiori.shared.platform.FullScreenCover
 import com.polyforms.shiori.shared.platform.NavigationStack
+import com.polyforms.shiori.shared.platform.pickedPhoto
 import com.polyforms.shiori.shared.platform.scaledJpeg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,7 +56,7 @@ fun AddBookFlow(router: AppRouter) {
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
             val jpeg = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.scaledJpeg()
+                pickedPhoto(context, uri, maxDimension = 1000)?.scaledJpeg()
             } ?: return@launch
             flow = AddFlow.Scan(ScanStart.Photo(jpeg))
         }
@@ -70,7 +70,7 @@ fun AddBookFlow(router: AppRouter) {
                 is com.polyforms.shiori.SharedIntake.Link -> flow = AddFlow.Scan(ScanStart.Link(intake.url))
                 is com.polyforms.shiori.SharedIntake.Image -> {
                     val jpeg = withContext(Dispatchers.IO) {
-                        runCatching { context.contentResolver.openInputStream(intake.uri)?.use { BitmapFactory.decodeStream(it) }?.scaledJpeg() }.getOrNull()
+                        pickedPhoto(context, intake.uri, maxDimension = 1000)?.scaledJpeg()
                     }
                     if (jpeg != null) flow = AddFlow.Scan(ScanStart.Photo(jpeg))
                 }

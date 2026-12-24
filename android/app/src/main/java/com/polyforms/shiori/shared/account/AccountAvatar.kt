@@ -183,8 +183,7 @@ fun initials(name: String?): String =
     (name ?: "").split(' ', '-').filter { it.isNotEmpty() }.take(2).map { it.first().uppercase() }.joinToString("")
 
 /** A photo cropped to its centre square at 512 pixels, as the avatar upload takes it. */
-fun squarePhoto(data: ByteArray): ByteArray? {
-    val image = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.size) ?: return null
+fun squarePhoto(image: android.graphics.Bitmap): ByteArray {
     val side = minOf(image.width, image.height)
     val square = android.graphics.Bitmap.createBitmap(image, (image.width - side) / 2, (image.height - side) / 2, side, side)
     val scaled = android.graphics.Bitmap.createScaledBitmap(square, 512, 512, true)

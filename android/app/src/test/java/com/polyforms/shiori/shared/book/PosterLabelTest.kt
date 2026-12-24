@@ -1,6 +1,7 @@
 package com.polyforms.shiori.shared.book
 
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,6 +44,24 @@ class PosterLabelTest {
     fun aBookBeingReadWithoutAStartFallsBackToItsShelfDay() {
         val label = PosterLabel.of(reading(shelved = 3), PosterLabel.Context.RECENT, now)
         assertEquals(PosterLabel.open(daysAgo(3), now), label.caption)
+    }
+
+    @Test
+    fun aFriendsReadingSaysHowLongInTheLargestUnit() {
+        fun since(date: Instant) = PosterLabel.readingFor(date, now, ZoneId.of("UTC"))
+        assertEquals(L("Depuis %lld min", 1), since(now))
+        // A phone whose clock lags the server's.
+        assertEquals(L("Depuis %lld min", 1), since(now.plusSeconds(90)))
+        assertEquals(L("Depuis %lld min", 10), since(now.minus(Duration.ofMinutes(10))))
+        assertEquals(L("Depuis %lld h", 3), since(now.minus(Duration.ofHours(3))))
+        assertEquals(L("Depuis hier"), since(now.minus(Duration.ofHours(13))))
+        assertEquals(L("Depuis hier"), since(daysAgo(1)))
+        assertEquals(L("Depuis %lld jours", 5), since(daysAgo(5)))
+        assertEquals(L("Depuis 1 semaine"), since(daysAgo(7)))
+        assertEquals(L("Depuis %lld semaines", 3), since(daysAgo(21)))
+        assertEquals(L("Depuis %lld mois", 5), since(daysAgo(175)))
+        assertEquals(L("Depuis 1 an"), since(daysAgo(400)))
+        assertEquals(L("Depuis %lld ans", 2), since(daysAgo(800)))
     }
 
     @Test

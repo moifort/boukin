@@ -540,7 +540,7 @@ describe('a nightly pass', () => {
     expect(await KindleUseCase.syncLibrary(reader, NIGHT, true)).toMatchObject({ imported: 1 })
   })
 
-  test('reads the shelf, its deletions and the connection once each', async () => {
+  test('reads the shelf and its deletions once each, the connection once more to write it', async () => {
     await connect()
     await KindleCommand.recordPass(reader, [], NOW)
     titles = [aTitle({ acquiredAt: new Date('2026-09-01') })]
@@ -550,9 +550,10 @@ describe('a nightly pass', () => {
     await KindleUseCase.syncLibrary(reader, NIGHT)
 
     // The shelf and its deletions; the connection plus the reader's
-    // `users/{reader}` library-version read on a cold cache.
+    // `users/{reader}` library-version read on a cold cache, and the connection
+    // once more as the pass is noted on it, over what the reader changed meanwhile.
     expect(fake.queryReads - before.queries).toBe(2)
-    expect(fake.docReads - before.docs).toBe(2)
+    expect(fake.docReads - before.docs).toBe(3)
   })
 })
 

@@ -71,6 +71,7 @@ import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.platform.CameraView
 import com.polyforms.shiori.shared.platform.SheetBar
 import com.polyforms.shiori.shared.platform.ShioriSheet
+import com.polyforms.shiori.shared.platform.pickedPhoto
 import com.polyforms.shiori.shared.platform.scaledJpeg
 import com.polyforms.shiori.shared.reportError
 import com.polyforms.shiori.shared.track
@@ -203,7 +204,7 @@ fun ShelfImportScreen(
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
                 val jpeg = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }?.scaledJpeg(2400)
+                    pickedPhoto(context, uri, maxDimension = 2400)?.scaledJpeg(2400)
                 } ?: return@launch
                 viewModel.detect(jpeg)
             }

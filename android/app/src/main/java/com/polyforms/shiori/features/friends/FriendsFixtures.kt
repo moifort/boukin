@@ -4,6 +4,8 @@ import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.shared.Volume
+import com.polyforms.shiori.shared.VolumeKind
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -42,6 +44,13 @@ object FriendsFixtures {
         )
     }
 
+    /** The saga of the recording Marc listens to: the first volume his, three more he lacks. */
+    val sagaShelf: FriendSagaShelf = FriendSagaShelf(
+        volumes = listOf(DebugFixtures.reading[1]),
+        spine = listOf("Hypérion" to 1989, "La Chute d'Hypérion" to 1990, "Endymion" to 1996, "L'Éveil d'Endymion" to 1997)
+            .mapIndexed { index, (title, year) -> Volume(index + 1, title, year, VolumeKind.MAIN) },
+    )
+
     val invitation = FriendInvitation("AB12CD34", ago(-7))
 
     /** A friend's whole library, as their "Livres" pages it. */
@@ -78,6 +87,8 @@ object FriendsFixtures {
         override suspend fun friendsOf(friendId: String) = friendsOfFriend
         override suspend fun sagaPage(friendId: String, state: com.polyforms.shiori.shared.SeriesState?, loved: Boolean, after: String?) = sagas to false
         override suspend fun book(friendId: String, bookId: String) = library.firstOrNull { it.id == bookId }
+        override suspend fun sagaVolumes(friendId: String, seriesId: String) =
+            if (seriesId == DebugFixtures.reading[1].series?.id) sagaShelf else FriendSagaShelf()
         override suspend fun audio(friendId: String, bookId: String) = AudioAvailability.AVAILABLE
         override suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: com.polyforms.shiori.shared.BookFormat) = Unit
         override suspend fun offer(friendId: String, bookId: String) = com.polyforms.shiori.features.discover.EditionOffer()

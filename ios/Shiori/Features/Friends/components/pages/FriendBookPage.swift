@@ -58,10 +58,10 @@ struct FriendBookPage: View {
     /// What the friends said of the story, this friend among them, and the
     /// reader's own note when they keep it too.
     var opinions = FriendOpinions()
-    /// The volumes the friend shares of the book's saga, in reading order,
-    /// this one among them. Empty while they load: the row holds the book
-    /// alone.
-    var sagaVolumes: [Book] = []
+    /// The book's saga in reading order, every volume of its catalogue with
+    /// the friend's in place, this one among them. Empty while it loads: the
+    /// row holds the book alone.
+    var sagaVolumes: [SeriesStripItem] = []
     /// Opened on the cover that was tapped: the hero stands, and what the
     /// reader may do with the book waits for the book itself.
     var isCompleting = false
@@ -348,14 +348,17 @@ struct FriendBookPage: View {
         return opinion
     }
 
-    /// The saga under its own name, with every volume of it the friend
-    /// shares, this one ringed; the book alone until they come.
+    /// The saga under its own name, every volume of it as its screen lists
+    /// them, the friend's in place and this one ringed; the book alone until
+    /// they come. A volume the friend lacks opens the saga.
     @ViewBuilder private var series: some View {
         if let membership = book.series {
             SeriesVolumesRow(
                 name: membership.name,
                 volumes: sagaVolumes.contains { $0.id == book.id }
-                    ? sagaVolumes.map { .owned($0.id == book.id ? book : $0) }
+                    ? sagaVolumes.map { item in
+                        if case let .owned(volume) = item, volume.id == book.id { .owned(book) } else { item }
+                    }
                     : [.owned(book)],
                 currentId: book.id,
                 onOpenSeries: { Task { await onAction(.openSeries) } },

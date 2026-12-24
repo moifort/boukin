@@ -29,6 +29,7 @@ mock.module('~/system/apns', () => ({
   },
 }))
 
+const { FriendshipCommand } = await import('~/domain/friendship/command')
 const { FriendshipUseCase } = await import('~/domain/friendship/use-case')
 const { NotificationCommand } = await import('~/domain/notification/command')
 const { DeviceToken } = await import('~/domain/notification/primitives')
@@ -341,6 +342,31 @@ describe('inviting a friend’s friend', () => {
     expect(pushed[0].link).toMatch(/^shiori:\/\/invite\/[A-Z0-9]{8}$/)
     const people = await FriendshipUseCase.friendsOfFriend(reader, friend, now)
     expect(people).toContainEqual(expect.objectContaining({ userId: margaux, invited: true }))
+  })
+
+  test('keeps both people invited at once, and pushes one asked twice at once only once', async () => {
+    fake.seed('friendships', 'friend--stranger', {
+      id: 'friend--stranger',
+      userIds: [friend, stranger],
+      since: yesterday,
+    })
+    const invite = (person: UserId) =>
+      FriendshipUseCase.inviteFriendOfFriend(reader, friend, person, 'fr', now)
+    await FriendshipCommand.invite(reader, now)
+
+    await Promise.all([invite(margaux), invite(margaux), invite(stranger)])
+
+    expect(pushed).toHaveLength(1)
+    const [invitation] = [...fake.snapshot('friend-invitations').values()]
+    expect(invitation?.sentTo).toEqual([margaux, stranger])
+  })
+
+  test('never brings back an invitation taken up before the send was recorded', async () => {
+    const { code } = await FriendshipCommand.invite(reader, now)
+    await FriendshipCommand.accept(stranger, code, now)
+
+    expect(await FriendshipCommand.recordSent(code, margaux)).toBe('gone')
+    expect(fake.data('friend-invitations', code)).toBeNull()
   })
 
   test('refuses a stranger’s friends, a stranger, and the reader’s own friend', async () => {

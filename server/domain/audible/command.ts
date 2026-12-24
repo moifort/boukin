@@ -24,8 +24,7 @@ export namespace AudibleCommand {
     now = new Date(),
   ): Promise<AudibleLogin> => {
     const { loginUrl, session, cookies } = await api.login(marketplace)
-    const existing = await repository.findByUser(userId)
-    await repository.save({
+    await repository.revise(userId, (existing) => ({
       userId,
       account: existing?.account,
       pending: {
@@ -34,7 +33,7 @@ export namespace AudibleCommand {
         serial: session.serial,
         startedAt: now,
       },
-    })
+    }))
     return { url: loginUrl, cookies, redirectUrl: api.landingUrlOf(marketplace) }
   }
 
@@ -52,7 +51,9 @@ export namespace AudibleCommand {
     const pending = connection?.pending
     if (!pending) return 'no-pending-login'
     if (now.getTime() - pending.startedAt.getTime() > PENDING_LOGIN_TTL_MS) {
-      await repository.save({ userId, account: connection?.account })
+      await repository.revise(userId, (current) =>
+        current?.pending ? { userId, account: current.account } : undefined,
+      )
       return 'login-expired'
     }
 
@@ -82,10 +83,13 @@ export namespace AudibleCommand {
   export const rememberRotatedCredentials = async (
     userId: UserId,
     credentials: AudibleCredentials,
-  ): Promise<void> => patchAccount(userId, { credentials: sealCredentials(credentials) })
+  ): Promise<void> => {
+    await patchAccount(userId, { credentials: sealCredentials(credentials) })
+  }
 
-  export const recordImport = async (userId: UserId, now = new Date()): Promise<void> =>
-    patchAccount(userId, { lastImportedAt: now })
+  export const recordImport = async (userId: UserId, now = new Date()): Promise<void> => {
+    await patchAccount(userId, { lastImportedAt: now })
+  }
 
   /** Turn the nightly sync on or off for this reader.
    *
@@ -96,11 +100,7 @@ export namespace AudibleCommand {
     userId: UserId,
     enabled: boolean,
   ): Promise<ConnectedAccount | 'not-connected'> => {
-    const connection = await repository.findByUser(userId)
-    if (!connection?.account) return 'not-connected'
-    const account: ConnectedAccount = { ...connection.account, autoSync: enabled }
-    await repository.save({ ...connection, account })
-    return account
+    return (await patchAccount(userId, { autoSync: enabled })) ?? 'not-connected'
   }
 
   /** Forget the connection. Only our copy of the credentials goes: the device
@@ -117,13 +117,22 @@ export namespace AudibleCommand {
   export const deleteForUser = async (userId: UserId): Promise<void> => repository.remove(userId)
 }
 
-/** Change one field of the stored account, on whatever is stored right now.
+/** Change fields of the stored account, on whatever is stored right now, and
+ *  answer it as it then stands.
  *
- *  Re-read rather than patched onto the caller's copy: an import rotates the
- *  access token and then notes the date, and writing the second from a snapshot
- *  taken before the first would put the spent token straight back. */
-const patchAccount = async (userId: UserId, patch: Partial<ConnectedAccount>): Promise<void> => {
-  const connection = await repository.findByUser(userId)
-  if (!connection?.account) return
-  await repository.save({ ...connection, account: { ...connection.account, ...patch } })
-}
+ *  In a transaction rather than patched onto what the request read: an import
+ *  or a nightly pass holds the connection it read at its start for as long as
+ *  Amazon takes, and writing that copy back would undo a switch the reader
+ *  turned meanwhile, or bring back, credentials included, an account they
+ *  disconnected. Without an account there is nothing to patch. */
+const patchAccount = async (
+  userId: UserId,
+  patch: Partial<ConnectedAccount>,
+): Promise<ConnectedAccount | undefined> =>
+  (
+    await repository.revise(userId, (connection) =>
+      connection?.account
+        ? { ...connection, account: { ...connection.account, ...patch } }
+        : undefined,
+    )
+  )?.account

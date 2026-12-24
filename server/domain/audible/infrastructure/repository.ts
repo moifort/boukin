@@ -8,9 +8,9 @@ import { oneDocumentPerUser } from '~/utils/user-documents'
 //
 // Memoized for the request: an import reads the connection to decrypt the
 // credentials and writes it back with the rotated access token, and the settings
-// screen reads it again alongside. One read between them. A save is remembered
-// rather than dropped: an import rotates the token, then records itself on the
-// same connection, and must not read it back in between.
+// screen reads it again alongside. One read between them. A write is remembered
+// rather than dropped, for whatever the request reads after it; `revise` alone
+// reads the stored document again, to write over what stands there.
 //
 // Saved whole rather than merged: finishing a sign-in has to make `pending`
 // disappear, and a merge would leave the spent code verifier behind forever.
@@ -20,7 +20,7 @@ const connections = oneDocumentPerUser({
   cacheKeyOf: (userId) => `audible:connection:${userId}`,
 })
 
-export const { findByUser, save, remove } = connections
+export const { findByUser, save, revise, remove } = connections
 
 /** Every reader's connection, for the nightly job — the one caller that works
  *  across accounts rather than inside one.

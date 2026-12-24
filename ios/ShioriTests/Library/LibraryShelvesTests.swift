@@ -37,6 +37,20 @@ struct PosterLabelTests {
         #expect(PosterLabel.toReadSince(daysAgo(965), now: now, calendar: calendar) == String(localized: "à lire depuis \(2) ans"))
     }
 
+    @Test func aFriendsReadingSaysHowLongInTheLargestUnit() {
+        let minutesAgo = calendar.date(byAdding: .minute, value: -10, to: now)!
+        let hoursAgo = calendar.date(byAdding: .hour, value: -3, to: now)!
+        #expect(PosterLabel.readingFor(now, now: now, calendar: calendar) == String(localized: "Depuis \(1) min"))
+        #expect(PosterLabel.readingFor(minutesAgo, now: now, calendar: calendar) == String(localized: "Depuis \(10) min"))
+        #expect(PosterLabel.readingFor(hoursAgo, now: now, calendar: calendar) == String(localized: "Depuis \(3) h"))
+        #expect(PosterLabel.readingFor(daysAgo(1), now: now, calendar: calendar) == String(localized: "Depuis hier"))
+        #expect(PosterLabel.readingFor(daysAgo(5), now: now, calendar: calendar) == String(localized: "Depuis \(5) jours"))
+        #expect(PosterLabel.readingFor(daysAgo(7), now: now, calendar: calendar) == String(localized: "Depuis 1 semaine"))
+        #expect(PosterLabel.readingFor(daysAgo(21), now: now, calendar: calendar) == String(localized: "Depuis \(3) semaines"))
+        #expect(PosterLabel.readingFor(daysAgo(175), now: now, calendar: calendar) == String(localized: "Depuis \(5) mois"))
+        #expect(PosterLabel.readingFor(daysAgo(400), now: now, calendar: calendar) == String(localized: "Depuis 1 an"))
+    }
+
     @Test func aBookReadOverAYearAgoSaysOnlyTheYear() {
         #expect(PosterLabel.readOn(daysAgo(400), now: now, calendar: calendar) == String(localized: "lu en \(String(2025))"))
         let day = daysAgo(20).formatted(.dateTime.day().month(.abbreviated))

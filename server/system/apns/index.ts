@@ -1,4 +1,4 @@
-import { connect } from 'node:http2'
+import { postOverHttp2 } from '~/system/apns/http2-post'
 import { config } from '~/system/config/index'
 import { signEs256 } from '~/system/es256'
 import { createLogger } from '~/system/logger'
@@ -61,9 +61,16 @@ export namespace Apns {
       ...(message.link ? { link: message.link } : {}),
     })
     try {
-      const { status, reason } = await post(HOSTS[device.environment], device.token, payload, {
-        authorization: `bearer ${providerToken(apnsTeamId, apnsKeyId, apnsPrivateKey)}`,
-      })
+      const { status, reason } = await postOverHttp2(
+        HOSTS[device.environment],
+        device.token,
+        payload,
+        {
+          'apns-topic': TOPIC,
+          'apns-push-type': 'alert',
+          authorization: `bearer ${providerToken(apnsTeamId, apnsKeyId, apnsPrivateKey)}`,
+        },
+      )
       if (status === 200) return 'sent'
       // A token sent to the wrong gateway — a development build registered as
       // production, or the reverse — is a bug, not a phone gone.
@@ -83,49 +90,6 @@ export namespace Apns {
     }
   }
 }
-
-const post = (
-  host: string,
-  token: string,
-  payload: string,
-  headers: Record<string, string>,
-): Promise<{ status: number; reason?: string }> =>
-  new Promise((resolve, reject) => {
-    const session = connect(host)
-    session.on('error', reject)
-    const request = session.request({
-      ':method': 'POST',
-      ':path': `/3/device/${token}`,
-      'apns-topic': TOPIC,
-      'apns-push-type': 'alert',
-      'content-type': 'application/json',
-      ...headers,
-    })
-    let status = 0
-    let body = ''
-    request.setEncoding('utf8')
-    request.on('response', (responseHeaders) => {
-      status = Number(responseHeaders[':status'])
-    })
-    request.on('data', (chunk: string) => {
-      body += chunk
-    })
-    request.on('end', () => {
-      session.close()
-      let reason: string | undefined
-      try {
-        reason = body ? (JSON.parse(body) as { reason?: string }).reason : undefined
-      } catch {
-        reason = undefined
-      }
-      resolve({ status, reason })
-    })
-    request.on('error', (error) => {
-      session.close()
-      reject(error)
-    })
-    request.end(payload)
-  })
 
 const providerToken = (teamId: string, keyId: string, privateKey: string): string => {
   const now = Date.now()

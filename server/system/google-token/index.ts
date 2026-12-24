@@ -3,6 +3,9 @@ import * as firebase from '~/system/firebase'
 const METADATA_TOKEN_URL =
   'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token'
 
+/** The metadata server sits beside the instance and answers in milliseconds. */
+const TOKEN_TIMEOUT_MS = 5_000
+
 /** A token for the runtime's service account carrying `scope`, minted by the
  *  metadata server. The Play Developer and GA4 Data APIs only take a token
  *  carrying their own scope, and the one firebase-admin hands out carries
@@ -11,6 +14,7 @@ const METADATA_TOKEN_URL =
 export const scopedAccessToken = async (scope: string): Promise<string> => {
   const response = await fetch(`${METADATA_TOKEN_URL}?scopes=${scope}`, {
     headers: { 'Metadata-Flavor': 'Google' },
+    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
   })
   if (!response.ok) throw new Error(`Metadata server answered ${response.status}`)
   const { access_token } = (await response.json()) as { access_token: string }

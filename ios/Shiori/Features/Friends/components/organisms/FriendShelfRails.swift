@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The rails below the current reading: what friends hearted,
+/// The rails below the current reading (every friend shown: their latest
+/// readings first): what friends hearted,
 /// what they finished, what waits on their pile. A rail with nothing in it is
 /// not drawn. With more than one friend shown, each cover says whose it is.
 struct FriendShelfRails: View {
@@ -9,11 +10,14 @@ struct FriendShelfRails: View {
     let friends: [Friend]
     /// One friend shown: the rails speak of them in the singular, the corners stay bare.
     let isOne: Bool
+    /// Every friend shown: their latest reading each, above the other rails.
+    var reading: [FriendsShelfEntry] = []
     /// One friend shown: a rail's title opens their "Livres" on what it shows.
     var onSeeAll: ((FriendShelfFilter) -> Void)? = nil
     let onOpen: (FriendsShelfEntry) -> Void
 
     var body: some View {
+        rail("En cours de lecture", reading, context: .recent, opens: .status(.reading))
         // The title says they are hearted: the foot names the genre instead.
         rail("Derniers coups de cœur", shelf.favorites, context: .genre, opens: .loved)
         rail(isOne ? "Sur sa pile" : "Sur leur pile", shelf.pile, context: .pile, opens: .status(.toRead))
@@ -59,7 +63,10 @@ struct FriendShelfRails: View {
 #Preview("Every friend") {
     ScrollView {
         VStack(alignment: .leading, spacing: 30) {
-            FriendShelfRails(shelf: .preview, friends: Friend.previews, isOne: false) { _ in }
+            FriendShelfRails(
+                shelf: .preview, friends: Friend.previews, isOne: false,
+                reading: FriendsShelf.preview.latestReadingPerFriend()
+            ) { _ in }
         }
     }
 }

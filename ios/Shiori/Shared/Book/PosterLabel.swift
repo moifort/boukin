@@ -174,6 +174,31 @@ struct PosterLabel: Hashable, Sendable {
         }
     }
 
+    /// Since when a friend has been reading a book, spelled out for a hero:
+    /// "Depuis 10 min", "Depuis 3 h", "Depuis hier", "Depuis 5 jours",
+    /// "Depuis 1 semaine", "Depuis 2 mois", "Depuis 1 an".
+    static func readingFor(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        let elapsed = max(0, now.timeIntervalSince(date))
+        if elapsed < 3600 {
+            return String(localized: "Depuis \(max(1, Int(elapsed / 60))) min")
+        }
+        if calendar.isDate(date, inSameDayAs: now) {
+            return String(localized: "Depuis \(Int(elapsed / 3600)) h")
+        }
+        let start = calendar.startOfDay(for: date)
+        let end = calendar.startOfDay(for: now)
+        let days = max(1, calendar.dateComponents([.day], from: start, to: end).day ?? 1)
+        let span = calendar.dateComponents([.month, .year], from: start, to: end)
+        if days == 1 { return String(localized: "Depuis hier") }
+        if days < 7 { return String(localized: "Depuis \(days) jours") }
+        if let years = span.year, years > 0 {
+            return years == 1 ? String(localized: "Depuis 1 an") : String(localized: "Depuis \(years) ans")
+        }
+        if let months = span.month, months > 0 { return String(localized: "Depuis \(months) mois") }
+        let weeks = days / 7
+        return weeks == 1 ? String(localized: "Depuis 1 semaine") : String(localized: "Depuis \(weeks) semaines")
+    }
+
     /// How long a book has waited on the pile, as its page says it: "ajouté
     /// aujourd'hui", "à lire depuis hier", "à lire depuis 6j", "à lire depuis
     /// 3 sem.", "à lire depuis 2 mois", "à lire depuis 2 ans".
