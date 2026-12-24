@@ -29,6 +29,8 @@ struct PlayerScreen: View {
                     Task { await player.reorder(entries) }
                 }
             }
+            .onAppear { player.setFullPlayerVisible(true) }
+            .onDisappear { player.setFullPlayerVisible(false) }
             .task(id: player.title?.asin) {
                 queue = nil
                 do {

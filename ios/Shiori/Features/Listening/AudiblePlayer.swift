@@ -59,10 +59,28 @@ final class AudiblePlayer {
 
     /// The step of the ±30 s buttons, the lock screen's included.
     static let skipInterval: TimeInterval = 30
-    /// How often a playing title saves its position on Audible.
-    static let saveInterval: TimeInterval = 30
+    /// How often a playing title saves its position on Audible. Immediate saves
+    /// already run on start, pause, seek, background entry, interruptions and
+    /// completion; a five-minute heartbeat avoids keeping the cellular radio
+    /// awake during long offline or background listening sessions.
+    static let saveInterval: TimeInterval = 300
     /// The sleep timer's choices, in minutes.
     static let sleepChoices = [15, 20, 30]
+
+    /// How often the player wakes the main thread to update the UI clock.
+    /// Returns nil when no periodic observer is needed (paused, or playing in
+    /// the background after the first tick of sound).
+    static func tickInterval(
+        isPlaying: Bool,
+        hasPlayed: Bool,
+        isInBackground: Bool,
+        isFullPlayerVisible: Bool
+    ) -> TimeInterval? {
+        guard isPlaying else { return nil }
+        if !hasPlayed { return 1 }
+        if isInBackground { return nil }
+        return isFullPlayerVisible ? 1 : 15
+    }
 
     private let client: ListeningClient
     /// The order the reader gave "À suivre", kept on the iPhone.
@@ -115,6 +133,11 @@ final class AudiblePlayer {
     private var keySession: AVContentKeySession?
     private var observations: [NSKeyValueObservation] = []
     private var timeObserver: Any?
+    private var currentTickInterval: TimeInterval?
+    private var periodicSaveTask: Task<Void, Never>?
+    private var isInBackground = false
+    private var isFullPlayerVisible = false
+    private var needsReconcile = false
     private var lastSaved: TimeInterval?
     /// When a sent position reloads Accueil and the lists: see the type.
     private var libraryNotice = ListeningLibraryNotice()
@@ -162,6 +185,7 @@ final class AudiblePlayer {
         positions = ListeningPositions(defaults: defaults)
         queueOrder = ListeningQueueOrder(defaults: defaults)
         player.automaticallyWaitsToMinimizeStalling = true
+        isInBackground = UIApplication.shared.applicationState == .background
         observeNetwork()
         observePlayer()
         observeApp()
@@ -181,6 +205,25 @@ final class AudiblePlayer {
         loadingSince = .now
         loadArtwork(for: title)
         start(at: nil)
+    }
+
+    /// Called by `PlayerScreen` when the full-screen player opens or closes,
+    /// so the clock ticks every second only while visible and drops to 15 s
+    /// when only the minute-precision pill is on screen.
+    func setFullPlayerVisible(_ visible: Bool) {
+        guard isFullPlayerVisible != visible else { return }
+        isFullPlayerVisible = visible
+        if visible { syncElapsedFromPlayer() }
+        updateTimeObserver()
+    }
+
+    /// Reads the player's current clock when no periodic observer is keeping
+    /// `elapsed` up to the second (in the background, or between pill ticks).
+    private func syncElapsedFromPlayer() {
+        guard phase == .ready, pendingSeeks == 0 else { return }
+        let seconds = player.currentTime().seconds
+        guard seconds.isFinite, seconds >= 0 else { return }
+        elapsed = duration > 0 ? min(seconds, duration) : seconds
     }
 
     // MARK: - Commands
@@ -276,6 +319,14 @@ final class AudiblePlayer {
     private func playIfReady() -> Bool {
         guard phase == .ready, let item = player.currentItem, item.status != .failed else { return false }
         activateSession()
+        if let playback, let title, let asset = player.currentItem?.asset as? AVURLAsset,
+           !downloads.isDownloaded(playback.asin) {
+            downloads.download(asset, of: playback, title: title.title)
+        }
+        if needsReconcile, let title {
+            needsReconcile = false
+            reconcileDownloaded(title, opening: elapsed)
+        }
         player.play()
         trace.mark("player.play() · \(player.timeControlStatus.traceName)")
         return true
@@ -284,13 +335,17 @@ final class AudiblePlayer {
     /// Pause, at once. The position is kept on the iPhone and sent in the
     /// background: nothing here waits on the network.
     func pause() {
+        syncElapsedFromPlayer()
         PlayTrace.note("pause at \(Int(elapsed)) s · \(traceState)")
         player.pause()
         resumesOnReconnect = false
         playWatchdog?.cancel()
+        periodicSaveTask?.cancel()
+        periodicSaveTask = nil
         isBuffering = false
         if phase != .ready {
             isPlaying = false
+            updateTimeObserver()
             updateNowPlaying()
         }
         saveNow()
@@ -331,6 +386,13 @@ final class AudiblePlayer {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self, self.resumesOnReconnect else { return }
+                let nowSeconds = self.player.currentTime().seconds
+                if self.phase == .ready, self.player.timeControlStatus == .playing,
+                   nowSeconds.isFinite, abs(nowSeconds - self.lastTickPosition) > 0.1 {
+                    self.lastTickPosition = nowSeconds
+                    self.lastProgressAt = .now
+                    if self.trace.isOpen { self.trace.end("sound at \(Int(nowSeconds)) s") }
+                }
                 switch self.phase {
                 case .waiting, .failed: return
                 case .ready where self.player.timeControlStatus == .playing
@@ -372,6 +434,7 @@ final class AudiblePlayer {
             teardownStream()
             isPlaying = false
             isBuffering = false
+            updateTimeObserver()
             phase = .failed(String(localized: "Lecture impossible"))
             updateNowPlaying()
         case .rebuild:
@@ -398,14 +461,17 @@ final class AudiblePlayer {
     }
 
     func skip(by seconds: TimeInterval) {
+        syncElapsedFromPlayer()
         seek(to: elapsed + seconds)
     }
 
     func previousChapter() {
+        syncElapsedFromPlayer()
         seek(to: progress.previousChapterStart)
     }
 
     func nextChapter() {
+        syncElapsedFromPlayer()
         guard let start = progress.nextChapterStart else { return }
         seek(to: start)
     }
@@ -571,15 +637,19 @@ final class AudiblePlayer {
     /// saved position and Audible follow; never before the chapter's start.
     private func rewindForRestart(by seconds: TimeInterval) {
         guard seconds > 0 else { return }
+        syncElapsedFromPlayer()
         let floor = progress.chapter?.start ?? 0
         seek(to: max(floor, elapsed - seconds))
     }
 
     /// Stop listening: the position is saved and the accessory goes.
     func stop() {
+        syncElapsedFromPlayer()
         saveNow()
         waitingRetryTask?.cancel()
         playWatchdog?.cancel()
+        periodicSaveTask?.cancel()
+        periodicSaveTask = nil
         sleepTask?.cancel()
         sleepTimer = nil
         player.volume = 1
@@ -590,6 +660,7 @@ final class AudiblePlayer {
         WidgetPublisher.publishAudio(self)
         playback = nil
         isPlaying = false
+        updateTimeObserver()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -667,7 +738,20 @@ final class AudiblePlayer {
             resumeAt: opening
         )
         open(playback, asset: asset, at: opening)
-        guard position == nil, isOnline else { return }
+        guard position == nil else { return }
+        if resumesOnReconnect {
+            reconcileDownloaded(title, opening: opening)
+        } else {
+            // Restoring a paused pill on launch does not wake the network until
+            // the reader actually presses play.
+            needsReconcile = true
+        }
+    }
+
+    private func reconcileDownloaded(_ title: ListeningTitle, opening: TimeInterval) {
+        guard isOnline else { return }
+        let local = positions.entry(title.asin)
+        reconcileTask?.cancel()
         reconcileTask = Task { [weak self, client, licenceDeadline] in
             guard let audible = try? await withDeadline(seconds: licenceDeadline, {
                 try await client.start(title.asin)
@@ -740,7 +824,9 @@ final class AudiblePlayer {
         self.keys = keys
         keySession = session
         // The same asset downloads as it plays, so the two share what arrived.
-        if local == nil, let title {
+        // Only download when the reader asked to play, never when restoring a
+        // paused pill on launch.
+        if local == nil, resumesOnReconnect, let title {
             downloads.download(asset, of: playback, title: title.title)
         }
 
@@ -828,6 +914,8 @@ final class AudiblePlayer {
                 return
             }
             isPlaying = false
+            updateTimeObserver()
+            updatePeriodicSave()
             phase = .failed(String(localized: "Lecture impossible"))
             if let error { _ = reportError(error) }
             updateNowPlaying()
@@ -839,6 +927,9 @@ final class AudiblePlayer {
     private func teardownStream() {
         startTask?.cancel()
         reconcileTask?.cancel()
+        periodicSaveTask?.cancel()
+        periodicSaveTask = nil
+        needsReconcile = false
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
         observations.removeAll()
@@ -869,6 +960,7 @@ final class AudiblePlayer {
     /// and goes once the network is back.
     private func saveNow(periodic: Bool = false) {
         guard let playback, phase == .ready || phase == .waiting else { return }
+        syncElapsedFromPlayer()
         let position = elapsed
         if let lastSaved, abs(lastSaved - position) < 1 { return }
         lastSaved = position
@@ -931,33 +1023,24 @@ final class AudiblePlayer {
             if trace.isOpen { trace.end("sound at \(Int(time.seconds)) s") }
         }
         lastTickPosition = time.seconds
-        // Over the half second to the next tick, so the bar glides.
-        withAnimation(isPlaying ? .linear(duration: 0.5) : nil) { elapsed = time.seconds }
+        elapsed = time.seconds
         // The first tick of sound sends the position at once: the server takes
         // the book off the pile with it, and Accueil hears of it then, not
-        // half a minute later.
+        // minutes later. Once confirmed, switch to the lower-power interval
+        // (none in the background, 15 s for the pill, 1 s for the full player).
         if isPlaying, !hasPlayed {
             hasPlayed = true
             lastSaved = nil
             saveNow()
+            updateTimeObserver()
             return
-        }
-        if isPlaying, Date.now.timeIntervalSince(lastSaveAt) >= Self.saveInterval {
-            widgetActivity = .now
-            WidgetPublisher.publishAudio(self)
-            saveNow(periodic: true)
         }
     }
 
     // MARK: - Observation
 
     private func observePlayer() {
-        timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
-            queue: .main
-        ) { [weak self] time in
-            MainActor.assumeIsolated { self?.tick(time) }
-        }
+        updateTimeObserver()
         rateObservation = player.observe(\.timeControlStatus) { @Sendable [weak self] player, _ in
             let status = player.timeControlStatus
             let reason = player.reasonForWaitingToPlay?.rawValue
@@ -969,10 +1052,55 @@ final class AudiblePlayer {
                 guard self.isPlaying != playing || self.isBuffering != buffering else { return }
                 self.isPlaying = playing
                 self.isBuffering = buffering
+                self.updateTimeObserver()
+                self.updatePeriodicSave()
                 // A stall in the middle of a listening is watched as a play
                 // is: rebuilt if the sound does not come back.
                 if buffering, self.resumesOnReconnect { self.armPlayWatchdog() }
                 self.updateNowPlaying()
+            }
+        }
+    }
+
+    /// Registers, adjusts or removes the periodic clock observer to match the
+    /// visible UI and app state: none while paused or in background after sound
+    /// started, 15 s while only the minute-precision pill is shown, and 1 s
+    /// while the full-screen player is on screen.
+    private func updateTimeObserver() {
+        let desired = Self.tickInterval(
+            isPlaying: isPlaying,
+            hasPlayed: hasPlayed,
+            isInBackground: isInBackground,
+            isFullPlayerVisible: isFullPlayerVisible
+        )
+        guard desired != currentTickInterval else { return }
+        if let timeObserver {
+            player.removeTimeObserver(timeObserver)
+            self.timeObserver = nil
+        }
+        currentTickInterval = desired
+        guard let desired else { return }
+        timeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: desired, preferredTimescale: 600),
+            queue: .main
+        ) { [weak self] time in
+            MainActor.assumeIsolated { self?.tick(time) }
+        }
+    }
+
+    /// Runs a low-frequency save heartbeat while playing, independent of the
+    /// UI clock observer so background playback still checkpoints every few
+    /// minutes with zero per-second wakeups.
+    private func updatePeriodicSave() {
+        periodicSaveTask?.cancel()
+        periodicSaveTask = nil
+        guard isPlaying else { return }
+        periodicSaveTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Self.saveInterval))
+                guard !Task.isCancelled, let self, self.isPlaying else { return }
+                self.widgetActivity = .now
+                self.saveNow(periodic: true)
             }
         }
     }
@@ -1005,16 +1133,24 @@ final class AudiblePlayer {
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                PlayTrace.note("background · \(self?.traceState ?? "")")
-                self?.saveNow()
+                guard let self else { return }
+                self.isInBackground = true
+                self.syncElapsedFromPlayer()
+                PlayTrace.note("background · \(self.traceState)")
+                self.saveNow()
+                self.updateTimeObserver()
             }
         }
         center.addObserver(
             forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                PlayTrace.note("foreground · \(self?.traceState ?? "")")
-                guard let self, self.isOnline else { return }
+                guard let self else { return }
+                self.isInBackground = false
+                self.syncElapsedFromPlayer()
+                self.updateTimeObserver()
+                PlayTrace.note("foreground · \(self.traceState)")
+                guard self.isOnline else { return }
                 self.sendPendingPositions()
                 if self.phase == .waiting, self.resumesOnReconnect {
                     self.restart()
@@ -1087,6 +1223,9 @@ final class AudiblePlayer {
     private func replacePlayer() {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
+        currentTickInterval = nil
+        periodicSaveTask?.cancel()
+        periodicSaveTask = nil
         rateObservation = nil
         teardownStream()
         let volume = player.volume
@@ -1207,6 +1346,7 @@ final class AudiblePlayer {
     /// change of state, not on every tick: the system runs the clock itself
     /// from the elapsed time and the rate.
     private func updateNowPlaying() {
+        syncElapsedFromPlayer()
         if isPlaying { widgetActivity = .now }
         WidgetPublisher.publishAudio(self)
         guard let title else { return }
