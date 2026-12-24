@@ -2,7 +2,8 @@ import Foundation
 
 #if DEBUG
 extension InfluencerPage {
-    /// An account met on TikTok then Instagram: one book on the pile, two read.
+    /// An account met on TikTok then Instagram: one book on the pile, two read,
+    /// one dropped.
     static let preview: InfluencerPage = {
         let day: TimeInterval = 24 * 3600
         let recommendation = BookRecommendation(recommenderName: "@lecturesdelea", comment: nil)
@@ -29,6 +30,12 @@ extension InfluencerPage {
         second.finishedAt = Date.now.addingTimeInterval(-40 * day)
         second.shelvedAt = second.finishedAt
         second.recommendation = recommendation
+        var dropped = Book(
+            id: "influencer-dropped", title: "La Horde du Contrevent", authors: ["Alain Damasio"],
+            coverURL: Showcase.cover("horde-du-contrevent"), status: .dropped
+        )
+        dropped.shelvedAt = Date.now.addingTimeInterval(-60 * day)
+        dropped.recommendation = recommendation
         return InfluencerPage(
             handle: "@lecturesdelea",
             platforms: [.tiktok, .instagram],
@@ -38,12 +45,13 @@ extension InfluencerPage {
             ],
             biography: "Fantasy, SF et pavés qui font pleurer. Une critique chaque dimanche, depuis Lyon.",
             avatarURL: Showcase.cover("portrait-lecturesdelea"),
-            recommendedCount: 3,
+            recommendedCount: 4,
             readCount: 2,
             toReadCount: 1,
             averageRating: 4.5,
             toRead: [pile],
-            read: [first, second]
+            read: [first, second],
+            dropped: [dropped]
         )
     }()
 

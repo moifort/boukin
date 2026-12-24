@@ -74,7 +74,7 @@ describe('the page of an account met on a screenshot', () => {
     expect(page?.platforms).toEqual(['tiktok', 'instagram'])
     expect(String(page?.biography)).toBe(LEA.biography)
     expect(String(page?.avatarPath)).toBe('influencers/lea')
-    expect(avatarSources[0]).toBe('https://cdn.example/lea.jpg')
+    expect(avatarSources.at(-1)).toBe('https://cdn.example/lea.jpg')
     expect(page?.awaitingCatalogue).toBe(false)
   })
 

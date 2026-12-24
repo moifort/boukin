@@ -68,13 +68,15 @@ describe('the recommended books as the page reads them', () => {
       aBook({ id: 'open', status: 'reading', addedAt: new Date('2026-03-01') }),
       aBook({ id: 'read-1', status: 'read', finishedAt: new Date('2026-02-01') }),
       aBook({ id: 'read-2', status: 'read', finishedAt: new Date('2026-04-01') }),
-      aBook({ id: 'dropped', status: 'dropped' }),
+      aBook({ id: 'dropped', status: 'dropped', statusChangedAt: new Date('2026-02-01') }),
+      aBook({ id: 'dropped-2', status: 'dropped', statusChangedAt: new Date('2026-05-01') }),
     ]
 
-    const { toRead, read } = recommendationsRead(books)
+    const { toRead, read, dropped } = recommendationsRead(books)
 
     expect(toRead.map((book) => String(book.id))).toEqual(['open', 'old-pile'])
     expect(read.map((book) => String(book.id))).toEqual(['read-2', 'read-1'])
+    expect(dropped.map((book) => String(book.id))).toEqual(['dropped-2', 'dropped'])
   })
 
   test('averages the ratings to one decimal, dropped books included, and none without any', () => {
@@ -140,16 +142,21 @@ describe('the accounts of one person', () => {
 })
 
 describe('where a profile picture is fetched', () => {
-  test('the address the web gave first, then unavatar.io per network it reads', () => {
+  test('unavatar.io per network it reads first, then the address the web gave', () => {
     expect(
       avatarSourcesOf('https://cdn.example/lea.jpg', [
         lea('tiktok', '@lecturesdelea'),
         { platform: 'threads', handle: '@lea' } as InfluencerAccount,
       ]),
     ).toEqual([
-      'https://cdn.example/lea.jpg',
       'https://unavatar.io/tiktok/lecturesdelea?fallback=false',
+      'https://cdn.example/lea.jpg',
     ])
+  })
+
+  test('never a link-in-bio page, whose picture is a card with text on it', () => {
+    expect(avatarSourcesOf('https://ugc.production.linktr.ee/altharic.png', [])).toEqual([])
+    expect(avatarSourcesOf('https://beacons.ai/lea/og.png', [])).toEqual([])
   })
 
   test('never an address that is not https', () => {

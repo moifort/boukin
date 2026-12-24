@@ -50,13 +50,13 @@ export const platformsAfter = (
   seen: SocialPlatform | undefined,
 ): SocialPlatform[] => (seen === undefined || known.includes(seen) ? [...known] : [...known, seen])
 
-/** The recommended books as the page reads them: finished ones apart from those
- *  still to come (on the pile or open), each the latest first. A dropped book
- *  is in neither rail, and still counts among the recommendations and, rated,
- *  in the average: it says as much of the advice as one finished. */
+/** The recommended books as the page reads them: those still to come (on the
+ *  pile or open), the finished ones and the dropped ones, each the latest
+ *  first. A dropped book counts, rated, in the average: it says as much of the
+ *  advice as one finished. */
 export const recommendationsRead = (
   books: readonly Book[],
-): { toRead: Book[]; read: Book[]; averageRating?: number } => {
+): { toRead: Book[]; read: Book[]; dropped: Book[]; averageRating?: number } => {
   const latestFirst = (list: Book[], at: (book: Book) => Date | undefined) =>
     list.sort((a, b) => (at(b)?.getTime() ?? 0) - (at(a)?.getTime() ?? 0))
   const toRead = latestFirst(
@@ -67,12 +67,16 @@ export const recommendationsRead = (
     books.filter((book) => book.status === 'read'),
     (book) => book.finishedAt ?? book.addedAt,
   )
+  const dropped = latestFirst(
+    books.filter((book) => book.status === 'dropped'),
+    (book) => book.statusChangedAt ?? book.addedAt,
+  )
   const ratings = books.flatMap((book) => (book.rating === undefined ? [] : [Number(book.rating)]))
   const averageRating =
     ratings.length === 0
       ? undefined
       : Math.round((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) * 10) / 10
-  return { toRead, read, ...(averageRating === undefined ? {} : { averageRating }) }
+  return { toRead, read, dropped, ...(averageRating === undefined ? {} : { averageRating }) }
 }
 
 /** A failed lookup is asked again after this many days. */
@@ -122,17 +126,43 @@ const AVATAR_NETWORKS: readonly SocialPlatform[] = [
   'bluesky',
 ]
 
-/** Where the account's picture may be fetched, the likeliest first: the
- *  address the web gave, then unavatar.io for each of its accounts. */
+/** Link-in-bio pages: the picture they share is a card with the handle and
+ *  their mark written on it, never the account's photo. */
+const LINK_IN_BIO_HOSTS = [
+  'linktr.ee',
+  'beacons.ai',
+  'lnk.bio',
+  'linkin.bio',
+  'bio.link',
+  'campsite.bio',
+  'taplink.cc',
+  'solo.to',
+  'allmylinks.com',
+]
+
+const isLinkInBio = (address: string): boolean => {
+  const host = URL.parse(address)?.hostname
+  return (
+    host !== undefined &&
+    LINK_IN_BIO_HOSTS.some((known) => host === known || host.endsWith(`.${known}`))
+  )
+}
+
+/** Where the account's picture may be fetched, the likeliest first:
+ *  unavatar.io for each of its accounts, which serves the network's own photo,
+ *  then the address the web gave, unless it is a link-in-bio page's card. */
 export const avatarSourcesOf = (
   avatarUrl: string | undefined,
   accounts: readonly InfluencerAccount[],
 ): string[] => {
-  const given = avatarUrl?.startsWith('https://') ? [avatarUrl] : []
-  const read = accounts.flatMap(({ platform, handle }) => {
+  const given = avatarUrl?.startsWith('https://') && !isLinkInBio(avatarUrl) ? [avatarUrl] : []
+  return [...networkAvatarSourcesOf(accounts), ...given]
+}
+
+/** unavatar.io's address of the account's photo on each network it reads. */
+const networkAvatarSourcesOf = (accounts: readonly InfluencerAccount[]): string[] =>
+  accounts.flatMap(({ platform, handle }) => {
     const bare = handle.trim().replace(/^@/u, '')
     if (!AVATAR_NETWORKS.includes(platform) || bare === '' || /\s/u.test(bare)) return []
     return [`https://unavatar.io/${platform}/${encodeURIComponent(bare)}?fallback=false`]
   })
-  return [...given, ...read]
-}

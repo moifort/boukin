@@ -66,6 +66,7 @@ export type InfluencerProfile = {
   links: InfluencerLink[]
   toRead: Book[]
   read: Book[]
+  dropped: Book[]
   recommendedCount: number
   averageRating?: number
   /** The reader scanned one of its posts: only then is the web asked about it.

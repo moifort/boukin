@@ -58,6 +58,8 @@ struct InfluencerPage: Codable, Sendable {
     let toRead: [Book]
     /// Finished, the latest finished first.
     let read: [Book]
+    /// Given up on, the latest dropped first.
+    var dropped: [Book] = []
 
     /// The letter on the disc: the handle's first, past its "@".
     var initial: String {
@@ -73,7 +75,7 @@ struct InfluencerPage: Codable, Sendable {
 
     /// The cover the hero's ground is blurred from: the first the page draws.
     var backdropURL: URL? {
-        (toRead + read).compactMap(\.coverURL).first
+        (toRead + read + dropped).compactMap(\.coverURL).first
     }
 }
 

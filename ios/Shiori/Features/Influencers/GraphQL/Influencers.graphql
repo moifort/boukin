@@ -1,7 +1,7 @@
 # The page of an account that recommended books to the reader: its handle on
 # each network and a link to each, two sentences on it and its picture once
-# looked up on the web, and the reader's books it recommended, still to read
-# and read. Null when the reader holds nothing it recommended and never scanned
+# looked up on the web, and the reader's books it recommended, still to read,
+# read and dropped. Null when the reader holds nothing it recommended and never scanned
 # one of its posts. `waitForCatalogue: false` answers at once; the app asks
 # again waiting when `awaitingCatalogue` says a lookup comes next.
 query InfluencerPage($name: PersonName!, $waitForCatalogue: Boolean) {
@@ -23,6 +23,9 @@ query InfluencerPage($name: PersonName!, $waitForCatalogue: Boolean) {
       ...BookSummary
     }
     read {
+      ...BookSummary
+    }
+    dropped {
       ...BookSummary
     }
   }

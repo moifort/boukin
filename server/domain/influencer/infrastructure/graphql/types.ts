@@ -107,6 +107,11 @@ export const InfluencerType = builder.objectRef<InfluencerPage>('Influencer').im
       description: 'Finished, the latest finished first.',
       resolve: (profile) => BookQuery.withSignedCovers(profile.read),
     }),
+    dropped: t.field({
+      type: [BookType],
+      description: 'Given up on, the latest dropped first.',
+      resolve: (profile) => BookQuery.withSignedCovers(profile.dropped),
+    }),
   }),
 })
 

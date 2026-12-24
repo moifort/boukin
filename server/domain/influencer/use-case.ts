@@ -132,14 +132,14 @@ export namespace InfluencerUseCase {
     const pictureOf = (key: RecommenderKey) =>
       catalogues.find((catalogue) => catalogue.key === key)?.avatarPath
     const influencers = kept.map((sighting) => {
-      const { toRead, read } = recommendationsRead(byKey.get(sighting.key) ?? [])
+      const { toRead, read, dropped } = recommendationsRead(byKey.get(sighting.key) ?? [])
       return {
         key: sighting.key,
         handle: sighting.handle,
         platforms: sighting.platforms,
         avatarPath: pictureOf(sighting.key),
         lastSeenAt: sighting.lastSeenAt,
-        books: [...toRead, ...read],
+        books: [...toRead, ...read, ...dropped],
       }
     })
     return match(order)

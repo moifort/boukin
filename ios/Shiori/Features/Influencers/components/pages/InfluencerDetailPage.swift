@@ -12,8 +12,8 @@ enum InfluencerAction {
 /// narrator's is: their picture (their initial on a slate disc without one)
 /// over their first cover blurred, the handle, the networks they post on, two
 /// sentences on them, a round button with each network's mark, their figures,
-/// then the reader's books they recommended, still to read and read. Pure and
-/// previewable.
+/// then the reader's books they recommended: still to read, read, dropped.
+/// Pure and previewable.
 struct InfluencerDetailPage: View {
     let name: String
     /// Nil until the server answered, or when the reader holds nothing of theirs.
@@ -58,6 +58,7 @@ struct InfluencerDetailPage: View {
                 hero(page)
                 rail("À lire", books: page.toRead, context: .pile)
                 rail("Lus", books: page.read, context: .read)
+                rail("Abandonnés", books: page.dropped, context: .recent)
                 if page.recommendedCount == 0 {
                     EmptyState(
                         systemImage: "person.badge.plus",

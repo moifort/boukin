@@ -3522,6 +3522,9 @@ type Influencer {
   """
   biography: String
 
+  """Given up on, the latest dropped first."""
+  dropped: [Book!]!
+
   """The handle as last shown on a screenshot, `@lecturesdelea`."""
   handle: PersonName!
 

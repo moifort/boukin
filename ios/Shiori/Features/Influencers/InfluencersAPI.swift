@@ -54,7 +54,8 @@ private extension InfluencerPage {
             toReadCount: page.toReadCount,
             averageRating: page.averageRating,
             toRead: page.toRead.map { $0.fragments.bookSummary.asBook },
-            read: page.read.map { $0.fragments.bookSummary.asBook }
+            read: page.read.map { $0.fragments.bookSummary.asBook },
+            dropped: page.dropped.map { $0.fragments.bookSummary.asBook }
         )
     }
 }
