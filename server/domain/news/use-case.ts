@@ -29,6 +29,7 @@ import { releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
+import { memoizedPerRequest } from '~/system/request-cache'
 
 export namespace NewsUseCase {
   /** One page of what the reader's friends did lately, newest first: the
@@ -61,12 +62,7 @@ export namespace NewsUseCase {
     format?: BookFormat,
     now = new Date(),
   ): Promise<UpcomingRelease[]> => {
-    const discoveries = await Promise.all(
-      RELEASE_FORMATS.map(async (releaseFormat) => ({
-        format: releaseFormat,
-        discovery: await DiscoveryUseCase.discover(userId, language, releaseFormat),
-      })),
-    )
+    const discoveries = await discoveriesOf(userId, language)
     const [{ upcoming: narrated }, awaited, library] = await Promise.all([
       narratedOf(userId, now),
       AwaitedEditionUseCase.everyAwaited(userId, now),
@@ -86,8 +82,15 @@ export namespace NewsUseCase {
     language: Language,
     now = new Date(),
   ): Promise<UpcomingRelease[]> => {
-    const { volumes, awaited, today } = await DiscoveryUseCase.yearReleases(userId, now)
-    return withReleaseViews(yearReleasesOf(volumes, awaited, today), userId, language, now)
+    const [{ volumes, awaited, today }, discoveries] = await Promise.all([
+      DiscoveryUseCase.yearReleases(userId, now),
+      discoveriesOf(userId, language),
+    ])
+    const authors = discoveries.map(({ format, discovery }) => ({
+      format,
+      rows: discovery.authors,
+    }))
+    return withReleaseViews(yearReleasesOf(volumes, awaited, today, authors), userId, language, now)
   }
 
   /** What Actualités' wish list rail shows of the editions the reader awaits:
@@ -128,6 +131,18 @@ export namespace NewsUseCase {
  *  the awaited editions already read this request come from its cache — and
  *  the reader's hearted authors, in one query, so each entry says whether it
  *  is a favourite author's. */
+/** The Découvrir tab in both formats, read once a request: what is announced
+ *  and what came out are both drawn from it, in the one opening request. */
+const discoveriesOf = (userId: UserId, language: Language) =>
+  memoizedPerRequest(`news-discoveries:${userId}:${language}`, () =>
+    Promise.all(
+      RELEASE_FORMATS.map(async (format) => ({
+        format,
+        discovery: await DiscoveryUseCase.discover(userId, language, format),
+      })),
+    ),
+  )
+
 const withReleaseViews = async (
   releases: UpcomingRelease[],
   userId: UserId,

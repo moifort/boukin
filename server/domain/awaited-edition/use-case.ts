@@ -494,7 +494,8 @@ export namespace AwaitedEditionUseCase {
               view,
               languages.get(awaited.userId) ?? (awaited.language === 'fr' ? 'fr' : 'en'),
             ),
-            link: 'shiori://discover',
+            // Tapped, it opens the home, whose hero leads with what came out.
+            link: 'shiori://home',
           })
           // No device heard it: it stays due while its grace lasts.
           if (delivery === 'undelivered') continue

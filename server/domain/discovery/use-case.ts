@@ -799,7 +799,8 @@ export namespace DiscoveryUseCase {
             kind: 'translation',
             title,
             body,
-            link: 'shiori://discover',
+            // Tapped, it opens the home, whose hero leads with what came out.
+            link: 'shiori://home',
           })
           if (delivery !== 'undelivered') settled.push(key)
         }

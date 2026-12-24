@@ -9,6 +9,7 @@ import { todayOf, volumeShownOf } from '~/domain/discovery/business-rules'
 import type {
   AuthorDiscovery,
   Discovery,
+  FoundWork,
   NarratorWatch,
   ReleaseFormat,
   ShownVolume,
@@ -175,35 +176,35 @@ const authorFormatOf = (books: readonly Pick<Book, 'format'>[]): BookFormat => {
   return [...counts].sort(([, left], [, right]) => right - left)[0]?.[0] ?? 'book'
 }
 
-const authorRelease = (row: AuthorDiscovery, format: ReleaseFormat): UpcomingRelease[] => {
-  const author = {
+/** One work of an author's row, under the id it keeps from announced to out. */
+const authorWorkRelease = (
+  row: AuthorDiscovery,
+  work: FoundWork,
+  format: ReleaseFormat,
+): UpcomingRelease => ({
+  id: `author~${row.author.key}~${slugify(work.title)}~${format}`,
+  source: 'author' as const,
+  format:
+    format === 'audiobook'
+      ? ('audiobook' as const)
+      : (work.format ?? authorFormatOf(row.author.books)),
+  title: work.title,
+  authors: [row.author.name],
+  ...(work.date ? { date: work.date } : {}),
+  ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
+  ...(work.seriesName ? { series: { name: work.seriesName, volume: work.volume } } : {}),
+  author: {
     key: row.author.key,
     name: row.author.name,
     favorite: row.author.favorite === true,
     ...(row.author.portraitUrl ? { portraitUrl: row.author.portraitUrl } : {}),
-  }
-  const works = row.next
-    ? [
-        {
-          id: `author~${row.author.key}~${slugify(row.next.title)}~${format}`,
-          source: 'author' as const,
-          format:
-            format === 'audiobook'
-              ? ('audiobook' as const)
-              : (row.next.format ?? authorFormatOf(row.author.books)),
-          title: row.next.title,
-          authors: [row.author.name],
-          ...(row.next.date ? { date: row.next.date } : {}),
-          ...(row.next.coverUrl ? { coverUrl: row.next.coverUrl } : {}),
-          ...(row.next.seriesName
-            ? { series: { name: row.next.seriesName, volume: row.next.volume } }
-            : {}),
-          author,
-          sagaFavorite: false,
-          ...(row.language ? { language: row.language } : {}),
-        },
-      ]
-    : []
+  },
+  sagaFavorite: false,
+  ...(row.language ? { language: row.language } : {}),
+})
+
+const authorRelease = (row: AuthorDiscovery, format: ReleaseFormat): UpcomingRelease[] => {
+  const works = row.next ? [authorWorkRelease(row, row.next, format)] : []
   const awaited = row.awaited.flatMap((view): UpcomingRelease[] =>
     view.state === 'announced' ? [awaitedRelease(view, format)] : [],
   )
@@ -321,13 +322,18 @@ const soonestFirst = (left: UpcomingRelease, right: UpcomingRelease): number => 
 }
 
 /** What came out since the start of the year, the newest first: the volumes of
- *  the sagas followed, and the awaited editions out in that year. */
+ *  the sagas followed, the awaited editions out in that year, and the works
+ *  out that year of the authors the reader hearted — the ones the morning
+ *  alert tells, which must still be there once tapped. A work already listed
+ *  as a volume or an edition is listed once. */
 export const yearReleasesOf = (
   volumes: readonly { series: FollowedSeries; volume: ShownVolume; format: ReleaseFormat }[],
   awaited: readonly AwaitedEditionView[],
   today: string,
-): UpcomingRelease[] =>
-  [
+  authors: readonly { format: ReleaseFormat; rows: readonly AuthorDiscovery[] }[] = [],
+): UpcomingRelease[] => {
+  const year = today.slice(0, 4)
+  const listed = [
     ...volumes.map(({ series, volume, format }) => sagaRelease(series, volume, format, today)),
     ...awaited
       .filter(
@@ -335,10 +341,29 @@ export const yearReleasesOf = (
           view.state === 'available' &&
           view.found?.date !== undefined &&
           view.found.date.length >= 7 &&
-          view.found.date.startsWith(today.slice(0, 4)),
+          view.found.date.startsWith(year),
       )
       .map((view) => awaitedRelease(view, view.format)),
-  ].sort((left, right) => soonestFirst(right, left))
+  ]
+  const works = authors.flatMap(({ format, rows }) =>
+    rows
+      .filter((row) => row.author.favorite === true)
+      .flatMap((row) =>
+        row.recent
+          .filter((work) => work.date !== undefined && work.date.startsWith(year))
+          .map((work) => authorWorkRelease(row, work, format)),
+      ),
+  )
+  const seen = new Set<string>()
+  return [...listed, ...works]
+    .filter((release) => {
+      const key = `${release.format}~${slugify(release.title ?? release.id)}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((left, right) => soonestFirst(right, left))
+}
 
 /** How long an awaited edition out stays on Actualités' wish list rail. */
 const WISHLIST_RECENT_DAYS = 30

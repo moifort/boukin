@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { SharedActivity, SharedShelfToday } from '~/domain/analytics/types'
 import { AuthorKey } from '~/domain/author/primitives'
 import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
-import type { Discovery, ShownVolume } from '~/domain/discovery/types'
+import type { AuthorDiscovery, Discovery, ShownVolume } from '~/domain/discovery/types'
 import type { Friend } from '~/domain/friendship/types'
 import {
   feedEventsOf,
@@ -340,6 +340,33 @@ describe('yearReleasesOf', () => {
     expect(releases.map((release) => [release.source, String(release.title)])).toEqual([
       ['awaited', 'Out'],
       ['saga', 'Two'],
+    ])
+  })
+
+  test("keeps a hearted author's works out this year, under the id they were announced by", () => {
+    const row = (favorite: boolean, recent: object[]) =>
+      ({
+        author: { key: 'herbert', name: 'Herbert', favorite, books: [] },
+        recent,
+        awaited: [],
+        sagas: [],
+      }) as unknown as AuthorDiscovery
+    const releases = yearReleasesOf([], [awaited('Out', 'available', '2026-03-12')], today, [
+      {
+        format: 'book',
+        rows: [
+          row(true, [
+            { title: 'Out today', date: '2026-11-01' },
+            { title: 'Last year', date: '2025-12-20' },
+            { title: 'Out', date: '2026-03-12' },
+          ]),
+          { ...row(false, [{ title: 'Not hearted', date: '2026-10-30' }]) },
+        ],
+      },
+    ])
+    expect(releases.map((release) => [release.id, release.source])).toEqual([
+      ['author~herbert~out-today~book', 'author'],
+      ['awaited~Out', 'awaited'],
     ])
   })
 })
