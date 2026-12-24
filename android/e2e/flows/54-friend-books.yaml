@@ -44,6 +44,10 @@ name: Livres pris et souhaités chez l'ami B
     timeout: 20000
 # B's books read, through « Terminés récemment »'s title: the rated ones are all there, in the
 # same order as in all of B's books.
+- scrollUntilVisible:
+    element: "Terminés récemment"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Terminés récemment"
 - extendedWaitUntil:
     visible: "(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre) [0-9]{4}"

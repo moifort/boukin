@@ -104,6 +104,18 @@ data class FriendsShelf(
         fun keep(entries: List<FriendsShelfEntry>) = entries.filter { it.friendId in to }
         return FriendsShelf(keep(reading), keep(favorites), keep(finished), keep(pile))
     }
+
+    /**
+     * Every friend's latest reading, one book each, for the friends who did something with a book in
+     * progress in the last [days]: the most recently active first.
+     */
+    fun latestReadingPerFriend(days: Long = 30, now: Instant = Instant.now()): List<FriendsShelfEntry> {
+        val since = now.minus(days, ChronoUnit.DAYS)
+        return reading.groupBy { it.friendId }.values
+            .mapNotNull { entries -> entries.maxByOrNull { it.activityDate ?: Instant.MIN } }
+            .filter { (it.activityDate ?: Instant.MIN) >= since }
+            .sortedByDescending { it.activityDate }
+    }
 }
 
 /** A book of the Amis tab, with whose shelf it is on. */
@@ -118,6 +130,9 @@ data class FriendsShelfEntry(val friendId: String, val friendName: String?, val 
      * for a friend the row lacks.
      */
     fun avatar(among: List<Friend>): AccountAvatar = among.firstOrNull { it.userId == friendId }?.avatar ?: book.ownerAvatar
+
+    /** When its friend last did anything with it, else when they opened it. */
+    val activityDate: Instant? get() = book.lastActivityAt ?: book.book.startedAt ?: book.book.shelvedAt
 }
 
 enum class AudioAvailability { AVAILABLE, UNAVAILABLE, UNKNOWN }
