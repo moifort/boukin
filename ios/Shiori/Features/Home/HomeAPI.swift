@@ -78,7 +78,8 @@ enum HomeAPI {
                 books: Showcase.discovery(format: .book),
                 audiobooks: Showcase.discovery(format: .audiobook),
                 awaited: Showcase.heroAwaited,
-                announced: Showcase.newsOpening.upcoming
+                announced: Showcase.newsOpening.upcoming,
+                narrated: Showcase.newsOpening.narratorNews
             )
         }
         #endif
@@ -87,7 +88,8 @@ enum HomeAPI {
             books: DiscoveryPage(fields: data.books.fragments.discoveryFields),
             audiobooks: DiscoveryPage(fields: data.audiobooks.fragments.discoveryFields),
             awaited: data.awaitedAudiobooks.map { AwaitedEdition(fields: $0.fragments.awaitedEditionFields) }
-                + data.awaitedBooks.map { AwaitedEdition(fields: $0.fragments.awaitedEditionFields) }
+                + data.awaitedBooks.map { AwaitedEdition(fields: $0.fragments.awaitedEditionFields) },
+            narrated: data.narratorNews.map { NewsAPI.news(from: $0.fragments.narratorNewsFields) }
         )
     }
 }

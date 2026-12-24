@@ -470,14 +470,25 @@ final class HomeViewModel {
     /// slotted among the dated by their day, the undated after everything,
     /// however many: what Actualités' "Auteurs préférés" holds is on the home
     /// too. A work out since `since` joins the ones out, newest first: the
-    /// morning alert told it, and its tap opens the home. Their followed
+    /// morning alert told it, and its tap opens the home. So does a hearted
+    /// narrator's recording out since `since`. Their followed
     /// sagas' volumes and the dated editions are already there.
     static func withFavouriteAuthorsNews(
         _ releases: [HomeRelease], announced: [UpcomingRelease], today: String,
         since: String = recentSince()
     ) -> [HomeRelease] {
         let isComing = { (date: String) in date == today || ReleaseDateText.isUpcoming(date) }
+        // A recording the rows or the editions awaited already list stays
+        // theirs.
+        let recordings = Set(releases.compactMap(\.recordingTitle))
         let news = announced.filter { release in
+            if release.source == .narrator {
+                // A narrator's recording out since `since`, to the day: the
+                // morning alert told it. What is to come stays Actualités'.
+                guard let date = release.date, date.count == 10, let title = release.title,
+                      !recordings.contains(title.lowercased()) else { return false }
+                return date >= since && date <= today
+            }
             guard release.isFavoriteAuthor else { return false }
             switch release.source {
             case .author: break
@@ -720,6 +731,16 @@ enum HomeRelease: Identifiable, Codable, Sendable {
         case let .volume(release): release.volume.date
         case let .awaited(edition): edition.date
         case let .announced(release): release.date
+        }
+    }
+
+    /// The title of a recording, lowercased: what a narrator's news of the
+    /// same recording is matched on. Nil for a book.
+    var recordingTitle: String? {
+        switch self {
+        case let .volume(release): release.saga.series.isAudio ? release.volume.title.lowercased() : nil
+        case let .awaited(edition): edition.format == .audiobook ? edition.title.lowercased() : nil
+        case let .announced(release): release.format == .audiobook ? release.title?.lowercased() : nil
         }
     }
 

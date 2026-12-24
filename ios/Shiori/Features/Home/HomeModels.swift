@@ -150,14 +150,31 @@ struct HomeReleaseSources: Sendable {
     /// The favourite authors' news, as Actualités' "Auteurs préférés" holds
     /// it: read off the rows above, which the server marks with the reader's
     /// hearts, so the home asks nothing more for it.
+    /// And the recordings of the narrators the reader hearted, out lately:
+    /// their morning alert opens the home too.
     var announced: [UpcomingRelease]
 
-    init(books: DiscoveryPage, audiobooks: DiscoveryPage, awaited: [AwaitedEdition], announced: [UpcomingRelease]? = nil) {
+    init(
+        books: DiscoveryPage, audiobooks: DiscoveryPage, awaited: [AwaitedEdition],
+        announced: [UpcomingRelease]? = nil, narrated: [NarratorNews] = []
+    ) {
         self.books = books
         self.audiobooks = audiobooks
         self.awaited = awaited
-        self.announced = announced
-            ?? Self.favouriteAuthorsNews(books: books, audiobooks: audiobooks, awaited: awaited)
+        self.announced = (announced
+            ?? Self.favouriteAuthorsNews(books: books, audiobooks: audiobooks, awaited: awaited))
+            + narrated.map(Self.narratorsNews)
+    }
+
+    /// A narrator's recording out, in the shape Actualités gives a narrator's
+    /// release, so the home opens it as it does: on the narrator.
+    static func narratorsNews(_ news: NarratorNews) -> UpcomingRelease {
+        UpcomingRelease(
+            id: "narrator~\(news.id)", source: .narrator, format: .audiobook,
+            title: news.title, authors: news.authors, date: news.date, coverURL: news.coverURL,
+            seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
+            narrator: news.narrator, language: news.language, favoriteAuthor: false
+        )
     }
 
     /// Each hearted author's next work and the ones out lately, found among

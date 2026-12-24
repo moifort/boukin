@@ -85,7 +85,7 @@ enum NewsAPI {
         return data.narratorNews.map { news(from: $0.fragments.narratorNewsFields) }
     }
 
-    private static func news(from row: ShioriGraphQL.NarratorNewsFields) -> NarratorNews {
+    static func news(from row: ShioriGraphQL.NarratorNewsFields) -> NarratorNews {
         NarratorNews(
             id: row.id,
             narratorKey: row.narratorKey,

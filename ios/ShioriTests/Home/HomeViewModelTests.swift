@@ -56,6 +56,24 @@ struct HomeViewModelTests {
         #expect(lined.first?.id == "announced-out")
     }
 
+    /// A hearted narrator's recording out lately leads the line, as its alert
+    /// told; one still to come, or out before the window, stays Actualités'.
+    @Test func narratorsRecordingOutLatelyLeads() {
+        let news = { (id: String, date: String) in
+            HomeReleaseSources.narratorsNews(NarratorNews(
+                id: "kneip~\(id)", narratorKey: "kneip", narrator: "Frédéric Kneip", title: id,
+                authors: ["Isaac Asimov"], date: date, coverURL: nil, format: .audiobook
+            ))
+        }
+        let lined = HomeViewModel.withFavouriteAuthorsNews(
+            [.volume(.preview)],
+            announced: [news("out", "2026-12-10"), news("old", "2026-10-01"), news("soon", "2099-01-01")],
+            today: "2026-12-11", since: "2026-11-11"
+        )
+        #expect(lined.first?.id == "announced-narrator~kneip~out")
+        #expect(!lined.contains { $0.id.hasSuffix("old") || $0.id.hasSuffix("soon") })
+    }
+
     @Test func loadShowsTheDashboardAndItsReleases() async {
         let viewModel = HomeViewModel(client: .preview, caching: false)
         #expect(viewModel.dashboard == nil)

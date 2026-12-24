@@ -34,7 +34,8 @@ mutation DismissHomePrompt($prompt: HomePrompt!, $dismissed: Boolean!) {
 
 # The home's releases, in a second request so the figures above never wait on
 # them: Découvrir's rows and the editions awaited, in both formats, reading the
-# library once for the four.
+# library once for the four, and the recordings of the narrators the reader
+# hearted, whose release alert opens the home too.
 query HomeReleases {
   books: discovery(format: BOOK) {
     ...DiscoveryFields
@@ -47,6 +48,9 @@ query HomeReleases {
   }
   awaitedAudiobooks: awaitedEditions(format: AUDIOBOOK) {
     ...AwaitedEditionFields
+  }
+  narratorNews {
+    ...NarratorNewsFields
   }
 }
 
