@@ -1,5 +1,5 @@
 # android/e2e/flows/30-scan.yaml on iOS: a cover read from a photo. run.sh adds the same Bel-Ami
-# cover to the simulator's photo library before every run, so it is the newest; the app
+# cover to the simulator's photo library before every run, and the e2e build lists no other; the app
 # re-encodes it identically every night and the server answers from its scan cache after the
 # first iOS night (one Gemini scan, once). The add sheet lists recent photos newest first.
 appId: ${APP_ID}

@@ -170,15 +170,16 @@ was not offered for pasting).
   "Copier" is tapped where it sits (`17%,89%`), not by its text.
 - **Library sections**: the iOS reader holds only the scanned Bel-Ami, so the tour opens Séries,
   Auteurs and the wishlist only when they exist, as Android does.
-- **Scan**: the add sheet's recent photos (`add-book-recent-photo-0`, the newest) instead of
-  Android's gallery picker; full photo access is granted by `run.sh`.
+- **Scan**: the add sheet's recent photos (`add-book-recent-photo-0`) instead of Android's gallery
+  picker. The e2e build lists the test cover alone, found by its size (445 × 720,
+  `RecentPhotos.swift`): the simulator is shared with other apps' suites, whose photos may be
+  dated later. Replacing `cover.jpg` changes that size too; full photo access is granted by `run.sh`.
 - Typing goes through the simulator's keyboard (no Gboard corrections seen so far).
 
 ## Cost
 
 Two flows scan, and neither pays: `20-book-journey` and `30-scan` read Android's Bel-Ami cover
 (`android/e2e/assets/cover.jpg`), which `run.sh` adds to the simulator's photo library before
-every run so it is always the newest photo. The app re-encodes it (1000 px, JPEG 0.7) to the
-same bytes every night, so the server's scan cache answers: the first iOS scan, on 2026-12-02,
+every run. The app re-encodes it (1000 px, JPEG 0.7) to the same bytes every night, so the server's scan cache answers: the first iOS scan, on 2026-12-02,
 was the only Gemini call (two `[scan] gemini usage` lines in the logs, none on the next run).
 The other flows open the accounts' own pages or read what the server already holds; the showcase flows call no server at all. Every night after the first: €0.
