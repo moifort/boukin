@@ -18,6 +18,12 @@ enum SocialPlatform: String, Codable, Sendable, CaseIterable {
         case .other: nil
         }
     }
+
+    /// The network's own mark in the asset catalogue, drawn as a template.
+    /// Nil for one the scan could not name.
+    var logo: String? {
+        self == .other ? nil : "\(rawValue)-logo"
+    }
 }
 
 /// The account's address on one network.
@@ -34,6 +40,14 @@ struct InfluencerPage: Codable, Sendable {
     /// First met first. Empty for someone typed by hand on a book.
     let platforms: [SocialPlatform]
     let links: [InfluencerLink]
+    /// Two sentences on who they are and what they read, once the web was
+    /// asked. Nil until then, or when it said nothing reliable.
+    var biography: String?
+    /// Their profile picture, copied by the server. Nil when none was found.
+    var avatarURL: URL?
+    /// Nobody looked them up yet: the page asks again, waiting, while the
+    /// pill says the AI is at work.
+    var isAwaitingCatalogue = false
     let recommendedCount: Int
     let readCount: Int
     let toReadCount: Int
@@ -60,5 +74,36 @@ struct InfluencerPage: Codable, Sendable {
     /// The cover the hero's ground is blurred from: the first the page draws.
     var backdropURL: URL? {
         (toRead + read).compactMap(\.coverURL).first
+    }
+}
+
+/// How the Library's list of influencers is ordered.
+enum InfluencerListOrder: String, CaseIterable, Codable, Sendable {
+    case recent, name
+
+    /// The pill that orders the list this way.
+    var pillLabel: String {
+        switch self {
+        case .recent: String(localized: "Récents")
+        case .name: String(localized: "A–Z")
+        }
+    }
+}
+
+/// An account in the Library's list: its picture, and the reader's books it
+/// recommended, still to read first.
+struct FollowedInfluencer: Codable, Sendable, Identifiable, Hashable {
+    let handle: String
+    let platforms: [SocialPlatform]
+    let avatarURL: URL?
+    let recommendedCount: Int
+    let books: [Book]
+
+    var id: String { handle }
+
+    /// The letter on the disc when there is no picture.
+    var initial: String {
+        let bare = handle.drop { $0 == "@" }
+        return bare.first.map { String($0).uppercased() } ?? "?"
     }
 }

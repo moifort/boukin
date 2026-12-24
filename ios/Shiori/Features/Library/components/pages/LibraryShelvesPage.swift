@@ -10,6 +10,7 @@ enum LibraryShelvesAction {
     case openAuthor(FollowedAuthor)
     case openNarrators
     case openNarrator(NarratorRow)
+    case openInfluencers
     case openWishlist
     case openGenre(BookGenre)
     case selectFormat(BookFormat?)
@@ -74,7 +75,11 @@ struct LibraryShelvesPage: View {
             if !shelves.isEmpty {
                 // Every list is offered, as on a friend's page: an empty one
                 // says so. The narrators wait for an audiobook.
-                LibraryLinkRows(showsNarrators: !shelves.narrators.isEmpty, onAction: onAction)
+                LibraryLinkRows(
+                    showsNarrators: !shelves.narrators.isEmpty,
+                    showsInfluencers: shelves.showsInfluencers,
+                    onAction: onAction
+                )
             }
             if formats.count > 1 {
                 FilterPills(

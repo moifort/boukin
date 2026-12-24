@@ -36,6 +36,8 @@ extension InfluencerPage {
                 InfluencerLink(platform: .tiktok, url: URL(string: "https://www.tiktok.com/@lecturesdelea")!),
                 InfluencerLink(platform: .instagram, url: URL(string: "https://www.instagram.com/lecturesdelea/")!),
             ],
+            biography: "Fantasy, SF et pavés qui font pleurer. Une critique chaque dimanche, depuis Lyon.",
+            avatarURL: Showcase.cover("portrait-lecturesdelea"),
             recommendedCount: 3,
             readCount: 2,
             toReadCount: 1,
@@ -45,11 +47,63 @@ extension InfluencerPage {
         )
     }()
 
+    /// Met on a screenshot, not yet looked up on the web: no picture, no words.
+    static let previewUnknown: InfluencerPage = {
+        var page = InfluencerPage.preview
+        page.biography = nil
+        page.avatarURL = nil
+        page.isAwaitingCatalogue = true
+        return page
+    }()
+
     /// Met on a screenshot, nothing of theirs on the shelves yet.
     static let previewEmpty = InfluencerPage(
         handle: "@lecturesdelea", platforms: [.tiktok],
         links: [InfluencerLink(platform: .tiktok, url: URL(string: "https://www.tiktok.com/@lecturesdelea")!)],
         recommendedCount: 0, readCount: 0, toReadCount: 0, averageRating: nil, toRead: [], read: []
     )
+}
+
+extension FollowedInfluencer {
+    /// Three accounts: one looked up with its picture, two without.
+    static func previews(order: InfluencerListOrder) -> [FollowedInfluencer] {
+        let lea = InfluencerPage.preview
+        let book = { (id: String, title: String, author: String, slug: String, rating: Double?) -> Book in
+            var book = Book(
+                id: id, title: title, authors: [author], coverURL: Showcase.cover(slug),
+                status: rating == nil ? .toRead : .read
+            )
+            book.rating = rating
+            book.addedAt = Showcase.daysAgo(5)
+            book.shelvedAt = book.addedAt
+            return book
+        }
+        let recent = [
+            FollowedInfluencer(
+                handle: lea.handle, platforms: lea.platforms, avatarURL: lea.avatarURL,
+                recommendedCount: lea.recommendedCount, books: lea.toRead + lea.read
+            ),
+            FollowedInfluencer(
+                handle: "@pagesdemarie", platforms: [.instagram], avatarURL: nil, recommendedCount: 3,
+                books: [
+                    book("marie-1", "Le Sorceleur", "Andrzej Sapkowski", "sorceleur-01", nil),
+                    book("marie-2", "Solaris", "Stanisław Lem", "solaris", 5),
+                    book("marie-3", "Hypérion", "Dan Simmons", "hyperion", 3),
+                ]
+            ),
+            FollowedInfluencer(
+                handle: "Booktube Hugo", platforms: [.youtube], avatarURL: nil, recommendedCount: 1,
+                books: [book("hugo-1", "Le Problème à trois corps", "Liu Cixin", "trois-corps", 4)]
+            ),
+        ]
+        switch order {
+        case .recent: return recent
+        case .name:
+            return recent.sorted {
+                $0.handle.trimmingCharacters(in: ["@"])
+                    .localizedStandardCompare($1.handle.trimmingCharacters(in: ["@"])) == .orderedAscending
+            }
+        }
+    }
 }
 #endif

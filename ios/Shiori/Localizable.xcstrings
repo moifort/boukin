@@ -3305,6 +3305,22 @@
         }
       }
     },
+    "Aucun influenceur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No influencers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun influenceur"
+          }
+        }
+      }
+    },
     "Aucun jour facturé" : {
       "localizations" : {
         "en" : {
@@ -10109,6 +10125,38 @@
         }
       }
     },
+    "Influenceurs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Influencers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Influenceurs"
+          }
+        }
+      }
+    },
+    "Influenceurs indisponibles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Influencers unavailable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Influenceurs indisponibles"
+          }
+        }
+      }
+    },
     "Informations" : {
       "localizations" : {
         "en" : {
@@ -11685,6 +11733,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les auteurs de vos livres apparaîtront ici."
+          }
+        }
+      }
+    },
+    "Les comptes des captures d’écran scannées apparaîtront ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accounts from scanned screenshots will appear here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les comptes des captures d’écran scannées apparaîtront ici."
           }
         }
       }
@@ -14501,6 +14565,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrez la page d'export"
+          }
+        }
+      }
+    },
+    "Ouvrir %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir %@"
           }
         }
       }
@@ -19673,6 +19753,22 @@
         }
       }
     },
+    "Tous les influenceurs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All influencers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les influenceurs"
+          }
+        }
+      }
+    },
     "Tous les narrateurs" : {
       "localizations" : {
         "en" : {
@@ -20549,22 +20645,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voir plus"
-          }
-        }
-      }
-    },
-    "Voir sur %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View on %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voir sur %@"
           }
         }
       }

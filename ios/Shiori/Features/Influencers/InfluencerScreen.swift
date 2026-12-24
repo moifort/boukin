@@ -29,7 +29,11 @@ struct InfluencerScreen: View {
             case .refresh: await viewModel.load()
             }
         }
-        .task { await viewModel.load() }
+        .task {
+            await viewModel.load()
+            await viewModel.buildCatalogueIfAwaiting()
+        }
+        .generatingPill(viewModel.isCataloguing)
         .pushesDetail(item: $selectedBook) { book in
             BookScreen(
                 book: book,

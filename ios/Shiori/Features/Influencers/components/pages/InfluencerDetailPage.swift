@@ -9,10 +9,11 @@ enum InfluencerAction {
 }
 
 /// The page of an account whose posts recommended books, drawn as a
-/// narrator's is: their initial on a slate disc over their first cover
-/// blurred, the handle, the networks they were met on and a capsule to each,
-/// their figures, then the reader's books they recommended, still to read and
-/// read. Pure and previewable.
+/// narrator's is: their picture (their initial on a slate disc without one)
+/// over their first cover blurred, the handle, the networks they post on, two
+/// sentences on them, a round button with each network's mark, their figures,
+/// then the reader's books they recommended, still to read and read. Pure and
+/// previewable.
 struct InfluencerDetailPage: View {
     let name: String
     /// Nil until the server answered, or when the reader holds nothing of theirs.
@@ -77,7 +78,7 @@ struct InfluencerDetailPage: View {
 
     private func hero(_ page: InfluencerPage) -> some View {
         VStack(spacing: 14) {
-            monogram(page)
+            avatar(page)
                 .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
                 .padding(.top, 128)
             VStack(spacing: 4) {
@@ -88,8 +89,16 @@ struct InfluencerDetailPage: View {
                 Text(page.networks ?? String(localized: "Conseils"))
                     .font(.subheadline)
                     .foregroundStyle(.heroSecondary)
+                if let biography = page.biography {
+                    Text(biography)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .padding(.top, 8)
+                        .transition(.opacity)
+                }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 32)
             if !page.links.isEmpty {
                 links(page.links)
                     .padding(.horizontal, 20)
@@ -104,6 +113,20 @@ struct InfluencerDetailPage: View {
         .background(alignment: .top) {
             CoverBackdrop(url: page.backdropURL, fadeHeight: 240, ground: Color(.systemGroupedBackground))
                 .frame(height: 600)
+        }
+    }
+
+    /// Their picture, or their initial until one is found.
+    @ViewBuilder
+    private func avatar(_ page: InfluencerPage) -> some View {
+        if let url = page.avatarURL {
+            CoverImage(url: url) { monogram(page) } fallback: { monogram(page) }
+                .frame(width: Self.discSize, height: Self.discSize)
+                .clipShape(.circle)
+                .accessibilityHidden(true)
+                .transition(.opacity)
+        } else {
+            monogram(page)
         }
     }
 
@@ -125,22 +148,25 @@ struct InfluencerDetailPage: View {
             .accessibilityHidden(true)
     }
 
-    /// "Voir sur TikTok ↗", one capsule per network that has an address.
+    /// One round glass button per network that has an address, its mark
+    /// drawn in the text's colour, its name read by VoiceOver.
     private func links(_ links: [InfluencerLink]) -> some View {
         HStack(spacing: 10) {
             ForEach(links, id: \.self) { link in
-                Button {
-                    send(.openLink(link))
-                } label: {
-                    Label(
-                        String(localized: "Voir sur \(link.platform.name ?? "")"),
-                        systemImage: "arrow.up.right"
-                    )
-                    .labelStyle(TrailingIconLabelStyle())
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                if let logo = link.platform.logo, let name = link.platform.name {
+                    Button {
+                        send(.openLink(link))
+                    } label: {
+                        Image(logo)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 20, height: 20)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel(String(localized: "Ouvrir \(name)"))
                 }
-                .buttonStyle(.glass)
             }
         }
     }
@@ -189,20 +215,16 @@ struct InfluencerDetailPage: View {
     }
 }
 
-/// The title first, its icon after it: "Voir sur TikTok ↗".
-private struct TrailingIconLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.title
-            configuration.icon.imageScale(.small)
-        }
-    }
-}
-
 #if DEBUG
 #Preview {
     NavigationStack {
         InfluencerDetailPage(name: "@lecturesdelea", page: .preview, isLoading: false, errorMessage: nil) { _ in }
+    }
+}
+
+#Preview("Not looked up yet") {
+    NavigationStack {
+        InfluencerDetailPage(name: "@lecturesdelea", page: .previewUnknown, isLoading: false, errorMessage: nil) { _ in }
     }
 }
 

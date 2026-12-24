@@ -47,7 +47,7 @@ final class LibraryShelvesViewModel {
 
     private static func cache(for view: ShelvesView, caching: Bool) -> SnapshotCache<LibraryShelves>? {
         guard caching else { return nil }
-        return SnapshotCache("library-shelves-\(view.cacheKey)", version: 1)
+        return SnapshotCache("library-shelves-\(view.cacheKey)", version: 2)
     }
 
     /// A format pill; nil is "Tout".

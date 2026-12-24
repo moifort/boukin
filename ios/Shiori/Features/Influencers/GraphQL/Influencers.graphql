@@ -1,15 +1,20 @@
-# The page of an account that recommended books to the reader: the networks it
-# was met on, a link to each, and the reader's books it recommended, still to
-# read and read. Null when the reader holds nothing it recommended and never
-# scanned one of its posts. One document and one query on the server.
-query InfluencerPage($name: PersonName!) {
-  influencer(name: $name) {
+# The page of an account that recommended books to the reader: its handle on
+# each network and a link to each, two sentences on it and its picture once
+# looked up on the web, and the reader's books it recommended, still to read
+# and read. Null when the reader holds nothing it recommended and never scanned
+# one of its posts. `waitForCatalogue: false` answers at once; the app asks
+# again waiting when `awaitingCatalogue` says a lookup comes next.
+query InfluencerPage($name: PersonName!, $waitForCatalogue: Boolean) {
+  influencer(name: $name, waitForCatalogue: $waitForCatalogue) {
     handle
     platforms
     links {
       platform
       url
     }
+    biography
+    avatarUrl
+    awaitingCatalogue
     recommendedCount
     readCount
     toReadCount
@@ -18,6 +23,20 @@ query InfluencerPage($name: PersonName!) {
       ...BookSummary
     }
     read {
+      ...BookSummary
+    }
+  }
+}
+
+# The Library's « Influenceurs » list: each account the reader scanned a post
+# of, its picture and the books it recommended. Nothing is asked of the web.
+query InfluencerList($order: InfluencerOrder!) {
+  influencers(order: $order) {
+    handle
+    platforms
+    avatarUrl
+    recommendedCount
+    books {
       ...BookSummary
     }
   }

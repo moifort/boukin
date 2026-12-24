@@ -41,7 +41,9 @@ extension Showcase {
             narrators: kept.filter { $0.format == .audiobook }
                 .flatMap(\.narrators)
                 .reduce(into: [String]()) { names, name in if !names.contains(name) { names.append(name) } }
-                .map { NarratorRow(key: narratorKey($0), name: $0) }
+                .map { NarratorRow(key: narratorKey($0), name: $0) },
+            // A reader past ten accounts: the « Influenceurs » row shows.
+            influencerCount: 12
         )
     }
 

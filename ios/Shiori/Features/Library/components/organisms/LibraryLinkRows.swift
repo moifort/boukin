@@ -9,6 +9,7 @@ struct LibraryLinkRows: View {
     var showsSeries = true
     var showsAuthors = true
     var showsNarrators = true
+    var showsInfluencers = false
     var showsPile = true
     let onAction: (LibraryShelvesAction) -> Void
 
@@ -33,6 +34,11 @@ struct LibraryLinkRows: View {
             if showsNarrators {
                 LibraryLinkRow(symbol: "music.mic", title: String(localized: "Narrateurs")) {
                     onAction(.openNarrators)
+                }
+            }
+            if showsInfluencers {
+                LibraryLinkRow(symbol: "megaphone", title: String(localized: "Influenceurs")) {
+                    onAction(.openInfluencers)
                 }
             }
             if showsPile {
@@ -94,7 +100,7 @@ struct LibraryLinkRow: View {
 }
 
 #Preview {
-    LibraryLinkRows { _ in }
+    LibraryLinkRows(showsInfluencers: true) { _ in }
         .padding(.vertical)
         .background(.black)
         .environment(\.colorScheme, .dark)

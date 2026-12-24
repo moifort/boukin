@@ -30,6 +30,12 @@ struct LibraryShelves: Codable, Sendable {
     /// Who reads the view's recordings, the one shelved last first. Empty
     /// without an audiobook.
     var narrators: [NarratorRow] = []
+    /// How many accounts the reader scanned a post of: the « Influenceurs »
+    /// row shows past ten.
+    var influencerCount = 0
+
+    /// Past ten accounts, the Library offers their list.
+    var showsInfluencers: Bool { influencerCount > 10 }
 
     /// Nothing at all in the view: the empty library.
     var isEmpty: Bool { recent.isEmpty }

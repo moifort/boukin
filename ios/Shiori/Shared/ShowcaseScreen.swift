@@ -28,7 +28,7 @@ struct ShowcaseScreen: View {
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
-        "author", "author-empty", "narrator", "influencer", "search", "search-empty", "search-results", "search-none",
+        "author", "author-empty", "narrator", "influencer", "influencer-pending", "influencers", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
     ]
 
@@ -1254,6 +1254,20 @@ struct ShowcaseScreen: View {
         case "influencer":
             inTab(.library) { NavigationStack {
                 InfluencerDetailPage(name: "@lecturesdelea", page: .preview, isLoading: false, errorMessage: nil) { _ in }
+            } }
+        case "influencer-pending":
+            inTab(.library) { NavigationStack {
+                InfluencerDetailPage(name: "@lecturesdelea", page: .previewUnknown, isLoading: false, errorMessage: nil) { _ in }
+                    .generatingPill(true)
+            } }
+        case "influencers":
+            inTab(.library) { NavigationStack {
+                InfluencerShelfPage(
+                    influencers: FollowedInfluencer.previews(order: .recent),
+                    order: .recent,
+                    isLoading: false,
+                    errorMessage: nil
+                ) { _ in }
             } }
         case "narrator":
             inTab(.library) { NavigationStack {

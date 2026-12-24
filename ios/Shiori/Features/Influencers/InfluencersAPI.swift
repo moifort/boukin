@@ -3,15 +3,37 @@ import Foundation
 enum InfluencersAPI {
     /// The page of whoever a recommendation names. Nil when the reader holds
     /// nothing they recommended and never scanned one of their posts.
-    static func page(name: String) async throws -> InfluencerPage? {
+    /// `waitForCatalogue` false answers at once, saying when a web lookup is
+    /// what comes next.
+    static func page(name: String, waitForCatalogue: Bool) async throws -> InfluencerPage? {
         #if DEBUG
         if Showcase.isOn { return .preview }
         #endif
         let data = try await GraphQLHelpers.fetch(
             GraphQLClient.shared.apollo,
-            query: ShioriGraphQL.InfluencerPageQuery(name: name)
+            query: ShioriGraphQL.InfluencerPageQuery(name: name, waitForCatalogue: .some(waitForCatalogue))
         )
         return data.influencer.map(InfluencerPage.init(fields:))
+    }
+
+    /// The Library's list of the accounts the reader scanned a post of.
+    static func list(order: InfluencerListOrder) async throws -> [FollowedInfluencer] {
+        #if DEBUG
+        if Showcase.isOn { return FollowedInfluencer.previews(order: order) }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.InfluencerListQuery(order: .init(order == .name ? .name : .recent))
+        )
+        return data.influencers.map { row in
+            FollowedInfluencer(
+                handle: row.handle,
+                platforms: row.platforms.compactMap { $0.value.map(SocialPlatform.init(_:)) },
+                avatarURL: row.avatarUrl.flatMap(URL.init(string:)),
+                recommendedCount: row.recommendedCount,
+                books: row.books.map { $0.fragments.bookSummary.asBook }
+            )
+        }
     }
 }
 
@@ -24,6 +46,9 @@ private extension InfluencerPage {
                 guard let platform = link.platform.value, let url = URL(string: link.url) else { return nil }
                 return InfluencerLink(platform: SocialPlatform(platform), url: url)
             },
+            biography: page.biography,
+            avatarURL: page.avatarUrl.flatMap(URL.init(string:)),
+            isAwaitingCatalogue: page.awaitingCatalogue,
             recommendedCount: page.recommendedCount,
             readCount: page.readCount,
             toReadCount: page.toReadCount,

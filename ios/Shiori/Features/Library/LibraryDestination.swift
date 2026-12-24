@@ -22,6 +22,8 @@ enum LibraryDestination: Identifiable, Hashable {
     case author(AuthorDestination)
     case narrators(AuthorListOrder = .recent)
     case narrator(NarratorDestination)
+    case influencers
+    case influencer(InfluencerDestination)
     case wishlist
 
     var id: String {
@@ -35,6 +37,8 @@ enum LibraryDestination: Identifiable, Hashable {
         case let .author(author): "author-\(author.key)"
         case let .narrators(order): "narrators-\(order.rawValue)"
         case let .narrator(narrator): "narrator-\(narrator.key)"
+        case .influencers: "influencers"
+        case let .influencer(influencer): "influencer-\(influencer.name)"
         case .wishlist: "wishlist"
         }
     }
@@ -88,6 +92,10 @@ struct LibraryDestinationScreen: View {
             NarratorShelfScreen(order: order, library: client)
         case let .narrator(narrator):
             NarratorScreen(key: narrator.key, name: narrator.name)
+        case .influencers:
+            InfluencerShelfScreen(library: client)
+        case let .influencer(influencer):
+            InfluencerScreen(name: influencer.name, library: client)
         case .wishlist:
             WishlistScreen()
         }

@@ -120,6 +120,7 @@ query LibraryShelves($format: BookFormat, $genre: Genre, $subgenre: Subgenre) {
       name
       portraitUrl
     }
+    influencerCount
   }
 }
 

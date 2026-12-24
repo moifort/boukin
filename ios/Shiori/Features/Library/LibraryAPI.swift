@@ -58,7 +58,8 @@ enum LibraryAPI {
                     name: narrator.name,
                     portraitURL: narrator.portraitUrl.flatMap(URL.init(string:))
                 )
-            }
+            },
+            influencerCount: shelves.influencerCount
         )
     }
 

@@ -60,6 +60,7 @@ struct LibraryShelvesScreen: View {
             case .openNarrators: destination = .narrators()
             case let .openNarrator(narrator):
                 destination = .narrator(NarratorDestination(key: narrator.key, name: narrator.name))
+            case .openInfluencers: destination = .influencers
             case .openWishlist: destination = .wishlist
             // A genre tile opens "Livres" on its genre, its pill chosen.
             case let .openGenre(genre):
