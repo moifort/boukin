@@ -86,6 +86,9 @@ struct InfluencerPage: Codable, Sendable {
     let read: [Book]
     /// Given up on, the latest dropped first.
     var dropped: [Book] = []
+    /// Those the reader does not hold yet: wished for or awaited, from a
+    /// screenshot the account posted.
+    var wishlist = Wishlist()
 
     /// The letter on the disc: the handle's first, past its "@".
     var initial: String {
@@ -101,7 +104,7 @@ struct InfluencerPage: Codable, Sendable {
 
     /// The cover the hero's ground is blurred from: the first the page draws.
     var backdropURL: URL? {
-        (toRead + read + dropped).compactMap(\.coverURL).first
+        (toRead + wishlist.entries.map(\.cover) + read + dropped).compactMap(\.coverURL).first
     }
 }
 
@@ -126,8 +129,15 @@ struct FollowedInfluencer: Codable, Sendable, Identifiable, Hashable {
     let avatarURL: URL?
     let recommendedCount: Int
     let books: [Book]
+    /// Those of the wishlist it recommended.
+    var wishlist = Wishlist()
 
     var id: String { handle }
+
+    /// The books still to read, drawn before the wishlist's.
+    var ahead: [Book] { books.filter { $0.status == .toRead || $0.status == .reading } }
+    /// The books read or dropped, drawn after them.
+    var behind: [Book] { books.filter { $0.status != .toRead && $0.status != .reading } }
 
     /// The letter on the disc when there is no picture.
     var initial: String {

@@ -6,12 +6,15 @@ enum InfluencerShelfAction {
     case openBook(Book)
     case order(InfluencerListOrder)
     case menu(Book, BookQuickAction)
+    /// A cover of the wishlist: its page, or off the list.
+    case wishlist(WishlistEntryAction)
     case refresh
 }
 
 /// The accounts the reader scanned a post of, as the narrators list draws its
 /// people: a row per account (its picture and its handle, opening its page),
-/// then the books it recommended as posters. Ordered by the pills: the one met
+/// then the books it recommended as posters, the wishlist's after those still
+/// to read. Ordered by the pills: the one met
 /// last first, or A to Z. Pure and previewable.
 struct InfluencerShelfPage: View {
     let influencers: [FollowedInfluencer]
@@ -65,6 +68,10 @@ struct InfluencerShelfPage: View {
         }
     }
 
+    private func item(_ book: Book) -> PosterRow.Item {
+        .init(book: book, label: PosterLabel.of(book, in: .recent))
+    }
+
     private func row(_ influencer: FollowedInfluencer) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Button { onAction(.openInfluencer(influencer)) } label: {
@@ -84,7 +91,11 @@ struct InfluencerShelfPage: View {
             .padding(.horizontal, 20)
             .accessibilityIdentifier("influencer-row")
             PosterRow(
-                items: influencer.books.map { .init(book: $0, label: PosterLabel.of($0, in: .recent)) },
+                items: influencer.ahead.map(item)
+                    + influencer.wishlist.entries.map { entry in
+                        .init(entry, in: .source(.scan)) { onAction(.wishlist($0)) }
+                    }
+                    + influencer.behind.map(item),
                 onOpen: { onAction(.openBook($0)) },
                 onMenu: { onAction(.menu($0, $1)) }
             )

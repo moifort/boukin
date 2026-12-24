@@ -95,7 +95,7 @@ extension SnapshotCache where Value == Wishlist {
 /// Everything the reader would like and does not hold: the books wished for
 /// and the editions awaited, cut into the sections the list draws — one per
 /// way a book came onto it.
-struct Wishlist: Codable, Sendable, Equatable {
+struct Wishlist: Codable, Sendable, Hashable {
     var wishes: [Wish] = []
     var awaited: [AwaitedEdition] = []
 

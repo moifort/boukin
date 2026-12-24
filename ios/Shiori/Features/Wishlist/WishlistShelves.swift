@@ -96,8 +96,10 @@ extension WishlistEntry {
     /// influencer page its section of "Conseillé par" opens. Nil for a
     /// friend's, who has a page of their own.
     var postedBy: String? {
-        guard case let .wish(wish) = self, wish.origin == .scan else { return nil }
-        return recommendedBy
+        switch self {
+        case let .wish(wish): wish.origin == .scan ? recommendedBy : nil
+        case let .edition(edition): edition.origin == .scan ? recommendedBy : nil
+        }
     }
 
     /// The saga it belongs to, by name: what the "Séries" page groups by.

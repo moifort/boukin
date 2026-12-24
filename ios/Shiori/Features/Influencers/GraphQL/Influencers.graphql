@@ -1,7 +1,7 @@
 # The page of an account that recommended books to the reader: its handle on
 # each network and a link to each, two sentences on it and its picture once
 # looked up on the web, the reader's heart, and the reader's books it
-# recommended, still to read, read and dropped. Null when the reader holds
+# recommended, still to read, read and dropped, then those of the wishlist. Null when the reader holds
 # nothing it recommended and never scanned one of its posts. `waitForCatalogue: false` answers at once; the app asks
 # again waiting when `awaitingCatalogue` says a lookup comes next.
 query InfluencerPage($name: PersonName!, $waitForCatalogue: Boolean) {
@@ -39,6 +39,12 @@ fragment InfluencerPageFields on Influencer {
   dropped {
     ...BookSummary
   }
+  wishes {
+    ...WishFields
+  }
+  awaited {
+    ...AwaitedEditionFields
+  }
 }
 
 # Hearts an account, or takes the heart back: the reader's own, never shared.
@@ -75,7 +81,8 @@ query InfluencerPortraitChoices($name: PersonName!) {
 }
 
 # The Library's « Influenceurs » list: each account the reader scanned a post
-# of, its picture and the books it recommended. Nothing is asked of the web.
+# of, its picture and the books it recommended, on the shelf and in the
+# wishlist. Nothing is asked of the web.
 query InfluencerList($order: InfluencerOrder!) {
   influencers(order: $order) {
     handle
@@ -84,6 +91,12 @@ query InfluencerList($order: InfluencerOrder!) {
     recommendedCount
     books {
       ...BookSummary
+    }
+    wishes {
+      ...WishFields
+    }
+    awaited {
+      ...AwaitedEditionFields
     }
   }
 }

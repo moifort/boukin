@@ -10,6 +10,7 @@ struct InfluencerShelfScreen: View {
     @State private var viewModel: InfluencerListViewModel
     @State private var destination: LibraryDestination?
     @State private var quick: BookQuickRequest?
+    @State private var wishlistAction: WishlistEntryAction?
 
     init(client: InfluencersClient = .live, library: LibraryClient = .live) {
         self.client = client
@@ -30,14 +31,18 @@ struct InfluencerShelfScreen: View {
             case let .openBook(book): destination = .book(book)
             case let .order(order): Task { await viewModel.show(order) }
             case let .menu(book, action): quick = BookQuickRequest(book: book, action: action)
+            case let .wishlist(action): wishlistAction = action
             case .refresh: Task { await viewModel.load() }
             }
         }
         .scrollAwayBar(String(localized: "Influenceurs"))
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: library) }
         .performsBookQuickActions($quick, client: library) { destination = $0 }
+        .performsWishlistActions($wishlistAction)
         .task { await viewModel.load() }
         .reloadsOnDataChange { await viewModel.load() }
+        .reloadsOnNotice(.shioriWishlistDidChange) { await viewModel.load() }
+        .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
     }
 }
 

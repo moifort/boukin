@@ -78,7 +78,11 @@ enum InfluencersAPI {
                 platforms: row.platforms.compactMap { $0.value.map(SocialPlatform.init(_:)) },
                 avatarURL: row.avatarUrl.flatMap(URL.init(string:)),
                 recommendedCount: row.recommendedCount,
-                books: row.books.map { $0.fragments.bookSummary.asBook }
+                books: row.books.map { $0.fragments.bookSummary.asBook },
+                wishlist: Wishlist(
+                    wishes: row.wishes.map { Wish(fields: $0.fragments.wishFields) },
+                    awaited: row.awaited.map { AwaitedEdition(fields: $0.fragments.awaitedEditionFields) }
+                )
             )
         }
     }
@@ -107,7 +111,11 @@ private extension InfluencerPage {
             averageRating: page.averageRating,
             toRead: page.toRead.map { $0.fragments.bookSummary.asBook },
             read: page.read.map { $0.fragments.bookSummary.asBook },
-            dropped: page.dropped.map { $0.fragments.bookSummary.asBook }
+            dropped: page.dropped.map { $0.fragments.bookSummary.asBook },
+            wishlist: Wishlist(
+                wishes: page.wishes.map { Wish(fields: $0.fragments.wishFields) },
+                awaited: page.awaited.map { AwaitedEdition(fields: $0.fragments.awaitedEditionFields) }
+            )
         )
     }
 }

@@ -50,13 +50,14 @@ extension InfluencerPage {
             isCorrectable: true,
             biography: "Fantasy, SF et pavés qui font pleurer. Une critique chaque dimanche, depuis Lyon.",
             avatarURL: Showcase.cover("portrait-lecturesdelea"),
-            recommendedCount: 4,
+            recommendedCount: 7,
             readCount: 2,
             toReadCount: 1,
             averageRating: 4.5,
             toRead: [pile],
             read: [first, second],
-            dropped: [dropped]
+            dropped: [dropped],
+            wishlist: .previewRecommended
         )
     }()
 
@@ -77,6 +78,37 @@ extension InfluencerPage {
     )
 }
 
+extension Wish {
+    static func recommended(
+        _ id: String, _ title: String, _ author: String, _ slug: String, by account: String, daysAgo: Double = 3
+    ) -> Wish {
+        Wish(
+            id: id, title: title, authors: [author], format: .book, language: .fr, seriesName: nil, volume: nil,
+            coverURL: Showcase.cover(slug), isbn13: nil, genre: .scienceFiction, origin: .scan,
+            originLabel: account, friendId: nil, wishedAt: Showcase.daysAgo(daysAgo)
+        )
+    }
+}
+
+extension Wishlist {
+    /// Two books wished for and an edition not announced yet, from one
+    /// account's screenshots.
+    static let previewRecommended = Wishlist(
+        wishes: [
+            .recommended("lea-1", "Solaris", "Stanisław Lem", "solaris", by: "@lecturesdelea", daysAgo: 1),
+            .recommended("lea-2", "Fondation", "Isaac Asimov", "fondation", by: "@lecturesdelea", daysAgo: 2),
+        ],
+        awaited: [
+            AwaitedEdition(
+                id: "lea-3", format: .audiobook, state: .unannounced, title: "Le Problème à trois corps",
+                originalTitle: "Le Problème à trois corps", originalLanguage: .fr, authors: ["Liu Cixin"], date: nil,
+                coverURL: Showcase.cover("trois-corps"), storeURL: nil, awaitedAt: Showcase.daysAgo(3),
+                bookId: nil, ownerId: "me"
+            ),
+        ]
+    )
+}
+
 extension FollowedInfluencer {
     /// Three accounts: one looked up with its picture, two without.
     static func previews(order: InfluencerListOrder) -> [FollowedInfluencer] {
@@ -94,7 +126,8 @@ extension FollowedInfluencer {
         let recent = [
             FollowedInfluencer(
                 handle: lea.handle, platforms: lea.platforms, avatarURL: lea.avatarURL,
-                recommendedCount: lea.recommendedCount, books: lea.toRead + lea.read
+                recommendedCount: lea.recommendedCount, books: lea.toRead + lea.read + lea.dropped,
+                wishlist: lea.wishlist
             ),
             FollowedInfluencer(
                 handle: "@pagesdemarie", platforms: [.instagram], avatarURL: nil, recommendedCount: 3,
@@ -106,7 +139,10 @@ extension FollowedInfluencer {
             ),
             FollowedInfluencer(
                 handle: "Booktube Hugo", platforms: [.youtube], avatarURL: nil, recommendedCount: 1,
-                books: [book("hugo-1", "Le Problème à trois corps", "Liu Cixin", "trois-corps", 4)]
+                books: [],
+                wishlist: Wishlist(wishes: [
+                    .recommended("hugo-1", "Le Problème à trois corps", "Liu Cixin", "trois-corps", by: "Booktube Hugo"),
+                ])
             ),
         ]
         switch order {

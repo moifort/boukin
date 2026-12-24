@@ -4,6 +4,8 @@ import SwiftUI
 enum InfluencerAction {
     case openBook(Book)
     case menu(Book, BookQuickAction)
+    /// A cover of "Liste d'envies": its page, or off the list.
+    case wishlist(WishlistEntryAction)
     case openLink(InfluencerLink)
     case refresh
 }
@@ -12,7 +14,8 @@ enum InfluencerAction {
 /// narrator's is: their picture (their initial on a slate disc without one)
 /// over their first cover blurred, the handle, the networks they post on, two
 /// sentences on them, a round button with each network's mark, their figures,
-/// then the reader's books they recommended: still to read, read, dropped.
+/// then the reader's books they recommended: still to read, in the wishlist,
+/// read, dropped.
 /// Pure and previewable.
 struct InfluencerDetailPage: View {
     let name: String
@@ -57,6 +60,7 @@ struct InfluencerDetailPage: View {
             VStack(alignment: .leading, spacing: 30) {
                 hero(page)
                 rail("À lire", books: page.toRead, context: .pile)
+                wishlistRail(page.wishlist)
                 rail("Lus", books: page.read, context: .read)
                 rail("Abandonnés", books: page.dropped, context: .recent)
                 if page.recommendedCount == 0 {
@@ -69,6 +73,7 @@ struct InfluencerDetailPage: View {
                 }
             }
             .padding(.bottom, 32)
+            .animation(.smooth, value: page.wishlist)
         }
         // The bar's buttons float over the disc as it scrolls.
         .scrollEdgeEffectHidden(true, for: .top)
@@ -199,6 +204,25 @@ struct InfluencerDetailPage: View {
     }
 
     // MARK: - Rails
+
+    /// What they recommended and the reader does not hold yet, drawn as the
+    /// wishlist draws its scans: the genre at the foot, greyed while not to
+    /// be had.
+    @ViewBuilder
+    private func wishlistRail(_ wishlist: Wishlist) -> some View {
+        if !wishlist.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                RowHeader(title: "Liste d'envies", style: .inline).padding(.horizontal, 20)
+                PosterRow(
+                    items: wishlist.entries.map { entry in
+                        .init(entry, in: .source(.scan)) { send(.wishlist($0)) }
+                    }
+                ) { _ in }
+                    .contentMargins(.horizontal, 20, for: .scrollContent)
+            }
+            .transition(.opacity)
+        }
+    }
 
     @ViewBuilder
     private func rail(_ title: LocalizedStringKey, books: [Book], context: PosterLabel.Context) -> some View {

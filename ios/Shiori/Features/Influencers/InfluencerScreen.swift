@@ -14,6 +14,7 @@ struct InfluencerScreen: View {
     @State private var selectedBook: Book?
     @State private var destination: LibraryDestination?
     @State private var quick: BookQuickRequest?
+    @State private var wishlistAction: WishlistEntryAction?
     private let library: LibraryClient
 
     init(name: String, client: InfluencersClient = .live, library: LibraryClient = .live) {
@@ -31,6 +32,7 @@ struct InfluencerScreen: View {
             switch action {
             case let .openBook(book): selectedBook = book
             case let .menu(book, action): quick = BookQuickRequest(book: book, action: action)
+            case let .wishlist(action): wishlistAction = action
             case let .openLink(link): openURL(link.url)
             case .refresh: await viewModel.load()
             }
@@ -49,6 +51,9 @@ struct InfluencerScreen: View {
         }
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: library) }
         .performsBookQuickActions($quick, client: library) { destination = $0 }
+        .performsWishlistActions($wishlistAction)
+        .reloadsOnNotice(.shioriWishlistDidChange) { await viewModel.load() }
+        .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
         .toolbar {
             if let page = viewModel.page {
                 ToolbarItem(placement: .primaryAction) {

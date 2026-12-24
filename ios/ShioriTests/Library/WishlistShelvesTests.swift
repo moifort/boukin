@@ -205,6 +205,15 @@ struct WishlistShelvesTests {
         #expect(WishlistEntry.recommenderLabel("@lecturesdelea") == "@lecturesdelea")
     }
 
+    @Test func anEditionAwaitedFromAScanOpensItsAccountAFriendsDoesNot() {
+        var scanned = edition("scan", state: .unannounced, bookId: nil, recommendedBy: "@lecturesdelea")
+        scanned.origin = .scan
+        var friend = edition("friend", state: .unannounced, recommendedBy: "Léa")
+        friend.origin = .friend
+        #expect(Wishlist(awaited: [scanned]).recommenders().map(\.account) == ["@lecturesdelea"])
+        #expect(Wishlist(awaited: [friend]).recommenders().map(\.account) == [nil])
+    }
+
     @Test func aWayInWithNothingToBeHadYetStillHasItsBooks() {
         let list = Wishlist(awaited: [
             edition("scan-a", state: .unannounced, bookId: nil),
