@@ -29,6 +29,7 @@ import com.polyforms.shiori.features.series.components.pages.takenAs
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.SnapshotCache
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
@@ -45,6 +46,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /**
  * A friend's book: the book itself, whether Audible sells it, what may be awaited of it in the
@@ -60,6 +62,23 @@ internal fun railVolumes(book: Book, volumes: List<Book>): List<Book> {
     return if (kept.any { it.id == book.id }) kept else emptyList()
 }
 
+/**
+ * The series row of a friend's book: the saga's spine with the friend's volumes in place, as the
+ * saga's screen lists it, then those they hold off it. The book alone stands for theirs when it is
+ * not among them.
+ */
+internal fun friendSagaRow(book: Book, shelf: FriendSagaShelf): List<SeriesStripItem> {
+    val held = railVolumes(book, shelf.volumes)
+    if (held.isEmpty() && shelf.spine.isEmpty()) return emptyList()
+    return SeriesStripItem.sagaRow(
+        owned = held.ifEmpty { listOf(book) },
+        spine = shelf.spine,
+        currentYear = LocalDate.now().year,
+        language = book.language,
+        catalogedAt = shelf.catalogedAt,
+    )
+}
+
 class FriendBookViewModel(
     val friendId: String,
     val bookId: String,
@@ -67,8 +86,10 @@ class FriendBookViewModel(
     private val scope: CoroutineScope,
     /** The friend's book as the list that opened the page holds it. */
     seed: Book? = null,
+    /** Off in tests, which must neither read nor leave a snapshot on disk. */
+    caching: Boolean = true,
 ) {
-    private val cache = SnapshotCache("friend-book-$friendId-$bookId", 1, FriendBook.serializer())
+    private val cache = if (caching) SnapshotCache("friend-book-$friendId-$bookId", 1, FriendBook.serializer()) else null
 
     /**
      * The page opened on the cover that was tapped, as the friend's shelf lists it, while the book
@@ -78,7 +99,7 @@ class FriendBookViewModel(
         private set
 
     var entry by mutableStateOf(
-        cache.read() ?: seed?.takeIf { it.id == bookId && it.authors.isNotEmpty() }?.let {
+        cache?.read() ?: seed?.takeIf { it.id == bookId && it.authors.isNotEmpty() }?.let {
             isPartial = true
             FriendBook(it, inLibrary = false)
         },
@@ -112,7 +133,7 @@ class FriendBookViewModel(
         val current = entry ?: return
         val updated = current.copy(book = current.book.copy(coverURL = url))
         entry = updated
-        scope.launch(Dispatchers.IO) { cache.write(updated) }
+        scope.launch(Dispatchers.IO) { cache?.write(updated) }
     }
 
     suspend fun load() {
@@ -123,7 +144,7 @@ class FriendBookViewModel(
             entry = fetched
             // Whatever the server answers is the whole book.
             isPartial = false
-            if (fetched != null) scope.launch(Dispatchers.IO) { cache.write(fetched) } else cache.forget()
+            if (fetched != null) scope.launch(Dispatchers.IO) { cache?.write(fetched) } else cache?.forget()
         } catch (error: Throwable) {
             if (!isCancellation(error)) {
                 val message = reportError(error)
@@ -154,17 +175,19 @@ class FriendBookViewModel(
         opinions = runCatching { client.opinions(friendId, bookId) }.getOrNull() ?: return
     }
 
-    /** The volumes the friend shares of the book's saga, in reading order, for its series row: empty until they come, and the row then holds the book alone. */
-    var sagaVolumes by mutableStateOf<List<Book>>(emptyList())
+    /**
+     * The book's saga in reading order for its series row: every volume of its catalogue, the
+     * friend's in place of theirs. Empty until it comes, and the row then holds the book alone.
+     */
+    var sagaVolumes by mutableStateOf<List<SeriesStripItem>>(emptyList())
         private set
 
-    /** After the book, never blocking it: the friend's other volumes of its saga, heard or read as this one is. A failure leaves the book alone on its row. */
+    /** After the book, never blocking it: its saga's volumes, the friend's heard or read as this one is. A failure leaves the book alone on its row. */
     suspend fun loadSagaVolumes() {
         val book = entry?.book ?: return
         val series = book.series ?: return
         try {
-            val fetched = railVolumes(book, client.sagaVolumes(friendId, series.id))
-            if (fetched.map { it.id } != sagaVolumes.map { it.id }) sagaVolumes = fetched
+            sagaVolumes = friendSagaRow(book, client.sagaVolumes(friendId, series.id))
         } catch (error: Throwable) {
             if (!isCancellation(error)) reportError(error)
         }

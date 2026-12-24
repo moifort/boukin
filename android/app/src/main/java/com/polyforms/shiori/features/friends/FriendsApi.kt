@@ -44,6 +44,7 @@ import com.polyforms.shiori.shared.SeriesMembership
 import com.polyforms.shiori.shared.SeriesState
 import com.polyforms.shiori.shared.Showcase
 import com.polyforms.shiori.shared.asDomain
+import com.polyforms.shiori.shared.asVolume
 import com.polyforms.shiori.shared.graphQL
 import com.polyforms.shiori.shared.parseISO8601
 import java.time.Instant
@@ -180,9 +181,19 @@ object FriendsApi {
             else -> AudioAvailability.UNKNOWN
         }
 
-    /** The volumes a friend shares of a saga, in reading order, for the series row of one of their books. Empty when they share none of it. */
-    suspend fun sagaVolumes(friendId: String, seriesId: String): List<Book> =
-        GraphQLClient.fetch(FriendSagaVolumesQuery(friendId, seriesId)).friendSaga?.volumes?.map { it.friendBookRow.asBook }.orEmpty()
+    /**
+     * The volumes a friend shares of a saga, in reading order, and the saga's catalogue when one is
+     * built, for the series row of one of their books. Never builds one: that is a model call.
+     */
+    suspend fun sagaVolumes(friendId: String, seriesId: String): FriendSagaShelf {
+        val data = GraphQLClient.fetch(FriendSagaVolumesQuery(friendId, seriesId))
+        val catalogue = data.series?.takeUnless { it.awaitingCatalogue }?.catalogueSpine
+        return FriendSagaShelf(
+            volumes = data.friendSaga?.volumes?.map { it.friendBookRow.asBook }.orEmpty(),
+            spine = catalogue?.spine?.map { it.volumeEntry.asVolume }.orEmpty(),
+            catalogedAt = catalogue?.let { parseISO8601(it.catalogedAt) },
+        )
+    }
 
     suspend fun book(friendId: String, bookId: String): FriendBook? {
         val row = GraphQLClient.fetch(FriendBookQuery(friendId, bookId)).friendBook ?: return null

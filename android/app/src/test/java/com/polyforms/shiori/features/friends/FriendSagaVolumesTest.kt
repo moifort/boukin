@@ -3,10 +3,16 @@ package com.polyforms.shiori.features.friends
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.shared.SeriesMembership
+import com.polyforms.shiori.shared.SeriesStripItem
+import com.polyforms.shiori.shared.Volume
+import com.polyforms.shiori.shared.VolumeKind
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A friend's book shows every volume they share of its saga, heard or read as it is. */
+/** A friend's book shows every volume of its saga, the friend's in place, heard or read as it is. */
 class FriendSagaVolumesTest {
     private fun volume(id: String, format: BookFormat = BookFormat.BOOK) =
         Book(id = id, title = id, authors = listOf("Patrick Rothfuss"), format = format, status = ReadingStatus.READ)
@@ -28,5 +34,53 @@ class FriendSagaVolumesTest {
     @Test
     fun aBookMissingFromTheVolumesStandsAlone() {
         assertEquals(emptyList<Book>(), railVolumes(volume("x"), listOf(volume("1"), volume("2"))))
+    }
+
+    private fun numbered(number: Int) =
+        volume("kkc-$number").copy(series = SeriesMembership("kkc", "Chronique du tueur de roi", number, VolumeKind.MAIN))
+
+    private val spine = (1..4).map { Volume(it, "Tome $it", 2007, VolumeKind.MAIN) }
+
+    /** The page of the friend's first volume, once the book and its saga have answered. */
+    private fun page(saga: suspend () -> FriendSagaShelf): FriendBookViewModel = runBlocking {
+        val client = object : FriendsClient by FriendsFixtures.client {
+            override suspend fun book(friendId: String, bookId: String) = FriendBook(numbered(1), inLibrary = false)
+            override suspend fun sagaVolumes(friendId: String, seriesId: String) = saga()
+        }
+        FriendBookViewModel("camille", "kkc-1", client, this, caching = false).apply {
+            load()
+            loadSagaVolumes()
+        }
+    }
+
+    @Test
+    fun theRowListsEveryVolumeOfTheCatalogue() {
+        val row = page { FriendSagaShelf((1..3).map(::numbered), spine) }.sagaVolumes
+        assertEquals(listOf("kkc-1", "kkc-2", "kkc-3", "missing-main-4"), row.map { it.id })
+        assertTrue(row.last() is SeriesStripItem.Missing)
+    }
+
+    @Test
+    fun withoutACatalogueTheRowHoldsTheFriendsVolumes() {
+        assertEquals(listOf("kkc-1", "kkc-2"), page { FriendSagaShelf((1..2).map(::numbered)) }.sagaVolumes.map { it.id })
+    }
+
+    @Test
+    fun aFriendSharingNoOtherVolumeStillPlacesTheBookInTheCatalogue() {
+        assertEquals(
+            listOf("kkc-1", "missing-main-2", "missing-main-3", "missing-main-4"),
+            page { FriendSagaShelf(spine = spine) }.sagaVolumes.map { it.id },
+        )
+    }
+
+    @Test
+    fun aVolumeOffTheSpineClosesTheRow() {
+        val row = page { FriendSagaShelf(listOf(numbered(1), numbered(7)), spine) }.sagaVolumes
+        assertEquals("kkc-7", row.last().id)
+    }
+
+    @Test
+    fun aSagaThatFailsLeavesTheRowToTheBook() {
+        assertEquals(emptyList<SeriesStripItem>(), page { throw java.net.UnknownHostException() }.sagaVolumes)
     }
 }

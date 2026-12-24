@@ -1372,8 +1372,29 @@
  "Depuis %@": {
   "en": "Since %@"
  },
+ "Depuis %lld ans": {
+  "en": "Started %lld years ago"
+ },
+ "Depuis %lld h": {
+  "en": "Started %lld h ago"
+ },
  "Depuis %lld jours": {
   "en": "Started %lld days ago"
+ },
+ "Depuis %lld min": {
+  "en": "Started %lld min ago"
+ },
+ "Depuis %lld mois": {
+  "en": "Started %lld months ago"
+ },
+ "Depuis %lld semaines": {
+  "en": "Started %lld weeks ago"
+ },
+ "Depuis 1 an": {
+  "en": "Started a year ago"
+ },
+ "Depuis 1 semaine": {
+  "en": "Started a week ago"
  },
  "Depuis Goodreads": {
   "en": "From Goodreads"
@@ -1539,6 +1560,9 @@
  },
  "En cours": {
   "en": "Reading"
+ },
+ "En cours de lecture": {
+  "en": "Currently reading"
  },
  "En cours · %lld sur %lld": {
   "fr": "En cours · %1$lld sur %2$lld",

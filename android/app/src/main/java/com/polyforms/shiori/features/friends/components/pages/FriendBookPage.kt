@@ -37,6 +37,8 @@ import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.components.organisms.AwaitedEditionReleaseRow
 import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.friends.FriendBook
+import com.polyforms.shiori.features.friends.FriendsFixtures
+import com.polyforms.shiori.features.friends.friendSagaRow
 import com.polyforms.shiori.features.book.CommentThread
 import com.polyforms.shiori.features.book.FriendOpinion
 import com.polyforms.shiori.features.book.FriendOpinions
@@ -123,8 +125,8 @@ fun FriendBookPage(
     friendId: String? = null,
     /** What the friends said of the story, this friend among them, and the reader's own note when they keep it too. */
     opinions: FriendOpinions = FriendOpinions(),
-    /** The volumes the friend shares of the book's saga, in reading order, this one among them. Empty while they load: the row holds the book alone. */
-    sagaVolumes: List<Book> = emptyList(),
+    /** The book's saga in reading order, every volume of its catalogue with the friend's in place, this one among them. Empty while it loads: the row holds the book alone. */
+    sagaVolumes: List<SeriesStripItem> = emptyList(),
     /** Opened on the cover that was tapped: the hero stands, and what the reader may do with the book waits for the book itself. */
     isCompleting: Boolean = false,
     onAction: suspend (FriendBookAction) -> Unit,
@@ -184,11 +186,12 @@ fun FriendBookPage(
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             book.synopsis?.takeIf { it.isNotEmpty() }?.let { BookSynopsisBlock(it) }
-            // The saga under its own name, with every volume of it the friend shares, this one
-            // ringed; the book alone until they come.
+            // The saga under its own name, every volume of it as its screen lists them, the friend's in
+            // place and this one ringed; the book alone until they come. A volume the friend lacks
+            // opens the saga.
             book.series?.let { membership ->
                 val volumes = if (sagaVolumes.any { it.id == book.id }) {
-                    sagaVolumes.map { SeriesStripItem.Owned(if (it.id == book.id) book else it) }
+                    sagaVolumes.map { item -> if (item is SeriesStripItem.Owned && item.id == book.id) SeriesStripItem.Owned(book) else item }
                 } else {
                     listOf(SeriesStripItem.Owned(book))
                 }
@@ -305,6 +308,13 @@ private fun FriendBookPagePreview() = PreviewSurface {
         awaitable = listOf(ReleaseFormat.AUDIOBOOK),
         awaitFormats = listOf(ReleaseFormat.AUDIOBOOK),
     ) {}
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun FriendBookPageSagaPreview() = PreviewSurface {
+    val entry = FriendsFixtures.shelf.reading[1].book
+    FriendBookPage(entry, "Marc", added = null, awaited = emptyList(), sagaVolumes = friendSagaRow(entry.book, FriendsFixtures.sagaShelf)) {}
 }
 
 /** The friends' opinions as the server sent them; until it answers, or when it cannot, this friend's own words as their book carries them. */
