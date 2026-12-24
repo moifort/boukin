@@ -66,8 +66,11 @@ final class NarratorViewModel {
         isCataloguing = true
         defer { isCataloguing = false }
         do {
-            let built = try await client.catalogue(key, name)
-            withAnimation(.smooth) { if let built { page = built } }
+            guard var built = try await client.catalogue(key, name) else { return }
+            // The server read the heart before the search: one given or taken
+            // back since is the page's.
+            built.favorite = isFavorite
+            withAnimation(.smooth) { page = built }
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)
