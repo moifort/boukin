@@ -75,6 +75,7 @@ import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import com.polyforms.shiori.shared.components.styles.Symbol
 import com.polyforms.shiori.shared.components.styles.plainClickable
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /** Everything the Amis tab can ask for. */
 sealed interface FriendsAction {
@@ -292,12 +293,8 @@ private fun ReadingHero(entry: FriendsShelfEntry, owner: Friend?, index: Int, co
                     style = Shiori.type.subheadline, color = Shiori.colors.secondaryLabel, maxLines = 1)
             }
             if (count > 0) {
-                val duration = when (val days = (book.startedAt ?: book.shelvedAt)?.daysAgo()) {
-                    null -> PosterLabel.of(book, PosterLabel.Context.RECENT).caption
-                    0 -> L("Aujourd'hui")
-                    1 -> L("Depuis hier")
-                    else -> L("Depuis %lld jours", days)
-                }
+                val duration = (book.startedAt ?: book.shelvedAt)?.let { PosterLabel.readingFor(it, Instant.now()) }
+                    ?: PosterLabel.of(book, PosterLabel.Context.RECENT).caption
                 Text(duration, style = Shiori.type.footnote, color = Shiori.colors.secondaryLabel, maxLines = 1)
             }
             if (count == 0) (book.finishedAt ?: book.shelvedAt)?.daysAgo()?.let { days ->

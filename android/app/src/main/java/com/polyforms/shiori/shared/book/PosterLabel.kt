@@ -147,6 +147,30 @@ data class PosterLabel(
             is Span.Years -> if (span.n == 1) L("depuis 1 an") else L("depuis %lld ans", span.n)
         }
 
+        /**
+         * Since when a friend has been reading a book, spelled out for a hero: "Depuis 10 min",
+         * "Depuis 3 h", "Depuis hier", "Depuis 5 jours", "Depuis 1 semaine", "Depuis 2 mois",
+         * "Depuis 1 an".
+         */
+        fun readingFor(date: Instant, now: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+            val minutes = maxOf(0L, ChronoUnit.MINUTES.between(date, now))
+            if (minutes < 60) return L("Depuis %lld min", maxOf(1L, minutes))
+            val start = date.atZone(zone).toLocalDate()
+            val end = now.atZone(zone).toLocalDate()
+            if (start == end) return L("Depuis %lld h", minutes / 60)
+            val days = ChronoUnit.DAYS.between(start, end)
+            val months = ChronoUnit.MONTHS.between(start, end)
+            val years = ChronoUnit.YEARS.between(start, end)
+            val weeks = days / 7
+            return when {
+                days <= 1L -> L("Depuis hier")
+                days < 7 -> L("Depuis %lld jours", days)
+                years > 0 -> if (years == 1L) L("Depuis 1 an") else L("Depuis %lld ans", years)
+                months > 0 -> L("Depuis %lld mois", months)
+                else -> if (weeks == 1L) L("Depuis 1 semaine") else L("Depuis %lld semaines", weeks)
+            }
+        }
+
         fun toReadSince(date: Instant, now: Instant): String = when (val span = Span.of(date, now)) {
             Span.Today -> L("ajouté aujourd'hui")
             Span.Yesterday -> L("à lire depuis hier")
