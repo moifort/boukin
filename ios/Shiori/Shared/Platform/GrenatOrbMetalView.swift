@@ -18,7 +18,10 @@ struct GrenatOrbMetalView: UIViewRepresentable {
         view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         view.colorPixelFormat = .bgra8Unorm
         view.framebufferOnly = true
-        view.preferredFramesPerSecond = 60
+        // The orb is a soft volumetric glow on a 14 s loop: half native scale
+        // and 30 fps cut fragment shader invocations by ~87% with no visible loss.
+        view.contentScaleFactor = 1.5
+        view.preferredFramesPerSecond = 30
         view.isPaused = true
         view.delegate = context.coordinator
         view.isAccessibilityElement = false

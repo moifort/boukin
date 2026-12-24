@@ -6,11 +6,15 @@ import SwiftUI
 /// (`ActionButtonStyle` sets it from its height), 18 pt elsewhere.
 struct WorkingRing: View {
     @Environment(\.workingRingSize) private var size
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let line = max(1.5, size * 0.09)
-        TimelineView(.animation) { context in
-            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: scenePhase != .active || reduceMotion)) { context in
+            let turn = reduceMotion
+                ? 0
+                : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9
             ZStack {
                 Circle().stroke(.primary.opacity(0.22), lineWidth: line)
                 Circle()

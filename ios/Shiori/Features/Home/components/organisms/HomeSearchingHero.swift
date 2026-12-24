@@ -16,6 +16,7 @@ struct HomeSearchingHero: View {
     var backdropCover: URL?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var start = Date()
 
     /// The cover's size, as the carousel draws the month's.
@@ -64,15 +65,22 @@ struct HomeSearchingHero: View {
     /// its wide blurred body under its thin bright edge, as steam curls over
     /// a cup. Still, with Reduce Motion.
     private var spinner: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        // Rasterize the static blurred arcs once into a texture so rotation
+        // does not recompute two Gaussian blurs on every frame.
+        let vapour = ZStack {
+            arc(lineWidth: 14, blur: 12, opacity: 0.85)
+            arc(lineWidth: 6, blur: 4, opacity: 0.9)
+            arc(lineWidth: 2.5, blur: 0, opacity: 1)
+        }
+        .frame(width: 64, height: 64)
+        .padding(18)
+        .drawingGroup()
+        .padding(-18)
+
+        return TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: scenePhase != .active || reduceMotion)) { context in
             let time = reduceMotion ? 0 : context.date.timeIntervalSince(start)
             let angle = Angle.degrees(time * 240)
-            ZStack {
-                arc(lineWidth: 14, blur: 12, opacity: 0.85)
-                arc(lineWidth: 6, blur: 4, opacity: 0.9)
-                arc(lineWidth: 2.5, blur: 0, opacity: 1)
-            }
-            .rotationEffect(angle)
+            vapour.rotationEffect(angle)
         }
         .frame(width: 64, height: 64)
     }

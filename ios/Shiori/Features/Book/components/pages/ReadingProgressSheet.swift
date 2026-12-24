@@ -264,6 +264,7 @@ struct ReadingProgressSheet: View {
 
 /// The text cursor after the figure, blinking as a field's does.
 private struct Caret: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isOn = true
 
     var body: some View {
@@ -271,7 +272,8 @@ private struct Caret: View {
             .fill(Color(uiColor: .label))
             .frame(width: 3, height: 62)
             .opacity(isOn ? 1 : 0)
-            .task {
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { isOn = true; return }
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(530))
                     isOn.toggle()

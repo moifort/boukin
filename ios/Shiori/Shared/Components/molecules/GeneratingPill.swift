@@ -22,11 +22,13 @@ struct GeneratingPill: View {
     var label: String = String(localized: "L'IA prépare la fiche")
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        // Pause while hidden: the pill stays mounted at the root and on detail
-        // screens, so an unpaused timeline would redraw it on every frame.
-        TimelineView(.animation(paused: reduceMotion || stage == .gone)) { context in
+        // Pause while hidden or backgrounded and cap at 30 Hz: the pill stays
+        // mounted at the root and on detail screens, and its slow glow needs no
+        // 120 Hz redraws.
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: scenePhase != .active || reduceMotion || stage == .gone)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
             let field = LightField(
                 turn: .degrees(time.truncatingRemainder(dividingBy: 3.4) / 3.4 * 360),

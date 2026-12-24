@@ -187,15 +187,18 @@ struct TasteMap: View {
                 colors: [tint.opacity(0.42), tint], center: .center, startRadius: 0, endRadius: size * 0.62
             ))
             .overlay {
-                Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1)
-                Ellipse().fill(.white.opacity(0.8))
-                    .frame(width: size * 0.36, height: size * 0.14)
-                    .blur(radius: 1.3)
-                    .offset(x: -size * 0.12, y: -size * 0.32)
-                Ellipse().fill(.white.opacity(0.75))
-                    .frame(width: size * 0.55, height: size * 0.22)
-                    .blur(radius: 2)
-                    .offset(y: size * 0.32)
+                ZStack {
+                    Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1)
+                    Ellipse().fill(.white.opacity(0.8))
+                        .frame(width: size * 0.36, height: size * 0.14)
+                        .blur(radius: 1.3)
+                        .offset(x: -size * 0.12, y: -size * 0.32)
+                    Ellipse().fill(.white.opacity(0.75))
+                        .frame(width: size * 0.55, height: size * 0.22)
+                        .blur(radius: 2)
+                        .offset(y: size * 0.32)
+                }
+                .drawingGroup()
             }
             .frame(width: size, height: size)
             .shadow(color: tint.opacity(0.65), radius: 7)
