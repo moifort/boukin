@@ -38,6 +38,7 @@ Firestore, Sentry projects, Xcode targets and module names.
 | [docs/board.md](docs/board.md) | the design board and how it stays in sync with the app |
 | [docs/orchestrator.md](docs/orchestrator.md) | the parent session: standbys, tickets, checks, the push (the parent only) |
 | [docs/reserve-brief.md](docs/reserve-brief.md) | what a standby session reads |
+| [docs/reliability.md](docs/reliability.md) | concurrent writes, deadlines, cancelled waits: the rule, an example, the test |
 | [docs/api-evolution.md](docs/api-evolution.md) | deprecating and removing GraphQL fields |
 | [docs/data-recovery.md](docs/data-recovery.md) | what to do when data is lost |
 | [docs/daily-health.md](docs/daily-health.md) | the daily production health pass |
