@@ -9,6 +9,17 @@ import type { BookTitle } from '~/domain/shared/types'
  *  twice. Shared rather than owned by one domain: a book and a saga's catalogue
  *  both title their volumes by it. */
 
+/** What a store or a publisher appends to the title of a translated edition or
+ *  to its saga's name, "Solo Leveling (French Edition)": the language is a field
+ *  of its own. One word alone names an edition; "(Full-Cast Edition)" tells one
+ *  recording from another and stays. */
+const EDITION_MENTION = /\s*\((?:\p{L}+ Edition|[EÉ]dition \p{L}+)\)\s*$/iu
+
+/** A title or a saga's name without the edition it is sold in; whole when it is
+ *  nothing else. */
+export const withoutEditionMention = (name: string): string =>
+  name.replace(EDITION_MENTION, '') || name
+
 const VOLUME = String.raw`(?:\b(?:tome|livre|book|volume|vol\.?|band|libro|t\.?)\s*(?:\d+(?:\.\d+)?|[ivxlc]+\b)|#\d+)`
 const SEPARATOR = '[-–—:,.]'
 

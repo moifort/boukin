@@ -6,6 +6,7 @@ import type { FoundVolume, FoundWork } from '~/domain/discovery/types'
 import { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { ReleaseDate as ReleaseDateType } from '~/domain/series/types'
 import { AudibleAsin, BookTitle } from '~/domain/shared/primitives'
+import { withoutEditionMention } from '~/domain/shared/saga-title'
 import { optionally } from '~/utils/input'
 import { slugify } from '~/utils/slug'
 
@@ -18,7 +19,7 @@ export const volumesFrom = (raw: readonly VolumeOutput[]): FoundVolume[] => {
   const editions = new Set<string>()
   for (const entry of raw) {
     const number = optionally(entry.number, VolumeNumber)
-    const title = optionally(entry.title, BookTitle)
+    const title = optionally(withoutEditionMention(entry.title ?? ''), BookTitle)
     const isbn13 = optionally(entry.isbn13, Isbn13)
     if (number === undefined || !title || volumes.has(number)) continue
     const edition = isbn13 && `${isbn13}~${slugify(title)}`
@@ -41,9 +42,9 @@ export const volumesFrom = (raw: readonly VolumeOutput[]): FoundVolume[] => {
 export const worksFrom = (raw: readonly WorkOutput[]): FoundWork[] => {
   const works = new Map<string, FoundWork>()
   for (const entry of raw) {
-    const title = optionally(entry.title, BookTitle)
+    const title = optionally(withoutEditionMention(entry.title ?? ''), BookTitle)
     if (!title || works.has(slugify(title))) continue
-    const seriesName = optionally(entry.series, SeriesName)
+    const seriesName = optionally(withoutEditionMention(entry.series ?? ''), SeriesName)
     const volume = optionally(entry.volume, VolumeNumber)
     const format = drawnFormatOf(entry.format)
     works.set(slugify(title), {

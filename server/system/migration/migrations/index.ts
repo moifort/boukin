@@ -88,6 +88,7 @@ import { unratedLookupsAskedAgain } from '~/system/migration/migrations/083-unra
 import { booksCaughtUpOnDecember22 } from '~/system/migration/migrations/084-books-caught-up-2026-12-22'
 import { booksCarryTheirRecommenderKey } from '~/system/migration/migrations/085-books-carry-their-recommender-key'
 import { scannedRecommendersBecomeSightings } from '~/system/migration/migrations/086-scanned-recommenders-become-sightings'
+import { namesWithoutEditionMention } from '~/system/migration/migrations/087-names-without-edition-mention'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -173,4 +174,5 @@ export const migrations: Migration[] = [
   booksCaughtUpOnDecember22,
   booksCarryTheirRecommenderKey,
   scannedRecommendersBecomeSightings,
+  namesWithoutEditionMention,
 ]

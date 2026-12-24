@@ -13,6 +13,7 @@ import { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/primitive
 import type { ReleaseDate as ReleaseDateType } from '~/domain/series/types'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle } from '~/domain/shared/primitives'
+import { withoutEditionMention } from '~/domain/shared/saga-title'
 import type { BookTitle as BookTitleType } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
 import { isPresent, optionally } from '~/utils/input'
@@ -94,7 +95,10 @@ export const audibleEditionOf = async (
     `products?keywords=${keywords}&num_results=20&${PRODUCT_GROUPS}`,
   )
   if (answer === 'unreachable') return answer
-  const wanted = { title: slugify(title), author: author ? slugify(author) : undefined }
+  const wanted = {
+    title: slugify(withoutEditionMention(title)),
+    author: author ? slugify(author) : undefined,
+  }
   const found = (answer.products ?? [])
     .map((product) => recordingOf(product, language))
     .find(
@@ -128,14 +132,15 @@ export const audibleProductTitled = async (
     .filter(
       (product) =>
         (!expected || product.language === expected) &&
-        slugify(product.title ?? '') === slugify(title) &&
+        slugify(withoutEditionMention(product.title ?? '')) ===
+          slugify(withoutEditionMention(title)) &&
         (product.authors ?? []).some(
           (contributor) => slugify(contributor.name ?? '') === slugify(author),
         ),
     )
     .flatMap((product) => {
       const asin = optionally(product.asin, AudibleAsin)
-      const named = optionally(product.title, BookTitle)
+      const named = optionally(withoutEditionMention(product.title ?? ''), BookTitle)
       if (!asin || !named) return []
       const releaseDate = optionally(product.release_date, ReleaseDate)
       const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
@@ -155,7 +160,7 @@ export const audibleProductTitled = async (
 /** A product described as a recording, when it has a title and is recorded in
  *  that language. */
 const recordingOf = (product: Product, language: BookLanguage): AudibleRecording | undefined => {
-  const title = optionally(product.title, BookTitle)
+  const title = optionally(withoutEditionMention(product.title ?? ''), BookTitle)
   if (!title) return undefined
   const expected = AUDIBLE_LANGUAGES[language]
   if (expected && product.language && product.language !== expected) return undefined
@@ -318,7 +323,8 @@ const describedOf = (product: Product, language: BookLanguage): Described | unde
   }
 }
 
-const comparable = (title: string) => title.normalize('NFC').trim().toLowerCase()
+const comparable = (title: string) =>
+  withoutEditionMention(title).normalize('NFC').trim().toLowerCase()
 
 /** Audible's answer to one catalogue request, or `unreachable`. */
 const askAudible = async <Answer>(
@@ -417,7 +423,7 @@ const seriesIn = async (
   const expected = AUDIBLE_LANGUAGES[language]
   const volumes = (listed.products ?? []).flatMap((product): FoundVolume[] => {
     const number = product.asin ? numbers.get(product.asin) : undefined
-    const title = optionally(product.title, BookTitle)
+    const title = optionally(withoutEditionMention(product.title ?? ''), BookTitle)
     const recorded = optionally(product.asin, AudibleAsin)
     if (number === undefined || !title || !recorded) return []
     if (expected && product.language && product.language !== expected) return []
@@ -477,7 +483,7 @@ export const audibleNarratedBy = async (
   const expected = AUDIBLE_LANGUAGES[language]
   const seen = new Set<string>()
   const works = (answer.products ?? []).flatMap((product): NarratedWork[] => {
-    const title = optionally(product.title, BookTitle)
+    const title = optionally(withoutEditionMention(product.title ?? ''), BookTitle)
     const asin = optionally(product.asin, AudibleAsin)
     const date = optionally(product.release_date, ReleaseDate)
     if (!title || !asin || !date) return []

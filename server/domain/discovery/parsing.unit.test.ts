@@ -83,3 +83,16 @@ describe('a saga’s volumes as the model lists them', () => {
     ).toEqual([12] as never)
   })
 })
+
+describe('an edition named in the title', () => {
+  test('is dropped from a volume, a work and its saga', () => {
+    expect(volumesFrom([{ number: 9, title: 'Mechanicum (French edition)' }])[0]?.title).toBe(
+      'Mechanicum' as never,
+    )
+    expect(
+      worksFrom([
+        { title: 'Outsphere (French Edition)', series: 'Outsphere (French Edition)', volume: 1 },
+      ]),
+    ).toMatchObject([{ title: 'Outsphere', seriesName: 'Outsphere' }])
+  })
+})
