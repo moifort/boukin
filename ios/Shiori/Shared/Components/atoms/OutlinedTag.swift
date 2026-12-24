@@ -16,6 +16,11 @@ struct OutlinedTag: View {
     /// download arrow after "Téléchargé", so the home card's arrow reads.
     var trailingSystemImage: String? = nil
 
+    /// White on the frosted glass, over a cover; without it, the ink of the
+    /// title beside it, so the tag reads as the title does on a light hero
+    /// and stays white where the card forces the dark scheme.
+    private var ink: Color { isFrosted ? .white : .primary }
+
     var body: some View {
         HStack(spacing: 3) {
             if let systemImage {
@@ -31,7 +36,7 @@ struct OutlinedTag: View {
             }
         }
             .font(.caption2.weight(.bold))
-            .foregroundStyle(.white.opacity(0.9))
+            .foregroundStyle(ink.opacity(0.9))
             .padding(.horizontal, 4)
             .padding(.vertical, 1)
             .background {
@@ -42,7 +47,7 @@ struct OutlinedTag: View {
                         .environment(\.colorScheme, .dark)
                 }
             }
-            .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.75), lineWidth: 1) }
+            .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(ink.opacity(0.75), lineWidth: 1) }
             .fixedSize()
     }
 }
