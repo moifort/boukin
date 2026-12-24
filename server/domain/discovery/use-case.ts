@@ -80,6 +80,7 @@ import type {
   DiscoveryProjectionState,
   DiscoveryReader,
   FoundVolume,
+  FoundWork,
   ReleaseDescription,
   ReleaseFormat,
   ReleaseSeed,
@@ -107,7 +108,7 @@ import { shelvedNarratorsOf } from '~/domain/narrator/business-rules'
 import { NarratorQuery } from '~/domain/narrator/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import { QuotaCommand } from '~/domain/quota/command'
-import { releaseKeyOf } from '~/domain/release/business-rules'
+import { listedCoverOf, releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
@@ -1165,13 +1166,40 @@ const authorRowsOf = async (
   // An author with nothing dated of their own — an edition awaited, a volume
   // of a saga — closes the shelf.
   const dated = inDiscoveryOrder(rows)
-  const ordered = [...dated, ...rows.filter((row) => !dated.includes(row))]
+  const ordered = await withListedCovers([...dated, ...rows.filter((row) => !dated.includes(row))])
   const portrayed = await AuthorUseCase.withPortraits(ordered.map((row) => row.author))
   return {
     rows: ordered.map((row, index) => ({ ...row, author: portrayed[index] ?? row.author })),
     unwatched,
     followed: watched.length,
   }
+}
+
+/** The authors' works drawn with the cover their page draws: the one a reader
+ *  picked, else the watch's, else the one found when the page described the
+ *  work, read from the shared releases under the key that page keeps them by,
+ *  in one getAll. */
+const withListedCovers = async (rows: AuthorDiscovery[]): Promise<AuthorDiscovery[]> => {
+  const keyOf = (row: AuthorDiscovery, work: FoundWork) =>
+    row.language ? releaseKeyOf(work.title, row.author.name, 'book', row.language) : undefined
+  const keys = rows.flatMap((row) =>
+    [row.next, ...row.recent].flatMap((work) => {
+      const key = work && keyOf(row, work)
+      return key ? [key] : []
+    }),
+  )
+  if (keys.length === 0) return rows
+  const kept = await ReleaseQuery.byKeys([...new Set(keys)])
+  const covered = (row: AuthorDiscovery, work: FoundWork): FoundWork => {
+    const key = keyOf(row, work)
+    const coverUrl = listedCoverOf(key ? kept.get(key) : undefined, work.coverUrl)
+    return coverUrl ? { ...work, coverUrl } : work
+  }
+  return rows.map((row) => ({
+    ...row,
+    ...(row.next ? { next: covered(row, row.next) } : {}),
+    recent: row.recent.map((work) => covered(row, work)),
+  }))
 }
 
 /** The watches the hourly pass decides on, read by what can be due rather than

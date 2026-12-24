@@ -249,7 +249,23 @@ export const knownCoversOf = (
   ),
 ]
 
-/** The ISBN a release's covers are sought by: its edition's once found, else
+/** The cover a list draws for a work it found on its own (an author's watch),
+ *  as the work's page draws it: the one a reader picked first, then the list's
+ *  own, then the edition found, then the one a description found. A watch looks
+ *  its works up once a month, and a cover published since is known first by the
+ *  page that described the work: without this the list and its page differ. */
+export const listedCoverOf = (
+  release: Pick<Release, 'chosenCover' | 'found' | 'descriptions'> | undefined,
+  own: CoverUrl | undefined,
+): CoverUrl | undefined =>
+  release?.chosenCover?.url ??
+  own ??
+  release?.found?.coverUrl ??
+  Object.values(release?.descriptions ?? {})
+    .map((kept) => kept?.description.book?.coverUrl)
+    .find((url): url is CoverUrl => url !== undefined)
+
+/** The ISBN a release's covers are sought by:its edition's once found, else
  *  the one a description found. A recording has none of its own. */
 export const coverIsbnOf = (
   release: Pick<Release, 'format' | 'found' | 'descriptions'>,

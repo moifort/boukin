@@ -10,6 +10,7 @@ import {
   isDescriptionFresh,
   keptDescriptionOf,
   knownCoversOf,
+  listedCoverOf,
   releaseCoverChoicesOf,
   releaseKeyOf,
   releaseViewOf,
@@ -316,6 +317,40 @@ describe('a cover picked for a release', () => {
         descriptions: { fr: kept() },
       }),
     ).toEqual([picked, 'https://covers.example/described.jpg' as CoverUrl])
+  })
+})
+
+describe('the cover a list draws for a work it found', () => {
+  const own = 'https://covers.example/own.jpg' as CoverUrl
+  const picked = 'https://covers.example/picked.jpg' as CoverUrl
+  const found = 'https://covers.example/found.jpg' as CoverUrl
+
+  test('is the one its page described when the list found none', () => {
+    expect(listedCoverOf({ descriptions: { fr: kept() } }, undefined)).toBe(
+      'https://covers.example/described.jpg' as CoverUrl,
+    )
+  })
+
+  test('is the edition found before the description', () => {
+    expect(
+      listedCoverOf(
+        { found: { coverUrl: found } as never, descriptions: { fr: kept() } },
+        undefined,
+      ),
+    ).toBe(found)
+  })
+
+  test('keeps its own over what the page found', () => {
+    expect(listedCoverOf({ found: { coverUrl: found } as never }, own)).toBe(own)
+  })
+
+  test('is the one a reader picked, over its own', () => {
+    expect(listedCoverOf({ chosenCover: { url: picked, chosenAt: now } }, own)).toBe(picked)
+  })
+
+  test('is its own when nobody described the work', () => {
+    expect(listedCoverOf(undefined, own)).toBe(own)
+    expect(listedCoverOf(undefined, undefined)).toBeUndefined()
   })
 })
 

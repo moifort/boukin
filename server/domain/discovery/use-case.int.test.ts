@@ -145,6 +145,8 @@ const { SeriesName, VolumeNumber, seriesKeyOf } = await import('~/domain/series/
 const { AuthorName, BookTitle, StarRating, Year } = await import('~/domain/shared/primitives')
 const { authorKeyOf } = await import('~/domain/author/primitives')
 const { MAX_LOOKS_PER_DAY } = await import('~/domain/discovery/business-rules')
+const { releaseKeyOf } = await import('~/domain/release/business-rules')
+const { CoverUrl } = await import('~/domain/book/primitives')
 
 const reader = 'reader' as UserId
 const other = 'other' as UserId
@@ -714,9 +716,10 @@ describe('the Découvrir tab', () => {
     // (the library was warmed by watchDueSagas and validated by one read of
     // `users/{reader}`); the projection and the last change, the reader's
     // record, the saga's catalogue, its watch, the author's watch and their
-    // catalogue for the portrait.
+    // catalogue for the portrait, and the shared release of each of their two
+    // works shown, for the cover its page found.
     expect(fake.queryReads - before.queries).toBe(4)
-    expect(fake.docReads - before.docs).toBe(8)
+    expect(fake.docReads - before.docs).toBe(10)
   })
 })
 
@@ -973,6 +976,33 @@ describe('the Authors shelf', () => {
     expect(row.author.name).toBe(AuthorName('Matt Dinniman'))
     expect(row.recent).toEqual([])
     expect(row.awaited.map((view) => view.state)).toEqual(['available'])
+  })
+
+  test('draws an author’s work with the cover its page found, or the one a reader picked', async () => {
+    await stock(reader)
+    await DiscoveryUseCase.watchDueSagas(now)
+    const announced = releaseKeyOf('Kaiju Battlefield Surgeon', 'Matt Dinniman', 'book', 'fr')
+    const out = releaseKeyOf('La Tour 1', 'Matt Dinniman', 'book', 'fr')
+    fake.seed('releases', announced, {
+      key: announced,
+      descriptions: {
+        fr: {
+          describedAt: now,
+          description: { book: { coverUrl: 'https://covers.example/described.jpg' } },
+        },
+      },
+    })
+    fake.seed('releases', out, {
+      key: out,
+      chosenCover: { url: 'https://covers.example/picked.jpg', chosenAt: now },
+    })
+
+    const [row] = (await DiscoveryUseCase.discover(reader, 'fr', 'book', now)).authors
+
+    expect(row.next?.coverUrl).toBe(CoverUrl('https://covers.example/described.jpg'))
+    expect(row.recent.map((work) => work.coverUrl)).toEqual([
+      CoverUrl('https://covers.example/picked.jpg'),
+    ])
   })
 
   test('watches an author only in the formats the reader holds them in', async () => {
