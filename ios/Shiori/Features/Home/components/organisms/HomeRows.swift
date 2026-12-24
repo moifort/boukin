@@ -38,10 +38,9 @@ struct HomeFiguresLine: View {
     }
 
     private var items: [FiguresLine.Item] {
-        // The year's figures first, then the library's after a firmer
-        // hairline: read, pages and hours belong to the year, favourites and
-        // the pile to the shelf. The year as text: a figure would be
-        // grouped, "2 026".
+        // The year's figures first, then the library's: read, pages and hours
+        // belong to the year, favourites and the pile to the shelf. The year
+        // as text: a figure would be grouped, "2 026".
         var items = [
             FiguresLine.Item(value: readCount.formatted(), label: String(localized: "lus en \(String(year))")),
         ]
@@ -52,7 +51,7 @@ struct HomeFiguresLine: View {
         if hoursListened > 0 {
             items.append(FiguresLine.Item(value: "\(hoursListened.formatted())h", label: String(localized: "écoutées")))
         }
-        items.append(FiguresLine.Item(value: favoriteCount.formatted(), label: String(localized: "favoris"), startsGroup: true))
+        items.append(FiguresLine.Item(value: favoriteCount.formatted(), label: String(localized: "favoris")))
         items.append(FiguresLine.Item(value: toReadCount.formatted(), label: String(localized: "à lire")))
         return items
     }

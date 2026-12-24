@@ -2,17 +2,14 @@ import SwiftUI
 
 /// Figures as the App Store sets an app's under its name: each a figure over
 /// what it counts in small capitals, parted by hairlines, with nothing else
-/// drawn — no mark, no box, no chevron. Columns that fit the width are spread
-/// across it; past that, the line scrolls sideways as the App Store's does.
+/// drawn — no mark, no box, no chevron. Columns that fit the width share it
+/// evenly, each as wide as the next; past that, the line scrolls sideways as
+/// the App Store's does.
 /// The home's year and a saga's page draw their figures with it.
 struct FiguresLine: View {
     struct Item {
         let value: String
         let label: String
-        /// Opens a group of its own: the hairline before it stands taller and
-        /// firmer, with more room around it, so two kinds of figure read
-        /// apart (the year's, then the library's).
-        var startsGroup = false
     }
 
     let items: [Item]
@@ -28,30 +25,20 @@ struct FiguresLine: View {
         }
     }
 
-    /// The columns and the hairlines between them: spread across the width
-    /// with the free room shared out evenly, the outer columns keeping half a
-    /// gap from the edges so the line breathes, the hairline in the middle of
-    /// each gap; or each set to its content with a margin when the line
-    /// scrolls.
+    /// The columns and the hairlines between them: when spread, every column
+    /// takes an equal share of the width, so the figures stand evenly spaced
+    /// whatever their length, the hairline on each boundary; when the line
+    /// scrolls, each is set to its content with a margin.
     private func columns(spread: Bool) -> some View {
         HStack(spacing: 0) {
-            if spread { Spacer(minLength: 0) }
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 if index > 0 {
-                    if spread { Spacer(minLength: item.startsGroup ? 12 : 6) }
-                    if item.startsGroup {
-                        Rectangle()
-                            .fill(.primary.opacity(0.35))
-                            .frame(width: 1, height: 38)
-                            .padding(.horizontal, spread ? 0 : 6)
-                    } else {
-                        Divider().frame(height: 30)
-                    }
-                    if spread { Spacer(minLength: item.startsGroup ? 12 : 6) }
+                    Divider().frame(height: 30)
                 }
-                column(item).padding(.horizontal, spread ? 0 : 16)
+                column(item)
+                    .padding(.horizontal, spread ? 4 : 16)
+                    .frame(maxWidth: spread ? .infinity : nil)
             }
-            if spread { Spacer(minLength: 0) }
         }
     }
 
