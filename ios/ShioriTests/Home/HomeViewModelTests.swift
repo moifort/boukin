@@ -24,6 +24,24 @@ struct HomeViewModelTests {
         #expect(lined.map(\.id) == ["announced-next-novel", "announced-undated-wait"])
     }
 
+    /// A hearted author's work is the book, even found among the recordings,
+    /// and listed once when both shelves found it.
+    @Test func favouriteAuthorsNewsShowsTheBookOnce() {
+        var author = AuthorDiscovery.preview.author
+        author.favorite = true
+        let row = AuthorDiscovery(
+            author: author, next: AuthorDiscovery.preview.next, recent: [], awaited: [], sagas: []
+        )
+        let none = DiscoveryPage(rows: [], authors: [], unwatched: 0, followed: 0)
+        let heard = DiscoveryPage(rows: [], authors: [row], unwatched: 0, followed: 1)
+
+        let onlyHeard = HomeReleaseSources.favouriteAuthorsNews(books: none, audiobooks: heard, awaited: [])
+        let both = HomeReleaseSources.favouriteAuthorsNews(books: heard, audiobooks: heard, awaited: [])
+
+        #expect(onlyHeard.map(\.format) == [.book])
+        #expect(both.count == 1)
+    }
+
     /// A work out lately, which the morning alert told, leads the line: the
     /// alert's tap opens the home.
     @Test func favouriteAuthorsWorkOutLatelyLeads() {

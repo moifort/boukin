@@ -160,26 +160,31 @@ struct HomeReleaseSources: Sendable {
             ?? Self.favouriteAuthorsNews(books: books, audiobooks: audiobooks, awaited: awaited)
     }
 
-    /// Each hearted author's next work and the ones out lately, in both
-    /// formats, and the editions awaited of theirs: the shape Actualités gives
-    /// them, so the home opens them as it does. A work out is what the
+    /// Each hearted author's next work and the ones out lately, found among
+    /// the books or the recordings, and the editions awaited of theirs: the
+    /// shape Actualités gives them, so the home opens them as it does. A work
+    /// is always the book, listed once: an author's news shows what they
+    /// wrote, only a narrator's shows the recording. A work out is what the
     /// morning alert told: tapped, it opens the home, which must show it.
     static func favouriteAuthorsNews(
         books: DiscoveryPage, audiobooks: DiscoveryPage, awaited: [AwaitedEdition]
     ) -> [UpcomingRelease] {
-        let works = [(books, BookFormat.book), (audiobooks, BookFormat.audiobook)].flatMap { page, format in
+        var listed = Set<String>()
+        let works = [books, audiobooks].flatMap { page in
             page.authors.flatMap { row -> [UpcomingRelease] in
                 guard row.author.favorite else { return [] }
-                return ([row.next].compactMap { $0 } + row.recent).map { next in UpcomingRelease(
-                    id: "author~\(row.author.key)~\(format)~\(next.title)", source: .author, format: format,
-                    title: next.title, authors: [row.author.name], date: next.date, coverURL: next.coverURL,
-                    seriesName: next.seriesName, volume: next.volume,
-                    author: .init(
-                        key: row.author.key, name: row.author.name, favorite: true,
-                        portraitURL: row.author.portraitURL
-                    ),
-                    sagaRating: nil, sagaFavorite: false, favoriteAuthor: true
-                ) }
+                return ([row.next].compactMap { $0 } + row.recent)
+                    .filter { listed.insert("\(row.author.key)~\($0.title)").inserted }
+                    .map { next in UpcomingRelease(
+                        id: "author~\(row.author.key)~\(BookFormat.book)~\(next.title)", source: .author, format: .book,
+                        title: next.title, authors: [row.author.name], date: next.date, coverURL: next.coverURL,
+                        seriesName: next.seriesName, volume: next.volume,
+                        author: .init(
+                            key: row.author.key, name: row.author.name, favorite: true,
+                            portraitURL: row.author.portraitURL
+                        ),
+                        sagaRating: nil, sagaFavorite: false, favoriteAuthor: true
+                    ) }
             }
         }
         let editions = awaited.filter { $0.favoriteAuthor == true && $0.state == .announced }.map { edition in
