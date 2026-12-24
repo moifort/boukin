@@ -100,13 +100,10 @@ const watchesIn = <T extends { key: string; checkedAt: Date }>(
       )
       return [...found.values()].map(withoutReleaseDays)
     },
-    findCheckedOutside: async (before: Date, after: Date): Promise<T[]> => {
-      const [stale, recent] = await Promise.all([
-        collection().where('checkedAt', '<', before).get(),
-        collection().where('checkedAt', '>', after).get(),
-      ])
-      return [...stale.docs, ...recent.docs].map((doc) => withoutReleaseDays(doc.data()))
-    },
+    findCheckedSince: async (after: Date): Promise<T[]> =>
+      (await collection().where('checkedAt', '>', after).get()).docs.map((doc) =>
+        withoutReleaseDays(doc.data()),
+      ),
   }
 }
 
@@ -136,21 +133,20 @@ const narratorWatchesOf = watchesIn(narratorWatches, 'narrator-watches', (watch)
 export const {
   find: findWatches,
   save: saveWatch,
-  findCheckedOutside: findWatchesCheckedOutside,
+  findCheckedSince: findWatchesCheckedSince,
   findReleasedOn: findWatchesReleasedOn,
 } = sagaWatches
 
 export const {
   find: findAuthorWatches,
   save: saveAuthorWatch,
-  findCheckedOutside: findAuthorWatchesCheckedOutside,
+  findCheckedSince: findAuthorWatchesCheckedSince,
   findReleasedOn: findAuthorWatchesReleasedOn,
 } = authorWatchesOf
 
 export const {
   find: findNarratorWatches,
   save: saveNarratorWatch,
-  findCheckedOutside: findNarratorWatchesCheckedOutside,
   findReleasedOn: findNarratorWatchesReleasedOn,
 } = narratorWatchesOf
 

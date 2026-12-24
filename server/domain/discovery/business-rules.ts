@@ -18,6 +18,7 @@ import type {
   SagaReleases,
   SagaWatch,
   ShownVolume,
+  WatchCheckedAt,
   WatchedAuthor,
   WatchedNarrator,
   WatchedSaga,
@@ -368,14 +369,15 @@ export const followedKeysOf = (readers: readonly DiscoveryReader[]): WatchKeys =
 })
 
 /** Whether a pass leaves the next one nothing the last state did not say
- *  already: the same keys followed, the same ones still without a watch. Most
- *  hours nothing is due, and writing the same state back would be the pass's
- *  only write. The date it was saved is read by nobody. */
+ *  already: the same keys followed, the same ones still without a watch, the
+ *  same recorded `checkedAt` timestamps and covered volumes. Most hours nothing
+ *  is due, and writing the same state back would be the pass's only write. The
+ *  date it was saved is read by nobody. */
 export const passStateUnchanged = (
   before: DiscoveryPassState | undefined,
   after: DiscoveryPassState,
 ): boolean => {
-  if (!before) return false
+  if (!before?.checkedAt || !after.checkedAt) return false
   const same = (left: readonly string[], right: readonly string[]) => {
     const keys = new Set(left)
     return keys.size === new Set(right).size && right.every((key) => keys.has(key))
@@ -384,7 +386,40 @@ export const passStateUnchanged = (
     same(left.sagas, right.sagas) &&
     same(left.authors, right.authors) &&
     same(left.narrators, right.narrators)
-  return sameKeys(before.followed, after.followed) && sameKeys(before.unwatched, after.unwatched)
+  const sameNumbers = (
+    left: Readonly<Record<string, number>>,
+    right: Readonly<Record<string, number>>,
+  ) => {
+    const leftKeys = Object.keys(left)
+    return (
+      leftKeys.length === Object.keys(right).length &&
+      leftKeys.every((key) => left[key] === right[key])
+    )
+  }
+  const sameCheckedAt = (left: WatchCheckedAt, right: WatchCheckedAt) =>
+    sameNumbers(left.sagas, right.sagas) &&
+    sameNumbers(left.authors, right.authors) &&
+    sameNumbers(left.narrators, right.narrators)
+  const sameCovered = (
+    left: Readonly<Record<string, number[]>> = {},
+    right: Readonly<Record<string, number[]>> = {},
+  ) => {
+    const leftKeys = Object.keys(left)
+    return (
+      leftKeys.length === Object.keys(right).length &&
+      leftKeys.every((key) => {
+        const a = left[key] ?? []
+        const b = right[key] ?? []
+        return a.length === b.length && a.every((value, index) => value === b[index])
+      })
+    )
+  }
+  return (
+    sameKeys(before.followed, after.followed) &&
+    sameKeys(before.unwatched, after.unwatched) &&
+    sameCheckedAt(before.checkedAt, after.checkedAt) &&
+    sameCovered(before.covered, after.covered)
+  )
 }
 
 /** The followed keys that may have no watch: the ones the last pass found
@@ -407,20 +442,163 @@ export const possiblyUnwatchedOf = (
   }
 }
 
+/** The followed keys whose recorded `checkedAt` is missing or older than their
+ *  watch interval — the only followed watches that can be stale, without
+ *  scanning unfollowed stale watches in Firestore. Every followed key when the
+ *  previous pass left no `checkedAt` map yet. */
+export const staleKeysOf = (
+  followed: WatchKeys,
+  state: DiscoveryPassState | undefined,
+  now: Date,
+): WatchKeys => {
+  const checkedAt = state?.checkedAt
+  if (!checkedAt) return followed
+  const due = (
+    keys: readonly string[],
+    recorded: Readonly<Record<string, number>>,
+    every: number,
+  ) =>
+    keys.filter((key) => {
+      const at = recorded[key]
+      return at === undefined || now.getTime() - at > every
+    })
+  return {
+    sagas: due(followed.sagas, checkedAt.sagas, WATCH_EVERY_MS),
+    authors: due(followed.authors, checkedAt.authors, AUTHOR_WATCH_EVERY_MS),
+    narrators: due(followed.narrators, checkedAt.narrators, NARRATOR_WATCH_EVERY_MS),
+  }
+}
+
 /** The sagas a fresh watch may be behind on: a reader added their furthest
- *  volume within the watch interval. A watch older than that is stale, due
- *  anyway; one looked up after the volume was added is not behind. */
-export const mayBeBehindOf = (readers: readonly DiscoveryReader[], now: Date): string[] => {
-  const since = now.getTime() - WATCH_EVERY_MS
+ *  volume after the watch's last recorded `checkedAt`, and no prior pass
+ *  already confirmed that volume in the watch. Sagas without a recorded
+ *  `checkedAt` are already read by `staleKeysOf`. */
+export const mayBeBehindOf = (
+  readers: readonly DiscoveryReader[],
+  state: DiscoveryPassState | undefined,
+  now: Date,
+): string[] => {
+  const recorded = state?.checkedAt?.sagas
+  if (!recorded) {
+    const since = now.getTime() - WATCH_EVERY_MS
+    return [
+      ...new Set(
+        readers.flatMap((reader) =>
+          reader.sagas
+            .filter((saga) => saga.furthest && saga.furthest.addedAt.getTime() > since)
+            .map(watchKeyOf),
+        ),
+      ),
+    ]
+  }
+  const covered = state?.covered ?? {}
   return [
     ...new Set(
       readers.flatMap((reader) =>
         reader.sagas
-          .filter((saga) => saga.furthest && saga.furthest.addedAt.getTime() > since)
+          .filter((saga) => {
+            if (!saga.furthest) return false
+            const key = watchKeyOf(saga)
+            const at = recorded[key]
+            if (at === undefined || saga.furthest.addedAt.getTime() <= at) return false
+            return !covered[key]?.includes(saga.furthest.number)
+          })
           .map(watchKeyOf),
       ),
     ),
   ]
+}
+
+/** Builds the pass state left for the next hourly run from the previous state
+ *  and the watches read or updated in this one. */
+export const nextPassStateOf = ({
+  before,
+  followed,
+  readers,
+  watches,
+  authorWatches,
+  narratorWatches,
+  now,
+}: {
+  before: DiscoveryPassState | undefined
+  followed: WatchKeys
+  readers: readonly DiscoveryReader[]
+  watches: ReadonlyMap<string, SagaWatch>
+  authorWatches: ReadonlyMap<string, AuthorWatch>
+  narratorWatches: ReadonlyMap<string, NarratorWatch>
+  now: Date
+}): DiscoveryPassState => {
+  const mergedCheckedAt = <W extends { checkedAt: Date }>(
+    keys: readonly string[],
+    loaded: ReadonlyMap<string, W>,
+    previous: Readonly<Record<string, number>> = {},
+  ): Record<string, number> => {
+    const out: Record<string, number> = {}
+    for (const key of keys) {
+      const at = loaded.get(key)?.checkedAt.getTime() ?? previous[key]
+      if (at !== undefined) out[key] = at
+    }
+    return out
+  }
+  const checkedAt: WatchCheckedAt = {
+    sagas: mergedCheckedAt(followed.sagas, watches, before?.checkedAt?.sagas),
+    authors: mergedCheckedAt(followed.authors, authorWatches, before?.checkedAt?.authors),
+    narrators: mergedCheckedAt(followed.narrators, narratorWatches, before?.checkedAt?.narrators),
+  }
+  const unwatched: WatchKeys = {
+    sagas: followed.sagas.filter((key) => checkedAt.sagas[key] === undefined),
+    authors: followed.authors.filter((key) => checkedAt.authors[key] === undefined),
+    narrators: followed.narrators.filter((key) => checkedAt.narrators[key] === undefined),
+  }
+  const furthestByKey = new Map<string, NonNullable<WatchedSaga['furthest']>[]>()
+  for (const reader of readers) {
+    for (const saga of reader.sagas) {
+      if (!saga.furthest) continue
+      const key = watchKeyOf(saga)
+      const list = furthestByKey.get(key)
+      if (list) list.push(saga.furthest)
+      else furthestByKey.set(key, [saga.furthest])
+    }
+  }
+  const covered: Record<string, number[]> = {}
+  for (const key of followed.sagas) {
+    const furthests = furthestByKey.get(key)
+    if (!furthests) continue
+    const watch = watches.get(key)
+    if (watch) {
+      const nums = [
+        ...new Set(
+          furthests
+            .filter(
+              (furthest) =>
+                furthest.addedAt > watch.checkedAt &&
+                watch.volumes.some((volume) => volume.number === furthest.number),
+            )
+            .map((furthest) => furthest.number),
+        ),
+      ].sort((left, right) => left - right)
+      if (nums.length > 0) covered[key] = nums
+    } else {
+      const recorded = checkedAt.sagas[key]
+      const prev = before?.covered?.[key]
+      if (recorded !== undefined && prev?.length) {
+        const stillNeeded = new Set<number>(
+          furthests
+            .filter((furthest) => furthest.addedAt.getTime() > recorded)
+            .map((furthest) => furthest.number),
+        )
+        const kept = prev.filter((number) => stillNeeded.has(number))
+        if (kept.length > 0) covered[key] = kept
+      }
+    }
+  }
+  return {
+    followed,
+    unwatched,
+    checkedAt,
+    ...(Object.keys(covered).length > 0 ? { covered } : {}),
+    savedAt: now,
+  }
 }
 
 /** The readers following only these keys: what the due rules are handed, so

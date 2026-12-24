@@ -1177,15 +1177,17 @@ describe("the hourly pass's reads", () => {
     return { result, reads: fake.docReads + fake.queriedDocs - before }
   }
 
-  // Sixty sagas looked up ten days ago, one two months and more ago, and one
-  // never: the first pass reads them all, as there is nothing to go by yet.
+  // Sixty sagas fresh now (saga 0 older so it ages past two months on its own
+  // at +40d), one two months and more ago, and one never: the first pass reads
+  // them all, as there is nothing to go by yet.
   const stocked = async () => {
     fake.seed('users', reader, { userId: reader, firstName: 'Bob' })
     following(
       Array.from({ length: 62 }, (_, index) => sagaOf(index)),
       now,
     )
-    for (let index = 0; index < 60; index++)
+    fake.seed('saga-watches', keyOf(0), watchOf(0, new Date(now.getTime() - 25 * DAY)))
+    for (let index = 1; index < 60; index++)
       fake.seed('saga-watches', keyOf(index), watchOf(index, new Date(now.getTime() - 10 * DAY)))
     fake.seed('saga-watches', keyOf(60), watchOf(60, new Date(now.getTime() - 70 * DAY)))
   }
@@ -1212,13 +1214,75 @@ describe("the hourly pass's reads", () => {
     expect(next.reads).toBeLessThanOrEqual(6)
   })
 
+  test('never scans unfollowed stale watches on subsequent hourly passes', async () => {
+    await stocked()
+    for (let index = 0; index < 50; index++) {
+      fake.seed(
+        'saga-watches',
+        `orphan-saga-${index}--fr`,
+        watchOf(1000 + index, new Date(now.getTime() - 90 * DAY)),
+      )
+      fake.seed('author-watches', `orphan-author-${index}--book--fr`, {
+        key: `orphan-author-${index}--book--fr`,
+        authorKey: `orphan-author-${index}`,
+        name: `Orphan Author ${index}`,
+        format: 'book',
+        language: 'fr',
+        checkedAt: new Date(now.getTime() - 120 * DAY),
+        works: [],
+      })
+      fake.seed('narrator-watches', `orphan-narrator-${index}--fr`, {
+        key: `orphan-narrator-${index}--fr`,
+        narratorKey: `orphan-narrator-${index}`,
+        name: `Orphan Narrator ${index}`,
+        language: 'fr',
+        checkedAt: new Date(now.getTime() - 30 * DAY),
+        works: [],
+      })
+    }
+    await readsOf(now)
+    calls.length = 0
+
+    const next = await readsOf(new Date(now.getTime() + 3_600_000))
+
+    expect(calls).toEqual([])
+    // Before eliminating collection-wide `checkedAt < olderThan` queries, the
+    // 150 unfollowed stale watches were scanned on every single hourly pass.
+    expect(next.reads).toBeLessThanOrEqual(6)
+  })
+
+  test('does not re-read recently added sagas on every hourly pass once checked', async () => {
+    fake.seed('users', reader, { userId: reader, firstName: 'Bob' })
+    const fiveDaysAgo = new Date(now.getTime() - 5 * DAY)
+    following(
+      Array.from({ length: 20 }, (_, index) => sagaOf(index, { number: 1, addedAt: fiveDaysAgo })),
+      now,
+    )
+    // Half checked after the volume was added; half checked before, already
+    // listing volume 1 in `watch.volumes`.
+    for (let index = 0; index < 10; index++)
+      fake.seed('saga-watches', keyOf(index), watchOf(index, new Date(now.getTime() - 2 * DAY)))
+    for (let index = 10; index < 20; index++)
+      fake.seed('saga-watches', keyOf(index), watchOf(index, new Date(now.getTime() - 10 * DAY)))
+
+    await readsOf(now)
+    calls.length = 0
+
+    const next = await readsOf(new Date(now.getTime() + 3_600_000))
+
+    expect(calls).toEqual([])
+    // Before remembering checkedAt and covered volumes, mayBeBehindOf re-read
+    // all 20 sagas every hour for 60 days.
+    expect(next.reads).toBeLessThanOrEqual(4)
+  })
+
   test('still looks up a saga newly followed, one gone stale and one a reader outgrew', async () => {
     await stocked()
     await readsOf(now)
     calls.length = 0
     const later = new Date(now.getTime() + 40 * DAY)
-    // Saga 0 is now stale, saga 5 has a volume added after its last look
-    // that the look did not find, saga 62 is new.
+    // Saga 0 aged past 60 days (25 + 40 = 65d), saga 5 has a volume added after
+    // its last look that the look did not find, saga 62 is new.
     following(
       [
         ...Array.from({ length: 62 }, (_, index) =>
@@ -1228,7 +1292,6 @@ describe("the hourly pass's reads", () => {
       ],
       later,
     )
-    fake.seed('saga-watches', keyOf(0), watchOf(0, new Date(later.getTime() - 61 * DAY)))
 
     const pass = await readsOf(new Date(later.getTime() + 3_600_000))
 
@@ -1236,7 +1299,7 @@ describe("the hourly pass's reads", () => {
     expect(pass.reads).toBeLessThan(20)
   })
 
-  test('reads every watch again when no pass left its state', async () => {
+  test('reads every watch again when no pass left its state or a legacy state lacks checkedAt', async () => {
     await stocked()
     await readsOf(now)
     calls.length = 0
@@ -1247,6 +1310,23 @@ describe("the hourly pass's reads", () => {
 
     expect(calls).toEqual([])
     expect(next.reads).toBeGreaterThanOrEqual(62)
+
+    // Legacy pass state without checkedAt upgrades cleanly on the next pass,
+    // and the hour after reads only the account, reader and pass state.
+    fake.seed('discovery-pass', 'hourly', {
+      followed: {
+        sagas: Array.from({ length: 62 }, (_, index) => keyOf(index)),
+        authors: [],
+        narrators: [],
+      },
+      unwatched: { sagas: [], authors: [], narrators: [] },
+      savedAt: now,
+    })
+    const upgraded = await readsOf(new Date(now.getTime() + 2 * 3_600_000))
+    expect(upgraded.reads).toBeGreaterThanOrEqual(62)
+
+    const quiet = await readsOf(new Date(now.getTime() + 3 * 3_600_000))
+    expect(quiet.reads).toBeLessThanOrEqual(6)
   })
 })
 

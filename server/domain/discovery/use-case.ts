@@ -10,7 +10,6 @@ import {
   alertDaysOf,
   alertOf,
   type Announcement,
-  AUTHOR_WATCH_EVERY_MS,
   authorReleasesOf,
   authorWatchKeyOf,
   catalogueVolumeOf,
@@ -33,10 +32,10 @@ import {
   looksLeftToday,
   mayBeBehindOf,
   missingVolumesOf,
-  NARRATOR_WATCH_EVERY_MS,
   narratorWatchKeyOf,
   newAnnouncementsOf,
   newWorkAnnouncementsOf,
+  nextPassStateOf,
   NO_WORK_CONTEXT,
   passStateUnchanged,
   possiblyUnwatchedOf,
@@ -50,11 +49,11 @@ import {
   sagasByAuthorOf,
   sagasToListOnAudible,
   shownVolumeOf,
+  staleKeysOf,
   todayOf,
   volumeCoverFoundOf,
   volumeIdentityOf,
   volumeShownOf,
-  WATCH_EVERY_MS,
   watchedAuthorsOf,
   watchedNarratorsOf,
   watchedSagasOf,
@@ -1176,42 +1175,45 @@ const authorRowsOf = async (
 }
 
 /** The watches the hourly pass decides on, read by what can be due rather than
- *  whole: the stale ones and the ones looked up in the last day, by two range
- *  queries each; the followed keys that may have no watch, by what the last
- *  pass left; and the sagas a reader may hold further on than a fresh watch.
- *  Any other followed key has a watch fresher than its interval that no reader
- *  outgrew, looked up more than a day ago: due for no look and outside today's
- *  count. The readers handed to the due rules follow only the keys read, so
- *  the looks made, their order and the day's count are the ones a pass reading
- *  every watch makes. */
+ *  whole: the ones looked up in the last day (for `looksLeftToday`), the
+ *  followed keys whose recorded `checkedAt` is missing or past its watch
+ *  interval, the followed keys that may have no watch, and the sagas a reader
+ *  may hold further on than a fresh watch. Unfollowed stale watches are never
+ *  scanned. Any other followed key has a watch fresher than its interval that
+ *  no reader outgrew, looked up more than a day ago: due for no look and
+ *  outside today's count. The readers handed to the due rules follow only the
+ *  keys read, so the looks made, their order and the day's count are the ones
+ *  a pass reading every watch makes. */
 const watchesForThePass = async (everyone: readonly DiscoveryReader[], now: Date) => {
   const followed = followedKeysOf(everyone)
   const dayAgo = new Date(now.getTime() - 86_400_000)
-  const olderThan = (every: number) => new Date(now.getTime() - every)
-  const [state, sagaRows, authorRows, narratorRows] = await Promise.all([
+  const [state, sagaRecent, authorRecent] = await Promise.all([
     DiscoveryQuery.passState(),
-    DiscoveryQuery.watchesCheckedOutside(olderThan(WATCH_EVERY_MS), dayAgo),
-    DiscoveryQuery.authorWatchesCheckedOutside(olderThan(AUTHOR_WATCH_EVERY_MS), dayAgo),
-    DiscoveryQuery.narratorWatchesCheckedOutside(olderThan(NARRATOR_WATCH_EVERY_MS), dayAgo),
+    DiscoveryQuery.watchesCheckedSince(dayAgo),
+    DiscoveryQuery.authorWatchesCheckedSince(dayAgo),
   ])
   const unwatched = possiblyUnwatchedOf(followed, state)
+  const stale = staleKeysOf(followed, state, now)
   const [sagas, authors, narrators] = await Promise.all([
     withTheRestRead(
-      sagaRows,
+      sagaRecent,
       followed.sagas,
-      [...unwatched.sagas, ...mayBeBehindOf(everyone, now)],
+      [...unwatched.sagas, ...stale.sagas, ...mayBeBehindOf(everyone, state, now)],
       DiscoveryQuery.watches,
     ),
-    withTheRestRead(authorRows, followed.authors, unwatched.authors, DiscoveryQuery.authorWatches),
     withTheRestRead(
-      narratorRows,
+      authorRecent,
+      followed.authors,
+      [...unwatched.authors, ...stale.authors],
+      DiscoveryQuery.authorWatches,
+    ),
+    withTheRestRead(
+      [],
       followed.narrators,
-      unwatched.narrators,
+      [...unwatched.narrators, ...stale.narrators],
       DiscoveryQuery.narratorWatches,
     ),
   ])
-  const stillUnwatched = (keys: string[], watches: ReadonlyMap<string, unknown>) =>
-    keys.filter((key) => !watches.has(key))
   return {
     watches: sagas.watches,
     authorWatches: authors.watches,
@@ -1224,15 +1226,16 @@ const watchesForThePass = async (everyone: readonly DiscoveryReader[], now: Date
     /** What the last pass left: the state not written again when unchanged. */
     stateBefore: state,
     /** What to leave for the next pass, once this one's looks are written. */
-    stateAfter: (): DiscoveryPassState => ({
-      followed,
-      unwatched: {
-        sagas: stillUnwatched(unwatched.sagas, sagas.watches),
-        authors: stillUnwatched(unwatched.authors, authors.watches),
-        narrators: stillUnwatched(unwatched.narrators, narrators.watches),
-      },
-      savedAt: now,
-    }),
+    stateAfter: (): DiscoveryPassState =>
+      nextPassStateOf({
+        before: state,
+        followed,
+        readers: everyone,
+        watches: sagas.watches,
+        authorWatches: authors.watches,
+        narratorWatches: narrators.watches,
+        now,
+      }),
   }
 }
 
