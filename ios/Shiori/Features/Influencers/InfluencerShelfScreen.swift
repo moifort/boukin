@@ -37,9 +37,7 @@ struct InfluencerShelfScreen: View {
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: library) }
         .performsBookQuickActions($quick, client: library) { destination = $0 }
         .task { await viewModel.load() }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load() }
-        }
+        .reloadsOnDataChange { await viewModel.load() }
     }
 }
 

@@ -38,12 +38,8 @@ struct NewsScreen: View {
             detailContent(detail)
         }
         .task { await viewModel.loadOnAppear() }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriAwaitedEditionsDidChange)) { _ in
-            Task { await viewModel.load() }
-        }
+        .reloadsOnDataChange { await viewModel.load() }
+        .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
     }
 
     @ViewBuilder

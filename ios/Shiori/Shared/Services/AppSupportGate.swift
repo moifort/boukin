@@ -23,19 +23,31 @@ final class AppSupportGate {
         let appStoreUrl: URL
     }
 
-    func check() async {
+    /// Minimum time between `/app-config` checks so pulling down Notification
+    /// Center or brief app switches do not hit the network uncached.
+    static let checkInterval: TimeInterval = 3600
+
+    private var lastCheckedAt: Date?
+
+    func shouldCheck(now: Date = .now) -> Bool {
+        guard let lastCheckedAt else { return true }
+        return now.timeIntervalSince(lastCheckedAt) >= Self.checkInterval
+    }
+
+    func check(now: Date = .now) async {
         // A Debug build, from Xcode or scripts/install-device.sh, carries build 1:
         // the first raised floor would lock the developer out of their own app.
         #if DEBUG
         return
         #else
-        guard let build = Self.currentBuild else { return }
+        guard shouldCheck(now: now), let build = Self.currentBuild else { return }
         let url = APIClient.shared.baseURL.appendingPathComponent("app-config")
         // Bypass URLCache: a stale floor would defeat the foreground re-check.
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         guard let (data, _) = try? await URLSession.shared.data(for: request),
               let config = try? JSONDecoder().decode(AppConfig.self, from: data)
         else { return }
+        lastCheckedAt = now
         state = build < config.minimumSupportedIOSBuild
             ? .updateRequired(appStoreURL: config.appStoreUrl)
             : .supported

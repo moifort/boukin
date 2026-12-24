@@ -23,12 +23,61 @@ extension View {
     /// to the front posts one, as an import does, and either may have moved
     /// what the screen shows. A page left open — a book, a saga, an author —
     /// then shows what the Kindle sync or the release watch wrote meanwhile.
-    /// The reload keeps what is drawn until the answer comes.
+    /// The reload keeps what is drawn until the answer comes, and defers until
+    /// the screen's tab is on screen so hidden tabs do not refetch in the dark.
     func reloadsOnWideChange(_ reload: @escaping @MainActor () async -> Void) -> some View {
-        onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { notice in
-            guard notice.object == nil else { return }
-            Task { await reload() }
-        }
+        reloadsOnNotice(.shioriDataDidChange, wideOnly: true, reload)
+    }
+
+    /// Reads the screen again whenever `.shioriDataDidChange` fires, immediately
+    /// if its tab is visible and lazily the moment the reader switches back to
+    /// it otherwise.
+    func reloadsOnDataChange(_ reload: @escaping @MainActor () async -> Void) -> some View {
+        reloadsOnNotice(.shioriDataDidChange, wideOnly: false, reload)
+    }
+
+    /// Reads the screen again on any change notification, deferring while the
+    /// enclosing tab is off screen.
+    func reloadsOnNotice(
+        _ name: Notification.Name,
+        wideOnly: Bool = false,
+        _ reload: @escaping @MainActor () async -> Void
+    ) -> some View {
+        modifier(ReloadOnNotice(name: name, wideOnly: wideOnly, reload: reload))
+    }
+}
+
+/// Defers reloads for hidden tabs so a single edit or foreground return does
+/// not fire parallel GraphQL requests, snapshot writes and cover prefetches
+/// for every tab the reader is not looking at.
+private struct ReloadOnNotice: ViewModifier {
+    let name: Notification.Name
+    let wideOnly: Bool
+    let reload: @MainActor () async -> Void
+
+    @Environment(\.hostTab) private var hostTab
+    @Environment(\.activeTab) private var activeTab
+    @State private var hasPendingReload = false
+
+    private var isTabVisible: Bool {
+        hostTab == nil || activeTab == nil || hostTab == activeTab
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: name)) { notice in
+                if wideOnly, notice.object != nil { return }
+                if isTabVisible {
+                    Task { await reload() }
+                } else {
+                    hasPendingReload = true
+                }
+            }
+            .onChange(of: isTabVisible) { _, visible in
+                guard visible, hasPendingReload else { return }
+                hasPendingReload = false
+                Task { await reload() }
+            }
     }
 }
 

@@ -75,10 +75,8 @@ struct LibraryShelvesScreen: View {
         .performsBookQuickActions($quick, client: client) { destination = $0 }
         .task { await viewModel.loadOnAppear() }
         // A book added, finished, hearted or taken out: the rails are asked
-        // again, in one request.
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load() }
-        }
+        // again, in one request (deferred while another tab is in front).
+        .reloadsOnDataChange { await viewModel.load() }
     }
 
     /// The genres of the tiles, in their order: the pills of "Livres".

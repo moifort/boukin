@@ -71,9 +71,10 @@ struct NarratorShelfScreen: View {
         .performsBookQuickActions($quick, client: library) { destination = $0 }
         .task { await viewModel.loadOnAppear() }
         .task { await loadReleases() }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load(keepingDepth: true) }
-            Task { await loadReleases() }
+        .reloadsOnDataChange {
+            async let narrators: Void = viewModel.load(keepingDepth: true)
+            async let releases: Void = loadReleases()
+            _ = await (narrators, releases)
         }
     }
 

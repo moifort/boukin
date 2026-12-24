@@ -33,6 +33,8 @@ extension EnvironmentValues {
     @Entry var playerBookRoute: PlayerBookRoute?
     /// The tab a screen sits in, set on each tab's content.
     @Entry var hostTab: TabSelection?
+    /// The tab currently shown on screen, set by `ContentView`.
+    @Entry var activeTab: TabSelection?
 }
 
 extension View {

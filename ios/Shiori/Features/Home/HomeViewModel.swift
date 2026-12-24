@@ -183,7 +183,6 @@ final class HomeViewModel {
             // than the whole page redrawing at once.
             withAnimation(dashboard == nil ? nil : .smooth) { dashboard = fetched }
             loaded = true
-            publishWidgets()
             if let cache { Task.detached { cache.write(fetched) } }
             // The shelf is known: a month without its selection gets one made.
             Task { await lookUpDiscoveriesIfDue() }
@@ -196,11 +195,12 @@ final class HomeViewModel {
             errorMessage = reportError(error)
             return
         }
-        keep(releases: await releases)
+        keep(releases: await releases, publish: false)
         if let fetched = await recommended {
             withAnimation(.smooth) { recommendations = fetched }
         }
         keep(wishes: await wished)
+        publishWidgets()
     }
 
     /// A choice from a friend's recommendation's "+ Ajouter", in the hero,
@@ -252,7 +252,7 @@ final class HomeViewModel {
             do {
                 let top = try await opening()
                 discoveriesRead = true
-                show(top.discoveries)
+                show(top.discoveries, publish: false)
                 show(popular: top.popular)
                 withAnimation(.smooth) { prompts = top.prompts }
                 return top.dashboard
@@ -267,10 +267,10 @@ final class HomeViewModel {
 
     /// The releases, when they came back, replace the ones on screen and are
     /// kept for the next launch.
-    private func keep(releases: [HomeRelease]?) {
+    private func keep(releases: [HomeRelease]?, publish: Bool = true) {
         guard let releases else { return }
         withAnimation(.smooth) { self.releases = releases }
-        publishWidgets()
+        if publish { publishWidgets() }
         if let cache = releasesCache { Task.detached { cache.write(releases) } }
     }
 
@@ -338,9 +338,9 @@ final class HomeViewModel {
         return discoveries.status != .ready
     }
 
-    private func show(_ found: MonthlyDiscoveries) {
+    private func show(_ found: MonthlyDiscoveries, publish: Bool = true) {
         withAnimation(.smooth) { discoveries = keepingTaken(found) }
-        publishWidgets()
+        if publish { publishWidgets() }
         if let cache = discoveriesCache { Task.detached { cache.write(found) } }
     }
 

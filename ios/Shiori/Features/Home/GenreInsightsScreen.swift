@@ -37,9 +37,7 @@ struct GenreInsightsScreen: View {
         }
         .refreshable { await reload() }
         .task { await reload() }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await reload() }
-        }
+        .reloadsOnDataChange { await reload() }
     }
 
     private func reload() async { await model.loadGenres() }

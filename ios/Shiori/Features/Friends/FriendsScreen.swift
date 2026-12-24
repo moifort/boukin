@@ -84,10 +84,8 @@ struct FriendsScreen: View {
             Task { await viewModel.show(only: friendId) }
         }
         // A friend added or a book taken changes what the rails say: asked
-        // again on the next look.
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load() }
-        }
+        // again on the next look (deferred while another tab is in front).
+        .reloadsOnDataChange { await viewModel.load() }
         .sharesInvitation($viewModel.invitation)
         // The welcome plays once the friend is in the row, which the reload
         // the acceptance asked for brings, and stops after the burst.

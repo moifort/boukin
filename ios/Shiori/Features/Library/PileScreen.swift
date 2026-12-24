@@ -51,9 +51,10 @@ struct PileScreen: View {
         }
         .task { await viewModel.loadOnAppear() }
         .task { await series.loadOnAppear() }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load() }
-            Task { await series.load() }
+        .reloadsOnDataChange {
+            async let pile: Void = viewModel.load()
+            async let sagas: Void = series.load()
+            _ = await (pile, sagas)
         }
     }
 

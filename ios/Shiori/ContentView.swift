@@ -377,16 +377,23 @@ struct ContentView: View {
         }
     }
 
+    /// How long the app must stay in the background before returning to the
+    /// front triggers a full reload: brief app switches (messages, lock/unlock)
+    /// do not wake the network.
+    static let absenceRefreshDelay: TimeInterval = 60
+
     /// A return to the front: iOS kept the app alive, so no screen loads
     /// again by itself, yet the release watch, a Kindle or Audible sync or a
     /// friend may have written in the meantime — a few minutes reading on the
     /// Kindle are enough to move a progress. The change notice with no object
-    /// says anything may have moved, and every screen open reloads where the
-    /// reader left it. A glance at the notification centre never sends the
-    /// app to the background, so it does not count.
+    /// says anything may have moved, and the visible screen reloads where the
+    /// reader left it while hidden tabs wait until selected. A glance at the
+    /// notification centre or a brief app switch does not count.
     private func refreshAfterAbsence() {
         defer { backgroundedAt = nil }
-        guard backgroundedAt != nil else { return }
+        guard let left = backgroundedAt,
+              Date.now.timeIntervalSince(left) >= Self.absenceRefreshDelay
+        else { return }
         NotificationCenter.default.post(name: .shioriDataDidChange, object: nil)
     }
 
@@ -536,6 +543,7 @@ struct ContentView: View {
         // whatever tab is open; raised further when a title plays in its pill.
         .modifier(AIImportPill(bottomPadding: player.title == nil ? 64 : 120))
         .environment(\.playerBookRoute, playerBookRoute)
+        .environment(\.activeTab, selectedTab)
         // « Signaler une erreur » sends for real once inside the app.
         .environment(\.dataReporter, .live)
         // A book page starts a title from here.

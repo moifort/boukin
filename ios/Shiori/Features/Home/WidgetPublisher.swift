@@ -9,10 +9,22 @@ enum WidgetPublisher {
     private static var publishing: Task<Void, Never>?
     private static var audioTask: Task<Void, Never>?
     private static var reader: String? { Auth.auth().currentUser?.uid }
+    /// Encoded widget thumbnails kept in memory so refreshes and audio state
+    /// changes never re-decode and JPEG-compress unchanged covers.
+    private nonisolated(unsafe) static let thumbnailCache: NSCache<NSString, NSData> = {
+        let cache = NSCache<NSString, NSData>()
+        cache.totalCostLimit = 16 * 1024 * 1024
+        return cache
+    }()
+    /// Installed widget kinds from the last WidgetKit query, so audio updates
+    /// skip encoding, disk I/O and timeline reloads when no audio widget exists.
+    private static var installedKinds: Set<String>?
 
     static func clear() {
         publishing?.cancel()
         audioTask?.cancel()
+        thumbnailCache.removeAllObjects()
+        installedKinds = nil
         if let folder = WidgetFiles.folder, FileManager.default.fileExists(atPath: folder.path) {
             do { try FileManager.default.removeItem(at: folder) } catch { _ = reportError(error) }
         }
@@ -28,6 +40,7 @@ enum WidgetPublisher {
                 try await Task.sleep(for: .milliseconds(300))
                 let configs = try await WidgetCenter.shared.currentConfigurations()
                 let installed = Set(configs.map(\.kind))
+                installedKinds = installed
                 let stats = installed.contains(ShelfKind.statistics.identifier)
                 var shelf = WidgetShelf()
                 var covers: [String: URL] = [:]
@@ -115,17 +128,21 @@ enum WidgetPublisher {
                     requested.formUnion(shelf.releases.prefix(10).map(\.id))
                 }
                 if stats { requested.formUnion(shelf.finished.map(\.id)) }
+                let existing = WidgetFiles.read(WidgetShelf.self, "shelf")
                 let ready = await thumbnails(shelf, covers: covers, requested: requested)
                 guard !Task.isCancelled, owner == reader else { return }
-                var previous = WidgetFiles.read(WidgetShelf.self, "shelf")
+                var previous = existing
                 guard previous != ready else { return }
                 // A fresh dashboard supersedes older playback even when its
-                // cards are unchanged. Only reload if the visible data changed.
+                // cards are unchanged. Only reload if the visible data changed
+                // and at least one widget is installed.
                 let player = WidgetFiles.read(WidgetAudio.self, "audio")
                 previous = previous?.merging(player)
                 previous?.dashboardAt = ready.dashboardAt
                 try WidgetFiles.save(ready, "shelf")
-                if previous != ready.merging(player) { WidgetCenter.shared.reloadAllTimelines() }
+                if !installed.isEmpty, previous != ready.merging(player) {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
             } catch {
                 if !isCancellation(error) { _ = reportError(error) }
             }
@@ -133,8 +150,15 @@ enum WidgetPublisher {
     }
 
     private nonisolated static func thumbnail(_ url: URL, size: Int) async -> Data? {
+        let key = "\(CoverImages.key(for: url))@\(size)" as NSString
+        if let cached = thumbnailCache.object(forKey: key) {
+            return cached as Data
+        }
         do {
-            return try await CoverImages.load(url, maxPixelSize: size).jpegData(compressionQuality: 0.82)
+            guard let data = try await CoverImages.load(url, maxPixelSize: size).jpegData(compressionQuality: 0.82)
+            else { return nil }
+            thumbnailCache.setObject(data as NSData, forKey: key, cost: data.count)
+            return data
         } catch {
             // A missing cover has the same typographic fallback as the library.
             return nil
@@ -173,6 +197,9 @@ enum WidgetPublisher {
     static func publishAudio(_ player: AudiblePlayer) {
         guard WidgetPlayback.active === player, let owner = reader else { return }
         audioTask?.cancel()
+        func hasAudioWidget(_ kinds: Set<String>) -> Bool {
+            kinds.contains(ShelfKind.reading.identifier) || kinds.contains(ShelfKind.overview.identifier)
+        }
         func reloadReading() {
             WidgetCenter.shared.reloadTimelines(ofKind: ShelfKind.reading.identifier)
             WidgetCenter.shared.reloadTimelines(ofKind: ShelfKind.overview.identifier)
@@ -181,7 +208,7 @@ enum WidgetPublisher {
             if let file = WidgetFiles.folder?.appending(path: "audio"), FileManager.default.fileExists(atPath: file.path) {
                 do { try FileManager.default.removeItem(at: file) } catch { _ = reportError(error) }
             }
-            reloadReading()
+            if installedKinds.map(hasAudioWidget) ?? true { reloadReading() }
             return
         }
         let progress = player.progress
@@ -191,6 +218,16 @@ enum WidgetPublisher {
                                 elapsed: progress.elapsed, duration: progress.duration,
                                 listenedAt: player.widgetActivity)
         audioTask = Task {
+            let kinds: Set<String>
+            if let cached = installedKinds {
+                kinds = cached
+            } else if let configs = try? await WidgetCenter.shared.currentConfigurations() {
+                kinds = Set(configs.map(\.kind))
+                installedKinds = kinds
+            } else {
+                kinds = [ShelfKind.reading.identifier]
+            }
+            guard !Task.isCancelled, owner == reader, hasAudioWidget(kinds) else { return }
             if let url = title.coverURL { audio.book.cover = await thumbnail(url, size: 360) }
             if audio.book.cover == nil, let previous = WidgetFiles.shelf()?.audio, previous.book.asin == title.asin {
                 audio.book.cover = previous.book.cover

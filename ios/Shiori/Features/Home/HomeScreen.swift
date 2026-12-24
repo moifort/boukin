@@ -142,10 +142,8 @@ struct HomeScreen: View {
             widgetRoute = nil
             openWidget(request)
         }
-        // Refresh the figures after a write from any tab.
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load() }
-        }
+        // Refresh the figures after a write from any tab (deferred while off screen).
+        .reloadsOnDataChange { await viewModel.load() }
         // One alert for both passes: two on one view would shadow each other.
         // Audible's is said first, Kindle's on the next appearance.
         .alert(
@@ -160,13 +158,9 @@ struct HomeScreen: View {
             Text("\(audibleSync.errorMessage ?? kindleSync.errorMessage ?? "") Vous pouvez relancer la synchronisation depuis les réglages.")
         }
         // A wish made or dropped from any tab comes into the rail, or leaves.
-        .onReceive(NotificationCenter.default.publisher(for: .shioriWishlistDidChange)) { _ in
-            Task { await viewModel.reloadWishes() }
-        }
+        .reloadsOnNotice(.shioriWishlistDidChange) { await viewModel.reloadWishes() }
         // A recording awaited or given up comes into the releases, or leaves.
-        .onReceive(NotificationCenter.default.publisher(for: .shioriAwaitedEditionsDidChange)) { _ in
-            Task { await viewModel.reloadReleases() }
-        }
+        .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.reloadReleases() }
         .sharesInvitation($invitation)
         .sheet(isPresented: $showSettings) {
             SettingsHomeScreen()
@@ -619,9 +613,7 @@ private struct HomeStatisticsScreen: View {
         }
         .refreshable { await model.loadYears() }
         .task { await model.loadYears() }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await model.loadYears() }
-        }
+        .reloadsOnDataChange { await model.loadYears() }
     }
 
     private struct GenresDestination: Identifiable {

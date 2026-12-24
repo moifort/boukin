@@ -63,9 +63,7 @@ struct PileBooksScreen: View {
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: client) }
         .performsBookQuickActions($quick, client: client) { destination = $0 }
         .task { if entries.isEmpty { await load() } }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await load() }
-        }
+        .reloadsOnDataChange { await load() }
     }
 
     private func load() async {
@@ -138,9 +136,7 @@ struct PileSeriesScreen: View {
         .scrollAwayBar(String(localized: "Séries"), subtitle: String(localized: "Pile à lire"))
         .pushesDetail(item: $opened) { SeriesScreen(seriesId: $0.seriesId, opening: SeriesOpening($0)) }
         .task { await viewModel.loadOnAppear() }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load() }
-        }
+        .reloadsOnDataChange { await viewModel.load() }
     }
 }
 

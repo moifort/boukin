@@ -41,9 +41,7 @@ struct SeriesShelfScreen: View {
         .pushesDetail(item: $openBook) { BookScreen(book: $0) }
         .pushesDetail(item: $openVolume) { AnnouncedVolumeScreen(saga: $0.saga, volume: $0.volume) }
         .task { await viewModel.loadOnAppear() }
-        .onReceive(NotificationCenter.default.publisher(for: .shioriDataDidChange)) { _ in
-            Task { await viewModel.load() }
-        }
+        .reloadsOnDataChange { await viewModel.load() }
     }
 }
 
