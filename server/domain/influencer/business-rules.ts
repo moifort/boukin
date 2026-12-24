@@ -1,8 +1,10 @@
+import { keepingCorrectionsOf } from '~/domain/author/business-rules'
 import type { Book } from '~/domain/book/types'
 import {
   INFLUENCER_CORRECTABLE_FIELDS,
   type InfluencerAccount,
   type InfluencerCatalogue,
+  type InfluencerCorrectableField,
   type InfluencerCorrection,
   type InfluencerLink,
   type InfluencerPortraitChoice,
@@ -192,6 +194,18 @@ export const withCorrection = (
   }
   return written
 }
+
+/** What a lookup found, written over the catalogue as it stands: the model
+ *  answers seconds after it was asked, and a reader may have corrected the
+ *  account meanwhile. Their words are kept, and a lookup that found nothing
+ *  erases no description another one stored. */
+export const lookedUpOver = (
+  stored: InfluencerCatalogue | undefined,
+  found: InfluencerCatalogue,
+): InfluencerCatalogue =>
+  stored?.cataloguedAt && !found.cataloguedAt
+    ? stored
+    : keepingCorrectionsOf<InfluencerCorrectableField, InfluencerCatalogue>(found, stored)
 
 /** The account's handle on each network as the page shows it: what the
  *  screenshots showed first, then what the web linked, unless a reader

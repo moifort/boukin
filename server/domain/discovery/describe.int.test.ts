@@ -85,6 +85,7 @@ mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
 }))
 
 const { DiscoveryUseCase } = await import('~/domain/discovery/use-case')
+const { DiscoveryQuery } = await import('~/domain/discovery/query')
 const { monthOf } = await import('~/domain/quota/business-rules')
 const { shownVolumeOf, volumeShownOf } = await import('~/domain/discovery/business-rules')
 const { releaseViewOf } = await import('~/domain/release/business-rules')
@@ -303,6 +304,8 @@ describe('a saga’s volume announced', () => {
       'https://m.media-amazon.com/carl1.jpg',
       'https://m.media-amazon.com/carl4.jpg',
     ])
+    // Their Découvrir draws the volume too: worked out again with its cover.
+    expect((await DiscoveryQuery.libraryChange(reader))?.changedAt).toBeInstanceOf(Date)
 
     // A second reader of the edition: the page draws the catalogue's cover, nothing is
     // looked up or written again.
@@ -317,6 +320,7 @@ describe('a saga’s volume announced', () => {
     expect(fake.docReads - docReads).toBe(3)
     expect(fake.queryReads - queryReads).toBe(0)
     expect(fake.docWrites - writes).toBe(0)
+    expect(await DiscoveryQuery.libraryChange(other)).toBeUndefined()
   })
 
   test('keeps the cover its catalogue holds when its watch lists the volume without one', async () => {

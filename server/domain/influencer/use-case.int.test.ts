@@ -8,9 +8,12 @@ offlineCatalogues()
 
 let answers: unknown[] = []
 let calls: string[] = []
+/** What happens while the model searches, before it answers. */
+let meanwhile: () => Promise<unknown> = async () => {}
 mock.module('~/system/gemini', () => ({
   generate: async ({ step }: { step: string }) => {
     calls.push(step)
+    await meanwhile()
     const value = answers.shift()
     if (value === undefined) throw new Error(`no queued answer for step "${step}"`)
     if (value instanceof Error) throw value
@@ -27,6 +30,7 @@ mock.module('~/domain/influencer/infrastructure/avatar', () => ({
 
 const { InfluencerUseCase } = await import('~/domain/influencer/use-case')
 const { InfluencerCommand, INFLUENCER_DAILY_CAP } = await import('~/domain/influencer/command')
+const { InfluencerBiography } = await import('~/domain/influencer/primitives')
 const { BookCommand } = await import('~/domain/book/command')
 const { AuthorName, BookTitle, PersonName } = await import('~/domain/shared/primitives')
 const { todayOf } = await import('~/domain/shared/release-date')
@@ -38,6 +42,7 @@ beforeEach(() => {
   fake = resetFakeFirestore()
   answers = []
   calls = []
+  meanwhile = async () => {}
   avatarSources = []
 })
 
@@ -140,6 +145,42 @@ describe('the page of an account met on a screenshot', () => {
     expect(calls).toEqual(['influencer'])
     expect(page?.biography).toBeUndefined()
     expect(again?.awaitingCatalogue).toBe(false)
+  })
+
+  test('keeps what a reader corrected while the model was searching', async () => {
+    await InfluencerCommand.sighted(reader, PersonName('@lecturesdelea'), 'tiktok')
+    answers = [LEA]
+    meanwhile = () =>
+      InfluencerUseCase.correct(reader, PersonName('@lecturesdelea'), 'fr', {
+        biography: InfluencerBiography('Des polars, surtout.'),
+      })
+
+    const page = await InfluencerUseCase.page(reader, PersonName('@lecturesdelea'), 'fr')
+    const again = await InfluencerUseCase.page(reader, PersonName('@lecturesdelea'), 'fr')
+
+    expect(String(page?.biography)).toBe('Des polars, surtout.')
+    expect(page?.platforms).toEqual(['tiktok', 'instagram'])
+    expect(String(again?.biography)).toBe('Des polars, surtout.')
+  })
+
+  test('erases no description when a lookup made at the same time fails', async () => {
+    await InfluencerCommand.sighted(reader, PersonName('@lecturesdelea'), 'tiktok')
+    answers = [new Error('model down')]
+    meanwhile = async () =>
+      fake.seed('influencers', '@lecturesdelea~fr', {
+        key: '@lecturesdelea',
+        language: 'fr',
+        accounts: [],
+        biography: 'Déjà décrite.',
+        cataloguedAt: new Date('2026-12-01'),
+      })
+
+    const page = await InfluencerUseCase.page(reader, PersonName('@lecturesdelea'), 'fr')
+
+    expect(String(page?.biography)).toBe('Déjà décrite.')
+    expect(fake.data('influencers', '@lecturesdelea~fr')).toMatchObject({
+      biography: 'Déjà décrite.',
+    })
   })
 
   test('stops at the day’s cap, storing nothing', async () => {
