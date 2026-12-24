@@ -66,7 +66,8 @@ const AuthorWorkReleaseInput = builder.inputType('AuthorWorkReleaseInput', {
   description:
     'A book an author’s page offers to discover, as `booksNotHeld` lists it, or the first ' +
     'volume of a saga `sagasNotHeld` lists, by its `firstVolumeTitle` (its `name` when it ' +
-    'has none): its page shows the saga.',
+    'has none): its page shows the saga. Also a work the author’s release watch announced, as ' +
+    '`upcomingReleases` names it (`source: AUTHOR`), which the bibliography may not list yet.',
   fields: (t) => ({
     authorKey: t.field({ type: 'AuthorKey', required: true }),
     title: t.field({ type: 'BookTitle', required: true }),

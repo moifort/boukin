@@ -9,7 +9,12 @@ import {
 } from '~/domain/book/infrastructure/published-cover'
 import type { CoverChoice, CoverUrl } from '~/domain/book/types'
 import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/command'
-import { releaseDescriptionOf, releaseEditionOf } from '~/domain/discovery/business-rules'
+import {
+  authorWatchKeyOf,
+  releaseDescriptionOf,
+  releaseEditionOf,
+} from '~/domain/discovery/business-rules'
+import { DiscoveryQuery } from '~/domain/discovery/query'
 import type { ReleaseSeed } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { NarratorQuery } from '~/domain/narrator/query'
@@ -27,6 +32,8 @@ import {
   releaseViewOf,
   translationWorkOf,
   wantsTranslation,
+  watchedWorkOf,
+  watchedWorkReleaseOf,
 } from '~/domain/release/business-rules'
 import { ReleaseCommand } from '~/domain/release/command'
 import { ReleaseQuery } from '~/domain/release/query'
@@ -41,8 +48,9 @@ import { bnfTranslationsOf, type CataloguedTranslation } from '~/domain/scan/inf
 import type { ScanResult } from '~/domain/scan/types'
 import { type ScanOutcome, ScanUseCase } from '~/domain/scan/use-case'
 import { seriesIdOf, seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
-import type { Language } from '~/domain/shared/language'
+import { type Language, SUPPORTED_LANGUAGES } from '~/domain/shared/language'
 import { BookTitle } from '~/domain/shared/primitives'
+import { todayOf } from '~/domain/shared/release-date'
 import type { BookTitle as BookTitleValue, UserId } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
 import { optionally } from '~/utils/input'
@@ -114,17 +122,16 @@ export namespace ReleaseUseCase {
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
     const author = await AuthorQuery.byKey(authorKey)
     const bibliography = author ? bibliographyIn(author, appLanguage) : undefined
-    if (!author || !bibliography) return 'not-found'
-    const work = bibliography.books.find((listed) => listed.title === title)
-    if (work) {
+    const work = bibliography?.books.find((listed) => listed.title === title)
+    if (author && work) {
       const { identity, shown } = authorWorkReleaseOf(author.name, work, appLanguage)
       return describeShown(userId, identity, shown, appLanguage, now)
     }
     // A saga is offered by its first volume, whose page shows the saga.
-    const saga = bibliography.series.find(
+    const saga = bibliography?.series.find(
       (listed) => (listed.firstVolumeTitle ?? listed.name) === title,
     )
-    if (!saga) return 'not-found'
+    if (!author || !saga) return describeWatchedWork(userId, authorKey, title, appLanguage, now)
     const { identity, shown } = authorWorkReleaseOf(
       author.name,
       { title, language: appLanguage, coverUrl: saga.coverUrl },
@@ -135,6 +142,32 @@ export namespace ReleaseUseCase {
         volume: VolumeNumber(1),
       },
     )
+    return describeShown(userId, identity, shown, appLanguage, now)
+  }
+
+  /** A work an author's watch announced, which their bibliography may not
+   *  list yet: the release Home and Actualités put forward for a hearted
+   *  author, opened on its own page. The watches of both formats, in every
+   *  language the app speaks, are read at once: four reads at most, and only
+   *  when the bibliography had nothing of the title. */
+  const describeWatchedWork = async (
+    userId: UserId,
+    authorKey: AuthorKey,
+    title: BookTitleValue,
+    appLanguage: Language,
+    now: Date,
+  ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
+    const languages = [...new Set([appLanguage, ...SUPPORTED_LANGUAGES])]
+    const keys = languages.flatMap((language) =>
+      (['book', 'audiobook'] as const).map((format) =>
+        authorWatchKeyOf({ authorKey, format, language }),
+      ),
+    )
+    const watches = await DiscoveryQuery.authorWatches(keys)
+    const ordered = keys.flatMap((key) => watches.get(key) ?? [])
+    const found = watchedWorkOf(ordered, title)
+    if (!found) return 'not-found'
+    const { identity, shown } = watchedWorkReleaseOf(found, todayOf(now))
     return describeShown(userId, identity, shown, appLanguage, now)
   }
 

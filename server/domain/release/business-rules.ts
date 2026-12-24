@@ -12,7 +12,7 @@ import {
   type Isbn13,
 } from '~/domain/book/types'
 import { lastDayOf } from '~/domain/discovery/business-rules'
-import type { ReleaseFormat, ReleaseSeed } from '~/domain/discovery/types'
+import type { AuthorWatch, ReleaseFormat, ReleaseSeed } from '~/domain/discovery/types'
 import type {
   KeptDescription,
   Release,
@@ -282,6 +282,67 @@ export const releaseCoverChoicesOf = (
   offer('web', found.epagine)
   for (const url of found.otherEditions) offer('other-edition', url)
   return offered
+}
+
+/** The work of that title among an author's watches — what Home and
+ *  Actualités announce of a hearted author — with the format and language it
+ *  was looked up in. Undefined when no watch lists it. */
+export const watchedWorkOf = (watches: readonly AuthorWatch[], title: BookTitle) => {
+  for (const watch of watches) {
+    const work = watch.works.find((listed) => listed.title === title)
+    if (work) return { work, author: watch.name, format: watch.format, language: watch.language }
+  }
+  return undefined
+}
+
+/** The release of a work an author's watch found, announced or just out, as
+ *  Home and Actualités show it: the edition looked up, announced until the
+ *  last day of its date has passed. */
+export const watchedWorkReleaseOf = (
+  { work, author, format, language }: NonNullable<ReturnType<typeof watchedWorkOf>>,
+  today: string,
+): { identity: ReleaseIdentity; shown: ReleaseShown } => {
+  const key = releaseKeyOf(work.title, author, format, language)
+  const series =
+    work.seriesName && work.volume ? { name: work.seriesName, volume: work.volume } : undefined
+  return {
+    identity: {
+      key,
+      title: work.title,
+      author,
+      originalLanguage: language,
+      ...(series ? { series } : {}),
+      format,
+      language,
+    },
+    shown: {
+      key,
+      seed: {
+        title: work.title,
+        authors: [author],
+        format,
+        language,
+        ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
+        ...(work.date ? { releasedOn: work.date } : {}),
+        ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
+      },
+      originalTitle: work.title,
+      originalLanguage: language,
+      language,
+      releaseFormat: format,
+      state: work.date && lastDayOf(work.date) < today ? 'available' : 'announced',
+      watched: false,
+      found: {
+        title: work.title,
+        ...(work.date ? { date: work.date } : {}),
+        ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
+        ...(work.asin ? { asin: work.asin } : {}),
+        ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
+      },
+      ...(work.coverUrl ? { fallbackCoverUrl: work.coverUrl } : {}),
+      ...(series ? { series } : {}),
+    },
+  }
 }
 
 /** The release of a book an author's page offers to discover — a book

@@ -13,9 +13,11 @@ import {
   releaseCoverChoicesOf,
   releaseKeyOf,
   releaseViewOf,
+  watchedWorkOf,
+  watchedWorkReleaseOf,
 } from '~/domain/release/business-rules'
 import type { KeptDescription, ReleaseShown } from '~/domain/release/types'
-import type { SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
+import type { ReleaseDate, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 
 const now = new Date('2026-11-14T08:00:00Z')
@@ -436,5 +438,53 @@ describe('the release of a recording a narrator’s page offers', () => {
     expect(heard.identity.format).toBe('audiobook')
     expect(heard.shown.releaseFormat).toBe('audiobook')
     expect(heard.shown.key).not.toBe(read.shown.key)
+  })
+})
+
+describe('a work an author’s watch announced', () => {
+  const watch = (format: 'book' | 'audiobook', title: string) => ({
+    key: `stephen-king--${format}--fr`,
+    authorKey: 'stephen-king',
+    name: AuthorName('Stephen King'),
+    format,
+    language: 'fr' as const,
+    checkedAt: now,
+    works: [
+      {
+        title: BookTitle(title),
+        date: '2026-12-10' as ReleaseDate,
+        coverUrl: CoverUrlOf('https://covers.example/gwendy.jpg'),
+      },
+    ],
+  })
+
+  test('is found in the first watch listing its title, with that watch’s format', () => {
+    const found = watchedWorkOf(
+      [watch('audiobook', 'La Dernière Mission de Gwendy'), watch('book', 'Autre')] as never,
+      BookTitle('La Dernière Mission de Gwendy'),
+    )
+
+    expect(found?.format).toBe('audiobook')
+    expect(found?.author).toBe(AuthorName('Stephen King'))
+    expect(watchedWorkOf([watch('book', 'Autre')] as never, BookTitle('Gwendy'))).toBeUndefined()
+  })
+
+  test('is announced until the last day of its date has passed', () => {
+    const found = watchedWorkOf(
+      [watch('audiobook', 'La Dernière Mission de Gwendy')] as never,
+      BookTitle('La Dernière Mission de Gwendy'),
+    )
+    if (!found) throw new Error('found')
+
+    const before = watchedWorkReleaseOf(found, '2026-12-10')
+    const after = watchedWorkReleaseOf(found, '2026-12-11')
+
+    expect(before.shown.state).toBe('announced')
+    expect(after.shown.state).toBe('available')
+    expect(after.identity.key).toBe(
+      releaseKeyOf('La Dernière Mission de Gwendy', 'Stephen King', 'audiobook', 'fr'),
+    )
+    expect(after.shown.seed.releasedOn).toBe('2026-12-10' as ReleaseDate)
+    expect(after.shown.fallbackCoverUrl).toBe(CoverUrlOf('https://covers.example/gwendy.jpg'))
   })
 })
