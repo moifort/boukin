@@ -91,6 +91,7 @@ import { scannedRecommendersBecomeSightings } from '~/system/migration/migration
 import { namesWithoutEditionMention } from '~/system/migration/migrations/087-names-without-edition-mention'
 import { sagaKeysWithoutEditionMention } from '~/system/migration/migrations/088-saga-keys-without-edition-mention'
 import { horusHeresyOneSaga } from '~/system/migration/migrations/089-horus-heresy-one-saga'
+import { tiktokAccountsSighted } from '~/system/migration/migrations/090-tiktok-accounts-sighted'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -179,4 +180,5 @@ export const migrations: Migration[] = [
   namesWithoutEditionMention,
   sagaKeysWithoutEditionMention,
   horusHeresyOneSaga,
+  tiktokAccountsSighted,
 ]
