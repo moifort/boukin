@@ -606,7 +606,7 @@ struct ShowcaseScreen: View {
             PlayerPage(item: .preview.withSleep(20)) { _ in }
                 // Dark in both schemes: the showcase draws what the app draws dark.
                 .environment(\.colorScheme, .dark)
-        case "settings", "settings-blocked", "settings-free", "settings-exporting", "settings-export-failed",
+        case "settings", "settings-blocked", "settings-not-asked", "settings-free", "settings-exporting", "settings-export-failed",
             "settings-export-empty":
             // A subscriber's settings: behind the wall, every reader is one
             // (`settings-free` draws a lapsed one, the Premium mark gone).
@@ -614,7 +614,8 @@ struct ShowcaseScreen: View {
                 SettingsHomePage(
                     firstName: "Thibaut", avatar: .hero(.carl),
                     profileSubtitle: "lecteur@example.com", isPremium: name != "settings-free",
-                    notificationsBlocked: name == "settings-blocked",
+                    notifications: name == "settings-blocked" ? .blocked
+                        : name == "settings-not-asked" ? .notAsked : .allowed,
                     export: exportState,
                     appVersion: "1.4", buildNumber: "212"
                 ) { _ in }
@@ -638,14 +639,16 @@ struct ShowcaseScreen: View {
                     shortUid: "a1b2c3d4", isDeletingAccount: false, errorMessage: nil
                 ) { _ in }
             }
-        case "notifications", "notifications-blocked":
-            // The notifications page, every alert on, or once the phone has
-            // refused them.
+        case "notifications", "notifications-blocked", "notifications-not-asked":
+            // The notifications page, every alert on, once the phone has
+            // refused them, or before iOS ever asked.
             NavigationStack {
                 NotificationSettingsPage(
                     settings: name == "notifications"
                         ? NotificationSettings(enabled: Set(AlertKind.allCases), deviceCount: 1) : .preview,
-                    blocked: name == "notifications-blocked", errorMessage: nil, saving: false
+                    permission: name == "notifications-blocked" ? .blocked
+                        : name == "notifications-not-asked" ? .notAsked : .allowed,
+                    errorMessage: nil, saving: false
                 ) { _ in }
             }
         case "preparation":

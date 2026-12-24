@@ -2185,6 +2185,22 @@
         }
       }
     },
+    "Activer les notifications" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On Notifications"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les notifications"
+          }
+        }
+      }
+    },
     "Activité des amis" : {
       "localizations" : {
         "en" : {
@@ -5221,6 +5237,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ces séries ne sont plus suivies : elles n'apparaissent ni dans « Séries à continuer », ni dans les sorties, ni sur l'accueil. Leurs tomes restent dans la bibliothèque."
+          }
+        }
+      }
+    },
+    "Cet iPhone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone does not allow notifications yet: none of these alerts can arrive."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet iPhone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver."
           }
         }
       }
@@ -14281,6 +14313,22 @@
         }
       }
     },
+    "Notifications pas encore activées" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications not turned on yet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications pas encore activées"
+          }
+        }
+      }
+    },
     "Noté %lld sur 5 par %@" : {
       "localizations" : {
         "en" : {
@@ -15093,6 +15141,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas encore"
+          }
+        }
+      }
+    },
+    "Pas encore activées sur cet iPhone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not turned on on this iPhone yet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore activées sur cet iPhone"
           }
         }
       }

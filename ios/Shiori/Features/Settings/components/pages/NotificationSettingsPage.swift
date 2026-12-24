@@ -6,45 +6,47 @@ enum NotificationSettingsAction {
     case set(AlertKind, enabled: Bool)
     /// "Tout désactiver": on silences every alert, off turns them all back on.
     case silenceAll(Bool)
+    /// iOS never asked: the system alert, from the page's own button.
+    case allow
     case openSystemSettings
 }
 
 /// One switch per alert, every one of them about a book coming out and on by
-/// default, and one that silences them all. If the reader refused the system
-/// permission once, the page says so first and leads to the iPhone's settings,
-/// the only place it can be given back, and the switches stay in sight,
-/// greyed, so the reader still sees what they would get.
+/// default, and one that silences them all. When iOS lets nothing through, the
+/// page says so first: never asked, its button brings up the system alert;
+/// refused once, it leads to the iPhone's settings, the only place it can be
+/// given back. Either way the switches stay in sight, greyed, so the reader
+/// still sees what they would get.
 struct NotificationSettingsPage: View {
     /// Nil until the server answered.
     let settings: NotificationSettings?
-    /// The reader refused the system permission.
-    let blocked: Bool
+    /// Whether iOS lets the alerts through.
+    let permission: NotificationPermission
     let errorMessage: String?
     let saving: Bool
     let onAction: (NotificationSettingsAction) async -> Void
 
     var body: some View {
         List {
-            if blocked {
-                Section {
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Notifications désactivées")
-                                .font(.headline)
-                            Text("Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'iPhone pour recevoir ces alertes.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "bell.slash.fill")
-                            .foregroundStyle(.red)
-                    }
-                    .labelStyle(.row)
-                    Button("Ouvrir les réglages de l'iPhone") {
-                        Task { await onAction(.openSystemSettings) }
-                    }
-                    .accessibilityIdentifier("notification-open-system-settings")
-                }
+            switch permission {
+            case .allowed:
+                EmptyView()
+            case .notAsked:
+                permissionSection(
+                    title: "Notifications pas encore activées",
+                    message: "Cet iPhone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver.",
+                    button: "Activer les notifications",
+                    action: .allow,
+                    identifier: "notification-allow"
+                )
+            case .blocked:
+                permissionSection(
+                    title: "Notifications désactivées",
+                    message: "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'iPhone pour recevoir ces alertes.",
+                    button: "Ouvrir les réglages de l'iPhone",
+                    action: .openSystemSettings,
+                    identifier: "notification-open-system-settings"
+                )
             }
 
             if let settings {
@@ -56,8 +58,8 @@ struct NotificationSettingsPage: View {
                         .accessibilityIdentifier("notification-toggle-\(kind)")
                     }
                 }
-                .disabled(blocked)
-                .opacity(blocked ? 0.5 : 1)
+                .disabled(permission != .allowed)
+                .opacity(permission == .allowed ? 1 : 0.5)
 
                 Section {
                     Toggle(isOn: binding(settings.enabled.isEmpty) { .silenceAll($0) }) {
@@ -65,8 +67,8 @@ struct NotificationSettingsPage: View {
                     }
                     .accessibilityIdentifier("notification-toggle-all-off")
                 }
-                .disabled(blocked)
-                .opacity(blocked ? 0.5 : 1)
+                .disabled(permission != .allowed)
+                .opacity(permission == .allowed ? 1 : 0.5)
             }
         }
         // An empty list draws no grouped background: kept here so the page
@@ -90,6 +92,34 @@ struct NotificationSettingsPage: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// What iOS withholds, said first, with the one way to change it.
+    private func permissionSection(
+        title: LocalizedStringKey,
+        message: LocalizedStringKey,
+        button: LocalizedStringKey,
+        action: NotificationSettingsAction,
+        identifier: String
+    ) -> some View {
+        Section {
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.headline)
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "bell.slash.fill")
+                    .foregroundStyle(.red)
+            }
+            .labelStyle(.row)
+            // No ring: what follows is the system's alert or its settings, not a server.
+            Button(button) { Task { await onAction(action) } }
+                .accessibilityIdentifier(identifier)
+        }
+    }
+
     /// A switch showing `isOn` that turns each flip into an action.
     private func binding(
         _ isOn: Bool,
@@ -101,12 +131,18 @@ struct NotificationSettingsPage: View {
 
 #Preview("Allowed") {
     NavigationStack {
-        NotificationSettingsPage(settings: .preview, blocked: false, errorMessage: nil, saving: false) { _ in }
+        NotificationSettingsPage(settings: .preview, permission: .allowed, errorMessage: nil, saving: false) { _ in }
     }
 }
 
 #Preview("Blocked by the system") {
     NavigationStack {
-        NotificationSettingsPage(settings: .preview, blocked: true, errorMessage: nil, saving: false) { _ in }
+        NotificationSettingsPage(settings: .preview, permission: .blocked, errorMessage: nil, saving: false) { _ in }
+    }
+}
+
+#Preview("Never asked by the system") {
+    NavigationStack {
+        NotificationSettingsPage(settings: .preview, permission: .notAsked, errorMessage: nil, saving: false) { _ in }
     }
 }

@@ -16,7 +16,7 @@ struct SettingsHomeScreen: View {
     @State private var feedbackShown = false
     @State private var openSource: ImportSource?
     @State private var goodreadsShown = false
-    @State private var notificationsBlocked = false
+    @State private var notifications: NotificationPermission = .allowed
     @State private var libraryExport: LibraryExportViewModel
 
     init(client: SettingsClient = .live) {
@@ -31,7 +31,7 @@ struct SettingsHomeScreen: View {
                 avatar: avatar,
                 profileSubtitle: authSession.user?.displayName ?? authSession.user?.email,
                 isPremium: subscriptions.isPremium,
-                notificationsBlocked: notificationsBlocked,
+                notifications: notifications,
                 export: libraryExport.state,
                 appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
                 buildNumber: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
@@ -89,6 +89,6 @@ struct SettingsHomeScreen: View {
     /// Read on opening and again when the app comes back, as it does from the
     /// iPhone's settings where the permission is given or taken away.
     private func readNotificationPermission() async {
-        notificationsBlocked = await client.notificationAuthorization() == .denied
+        notifications = NotificationPermission(await client.notificationAuthorization())
     }
 }

@@ -27,12 +27,20 @@ struct SettingsHomePage: View {
     let profileSubtitle: String?
     /// Nil until the store answered.
     let isPremium: Bool?
-    /// The reader refused the system permission for notifications.
-    let notificationsBlocked: Bool
+    /// Whether iOS lets notifications through: refused, or never asked.
+    let notifications: NotificationPermission
     let export: LibraryExportState
     let appVersion: String
     let buildNumber: String
     let onAction: (SettingsHomeAction) -> Void
+
+    private var notificationsSubtitle: String {
+        switch notifications {
+        case .blocked: String(localized: "Désactivées dans les réglages de l'iPhone")
+        case .notAsked: String(localized: "Pas encore activées sur cet iPhone")
+        case .allowed: String(localized: "Prochaine sortie et nouvelle disponibilité")
+        }
+    }
 
     var body: some View {
         List {
@@ -44,11 +52,9 @@ struct SettingsHomePage: View {
 
                 NavigationLink(value: SettingsDestination.notifications) {
                     SettingsRow(
-                        icon: notificationsBlocked ? "bell.slash.fill" : "bell.badge.fill",
+                        icon: notifications == .allowed ? "bell.badge.fill" : "bell.slash.fill",
                         title: "Notifications",
-                        subtitle: notificationsBlocked
-                            ? String(localized: "Désactivées dans les réglages de l'iPhone")
-                            : String(localized: "Prochaine sortie et nouvelle disponibilité")
+                        subtitle: notificationsSubtitle
                     )
                 }
                 .accessibilityIdentifier("settings-notifications")
@@ -193,7 +199,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: "lecteur@example.com", isPremium: false, notificationsBlocked: false, export: .ready,
+            profileSubtitle: "lecteur@example.com", isPremium: false, notifications: .allowed, export: .ready,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
@@ -203,7 +209,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: true, notificationsBlocked: true, export: .ready,
+            profileSubtitle: nil, isPremium: true, notifications: .blocked, export: .ready,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
@@ -213,7 +219,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: false, notificationsBlocked: false, export: .preparing,
+            profileSubtitle: nil, isPremium: false, notifications: .allowed, export: .preparing,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
@@ -223,7 +229,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: false, notificationsBlocked: false, export: .failed,
+            profileSubtitle: nil, isPremium: false, notifications: .allowed, export: .failed,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
@@ -233,7 +239,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: false, notificationsBlocked: false, export: .empty,
+            profileSubtitle: nil, isPremium: false, notifications: .allowed, export: .empty,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }

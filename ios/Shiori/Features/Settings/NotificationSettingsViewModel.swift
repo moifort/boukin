@@ -15,7 +15,7 @@ final class NotificationSettingsViewModel {
         self.client = client
     }
 
-    var blocked: Bool { authorization == .denied }
+    var permission: NotificationPermission { NotificationPermission(authorization) }
 
     func load() async {
         authorization = await client.notificationAuthorization()
@@ -29,6 +29,12 @@ final class NotificationSettingsViewModel {
     /// Read again each time the app comes back, as it does from the iPhone's
     /// settings where the permission is given or taken away.
     func readAuthorization() async {
+        authorization = await client.notificationAuthorization()
+    }
+
+    /// The system alert, asked from the page's own button when iOS never asked.
+    func allow() async {
+        await client.requestNotificationPermission()
         authorization = await client.notificationAuthorization()
     }
 

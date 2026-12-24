@@ -19,13 +19,14 @@ struct NotificationSettingsScreen: View {
     var body: some View {
         NotificationSettingsPage(
             settings: viewModel.settings,
-            blocked: viewModel.blocked,
+            permission: viewModel.permission,
             errorMessage: viewModel.errorMessage,
             saving: viewModel.saving
         ) { action in
             switch action {
             case let .set(kind, enabled): await viewModel.set([kind], enabled: enabled)
             case let .silenceAll(silenced): await viewModel.set(AlertKind.allCases, enabled: !silenced)
+            case .allow: await viewModel.allow()
             case .openSystemSettings:
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
             }

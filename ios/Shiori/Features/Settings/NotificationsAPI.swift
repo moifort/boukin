@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 
 /// The alerts a reader can switch off; every one starts on. Each says something
 /// new: a book coming out, the month's discoveries made, a book a friend
@@ -62,6 +63,22 @@ enum AlertKind: CaseIterable, Identifiable, Sendable {
 struct NotificationSettings: Sendable {
     var enabled: Set<AlertKind>
     var deviceCount: Int
+}
+
+/// What iOS lets through for the app: notifications allowed, never asked yet
+/// (nothing can arrive, though every alert reads on), or refused once.
+enum NotificationPermission: Sendable, Equatable {
+    case allowed
+    case notAsked
+    case blocked
+
+    init(_ status: UNAuthorizationStatus) {
+        switch status {
+        case .notDetermined: self = .notAsked
+        case .denied: self = .blocked
+        default: self = .allowed
+        }
+    }
 }
 
 enum NotificationsAPI {

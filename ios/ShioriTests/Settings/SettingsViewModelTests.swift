@@ -57,7 +57,21 @@ struct NotificationSettingsViewModelTests {
 
         await viewModel.load()
 
-        #expect(viewModel.blocked)
+        #expect(viewModel.permission == .blocked)
+    }
+
+    @Test func neverAskedPermissionIsAskedFromThePage() async {
+        let asked = Flag()
+        var client = SettingsClient.preview
+        client.notificationAuthorization = { asked.isOn ? .authorized : .notDetermined }
+        client.requestNotificationPermission = { asked.isOn = true }
+        let viewModel = NotificationSettingsViewModel(client: client)
+
+        await viewModel.load()
+        #expect(viewModel.permission == .notAsked)
+
+        await viewModel.allow()
+        #expect(viewModel.permission == .allowed)
     }
 }
 
