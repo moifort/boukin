@@ -62,7 +62,8 @@ class NarratorViewModel(
         if (page?.isAwaitingCatalogue != true || isCataloguing) return
         isCataloguing = true
         try {
-            client.catalogue(key, name)?.let { keep(it) }
+            // The server read the heart before the search: one given or taken back since is the page's.
+            client.catalogue(key, name)?.let { keep(it.copy(favorite = isFavorite)) }
         } catch (error: Exception) {
             if (!isCancellation(error)) reportError(error)
         } finally {
