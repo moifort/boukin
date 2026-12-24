@@ -411,6 +411,16 @@ struct ShowcaseScreen: View {
         }
     }()
 
+    /// Where the export row of the settings stands, by the screen's name.
+    private var exportState: LibraryExportState {
+        switch name {
+        case "settings-exporting": .preparing
+        case "settings-export-failed": .failed
+        case "settings-export-empty": .empty
+        default: .ready
+        }
+    }
+
     var body: some View {
         page.defaultScrollAnchor(Self.anchor)
     }
@@ -605,12 +615,7 @@ struct ShowcaseScreen: View {
                     firstName: "Thibaut", avatar: .hero(.carl),
                     profileSubtitle: "lecteur@example.com", isPremium: name != "settings-free",
                     notificationsBlocked: name == "settings-blocked",
-                    export: switch name {
-                    case "settings-exporting": .preparing
-                    case "settings-export-failed": .failed
-                    case "settings-export-empty": .empty
-                    default: .ready
-                    },
+                    export: exportState,
                     appVersion: "1.4", buildNumber: "212"
                 ) { _ in }
             }
