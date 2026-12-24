@@ -57,7 +57,7 @@ for (language, tagline) in [
     context.draw(iconImage, in: tile)
     context.restoreGState()
     let name = NSAttributedString(
-      string: "Shiori",
+      string: "Boukin",
       attributes: [
         .font: NSFont.systemFont(ofSize: 112, weight: .bold), .foregroundColor: NSColor.white,
       ])

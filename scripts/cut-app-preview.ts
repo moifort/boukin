@@ -122,7 +122,7 @@ for (const video of [...new Set(scenes.map((scene) => scene.video))].sort()) {
       fps: FPS,
       fade: FADE,
       icon,
-      endTitle: 'Shiori',
+      endTitle: 'Boukin',
       endSubtitle: say(
         '1 mois d’essai gratuit, puis abonnement',
         '1-month free trial, then subscription',
