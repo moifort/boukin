@@ -4,5 +4,10 @@
     xmlns:tools="http://schemas.android.com/tools">
     <application
         android:label="Shiori E2E"
-        tools:replace="android:label" />
+        tools:replace="android:label">
+        <!-- Permanently off in the end-to-end build so fresh installs never count as GA4 sessions. -->
+        <meta-data
+            android:name="firebase_analytics_collection_deactivated"
+            android:value="true" />
+    </application>
 </manifest>

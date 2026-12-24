@@ -24,12 +24,17 @@ const { discoveryProjectionInvalidation } =
 const userId = 'bob' as UserId
 
 /** The plugin's answer hook run on one operation, as Apollo would. */
-const answered = async (source: string, contextUserId: UserId | undefined = userId) => {
+const answered = async (
+  source: string,
+  contextUserId: UserId | undefined = userId,
+  userAgent?: string,
+) => {
   const operation = parse(source).definitions[0]
   const listener = await discoveryProjectionInvalidation.requestDidStart?.({} as never)
+  const event = userAgent ? { node: { req: { headers: { 'user-agent': userAgent } } } } : undefined
   await listener?.willSendResponse?.({
     operation,
-    contextValue: { userId: contextUserId },
+    contextValue: { userId: contextUserId, event },
   } as never)
 }
 
@@ -185,6 +190,33 @@ describe('the Découvrir projection after a mutation', () => {
     }
 
     expect(redrawing.sort()).toEqual([...REDRAW_DISCOVERY].sort())
+  })
+
+  test('marks stale without queuing a background refresh on an E2E build', async () => {
+    await answered(
+      'mutation { rateBook(id: "1", rating: 5) { id } }',
+      userId,
+      'Shiori-E2E/1 (Android 17; com.polyforms.shiori.app.e2e)',
+    )
+    await answered(
+      'mutation { rateBook(id: "2", rating: 4) { id } }',
+      userId,
+      'Shiori-E2E/1 (iOS 27.3; com.polyforms.shiori.app)',
+    )
+
+    expect(stamped).toEqual([[userId], [userId]])
+    expect(refreshed).toEqual([])
+  })
+
+  test('queues a background refresh for a reader build', async () => {
+    await answered(
+      'mutation { rateBook(id: "1", rating: 5) { id } }',
+      userId,
+      'Shiori/2415 CFNetwork/3896.200.61 Darwin/27.2.0',
+    )
+
+    expect(stamped).toEqual([[userId]])
+    expect(refreshed).toEqual([userId])
   })
 
   test('marks nothing without a reader', async () => {

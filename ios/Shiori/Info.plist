@@ -8,6 +8,11 @@
 	     landed on, so that page needs a scheme to reopen the app with. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Analytics starts from ShioriApp.init() via startAnalytics(), only in a
+	     non-Debug, non-test build: without this flag, FirebaseApp.configure()
+	     counts first_open and sessions before collection can be muted. -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
