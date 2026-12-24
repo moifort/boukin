@@ -169,7 +169,9 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    expect(again.queryReads).toBe(3)
+    // One of them counts the influencers met, a count() aggregation billed as
+    // one read, for the « Influenceurs » row.
+    expect(again.queryReads).toBe(4)
     expect(again.docReads).toBe(25)
   })
 

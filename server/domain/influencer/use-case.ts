@@ -90,7 +90,12 @@ export namespace InfluencerUseCase {
     const known = await InfluencerQuery.catalogue(key, language)
     if (!isWorthCataloguing(known, new Date())) return withCatalogue(profile, seen, known, false)
     if (!waitForCatalogue) return withCatalogue(profile, seen, known, true)
-    const { catalogue, usage } = await InfluencerCommand.catalogueFromWeb(key, seen, language)
+    const { catalogue, usage } = await InfluencerCommand.catalogueFromWeb(
+      key,
+      profile.handle,
+      seen,
+      language,
+    )
     // Telemetry: the catalogue is stored, a failed counter write is only logged.
     if (usage)
       await AdminCommand.recordCatalogueUsage(usage).catch((error) =>

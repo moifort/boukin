@@ -64,6 +64,7 @@ export namespace InfluencerCommand {
    *  day's cap, nothing is stored and a later opening asks again. */
   export const catalogueFromWeb = async (
     key: RecommenderKey,
+    handle: PersonName,
     seen: readonly InfluencerAccount[],
     language: Language,
     at: Date = new Date(),
@@ -84,7 +85,7 @@ export namespace InfluencerCommand {
     try {
       const { value, usage } = await generate<InfluencerOutput>({
         step: 'influencer',
-        parts: [{ text: influencerPrompt([...seen], language) }],
+        parts: [{ text: influencerPrompt(handle, [...seen], language) }],
         responseSchema: INFLUENCER_SCHEMA,
         grounded: true,
       })

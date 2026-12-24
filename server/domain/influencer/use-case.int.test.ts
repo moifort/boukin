@@ -78,6 +78,28 @@ describe('the page of an account met on a screenshot', () => {
     expect(page?.awaitingCatalogue).toBe(false)
   })
 
+  test('finds the networks of an account scanned before they were read', async () => {
+    fake.seed('influencer-sightings', `${reader}~@lecturesdelea`, {
+      userId: reader,
+      key: '@lecturesdelea',
+      handle: '@lecturesdelea',
+      platforms: [],
+      lastSeenAt: new Date('2026-11-01'),
+    })
+    answers = [
+      { ...LEA, accounts: [{ platform: 'tiktok', handle: '@lecturesdelea' }, ...LEA.accounts] },
+    ]
+
+    const page = await InfluencerUseCase.page(reader, PersonName('@lecturesdelea'), 'fr')
+
+    expect(calls).toEqual(['influencer'])
+    expect(page?.platforms).toEqual(['tiktok', 'instagram'])
+    expect(page?.links.map((link) => link.url)).toEqual([
+      'https://www.tiktok.com/@lecturesdelea',
+      'https://www.instagram.com/lea.lit/',
+    ])
+  })
+
   test('is shared: another reader who scanned it pays no second call', async () => {
     await InfluencerCommand.sighted(reader, PersonName('@lecturesdelea'), 'tiktok')
     await recommended('Dune', '@lecturesdelea')
