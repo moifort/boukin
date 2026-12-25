@@ -93,12 +93,14 @@ const watchesIn = <T extends { key: string; checkedAt: Date }>(
       evictFromRequestCache(cacheKeyOf(watch.key))
     },
     // From the watch as stored when the transaction runs, never from a copy
-    // read earlier: a lookup crossing it keeps what it found.
-    revise: async (key: string, revise: (stored: T) => T): Promise<void> => {
+    // read earlier: a lookup crossing it keeps what it found. `revise` answers
+    // undefined to leave the watch as it is.
+    revise: async (key: string, revise: (stored: T) => T | undefined): Promise<void> => {
       await transactionally(async (tx) => {
         const ref = collection().doc(key)
         const stored = (await tx.get(ref)).data()
-        if (stored) tx.set(ref, storedOf(revise(withoutReleaseDays(stored))))
+        const revised = stored && revise(withoutReleaseDays(stored))
+        if (revised) tx.set(ref, storedOf(revised))
       })
       evictFromRequestCache(cacheKeyOf(key))
     },

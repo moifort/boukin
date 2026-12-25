@@ -54,12 +54,12 @@ export namespace DiscoveryCommand {
    *  it: every list drawn from the watch shows the day and the cover its page
    *  shows. */
   export const confirmRecording = (watchKey: string, recording: FoundWork): Promise<void> =>
-    repository.reviseAuthorWatch(watchKey, (watch) => ({
-      ...watch,
-      works: watch.works.map((work) =>
-        work.title === recording.title && !work.asin ? recording : work,
-      ),
-    }))
+    repository.reviseAuthorWatch(watchKey, (watch) => {
+      const isIt = (work: FoundWork) => work.title === recording.title && !work.asin
+      // Another opening of its page may have confirmed it first.
+      if (!watch.works.some(isIt)) return undefined
+      return { ...watch, works: watch.works.map((work) => (isIt(work) ? recording : work)) }
+    })
 
   export const saveNarratorWatch = (watch: NarratorWatch): Promise<void> =>
     repository.saveNarratorWatch(watch)

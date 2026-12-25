@@ -43,6 +43,43 @@ struct HomeViewModelTests {
         #expect(both.map(\.format) == [.book])
     }
 
+    /// The web spells a work its own way for the book and for the recording:
+    /// it is still one work, told as the book.
+    @Test func aWorkSpelledTwoWaysIsListedOnce() {
+        var author = AuthorDiscovery.preview.author
+        author.favorite = true
+        let page = { [author] (title: String) -> DiscoveryPage in
+            let work = DiscoveredWork(
+                title: title, date: "2999-01-15", isbn13: nil, coverURL: nil, seriesName: nil, volume: nil
+            )
+            let row = AuthorDiscovery(author: author, next: work, recent: [], awaited: [], sagas: [])
+            return DiscoveryPage(rows: [], authors: [row], unwatched: 0, followed: 1)
+        }
+        let news = HomeReleaseSources.favouriteAuthorsNews(
+            books: page("L'Éveil d'Endymion"), audiobooks: page("L’éveil d’Endymion"), awaited: []
+        )
+        #expect(news.map(\.format) == [.book])
+    }
+
+    /// A recording its author's watch and its narrator's both tell is one
+    /// release, the author's.
+    @Test func aRecordingToldByItsAuthorAndItsNarratorIsShownOnce() {
+        let byAuthor = UpcomingRelease(
+            id: "by-author", source: .author, format: .audiobook, title: "La Dernière Mission de Gwendy",
+            authors: ["Stephen King"], date: "2026-12-10", coverURL: nil, seriesName: nil, volume: nil,
+            author: nil, sagaRating: nil, sagaFavorite: false, favoriteAuthor: true
+        )
+        let byNarrator = HomeReleaseSources.narratorsNews(NarratorNews(
+            id: "chemin~gwendy", narratorKey: "chemin", narrator: "Pascale Chemin",
+            title: "La dernière Mission de Gwendy", authors: ["Stephen King"], date: "2026-12-10",
+            coverURL: nil, format: .audiobook
+        ))
+        let lined = HomeViewModel.withFavouriteAuthorsNews(
+            [], announced: [byAuthor, byNarrator], today: "2026-12-11", since: "2026-11-11"
+        )
+        #expect(lined.map(\.id) == ["announced-by-author"])
+    }
+
     /// A work out lately, which the morning alert told, leads the line: the
     /// alert's tap opens the home.
     @Test func favouriteAuthorsWorkOutLatelyLeads() {

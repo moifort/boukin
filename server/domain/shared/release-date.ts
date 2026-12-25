@@ -12,6 +12,17 @@ export const dayMinus = (today: string, days: number): string => {
 export const lastDayOf = (date: string): string =>
   date.length === 10 ? date : date.length === 7 ? `${date}-31` : `${date}-12-31`
 
+/** How many days a day (`YYYY-MM-DD`) lies from a release date: none anywhere
+ *  in the month or the year of one known no more precisely. */
+export const daysFromRelease = (day: string, date: string): number => {
+  const [year, month, dayOfMonth] = date.split('-').map(Number)
+  const first = Date.UTC(year, (month ?? 1) - 1, dayOfMonth ?? 1)
+  // The day 0 of a month is the last of the one before.
+  const last = dayOfMonth ? first : Date.UTC(year, month ?? 12, 0)
+  const at = Date.parse(`${day}T00:00:00Z`)
+  return Math.max(first - at, at - last, 0) / 86_400_000
+}
+
 /** Whether a date is still to come: a day after today, or a month or a year
  *  not over yet. An absent date was found out already. */
 export const isUpcoming = (date: string | undefined, today: string): boolean =>

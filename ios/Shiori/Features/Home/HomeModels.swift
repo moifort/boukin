@@ -198,7 +198,7 @@ struct HomeReleaseSources: Sendable {
             page.authors.flatMap { row -> [UpcomingRelease] in
                 guard row.author.favorite else { return [] }
                 return ([row.next].compactMap { $0 } + row.recent)
-                    .filter { listed.insert("\(row.author.key)~\($0.title)").inserted }
+                    .filter { listed.insert("\(row.author.key)~\($0.title.titleKey)").inserted }
                     .map { next in UpcomingRelease(
                         id: "author~\(row.author.key)~\(format)~\(next.title)", source: .author, format: format,
                         title: next.title, authors: [row.author.name], date: next.date, coverURL: next.coverURL,
@@ -221,5 +221,16 @@ struct HomeReleaseSources: Sendable {
             )
         }
         return works + editions
+    }
+}
+
+extension String {
+    /// A title folded so that two spellings of it are one: the web names a
+    /// work once for its book and once for its recording, and a capital, an
+    /// accent or a curly apostrophe often differs between the two.
+    var titleKey: String {
+        folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }
+            .joined(separator: "-")
     }
 }

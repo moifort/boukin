@@ -162,10 +162,14 @@ export namespace DiscoveryUseCase {
   /** The recording Audible sells of a book in its language, found by its
    *  title and an author, with its ASIN, release day and cover: free, and
    *  what confirms a recording the web search missed or named without its
-   *  ASIN. `unknown` when there is none, `unreachable` when Audible could not
-   *  be asked. */
-  export const recordingTitled = (title: string, author: string, language: BookLanguage) =>
-    audibleProductTitled(title, author, language)
+   *  ASIN. The first reading out, or the one of that narrator. `unknown` when
+   *  there is none, `unreachable` when Audible could not be asked. */
+  export const recordingTitled = (
+    title: string,
+    author: string,
+    language: BookLanguage,
+    narrator?: string,
+  ) => audibleProductTitled(title, author, language, { narrator })
 
   /** An author's recording a watch named without its ASIN, as Audible sells it
    *  under that title, kept on the watch once found. As the watch names it when

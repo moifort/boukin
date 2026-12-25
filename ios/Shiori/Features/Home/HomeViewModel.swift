@@ -496,7 +496,8 @@ final class HomeViewModel {
     ) -> [HomeRelease] {
         let isComing = { (date: String) in date == today || ReleaseDateText.isUpcoming(date) }
         // A recording the rows or the editions awaited already list stays
-        // theirs, and one read by two hearted narrators is shown once.
+        // theirs, and one told twice — by its author and its narrator, or by
+        // two narrators, all hearted — is shown once.
         var recordings = Set(releases.compactMap(\.recordingTitle))
         let news = announced.filter { release in
             if release.source == .narrator {
@@ -504,7 +505,7 @@ final class HomeViewModel {
                 // morning alert told it. What is to come stays Actualités'.
                 guard let date = release.date, date.count == 10, let title = release.title,
                       date >= since, date <= today else { return false }
-                return recordings.insert(title.lowercased()).inserted
+                return recordings.insert(title.titleKey).inserted
             }
             guard release.isFavoriteAuthor else { return false }
             switch release.source {
@@ -512,8 +513,10 @@ final class HomeViewModel {
             case .awaited: guard release.date == nil else { return false }
             case .saga, .narrator: return false
             }
-            guard let date = release.date else { return true }
-            return isComing(date) || (date.count == 10 && date >= since)
+            if let date = release.date, !isComing(date), date.count != 10 || date < since { return false }
+            guard release.source == .author, release.format == .audiobook, let title = release.title
+            else { return true }
+            return recordings.insert(title.titleKey).inserted
         }
         let dated = news.filter { $0.date != nil }.map(HomeRelease.announced)
         let undated = news.filter { $0.date == nil }.map(HomeRelease.announced)
@@ -755,9 +758,9 @@ enum HomeRelease: Identifiable, Codable, Sendable {
     /// same recording is matched on. Nil for a book.
     var recordingTitle: String? {
         switch self {
-        case let .volume(release): release.saga.series.isAudio ? release.volume.title.lowercased() : nil
-        case let .awaited(edition): edition.format == .audiobook ? edition.title.lowercased() : nil
-        case let .announced(release): release.format == .audiobook ? release.title?.lowercased() : nil
+        case let .volume(release): release.saga.series.isAudio ? release.volume.title.titleKey : nil
+        case let .awaited(edition): edition.format == .audiobook ? edition.title.titleKey : nil
+        case let .announced(release): release.format == .audiobook ? release.title?.titleKey : nil
         }
     }
 

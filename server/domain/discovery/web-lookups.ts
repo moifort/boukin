@@ -373,13 +373,18 @@ const recordingOnAudible = async (
 
 /** A recording with the ASIN, day and cover Audible sells it under, found by
  *  its title and author; as the web named it when Audible sells none or could
- *  not be asked. Free. */
+ *  not be asked. Only a reading out around the day announced is the one: an
+ *  older one of the same book would take its place, and its day with it, so a
+ *  recording announced without a day is left as named. Free. */
 export const confirmedByTitle = async (
   work: FoundWork,
   author: string,
   language: BookLanguage,
 ): Promise<FoundWork> => {
-  const product = await audibleProductTitled(work.title, author, language)
+  if (!work.date) return work
+  const product = await audibleProductTitled(work.title, author, language, {
+    announcedFor: work.date,
+  })
   if (typeof product === 'string') return work
   return {
     ...work,

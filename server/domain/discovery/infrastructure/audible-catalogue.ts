@@ -13,6 +13,7 @@ import { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/primitive
 import type { ReleaseDate as ReleaseDateType } from '~/domain/series/types'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle } from '~/domain/shared/primitives'
+import { daysFromRelease } from '~/domain/shared/release-date'
 import { withoutEditionMention } from '~/domain/shared/saga-title'
 import type { BookTitle as BookTitleType } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
@@ -56,6 +57,7 @@ type Contributor = { name?: string }
 
 type Product = {
   asin?: string
+  sku?: string
   title?: string
   release_date?: string
   language?: string
@@ -114,12 +116,14 @@ export const audibleEditionOf = async (
  *  and an author, with the ASIN, release day and cover a release keeps: what
  *  confirms a recording the web search missed, or named without its ASIN.
  *  Kept only on the same title and an author of the same name, folded as the
- *  shelf keys fold them; of several readings, the first out. `unknown` when
- *  Audible sells none, `unreachable` when it could not be asked. */
+ *  shelf keys fold them; of several readings, the first out, unless `reading`
+ *  says which is meant. A placeholder is no recording. `unknown` when Audible
+ *  sells none, `unreachable` when it could not be asked. */
 export const audibleProductTitled = async (
   title: string,
   author: string,
   language: BookLanguage,
+  reading: WantedReading = {},
 ): Promise<(AudibleProduct & { title: BookTitleType }) | 'unknown' | 'unreachable'> => {
   const keywords = encodeURIComponent(`${title} ${author}`)
   const answer = await askAudible<{ products?: Product[] }>(
@@ -128,15 +132,21 @@ export const audibleProductTitled = async (
   )
   if (answer === 'unreachable') return answer
   const expected = AUDIBLE_LANGUAGES[language]
+  const { narrator, announcedFor } = reading
   const [first] = (answer.products ?? [])
     .filter(
       (product) =>
+        !isPlaceholder(product) &&
         (!expected || product.language === expected) &&
         slugify(withoutEditionMention(product.title ?? '')) ===
           slugify(withoutEditionMention(title)) &&
         (product.authors ?? []).some(
           (contributor) => slugify(contributor.name ?? '') === slugify(author),
-        ),
+        ) &&
+        (!narrator ||
+          (product.narrators ?? []).some(
+            (contributor) => slugify(contributor.name ?? '') === slugify(narrator),
+          )),
     )
     .flatMap((product) => {
       const asin = optionally(product.asin, AudibleAsin)
@@ -153,9 +163,35 @@ export const audibleProductTitled = async (
         },
       ]
     })
-    .sort((left, right) => (left.releaseDate ?? '9999').localeCompare(right.releaseDate ?? '9999'))
+    .filter(
+      ({ releaseDate }) =>
+        !announcedFor || distanceTo(announcedFor, releaseDate) <= SAME_RELEASE_DAYS,
+    )
+    .sort(
+      (left, right) =>
+        (announcedFor
+          ? distanceTo(announcedFor, left.releaseDate) - distanceTo(announcedFor, right.releaseDate)
+          : 0) || (left.releaseDate ?? '9999').localeCompare(right.releaseDate ?? '9999'),
+    )
   return first ?? 'unknown'
 }
+
+/** Which reading of a book is meant, when Audible sells several: a classic is
+ *  recorded again every few years, under the same title and author. */
+type WantedReading = {
+  /** Who reads it. */
+  narrator?: string
+  /** The day, month or year it was announced for: the reading out nearest to
+   *  it, and never one out long before or after. */
+  announcedFor?: string
+}
+
+/** How far from the day announced a recording may come out and still be the one
+ *  announced: the web is often a few weeks off, a new reading years. */
+const SAME_RELEASE_DAYS = 90
+
+const distanceTo = (announcedFor: string, releaseDate: string | undefined) =>
+  releaseDate ? daysFromRelease(releaseDate, announcedFor) : Number.POSITIVE_INFINITY
 
 /** A product described as a recording, when it has a title and is recorded in
  *  that language. */
@@ -347,11 +383,11 @@ const askAudible = async <Answer>(
   }
 }
 
-/** A product Audible lists in a series before any recording of that volume
- *  exists: dated 2200-01-01, without a cover, and listed beside the real
- *  recording once there is one — sometimes ahead of it, under the same number.
- *  Its SKU says so. */
-const isPlaceholder = (entry: Relationship) => entry.sku?.startsWith('PL_HLDR_') ?? false
+/** A product Audible lists, in a series and in a search, before any recording
+ *  of that volume exists: dated 2200-01-01, without a cover, and listed beside
+ *  the real recording once there is one — sometimes ahead of it, under the same
+ *  number. Its SKU says so. */
+const isPlaceholder = (entry: { sku?: string }) => entry.sku?.startsWith('PL_HLDR_') ?? false
 
 /** Every numbered recording of the series one recording belongs to, as
  *  Audible's own catalogue in that language lists it: its number in the series,

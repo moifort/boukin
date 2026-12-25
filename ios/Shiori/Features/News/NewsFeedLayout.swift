@@ -181,12 +181,12 @@ enum NewsFeedLayout {
             }
         let held = Set(items.compactMap { item -> String? in
             guard case let .release(release, _) = item else { return nil }
-            return release.title.map { "\($0.lowercased())~\(release.format.rawValue)" }
+            return release.title.map { "\($0.titleKey)~\(release.format.rawValue)" }
         })
         if format == nil || format == .audiobook {
             items += narrator.compactMap { news in
                 guard let day = day(of: news.date, calendar: calendar), inWindow(day),
-                    !held.contains("\(news.title.lowercased())~\(BookFormat.audiobook.rawValue)")
+                    !held.contains("\(news.title.titleKey)~\(BookFormat.audiobook.rawValue)")
                 else { return nil }
                 return .narrator(news, day: day)
             }

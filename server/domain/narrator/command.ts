@@ -1,3 +1,4 @@
+import type { AudibleAsin } from '~/domain/audible/types'
 import { keepingCorrectionsOf, withCorrectionOf } from '~/domain/author/business-rules'
 import { AuthorCommand } from '~/domain/author/command'
 import { Nationality } from '~/domain/author/primitives'
@@ -26,7 +27,11 @@ import {
 import { SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { Language } from '~/domain/shared/language'
 import { AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
-import type { AuthorName as AuthorNameValue, UserId } from '~/domain/shared/types'
+import type {
+  AuthorName as AuthorNameValue,
+  BookTitle as BookTitleValue,
+  UserId,
+} from '~/domain/shared/types'
 import { generate } from '~/system/gemini'
 import type { AiStepUsage } from '~/system/gemini/usage'
 import { createLogger } from '~/system/logger'
@@ -190,6 +195,25 @@ export namespace NarratorCommand {
       logger.warn('narrator recordings not recorded', { error, key })
       return { narrator: { ...base, recordings }, usage: answered?.usage }
     }
+  }
+
+  /** Where Audible sells a recording of theirs, kept so its page asks once for
+   *  every reader. */
+  export const keepStoreOf = async (
+    key: NarratorKey,
+    title: BookTitleValue,
+    asin: AudibleAsin,
+  ): Promise<void> => {
+    await repository.revise(key, (stored) =>
+      stored?.recordings?.some((recording) => recording.title === title && !recording.asin)
+        ? {
+            ...stored,
+            recordings: stored.recordings.map((recording) =>
+              recording.title === title ? { ...recording, asin } : recording,
+            ),
+          }
+        : undefined,
+    )
   }
 
   /** Stores the entry built on the one stored, with what readers corrected on

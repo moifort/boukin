@@ -1,23 +1,37 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { UserId } from '~/domain/shared/types'
-import { fakeDb, type FakeFirestore, resetFakeFirestore } from '~/test/fake-firestore'
+import {
+  fakeDb,
+  type FakeFirestore,
+  resetFakeFirestore,
+  startFakeRequest,
+} from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
+/** Which reading was asked for, at each search by title. */
+const askedOfAudible: object[] = []
 // Audible sells the one recording, as it sells most the web names by title alone.
 mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
   audibleEditionOf: async () => 'unknown',
   audibleNarratedBy: async () => 'unknown',
   audibleProductOf: async () => 'unknown',
   audibleSeriesOf: async () => 'unknown',
-  audibleProductTitled: async (title: string) =>
-    title === 'La Dernière Mission de Gwendy'
+  audibleProductTitled: async (
+    title: string,
+    _author: string,
+    _language: string,
+    reading: object = {},
+  ) => {
+    askedOfAudible.push(reading)
+    return title === 'La Dernière Mission de Gwendy'
       ? {
           asin: 'B0HNPC2DBH',
           title,
           releaseDate: '2026-12-11',
           coverUrl: 'https://covers.example/audible.jpg',
         }
-      : 'unknown',
+      : 'unknown'
+  },
 }))
 
 const { ReleaseUseCase } = await import('~/domain/release/use-case')
@@ -32,6 +46,7 @@ let fake: FakeFirestore
 
 beforeEach(() => {
   fake = resetFakeFirestore()
+  askedOfAudible.length = 0
   fake.seed('authors', 'stuart-turton', {
     key: 'stuart-turton',
     name: 'Stuart Turton',
@@ -105,24 +120,28 @@ describe('a recording an author’s release watch found, described for its page'
   const key = AuthorKey('stuart-turton')
   const title = BookTitle('La Dernière Mission de Gwendy')
   const now = new Date('2026-12-05T08:00:00Z')
-  const watched = (format: 'book' | 'audiobook', work: object) =>
-    fake.seed('author-watches', `stuart-turton--${format}--fr`, {
-      key: `stuart-turton--${format}--fr`,
+  const watched = (format: 'book' | 'audiobook', work: object, language = 'fr') =>
+    fake.seed('author-watches', `stuart-turton--${format}--${language}`, {
+      key: `stuart-turton--${format}--${language}`,
       authorKey: 'stuart-turton',
       name: 'Stuart Turton',
       format,
-      language: 'fr',
+      language,
       checkedAt: new Date('2026-12-01'),
       works: [work],
     })
-  const described = (format: 'book' | 'audiobook', named: string = title) => {
-    const release = releaseKeyOf(named, 'Stuart Turton', format, 'fr')
+  const described = (
+    format: 'book' | 'audiobook',
+    named: string = title,
+    language: 'fr' | 'en' = 'fr',
+  ) => {
+    const release = releaseKeyOf(named, 'Stuart Turton', format, language)
     fake.seed('releases', release, {
       key: release,
       descriptions: {
         fr: {
           describedAt: now,
-          describedFrom: describedFromOf({ title: BookTitle(named), language: 'fr' }),
+          describedFrom: describedFromOf({ title: BookTitle(named), language }),
           description: { book: { title: named, authors: [], synopsis: 'Une boîte.' } },
         },
       },
@@ -167,6 +186,44 @@ describe('a recording an author’s release watch found, described for its page'
     expect(view).toMatchObject({ releaseFormat: 'audiobook', date: '2026-12-11' })
   })
 
+  // A title no translation changes stands on the watches of both languages.
+  test('is not what opens for a book announced in another language', async () => {
+    const gwendy = BookTitle('Gwendy')
+    watched('book', { title: gwendy, date: '2027-02-02' }, 'en')
+    watched('audiobook', { title: gwendy, date: '2026-12-11' })
+    described('book', gwendy, 'en')
+    described('audiobook', gwendy)
+
+    const asked = [
+      await ReleaseUseCase.describeAuthorWork(reader, key, gwendy, 'fr', now, 'book'),
+      // An installed build names no format.
+      await ReleaseUseCase.describeAuthorWork(reader, key, gwendy, 'fr', now),
+    ]
+
+    for (const view of asked)
+      expect(view).toMatchObject({ releaseFormat: 'book', date: '2027-02-02' })
+  })
+
+  test('is asked of Audible around the day announced', async () => {
+    watched('audiobook', { title, date: '2026-12' })
+    described('audiobook')
+
+    await ReleaseUseCase.describeAuthorWork(reader, key, title, 'fr', now, 'audiobook')
+
+    expect(askedOfAudible).toEqual([{ announcedFor: '2026-12' }])
+  })
+
+  test('is left as the web named it when announced without a day', async () => {
+    watched('audiobook', { title })
+    described('audiobook')
+
+    const view = await ReleaseUseCase.describeAuthorWork(reader, key, title, 'fr', now, 'audiobook')
+
+    expect(view).toMatchObject({ releaseFormat: 'audiobook' })
+    expect(view).not.toHaveProperty('asin', 'B0HNPC2DBH')
+    expect(askedOfAudible).toEqual([])
+  })
+
   test('is not found when only the book is announced', async () => {
     watched('book', { title, date: '2026-12-11' })
 
@@ -192,5 +249,37 @@ describe('a recording an author’s release watch found, described for its page'
     )
 
     expect(view).toMatchObject({ releaseFormat: 'audiobook', asin: 'B0HNPC2DBH' })
+    expect(askedOfAudible).toEqual([{ narrator: 'Bernard Gabay' }])
+  })
+
+  test('is asked of Audible once, however many times a narrator’s page opens it', async () => {
+    fake.seed('narrators', 'bernard-gabay', {
+      key: 'bernard-gabay',
+      name: 'Bernard Gabay',
+      recordings: [
+        { title, author: 'Stuart Turton', language: 'fr' },
+        { title: 'Autre', author: 'Stuart Turton', language: 'fr' },
+      ],
+    })
+    described('audiobook')
+    const open = () => {
+      startFakeRequest()
+      return ReleaseUseCase.describeNarratorWork(
+        reader,
+        NarratorKey('bernard-gabay'),
+        title,
+        'fr',
+        now,
+      )
+    }
+
+    await open()
+    const again = await open()
+
+    expect(again).toMatchObject({ asin: 'B0HNPC2DBH' })
+    expect(askedOfAudible).toHaveLength(1)
+    expect(fake.data('narrators', 'bernard-gabay')).toMatchObject({
+      recordings: [{ title, asin: 'B0HNPC2DBH' }, { title: 'Autre' }],
+    })
   })
 })

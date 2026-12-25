@@ -1,4 +1,5 @@
 import type { Brand } from 'ts-brand'
+import type { AudibleAsin } from '~/domain/audible/types'
 import type { AuthorWork, Nationality, PortraitUrl } from '~/domain/author/types'
 import type { NarratorName } from '~/domain/book/types'
 import type { SagaKey, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
@@ -10,6 +11,9 @@ import type { AuthorName, Count, UserId, Year } from '~/domain/shared/types'
 export type NarratorRecording = AuthorWork & {
   author: AuthorName
   series?: { name: SeriesName; volume?: VolumeNumber }
+  /** Where Audible sells their reading of it, found when its page was first
+   *  opened. */
+  asin?: AudibleAsin
 }
 
 /** A recording a narrator's page offers to discover: one the reader holds in

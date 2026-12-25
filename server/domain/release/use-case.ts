@@ -1,3 +1,4 @@
+import type { AudibleAsin } from '~/domain/audible/types'
 import { bibliographyIn } from '~/domain/author/business-rules'
 import { AuthorQuery } from '~/domain/author/query'
 import type { AuthorKey } from '~/domain/author/types'
@@ -7,7 +8,7 @@ import {
   otherEditionCoversOf,
   publishedCoverOf,
 } from '~/domain/book/infrastructure/published-cover'
-import type { CoverChoice, CoverUrl } from '~/domain/book/types'
+import type { BookLanguage, CoverChoice, CoverUrl } from '~/domain/book/types'
 import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/command'
 import {
   authorWatchKeyOf,
@@ -18,8 +19,9 @@ import { DiscoveryCommand } from '~/domain/discovery/command'
 import { DiscoveryQuery } from '~/domain/discovery/query'
 import { RELEASE_FORMATS, type ReleaseFormat, type ReleaseSeed } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
+import { NarratorCommand } from '~/domain/narrator/command'
 import { NarratorQuery } from '~/domain/narrator/query'
-import type { NarratorKey } from '~/domain/narrator/types'
+import type { Narrator, NarratorKey, NarratorRecording } from '~/domain/narrator/types'
 import {
   authorWorkReleaseOf,
   coverIsbnOf,
@@ -177,9 +179,11 @@ export namespace ReleaseUseCase {
 
   /** A work an author's watch announced, which their bibliography may not
    *  list yet: the release Home and Actualités put forward for a hearted
-   *  author, opened on its own page. The watches of the formats asked, the
-   *  book's first, in every language the app speaks, are read at once: four
-   *  reads at most, and only when the bibliography had nothing of the title. */
+   *  author, opened on its own page. The watches of the formats asked, in
+   *  every language the app speaks, are read at once: four reads at most, and
+   *  only when the bibliography had nothing of the title. The books' come
+   *  before the recordings', whatever their language: a title both list is the
+   *  book. */
   const describeWatchedWork = async (
     userId: UserId,
     authorKey: AuthorKey,
@@ -189,8 +193,8 @@ export namespace ReleaseUseCase {
     formats: readonly ReleaseFormat[] = RELEASE_FORMATS,
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
     const languages = [...new Set([appLanguage, ...SUPPORTED_LANGUAGES])]
-    const keys = languages.flatMap((language) =>
-      formats.map((format) => authorWatchKeyOf({ authorKey, format, language })),
+    const keys = formats.flatMap((format) =>
+      languages.map((language) => authorWatchKeyOf({ authorKey, format, language })),
     )
     const watches = await DiscoveryQuery.authorWatches(keys)
     const ordered = keys.flatMap((key) => watches.get(key) ?? [])
@@ -221,7 +225,7 @@ export namespace ReleaseUseCase {
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
     const narrator = await NarratorQuery.byKey(narratorKey)
     const recording = narrator?.recordings?.find((listed) => listed.title === title)
-    if (!recording) return 'not-found'
+    if (!narrator || !recording) return 'not-found'
     const language = recording.language ?? appLanguage
     const saga = recording.series
       ? {
@@ -240,11 +244,26 @@ export namespace ReleaseUseCase {
       saga,
       'audiobook',
     )
-    // Its catalogue names it by title alone: Audible says where it is sold. Free.
-    const sold = await DiscoveryUseCase.recordingTitled(recording.title, recording.author, language)
-    const found =
-      shown.found && typeof sold === 'object' ? { ...shown.found, asin: sold.asin } : shown.found
+    const asin = recording.asin ?? (await soldByAudible(narrator, recording, language))
+    const found = shown.found && asin ? { ...shown.found, asin } : shown.found
     return describeShown(userId, identity, { ...shown, found }, appLanguage, now)
+  }
+
+  /** Where Audible sells this narrator's reading of a recording their catalogue
+   *  names by title alone, kept on it. Free. */
+  const soldByAudible = async (
+    narrator: Pick<Narrator, 'key' | 'name'>,
+    { title, author }: NarratorRecording,
+    language: BookLanguage,
+  ): Promise<AudibleAsin | undefined> => {
+    const sold = await DiscoveryUseCase.recordingTitled(title, author, language, narrator.name)
+    if (typeof sold === 'string') return undefined
+    try {
+      await NarratorCommand.keepStoreOf(narrator.key, title, sold.asin)
+    } catch (error) {
+      logger.warn('recording store not kept', { error, asin: sold.asin })
+    }
+    return sold.asin
   }
 
   /** Describe what a list shows — an awaited edition, a winner, a discovery,

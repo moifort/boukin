@@ -3,6 +3,7 @@ import {
   audibleEditionOf,
   audibleNarratedBy,
   audibleProductOf,
+  audibleProductTitled,
   audibleSeriesOf,
 } from '~/domain/discovery/infrastructure/audible-catalogue'
 import { AudibleAsin } from '~/domain/shared/primitives'
@@ -43,6 +44,55 @@ const storesAnswer = (stores: { fr: Store; us?: Store; uk?: Store }) => {
 
 afterEach(() => {
   ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
+})
+
+describe('audibleProductTitled', () => {
+  const read = (asin: string, releaseDate: string, narrator: string, extra = {}) => ({
+    asin,
+    title: '1984',
+    language: 'french',
+    release_date: releaseDate,
+    authors: [{ name: 'George Orwell' }],
+    narrators: [{ name: narrator }],
+    ...extra,
+  })
+  // As audible.fr sells it: a classic is recorded again every few years.
+  const readings = [
+    read('B0DL6J2CV5', '2024-12-04', 'Lambert Wilson'),
+    read('B00YMWX7J8', '2015-06-01', 'Christian Gonon'),
+    read('B0AAAAAAA1', '2021-01-01', 'Patrick Blandin'),
+  ]
+  const sold = (search: unknown[], reading?: { narrator?: string; announcedFor?: string }) => {
+    storesAnswer({ fr: { search } })
+    return audibleProductTitled('1984', 'George Orwell', 'fr', reading)
+  }
+
+  test('is the first reading out when none is asked for', async () => {
+    expect(await sold(readings)).toMatchObject({ asin: 'B00YMWX7J8', releaseDate: '2015-06-01' })
+  })
+
+  test('is the reading out nearest to the day announced', async () => {
+    const near = [read('B0AAAAAAA2', '2024-10-20', 'Une autre'), ...readings]
+    expect(await sold(near, { announcedFor: '2024-12-01' })).toMatchObject({ asin: 'B0DL6J2CV5' })
+    expect(await sold(readings, { announcedFor: '2024-12' })).toMatchObject({ asin: 'B0DL6J2CV5' })
+    expect(await sold(readings, { announcedFor: '2021' })).toMatchObject({ asin: 'B0AAAAAAA1' })
+  })
+
+  test('is never an old reading of the book announced again', async () => {
+    expect(await sold(readings, { announcedFor: '2026-12-15' })).toBe('unknown')
+  })
+
+  test('is the reading of the narrator asked for', async () => {
+    expect(await sold(readings, { narrator: 'lambert wilson' })).toMatchObject({
+      asin: 'B0DL6J2CV5',
+    })
+    expect(await sold(readings, { narrator: 'Bernard Gabay' })).toBe('unknown')
+  })
+
+  test('is never a placeholder, listed before any recording exists', async () => {
+    const placeholder = read('B0CN2RL6N5', '2200-01-01', 'Personne', { sku: 'PL_HLDR_137311FR' })
+    expect(await sold([placeholder])).toBe('unknown')
+  })
 })
 
 describe('audibleProductOf', () => {
