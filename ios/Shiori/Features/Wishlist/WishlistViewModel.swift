@@ -24,6 +24,9 @@ final class WishlistViewModel {
     var genre: BookGenre?
 
     private var loaded = false
+    /// Marks the latest load: the list asked for before an edition was added
+    /// never replaces the one asked for after.
+    private var generation = 0
 
     /// The genre pills: the genres the list holds, books wished for and
     /// editions awaited alike. One alone offers none.
@@ -41,15 +44,19 @@ final class WishlistViewModel {
     }
 
     func load() async {
+        generation += 1
+        let requested = generation
         isLoading = true
         errorMessage = nil
         do {
             let fetched = try await client.wishlist()
+            guard requested == generation else { return }
             withAnimation(wishlist.isEmpty ? nil : .smooth) { wishlist = fetched }
             loaded = true
             if let genre, !genres.contains(genre) { self.genre = nil }
             if let cache { Task.detached { cache.write(fetched) } }
         } catch {
+            guard requested == generation else { return }
             guard !isCancellation(error) else {
                 isLoading = false
                 return
