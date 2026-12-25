@@ -113,6 +113,9 @@ struct HomePage: View {
     /// A choice from a friend's recommendation's "+ Ajouter", or nil when it
     /// is taken back. Answers whether the server took it.
     var onTakeRecommendation: (ReceivedRecommendation, RecommendationTake?) async -> Bool = { _, _ in true }
+    /// A choice from a release's "+ Ajouter", or nil when its capsule takes
+    /// it back: answers whether the server took it.
+    var onTakeRelease: (HomeRelease, RecommendationTake?) async -> Bool = { _, _ in true }
     /// The play button of each audiobook open, in a build with the Audible
     /// player; nil for a book that plays nothing.
     var listeningState: (Book) -> ListeningButtonState? = { _ in nil }
@@ -167,6 +170,7 @@ struct HomePage: View {
                         choices: discoveryChoices,
                         onSeeRelease: { onAction(.seeRelease($0)) },
                         onUnseeRelease: { onAction(.unseeRelease($0)) },
+                        onTakeRelease: onTakeRelease,
                         onOpenAuthor: { onAction(.openAuthor($0)) },
                         onRate: { onAction(.showLibrary(LibraryRequest(filter: .status(.read)))) },
                         lastFinished: dashboard.lastFinished,

@@ -450,6 +450,7 @@ struct HomeScreen: View {
                     discoveryChoices: viewModel.discoveryChoices,
                     onPopularChoice: viewModel.choose,
                     onTakeRecommendation: viewModel.take,
+                    onTakeRelease: viewModel.take,
                     listeningState: { ListeningButtonState.of($0, player: player) },
                     isDownloaded: { book in
                         ListeningTitle(book: book).map { player?.downloads.isDownloaded($0.asin) == true } ?? false

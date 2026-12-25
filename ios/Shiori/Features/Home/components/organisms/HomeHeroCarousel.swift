@@ -222,6 +222,10 @@ struct HomeHeroCarousel: View {
     var onSeeRelease: (HomeRelease) -> Void = { _ in }
     /// The eye pressed again: the release comes back.
     var onUnseeRelease: (HomeRelease) -> Void = { _ in }
+    /// A choice from a release's "+ Ajouter", or nil when its capsule takes
+    /// it back. Answers whether the server took it: the button changes only
+    /// then.
+    var onTakeRelease: (HomeRelease, RecommendationTake?) async -> Bool = { _, _ in true }
     /// A release's author line: the author's page.
     var onOpenAuthor: (AuthorDestination) -> Void = { _ in }
     /// The books read, to rate them, from the page that asks for a rating:
@@ -279,6 +283,11 @@ struct HomeHeroCarousel: View {
     @State private var workingRecommendations: Set<ReceivedRecommendation.ID> = []
     @State private var refusedRecommendations: [ReceivedRecommendation.ID: Int] = [:]
     @State private var dismissedRecommendations: Set<ReceivedRecommendation.ID> = []
+    /// What the reader just made of each release from its "+ Ajouter", as
+    /// for a recommendation: nil kept once taken back.
+    @State private var takenReleases: [HomeRelease.ID: TakenState?] = [:]
+    @State private var workingReleases: Set<HomeRelease.ID> = []
+    @State private var refusedReleases: [HomeRelease.ID: Int] = [:]
     /// How tall each page's cover and text stand: the page shown sets the
     /// carousel's height, so a why is never cut and the buttons always sit
     /// as close under the cover as the dots under them.
@@ -429,46 +438,107 @@ struct HomeHeroCarousel: View {
             leafDate: release.date.flatMap { $0.count == 10 && ReleaseDateText.isUpcoming($0) ? $0 : nil },
             onOpen: { onOpenRelease(release) }
         ) {
-            GlassEffectContainer(spacing: 12) {
-                HStack(spacing: 12) {
-                    Button { onOpenRelease(release) } label: {
-                        // At its own width, as "Découvrir": a full-width
-                        // button weighed on the page.
-                        Label("Voir la sortie", systemImage: "calendar")
-                            .font(.headline)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .buttonStyle(.actionPrimary)
-                    // A release the reader wants out of the line says so in
-                    // words: the barred eye alone read as "not interested"
-                    // on a discovery. Pressed, it turns white and stays until
-                    // the reader leaves the page; pressed again, it comes back.
-                    Button {
-                        if isSeen {
-                            withAnimation(.snappy) { _ = self.seen.remove(release.id) }
-                            onUnseeRelease(release)
-                        } else {
-                            withAnimation(.snappy) { _ = self.seen.insert(release.id) }
-                            onSeeRelease(release)
-                        }
-                    } label: {
-                        Label(isSeen ? "Masquée" : "Ne plus afficher", systemImage: "eye.slash")
-                            .font(.headline)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .contentTransition(.interpolate)
-                    }
-                    .buttonStyle(isSeen ? .actionPrimary : .actionGlass)
-                    .animation(.snappy, value: isSeen)
-                    .sensoryFeedback(trigger: isSeen) { _, on in on ? .success : .impact(weight: .light) }
-                    .accessibilityLabel(Text(isSeen ? "Afficher à nouveau" : "Ne plus afficher"))
-                    .accessibilityIdentifier("home-release-seen")
-                }
-                .controlSize(.large)
+            // "+ Ajouter" in words where the row holds it, the round "+" where
+            // it does not: a 375-pt iPhone in French, a larger text size.
+            ViewThatFits(in: .horizontal) {
+                releaseButtons(release, isSeen: isSeen, isRound: false)
+                releaseButtons(release, isSeen: isSeen, isRound: true)
             }
+            .controlSize(.large)
             // The row keeps to the left edge, as the discovery's does.
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// "Voir la sortie", white, then "+ Ajouter" on glass with the menu every
+    /// book the reader does not hold opens, then the closed eye alone, which
+    /// takes the release out of the line; all three to the left. No
+    /// GlassEffectContainer: a menu opened from inside one loses a moving tap
+    /// on a row over a neighbouring button.
+    private func releaseButtons(_ release: HomeRelease, isSeen: Bool, isRound: Bool) -> some View {
+        let done = taken(release)
+        return HStack(spacing: 12) {
+            Button { onOpenRelease(release) } label: {
+                // At its own width, as "Découvrir": a full-width button
+                // weighed on the page.
+                Label("Voir la sortie", systemImage: "calendar")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .buttonStyle(.heroProminent)
+            AddMenuButton(
+                size: .page,
+                isRound: isRound,
+                isGlass: true,
+                saysDoneByIcon: isRound,
+                done: done,
+                isDisabled: done == nil && release.draft == nil,
+                refusals: refusedReleases[release.id] ?? 0,
+                onUndo: canUndo(release) ? { take(release, nil) } : nil
+            ) {
+                BookAddMenuItems(
+                    formats: release.takenFormats,
+                    owned: false,
+                    awaitable: [],
+                    onAdd: { status, format in take(release, .add(status, format)) },
+                    onAwait: { format in take(release, .awaitEdition(format)) },
+                    onWish: { format in take(release, .wish(format)) }
+                )
+            }
+            .accessibilityIdentifier("home-release-add")
+            // Pressed, it fills white and stays until the reader leaves the
+            // page; pressed again, the release comes back.
+            ActionToggle(
+                isOn: isSeen,
+                symbol: "eye.slash",
+                turnOnLabel: "Ne plus afficher",
+                turnOffLabel: "Afficher à nouveau",
+                size: 50,
+                gesture: .blink
+            ) { hide in
+                if hide {
+                    withAnimation(.snappy) { _ = self.seen.insert(release.id) }
+                    onSeeRelease(release)
+                } else {
+                    withAnimation(.snappy) { _ = self.seen.remove(release.id) }
+                    onUnseeRelease(release)
+                }
+            }
+            .accessibilityIdentifier("home-release-seen")
+        }
+    }
+
+    /// What the reader made of a release: the choice made here, or the
+    /// edition it awaited already.
+    private func taken(_ release: HomeRelease) -> TakenState? {
+        if let local = takenReleases[release.id] { return local }
+        return release.awaitedState
+    }
+
+    /// A choice made here is taken back from here, and so is an edition
+    /// awaited before: its capsule offers to stop awaiting it.
+    private func canUndo(_ release: HomeRelease) -> Bool {
+        if let local = takenReleases[release.id] { return local != nil }
+        return release.awaitedState != nil
+    }
+
+    /// As a recommendation's: said once the menu folded, sent behind it
+    /// without a ring; refused, the button goes back and shakes.
+    private func take(_ release: HomeRelease, _ choice: RecommendationTake?) {
+        let id = release.id
+        guard !workingReleases.contains(id) else { return }
+        workingReleases.insert(id)
+        let before = takenReleases[id]
+        Task {
+            let accepted = Task { await onTakeRelease(release, choice) }
+            if choice != nil { try? await Task.sleep(for: .addMenuFold) }
+            takenReleases[id] = .some(choice?.taken)
+            if !(await accepted.value) {
+                takenReleases[id] = before
+                refusedReleases[id, default: 0] += 1
+            }
+            workingReleases.remove(id)
         }
     }
 

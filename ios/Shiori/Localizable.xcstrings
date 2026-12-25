@@ -13049,22 +13049,6 @@
         }
       }
     },
-    "Masquée" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hidden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masquée"
-          }
-        }
-      }
-    },
     "Matilda" : {
       "localizations" : {
         "en" : {

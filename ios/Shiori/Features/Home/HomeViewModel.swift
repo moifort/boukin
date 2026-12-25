@@ -234,6 +234,45 @@ final class HomeViewModel {
         }
     }
 
+    /// What the hero's "+ Ajouter" made of each release, with the id of what
+    /// it made, which its capsule takes back.
+    private var releaseTakes: [HomeRelease.ID: (RecommendationTake, String)] = [:]
+
+    /// A choice from a release's "+ Ajouter", or nil when its capsule takes
+    /// the last one back: what was made here, or the edition awaited before.
+    /// Says whether the server took it; the button changes only then.
+    func take(_ release: HomeRelease, _ choice: RecommendationTake?) async -> Bool {
+        do {
+            switch choice {
+            case let .add(status, format):
+                guard let draft = release.draft else { return false }
+                let id = try await client.addBook(draft.taken(as: format, status == .read ? .read : .toRead))
+                releaseTakes[release.id] = (.add(status, format), id)
+            case let .wish(format):
+                guard let draft = release.draft else { return false }
+                releaseTakes[release.id] = (.wish(format), try await client.wish(draft.wished(as: format)))
+            case let .awaitEdition(format):
+                guard let draft = release.draft else { return false }
+                releaseTakes[release.id] = (.awaitEdition(format), try await client.awaitEdition(draft, format))
+            case nil:
+                if let made = releaseTakes[release.id] {
+                    switch made.0 {
+                    case .add: try await client.deleteBook(made.1)
+                    case .wish: try await client.removeWish(made.1)
+                    case .awaitEdition: try await client.stopAwaiting(made.1)
+                    }
+                    releaseTakes[release.id] = nil
+                } else if case let .awaited(edition) = release {
+                    try await client.stopAwaiting(edition.id)
+                }
+            }
+            return true
+        } catch {
+            actionError = reportError(error)
+            return false
+        }
+    }
+
     /// The hero's eye on a friend's recommendation: it stays on the page,
     /// black and white, until the reader leaves it.
     func dismiss(_ recommendation: ReceivedRecommendation, dismissed: Bool) {
