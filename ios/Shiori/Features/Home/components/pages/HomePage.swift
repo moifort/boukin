@@ -75,8 +75,9 @@ struct HomePage: View {
     /// The books friends recommended that lead the hero.
     var recommendations: [ReceivedRecommendation] = []
     var releases: [HomeRelease] = []
-    /// The wishlist's latest books, under the pile, and how many it holds.
-    var wishes = LatestWishes()
+    /// The wishlist under the pile: its latest wishes and the editions
+    /// awaited, of which the rail shows the last added.
+    var wishlist = Wishlist()
     /// The releases the reader marked seen: the carousel leaves them out.
     var seenReleases: Set<HomeRelease.ID> = []
     /// Changed when a release alert is tapped: the page goes back to its top
@@ -465,31 +466,46 @@ struct HomePage: View {
         }
     }
 
-    /// The wishlist's latest books, the last wished first, each under where
-    /// it came from: the friend, the award, "Découverte".
+    /// The wishlist's last added, as its own "Récemment ajoutés": wishes and
+    /// editions awaited together, out or not, the latest first, each under
+    /// where it came from — the friend, the award, "Découverte" — or an
+    /// edition announced under its day. One not to be had yet is greyed.
     @ViewBuilder private var wishRow: some View {
-        if !wishes.wishes.isEmpty {
+        let entries = wishlist.recentlyAdded
+        if !entries.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 RowHeader(title: "Liste d'envies", style: headerStyle) {
                     onAction(.showLibrary(LibraryRequest(opensWishlist: true)))
                 }
                 if isCompact {
-                    PosterRow(
-                        items: wishes.wishes.map { wish in
-                            .init(book: wish.cover, caption: wish.originCaption) { onAction(.openWish(wish)) }
-                        }
-                    ) { _ in }
+                    PosterRow(items: entries.map(wishItem)) { _ in }
                 } else {
                     CoverRow(
-                        items: wishes.wishes.map { .init(book: $0.cover, caption: $0.originCaption) }
+                        items: entries.map { .init(book: $0.cover, caption: $0.homeFoot) }
                     ) { book in
-                        if let wish = wishes.wishes.first(where: { $0.cover.id == book.id }) {
-                            onAction(.openWish(wish))
-                        }
+                        if let entry = entries.first(where: { $0.cover.id == book.id }) { open(entry) }
                     }
                 }
             }
             .accessibilityIdentifier("home-wishes")
+        }
+    }
+
+    private func wishItem(_ entry: WishlistEntry) -> PosterRow.Item {
+        let unavailable = entry.isUnavailable
+        return PosterRow.Item(
+            book: entry.cover,
+            caption: entry.homeFoot,
+            greyed: unavailable,
+            spokenState: unavailable ? String(localized: "Indisponible") : nil,
+            open: { open(entry) }
+        )
+    }
+
+    private func open(_ entry: WishlistEntry) {
+        switch entry {
+        case let .wish(wish): onAction(.openWish(wish))
+        case let .edition(edition): onAction(.openRelease(.awaited(edition)))
         }
     }
 
@@ -832,13 +848,13 @@ extension Dashboard {
 
 #Preview("With data") {
     NavigationStack {
-        HomePage(dashboard: .preview, wishes: .preview, discoveries: .preview) { _ in }
+        HomePage(dashboard: .preview, wishlist: .preview, discoveries: .preview) { _ in }
     }
 }
 
 #Preview("Phone") {
     NavigationStack {
-        HomePage(dashboard: .preview, wishes: .preview, discoveries: .preview, isCompact: true) { _ in }
+        HomePage(dashboard: .preview, wishlist: .preview, discoveries: .preview, isCompact: true) { _ in }
     }
 }
 

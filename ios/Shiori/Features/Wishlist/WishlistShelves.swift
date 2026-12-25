@@ -180,6 +180,19 @@ extension WishlistEntry {
     /// says, whatever the page is narrowed to — one rule for both.
     var mosaicFoot: WishlistFoot { foot(in: .source(source)) }
 
+    /// At its foot in the home's rail, which no header sorts by way in: where
+    /// it came from, "Camille", "Découverte", "Bibliothèque" — an edition
+    /// announced says its day instead.
+    var homeFoot: String {
+        switch self {
+        case let .wish(wish): return wish.originCaption
+        case let .edition(edition):
+            if let date = edition.announcedDate { return ReleaseDateText.short(date) }
+            if edition.source == .friend, let friend = edition.recommendedBy { return friend }
+            return edition.source.caption()
+        }
+    }
+
     /// An edition awaited with no day to come out on: drawn greyed, as a
     /// volume a series still lacks. One dated stays bright under its day.
     var isUnavailable: Bool {

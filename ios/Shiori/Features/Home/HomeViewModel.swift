@@ -85,6 +85,9 @@ final class HomeViewModel {
     private(set) var recommendations: [ReceivedRecommendation] = []
     /// The wishlist's latest books, the rail under the pile.
     private(set) var wishes = LatestWishes()
+    /// The editions the reader awaits, out or not: the releases draw them,
+    /// and the wishlist's rail sets them among the wishes.
+    private(set) var awaited: [AwaitedEdition] = []
     /// What the hero's "+ Ajouter" made of each recommendation, with the id
     /// of what it made — the book, the wish, the edition awaited — which its
     /// capsule takes back.
@@ -173,7 +176,7 @@ final class HomeViewModel {
         // Side by side with the figures, and never in their way: a section
         // that could not be brought up to date keeps what it last showed.
         let client = client
-        async let releases = Self.fetchReleases(client)
+        async let releases = Self.fetchReleaseSources(client)
         async let recommended = try? client.recommendations()
         async let wished = try? client.latestWishes()
         do {
@@ -305,10 +308,17 @@ final class HomeViewModel {
         return try await client.dashboard()
     }
 
-    /// The releases, when they came back, replace the ones on screen and are
-    /// kept for the next launch.
-    private func keep(releases: [HomeRelease]?, publish: Bool = true) {
-        guard let releases else { return }
+    /// Release sources that came back redraw the releases and the editions
+    /// awaited of the wishlist's rail; a failure keeps both on screen.
+    private func keep(releases sources: HomeReleaseSources?, publish: Bool = true) {
+        guard let sources else { return }
+        if sources.awaited != awaited { withAnimation(.smooth) { awaited = sources.awaited } }
+        keep(releases: Self.releases(of: sources), publish: publish)
+    }
+
+    /// The releases replace the ones on screen and are kept for the next
+    /// launch.
+    private func keep(releases: [HomeRelease], publish: Bool) {
         withAnimation(.smooth) { self.releases = releases }
         if publish { publishWidgets() }
         if let cache = releasesCache { Task.detached { cache.write(releases) } }
@@ -471,18 +481,15 @@ final class HomeViewModel {
     /// The releases alone, when an edition was awaited or given up: the
     /// figures around them have not moved.
     func reloadReleases() async {
-        keep(releases: await Self.fetchReleases(client))
+        keep(releases: await Self.fetchReleaseSources(client))
     }
 
     /// Découvrir's rows in both formats and the editions the reader awaits: the
     /// volumes and the editions awaited out in the last month, the newest
     /// first, then the volumes and the editions awaited still to come, the
     /// soonest first. An edition awaited moves from one to the other the day
-    /// it comes out, rather than leaving the card. Nil when either format of
-    /// the rows could not be read; the editions awaited are left out when they
-    /// could not.
-    private static func fetchReleases(_ client: HomeClient) async -> [HomeRelease]? {
-        guard let sources = await fetchReleaseSources(client) else { return nil }
+    /// it comes out, rather than leaving the card.
+    private static func releases(of sources: HomeReleaseSources) -> [HomeRelease] {
         let rows = sources.books.rows + sources.audiobooks.rows
         let awaited = sources.awaited
         let recentVolumes = rows

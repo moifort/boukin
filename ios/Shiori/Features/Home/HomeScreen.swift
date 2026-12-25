@@ -435,7 +435,7 @@ struct HomeScreen: View {
                     dashboard: dashboard,
                     recommendations: viewModel.recommendations,
                     releases: viewModel.releases,
-                    wishes: viewModel.wishes,
+                    wishlist: Wishlist(wishes: viewModel.wishes.wishes, awaited: viewModel.awaited),
                     seenReleases: viewModel.hiddenReleases,
                     heroFocus: heroFocus,
                     prompt: viewModel.shownPrompt,

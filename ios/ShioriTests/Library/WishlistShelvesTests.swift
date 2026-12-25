@@ -133,6 +133,25 @@ struct WishlistShelvesTests {
         #expect(WishlistEntry.edition(friend).mosaicFoot == WishlistFoot(text: "Léa"))
     }
 
+    // MARK: - A cover's foot in the home's rail
+
+    @Test func theHomeRailSaysWhereABookCameFromNeverItsGenre() {
+        #expect(wish(.friend, label: "Camille").homeFoot == "Camille")
+        #expect(wish(.discovery, genre: .scienceFiction).homeFoot == WishlistSource.discovery.caption())
+        var mine = edition("mine", state: .unannounced)
+        mine.release.genre = .fantasy
+        #expect(WishlistEntry.edition(mine).homeFoot == WishlistSource.library.caption())
+        let friend = edition("friend", state: .unannounced, recommendedBy: "Camille")
+        #expect(WishlistEntry.edition(friend).homeFoot == "Camille")
+    }
+
+    @Test func theHomeRailSaysAnAnnouncedEditionsDay() {
+        let dated = WishlistEntry.edition(edition("dated", state: .announced, date: "2099-02-12", recommendedBy: "Camille"))
+        #expect(dated.homeFoot == ReleaseDateText.short("2099-02-12"))
+    }
+
+    // MARK: - The mosaic after the calendar
+
     @Test func theMosaicSaysAnAnnouncedEditionsDayAfterTheCalendar() {
         let dated = WishlistEntry.edition(edition("dated", state: .announced, date: "2099-02-12"))
         #expect(dated.mosaicFoot == WishlistFoot(text: ReleaseDateText.short("2099-02-12")))
