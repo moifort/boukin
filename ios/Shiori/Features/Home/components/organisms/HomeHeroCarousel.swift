@@ -146,8 +146,9 @@ enum HomeHeroItem: Identifiable {
 
     /// What a release's badge says, as near as the day allows: "Sortie
     /// aujourd'hui", "Sortie hier", "Sortie avant-hier", "Sortie cette
-    /// semaine", "Sortie ce mois-ci", "Sort demain", "Sort mardi", and "Sort
-    /// lundi prochain" once the day lies past the end of this calendar week.
+    /// semaine", "Sortie ce mois-ci", "Sortie en octobre" once that month is
+    /// over, "Sort demain", "Sort mardi", and "Sort lundi prochain" once the
+    /// day lies past the end of this calendar week.
     static func releaseBadge(_ date: String, today: Date = .now) -> String {
         guard date.count == 10, let days = daysFromToday(date, today: today) else {
             return date == localMonth(today)
@@ -159,7 +160,12 @@ enum HomeHeroItem: Identifiable {
         case -1: return String(localized: "Sortie hier")
         case -2: return String(localized: "Sortie avant-hier")
         case -recentWindow ... -3: return String(localized: "Sortie cette semaine")
-        case ..<0: return String(localized: "Sortie ce mois-ci")
+        // An alert tapped keeps its release in the line past the turn of the
+        // month: the badge then names the month it came out in.
+        case ..<0 where date.hasPrefix(localMonth(today)): return String(localized: "Sortie ce mois-ci")
+        case ..<0:
+            let day = Calendar.current.date(byAdding: .day, value: days, to: today) ?? today
+            return String(localized: "Sortie en \(day.formatted(.dateTime.month(.wide)))")
         case 1: return String(localized: "Sort demain")
         default:
             let day = Calendar.current.date(byAdding: .day, value: days, to: today) ?? today

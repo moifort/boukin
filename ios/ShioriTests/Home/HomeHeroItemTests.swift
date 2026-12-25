@@ -175,6 +175,12 @@ struct HomeHeroItemTests {
         #expect(HomeHeroItem.releaseBadge(date, today: today) == String(localized: String.LocalizationValue(badge)))
     }
 
+    /// Kept in the line by its alert past the turn of the month.
+    @Test func namesTheMonthOnceItIsOver() {
+        let september = Calendar.current.date(byAdding: .month, value: -1, to: today)!.formatted(.dateTime.month(.wide))
+        #expect(HomeHeroItem.releaseBadge("2026-09-30", today: today) == String(localized: "Sortie en \(september)"))
+    }
+
     @Test func namesTheDayWithinTheWeek() {
         let friday = HomeHeroItem.releaseBadge("2026-10-30", today: today)
         let weekday = Calendar.current.date(byAdding: .day, value: 2, to: today)!.formatted(.dateTime.weekday(.wide))

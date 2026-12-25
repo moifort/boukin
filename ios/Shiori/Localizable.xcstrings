@@ -18617,6 +18617,22 @@
         }
       }
     },
+    "Sortie en %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out in %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortie en %@"
+          }
+        }
+      }
+    },
     "Sortie hier" : {
       "localizations" : {
         "en" : {
