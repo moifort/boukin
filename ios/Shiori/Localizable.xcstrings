@@ -17017,6 +17017,54 @@
         }
       }
     },
+    "Renvoie l’invitation à partager vos bibliothèques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends the invitation to share your libraries again"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renvoie l’invitation à partager vos bibliothèques"
+          }
+        }
+      }
+    },
+    "Renvoyer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resend"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renvoyer"
+          }
+        }
+      }
+    },
+    "Renvoyer l’invitation à %@ ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resend the invitation to %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renvoyer l’invitation à %@ ?"
+          }
+        }
+      }
+    },
     "Replier la file" : {
       "localizations" : {
         "en" : {

@@ -23,6 +23,7 @@ struct FriendScreen: View {
     @State private var route: FriendsRoute?
     @State private var openFriend: FriendPageDestination?
     @State private var inviteError: String?
+    @State private var resentTrigger = 0
 
     /// What the page showed last, its people included.
     private struct Snapshot: Codable, Sendable {
@@ -91,6 +92,7 @@ struct FriendScreen: View {
             }
         }
         .task { await load() }
+        .sensoryFeedback(.success, trigger: resentTrigger)
         .alert(
             "Invitation non envoyée",
             isPresented: Binding(get: { inviteError != nil }, set: { if !$0 { inviteError = nil } })
@@ -109,18 +111,27 @@ struct FriendScreen: View {
     }
 
     /// Sends the reader's invitation, said under their name at once and taken
-    /// back when the server refuses it.
+    /// back when the server refuses it. Sent again to somebody already invited:
+    /// nothing to draw, a success haptic says it left, and a refusal leaves them
+    /// invited.
     private func invite(_ person: FriendOfFriend) async {
         guard let userId = person.userId,
               let index = friendsOfFriend.firstIndex(where: { $0.id == person.id }) else { return }
-        withAnimation(.smooth) { friendsOfFriend[index].invited = true }
+        let resending = friendsOfFriend[index].invited
+        if resending {
+            resentTrigger += 1
+        } else {
+            withAnimation(.smooth) { friendsOfFriend[index].invited = true }
+        }
         do {
             try await client.inviteFriendOfFriend(friendId, userId)
         } catch {
             guard !isCancellation(error) else { return }
-            withAnimation(.smooth) {
-                if let index = friendsOfFriend.firstIndex(where: { $0.id == person.id }) {
-                    friendsOfFriend[index].invited = false
+            if !resending {
+                withAnimation(.smooth) {
+                    if let index = friendsOfFriend.firstIndex(where: { $0.id == person.id }) {
+                        friendsOfFriend[index].invited = false
+                    }
                 }
             }
             inviteError = reportError(error)

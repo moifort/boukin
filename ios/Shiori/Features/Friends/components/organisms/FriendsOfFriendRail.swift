@@ -3,7 +3,8 @@ import SwiftUI
 /// The people a friend shares with, under the rows of their page, titled
 /// « Amis »: an avatar and a first name each, the reader's own friends first.
 /// One of the reader's friends opens their page; anybody else is offered the
-/// reader's invitation, sent once confirmed and said under their name.
+/// reader's invitation, sent once confirmed and said under their name, and
+/// offered again, to send it anew, once it went.
 struct FriendsOfFriendRail: View {
     /// The friend whose page this is, for VoiceOver.
     let name: String
@@ -30,7 +31,9 @@ struct FriendsOfFriendRail: View {
                             Button { onOpen(person) } label: { cell(person) }
                                 .buttonStyle(.plain)
                         } else if person.invited {
-                            cell(person)
+                            Button { inviting = person } label: { cell(person) }
+                                .buttonStyle(.plain)
+                                .accessibilityHint(Text("Renvoie l’invitation à partager vos bibliothèques"))
                         } else {
                             Button { inviting = person } label: { cell(person) }
                                 .buttonStyle(.plain)
@@ -51,15 +54,22 @@ struct FriendsOfFriendRail: View {
                 .overlay(alignment: .bottomTrailing) { badge(person) }
                 // Asked over the avatar touched, its popover pointing at it.
                 .confirmationDialog(
-                    Text("Inviter \(person.displayName) ?"),
+                    person.invited
+                        ? Text("Renvoyer l’invitation à \(person.displayName) ?")
+                        : Text("Inviter \(person.displayName) ?"),
                     isPresented: Binding(
                         get: { inviting?.id == person.id },
                         set: { if !$0, inviting?.id == person.id { inviting = nil } }
                     ),
                     titleVisibility: .visible
                 ) {
-                    Button("Envoyer l’invitation") { onInvite(person) }
-                        .accessibilityIdentifier("friend-of-friend-invite")
+                    if person.invited {
+                        Button("Renvoyer") { onInvite(person) }
+                            .accessibilityIdentifier("friend-of-friend-resend")
+                    } else {
+                        Button("Envoyer l’invitation") { onInvite(person) }
+                            .accessibilityIdentifier("friend-of-friend-invite")
+                    }
                 }
             Text(person.displayName)
                 .font(.caption.weight(.medium))
@@ -98,6 +108,18 @@ struct FriendsOfFriendRail: View {
                 .accessibilityHidden(true)
         }
     }
+}
+
+#Preview("Renvoyer") {
+    FriendsOfFriendRail(
+        name: "Camille",
+        people: FriendOfFriend.previews,
+        onOpen: { _ in },
+        shownInviting: FriendOfFriend.previews.first(where: \.invited)
+    )
+    .padding(.vertical, 160)
+    .background(.black)
+    .environment(\.colorScheme, .dark)
 }
 
 #Preview {
