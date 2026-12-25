@@ -43,6 +43,8 @@ fun FormSection(
     header: String? = null,
     footer: String? = null,
     modifier: Modifier = Modifier,
+    /** The footer says what went wrong: in red. */
+    footerIsError: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = Shiori.colors
@@ -52,7 +54,7 @@ fun FormSection(
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(colors.secondaryGroupedBackground), content = content)
         if (footer != null) {
-            Text(footer, style = Shiori.type.footnote, color = colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp))
+            Text(footer, style = Shiori.type.footnote, color = if (footerIsError) colors.red else colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp))
         }
     }
 }

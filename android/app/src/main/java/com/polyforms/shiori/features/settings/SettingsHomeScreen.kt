@@ -41,17 +41,19 @@ import com.polyforms.shiori.features.subscription.LocalSubscriptionStore
 import com.polyforms.shiori.features.subscription.components.pages.PremiumSheet
 import com.polyforms.shiori.features.subscription.components.pages.PremiumTrigger
 import com.polyforms.shiori.shared.L
-import com.polyforms.shiori.shared.NotificationAuthorization
+
 import com.polyforms.shiori.shared.PushRegistrar
 import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.ScreenBar
+import com.polyforms.shiori.shared.platform.shareFile
 import com.polyforms.shiori.shared.platform.currentNavigator
 import com.polyforms.shiori.shared.reportError
 import com.polyforms.shiori.shared.sendFeedback
 import kotlinx.coroutines.launch
+import java.io.File
 
-/** The settings, connected: each page they open, a word to us. */
+/** The settings, connected: each page they open, the export of the library, a word to us. */
 @Composable
 fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
     val navigator = currentNavigator
@@ -61,10 +63,30 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
     var source by remember { mutableStateOf<ImportSource?>(null) }
     var goodreads by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf(false) }
-    var blocked by remember { mutableStateOf(PushRegistrar.authorization() == NotificationAuthorization.DENIED) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { blocked = PushRegistrar.authorization() == NotificationAuthorization.DENIED }
+    var notifications by remember { mutableStateOf(PushRegistrar.authorization()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { notifications = PushRegistrar.authorization() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val export = remember { LibraryExportViewModel(File(context.cacheDir, LibraryExportViewModel.FOLDER)) }
+    // An import closes back onto the settings: the first book makes the export possible.
+    val importShown = source != null || goodreads
+    LaunchedEffect(importShown) { if (!importShown) export.load() }
+    LaunchedEffect(export.file) {
+        val file = export.file ?: return@LaunchedEffect
+        export.file = null
+        context.shareFile(file, "text/csv")
+    }
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        SettingsHomePage(account.firstName, account.avatar, session.user?.displayName ?: session.user?.email, store.isPremium, blocked, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString()) { action ->
+        SettingsHomePage(
+            account.firstName,
+            account.avatar,
+            session.user?.displayName ?: session.user?.email,
+            store.isPremium,
+            notifications,
+            export.state,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE.toString(),
+        ) { action ->
             when (action) {
                 is SettingsHomeAction.Open -> navigator.push {
                     when (action.destination) {
@@ -76,6 +98,7 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
                 SettingsHomeAction.ShowFeedback -> feedback = true
                 is SettingsHomeAction.OpenSource -> source = action.source
                 SettingsHomeAction.OpenGoodreads -> goodreads = true
+                SettingsHomeAction.ExportLibrary -> scope.launch { export.export() }
             }
         }
         ScreenBar(title = L("Réglages"), onClose = onClose)
@@ -186,10 +209,14 @@ fun NotificationSettingsScreen(onClose: (() -> Unit)? = null) {
         }
     }
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        NotificationSettingsPage(settings, authorization == NotificationAuthorization.DENIED, error, saving) { action ->
+        NotificationSettingsPage(settings, authorization, error, saving) { action ->
             when (action) {
                 is NotificationSettingsAction.Set -> scope.launch { set(listOf(action.kind), action.enabled) }
                 is NotificationSettingsAction.SilenceAll -> scope.launch { set(AlertKind.entries, !action.silenced) }
+                NotificationSettingsAction.Allow -> scope.launch {
+                    PushRegistrar.requestPermission()
+                    authorization = PushRegistrar.authorization()
+                }
                 NotificationSettingsAction.OpenSystemSettings -> context.startActivity(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )

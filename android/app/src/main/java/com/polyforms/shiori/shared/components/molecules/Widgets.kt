@@ -35,6 +35,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
@@ -42,7 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.styles.Shiori
-import com.polyforms.shiori.shared.components.styles.ShioriVerticalDivider
+
 import com.polyforms.shiori.shared.components.styles.Symbol
 import com.polyforms.shiori.shared.components.styles.plainClickable
 import java.text.NumberFormat
@@ -122,41 +128,82 @@ private fun SketchLines(widths: List<Float>, color: Color) {
     }
 }
 
-/** One figure of a line: "83" over "LUS". */
-/**
- * A figure and its label. [startsGroup] opens a group of its own: the hairline before it stands
- * taller and firmer, with more room around it, so two kinds of figure read apart (the year's, then
- * the library's).
- */
-data class Figure(val value: String, val label: String, val startsGroup: Boolean = false)
+/** A figure and its label: "83" over "LUS". */
+data class Figure(val value: String, val label: String)
 
-/** Figures side by side, split by hairlines; scrolls when they do not fit. */
+/**
+ * The width each figure takes on a line: the same for all, but for one whose words need more, which
+ * keeps its own while the others share the rest. Null when the line cannot hold them all.
+ */
+internal fun figureWidths(needs: List<Float>, available: Float): List<Float>? {
+    if (needs.sum() > available) return null
+    val widths = needs.toMutableList()
+    var sharing = needs.indices.toList()
+    var room = available
+    while (sharing.isNotEmpty()) {
+        val share = room / sharing.size
+        val wider = sharing.filter { needs[it] > share }
+        if (wider.isEmpty()) {
+            sharing.forEach { widths[it] = share }
+            break
+        }
+        room -= wider.sumOf { needs[it].toDouble() }.toFloat()
+        sharing = sharing - wider.toSet()
+    }
+    return widths
+}
+
+/** Figures side by side, spread evenly over the width and split by hairlines; scrolls when they do not fit. */
 @Composable
 fun FiguresLine(items: List<Figure>) {
-    val colors = Shiori.colors
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEachIndexed { index, item ->
-            if (index > 0) {
-                if (item.startsGroup) {
-                    Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(38.dp).background(colors.label.copy(alpha = 0.35f)))
-                } else {
-                    ShioriVerticalDivider(Modifier.height(30.dp).padding(horizontal = 8.dp))
-                }
+    val valueStyle = Shiori.type.title2
+    val labelStyle = Shiori.type.caption2.copy(fontWeight = FontWeight.SemiBold)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val available = maxWidth
+        val widths = remember(items, available, density, valueStyle, labelStyle) {
+            val padding = with(density) { 8.dp.toPx() }
+            val needs = items.map { item ->
+                maxOf(measurer.measure(item.value, valueStyle).size.width, measurer.measure(item.label.uppercase(), labelStyle).size.width) + padding + 1
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(item.value, style = Shiori.type.title2, color = colors.label)
-                Text(
-                    item.label.uppercase(),
-                    style = Shiori.type.caption2.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.secondaryLabel,
-                    maxLines = 1,
-                )
+            figureWidths(needs, with(density) { available.toPx() })
+        }
+        if (widths != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                items.forEachIndexed { index, item -> FigureColumn(item, index > 0, 4.dp, Modifier.width(with(density) { widths[index].toDp() })) }
+            }
+        } else {
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                items.forEachIndexed { index, item -> FigureColumn(item, index > 0, 16.dp) }
             }
         }
+    }
+}
+
+/** One figure of the line, the hairline on its boundary with the one before, in the middle of its height. */
+@Composable
+private fun FigureColumn(item: Figure, hasHairline: Boolean, inset: Dp, modifier: Modifier = Modifier) {
+    val colors = Shiori.colors
+    val separator = colors.separator
+    Column(
+        modifier
+            .drawBehind {
+                if (!hasHairline) return@drawBehind
+                val half = 15.dp.toPx()
+                drawLine(separator, Offset(0f, center.y - half), Offset(0f, center.y + half), 0.5.dp.toPx())
+            }
+            .padding(horizontal = inset),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(item.value, style = Shiori.type.title2, color = colors.label, maxLines = 1)
+        Text(
+            item.label.uppercase(),
+            style = Shiori.type.caption2.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.secondaryLabel,
+            maxLines = 1,
+        )
     }
 }
 

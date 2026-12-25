@@ -98,12 +98,12 @@ fun HomeFiguresLine(
 ) {
     val number = NumberFormat.getIntegerInstance()
     val items = buildList {
-        // The year's figures first, then the library's after a firmer hairline: read, pages and
-        // hours belong to the year, favourites and the pile to the shelf.
+        // The year's figures first, then the library's: read, pages and hours belong to the year,
+        // favourites and the pile to the shelf.
         add(Figure(number.format(readCount), L("lus en %@", year.toString())))
         if (pagesRead > 0 || showsPagesAtZero) add(Figure(Figures.compact(pagesRead), L("pages")))
         if (hoursListened > 0) add(Figure("${number.format(hoursListened)}h", L("écoutées")))
-        add(Figure(number.format(favoriteCount), L("favoris"), startsGroup = true))
+        add(Figure(number.format(favoriteCount), L("favoris")))
         add(Figure(number.format(toReadCount), L("à lire")))
     }
     Box(modifier.plainClickable(onClick = onTap)) { FiguresLine(items) }

@@ -51,7 +51,10 @@ fun AwaitedMark() {
     Icon(Symbol("binoculars"), L("Suivi"), Modifier.size(16.dp), tint = Shiori.colors.secondaryLabel)
 }
 
-/** White capitals in a white outline on a cover: "EN", "AUDIO". */
+/**
+ * Capitals in their own outline: "EN", "AUDIO". White on the glass of a cover; without glass they sit
+ * under a title, on the page's wash, and take its ink.
+ */
 @Composable
 fun OutlinedTag(
     text: String,
@@ -62,11 +65,12 @@ fun OutlinedTag(
     trailingSymbol: String? = null,
 ) {
     val shape = RoundedCornerShape(3.dp)
-    val color = Color.White.copy(alpha = 0.9f)
+    val ink = if (isFrosted) Color.White else Shiori.colors.label
+    val color = ink.copy(alpha = 0.9f)
     Row(
         Modifier
             .then(if (isFrosted) Modifier.ultraThinDark(shape) else Modifier)
-            .border(1.dp, Color.White.copy(alpha = 0.75f), shape)
+            .border(1.dp, ink.copy(alpha = 0.75f), shape)
             .padding(horizontal = 4.dp, vertical = 1.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,

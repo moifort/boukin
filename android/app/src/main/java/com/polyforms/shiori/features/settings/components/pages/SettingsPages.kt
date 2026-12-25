@@ -40,7 +40,9 @@ import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.import.ImportSource
 import com.polyforms.shiori.features.settings.AlertKind
 import com.polyforms.shiori.features.settings.ChangelogEntry
+import com.polyforms.shiori.features.settings.LibraryExportState
 import com.polyforms.shiori.features.settings.NotificationSettings
+import com.polyforms.shiori.shared.NotificationAuthorization
 import com.polyforms.shiori.shared.DateText
 import com.polyforms.shiori.shared.FeedbackKind
 import com.polyforms.shiori.shared.L
@@ -90,23 +92,36 @@ private fun SettingsColumn(content: @Composable () -> Unit) {
  * glyph in its ink, the same pair as `PremiumBadge`, the one coloured mark of the app.
  */
 @Composable
-fun SettingsRow(icon: String, title: String, subtitle: String?, divider: Boolean = true, logo: Int? = null, isGold: Boolean = false, onClick: () -> Unit) {
+fun SettingsRow(
+    icon: String,
+    title: String,
+    subtitle: String?,
+    divider: Boolean = true,
+    logo: Int? = null,
+    isGold: Boolean = false,
+    /** Out of reach for now: the icon and the title fade, while the subtitle, which says why, reads as on any other row. */
+    isUnavailable: Boolean = false,
+    /** What stands at the row's end, in place of the chevron of a row that opens a page. */
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)?,
+) {
     val colors = Shiori.colors
+    val ink = if (isUnavailable) colors.tertiaryLabel else colors.label
     FormRow(divider = divider, onClick = onClick) {
         val badge = if (isGold) Modifier.background(PremiumGold.gradient, RoundedCornerShape(6.dp)) else Modifier.background(colors.tertiaryFill, RoundedCornerShape(6.dp))
         Box(Modifier.size(28.dp).then(badge), contentAlignment = Alignment.Center) {
             // Monochrome like every icon, the glyph in the text's colour, but for the subscription's gold.
             if (logo != null) {
-                Icon(painterResource(logo), null, Modifier.size(17.dp), tint = colors.label)
+                Icon(painterResource(logo), null, Modifier.size(17.dp), tint = ink)
             } else {
-                Icon(Symbol(icon), null, Modifier.size(14.dp), tint = if (isGold) PremiumGold.ink else colors.label)
+                Icon(Symbol(icon), null, Modifier.size(14.dp), tint = if (isGold) PremiumGold.ink else ink)
             }
         }
         Column(Modifier.weight(1f).padding(start = 14.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = Shiori.type.body, color = colors.label)
+            Text(title, style = Shiori.type.body, color = ink)
             subtitle?.let { Text(it, style = Shiori.type.footnote, color = colors.secondaryLabel) }
         }
-        Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = colors.tertiaryLabel)
+        if (trailing != null) trailing() else Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = colors.tertiaryLabel)
     }
 }
 
@@ -139,18 +154,37 @@ sealed interface SettingsHomeAction {
     data object ShowFeedback : SettingsHomeAction
     data class OpenSource(val source: ImportSource) : SettingsHomeAction
     data object OpenGoodreads : SettingsHomeAction
+    data object ExportLibrary : SettingsHomeAction
 }
 
-/** The settings: profile (the subscription lives on its page), notifications, the sources, the version, a word to us. */
+/**
+ * The settings: profile (the subscription lives on its page), notifications, the sources, the
+ * reader's data, the version, a word to us.
+ */
 @Composable
-fun SettingsHomePage(firstName: String?, avatar: AccountAvatar, profileSubtitle: String?, isPremium: Boolean?, notificationsBlocked: Boolean, appVersion: String, buildNumber: String, onAction: (SettingsHomeAction) -> Unit) {
+fun SettingsHomePage(
+    firstName: String?,
+    avatar: AccountAvatar,
+    profileSubtitle: String?,
+    isPremium: Boolean?,
+    /** Whether Android lets notifications through: refused, or never asked. */
+    notifications: NotificationAuthorization,
+    export: LibraryExportState,
+    appVersion: String,
+    buildNumber: String,
+    onAction: (SettingsHomeAction) -> Unit,
+) {
     SettingsColumn {
         FormSection {
             ProfileRow(firstName, avatar, profileSubtitle, isPremium == true) { onAction(SettingsHomeAction.Open(SettingsDestination.PROFILE)) }
             SettingsRow(
-                if (notificationsBlocked) "bell.slash.fill" else "bell.badge.fill",
+                if (notifications == NotificationAuthorization.AUTHORIZED) "bell.badge.fill" else "bell.slash.fill",
                 L("Notifications"),
-                if (notificationsBlocked) L("Désactivées dans les réglages du téléphone") else L("Prochaine sortie et nouvelle disponibilité"),
+                when (notifications) {
+                    NotificationAuthorization.DENIED -> L("Désactivées dans les réglages du téléphone")
+                    NotificationAuthorization.NOT_DETERMINED -> L("Pas encore activées sur ce téléphone")
+                    NotificationAuthorization.AUTHORIZED -> L("Prochaine sortie et nouvelle disponibilité")
+                },
                 divider = false,
             ) { onAction(SettingsHomeAction.Open(SettingsDestination.NOTIFICATIONS)) }
         }
@@ -160,6 +194,27 @@ fun SettingsHomePage(firstName: String?, avatar: AccountAvatar, profileSubtitle:
             }
             // A file, not a connection: its own row after the two Amazon ones.
             SettingsRow("", "Goodreads", L("Import d'un fichier d'export"), divider = false, logo = com.polyforms.shiori.R.drawable.logo_goodreads) { onAction(SettingsHomeAction.OpenGoodreads) }
+        }
+        FormSection(
+            L("Vos données"),
+            footer = if (export == LibraryExportState.FAILED) L("Le fichier n'a pas pu être préparé. Réessayez.") else null,
+            footerIsError = true,
+        ) {
+            // One tap, no option: the file is prepared, then the share sheet opens. With nothing to
+            // export, the row only says what to do first; at work, it keeps its colours and ignores taps.
+            SettingsRow(
+                "square.and.arrow.up",
+                L("Exporter ma bibliothèque"),
+                when (export) {
+                    LibraryExportState.READY, LibraryExportState.FAILED -> L("Fichier CSV, pour tableur ou autre app")
+                    LibraryExportState.EMPTY -> L("Ajoutez un premier livre pour l'exporter")
+                    LibraryExportState.PREPARING -> L("Préparation du fichier…")
+                },
+                divider = false,
+                isUnavailable = export == LibraryExportState.EMPTY,
+                trailing = { WorkingAccessory(export == LibraryExportState.PREPARING) },
+                onClick = if (export == LibraryExportState.EMPTY || export == LibraryExportState.PREPARING) null else ({ onAction(SettingsHomeAction.ExportLibrary) }),
+            )
         }
         FormSection(L("Application")) {
             SettingsRow("doc.text.fill", L("Version et nouveautés"), "v$appVersion ($buildNumber)") { onAction(SettingsHomeAction.Open(SettingsDestination.CHANGELOG)) }
@@ -262,45 +317,75 @@ fun ProfileSettingsPage(
 sealed interface NotificationSettingsAction {
     data class Set(val kind: AlertKind, val enabled: Boolean) : NotificationSettingsAction
     data class SilenceAll(val silenced: Boolean) : NotificationSettingsAction
+    /** Android never asked: its prompt, from the page's own button. */
+    data object Allow : NotificationSettingsAction
     data object OpenSystemSettings : NotificationSettingsAction
 }
 
-/** The alerts to receive, each switched on or off, and a way to silence them all. */
+/** What Android withholds, said first, with the one way to change it. */
 @Composable
-fun NotificationSettingsPage(settings: NotificationSettings?, blocked: Boolean, errorMessage: String?, saving: Boolean, onAction: (NotificationSettingsAction) -> Unit) {
+private fun PermissionSection(title: String, message: String, button: String, onClick: () -> Unit) {
     val colors = Shiori.colors
+    FormSection {
+        FormRow {
+            Icon(Symbol("bell.slash.fill"), null, Modifier.size(20.dp), tint = colors.red)
+            Column(Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = Shiori.type.headline, color = colors.label)
+                Text(message, style = Shiori.type.subheadline, color = colors.secondaryLabel)
+            }
+        }
+        FormRow(divider = false, onClick = onClick) {
+            Text(button, style = Shiori.type.body, color = colors.accent)
+        }
+    }
+}
+
+/**
+ * The alerts to receive, each switched on or off, and a way to silence them all. When Android lets
+ * nothing through, the page says so first: never asked, its button brings up the prompt; refused, it
+ * leads to the phone's settings. Either way the switches stay in sight, greyed.
+ */
+@Composable
+fun NotificationSettingsPage(
+    settings: NotificationSettings?,
+    permission: NotificationAuthorization,
+    errorMessage: String?,
+    saving: Boolean,
+    onAction: (NotificationSettingsAction) -> Unit,
+) {
+    val colors = Shiori.colors
+    val withheld = permission != NotificationAuthorization.AUTHORIZED
     Box(Modifier.fillMaxSize()) {
         SettingsColumn {
-            if (blocked) {
-                FormSection {
-                    FormRow {
-                        Icon(Symbol("bell.slash.fill"), null, Modifier.size(20.dp), tint = colors.red)
-                        Column(Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(L("Notifications désactivées"), style = Shiori.type.headline, color = colors.label)
-                            Text(L("Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages du téléphone pour recevoir ces alertes."), style = Shiori.type.subheadline, color = colors.secondaryLabel)
-                        }
-                    }
-                    FormRow(divider = false, onClick = { onAction(NotificationSettingsAction.OpenSystemSettings) }) {
-                        Text(L("Ouvrir les réglages du téléphone"), style = Shiori.type.body, color = colors.accent)
-                    }
-                }
+            when (permission) {
+                NotificationAuthorization.AUTHORIZED -> Unit
+                NotificationAuthorization.NOT_DETERMINED -> PermissionSection(
+                    L("Notifications pas encore activées"),
+                    L("Ce téléphone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver."),
+                    L("Activer les notifications"),
+                ) { onAction(NotificationSettingsAction.Allow) }
+                NotificationAuthorization.DENIED -> PermissionSection(
+                    L("Notifications désactivées"),
+                    L("Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages du téléphone pour recevoir ces alertes."),
+                    L("Ouvrir les réglages du téléphone"),
+                ) { onAction(NotificationSettingsAction.OpenSystemSettings) }
             }
             if (settings != null) {
-                FormSection(L("Me prévenir"), modifier = Modifier.graphicsLayer { alpha = if (blocked) 0.5f else 1f }) {
+                FormSection(L("Me prévenir"), modifier = Modifier.graphicsLayer { alpha = if (withheld) 0.5f else 1f }) {
                     val kinds = listOf(AlertKind.DIGEST, AlertKind.TRANSLATION, AlertKind.DISCOVERIES, AlertKind.RECOMMENDATION, AlertKind.INVITATION)
                     kinds.forEachIndexed { index, kind ->
                         FormRow(divider = index < kinds.lastIndex) {
                             Icon(Symbol(kind.symbol), null, Modifier.size(18.dp), tint = colors.accent)
                             Text(kind.title, style = Shiori.type.body, color = colors.label, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                            ShioriSwitch(kind in settings.enabled, { onAction(NotificationSettingsAction.Set(kind, it)) }, enabled = !blocked && !saving)
+                            ShioriSwitch(kind in settings.enabled, { onAction(NotificationSettingsAction.Set(kind, it)) }, enabled = !withheld && !saving)
                         }
                     }
                 }
-                FormSection(modifier = Modifier.graphicsLayer { alpha = if (blocked) 0.5f else 1f }) {
+                FormSection(modifier = Modifier.graphicsLayer { alpha = if (withheld) 0.5f else 1f }) {
                     FormRow(divider = false) {
                         Icon(Symbol("bell.slash"), null, Modifier.size(18.dp), tint = colors.accent)
                         Text(L("Tout désactiver"), style = Shiori.type.body, color = colors.label, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                        ShioriSwitch(settings.enabled.isEmpty(), { onAction(NotificationSettingsAction.SilenceAll(it)) }, enabled = !blocked && !saving)
+                        ShioriSwitch(settings.enabled.isEmpty(), { onAction(NotificationSettingsAction.SilenceAll(it)) }, enabled = !withheld && !saving)
                     }
                 }
             }
@@ -409,5 +494,23 @@ fun FeedbackSheet(onDismiss: () -> Unit, onSend: (FeedbackKind, String) -> Unit)
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPagesPreview() = PreviewSurface {
-    SettingsHomePage("Camille", AccountAvatar.Initials, "camille@example.com", isPremium = false, notificationsBlocked = false, appVersion = "1.2", buildNumber = "412") {}
+    SettingsHomePage("Camille", AccountAvatar.Initials, "camille@example.com", isPremium = false, NotificationAuthorization.AUTHORIZED, LibraryExportState.READY, appVersion = "1.2", buildNumber = "412") {}
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsNothingToExportPreview() = PreviewSurface {
+    SettingsHomePage("Camille", AccountAvatar.Initials, null, isPremium = true, NotificationAuthorization.NOT_DETERMINED, LibraryExportState.EMPTY, appVersion = "1.2", buildNumber = "412") {}
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsExportFailedPreview() = PreviewSurface {
+    SettingsHomePage("Camille", AccountAvatar.Initials, null, isPremium = false, NotificationAuthorization.DENIED, LibraryExportState.FAILED, appVersion = "1.2", buildNumber = "412") {}
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NotificationsNeverAskedPreview() = PreviewSurface {
+    NotificationSettingsPage(NotificationSettings(AlertKind.entries.toSet(), 0), NotificationAuthorization.NOT_DETERMINED, null, false) {}
 }
