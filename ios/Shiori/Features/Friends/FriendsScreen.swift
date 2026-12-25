@@ -67,6 +67,7 @@ struct FriendsScreen: View {
             .navigationDestination(item: $openFriend) { friend in
                 FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar).closesAsPushed()
             }
+            .pushesPlayerBook()
         } detail: { opened in
             if let friendId = opened.friendId {
                 FriendBookScreen(friendId: friendId, bookId: opened.bookId, friendName: opened.friendName)
