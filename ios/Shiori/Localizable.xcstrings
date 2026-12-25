@@ -3385,6 +3385,22 @@
         }
       }
     },
+    "Aucun influenceur préféré" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No favorite influencers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun influenceur préféré"
+          }
+        }
+      }
+    },
     "Aucun jour facturé" : {
       "localizations" : {
         "en" : {
@@ -20053,6 +20069,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Touchez le cœur sur la page d’un auteur pour le retrouver ici."
+          }
+        }
+      }
+    },
+    "Touchez le cœur sur la page d’un influenceur pour le retrouver ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the heart on an influencer’s page to find them here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez le cœur sur la page d’un influenceur pour le retrouver ici."
           }
         }
       }

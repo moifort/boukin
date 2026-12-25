@@ -29,7 +29,7 @@ struct ShowcaseScreen: View {
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
-        "author", "author-empty", "narrator", "influencer", "influencer-edit", "influencer-pending", "influencers", "search", "search-empty", "search-results", "search-none",
+        "author", "author-empty", "narrator", "influencer", "influencer-edit", "influencer-pending", "influencers", "influencers-az", "influencers-loved", "influencers-loved-empty", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
     ]
 
@@ -1337,11 +1337,17 @@ struct ShowcaseScreen: View {
                 InfluencerDetailPage(name: "@lecturesdelea", page: .previewUnknown, isLoading: false, errorMessage: nil) { _ in }
                     .generatingPill(true)
             } }
-        case "influencers":
+        case "influencers", "influencers-az", "influencers-loved", "influencers-loved-empty":
+            let order: AuthorListOrder = switch name {
+            case "influencers-az": .name
+            case "influencers": .recent
+            default: .loved
+            }
+            let accounts = FollowedInfluencer.previews(order: order)
             inTab(.library) { NavigationStack {
                 InfluencerShelfPage(
-                    influencers: FollowedInfluencer.previews(order: .recent),
-                    order: .recent,
+                    influencers: name == "influencers-loved-empty" ? [] : order == .loved ? accounts.filter(\.favorite) : accounts,
+                    order: order,
                     isLoading: false,
                     errorMessage: nil
                 ) { _ in }

@@ -51,6 +51,7 @@ final class InfluencerViewModel {
             // back since is the page's.
             built.favorite = isFavorite
             withAnimation(.smooth) { page = built }
+            if built.avatarURL != nil { NotificationCenter.default.post(name: .shioriPortraitFound, object: nil) }
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)
@@ -100,44 +101,5 @@ final class InfluencerViewModel {
             guard !isCancellation(error) else { return }
             portraitChoicesFailed = reportError(error)
         }
-    }
-}
-
-/// The Library's list of influencers, in the order the pills chose.
-@MainActor
-@Observable
-final class InfluencerListViewModel {
-    private(set) var influencers: [FollowedInfluencer] = []
-    private(set) var order: InfluencerListOrder
-    private(set) var isLoading = true
-    private(set) var errorMessage: String?
-
-    private let client: InfluencersClient
-
-    init(client: InfluencersClient, order: InfluencerListOrder = .recent) {
-        self.client = client
-        self.order = order
-    }
-
-    func load() async {
-        isLoading = true
-        defer { isLoading = false }
-        let asked = order
-        do {
-            let fresh = try await client.list(asked)
-            // A pill tapped meanwhile wins: its own load draws its rows.
-            guard asked == order else { return }
-            withAnimation(influencers.isEmpty ? nil : .smooth) { influencers = fresh }
-            errorMessage = nil
-        } catch {
-            guard !isCancellation(error) else { return }
-            if influencers.isEmpty { errorMessage = reportError(error) } else { _ = reportError(error) }
-        }
-    }
-
-    func show(_ order: InfluencerListOrder) async {
-        guard order != self.order else { return }
-        self.order = order
-        await load()
     }
 }

@@ -75,8 +75,9 @@ enum InfluencersAPI {
         }
     }
 
-    /// The Library's list of the accounts the reader scanned a post of.
-    static func list(order: InfluencerListOrder) async throws -> [FollowedInfluencer] {
+    /// The Library's list of the accounts the reader scanned a post of: A to Z
+    /// by name, the one met last first otherwise.
+    static func list(order: AuthorListOrder) async throws -> [FollowedInfluencer] {
         #if DEBUG
         if Showcase.isOn { return FollowedInfluencer.previews(order: order) }
         #endif

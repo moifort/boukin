@@ -108,19 +108,6 @@ struct InfluencerPage: Codable, Sendable {
     }
 }
 
-/// How the Library's list of influencers is ordered.
-enum InfluencerListOrder: String, CaseIterable, Codable, Sendable {
-    case recent, name
-
-    /// The pill that orders the list this way.
-    var pillLabel: String {
-        switch self {
-        case .recent: String(localized: "Récents")
-        case .name: String(localized: "A–Z")
-        }
-    }
-}
-
 /// An account in the Library's list: its picture, and the reader's books it
 /// recommended, still to read first.
 struct FollowedInfluencer: Codable, Sendable, Identifiable, Hashable {
@@ -140,10 +127,29 @@ struct FollowedInfluencer: Codable, Sendable, Identifiable, Hashable {
     var ahead: [Book] { books.filter { $0.status == .toRead || $0.status == .reading } }
     /// The books read or dropped, drawn after them.
     var behind: [Book] { books.filter { $0.status != .toRead && $0.status != .reading } }
+}
 
-    /// The letter on the disc when there is no picture.
-    var initial: String {
-        let bare = handle.drop { $0 == "@" }
-        return bare.first.map { String($0).uppercased() } ?? "?"
+/// An account is listed as an author or a narrator is.
+extension FollowedInfluencer: ShelvedPerson {
+    var name: String { handle }
+    var portraitURL: URL? { avatarURL }
+
+    /// The letter on the disc when there is no picture: the handle's first,
+    /// past its "@".
+    var initials: String {
+        bareHandle.first.map { String($0).uppercased() } ?? "?"
     }
+
+    /// The letter the A to Z list files the account under: its handle's first,
+    /// past the "@" and without its accent, or "#" when it is no Latin letter.
+    /// The server orders the accounts on the same handle.
+    var indexLetter: String {
+        let letter = bareHandle.prefix(1).folding(options: .diacriticInsensitive, locale: nil).uppercased()
+        return letter.count == 1 && ("A"..."Z").contains(letter) ? letter : "#"
+    }
+
+    /// A handle has no surname to set in bold.
+    var surname: String? { nil }
+
+    private var bareHandle: Substring { handle.drop { $0 == "@" } }
 }

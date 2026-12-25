@@ -8,8 +8,9 @@ struct InfluencersClient: Sendable {
     var page: @Sendable (_ name: String) async throws -> InfluencerPage?
     /// The same page once the web was asked about them: the AI's slow call.
     var catalogue: @Sendable (_ name: String) async throws -> InfluencerPage?
-    /// The Library's list of influencers, in the order asked.
-    var list: @Sendable (_ order: InfluencerListOrder) async throws -> [FollowedInfluencer]
+    /// The Library's list of influencers, every account at once: A to Z when
+    /// asked by name, the one met last first otherwise.
+    var list: @Sendable (_ order: AuthorListOrder) async throws -> [FollowedInfluencer]
     /// Hearts the account or takes the heart back; answers what is now true.
     var setFavorite: @Sendable (_ name: String, _ favorite: Bool) async throws -> Bool = { $1 }
     /// Writes a correction for every reader; answers the page as it now reads.

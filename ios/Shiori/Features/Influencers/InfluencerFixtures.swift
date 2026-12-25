@@ -111,7 +111,7 @@ extension Wishlist {
 
 extension FollowedInfluencer {
     /// Three accounts: one looked up with its picture, two without.
-    static func previews(order: InfluencerListOrder) -> [FollowedInfluencer] {
+    static func previews(order: AuthorListOrder) -> [FollowedInfluencer] {
         let lea = InfluencerPage.preview
         let book = { (id: String, title: String, author: String, slug: String, rating: Double?) -> Book in
             var book = Book(
@@ -146,7 +146,7 @@ extension FollowedInfluencer {
             ),
         ]
         switch order {
-        case .recent: return recent
+        case .recent, .loved: return recent
         case .name:
             return recent.sorted {
                 $0.handle.trimmingCharacters(in: ["@"])

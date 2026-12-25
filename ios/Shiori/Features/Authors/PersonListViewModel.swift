@@ -43,7 +43,7 @@ enum AuthorListOrder: String, CaseIterable, Identifiable {
 }
 
 /// A person a shelf list draws as a row: their face and name, then their
-/// books as posters — an author, a narrator.
+/// books as posters — an author, a narrator, an influencer.
 protocol ShelvedPerson: PortraitPerson, Codable, Sendable where ID == String {
     var books: [Book] { get }
     /// The reader hearted them themself: the heart beside their name.
@@ -59,6 +59,7 @@ extension FollowedAuthor: ShelvedPerson {}
 
 typealias AuthorListViewModel = PersonListViewModel<FollowedAuthor>
 typealias NarratorListViewModel = PersonListViewModel<FollowedNarrator>
+typealias InfluencerListViewModel = PersonListViewModel<FollowedInfluencer>
 
 extension PersonListViewModel where Person == FollowedAuthor {
     convenience init(client: AuthorsClient, order: AuthorListOrder = .recent, caching: Bool = true) {
@@ -72,11 +73,23 @@ extension PersonListViewModel where Person == FollowedNarrator {
     }
 }
 
-/// Owns a shelf of people — the Authors shelf, the narrators list: the people
-/// the reader holds books of, in the order the pills ask, and the one in-flight
-/// load. The shelf opens on the rows it last showed: a `SnapshotCache` hands
-/// them back from disk before a byte is asked of the network, and the fetch
-/// brings them up to date silently underneath.
+extension PersonListViewModel where Person == FollowedInfluencer {
+    /// The server answers every account at once, each with its heart:
+    /// "Préférés" keeps the hearted ones, the one met last first.
+    convenience init(client: InfluencersClient, order: AuthorListOrder = .recent, caching: Bool = true) {
+        self.init(cacheName: "influencers", order: order, caching: caching) { _, _, order in
+            let everyone = try await client.list(order)
+            let kept = order == .loved ? everyone.filter(\.favorite) : everyone
+            return CursorPage(items: kept, hasMore: false, endCursor: kept.last?.id)
+        }
+    }
+}
+
+/// Owns a shelf of people — the Authors shelf, the narrators list, the
+/// influencers list: the people the reader holds books of, in the order the
+/// pills ask, and the one in-flight load. The shelf opens on the rows it last
+/// showed: a `SnapshotCache` hands them back from disk before a byte is asked
+/// of the network, and the fetch brings them up to date silently underneath.
 @MainActor
 @Observable
 final class PersonListViewModel<Person: ShelvedPerson> {

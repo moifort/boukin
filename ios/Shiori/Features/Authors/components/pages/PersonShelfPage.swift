@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Everything a shelf of people — the authors, the narrators — can ask for.
+/// Everything a shelf of people — the authors, the narrators, the influencers —
+/// can ask for.
 enum PersonShelfAction<Person: ShelvedPerson> {
     case openPerson(Person)
     case openBook(Book)
@@ -11,13 +12,13 @@ enum PersonShelfAction<Person: ShelvedPerson> {
     case refresh
 }
 
-/// The authors, or the narrators, as the TV app lists a filmography: a row per
-/// person — the portrait and the name, opening their page — then their books
-/// as posters, the line in each cover as everywhere: the stars, "Ajouté", the
-/// bookmark. Ordered by the pills: the hearted alone, the most recent, or A
-/// to Z — which the Music app's artists list draws instead: a letter, a row
-/// per person, the index on the edge. Outside "Préférés" a heart follows the
-/// name of whoever the reader hearted.
+/// The authors, the narrators or the influencers, as the TV app lists a
+/// filmography: a row per person — the portrait and the name, opening their
+/// page — then their books as posters, the line in each cover as everywhere:
+/// the stars, "Ajouté", the bookmark. Ordered by the pills: the hearted alone,
+/// the most recent, or A to Z — which the Music app's artists list draws
+/// instead: a letter, a row per person, the index on the edge. Outside
+/// "Préférés" a heart follows the name of whoever the reader hearted.
 struct PersonShelfPage<Person: ShelvedPerson>: View {
     let title: LocalizedStringKey
     let failureTitle: LocalizedStringKey
@@ -40,6 +41,9 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
     /// announced. Empty, the section is left out.
     var releases: [UpcomingRelease] = []
     var onOpenRelease: (UpcomingRelease) -> Void = { _ in }
+    /// The posters of a person's rail: their books, unless the shelf has more
+    /// to draw — an influencer's stand among the wishlist's.
+    var posters: (Person) -> [PosterRow.Item] = { $0.books.map(PosterRow.Item.shelved) }
     let onAction: (PersonShelfAction<Person>) -> Void
 
     private static var orders: [AuthorListOrder] { [.loved, .recent, .name] }
@@ -228,12 +232,19 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
             .padding(.horizontal, 20)
             .accessibilityIdentifier(rowIdentifier)
             PosterRow(
-                items: person.books.map { .init(book: $0, label: PosterLabel.of($0, in: .recent)) },
+                items: posters(person),
                 onOpen: { onAction(.openBook($0)) },
                 onMenu: { onAction(.menu($0, $1)) }
             )
             .contentMargins(.horizontal, 20, for: .scrollContent)
         }
+    }
+}
+
+extension PosterRow.Item {
+    /// A book of a person's rail, with the line every shelf writes in a cover.
+    static func shelved(_ book: Book) -> Self {
+        .init(book: book, label: PosterLabel.of(book, in: .recent))
     }
 }
 
