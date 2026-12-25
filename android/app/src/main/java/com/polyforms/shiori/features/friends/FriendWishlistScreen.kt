@@ -98,7 +98,7 @@ fun FriendWishlistScreen(
                     navigator.push { FriendWishScreen(entry.wish, friendId, friendName, friendAvatar) }
                 }
                 // A friend's list holds no edition awaited, and is never the reader's to drop.
-                is WishlistBooksAction.Drop, is WishlistBooksAction.SelectAvailable -> Unit
+                is WishlistBooksAction.Drop, is WishlistBooksAction.SelectAvailable, is WishlistBooksAction.SelectOrder, is WishlistBooksAction.OpenAccount -> Unit
             }
         }
         ScrollAwayBar(

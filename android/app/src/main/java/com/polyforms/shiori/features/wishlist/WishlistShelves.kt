@@ -83,6 +83,29 @@ val WishlistEntry.genre: BookGenre?
         is WishlistEntry.OfEdition -> edition.genre
     }
 
+/**
+ * Who recommended it — a friend, or the account that posted the screenshot it was scanned from —:
+ * what "Conseillés" and the "Livres" page sorted by "Conseillé par" go by.
+ */
+val WishlistEntry.recommendedBy: String?
+    get() = when (this) {
+        is WishlistEntry.OfWish -> wish.recommendedBy
+        is WishlistEntry.OfEdition -> edition.recommendedBy
+    }?.trim()?.ifEmpty { null }
+
+/**
+ * The account that posted the screenshot it was scanned from: whose influencer page its section of
+ * "Conseillé par" opens. Null for a friend's, who has a page of their own.
+ */
+val WishlistEntry.postedBy: String?
+    get() = when (this) {
+        is WishlistEntry.OfWish -> if (wish.origin == Wish.Origin.SCAN) recommendedBy else null
+        is WishlistEntry.OfEdition -> if (edition.origin == Wish.Origin.SCAN) recommendedBy else null
+    }
+
+/** A recommender as a cover's foot has room for: an account's handle whole, "@lecturesdelea", a friend by their first name. */
+fun recommenderLabel(name: String): String = if (name.startsWith("@")) name else PileSection.firstName(name)
+
 /** The saga it belongs to, by name: what the "Séries" page groups by. */
 val WishlistEntry.seriesName: String?
     get() = when (this) {
@@ -104,6 +127,7 @@ fun WishlistEntry.foot(rail: WishlistRail, now: Instant = Instant.now()): Wishli
     val text = when (rail) {
         WishlistRail.Recent -> addedAt?.let { PosterLabel.added(it, now) } ?: listedDay
         WishlistRail.Available -> (this as? WishlistEntry.OfEdition)?.edition?.availableSince?.let { PosterLabel.since(it, now) } ?: listedDay
+        WishlistRail.Recommended, WishlistRail.Recommender -> genre?.shortLabel ?: listedDay
         is WishlistRail.Source -> when (rail.source) {
             WishlistSource.FRIEND -> friendName?.let(PileSection::firstName) ?: listedDay
             WishlistSource.AWARD -> awardName ?: listedDay
@@ -192,6 +216,12 @@ sealed interface WishlistRail {
     /** "Récemment disponibles". */
     data object Available : WishlistRail
 
+    /** "Conseillés": the recommender in a pill across the top, the genre at the foot. */
+    data object Recommended : WishlistRail
+
+    /** A recommender's section of "Livres" sorted by "Conseillé par": the header names them, the foot says the genre. */
+    data object Recommender : WishlistRail
+
     /** One way in's rail. */
     data class Source(val source: WishlistSource) : WishlistRail
 }
@@ -223,9 +253,27 @@ data class WishlistSeries(val name: String, val entries: List<WishlistEntry>) {
     val countLine: String get() = if (entries.size == 1) L("1 envie") else L("%lld envies", entries.size)
 }
 
-/** The books added in one month, as the "Livres" page cuts them. */
-data class WishlistMonth(val title: String, val entries: List<WishlistEntry>) {
+/** One section of the "Livres" page: the books added in one month, or those one person recommended. */
+data class WishlistMonth(
+    val title: String,
+    val entries: List<WishlistEntry>,
+    /** What its covers say at their foot; null, what their way in's rail says. */
+    val rail: WishlistRail? = null,
+    /** The account whose influencer page the section's title opens: a recommender met on a screenshot. Null draws a plain title. */
+    val account: String? = null,
+) {
     val id: String get() = title
+}
+
+/** How the "Livres" page orders the list: by the day each book came onto it, or under whoever recommended it. */
+enum class WishlistOrder {
+    ADDED, RECOMMENDER;
+
+    val label: String
+        get() = when (this) {
+            ADDED -> L("Date d’ajout")
+            RECOMMENDER -> L("Conseillé par")
+        }
 }
 
 /** Every cover of the list, the latest added first. */
@@ -263,6 +311,27 @@ fun Wishlist.narrowed(available: Boolean): Wishlist =
 /** The list narrowed to one saga. */
 fun Wishlist.narrowed(series: String): Wishlist =
     Wishlist(wishes.filter { it.seriesName == series }, awaited.filter { it.release.series?.name == series })
+
+/** The books someone recommended, the latest added first: the "Conseillés" rail. */
+val Wishlist.recommended: List<WishlistEntry> get() = entries.filter { it.recommendedBy != null }
+
+/**
+ * The covers under whoever recommended them, the one recommended to last first, each the latest
+ * added first; the rest last under "Sans conseil", saying what their way in's rail says.
+ */
+fun Wishlist.recommenders(): List<WishlistMonth> {
+    val (named, rest) = entries.partition { it.recommendedBy != null }
+    val sections = named.groupBy { it.recommendedBy.orEmpty() }.map { (name, entries) ->
+        WishlistMonth(name, entries, WishlistRail.Recommender, account = if (entries.any { it.postedBy != null }) name else null)
+    }
+    return if (rest.isEmpty()) sections else sections + WishlistMonth(L("Sans conseil"), rest)
+}
+
+/** The covers as the "Livres" page orders them. */
+fun Wishlist.sections(order: WishlistOrder): List<WishlistMonth> = when (order) {
+    WishlistOrder.ADDED -> months()
+    WishlistOrder.RECOMMENDER -> recommenders()
+}
 
 /** The sagas on the list, alphabetical. */
 val Wishlist.series: List<WishlistSeries>

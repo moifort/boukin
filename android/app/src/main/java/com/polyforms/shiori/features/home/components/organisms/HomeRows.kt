@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.polyforms.shiori.features.friends.components.organisms.FriendCoverTag
 import com.polyforms.shiori.features.home.Dashboard
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.CoverEffect
@@ -42,6 +44,7 @@ import com.polyforms.shiori.shared.CoverEffectImage
 import com.polyforms.shiori.shared.CoverImage
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReleaseDateText
+import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.book.WishContextMenuBox
 import com.polyforms.shiori.shared.components.atoms.OutlinedTag
 import com.polyforms.shiori.shared.components.molecules.ReleaseDateBadge
@@ -73,9 +76,11 @@ data class PosterRowItem(
     val label: PosterLabel,
     /** "Retirer" on the long press, for a cover of the wishlist: what takes it off the list, when it is not the row's own. */
     val dropWished: (() -> Unit)? = null,
+    /** Who recommended it, in a pill across the top: a friend's first name, an account's handle. */
+    val tag: String? = null,
     val open: (() -> Unit)? = null,
 ) {
-    constructor(book: Book, caption: String, dropWished: (() -> Unit)? = null, open: (() -> Unit)? = null) : this(book, PosterLabel(caption), dropWished, open)
+    constructor(book: Book, caption: String, dropWished: (() -> Unit)? = null, open: (() -> Unit)? = null) : this(book, PosterLabel(caption), dropWished, open = open)
 
     val id: String get() = book.id
     val caption: String get() = label.caption
@@ -101,10 +106,18 @@ fun PosterRow(
     fun Poster(item: PosterRowItem) {
         val open = { item.tap(onOpen) }
         val drop = item.dropWished ?: onDropWished?.let { drop -> { drop(item.book) } }
-        val description = listOfNotNull(item.book.title, item.label.spokenState, item.caption, item.label.cornerTag).joinToString(", ")
+        val description = listOfNotNull(item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.tag).joinToString(", ")
+
+        @Composable
+        fun Cover() {
+            Box {
+                PosterCover(item.book, item.label, width = coverWidth, clearsTopPill = item.tag != null)
+                if (item.tag != null) FriendCoverTag(item.tag, AccountAvatar.Initials, Modifier.padding(6.dp).widthIn(max = coverWidth - 12.dp))
+            }
+        }
         if (drop != null) {
             WishContextMenuBox(open, drop, Modifier.semantics(mergeDescendants = true) { contentDescription = description }) {
-                PosterCover(item.book, item.label, width = coverWidth)
+                Cover()
             }
         } else {
             BookContextMenuBox(
@@ -113,7 +126,7 @@ fun PosterRow(
                 onAction = onMenu?.let { menu -> { action: BookQuickAction -> menu(item.book, action) } },
                 modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
             ) {
-                PosterCover(item.book, item.label, width = coverWidth)
+                Cover()
             }
         }
     }

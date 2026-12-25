@@ -8,10 +8,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
+import com.polyforms.shiori.features.influencers.InfluencerScreen
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistBooksAction
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistBooksFilterMenu
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistBooksPage
@@ -25,6 +27,7 @@ import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.ScrollAwayBar
 import com.polyforms.shiori.shared.platform.currentNavigator
 import com.polyforms.shiori.shared.platform.rememberScrollAwayState
+import kotlinx.coroutines.launch
 
 /**
  * The wishlist's "Livres", connected: the list the wishlist screen loaded, narrowed here by what can
@@ -42,12 +45,15 @@ fun WishlistBooksScreen(
     initialSource: WishlistSource? = null,
     initialGenre: BookGenre? = null,
     initialAvailable: Boolean = false,
+    initialOrder: WishlistOrder = WishlistOrder.ADDED,
 ) {
+    val scope = rememberCoroutineScope()
     val navigator = currentNavigator
     val bar = rememberScrollAwayState()
     var genre by remember { mutableStateOf(if (series == null) initialGenre else null) }
     var source by remember { mutableStateOf(initialSource) }
     var available by remember { mutableStateOf(series == null && initialAvailable) }
+    var order by remember { mutableStateOf(if (series == null) initialOrder else WishlistOrder.ADDED) }
     val base = series?.let { viewModel.wishlist.narrowed(series = it) } ?: viewModel.wishlist
     // What the menu and "Disponibles" leave, before the genre.
     fun filtered(): Wishlist = base.narrowed(source).narrowed(available = available)
@@ -82,6 +88,8 @@ fun WishlistBooksScreen(
                 available = action.on
                 dropGenreLeftOut()
             }
+            is WishlistBooksAction.SelectOrder -> order = action.order
+            is WishlistBooksAction.OpenAccount -> navigator.push { InfluencerScreen(action.name) }
             WishlistBooksAction.Refresh -> viewModel.load()
         }
     }
@@ -89,7 +97,7 @@ fun WishlistBooksScreen(
     val availableSwitch = if (series == null && (available || base.entries.any { !it.isAvailable })) available else null
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         WishlistBooksPage(
-            filtered().narrowed(null, genre).months(),
+            filtered().narrowed(null, genre).sections(order),
             genres(),
             genre,
             availableSwitch,
@@ -109,12 +117,13 @@ fun WishlistBooksScreen(
                 if (series == null) {
                     // "Partager" beside the filter; a saga's page offers none.
                     com.polyforms.shiori.features.library.ShareListsButton()
-                    WishlistBooksFilterMenu(base.sources, source) { action ->
-                        if (action is WishlistBooksAction.SelectSource) {
-                            source = action.source
-                            dropGenreLeftOut()
-                        }
-                    }
+                    WishlistBooksFilterMenu(
+                        base.sources,
+                        source,
+                        // "Conseillé par" while the list holds a book someone recommended.
+                        orders = if (base.recommended.isEmpty()) emptyList() else WishlistOrder.entries,
+                        selectedOrder = order,
+                    ) { action -> scope.launch { onAction(action) } }
                 }
             },
         )
