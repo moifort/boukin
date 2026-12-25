@@ -161,6 +161,22 @@
         }
       }
     },
+    "%@ a aimé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liked"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a aimé"
+          }
+        }
+      }
+    },
     "%@ a commencé" : {
       "localizations" : {
         "en" : {
@@ -3433,6 +3449,22 @@
         }
       }
     },
+    "Aucun livre aimé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Liked Books"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun livre aimé"
+          }
+        }
+      }
+    },
     "Aucun livre audio de ce narrateur dans votre bibliothèque." : {
       "localizations" : {
         "en" : {
@@ -3509,6 +3541,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun livre de cet auteur dans votre bibliothèque."
+          }
+        }
+      }
+    },
+    "Aucun livre de cette bibliothèque n'a encore quatre étoiles ou un cœur." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No book in this library has four stars or a heart yet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun livre de cette bibliothèque n'a encore quatre étoiles ou un cœur."
           }
         }
       }
@@ -7417,22 +7465,6 @@
         }
       }
     },
-    "Derniers coups de cœur" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Latest favorites"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Derniers coups de cœur"
-          }
-        }
-      }
-    },
     "Dernière synchronisation" : {
       "localizations" : {
         "en" : {
@@ -9805,6 +9837,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ils apparaissent dans votre bibliothèque au fil de l'import."
+          }
+        }
+      }
+    },
+    "Ils ont aimé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They liked"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils ont aimé"
           }
         }
       }

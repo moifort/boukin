@@ -3111,14 +3111,19 @@ input FriendWishReleaseInput {
 }
 
 """
-The friends’ page: what the chosen friends are reading, have hearted, have finished and mean to read. Each rail holds every chosen friend’s books together, the most recent first, twenty at most except with `allReading`. A book marked "do not share" is never among them.
+The friends’ page: what the chosen friends are reading, have liked, have finished and mean to read. Each rail holds every chosen friend’s books together, the most recent first, twenty at most except with `allReading`. A book marked "do not share" is never among them.
 """
 type FriendsShelf {
   """Hearted, the most recently hearted first."""
-  favorites: [FriendsShelfEntry!]!
+  favorites: [FriendsShelfEntry!]! @deprecated(reason: "since 1.5 (2026-12-25): use `liked`, which holds the four stars and more beside the hearts.")
 
   """Finished, the most recently finished first; only books with a date."""
   finished: [FriendsShelfEntry!]!
+
+  """
+  Hearted or given four stars or more, on the friend’s own verdict and never their saga’s, the latest verdict first. A verdict given long after the reading counts on the day the book was finished.
+  """
+  liked: [FriendsShelfEntry!]!
 
   """On their pile, the most recently added first."""
   pile: [FriendsShelfEntry!]!
@@ -5589,6 +5594,11 @@ type Query {
     """Keep only books of this format. Omit for every format."""
     format: BookFormat
 
+    """
+    Keep only the books they hearted or gave four stars or more, newest on the shelf first: what the `liked` rail of `friendsShelf` stands for.
+    """
+    liked: Boolean
+
     """Maximum books in the page"""
     limit: Int = 60
 
@@ -5704,7 +5714,7 @@ type Query {
   friends: [Friend!]!
 
   """
-  The friends’ page: what the chosen friends are reading, have hearted, have finished and mean to read, each rail every chosen friend’s books together, the most recent first.
+  The friends’ page: what the chosen friends are reading, have liked, have finished and mean to read, each rail every chosen friend’s books together, the most recent first.
   
   No `friendIds`, or an empty list, means every friend. An id that is not a friend is left out, so a stranger’s shelf never comes through. A book marked "do not share" appears nowhere here.
   """

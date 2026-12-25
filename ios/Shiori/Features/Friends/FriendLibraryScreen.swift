@@ -12,9 +12,8 @@ struct FriendLibraryScreen: View {
     var opensPile = false
 
     @State private var model: FriendShelfListModel<FriendBook>
-    @State private var status: ReadingStatus?
-    /// Opened from the hearts' rail: the books they love, until a status is chosen.
-    @State private var loved: Bool
+    /// What the view opened on, until a status is chosen.
+    @State private var filter: FriendShelfFilter
     @State private var format: BookFormat?
     /// The formats the friend holds, kept from the first page shown without a
     /// format chosen, and grown as more pages come: the pills.
@@ -24,54 +23,45 @@ struct FriendLibraryScreen: View {
     @State private var openAuthor: AuthorDestination?
 
     /// - Parameter filter: what the view opens on, as a rail of the Amis tab
-    ///   asks for the books in progress, the hearted ones, the read ones or
-    ///   the pile; `.all` for every one.
+    ///   asks for the books in progress, the liked ones, the read ones or the
+    ///   pile; `.all` for every one.
     init(
         friendId: String, friendName: String, filter: FriendShelfFilter = .all, opensPile: Bool = false,
         client: FriendsClient = .live
     ) {
-        let status: ReadingStatus? = if case let .status(status) = filter { status } else { nil }
-        let loved = filter == .loved
         self.friendId = friendId
         self.opensPile = opensPile
         self.friendName = friendName
         self.client = client
-        _status = State(initialValue: status)
-        _loved = State(initialValue: loved)
-        // The view opens on its status and every format: that query's last
+        _filter = State(initialValue: filter)
+        // The view opens on its filter and every format: that query's last
         // first page is read now, so the first frame carries it.
         _model = State(initialValue: FriendShelfListModel(
             ownedFlag: \.inLibrary,
             snapshot: "friend-books-\(friendId)",
-            query: Self.query(status: status, loved: loved, format: nil)
+            query: Self.query(filter, format: nil)
         ))
     }
 
     var body: some View {
         let ownedIds = Set(model.rows.lazy.compactMap { $0.inLibrary ? $0.id : nil })
         BookMosaicPage(
-            // Few favourites: by year, as the reader's own "Coups de cœur".
+            // Few books liked or loved: by year, as the reader's own "Coups de cœur".
             sections: model.loadedQuery != query ? []
-                : loved ? ListSection.byYear(books, on: \.shelvedAt)
+                : filter.verdict != nil ? ListSection.byYear(books, on: \.shelvedAt)
                 : ListSection.byMonth(books, on: \.shelvedAt),
             ownedByReader: { ownedIds.contains($0.id) },
             formats: formats,
             selectedFormat: format,
-            selectedStatus: status,
-            isLovedShelf: loved,
+            selectedStatus: filter.status,
+            verdict: filter.verdict,
             isLoading: model.loadedQuery != query && model.errorMessage == nil,
             errorMessage: model.loadedQuery != query || model.rows.isEmpty ? model.errorMessage : nil,
             hasMore: model.hasMore,
             loadMoreFailed: model.loadMoreFailed,
             onAction: handle
         )
-        // Opened from the « Pile à lire » row: the list it belongs to, under
-        // the title, as the reader's own pile and wishlist « Livres » say it.
-        .scrollAwayBar(
-            BookShelf.all.title,
-            subtitle: loved ? String(localized: "Coups de cœur")
-                : opensPile && status == .toRead ? String(localized: "Pile à lire") : nil
-        )
+        .scrollAwayBar(BookShelf.all.title, subtitle: subtitle)
         // Run again on the way back from a book: the pages loaded stay.
         .task(id: query) {
             await model.loadOnAppear(query: query, fetch: fetch)
@@ -104,12 +94,21 @@ struct FriendLibraryScreen: View {
 
     private var books: [Book] { model.rows.map(\.book) }
 
+    /// The list the books belong to, under the title, as the reader's own pile
+    /// and wishlist « Livres » say it: the rail's own words for the liked ones.
+    private var subtitle: String? {
+        switch filter {
+        case .liked: String(localized: "\(friendName) a aimé")
+        case .loved: String(localized: "Coups de cœur")
+        case .status(.toRead) where opensPile: String(localized: "Pile à lire")
+        case .all, .status: nil
+        }
+    }
+
     private func handle(_ action: BookShelfAction) {
         switch action {
         case let .openBook(book): openBook = model.rows.first { $0.id == book.id }
-        case let .selectStatus(status):
-            self.status = status
-            loved = false
+        case let .selectStatus(status): filter = status.map(FriendShelfFilter.status) ?? .all
         case let .selectFormat(format): self.format = format
         // A friend's shelf offers no genre pill.
         case .selectGenre: break
@@ -146,16 +145,22 @@ struct FriendLibraryScreen: View {
         formats = BookFormat.allCases.filter { held.contains($0) || formats.contains($0) }
     }
 
-    private var query: String { Self.query(status: status, loved: loved, format: format) }
+    private var query: String { Self.query(filter, format: format) }
 
-    private static func query(status: ReadingStatus?, loved: Bool, format: BookFormat?) -> String {
-        "\(loved ? "loved" : status?.rawValue ?? "all")-\(format?.rawValue ?? "all")"
+    private static func query(_ filter: FriendShelfFilter, format: BookFormat?) -> String {
+        let shown = switch filter {
+        case .all: "all"
+        case let .status(status): status.rawValue
+        case .liked: "liked"
+        case .loved: "loved"
+        }
+        return "\(shown)-\(format?.rawValue ?? "all")"
     }
 
     private var fetch: FriendShelfListModel<FriendBook>.Fetch {
-        let (client, friendId, status, loved, format) = (client, friendId, status, loved, format)
+        let (client, friendId, filter, format) = (client, friendId, filter, format)
         return { after in
-            let page = try await client.libraryPage(friendId, status, loved, format, after)
+            let page = try await client.libraryPage(friendId, filter, format, after)
             return (page.books, page.hasMore)
         }
     }

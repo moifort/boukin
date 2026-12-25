@@ -751,7 +751,7 @@ export const FriendsShelfEntryType = builder
 
 export const FriendsShelfType = builder.objectRef<FriendsShelf>('FriendsShelf').implement({
   description:
-    'The friends’ page: what the chosen friends are reading, have hearted, have finished ' +
+    'The friends’ page: what the chosen friends are reading, have liked, have finished ' +
     'and mean to read. Each rail holds every chosen friend’s books together, the most ' +
     'recent first, twenty at most except with `allReading`. A book marked "do not share" is never among them.',
   fields: (t) => ({
@@ -764,7 +764,17 @@ export const FriendsShelfType = builder.objectRef<FriendsShelf>('FriendsShelf').
     favorites: t.field({
       type: [FriendsShelfEntryType],
       description: 'Hearted, the most recently hearted first.',
+      deprecationReason:
+        'since 1.5 (2026-12-25): use `liked`, which holds the four stars and more beside the hearts.',
       resolve: (shelf) => shelf.favorites,
+    }),
+    liked: t.field({
+      type: [FriendsShelfEntryType],
+      description:
+        'Hearted or given four stars or more, on the friend’s own verdict and never their ' +
+        'saga’s, the latest verdict first. A verdict given long after the reading counts on ' +
+        'the day the book was finished.',
+      resolve: (shelf) => shelf.liked,
     }),
     finished: t.field({
       type: [FriendsShelfEntryType],

@@ -1306,12 +1306,12 @@ describe("the friends' page", () => {
     })
   })
 
-  // "Derniers coups de cœur" full of one friend, "Terminés récemment" of
+  // "Ils ont aimé" full of one friend, "Terminés récemment" of
   // another: with every friend shown, each rail is one book per friend.
   test('gives every rail one book per friend, the most recent first', async () => {
     const railsOf = (ids?: string[]) =>
       as(bob)(
-        'query Shelf($ids: [UserId!]) { friendsShelf(friendIds: $ids) { favorites { friendId book { title } } finished { friendId book { title } } pile { friendId book { title } } } }',
+        'query Shelf($ids: [UserId!]) { friendsShelf(friendIds: $ids) { liked { friendId book { title } } favorites { friendId book { title } } finished { friendId book { title } } pile { friendId book { title } } } }',
         { ids },
       )
     const at = (day: number) => setSystemTime(new Date(`2026-09-${day}T10:00:00Z`))
@@ -1338,6 +1338,10 @@ describe("the friends' page", () => {
 
     expect(everyone.errors).toBeUndefined()
     expect(everyone.data?.friendsShelf).toEqual({
+      liked: [
+        { friendId: 'alice', book: { title: 'Le Nom du vent' } },
+        { friendId: 'carol', book: { title: 'Piranesi' } },
+      ],
       favorites: [
         { friendId: 'alice', book: { title: 'Le Nom du vent' } },
         { friendId: 'carol', book: { title: 'Piranesi' } },
@@ -1352,12 +1356,55 @@ describe("the friends' page", () => {
       ],
     })
     const alone = aliceAlone.data?.friendsShelf as
-      { favorites: { book: { title: string } }[] } | undefined
-    expect(alone?.favorites.map((entry) => entry.book.title)).toEqual([
-      'Le Nom du vent',
-      'Hypérion',
-      'Dune',
-    ])
+      Record<'liked' | 'favorites', { book: { title: string } }[]> | undefined
+    const everyBook = ['Le Nom du vent', 'Hypérion', 'Dune']
+    expect(alone?.liked.map((entry) => entry.book.title)).toEqual(everyBook)
+    expect(alone?.favorites.map((entry) => entry.book.title)).toEqual(everyBook)
+  })
+
+  // "Ils ont aimé", and the page its title opens: one rule for both.
+  test('gives the books liked, four stars to hearts, on the rail and on its page', async () => {
+    const at = (day: number) => setSystemTime(new Date(`2026-09-${day}T10:00:00Z`))
+    const rate = async (title: string, rating: number) => {
+      const id = await addBook(alice, `title: "${title}", status: READ`)
+      await as(alice)(`mutation { rateBook(id: "${id}", rating: ${rating}) { id } }`)
+      return id
+    }
+    at(10)
+    await rate('Quatre étoiles', 4)
+    at(11)
+    await rate('Trois étoiles et demie', 3.5)
+    at(12)
+    const hearted = await rate('Trois étoiles et un cœur', 3)
+    await as(alice)(`mutation { setBookFavorite(id: "${hearted}", favorite: true) { id } }`)
+    at(13)
+    await addBook(alice, 'title: "Sans avis", status: READ')
+    at(14)
+    const secret = await rate('Caché', 5)
+    await as(alice)(`mutation { setBookHidden(id: "${secret}", hidden: true) { id } }`)
+    setSystemTime()
+    await befriend()
+
+    const answer = await as(bob)(
+      `{
+        friendsShelf(friendIds: ["alice"]) { liked { friendId book { title } } }
+        friendLibraryPage(userId: "alice", liked: true) { books { title } hasMore }
+      }`,
+    )
+
+    expect(answer.errors).toBeUndefined()
+    expect(answer.data).toEqual({
+      friendsShelf: {
+        liked: [
+          { friendId: 'alice', book: { title: 'Trois étoiles et un cœur' } },
+          { friendId: 'alice', book: { title: 'Quatre étoiles' } },
+        ],
+      },
+      friendLibraryPage: {
+        books: [{ title: 'Trois étoiles et un cœur' }, { title: 'Quatre étoiles' }],
+        hasMore: false,
+      },
+    })
   })
 
   // A write that is not a reading — here a sharing flag — moves `updatedAt`

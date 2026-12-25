@@ -119,7 +119,7 @@ builder.queryFields((t) => ({
   friendsShelf: t.field({
     type: FriendsShelfType,
     description:
-      'The friends’ page: what the chosen friends are reading, have hearted, have ' +
+      'The friends’ page: what the chosen friends are reading, have liked, have ' +
       'finished and mean to read, each rail every chosen friend’s books together, the ' +
       'most recent first.\n\n' +
       'No `friendIds`, or an empty list, means every friend. An id that is not a ' +
@@ -274,6 +274,12 @@ builder.queryFields((t) => ({
           'The favourites view: the books they hearted or rated, hearts first, then ' +
           'five stars down to one, each rank newest on the shelf first.',
       }),
+      liked: t.arg.boolean({
+        required: false,
+        description:
+          'Keep only the books they hearted or gave four stars or more, newest on the shelf ' +
+          'first: what the `liked` rail of `friendsShelf` stands for.',
+      }),
       format: t.arg({
         type: BookFormatEnum,
         required: false,
@@ -297,6 +303,7 @@ builder.queryFields((t) => ({
         {
           status: args.status ?? undefined,
           loved: args.loved ?? undefined,
+          liked: args.liked ?? undefined,
           format: heldAs(args.format).format,
         },
       ),

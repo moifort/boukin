@@ -89,17 +89,18 @@ extension Friend {
 /// together, the most recent first.
 struct FriendsShelf: Codable, Equatable, Sendable {
     var reading: [FriendsShelfEntry] = []
-    var favorites: [FriendsShelfEntry] = []
+    /// Hearted or given four stars or more, the latest verdict first.
+    var liked: [FriendsShelfEntry] = []
     var finished: [FriendsShelfEntry] = []
     var pile: [FriendsShelfEntry] = []
 
-    var isEmpty: Bool { reading.isEmpty && favorites.isEmpty && finished.isEmpty && pile.isEmpty }
+    var isEmpty: Bool { reading.isEmpty && liked.isEmpty && finished.isEmpty && pile.isEmpty }
 
     /// The rails kept to the friends chosen; none keeps every friend.
     func narrowed(to friendIds: [String]) -> FriendsShelf {
         guard !friendIds.isEmpty else { return self }
         let keep = { (entries: [FriendsShelfEntry]) in entries.filter { friendIds.contains($0.friendId) } }
-        return FriendsShelf(reading: keep(reading), favorites: keep(favorites), finished: keep(finished), pile: keep(pile))
+        return FriendsShelf(reading: keep(reading), liked: keep(liked), finished: keep(finished), pile: keep(pile))
     }
 
     /// Every friend's latest reading, one book each, for the friends who did
@@ -397,7 +398,7 @@ enum FriendsAPI {
         }
         return FriendsShelf(
             reading: shelf.reading.map { map($0.fragments.friendsShelfEntryRow) },
-            favorites: shelf.favorites.map { map($0.fragments.friendsShelfEntryRow) },
+            liked: shelf.liked.map { map($0.fragments.friendsShelfEntryRow) },
             finished: shelf.finished.map { map($0.fragments.friendsShelfEntryRow) },
             pile: shelf.pile.map { map($0.fragments.friendsShelfEntryRow) }
         )
@@ -420,28 +421,28 @@ enum FriendsAPI {
     }
 
     /// One page of a friend's library, newest first on the day each book was
-    /// shelved: what their "Livres" draws, under its status filter or the
-    /// hearts a rail asked for, and its format pill.
+    /// shelved: what their "Livres" draws, under the filter a rail or its menu
+    /// asked for, and its format pill.
     static func libraryPage(
         friendId: String,
-        status: ReadingStatus?,
-        loved: Bool = false,
+        filter: FriendShelfFilter,
         format: BookFormat?,
         after: String?
     ) async throws -> (books: [FriendBook], hasMore: Bool) {
         #if DEBUG
         if Showcase.isOn {
-            return Showcase.friendLibraryPage(status: status, loved: loved, format: format, after: after)
+            return Showcase.friendLibraryPage(filter: filter, format: format, after: after)
         }
         #endif
         let data = try await GraphQLHelpers.fetch(
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.FriendLibraryPageQuery(
                 userId: friendId,
-                status: GraphQLHelpers.graphQLNullable(status.map(LibraryAPI.graphQLStatus)),
-                loved: loved ? .some(true) : .none,
+                status: GraphQLHelpers.graphQLNullable(filter.status.map(LibraryAPI.graphQLStatus)),
+                loved: filter == .loved ? .some(true) : .none,
                 after: GraphQLHelpers.graphQLNullable(after),
-                format: GraphQLHelpers.graphQLNullable(format.map(LibraryAPI.graphQLFormat))
+                format: GraphQLHelpers.graphQLNullable(format.map(LibraryAPI.graphQLFormat)),
+                liked: filter == .liked ? .some(true) : .none
             )
         )
         guard let page = data.friendLibraryPage else { return ([], false) }

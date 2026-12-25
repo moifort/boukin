@@ -43,6 +43,8 @@ import {
   friendSagaStateOf,
   inReadingOrder,
   invitationAlertOf,
+  isLikedBook,
+  likedDateOf,
   mergedRail,
   mostRecentOf,
   newestFavoritesFirst,
@@ -162,6 +164,8 @@ export type FriendProfile = {
 export type FriendsShelf = {
   reading: FriendsShelfEntry[]
   favorites: FriendsShelfEntry[]
+  /** Hearted or given four stars or more. */
+  liked: FriendsShelfEntry[]
   finished: FriendsShelfEntry[]
   pile: FriendsShelfEntry[]
 }
@@ -371,8 +375,8 @@ export namespace FriendshipUseCase {
     return marked(shelf, (book) => ownsStory(owned, book))
   }
 
-  /** The friends' page: what the chosen friends are reading, have hearted,
-   *  have finished and mean to read, each rail their books together, the most
+  /** The friends' page: what the chosen friends are reading, have liked, have
+   *  finished and mean to read, each rail their books together, the most
    *  recent first. The reading carousel asks for all books in progress. Preview
    *  rails show one book per friend when several friends are shown.
    *  No friend chosen means every friend. An id that is not a
@@ -390,7 +394,8 @@ export namespace FriendshipUseCase {
     const everyone = await FriendshipQuery.friendsOf(userId)
     const chosen =
       friendIds.length === 0 ? everyone : everyone.filter((id) => friendIds.includes(id))
-    if (chosen.length === 0) return { reading: [], favorites: [], finished: [], pile: [] }
+    if (chosen.length === 0)
+      return { reading: [], favorites: [], liked: [], finished: [], pile: [] }
     const readingLimit = allReading ? Number.POSITIVE_INFINITY : FRIENDS_RAIL_SHOWN
     const [owned, names, shelves] = await Promise.all([
       BookQuery.shelfKeys(userId),
@@ -421,6 +426,7 @@ export namespace FriendshipUseCase {
         ? rail((shelf) => shelf.reading, railDates.reading, readingLimit)
         : railOf((shelf) => shelf.reading, railDates.reading),
       favorites: railOf((shelf) => shelf.favorites, railDates.favorites),
+      liked: railOf((shelf) => shelf.liked, railDates.liked),
       finished: railOf((shelf) => shelf.finished, railDates.finished),
       pile: railOf((shelf) => shelf.pile, railDates.pile),
     }
@@ -443,6 +449,7 @@ export namespace FriendshipUseCase {
     return {
       reading: entriesOf(rails.reading),
       favorites: entriesOf(rails.favorites),
+      liked: entriesOf(rails.liked),
       finished: entriesOf(rails.finished),
       pile: entriesOf(rails.pile),
     }
@@ -530,14 +537,6 @@ export namespace FriendshipUseCase {
     return newestFirst(await WishQuery.byUser(ownerId)).map(sharedWishOf)
   }
 
-  /** One page of a friend's library — or of the reader's own, previewed —
-   *  as their own Library tab draws it: newest first on the day each book was
-   *  shelved, the dropped books left out unless asked for, the ones marked "do
-   *  not share" never. `loved` is the favourites view: the books they hearted
-   *  or rated, hearts first and then five stars down to one, each rank newest
-   *  on the shelf first — on their own verdict alone, as a friend's row draws
-   *  it, never their saga's stars. `format` keeps one format alone, as the
-   *  pills over the reader's own "Livres" do. Null for a stranger. */
   /** One of a friend's wishes described for its page, as the reader's own
    *  are: the shared release, kept for every reader. Not found for a
    *  stranger, or a wish not on the friend's list. */
@@ -551,11 +550,21 @@ export namespace FriendshipUseCase {
     return WishUseCase.describe(viewerId, id, appLanguage, new Date(), ownerId)
   }
 
+  /** One page of a friend's library — or of the reader's own, previewed —
+   *  as their own Library tab draws it: newest first on the day each book was
+   *  shelved, the dropped books left out unless asked for, the ones marked "do
+   *  not share" never. `loved` is the favourites view: the books they hearted
+   *  or rated, hearts first and then five stars down to one, each rank newest
+   *  on the shelf first — on their own verdict alone, as a friend's row draws
+   *  it, never their saga's stars. `liked` keeps what the "Ils ont aimé" rail
+   *  stands for, hearted or four stars and more, newest on the shelf first.
+   *  `format` keeps one format alone, as the pills over the reader's own
+   *  "Livres" do. Null for a stranger. */
   export const libraryPage = async (
     viewerId: UserId,
     ownerId: UserId,
     page: { limit: number; after?: BookId },
-    view: { status?: ReadingStatus; loved?: boolean; format?: BookFormat },
+    view: { status?: ReadingStatus; loved?: boolean; liked?: boolean; format?: BookFormat },
   ): Promise<FriendLibraryPage | undefined> => {
     if (!(await canRead(viewerId, ownerId))) return undefined
     const [books, owned] = await Promise.all([
@@ -564,7 +573,7 @@ export namespace FriendshipUseCase {
     ])
     const statuses = view.status
       ? [view.status]
-      : view.loved
+      : view.loved || view.liked
         ? undefined
         : // All but the dropped books, which have their own filter — the
           // reader's own Library tab does the same.
@@ -572,7 +581,8 @@ export namespace FriendshipUseCase {
     const kept = books.filter(
       (book) =>
         (!statuses || statuses.includes(book.status)) &&
-        (!view.format || book.format === view.format),
+        (!view.format || book.format === view.format) &&
+        (!view.liked || isLikedBook(book)),
     )
     const ordered = view.loved
       ? lovedFirst(
@@ -1004,11 +1014,13 @@ const favoriteSagasOf = async (ownerId: UserId): Promise<Map<SagaKey, Date | und
 const sagaRatingsOf = async (ownerId: UserId): Promise<Map<SagaKey, StarRating>> =>
   seriesRatingsOf(await SeriesOpinionQuery.all(ownerId))
 
-/** One reader's four shared rails, unsigned: what they are reading, in the
+/** One reader's shared rails, unsigned: what they are reading, in the
  *  order of their own dashboard and Library tab, so the book their friends see
  *  in progress is the one they see first themselves; their pile, newest first;
- *  their hearts outside a hearted saga; their finished books, latest first. At
- *  most `shown` per list, with a separate limit for books in progress. */
+ *  their hearts outside a hearted saga; the books they liked, a hearted saga's
+ *  volumes among them since no card of the friends' page stands for it, latest
+ *  verdict first; their finished books, latest first. At most `shown` per list,
+ *  with a separate limit for books in progress. */
 const railsOf = (
   books: readonly ShelfBook[],
   favoriteSagaIds: ReadonlySet<SagaKey>,
@@ -1026,6 +1038,10 @@ const railsOf = (
   favorites: newestFavoritesFirst(
     books.filter((book) => book.favorite === true && outsideHeartedSagas(book, favoriteSagaIds)),
   ).slice(0, shown),
+  liked: books
+    .filter(isLikedBook)
+    .sort((left, right) => likedDateOf(right).getTime() - likedDateOf(left).getTime())
+    .slice(0, shown),
   finished: books
     .filter((book) => book.status === 'read' && book.finishedAt !== undefined)
     .sort((left, right) => (right.finishedAt?.getTime() ?? 0) - (left.finishedAt?.getTime() ?? 0))

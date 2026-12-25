@@ -176,11 +176,27 @@ struct FriendScreen: View {
 }
 
 /// Which of a friend's books their "Livres" opens on: every one, one status,
-/// or the ones they love — what a rail of the Amis tab shows.
+/// the ones they liked — four stars or more, hearts included, what a rail of
+/// the Amis tab shows — or their "Coups de cœur" alone.
 enum FriendShelfFilter: Hashable {
     case all
     case status(ReadingStatus)
+    case liked
     case loved
+
+    var status: ReadingStatus? {
+        if case let .status(status) = self { status } else { nil }
+    }
+
+    /// The books are kept on their owner's verdict: a few, whatever their
+    /// status, with nothing to narrow.
+    var verdict: BookMosaicPage.Verdict? {
+        switch self {
+        case .liked: .liked
+        case .loved: .loved
+        case .all, .status: nil
+        }
+    }
 }
 
 /// What a friend's rows and rails push: their library, under a filter, their

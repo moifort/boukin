@@ -44,13 +44,18 @@ struct BookMosaicPage: View {
     /// Whether the favourites alone are kept; nil where the menu offers no
     /// such choice, on a friend's shelf, which offers no share either.
     var favorite: Bool?
-    /// A friend's shelf opened on their favourites, which has no filter menu.
-    var isLovedShelf = false
+    /// A friend's shelf opened on what they made of their books, which has no
+    /// filter menu; nil for any other shelf.
+    var verdict: Verdict?
     let isLoading: Bool
     let errorMessage: String?
     let hasMore: Bool
     let loadMoreFailed: Bool
     let onAction: (BookShelfAction) -> Void
+
+    /// What a friend made of the books shown: liked, four stars to hearts, or
+    /// their favourites alone.
+    enum Verdict { case liked, loved }
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 5)
 
@@ -93,7 +98,15 @@ struct BookMosaicPage: View {
                 } else if sections.isEmpty, let errorMessage {
                     EmptyState.failure("Bibliothèque indisponible", message: errorMessage) { onAction(.refresh) }
                         .padding(.top, 60)
-                } else if sections.isEmpty, favorite == true || isLovedShelf {
+                } else if sections.isEmpty, verdict == .liked {
+                    EmptyState(
+                        systemImage: "heart",
+                        title: "Aucun livre aimé",
+                        message: "Aucun livre de cette bibliothèque n'a encore quatre étoiles ou un cœur."
+                    )
+                    .padding(.top, 60)
+                    .transition(.opacity)
+                } else if sections.isEmpty, favorite == true || verdict == .loved {
                     Group {
                         if ownedByReader != nil {
                             EmptyState(
@@ -207,8 +220,8 @@ struct BookMosaicPage: View {
                 ToolbarItem(placement: .primaryAction) { ShareListsButton() }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
-            // A friend's favourites are few: nothing to narrow.
-            if !isLovedShelf {
+            // The books a friend liked or loved are few: nothing to narrow.
+            if verdict == nil {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Picker("Statut", selection: Binding(

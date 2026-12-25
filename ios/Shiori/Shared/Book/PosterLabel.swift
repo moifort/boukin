@@ -43,10 +43,6 @@ struct PosterLabel: Hashable, Sendable {
         /// The favourites on the entry screen: the month they were read,
         /// "Janv. 2025".
         case lovedByYear
-        /// A rail whose title already says the heart, as a friend's
-        /// "Derniers coups de cœur": the book's genre, short enough for the
-        /// foot; a book without one keeps a bare foot.
-        case genre
     }
 
     /// The label of `book` in `context`, as of `now`.
@@ -62,8 +58,6 @@ struct PosterLabel: Hashable, Sendable {
             return PosterLabel(caption: book.authorLine)
         case .read:
             return readLabel(book, now: now, calendar: calendar)
-        case .genre:
-            return PosterLabel(caption: book.genre?.shortLabel ?? "")
         case .recent:
             return movedLabel(book, since: since, now: now, calendar: calendar)
         }

@@ -51,6 +51,10 @@ query FriendsShelf($friendIds: [UserId!]) {
     reading {
       ...FriendsShelfEntryRow
     }
+    liked {
+      ...FriendsShelfEntryRow
+    }
+    # Read by Android until its port: iOS draws `liked`.
     favorites {
       ...FriendsShelfEntryRow
     }
@@ -134,11 +138,13 @@ query FriendLibraryPage(
   $after: BookId
   # Last, so the builds that pass the others in order keep compiling.
   $format: BookFormat
+  $liked: Boolean
 ) {
   friendLibraryPage(
     userId: $userId
     status: $status
     loved: $loved
+    liked: $liked
     format: $format
     limit: 60
     after: $after

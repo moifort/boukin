@@ -161,7 +161,7 @@ extension FriendsShelf {
         }
         return FriendsShelf(
             reading: entries(shelf.reading),
-            favorites: entries(shelf.favorites),
+            liked: entries(shelf.favorites),
             finished: entries([shelf.lastFinished].compactMap { $0 }),
             pile: entries(shelf.pile)
         )

@@ -180,7 +180,7 @@ struct FriendsPage: View {
 
     private var rails: some View {
         FriendShelfRails(
-            shelf: shelf, friends: friends, isOne: isOne,
+            shelf: shelf, friends: friends, soleFriend: soleFriend,
             reading: isOne ? [] : latestReadings,
             onSeeAll: soleFriend.map { friend in
                 { filter in Task { await onAction(.openLibrary(friend, filter)) } }
@@ -199,7 +199,7 @@ struct FriendsPage: View {
     private var backdropURL: URL? {
         if !isOne, let latest = latestReadings.first { return latest.book.book.coverURL }
         if isOne, !shelf.reading.isEmpty { return shelf.reading[readingIndex].book.book.coverURL }
-        return (shelf.finished.first ?? shelf.favorites.first ?? shelf.pile.first)?.book.book.coverURL
+        return (shelf.finished.first ?? shelf.liked.first ?? shelf.pile.first)?.book.book.coverURL
     }
 }
 

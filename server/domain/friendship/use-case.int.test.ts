@@ -475,11 +475,27 @@ describe('the friends’ page', () => {
     ])
   })
 
+  // The saga hearted stands on no card of the page: its volumes liked are drawn.
+  test('draws the volumes liked of a hearted saga', async () => {
+    volume('v1', 1, { rating: 4, ratedAt: now })
+    volume('v2', 2, { rating: 3, ratedAt: now })
+    volume('v5', 5, { finishedAt: undefined, favorite: true, rating: 5, favoritedAt: yesterday })
+    const [docs, queries] = [fake.docReads, fake.queryReads]
+    const shelf = await FriendshipUseCase.friendsShelf(reader, [friend])
+
+    // `book-3` is the friend's hearted book outside the saga, seeded above.
+    expect(shelf.liked.map(({ book }) => String(book.id))).toEqual(['book-3', 'v5', 'v1'])
+    expect(shelf.favorites.map(({ book }) => String(book.id))).toEqual(['book-3'])
+    // The friend's name, the two libraries' versions, and the shared cover of
+    // each of the six books the rails keep; four scans, whatever the rails.
+    expect([fake.docReads - docs, fake.queryReads - queries]).toEqual([9, 4])
+  })
+
   test('reads nothing of a friend when none is chosen', async () => {
     const before = fake.queryReads
     const shelf = await FriendshipUseCase.friendsShelf(reader, ['stranger' as UserId])
 
-    expect(shelf).toEqual({ reading: [], favorites: [], finished: [], pile: [] })
+    expect(shelf).toEqual({ reading: [], favorites: [], liked: [], finished: [], pile: [] })
     expect(fake.queryReads - before).toBe(1)
     expect(signed).toEqual([])
   })

@@ -65,7 +65,7 @@ name: Tour des écrans principaux
     file: common/shot.yaml
     env:
       SCREEN: amis
-      LOADED: ".*(Lecture en cours|En cours · .* sur .*|Aucune lecture en cours|Entre deux lectures|Personne ne lit en ce moment).*|Derniers coups de cœur|Terminés récemment|Lire, c.est mieux à plusieurs"
+      LOADED: ".*(Lecture en cours|En cours · .* sur .*|Aucune lecture en cours|Entre deux lectures|Personne ne lit en ce moment).*|Ils ont aimé|.* a aimé|Terminés récemment|Lire, c.est mieux à plusieurs"
 - tapOn: "Accueil"
 - tapOn: "Réglages"
 - takeScreenshot: screens/reglages-complets

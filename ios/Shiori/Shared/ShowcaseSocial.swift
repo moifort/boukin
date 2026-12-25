@@ -7,16 +7,16 @@ extension Showcase {
     // MARK: - Friends
 
     /// A friend's "Livres": the showcase shelf stands in for theirs, cut as
-    /// the server cuts it — the dropped books left out unless asked for.
+    /// the server cuts it — the dropped books left out unless asked for, or judged.
     static func friendLibraryPage(
-        status: ReadingStatus?,
-        loved: Bool = false,
+        filter: FriendShelfFilter,
         format: BookFormat?,
         after: String?
     ) -> (books: [FriendBook], hasMore: Bool) {
         let kept = shelved.filter { book in
-            (!loved || book.favorite)
-                && (status.map { book.status == $0 } ?? (book.status != .dropped))
+            (filter != .loved || book.favorite)
+                && (filter != .liked || book.favorite || (book.rating ?? 0) >= 4)
+                && (filter.status.map { book.status == $0 } ?? (filter.verdict != nil || book.status != .dropped))
                 && (format.map { book.format == $0 } ?? true)
         }
         let page = CursorPage(kept, limit: 60, after: after, cursor: \.id)
@@ -168,12 +168,14 @@ extension Showcase {
     /// the shelf's books, narrowed to the friends chosen.
     static func friendsShelf(_ ids: [String]) -> FriendsShelf {
         func entry(
-            _ friendId: String, _ book: Book, days: Double, status: ReadingStatus, hearted: Bool = false
+            _ friendId: String, _ book: Book, days: Double, status: ReadingStatus, hearted: Bool = false,
+            rating: Double? = nil
         ) -> FriendsShelfEntry {
             // The friend's own copy: their status and dates, not the reader's.
             var book = book
             book.status = status
             book.favorite = hearted
+            if let rating { book.rating = rating }
             book.shelvedAt = daysAgo(days)
             if status == .reading { book.startedAt = daysAgo(days) }
             if status == .read { book.finishedAt = daysAgo(days) }
@@ -191,9 +193,9 @@ extension Showcase {
                 entry("lea", shared("dune"), days: 6, status: .reading),
                 entry("camille", shared("monte-cristo"), days: 9, status: .reading),
             ],
-            favorites: [
+            liked: [
                 entry("lea", sorceleur, days: 1, status: .read, hearted: true),
-                entry("hugo", spyFamily, days: 2, status: .read, hearted: true),
+                entry("hugo", spyFamily, days: 2, status: .read, rating: 4),
                 entry("camille", shared("veiller-sur-elle"), days: 5, status: .read, hearted: true),
             ],
             finished: [
@@ -210,10 +212,10 @@ extension Showcase {
     }
 
     /// One book of a friend's shelf, as its page opens it: the rails' own
-    /// copy, a hearted one before the same book finished.
+    /// copy, a liked one before the same book finished.
     static func friendBook(friendId: String, bookId: String) -> FriendBook? {
         let shelf = friendsShelf([])
-        return (shelf.reading + shelf.favorites + shelf.finished + shelf.pile)
+        return (shelf.reading + shelf.liked + shelf.finished + shelf.pile)
             .first { $0.friendId == friendId && $0.book.id == bookId }?.book
     }
 

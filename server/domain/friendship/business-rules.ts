@@ -34,6 +34,35 @@ export const newestFavoritesFirst = <
   return [...favorites].sort((left, right) => heartedAt(right) - heartedAt(left))
 }
 
+/** The fewest stars that say a friend liked a book: four. Below the floor of
+ *  their "Coups de cœur", which keeps only what they loved. */
+const LIKED_FLOOR = 4
+
+/** Whether a friend liked a book: hearted, or given four stars or more — on
+ *  their own verdict alone, never the stars of its saga, as their covers draw
+ *  it. */
+export const isLikedBook = (book: Pick<Book, 'favorite' | 'rating'>): boolean =>
+  book.favorite === true || (book.rating ?? 0) >= LIKED_FLOOR
+
+/** When a friend's liking counts: the day of the heart, else of the stars, or
+ *  the day the book was finished when that is earlier, for the reason
+ *  `heartDateOf` gives. A verdict given before its day was kept falls back on
+ *  the book's shelf day. */
+export const likedDateOf = (
+  book: Pick<
+    Book,
+    | 'favoritedAt'
+    | 'ratedAt'
+    | 'addedAt'
+    | 'startedAt'
+    | 'finishedAt'
+    | 'listenedAt'
+    | 'currentPageAt'
+  >,
+): Date =>
+  heartDateOf({ favoritedAt: book.favoritedAt ?? book.ratedAt, finishedAt: book.finishedAt }) ??
+  shelfDateOf(book)
+
 /** The subgenre a saga is described by: the leading subgenre of the first
  *  volume that carries the saga's genre, so the pair reads as one description
  *  rather than two facts taken from different books. */
@@ -286,6 +315,7 @@ type DatedBook = Pick<
   | 'currentPageAt'
   | 'listenedAt'
   | 'favoritedAt'
+  | 'ratedAt'
   | 'finishedAt'
 >
 
@@ -326,11 +356,13 @@ export const mostRecentOf = <Item>(
  *  book in progress on the day it was started, the date its cover's
  *  "depuis…" counts from, so the rail reads 2j, 13j, 4 mois in order; one
  *  never marked started on its shelf day (`shelfDateOf`). A heart on its day,
- *  an undated one on the book's shelf day; a finish on its day; the pile on
- *  the day a book joined it. */
+ *  an undated one on the book's shelf day; a book liked on the day of its
+ *  verdict (`likedDateOf`); a finish on its day; the pile on the day a book
+ *  joined it. */
 export const railDates = {
   reading: (book: DatedBook) => book.startedAt ?? shelfDateOf(book),
   favorites: (book: DatedBook) => heartDateOf(book) ?? shelfDateOf(book),
+  liked: likedDateOf,
   finished: (book: DatedBook) => book.finishedAt,
   pile: (book: DatedBook) => book.addedAt,
 }

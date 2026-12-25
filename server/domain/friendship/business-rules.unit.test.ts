@@ -4,7 +4,9 @@ import {
   friendPicksOf,
   friendSagaStateOf,
   inReadingOrder,
+  isLikedBook,
   isLovedByMany,
+  likedDateOf,
   mergedRail,
   mostRecentOf,
   newestFavoritesFirst,
@@ -14,7 +16,7 @@ import {
   subgenreOf,
 } from '~/domain/friendship/business-rules'
 import { SagaKey, seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
-import { AuthorName, BookTitle } from '~/domain/shared/primitives'
+import { AuthorName, BookTitle, StarRating } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
 
 const day = (n: number) => new Date(Date.UTC(2026, 8, n))
@@ -25,6 +27,33 @@ describe('friendSagaStateOf', () => {
     expect(friendSagaStateOf([{ status: 'read' }, { status: 'read' }])).toBe('complete')
     expect(friendSagaStateOf([{ status: 'read' }, { status: 'to-read' }])).toBe('in-progress')
     expect(friendSagaStateOf([{ status: 'reading' }])).toBe('in-progress')
+  })
+})
+
+describe('isLikedBook', () => {
+  test('holds the hearts, whatever their stars, and four stars or more', () => {
+    expect(isLikedBook({ favorite: true, rating: StarRating(3) })).toBe(true)
+    expect(isLikedBook({ rating: StarRating(4) })).toBe(true)
+    expect(isLikedBook({ rating: StarRating(5) })).toBe(true)
+    expect(isLikedBook({ rating: StarRating(3.5) })).toBe(false)
+    expect(isLikedBook({})).toBe(false)
+  })
+})
+
+describe('likedDateOf', () => {
+  test('counts on the day of the heart, else of the stars', () => {
+    expect(likedDateOf({ addedAt: day(1), ratedAt: day(3), favoritedAt: day(5) })).toEqual(day(5))
+    expect(likedDateOf({ addedAt: day(1), ratedAt: day(3) })).toEqual(day(3))
+  })
+
+  // Four stars given while cataloguing a book read years ago are not the latest.
+  test('counts on the finish day when the verdict came after it', () => {
+    expect(likedDateOf({ addedAt: day(8), finishedAt: day(1), ratedAt: day(8) })).toEqual(day(1))
+  })
+
+  test('falls back on the shelf day of a verdict with no date', () => {
+    expect(likedDateOf({ addedAt: day(2) })).toEqual(day(2))
+    expect(likedDateOf({ addedAt: day(2), finishedAt: day(4) })).toEqual(day(4))
   })
 })
 

@@ -25,7 +25,7 @@ struct ShowcaseScreen: View {
         "recommendation-sheet", "recommendation-sheet-filled",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -61,7 +61,7 @@ struct ShowcaseScreen: View {
     /// A friend's shelf that holds no book.
     private static let emptyFriendShelf: FriendsClient = {
         var client = FriendsClient.preview
-        client.libraryPage = { _, _, _, _, _ in ([], false) }
+        client.libraryPage = { _, _, _, _ in ([], false) }
         client.sagaPage = { _, _, _, _ in ([], false) }
         return client
     }()
@@ -1135,6 +1135,13 @@ struct ShowcaseScreen: View {
                     FriendLibraryScreen(friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .status(.toRead), opensPile: true)
                 }
             } }
+        case "friend-liked":
+            // Pushed over the Amis tab, as the title of "Camille a aimé" opens it.
+            inTab(.friends) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    FriendLibraryScreen(friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .liked)
+                }
+            } }
         case "friend-loved":
             // Pushed over the Amis tab, as the friend's "Coups de cœur" row opens it.
             inTab(.friends) { NavigationStack(path: .constant([0])) {
@@ -1231,7 +1238,7 @@ struct ShowcaseScreen: View {
             // The Amis tab narrowed to Camille between two books: her last
             // finished one in the reading hero's place.
             let hers = Showcase.friendsShelf([Self.camille.userId])
-            let shelf = FriendsShelf(favorites: hers.favorites, finished: hers.finished, pile: hers.pile)
+            let shelf = FriendsShelf(liked: hers.liked, finished: hers.finished, pile: hers.pile)
             inTab(.friends) { NavigationStack {
                 FriendsPage(
                     friends: Showcase.friendsWithAvatars, selected: Self.camille.userId,
