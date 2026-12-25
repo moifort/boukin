@@ -41,6 +41,9 @@ struct WishlistPage: View {
     var hasSeries = true
     let onAction: (WishlistAction) -> Void
 
+    /// Whose face goes on the covers of "Conseillés".
+    @Environment(KnownPeople.self) private var known: KnownPeople?
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
@@ -96,6 +99,9 @@ struct WishlistPage: View {
         }
         .refreshable(until: isLoading) { onAction(.refresh) }
         .overlay { emptyState }
+        .onChange(of: wishlist.recommended.map(\.recommendedBy), initial: true) { _, names in
+            known?.recognize(names)
+        }
     }
 
     /// One way in's rail: all its books and editions, the latest added
@@ -110,7 +116,10 @@ struct WishlistPage: View {
     /// release day. One not to be had yet is greyed, and
     /// VoiceOver says so.
     private func item(_ entry: WishlistEntry, in rail: WishlistRail) -> PosterRow.Item {
-        PosterRow.Item(entry, in: rail, now: now) { action in
+        PosterRow.Item(
+            entry, in: rail, now: now,
+            recommenderAvatar: rail == .recommended ? known?.avatar(of: entry.recommendedBy) : nil
+        ) { action in
             switch action {
             case let .openWish(wish): onAction(.openWish(wish))
             case let .openEdition(edition): onAction(.openEdition(edition))
@@ -153,6 +162,7 @@ struct WishlistPage: View {
     }
 }
 
+#if DEBUG
 #Preview("Filled") {
     NavigationStack {
         WishlistPage(
@@ -162,8 +172,10 @@ struct WishlistPage: View {
             errorMessage: nil
         ) { _ in }
     }
+    .environment(KnownPeople.preview())
     .environment(\.colorScheme, .dark)
 }
+#endif
 
 #Preview("Empty") {
     NavigationStack {

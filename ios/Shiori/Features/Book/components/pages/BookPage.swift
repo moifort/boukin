@@ -24,8 +24,13 @@ struct BookPage: View {
     let onEditGenre: () -> Void
     let onEditRecommendation: () -> Void
     let onEditGift: () -> Void
+    /// The face of whoever recommended the book, beside their words: a friend's avatar, a
+    /// contact's portrait. Nil for an account, which has a picture.
+    var recommenderAvatar: AccountAvatar? = nil
     /// The picture of the account that recommended the book, beside its words.
     var recommenderPortrait: URL? = nil
+    /// The face of whoever gave the book.
+    var giverAvatar: AccountAvatar? = nil
     /// The page of whoever recommended the book, from their name over it.
     var onOpenRecommender: (String) -> Void = { _ in }
     /// A friend's page, from their name over their comment.
@@ -609,6 +614,7 @@ struct BookPage: View {
                         MessageBubble(
                             text: recommendation.comment ?? String(localized: "Je te le conseille."),
                             sender: recommendation.recommenderName ?? String(localized: "Conseillé"),
+                            avatar: recommenderAvatar,
                             portraitURL: recommenderPortrait,
                             action: onEditRecommendation,
                             onOpenSender: recommendation.recommenderName.map { name in { onOpenRecommender(name) } }
@@ -623,6 +629,7 @@ struct BookPage: View {
                             caption: gift.giverName.map { String(localized: "Offert par \($0)") }
                                 ?? String(localized: "Offert"),
                             captionSymbol: "gift",
+                            avatar: giverAvatar,
                             action: onEditGift
                         )
                         .id(Self.giftAnchor)
@@ -792,7 +799,9 @@ extension BookPage {
         previewing book: Book, volumes: [SeriesStripItem] = [], isComposingNote: Bool = false,
         recommends: Bool = false, hasRecommended: Bool = false,
         friendOpinions: FriendOpinions = FriendOpinions(),
+        recommenderAvatar: AccountAvatar? = nil,
         recommenderPortrait: URL? = nil,
+        giverAvatar: AccountAvatar? = nil,
         completion: BookCompletion? = nil
     ) {
         self.init(
@@ -805,7 +814,9 @@ extension BookPage {
             onEditGenre: {},
             onEditRecommendation: {},
             onEditGift: {},
+            recommenderAvatar: recommenderAvatar,
             recommenderPortrait: recommenderPortrait,
+            giverAvatar: giverAvatar,
             onEditNote: {},
             onEditField: { _ in },
             seriesVolumes: volumes,
@@ -827,6 +838,12 @@ extension BookPage {
 #Preview("Friends' comments") {
     NavigationStack {
         BookPage(previewing: .preview, friendOpinions: .preview)
+    }
+}
+
+#Preview("Recommended and given by friends") {
+    NavigationStack {
+        BookPage(previewing: .preview, recommenderAvatar: .hero(.carl), giverAvatar: .hero(.alice))
     }
 }
 

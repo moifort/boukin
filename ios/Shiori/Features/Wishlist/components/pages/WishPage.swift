@@ -27,6 +27,8 @@ struct WishPage: View {
     var onOpenSaga: () -> Void = {}
     var onOpenSagaVolume: (Book) -> Void = { _ in }
     var onOpenSagaLacking: (DiscoveredVolume) -> Void = { _ in }
+    /// The avatar of the friend it was wished from.
+    var recommenderAvatar: AccountAvatar? = nil
     /// The picture of the account whose screenshot it was scanned from.
     var recommenderPortrait: URL? = nil
     /// The page of that account, or of the friend it was wished from.
@@ -60,6 +62,7 @@ struct WishPage: View {
             onOpenLacking: onOpenSagaLacking,
             onChooseCover: onChooseCover,
             recommendedBy: wish.recommendedBy,
+            recommenderAvatar: recommenderAvatar,
             recommenderPortrait: recommenderPortrait,
             onOpenRecommender: wish.recommender.flatMap { recommender in
                 onOpenRecommender.map { open in { open(recommender) } }

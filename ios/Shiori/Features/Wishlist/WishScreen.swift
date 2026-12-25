@@ -10,6 +10,7 @@ struct WishScreen: View {
     @State private var openedRecommender: Recommender?
     @State private var portrait: RecommenderPortrait
     @State private var viewModel: WishViewModel
+    @Environment(KnownPeople.self) private var known: KnownPeople?
     @Environment(\.dismiss) private var dismissPresentation
     @Environment(\.detailClosing) private var closing
 
@@ -46,11 +47,13 @@ struct WishScreen: View {
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
             onOpenSagaVolume: { openedFromSaga = .volume($0) },
             onOpenSagaLacking: { openedFromSaga = .lacking($0) },
+            recommenderAvatar: known?.avatar(of: viewModel.wish.recommendedBy),
             recommenderPortrait: portrait.url,
-            onOpenRecommender: { openedRecommender = $0 }
+            onOpenRecommender: { openedRecommender = $0.resolved(among: Recommender.friendsKept) }
         )
         .opensRecommender($openedRecommender, portrait: portrait)
         .task { await portrait.load(name: viewModel.wish.recommender?.accountName) }
+        .task { known?.recognize([viewModel.wish.recommendedBy]) }
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)

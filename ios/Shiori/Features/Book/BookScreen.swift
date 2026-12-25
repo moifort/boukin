@@ -51,6 +51,8 @@ struct BookScreen: View {
     @Environment(\.dismiss) private var dismissPresentation
     /// The Audible player, in a build that carries it.
     @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
+    /// Whose face goes beside the words of whoever recommended or gave the book.
+    @Environment(KnownPeople.self) private var known: KnownPeople?
     @Environment(\.detailClosing) private var closing
 
     /// Pops the screen, closes its sheet, or empties the detail column it
@@ -132,8 +134,12 @@ struct BookScreen: View {
                     onEditGenre: { showGenreEditor = true },
                     onEditRecommendation: { showRecommendation = true },
                     onEditGift: { showGift = true },
+                    recommenderAvatar: known?.avatar(of: book.recommendation?.recommenderName),
                     recommenderPortrait: portrait.url,
-                    onOpenRecommender: { openRecommender = .account(name: $0) },
+                    giverAvatar: known?.avatar(of: book.gift?.giverName),
+                    onOpenRecommender: {
+                        openRecommender = .named($0, among: friends.isEmpty ? Recommender.friendsKept : friends)
+                    },
                     onOpenFriend: {
                         openFriend = FriendPageDestination(friendId: $0.friendId, name: $0.friendName, avatar: $0.avatar)
                     },
@@ -415,6 +421,7 @@ struct BookScreen: View {
         .task(id: viewModel.book?.recommendation?.recommenderName) {
             await portrait.load(name: viewModel.book?.recommendation?.recommenderName)
         }
+        .task(id: peopleNamed) { known?.recognize(peopleNamed) }
         // Who a book read may go to: a convenience, so a failed read offers
         // no recommendation rather than an error.
         .task { friends = (try? await client.friends()) ?? [] }
@@ -433,6 +440,11 @@ struct BookScreen: View {
             Task { await viewModel.loadOffer() }
         }
         .reloadsOnWideChange { await viewModel.refresh() }
+    }
+
+    /// Who recommended the book and who gave it.
+    private var peopleNamed: [String?] {
+        [viewModel.book?.recommendation?.recommenderName, viewModel.book?.gift?.giverName]
     }
 
     // MARK: - Vocabulary

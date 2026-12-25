@@ -298,8 +298,11 @@ A refresh that fails over a snapshot on screen is reported, never shown.
 
 **The people already named on a book** (`Features/People/`) are the one snapshot no screen owns:
 `KnownPeople` lives in `AuthRoot` and reaches the sheets that ask for a name through the
-environment. One file per account; the server is asked behind it each time a sheet shows them. The portrait of a contact picked for a name is kept in that file and never sent:
-the server knows a name, not a photo.
+environment, and to every place that draws a name with a face (a book's « Commentaires », the
+wishlist's « Conseillés »): `avatar(of:)` answers the face the shortcut wears, so the two never
+differ. One file per account; the server is asked behind it each time a sheet shows them, and once
+a session by a page that draws one (`recognize`). The portrait of a contact picked for a name is
+kept in that file and never sent: the server knows a name, not a photo.
 
 ## Home Screen widgets
 

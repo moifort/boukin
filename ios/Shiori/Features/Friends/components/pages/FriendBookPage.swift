@@ -314,6 +314,7 @@ struct FriendBookPage: View {
                         MessageBubble(
                             text: String(localized: "Je te le conseille."),
                             sender: friendName,
+                            avatar: entry.ownerAvatar,
                             action: { Task { await onAction(.openFriend) } },
                             onOpenSender: { Task { await onAction(.openFriend) } }
                         )

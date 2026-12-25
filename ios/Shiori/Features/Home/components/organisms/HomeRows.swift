@@ -190,6 +190,8 @@ struct PosterRow: View {
         /// Who it comes from, in a pill across the cover's top, as the Amis
         /// tab names a friend's book: on the wishlist, who recommended it.
         var tag: String?
+        /// What they wear in it; their initials without one.
+        var tagAvatar: AccountAvatar?
         var id: String { book.id }
         var caption: String { label.caption }
 
@@ -202,6 +204,7 @@ struct PosterRow: View {
             greyed: Bool = false,
             spokenState: String? = nil,
             tag: String? = nil,
+            tagAvatar: AccountAvatar? = nil,
             open: (() -> Void)? = nil,
             dropWished: (() -> Void)? = nil
         ) {
@@ -212,6 +215,7 @@ struct PosterRow: View {
             label.spokenState = spokenState
             self.label = label
             self.tag = tag
+            self.tagAvatar = tagAvatar
             self.open = open
             self.dropWished = dropWished
         }
@@ -259,7 +263,7 @@ struct PosterRow: View {
                 PosterCover(book: item.book, label: item.label, width: coverWidth, clearsTopPill: item.tag != nil)
                     .overlay(alignment: .topLeading) {
                         if let tag = item.tag {
-                            FriendCoverTag(name: tag, avatar: .initials).padding(6)
+                            FriendCoverTag(name: tag, avatar: item.tagAvatar ?? .initials).padding(6)
                         }
                     }
                     .contentShape(.rect)

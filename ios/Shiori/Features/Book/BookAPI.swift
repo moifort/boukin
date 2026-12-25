@@ -379,6 +379,12 @@ enum BookAPI {
     /// Records who recommended the book, replacing what was there. Nil forgets
     /// it; so does a recommendation whose two halves are empty.
     static func setRecommendation(id: String, recommendation: BookRecommendation?) async throws -> Book {
+        #if DEBUG
+        if Showcase.isOn, var book = Showcase.book(id: id) {
+            book.recommendation = recommendation
+            return book
+        }
+        #endif
         let input = recommendation.map {
             ShioriGraphQL.RecommendationInput(
                 comment: GraphQLHelpers.graphQLNullable($0.comment),
@@ -399,6 +405,12 @@ enum BookAPI {
     /// Records who gave the book, replacing what was there. Nil forgets it; so
     /// does a gift whose two halves are empty.
     static func setGift(id: String, gift: BookGift?) async throws -> Book {
+        #if DEBUG
+        if Showcase.isOn, var book = Showcase.book(id: id) {
+            book.gift = gift
+            return book
+        }
+        #endif
         let input = gift.map {
             ShioriGraphQL.GiftInput(
                 giverName: GraphQLHelpers.graphQLNullable($0.giverName),

@@ -19,6 +19,24 @@ enum Recommender: Hashable, Identifiable {
         if case let .account(name) = self { return name }
         return nil
     }
+
+    /// Whoever a name alone stands for, as a book of the library and a scan's review keep it:
+    /// the one friend who goes by it, as their avatar is lent to it; an account's page for
+    /// anybody else.
+    static func named(_ name: String, among friends: [Friend]) -> Self {
+        let key = KnownPerson.key(of: name)
+        let namesakes = friends.filter { KnownPerson.key(of: $0.firstName ?? "") == key }
+        guard !key.isEmpty, namesakes.count == 1, let friend = namesakes.first else { return .account(name: name) }
+        return .friend(FriendPageDestination(friendId: friend.userId, name: friend.displayName, avatar: friend.avatar))
+    }
+
+    /// The same, a friend's page where the name turns out to be one of theirs.
+    func resolved(among friends: [Friend]) -> Self {
+        accountName.map { .named($0, among: friends) } ?? self
+    }
+
+    /// The friends the Amis tab showed last, there before the server answers.
+    @MainActor static var friendsKept: [Friend] { FriendsViewModel.friendsSnapshot.read() ?? [] }
 }
 
 extension Wish {

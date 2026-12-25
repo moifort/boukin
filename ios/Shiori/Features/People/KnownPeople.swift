@@ -17,6 +17,12 @@ final class KnownPeople {
     @ObservationIgnored private var heldPortraits: [String: Data] = [:]
     @ObservationIgnored private var refreshing: Task<Void, Never>?
     @ObservationIgnored private var writing: Task<Void, Never>?
+    /// The server answered since the account opened.
+    @ObservationIgnored private var hasAnswered = false
+    /// The names a page looks for, and those among them the server answered without: a
+    /// former friend's on a wish. They are not asked for again this session.
+    @ObservationIgnored private var sought: Set<String> = []
+    @ObservationIgnored private var strangers: Set<String> = []
 
     init(client: KnownPeopleClient = .live) {
         self.client = client
@@ -30,6 +36,9 @@ final class KnownPeople {
         refreshing = nil
         self.accountID = accountID
         heldPortraits = [:]
+        hasAnswered = false
+        sought = []
+        strangers = []
         people = accountID.flatMap(client.read) ?? []
     }
 
@@ -54,6 +63,25 @@ final class KnownPeople {
         return task
     }
 
+    /// The face a name wears beside its words, the one its shortcut draws: a friend's avatar,
+    /// a contact's portrait, else their initials. Nil for an account, whose picture is its
+    /// page's, and for somebody not known here.
+    func avatar(of name: String?) -> AccountAvatar? {
+        guard let key = name.map(KnownPerson.key), !key.isEmpty else { return nil }
+        return people.first { $0.id == key && !$0.isAccount }?.avatar
+    }
+
+    /// For a page that draws the faces of these names: asks the server once a session, and
+    /// again for somebody it was not asked about yet.
+    @discardableResult
+    func recognize(_ names: [String?]) -> Task<Void, Never>? {
+        let keys = Set(names.compactMap { $0.map(KnownPerson.key) }.filter { !$0.isEmpty })
+        let unknown = keys.subtracting(people.map(\.id))
+        guard !keys.isEmpty, !hasAnswered || !unknown.isSubset(of: strangers) else { return nil }
+        sought.formUnion(unknown)
+        return refresh()
+    }
+
     /// Puts the person just named first, without waiting for the server.
     func remember(_ name: String, portrait: Data?, as role: PersonRole) {
         let key = KnownPerson.key(of: name)
@@ -74,8 +102,11 @@ final class KnownPeople {
     /// The server's people, with what only this iPhone knows of them. What was named since
     /// the request left is not in its answer yet, and stays.
     private func adopt(_ fetched: [KnownPerson], since start: Date) {
+        hasAnswered = true
         let known = Dictionary(people.map { ($0.id, $0) }) { first, _ in first }
         let answered = Set(fetched.map(\.id))
+        strangers.formUnion(sought.subtracting(answered))
+        sought = []
         people = fetched.map { person in
             var person = person
             let kept = known[person.id]

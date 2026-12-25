@@ -196,6 +196,38 @@ struct KnownPeopleTests {
         #expect(known.people.first?.gave == 1)
     }
 
+    @Test func aNameOnABookWearsTheFaceOfItsShortcut() {
+        let friend = KnownPerson(name: "Jean-Claude", avatarHero: "ADAMSBERG")
+        let account = KnownPerson(name: "@lecturesdelea", isAccount: true)
+        let known = KnownPeople(client: client(kept: ["me": [friend, account, Self.marc]]))
+        known.open(for: "me")
+
+        #expect(known.avatar(of: "jean-claude") == .hero(.adamsberg))
+        #expect(known.avatar(of: "Marc Dubois") == .initials)
+        // An account wears its picture, and nobody lends a face to a stranger.
+        #expect(known.avatar(of: "@lecturesdelea") == nil)
+        #expect(known.avatar(of: "Sophie") == nil)
+        #expect(known.avatar(of: nil) == nil)
+    }
+
+    @Test func aPageAsksOnceASessionAndAgainForSomebodyNew() async {
+        let calls = Calls()
+        let known = KnownPeople(client: client(calls: calls, kept: ["me": [Self.marc]]))
+        known.open(for: "me")
+        func asked() -> Int { calls.all.filter { $0 == "fetch" }.count }
+
+        #expect(known.recognize([nil, " "]) == nil)
+
+        await known.recognize(["Marc Dubois", nil])?.value
+        #expect(asked() == 1)
+        #expect(known.recognize(["marc dubois"]) == nil)
+
+        await known.recognize(["Marc Dubois", "Sophie"])?.value
+        #expect(asked() == 2)
+        // The server does not know her: asking again would answer the same.
+        #expect(known.recognize(["Sophie"]) == nil)
+    }
+
     @Test func aPortraitHeldForAScanWaitsForItsBook() async {
         let arrived = Flag()
         let known = KnownPeople(client: client(answers: { arrived.isOn ? [Self.marc] : [] }))

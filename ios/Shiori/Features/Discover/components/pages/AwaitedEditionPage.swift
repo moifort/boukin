@@ -48,6 +48,8 @@ struct AwaitedEditionPage: View {
     var sagaCurrentId: String? = nil
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
+    /// The avatar of the friend who recommended it.
+    var recommenderAvatar: AccountAvatar? = nil
     /// The picture of the account that recommended it.
     var recommenderPortrait: URL? = nil
     let onAction: (AwaitedEditionAction) async -> Void
@@ -82,6 +84,7 @@ struct AwaitedEditionPage: View {
             onRemoveFromList: { await onAction(.stopAwaiting) },
             onChooseCover: { act(.chooseCover) },
             recommendedBy: edition.recommendedBy,
+            recommenderAvatar: recommenderAvatar,
             recommenderPortrait: recommenderPortrait,
             onOpenRecommender: edition.recommender.map { recommender in { act(.openRecommender(recommender)) } }
         )

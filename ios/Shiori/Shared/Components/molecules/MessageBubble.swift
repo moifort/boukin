@@ -56,6 +56,8 @@ struct MessageBubble: View {
             }
             if !isMine { Spacer(minLength: 48) }
         }
+        // Known after the words, or another sender named: the face fades in.
+        .animation(.smooth, value: avatar)
     }
 
     @ViewBuilder private var bubble: some View {
@@ -99,8 +101,10 @@ struct MessageBubble: View {
     }
 
     @ViewBuilder private var face: some View {
-        if let avatar {
+        // Bare initials give way to a picture.
+        if let avatar, avatar != .initials || portraitURL == nil {
             AccountAvatarView(avatar: avatar, firstName: sender, size: 28)
+                .transition(.opacity)
         } else if let portraitURL {
             CoverImage(url: portraitURL) { initial } fallback: { initial }
                 .frame(width: 28, height: 28)

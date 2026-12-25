@@ -14,6 +14,7 @@ struct AwaitedEditionScreen: View {
     @State private var openedFromSaga: ReleaseSagaDestination?
     @State private var openedRecommender: Recommender?
     @State private var portrait: RecommenderPortrait
+    @Environment(KnownPeople.self) private var known: KnownPeople?
     @Environment(\.dismiss) private var dismissPresentation
     @Environment(\.detailClosing) private var closing
 
@@ -47,6 +48,7 @@ struct AwaitedEditionScreen: View {
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
+            recommenderAvatar: known?.avatar(of: viewModel.edition.recommendedBy),
             recommenderPortrait: portrait.url
         ) { action in
             switch action {
@@ -72,11 +74,12 @@ struct AwaitedEditionScreen: View {
             case .chooseCover:
                 choosesCover = true
             case let .openRecommender(recommender):
-                openedRecommender = recommender
+                openedRecommender = recommender.resolved(among: Recommender.friendsKept)
             }
         }
         .opensRecommender($openedRecommender, portrait: portrait)
         .task { await portrait.load(name: viewModel.edition.recommender?.accountName) }
+        .task { known?.recognize([viewModel.edition.recommendedBy]) }
         .task { await viewModel.describe() }
         .releaseCoverPicker(
             isPresented: $choosesCover,

@@ -11,11 +11,13 @@ enum WishlistEntryAction: Equatable {
 
 extension PosterRow.Item {
     /// A cover of the wishlist with what its rail wants at its foot. One not
-    /// to be had yet is greyed, and VoiceOver says so.
+    /// to be had yet is greyed, and VoiceOver says so. `recommenderAvatar` is what
+    /// whoever recommended it wears in the "Conseillés" rail.
     init(
         _ entry: WishlistEntry,
         in rail: WishlistRail,
         now: Date = .now,
+        recommenderAvatar: AccountAvatar? = nil,
         onAction: @escaping (WishlistEntryAction) -> Void
     ) {
         let foot = entry.foot(in: rail, now: now)
@@ -26,6 +28,7 @@ extension PosterRow.Item {
                 book: wish.cover,
                 caption: foot.text,
                 tag: tag,
+                tagAvatar: recommenderAvatar,
                 open: { onAction(.openWish(wish)) },
                 dropWished: { onAction(.dropWish(wish)) }
             )
@@ -36,6 +39,7 @@ extension PosterRow.Item {
                 greyed: edition.isUnavailable,
                 spokenState: edition.isUnavailable ? String(localized: "Indisponible") : nil,
                 tag: tag,
+                tagAvatar: recommenderAvatar,
                 open: { onAction(.openEdition(edition)) },
                 dropWished: { onAction(.dropEdition(edition)) }
             )

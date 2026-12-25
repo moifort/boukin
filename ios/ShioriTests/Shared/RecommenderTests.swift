@@ -28,6 +28,19 @@ struct RecommenderTests {
         #expect(wish(.friend, label: "Camille", friendId: "c-1").recommender?.id == "friend-c-1")
     }
 
+    @Test func aNameOnABookOpensTheOneFriendWhoGoesByIt() {
+        func friend(_ id: String, _ name: String?) -> Friend { Friend(userId: id, firstName: name, since: .now) }
+        let friends = [friend("jc", "Jean-Claude"), friend("g1", "Guillaume"), friend("g2", "Guillaume"), friend("x", nil)]
+
+        #expect(Recommender.named("jean-claude", among: friends).id == "friend-jc")
+        // Nothing says which of the two was meant.
+        #expect(Recommender.named("Guillaume", among: friends) == .account(name: "Guillaume"))
+        #expect(Recommender.named("@lecturesdelea", among: friends) == .account(name: "@lecturesdelea"))
+        #expect(Recommender.named(" ", among: friends) == .account(name: " "))
+        // A friend picked in a scan's review.
+        #expect(Recommender.account(name: "Jean-Claude").resolved(among: friends).id == "friend-jc")
+    }
+
     @Test func nobodyOpensNothing() {
         #expect(wish(.award, label: "Hugo 2012").recommender == nil)
         #expect(wish(.scan, label: nil).recommender == nil)
