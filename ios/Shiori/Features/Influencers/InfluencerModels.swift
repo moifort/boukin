@@ -141,15 +141,18 @@ extension FollowedInfluencer: ShelvedPerson {
     }
 
     /// The letter the A to Z list files the account under: its handle's first,
-    /// past the "@" and without its accent, or "#" when it is no Latin letter.
-    /// The server orders the accounts on the same handle.
+    /// past the "@" and without its accent or any other mark set on it, or "#"
+    /// when it is no Latin letter. The server orders the accounts on the same
+    /// handle.
     var indexLetter: String {
-        let letter = bareHandle.prefix(1).folding(options: .diacriticInsensitive, locale: nil).uppercased()
-        return letter.count == 1 && ("A"..."Z").contains(letter) ? letter : "#"
+        let folded = bareHandle.prefix(1).folding(options: .diacriticInsensitive, locale: nil).uppercased()
+        guard let letter = folded.unicodeScalars.first, ("A"..."Z").contains(letter) else { return "#" }
+        return String(letter)
     }
 
     /// A handle has no surname to set in bold.
     var surname: String? { nil }
 
-    private var bareHandle: Substring { handle.drop { $0 == "@" } }
+    /// The handle past its "@", and past a space a screenshot was read with.
+    private var bareHandle: Substring { handle.drop { $0 == "@" || $0.isWhitespace } }
 }

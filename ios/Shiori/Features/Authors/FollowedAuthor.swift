@@ -49,7 +49,7 @@ struct FollowedAuthor: Identifiable, Codable, Sendable {
 /// Everything an author's page draws: who they are, what the reader holds and
 /// thinks of their work, and what they could add.
 struct AuthorPage: Codable, Sendable {
-    let author: FollowedAuthor
+    var author: FollowedAuthor
     /// Books of theirs the reader has read.
     let readCount: Int
     let nationality: String?

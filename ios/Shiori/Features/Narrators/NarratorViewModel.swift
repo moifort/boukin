@@ -20,17 +20,25 @@ final class NarratorViewModel {
     private(set) var portraitChoicesFailed: String?
 
     private let client: NarratorsClient
+    private let changes: NotificationCenter
 
     /// What the page showed last, one file per narrator. Nil in tests, which
     /// must neither read nor leave a snapshot.
     private let cache: SnapshotCache<NarratorPage>?
 
-    /// - Parameter caching: off in tests, which must neither read nor leave a
-    ///   snapshot on disk.
-    init(key: String, name: String, client: NarratorsClient, caching: Bool = true) {
+    /// - Parameters:
+    ///   - caching: off in tests, which must neither read nor leave a snapshot
+    ///     on disk.
+    ///   - changes: where a face found is announced. Tests pass a centre of
+    ///     their own: another test may announce one on the shared centre.
+    init(
+        key: String, name: String, client: NarratorsClient,
+        caching: Bool = true, changes: NotificationCenter = .default
+    ) {
         self.key = key
         self.name = name
         self.client = client
+        self.changes = changes
         cache = caching ? SnapshotCache("narrator-\(key)", version: 2) : nil
         page = cache?.read()
     }
@@ -71,7 +79,7 @@ final class NarratorViewModel {
             // back since is the page's.
             built.favorite = isFavorite
             withAnimation(.smooth) { page = built }
-            if built.portraitURL != nil { NotificationCenter.default.post(name: .shioriPortraitFound, object: nil) }
+            changes.announcePortrait(built.portraitURL)
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)

@@ -7,7 +7,7 @@ struct NarratorPage: Codable, Sendable {
     /// The spelling most of the reader's recordings use.
     let name: String
     /// Their photograph, when Wikipedia has one. Nil draws their initials.
-    let portraitURL: URL?
+    var portraitURL: URL?
     /// The reader hearted the narrator: the heart in the bar.
     var favorite: Bool
     /// Recordings of theirs in the library.

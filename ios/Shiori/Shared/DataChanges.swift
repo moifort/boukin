@@ -23,6 +23,14 @@ extension Notification.Name {
     static let shioriPortraitFound = Notification.Name("ShioriPortraitFound")
 }
 
+extension NotificationCenter {
+    /// Says a first lookup found a face, when it found one.
+    func announcePortrait(_ url: URL?) {
+        guard url != nil else { return }
+        post(name: .shioriPortraitFound, object: nil)
+    }
+}
+
 extension View {
     /// Reads the screen again on a change notice with no object: the return
     /// to the front posts one, as an import does, and either may have moved

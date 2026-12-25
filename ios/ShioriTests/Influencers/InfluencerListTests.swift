@@ -12,17 +12,17 @@ struct InfluencerListTests {
         )
     }
 
-    private func client(answering accounts: [FollowedInfluencer]) -> InfluencersClient {
+    private func list(of accounts: [FollowedInfluencer], asked: Calls = Calls()) -> InfluencerListViewModel {
         var client = InfluencersClient.preview
-        client.list = { _ in accounts }
-        return client
+        client.list = { order in
+            asked.record(order.rawValue)
+            return accounts
+        }
+        return InfluencerListViewModel(client: client, caching: false)
     }
 
     @Test func theFavouritesAreTheHeartedAccountsAlone() async {
-        let viewModel = InfluencerListViewModel(
-            client: client(answering: [account("@lea", favorite: true), account("@marie"), account("Hugo", favorite: true)]),
-            caching: false
-        )
+        let viewModel = list(of: [account("@lea", favorite: true), account("@marie"), account("Hugo", favorite: true)])
 
         await viewModel.load()
         #expect(viewModel.people.map(\.handle) == ["@lea", "@marie", "Hugo"])
@@ -32,32 +32,38 @@ struct InfluencerListTests {
         #expect(!viewModel.hasMore)
     }
 
-    @Test func anAccountIsFiledUnderItsHandlePastTheAt() {
-        #expect(account("@lecturesdelea").indexLetter == "L")
-        #expect(account("Élodie lit").indexLetter == "E")
-        #expect(account("@_pages").indexLetter == "#")
-        #expect(account("@42livres").indexLetter == "#")
-        #expect(account("@").indexLetter == "#")
+    @Test func noHeartGivenLeavesTheFavouritesEmpty() async {
+        let viewModel = list(of: [account("@lea"), account("@marie")])
+
+        await viewModel.show(.loved)
+
+        #expect(viewModel.people.isEmpty)
+        #expect(viewModel.errorMessage == nil)
     }
 
-    @Test func aFaceFoundOnAnAccountsPageIsAnnouncedToTheLists() async {
-        var awaiting = InfluencerPage.preview
-        awaiting.isAwaitingCatalogue = true
-        awaiting.avatarURL = nil
-        var found = InfluencerPage.preview
-        found.avatarURL = URL(string: "https://example.com/lea.jpg")
-        var client = InfluencersClient.preview
-        client.page = { [awaiting] _ in awaiting }
-        client.catalogue = { [found] _ in found }
-        let viewModel = InfluencerViewModel(name: "@lecturesdelea", client: client)
-        await viewModel.load()
+    @Test func eachPillAsksForItsOwnOrder() async {
+        let asked = Calls()
+        let viewModel = list(of: [account("@lea")], asked: asked)
 
-        await confirmation { announced in
-            let observer = NotificationCenter.default.addObserver(
-                forName: .shioriPortraitFound, object: nil, queue: nil
-            ) { _ in announced() }
-            await viewModel.buildCatalogueIfAwaiting()
-            NotificationCenter.default.removeObserver(observer)
-        }
+        await viewModel.load()
+        await viewModel.show(.name)
+        await viewModel.show(.loved)
+
+        #expect(asked.all == [AuthorListOrder.recent, .name, .loved].map(\.rawValue))
+    }
+
+    @Test(arguments: [
+        ("@lecturesdelea", "L"), ("Élodie lit", "E"), ("@ lea", "L"),
+        // Struck through and boxed, as stylised names are.
+        ("A\u{0336}lex", "A"), ("@B\u{20E3}ooks", "B"),
+        ("@_pages", "#"), ("@42livres", "#"), ("村上春樹", "#"), ("@книга", "#"), ("@", "#"),
+    ])
+    func anAccountIsFiledUnderItsHandlePastTheAt(handle: String, letter: String) {
+        #expect(account(handle).indexLetter == letter)
+    }
+
+    @Test func theDiscNeverDrawsASpace() {
+        #expect(account("@ lea").initials == "L")
+        #expect(account("@").initials == "?")
     }
 }

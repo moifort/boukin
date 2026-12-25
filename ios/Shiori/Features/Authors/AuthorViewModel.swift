@@ -35,18 +35,26 @@ final class AuthorViewModel {
     /// hold nothing of: the page is then built from `name`.
     private let isOffered: Bool
     private let client: AuthorsClient
+    private let changes: NotificationCenter
 
     /// What the page showed last, one file per author. Nil in tests, which
     /// must neither read nor leave a snapshot.
     private let cache: SnapshotCache<AuthorPage>?
 
-    /// - Parameter caching: off in tests, which must neither read nor leave a
-    ///   snapshot on disk.
-    init(key: String, name: String, isOffered: Bool, client: AuthorsClient, caching: Bool = true) {
+    /// - Parameters:
+    ///   - caching: off in tests, which must neither read nor leave a snapshot
+    ///     on disk.
+    ///   - changes: where a face found is announced. Tests pass a centre of
+    ///     their own: another test may announce one on the shared centre.
+    init(
+        key: String, name: String, isOffered: Bool, client: AuthorsClient,
+        caching: Bool = true, changes: NotificationCenter = .default
+    ) {
         self.key = key
         self.name = name
         self.isOffered = isOffered
         self.client = client
+        self.changes = changes
         cache = caching ? SnapshotCache("author-\(key)", version: 1) : nil
         if let snapshot = cache?.read() {
             page = snapshot
@@ -86,9 +94,7 @@ final class AuthorViewModel {
         do {
             let built = try await client.catalogue(key, isOffered ? name : nil)
             withAnimation(.smooth) { if let built { page = built } }
-            if built?.author.portraitURL != nil {
-                NotificationCenter.default.post(name: .shioriPortraitFound, object: nil)
-            }
+            changes.announcePortrait(built?.author.portraitURL)
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)

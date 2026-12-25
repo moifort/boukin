@@ -19,10 +19,14 @@ final class InfluencerViewModel {
     var isFavorite: Bool { page?.favorite ?? false }
 
     private let client: InfluencersClient
+    private let changes: NotificationCenter
 
-    init(name: String, client: InfluencersClient) {
+    /// - Parameter changes: where a face found is announced. Tests pass a
+    ///   centre of their own: another test may announce one on the shared one.
+    init(name: String, client: InfluencersClient, changes: NotificationCenter = .default) {
         self.name = name
         self.client = client
+        self.changes = changes
     }
 
     func load() async {
@@ -51,7 +55,7 @@ final class InfluencerViewModel {
             // back since is the page's.
             built.favorite = isFavorite
             withAnimation(.smooth) { page = built }
-            if built.avatarURL != nil { NotificationCenter.default.post(name: .shioriPortraitFound, object: nil) }
+            changes.announcePortrait(built.avatarURL)
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)
