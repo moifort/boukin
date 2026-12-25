@@ -18,6 +18,8 @@ struct AuthRoot: View {
     /// App-scoped: it listens to `Transaction.updates` for the whole lifetime of
     /// the app, so a renewal landing mid-session is picked up wherever the user is.
     @State private var subscriptions = SubscriptionStore()
+    /// The people a book's sheets offer as shortcuts, for the account signed in.
+    @State private var knownPeople = KnownPeople()
     @State private var widgetRoute: WidgetRoute?
     /// An invitation the reader tapped, held until there is a screen to ask on.
     @State private var invitationRequest: InvitationRequest?
@@ -58,6 +60,8 @@ struct AuthRoot: View {
         .preferredColorScheme(showcaseColorScheme)
         .environment(session)
         .environment(subscriptions)
+        .environment(knownPeople)
+        .onChange(of: accountID, initial: true) { knownPeople.open(for: accountID) }
         .environment(\.isAdmin, gate.isAdmin)
         .environment(\.accountFirstName, gate.firstName)
         .environment(\.accountAvatar, gate.avatar)

@@ -3783,6 +3783,42 @@ type KindleSync {
   updated: Int!
 }
 
+"""
+Someone the reader may name on a book: whoever already recommended or gave them one, or a friend they share libraries with. The app offers them as shortcuts wherever a person is asked for.
+"""
+type KnownPerson {
+  """
+  The colour a friend of this name has their initials drawn on. Null for anybody else, and with a hero, a photo or no avatar.
+  """
+  avatarColor: AvatarColor
+
+  """
+  The hero a friend of this name wears. Null for anybody else, when two friends share the name, and with a colour, a photo or no avatar.
+  """
+  avatarHero: AvatarHero
+
+  """The books they gave to the reader."""
+  gaveCount: Count!
+
+  """
+  An account met on a social network rather than somebody the reader knows.
+  """
+  isAccount: Boolean!
+
+  """
+  The name as the reader writes it, or the friend’s own first name. Unique in the list, accents and case set aside.
+  """
+  name: PersonName!
+
+  """
+  The account’s profile picture, signed. Null until looked up, and for a person: a friend’s photo is theirs and never carried.
+  """
+  pictureUrl: String
+
+  """The books they recommended, on the shelf and in the wishlist."""
+  recommendedCount: Count!
+}
+
 """A glimpse of the wishlist: its latest wishes, and how many it holds."""
 type LatestWishes {
   """How many books the wishlist holds, the ones not shown included."""
@@ -5977,6 +6013,11 @@ type Query {
 
   """Every alert with its switch, on or off, for the settings screen."""
   notificationSettings: NotificationSettings!
+
+  """
+  Everyone the reader may name on a book: who already recommended or gave one, on the shelf or in the wishlist, the most named first, then the friends never named. Empty for a reader with neither. Nothing is asked of the web.
+  """
+  people: [KnownPerson!]!
 
   """
   The pile in sections, narrowed to a format pill, or to a genre and one of its subgenres when opened from a genre page.

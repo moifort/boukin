@@ -41,6 +41,7 @@
 #              "Livres": books | books-pile | books-genre | books-genre-empty
 #              friends' comments on a book: book-friend-comments, friend-book-comments (with -- -showcase-anchor bottom)
 #              a book given: book-gift (with -- -showcase-anchor bottom), gift-sheet, gift-sheet-filled
+#              who recommended a book: recommendation-sheet, recommendation-sheet-filled
 #              covers with no photo, hard titles at every size: placeholder-covers, shelf-checklist-hard
 #   -- -showcase-anchor center|bottom  opens a long page scrolled, for a stitched capture
 #   [light|dark]  the appearance, whatever the phone is set to (default: the phone's)
@@ -85,7 +86,7 @@ screen_flag() {
       | awaited-series | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-loved | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
       | data-report | data-report-other | data-report-sent \
-      | friend-book-recommended | book-friend-comments | friend-book-comments | book-gift | gift-sheet | gift-sheet-filled | books | books-pile | books-genre | books-genre-empty \
+      | friend-book-recommended | book-friend-comments | friend-book-comments | book-gift | gift-sheet | gift-sheet-filled | recommendation-sheet | recommendation-sheet-filled | books | books-pile | books-genre | books-genre-empty \
       | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard)
       echo -showcase-screen ;;
     *) echo "error: unknown screen '$1' (home, library, news, friends, goodreads…)" >&2; exit 2 ;;

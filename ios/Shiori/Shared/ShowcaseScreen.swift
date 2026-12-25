@@ -22,7 +22,8 @@ struct ShowcaseScreen: View {
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
         "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
-                "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
+        "recommendation-sheet", "recommendation-sheet-filled",
+        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
@@ -780,6 +781,15 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack { BookPage(previewing: book) } }
                 .sheet(isPresented: .constant(name != "book-gift")) {
                     GiftSheet(current: name == "gift-sheet-filled" ? gift : nil) { _ in nil }
+                        // A batch goes from one to the other: a new form each time.
+                        .id(name)
+                }
+        // Who recommended a book, asked with the people already named under the field.
+        case "recommendation-sheet", "recommendation-sheet-filled":
+            let recommendation = BookRecommendation(recommenderName: "Camille", comment: "Lis-le cet été, d'une traite.")
+            inTab(.library) { NavigationStack { BookPage(previewing: Showcase.featured) } }
+                .sheet(isPresented: .constant(true)) {
+                    RecommendationSheet(current: name == "recommendation-sheet-filled" ? recommendation : nil) { _ in nil }
                         // A batch goes from one to the other: a new form each time.
                         .id(name)
                 }

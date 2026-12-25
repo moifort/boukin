@@ -15,6 +15,7 @@ struct GiftSheet: View {
         wordsLabel: "Un mot avec le cadeau ?",
         wordsPrompt: "Ce qu'on vous a écrit ou dit…",
         remove: "Retirer le cadeau",
+        role: .giver,
         identifier: "gift"
     )
 

@@ -1,0 +1,13 @@
+# Everyone the reader may name on a book: who already recommended or gave one, and their
+# friends. The shortcuts under the name of « Conseillé par » and « Offert par ».
+query People {
+  people {
+    name
+    recommendedCount
+    gaveCount
+    isAccount
+    avatarHero
+    avatarColor
+    pictureUrl
+  }
+}

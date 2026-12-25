@@ -296,6 +296,11 @@ read, a friend's Livres (one file per friend and filter) and Séries, and the re
 file per language).
 A refresh that fails over a snapshot on screen is reported, never shown.
 
+**The people already named on a book** (`Features/People/`) are the one snapshot no screen owns:
+`KnownPeople` lives in `AuthRoot` and reaches the sheets that ask for a name through the
+environment. One file per account; the server is asked behind it each time a sheet shows them. The portrait of a contact picked for a name is kept in that file and never sent:
+the server knows a name, not a photo.
+
 ## Home Screen widgets
 
 `ShioriWidgets` embeds five WidgetKit configurations. The reading widget has

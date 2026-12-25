@@ -142,6 +142,9 @@ import '~/domain/wish/infrastructure/graphql/mutations'
 import '~/domain/recommendation/infrastructure/graphql/types'
 import '~/domain/recommendation/infrastructure/graphql/queries'
 import '~/domain/recommendation/infrastructure/graphql/mutations'
+// Everyone the reader may name on a book. After user, whose avatars it draws.
+import '~/domain/person/infrastructure/graphql/types'
+import '~/domain/person/infrastructure/graphql/queries'
 
 // Award winners (the novels the awards of the reader's genre crowned). After
 // awaited editions, whose state enum it borrows.

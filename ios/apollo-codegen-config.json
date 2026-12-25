@@ -22,7 +22,8 @@
       "Shiori/Features/Search/GraphQL/*.graphql",
       "Shiori/Features/Wishlist/GraphQL/*.graphql",
       "Shiori/Features/Listening/GraphQL/*.graphql",
-      "Shiori/Features/Goodreads/GraphQL/*.graphql"
+      "Shiori/Features/Goodreads/GraphQL/*.graphql",
+      "Shiori/Features/People/GraphQL/*.graphql"
     ]
   },
   "output": {

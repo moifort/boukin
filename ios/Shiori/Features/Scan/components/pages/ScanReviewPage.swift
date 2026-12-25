@@ -389,7 +389,7 @@ struct ScanReviewPage: View {
             }
         }
         .sheet(isPresented: $editsRecommendation) {
-            RecommendationSheet(current: draft.recommendation) { recommendation in
+            RecommendationSheet(current: draft.recommendation, isDraft: true) { recommendation in
                 withAnimation { draft.recommendation = recommendation }
                 return nil
             }

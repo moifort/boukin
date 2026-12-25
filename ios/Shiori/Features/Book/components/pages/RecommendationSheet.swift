@@ -5,6 +5,8 @@ import SwiftUI
 /// itself once there is one.
 struct RecommendationSheet: View {
     let current: BookRecommendation?
+    /// The book is still to be saved, as in a scan's review.
+    var isDraft = false
     /// Answers nil once saved, or the message to show when the save failed.
     /// Nil forgets the recommendation.
     let onSave: (BookRecommendation?) async -> String?
@@ -16,13 +18,15 @@ struct RecommendationSheet: View {
         wordsLabel: "Pourquoi ce conseil ?",
         wordsPrompt: "Ce qu'on vous en a dit…",
         remove: "Retirer le conseil",
+        role: .recommender,
         identifier: "recommendation"
     )
 
     var body: some View {
         PersonWordsSheet(
             copy: Self.copy,
-            current: current.map { PersonWords(name: $0.recommenderName, words: $0.comment) }
+            current: current.map { PersonWords(name: $0.recommenderName, words: $0.comment) },
+            isDraft: isDraft
         ) { edited in
             await onSave(edited.map { BookRecommendation(recommenderName: $0.name, comment: $0.words) })
         }
