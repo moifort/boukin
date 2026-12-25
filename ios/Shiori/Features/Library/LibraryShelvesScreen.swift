@@ -15,6 +15,10 @@ struct LibraryShelvesScreen: View {
 
     @State private var viewModel: LibraryShelvesViewModel
     @State private var destination: LibraryDestination?
+    /// Grows when a request from elsewhere finds a page already open: the tab
+    /// starts on a fresh stack. Its page swapped in place would open under
+    /// whatever was left pushed over the last one.
+    @State private var visit = 0
     @State private var quick: BookQuickRequest?
 
     init(
@@ -35,6 +39,7 @@ struct LibraryShelvesScreen: View {
         } detail: { opened in
             LibraryDestinationScreen(destination: opened, client: client)
         }
+        .id(visit)
         .onChange(of: request?.wrappedValue, initial: true) { takeRequest() }
         .onChange(of: seriesRequest?.wrappedValue, initial: true) { takeSeriesRequest() }
     }
@@ -85,14 +90,20 @@ struct LibraryShelvesScreen: View {
     private func takeSeriesRequest() {
         guard let seriesRequest, let asked = seriesRequest.wrappedValue else { return }
         seriesRequest.wrappedValue = nil
-        destination = .seriesShelf(asked.state == .inProgress ? .inProgress : .all)
+        open(.seriesShelf(asked.state == .inProgress ? .inProgress : .all))
     }
 
     private func takeRequest() {
         guard let request, let asked = request.wrappedValue else { return }
         request.wrappedValue = nil
         // A book just added leads "Récemment": the entry screen shows it.
-        destination = LibraryDestination(asked)
+        open(LibraryDestination(asked))
+    }
+
+    /// What another tab asked for, on a fresh stack when a page is open.
+    private func open(_ asked: LibraryDestination?) {
+        if destination != nil { visit += 1 }
+        destination = asked
     }
 }
 

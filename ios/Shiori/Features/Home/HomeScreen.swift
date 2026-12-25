@@ -27,6 +27,9 @@ struct HomeScreen: View {
     /// What the dashboard opened: pushed over it on a phone, beside it on an
     /// unfolded iPhone Duo, as Mail shows a message beside its inbox.
     @State private var detail: HomeDetail?
+    /// Grows when a widget opens a page over one already open: the tab starts
+    /// on a fresh stack, as the Library does.
+    @State private var visit = 0
     /// Set by a release alert tapped: the hero turns to what it told.
     @State private var heroFocus: HeroFocus?
     /// Regular on the Duo's inner screen, where a detail opens beside the
@@ -92,6 +95,8 @@ struct HomeScreen: View {
     }
 
     private func openWidget(_ request: WidgetRoute) {
+        let wasOpen = detail != nil
+        defer { if wasOpen, detail != nil { visit += 1 } }
         detail = nil
         let dashboard = viewModel.dashboard
         switch request.destination {
@@ -129,6 +134,7 @@ struct HomeScreen: View {
         } detail: { detail in
             detailContent(detail)
         }
+        .id(visit)
         .task(id: widgetRoute) {
             guard let request = widgetRoute else { return }
             if viewModel.dashboard == nil {
