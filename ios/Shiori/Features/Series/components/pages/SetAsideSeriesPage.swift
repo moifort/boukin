@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "Non suivies": the sagas the reader stopped following, as the cards of
-/// "Toutes les séries" greyed, under a sentence saying what that means. A tap
+/// every saga on "Séries" greyed, under a sentence saying what that means. A tap
 /// opens the saga; a long press follows it again.
 struct SetAsideSeriesPage: View {
     let series: [FollowedSeries]

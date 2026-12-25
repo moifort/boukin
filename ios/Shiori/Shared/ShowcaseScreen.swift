@@ -1153,8 +1153,7 @@ struct ShowcaseScreen: View {
                     isLoading: false,
                     errorMessage: nil,
                     hasMore: false,
-                    loadMoreFailed: false,
-                    allTitle: "Tous les auteurs"
+                    loadMoreFailed: false
                 ) { _ in }
             } }
         case "wishlist-series-empty":

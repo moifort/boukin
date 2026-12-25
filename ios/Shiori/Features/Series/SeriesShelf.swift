@@ -212,7 +212,7 @@ extension FollowedSeries {
     }
 }
 
-/// The filters of "Toutes les séries", each offered only when it holds a saga.
+/// The filters of the cards of every saga, each offered only when it holds a saga.
 enum SeriesShelfFilter: String, CaseIterable, Identifiable, Sendable {
     case all, inProgress, incomplete, loved, notStarted, complete, notFollowed
 

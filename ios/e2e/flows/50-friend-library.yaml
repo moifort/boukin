@@ -46,5 +46,5 @@ name: Bibliothèque de l'ami B vue par le lecteur iOS
     file: common/shot.yaml
     env:
       SCREEN: ami-series
-      LOADED: "Toutes les séries|.* sur [0-9]+ (lus|écoutés)|Séries indisponibles"
+      LOADED: ".* sur [0-9]+ (lus|écoutés)|Séries indisponibles"
 - runFlow: common/back.yaml

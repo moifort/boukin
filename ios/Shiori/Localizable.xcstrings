@@ -20041,54 +20041,6 @@
         }
       }
     },
-    "Tous les auteurs" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All authors"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les auteurs"
-          }
-        }
-      }
-    },
-    "Tous les influenceurs" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All influencers"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les influenceurs"
-          }
-        }
-      }
-    },
-    "Tous les narrateurs" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All narrators"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les narrateurs"
-          }
-        }
-      }
-    },
     "Tous les titres de votre bibliothèque Audible." : {
       "localizations" : {
         "en" : {
@@ -20261,22 +20213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toutes les photos"
-          }
-        }
-      }
-    },
-    "Toutes les séries" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All Series"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toutes les séries"
           }
         }
       }

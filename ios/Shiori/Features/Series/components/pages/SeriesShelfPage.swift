@@ -19,11 +19,11 @@ enum SeriesShelfAction {
 /// The series, as the TV app sets out the shows one follows: "Séries à continuer", the
 /// next volume of each saga in progress; "Prochaines sorties", the volumes
 /// announced, each drawn as the saga screen's release card, in a rail; then every saga as the home's cards, two by
-/// row, under their filters, the last of which, "Non suivies", lists the
-/// sagas no longer followed, greyed.
+/// row, under their filters with no heading over them, the last of which,
+/// "Non suivies", lists the sagas no longer followed, greyed.
 ///
-/// A friend's "Séries" is this same page with the cards of "Toutes les
-/// séries" alone, untitled, over their sagas, under the filters of "Livres":
+/// A friend's "Séries" is this same page with the cards of every saga alone,
+/// over their sagas, under the filters of "Livres":
 /// the format pills, and the status menu in the corner.
 struct SeriesShelfPage: View {
     let upNext: [(series: FollowedSeries, volume: FollowedSeries.NextVolume)]
@@ -120,10 +120,6 @@ struct SeriesShelfPage: View {
     @ViewBuilder private var allSeries: some View {
         if !series.isEmpty || filter != .all || selectedStatus != .all || selectedFormat != nil {
             VStack(alignment: .leading, spacing: 14) {
-                // A friend's page is this list alone: no title over it.
-                if statuses.isEmpty {
-                    RowHeader(title: "Toutes les séries", style: .inline).padding(.horizontal, 20)
-                }
                 if !statuses.isEmpty {
                     if formats.count > 1 {
                         FilterPills(

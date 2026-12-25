@@ -15,7 +15,7 @@ enum AuthorAction {
 /// An author's page, as the TV app draws a person: their round portrait over
 /// their first cover blurred, the name, where they come from and
 /// when they were born, three lines of biography, then their figures. Under
-/// it, their series as the cards of "Toutes les séries", their books outside
+/// it, their series as the cards of "Séries", their books outside
 /// any series on two rows that scroll together, and what the reader does not
 /// hold yet — announced, or never added — dimmed: a tap opens it.
 struct AuthorDetailPage: View {

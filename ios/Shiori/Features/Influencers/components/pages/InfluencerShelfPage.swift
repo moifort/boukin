@@ -26,10 +26,7 @@ struct InfluencerShelfPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
-                VStack(alignment: .leading, spacing: 12) {
-                    RowHeader(title: "Tous les influenceurs", style: .inline).padding(.horizontal, 20)
-                    pills
-                }
+                pills
                 ForEach(influencers) { influencer in
                     row(influencer)
                 }

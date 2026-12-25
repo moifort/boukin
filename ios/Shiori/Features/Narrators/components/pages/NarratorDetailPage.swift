@@ -13,7 +13,7 @@ enum NarratorAction {
 /// A narrator's page, drawn as an author's is: their round portrait over their
 /// first cover blurred, the name, where they come from and when they were
 /// born, three lines of biography, their figures, then the sagas heard in their
-/// voice as the cards of "Toutes les séries" and their other recordings — each
+/// voice as the cards of "Séries" and their other recordings — each
 /// opened to be rated, as anywhere else.
 struct NarratorDetailPage: View {
     let name: String

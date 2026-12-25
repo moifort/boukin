@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A friend's "Séries", connected: the reader's own "Séries" reduced to
-/// "Toutes les séries" — the cards two by row — under the filters of their
+/// its cards of every saga, two by row, under the filters of their
 /// "Livres": the format pills, and the status menu in the corner. Every page
 /// is loaded at once, as the reader's sagas are. A card opens the saga as a
 /// friend's: where they stand on it.

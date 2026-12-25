@@ -40,9 +40,6 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
     /// announced. Empty, the section is left out.
     var releases: [UpcomingRelease] = []
     var onOpenRelease: (UpcomingRelease) -> Void = { _ in }
-    /// The heading over the pills, as "Toutes les séries" heads the series';
-    /// nil leaves the pills alone.
-    var allTitle: LocalizedStringKey?
     let onAction: (PersonShelfAction<Person>) -> Void
 
     private static var orders: [AuthorListOrder] { [.loved, .recent, .name] }
@@ -84,15 +81,12 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
         }
     }
 
-    /// What sits over the people: the announced releases, then the heading
-    /// over the pills.
+    /// What sits over the pills: the announced releases, with no heading
+    /// between them and the pills.
     @ViewBuilder private var lead: some View {
         if !releases.isEmpty {
             FavoriteAuthorReleasesRail(releases: releases, onOpen: onOpenRelease)
-                .padding(.bottom, allTitle == nil ? 0 : 18)
-        }
-        if let allTitle {
-            RowHeader(title: allTitle, style: .inline).padding(.horizontal, 20)
+                .padding(.bottom, 14)
         }
     }
 
@@ -278,8 +272,7 @@ extension AuthorListOrder {
             errorMessage: nil,
             hasMore: false,
             loadMoreFailed: false,
-            releases: FavoriteAuthorReleases.of(UpcomingRelease.previews),
-            allTitle: "Tous les auteurs"
+            releases: FavoriteAuthorReleases.of(UpcomingRelease.previews)
         ) { _ in }
     }
 }

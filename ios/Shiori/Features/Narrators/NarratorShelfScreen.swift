@@ -52,8 +52,7 @@ struct NarratorShelfScreen: View {
             hasMore: viewModel.hasMore,
             loadMoreFailed: viewModel.loadMoreFailed,
             releases: releases,
-            onOpenRelease: open,
-            allTitle: "Tous les narrateurs"
+            onOpenRelease: open
         ) { action in
             switch action {
             case let .openPerson(narrator):

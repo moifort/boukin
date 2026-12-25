@@ -48,8 +48,7 @@ struct AuthorShelfScreen: View {
             hasMore: viewModel.hasMore,
             loadMoreFailed: viewModel.loadMoreFailed,
             releases: releases,
-            onOpenRelease: open,
-            allTitle: "Tous les auteurs"
+            onOpenRelease: open
         ) { action in
             switch action {
             case let .openPerson(author): destination = .author(AuthorDestination(author))
