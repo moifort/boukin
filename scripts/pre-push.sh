@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Every check a push to main needs, in one run that prints one line. Started in the background
-# by the session that pushes, so the build output never enters its conversation: everything goes
-# to build/pre-push.log, and the last line of the output is the verdict.
+# Every check a push to main needs, in one run that prints one line. scripts/push.sh runs it, then
+# pushes the commit it passed on. The build output never enters the conversation of the session
+# that pushes: everything goes to build/pre-push.log, and the last line is the verdict.
 #
 #   scripts/pre-push.sh           runs what the commits waiting on main need, stops at the first
 #                                 failure, exits 1 on a failure
@@ -59,10 +59,10 @@ step "unit tests" bun test --isolate .unit.test
 step "integration tests" bun test --isolate .int.test
 step "feature tests" bun test --isolate .feat.test
 step "lint" bun run lint
-if printf '%s\n' "$changed" | grep -q '^shared/schema.graphql$'; then
+if grep -q '^shared/schema.graphql$' <<<"$changed"; then
   step "schema compatibility" bun run schema:check
 fi
-if printf '%s\n' "$changed" | grep -Eq '^(ios|shared)/'; then
+if grep -Eq '^(ios|shared)/' <<<"$changed"; then
   step "iOS components" bun scripts/check-ios-components.ts
   step "iOS tests" scripts/ios-test.sh
   step "iOS Release compile" scripts/check-ios-release.sh

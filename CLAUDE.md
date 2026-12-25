@@ -36,7 +36,7 @@ Firestore, Sentry projects, Xcode targets and module names.
 | [docs/ios-guide.md](docs/ios-guide.md) | the iOS app: pure and connected views, atomic layout, loading, previews, builds, captures |
 | [docs/android-guide.md](docs/android-guide.md) | the Android mirror and its catch-up |
 | [docs/board.md](docs/board.md) | the design board and how it stays in sync with the app |
-| [docs/orchestrator.md](docs/orchestrator.md) | the parent session: standbys, tickets, checks, the push (the parent only) |
+| [docs/orchestrator.md](docs/orchestrator.md) | the parent session: standbys, tickets, checks |
 | [docs/reserve-brief.md](docs/reserve-brief.md) | what a standby session reads |
 | [docs/reliability.md](docs/reliability.md) | concurrent writes, deadlines, cancelled waits: the rule, an example, the test |
 | [docs/api-evolution.md](docs/api-evolution.md) | deprecating and removing GraphQL fields |
@@ -72,7 +72,8 @@ cut, from the commits since the previous one, under that release's version and d
 | GraphQL schema | `bun run generate:graphql` (then `cd ios && apollo-ios-cli generate`) |
 | Schema compatibility | `bun run schema:check` (breaking changes against `origin/main`) |
 | Deprecations | `bun run deprecations` (what can be removed, and the build floor) |
-| Push-time checks | `scripts/pre-push.sh` (every check, the iOS suite and the Release compile; one line of verdict, log in `build/pre-push.log`) |
+| Push everything that waits on `main` | `scripts/push.sh`, on the user's « push » alone (the checks once, then the push of the commit that passed) |
+| Push-time checks | `scripts/pre-push.sh`, run by `push.sh` (every check, the iOS suite and the Release compile; one line of verdict, log in `build/pre-push.log`) |
 | iOS Release compile | `bun run ios:release-check` (run by `pre-push.sh`) |
 | iOS strings | `bun scripts/check-strings.ts <derived-data> --write` after a build (French entry filled, English listed if missing) |
 | Android strings | `bun scripts/android-strings.ts` (the iOS catalogue → `android/…/assets/strings.json`) |
@@ -94,12 +95,18 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    push (`scripts/pre-push.sh`); the e2e suites run at night.
 2. **Commit freely**, grouping changes as you see fit, with an explicit pathspec. Never touch
    `CHANGELOG.md` / `CHANGELOG.fr.md` in a feature or fix commit.
-3. **Only the parent session pushes `main`**, at a lull, once no ticket is open and
-   `scripts/pre-push.sh` is green ([docs/orchestrator.md](docs/orchestrator.md#the-push)). A
-   child session never pushes; nobody pushes a tag, a release or the lib without the user's
-   word. Every scheduled task (pi6, cloud, desktop) reaches `main` through a pull request that
-   runs every check, iOS Release compile included, and is merged once all are green; an empty
-   check list is not green. **`main` has no merge commit**: work lands by rebase or
+3. **One push for everything that waits.** A session ends once its work is merged into `main`,
+   with one line: how many commits wait for a push (`git rev-list --count origin/main..main`), and
+   since when if the oldest is from an earlier day. It asks neither to push nor to install, and
+   offers no choice that contains either. The user says « push » once, in any session:
+   `scripts/push.sh`, in the background, takes all of `main`, the other sessions' commits
+   included. That session follows CI to the end, then installs the pushed commit on the iPhone
+   (`scripts/install-device.sh`) once Deploy is green, without asking, when `ios/` changed.
+   The script refuses a checkout where another session's files live: it then runs from a clean
+   build slot, which it moves onto `main`. This wins over `stack/rules/` where they differ. Nobody pushes a tag, a release or the
+   lib without the user's word. Every scheduled task (pi6, cloud, desktop) reaches `main` through
+   a pull request that runs every check, iOS Release compile included, and is merged once all are
+   green; an empty check list is not green. **`main` has no merge commit**: work lands by rebase or
    fast-forward, a pull request by squash. GitHub enforces it (ruleset « main: linear history »,
    merge commits disabled); a rejected push is rebased, never forced.
 4. **The session that pushes repairs its red.** It follows CI to the end and fixes forward.

@@ -1,6 +1,6 @@
 # The orchestrator
 
-How the parent session hands out work, checks it, and pushes. Only the parent reads this page;
+How the parent session hands out work and checks it. Only the parent reads this page;
 a standby reads [reserve-brief.md](reserve-brief.md), and the board's own rules are in
 [board.md](board.md).
 
@@ -11,9 +11,9 @@ here and nowhere else: CLAUDE.md, board.md and the memory only point at it.
 
 - **The parent orchestrates and never codes.** It runs on the most capable model (Fable 5.2),
   because its mistakes are the expensive ones: a ticket forgotten, two sessions on `main`, a
-  worktree left behind. It hands out tickets, checks them, recycles the standbys, keeps the
-  checkout clean and pushes. It edits no app code, opens no simulator, renders no artboard and
-  takes no capture. The only builds it starts are the push-time checks and the iPhone install
+  worktree left behind. It hands out tickets, checks them, recycles the standbys and keeps the
+  checkout clean. It edits no app code, opens no simulator, renders no artboard and takes no
+  capture. The only builds it starts are those of a push the user asks it for
   ([The push](#the-push)); the only files it writes are this workflow's rules and docs.
 - **The standbys code on Opus 5.5** (`set_session_model`), never on Sonnet: its UI work was
   not acceptable. The parent raises one standby to Fable only for a hard ticket (a performance
@@ -156,26 +156,16 @@ A UI ticket is not closed until the board shows what was merged ([board.md](boar
 
 ## The push
 
-Only the parent pushes `main`, by itself, and nobody else pushes without the user's « push ».
+The parent has no push of its own: like any session, it pushes when the user says « push » to it,
+and everything that waits on `main` leaves together (CLAUDE.md, Workflow rule 3).
 
-- **When.** Commits wait on `main`, no ticket is open (none being worked, none awaiting the
-  user's validation or a merge: one push per batch, never a deploy per ticket), the tree is
-  clean, every commit was validated (a merge into `main` is that validation). At the latest at
-  the end of a day of work.
-- **Before.** The parent starts `scripts/pre-push.sh` in the background and reads only its last
-  line, the verdict. The script runs every check of rule 1 and, when `ios/` or `shared/`
-  changed, the full iOS suite and the Release compile; never the e2e suites. A tree that
-  already passed answers at once. On a `✗` the parent reads the failing step at the end of
-  `build/pre-push.log` and sends it back to the ticket that caused it. The checks, the push and
-  the install are the parent's own work, never handed to a standby.
-- **After.** The parent follows CI to the end by `headSha`, checks the migrations in the Deploy
-  log, installs the build on the user's iPhone (`scripts/install-device.sh`) and reports in one
-  line. A red it caused is fixed forward at once.
-- **What holds it.** A red check, a dirty tree or work awaiting validation: the parent says
-  why.
+- **Before.** `scripts/push.sh` in the background, its verdict alone read. On a `✗` the parent
+  reads the failing step at the end of `build/pre-push.log` and sends it back to the ticket that
+  caused it, or fixes it when that ticket is closed.
+- **After.** CI to the end by `headSha`, the migrations in the Deploy log, the install on the
+  user's iPhone once Deploy is green, one line of report. A red is fixed forward at once.
 - **What it never covers.** A tag or a release, a force push, the lib (`polyforms-stack` waits
-  for « push lib »). A workflow file is pushed over SSH
-  (`git push git@github.com:moifort/boukin.git main`).
+  for « push lib »).
 
 ## The parent's own context
 

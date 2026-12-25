@@ -46,8 +46,8 @@ When a mission arrives:
   start `bun test`, a Gradle build or a second `xcodebuild` while one of yours runs.
 - **No iOS test in a ticket.** A ticket builds the app and shows its captures; it never runs
   `scripts/ios-test.sh`, the whole suite or a part of it. The suite and the Release compile run
-  once per batch, at the push (`scripts/pre-push.sh`, the parent's); a failure there comes back
-  to the ticket that caused it. Keep `#if DEBUG` symbols inside their blocks: a Release-only
+  once per batch, at the push (`scripts/push.sh`); a failure there comes back to the ticket that
+  caused it. Keep `#if DEBUG` symbols inside their blocks: a Release-only
   break is found at the push, not by you.
 - **A UI change is validated twice.** Board first (the link is in board.md), a capture sent with
   `SendUserFile`, a « Valider » question in your wrap-up. iOS only after that yes, a capture, a
@@ -87,8 +87,9 @@ When a mission arrives:
 - **A bug is looked for elsewhere** before its fix is done (CLAUDE.md, Workflow rule 11).
 - **Name your artboards.** A report that closes a UI ticket names the artboards it brought up
   to date: a screen changed in the app with no artboard changed comes back.
-- **Never**: edit `android/`, touch the changelogs, push, launch a subagent, use Chrome. Commit
-  without asking, with an explicit pathspec.
+- **Never**: edit `android/`, touch the changelogs, launch a subagent, use Chrome. Commit
+  without asking, with an explicit pathspec. Push only when the user says « push » here, and never
+  offer it (CLAUDE.md, Workflow rule 3).
 - **When the user gives the final validation**: rename yourself « BN · libre », send the parent
   « Réserve libérée : <title> » with the commits, what is merged and what is left open, then
   stop. Never archive yourself.
