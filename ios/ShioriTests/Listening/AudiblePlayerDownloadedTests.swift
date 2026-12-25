@@ -152,6 +152,44 @@ struct AudiblePlayerDownloadedTests {
         #expect(abs(player.elapsed - 80) < 2)
         #expect(audible.count == 1)
     }
+
+    @Test("a widget's skip on a title brought back by a launch moves from where the reader stopped")
+    func widgetSkipKeepsThePlace() async throws {
+        let local = try Downloaded()
+        defer { local.remove() }
+        let defaults = defaults()
+        let positions = ListeningPositions(defaults: defaults)
+        positions.record(local.title.asin, at: 42, contentReference: "local")
+        let player = player(.offline, local, defaults: defaults)
+        defer { player.stop() }
+
+        player.skipFromWidget(by: 30, in: local.title)
+        await eventually(within: .seconds(5)) { player.phase == .ready }
+        #expect(abs(player.elapsed - 72) < 1)
+        #expect(abs((positions.entry(local.title.asin)?.position ?? 0) - 72) < 1)
+    }
+}
+
+@Suite("Where the reader stands by the player's clock")
+@MainActor
+struct AudiblePlayerClockTests {
+    @Test("a stream that has not reached its opening position says nothing, rather than 0")
+    func openingSaysNothing() {
+        #expect(AudiblePlayer.clockPosition(0, duration: 120, isReady: true, isMoving: true) == nil)
+    }
+
+    @Test("no stream ready, or a clock with no number, says nothing")
+    func nothingToRead() {
+        #expect(AudiblePlayer.clockPosition(42, duration: 120, isReady: false, isMoving: false) == nil)
+        #expect(AudiblePlayer.clockPosition(.nan, duration: 120, isReady: true, isMoving: false) == nil)
+    }
+
+    @Test("a settled clock is read, never past the end")
+    func settledClock() {
+        #expect(AudiblePlayer.clockPosition(42, duration: 120, isReady: true, isMoving: false) == 42)
+        #expect(AudiblePlayer.clockPosition(121, duration: 120, isReady: true, isMoving: false) == 120)
+        #expect(AudiblePlayer.clockPosition(42, duration: 0, isReady: true, isMoving: false) == 42)
+    }
 }
 
 @Suite("A play that stays silent")

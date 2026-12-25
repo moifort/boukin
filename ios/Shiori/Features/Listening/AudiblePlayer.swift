@@ -220,10 +220,27 @@ final class AudiblePlayer {
     /// Reads the player's current clock when no periodic observer is keeping
     /// `elapsed` up to the second (in the background, or between pill ticks).
     private func syncElapsedFromPlayer() {
-        guard phase == .ready, pendingSeeks == 0 else { return }
-        let seconds = player.currentTime().seconds
-        guard seconds.isFinite, seconds >= 0 else { return }
-        elapsed = duration > 0 ? min(seconds, duration) : seconds
+        guard let position = Self.clockPosition(
+            player.currentTime().seconds,
+            duration: duration,
+            isReady: phase == .ready,
+            isMoving: isMoving
+        ) else { return }
+        elapsed = position
+    }
+
+    /// Where the reader stands by the player's clock, or nil while that clock
+    /// says something else: no stream ready, or a move that has not landed.
+    /// A stream just ready still reads 0 until it reaches its opening position,
+    /// and a save made from that 0 would lose the reader's place.
+    static func clockPosition(
+        _ seconds: TimeInterval,
+        duration: TimeInterval,
+        isReady: Bool,
+        isMoving: Bool
+    ) -> TimeInterval? {
+        guard isReady, !isMoving, seconds.isFinite, seconds >= 0 else { return nil }
+        return duration > 0 ? min(seconds, duration) : seconds
     }
 
     // MARK: - Commands
@@ -513,6 +530,12 @@ final class AudiblePlayer {
     /// Seeks still on their way: until they land, the player's clock still
     /// says where it was.
     private var pendingSeeks = 0
+    /// The stream just ready that has not reached its opening position yet,
+    /// counted in `openings` so a late answer never speaks for the next one.
+    private var pendingOpening: Int?
+    private var openings = 0
+    /// Whether the player's clock is still behind where it was sent.
+    private var isMoving: Bool { pendingSeeks > 0 || pendingOpening != nil }
     private var seekSaveTask: Task<Void, Never>?
     /// How long the taps have to settle before the position goes to Audible.
     static let seekSaveDelay: TimeInterval = 2
@@ -874,6 +897,9 @@ final class AudiblePlayer {
             if duration <= 0, let seconds = player.currentItem?.duration.seconds, seconds.isFinite {
                 duration = seconds
             }
+            openings += 1
+            let opening = openings
+            pendingOpening = opening
             phase = .ready
             if widgetSkip != 0 {
                 elapsed = min(max(0, elapsed + widgetSkip), max(0, duration - 1))
@@ -886,7 +912,9 @@ final class AudiblePlayer {
             player.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
                 Task { @MainActor in
                     PlayTrace.note("start seek to \(Int(start.seconds)) s took \(seekStarted.duration(to: .now))")
-                    guard autoplay, let self else { return }
+                    guard let self else { return }
+                    if self.pendingOpening == opening { self.pendingOpening = nil }
+                    guard autoplay else { return }
                     // Watched as any play is, its silences still counted.
                     self.armPlayWatchdog()
                     self.playIfReady()
@@ -930,6 +958,7 @@ final class AudiblePlayer {
         periodicSaveTask?.cancel()
         periodicSaveTask = nil
         needsReconcile = false
+        pendingOpening = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
         observations.removeAll()
@@ -1017,7 +1046,7 @@ final class AudiblePlayer {
     }
 
     private func tick(_ time: CMTime) {
-        guard phase == .ready, time.isNumeric, pendingSeeks == 0 else { return }
+        guard phase == .ready, time.isNumeric, !isMoving else { return }
         if player.timeControlStatus == .playing, abs(time.seconds - lastTickPosition) > 0.1 {
             lastProgressAt = .now
             if trace.isOpen { trace.end("sound at \(Int(time.seconds)) s") }
