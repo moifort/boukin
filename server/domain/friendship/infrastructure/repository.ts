@@ -27,21 +27,35 @@ export const saveInvitation = async (invitation: Invitation): Promise<Invitation
   return invitation
 }
 
-/** Add a person to those the invitation went to, as it stands right now, in one
- *  transaction: two people invited at once are both kept, one asked twice at
- *  once is added once, and an invitation spent meanwhile stays spent. */
+/** Add a person to those the invitation went to, or push it to them again once
+ *  `resendAfterMs` has passed since the last push, as it stands right now, in
+ *  one transaction: two people invited at once are both kept, one asked twice
+ *  at once is pushed once, and an invitation spent meanwhile stays spent. */
 export const recordInvitationSent = (
   code: InvitationCode,
   to: UserId,
-): Promise<'recorded' | 'already-sent' | 'gone'> =>
+  now: Date,
+  resendAfterMs: number,
+): Promise<'recorded' | 'resent' | 'too-soon' | 'gone'> =>
   transactionally(async (transaction) => {
     const ref = invitations().doc(code)
     const invitation = (await transaction.get(ref)).data()
     if (!invitation) return 'gone' as const
     const sentTo = invitation.sentTo ?? []
-    if (sentTo.includes(to)) return 'already-sent' as const
-    transaction.set(ref, withoutAbsentFields({ ...invitation, sentTo: [...sentTo, to] }))
-    return 'recorded' as const
+    const already = sentTo.includes(to)
+    const last = invitation.pushedAt?.[to]
+    if (already && last && now.getTime() - last.getTime() < resendAfterMs) {
+      return 'too-soon' as const
+    }
+    transaction.set(
+      ref,
+      withoutAbsentFields({
+        ...invitation,
+        sentTo: already ? sentTo : [...sentTo, to],
+        pushedAt: { ...invitation.pushedAt, [to]: now },
+      }),
+    )
+    return already ? ('resent' as const) : ('recorded' as const)
   })
 
 export const removeInvitations = async (codes: readonly InvitationCode[]): Promise<void> =>

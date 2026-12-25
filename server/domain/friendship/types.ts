@@ -19,9 +19,12 @@ export type Invitation = {
   userId: UserId
   createdAt: Date
   expiresAt: Date
-  /** The friends of friends it was sent to by a push, each once: asking again
-   *  for the same person while it stands sends nothing more. */
+  /** The friends of friends it was sent to by a push. */
   sentTo?: UserId[]
+  /** When the push last went to each of them: asking again for the same
+   *  person sends it again only once a day has passed. Absent on invitations
+   *  sent before resending existed, which a resend may then reach at once. */
+  pushedAt?: Partial<Record<UserId, Date>>
 }
 
 /** Two readers who share their libraries.

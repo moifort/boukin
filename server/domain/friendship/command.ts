@@ -14,6 +14,10 @@ const INVITATION_DAYS = 7
 
 const DAY_MS = 86_400_000
 
+/** How long before the same person can be pushed the invitation again: enough
+ *  for a missed notification to be sent anew, never enough to pester. */
+const RESEND_AFTER_MS = DAY_MS
+
 export namespace FriendshipCommand {
   /** The reader's invitation: the one still standing, or a fresh one.
    *
@@ -36,14 +40,17 @@ export namespace FriendshipCommand {
     })
   }
 
-  /** Remember that the invitation goes to a friend of a friend, so asking
-   *  again for them while it stands sends nothing more: `already-sent` then.
+  /** Remember that the invitation goes to a friend of a friend, or goes again.
+   *  `too-soon` when it was pushed to them less than a day ago, so a reader
+   *  tapping « Renvoyer » over and over sends one notification a day at most.
    *  `gone` when somebody took it up in between, which must not bring back a
    *  code already spent. */
   export const recordSent = (
     code: InvitationCode,
     to: UserId,
-  ): Promise<'recorded' | 'already-sent' | 'gone'> => repository.recordInvitationSent(code, to)
+    now = new Date(),
+  ): Promise<'recorded' | 'resent' | 'too-soon' | 'gone'> =>
+    repository.recordInvitationSent(code, to, now, RESEND_AFTER_MS)
 
   /** Take an invitation up.
    *

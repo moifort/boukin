@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import type { Invitation } from '~/domain/friendship/types'
 import type { UserId } from '~/domain/shared/types'
 import type { WishId } from '~/domain/wish/types'
 import {
@@ -342,6 +343,38 @@ describe('inviting a friend’s friend', () => {
     expect(pushed[0].link).toMatch(/^shiori:\/\/invite\/[A-Z0-9]{8}$/)
     const people = await FriendshipUseCase.friendsOfFriend(reader, friend, now)
     expect(people).toContainEqual(expect.objectContaining({ userId: margaux, invited: true }))
+  })
+
+  test('pushes it again to the same person once a day has passed, never sooner', async () => {
+    const later = new Date(now.getTime() + 23 * 3_600_000)
+    const nextDay = new Date(now.getTime() + 24 * 3_600_000)
+    const invite = (at: Date) =>
+      FriendshipUseCase.inviteFriendOfFriend(reader, friend, margaux, 'fr', at)
+
+    expect(await invite(now)).toBe('sent')
+    expect(await invite(later)).toBe('sent')
+    expect(pushed).toHaveLength(1)
+    expect(await invite(nextDay)).toBe('sent')
+
+    expect(pushed).toHaveLength(2)
+    expect(pushed[1].link).toBe(pushed[0].link)
+    const [invitation] = [...fake.snapshot('friend-invitations').values()]
+    expect(invitation?.sentTo).toEqual([margaux])
+    expect((invitation as Invitation | undefined)?.pushedAt?.[margaux]).toEqual(nextDay)
+  })
+
+  test('pushes again at once to somebody invited before resending existed', async () => {
+    const { code } = await FriendshipCommand.invite(reader, now)
+    fake.seed('friend-invitations', code, {
+      ...fake.data('friend-invitations', code),
+      sentTo: [margaux],
+    })
+
+    expect(await FriendshipUseCase.inviteFriendOfFriend(reader, friend, margaux, 'fr', now)).toBe(
+      'sent',
+    )
+
+    expect(pushed).toHaveLength(1)
   })
 
   test('keeps both people invited at once, and pushes one asked twice at once only once', async () => {

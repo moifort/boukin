@@ -293,9 +293,9 @@ export namespace FriendshipUseCase {
   /** Send the reader's invitation to somebody a friend shares with, by a push
    *  that opens it, in the recipient's language.
    *
-   *  The invitation is the reader's standing one, the same the link carries;
-   *  it goes to each person once while it stands, so asking again sends
-   *  nothing more. Answers `'not-friends'` when the friend is not the reader's,
+   *  The invitation is the reader's standing one, the same the link carries.
+   *  Asking again for the same person sends it again, once a day at most;
+   *  sooner, nothing more leaves and the answer is still `'sent'`. Answers `'not-friends'` when the friend is not the reader's,
    *  `'not-found'` when the person is not the friend's, and `'already-friends'`
    *  for the reader's own friend or the reader. */
   export const inviteFriendOfFriend = async (
@@ -313,8 +313,8 @@ export namespace FriendshipUseCase {
     if (personId === userId || mine.includes(personId)) return 'already-friends'
     if (!theirs.includes(personId)) return 'not-found'
     const invitation = await FriendshipCommand.invite(userId, now)
-    const recorded = await FriendshipCommand.recordSent(invitation.code, personId)
-    if (recorded === 'already-sent') return 'sent'
+    const recorded = await FriendshipCommand.recordSent(invitation.code, personId, now)
+    if (recorded === 'too-soon') return 'sent'
     // Taken up by somebody since it was read: a fresh one is made and sent.
     if (recorded === 'gone') return inviteFriendOfFriend(userId, friendId, personId, language, now)
     const [names, languages] = await Promise.all([

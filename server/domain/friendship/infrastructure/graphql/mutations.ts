@@ -65,8 +65,9 @@ builder.mutationFields((t) => ({
     description:
       'Send the reader’s invitation to somebody a friend shares with, by a push that ' +
       'opens it, in their language.\n\n' +
-      'It is the invitation `inviteFriend` answers, standing a week; it goes to each ' +
-      'person once while it stands, so asking again sends nothing more and answers true. ' +
+      'It is the invitation `inviteFriend` answers, standing a week. Asking again for ' +
+      'the same person pushes it again once a day at most; sooner, nothing more leaves ' +
+      'and it answers true. ' +
       'Fails with `NOT_FOUND` when the friend is not the reader’s or the person not the ' +
       'friend’s, and `BAD_USER_INPUT` for the reader’s own friend or the reader.',
     args: {
