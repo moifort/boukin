@@ -10,6 +10,9 @@ enum FriendBookAction {
     case openNarrator(NarratorDestination)
     /// The friend's own page, from their avatar and name in the bar.
     case openFriend
+    /// A friend's page, from their name over their comment: this friend or
+    /// another one who keeps the book.
+    case openCommenter(FriendOpinion)
     /// An edition awaited, opened as Découvrir opens it.
     case openAwaited(AwaitedEdition)
     case stopAwaiting(AwaitedEdition)
@@ -308,11 +311,18 @@ struct FriendBookPage: View {
                 RowHeader(title: "Commentaires")
                 VStack(spacing: 10) {
                     if isRecommended {
-                        MessageBubble(text: String(localized: "Je te le conseille."), sender: friendName)
+                        MessageBubble(
+                            text: String(localized: "Je te le conseille."),
+                            sender: friendName,
+                            action: { Task { await onAction(.openFriend) } },
+                            onOpenSender: { Task { await onAction(.openFriend) } }
+                        )
                             .accessibilityIdentifier("friend-book-recommendation")
                     }
                     ForEach(lines) { line in
-                        CommentLine(line: line)
+                        CommentLine(line: line, onOpenFriend: { opinion in
+                            Task { await onAction(.openCommenter(opinion)) }
+                        })
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }

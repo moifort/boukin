@@ -46,6 +46,7 @@ struct BookScreen: View {
     @State private var openAuthor: AuthorDestination?
     @State private var openNarrator: NarratorDestination?
     @State private var openRecommender: InfluencerDestination?
+    @State private var openFriend: FriendPageDestination?
     @Environment(\.dismiss) private var dismissPresentation
     /// The Audible player, in a build that carries it.
     @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
@@ -125,6 +126,9 @@ struct BookScreen: View {
                     onEditRecommendation: { showRecommendation = true },
                     onEditGift: { showGift = true },
                     onOpenRecommender: { openRecommender = InfluencerDestination(name: $0) },
+                    onOpenFriend: {
+                        openFriend = FriendPageDestination(friendId: $0.friendId, name: $0.friendName, avatar: $0.avatar)
+                    },
                     onEditNote: { isComposingNote = true },
                     onEditField: { editedField = $0 },
                     onOpenProgress: { showProgress = true },
@@ -372,6 +376,9 @@ struct BookScreen: View {
             AuthorScreen(key: author.key, name: author.name)
         }
         .pushesDetail(item: $openRecommender) { InfluencerScreen(name: $0.name) }
+        .pushesDetail(item: $openFriend) { friend in
+            FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
+        }
         .pushesDetail(item: $openNarrator) { narrator in
             NarratorScreen(key: narrator.key, name: narrator.name)
         }

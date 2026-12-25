@@ -175,6 +175,7 @@ struct UnownedBookPage: View {
                 MessageBubble(
                     text: String(localized: "Je te le conseille."),
                     sender: recommendedBy,
+                    action: onOpenRecommender,
                     onOpenSender: onOpenRecommender
                 )
                     .accessibilityIdentifier("unowned-recommendation-comment")

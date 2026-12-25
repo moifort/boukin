@@ -26,6 +26,8 @@ struct BookPage: View {
     let onEditGift: () -> Void
     /// The page of whoever recommended the book, from their name over it.
     var onOpenRecommender: (String) -> Void = { _ in }
+    /// A friend's page, from their name over their comment.
+    var onOpenFriend: (FriendOpinion) -> Void = { _ in }
     let onEditNote: () -> Void
     let onEditField: (BookField) -> Void
     /// The page sheet, from "Progression" and the hero's page line.
@@ -642,7 +644,7 @@ struct BookPage: View {
                 .animation(.smooth, value: isComposingNote)
                 .id(Self.noteAnchor)
         } else {
-            CommentLine(line: line)
+            CommentLine(line: line, onOpenFriend: onOpenFriend)
         }
     }
 

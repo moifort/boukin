@@ -24,8 +24,9 @@ struct MessageBubble: View {
     var showsSender = true
     var showsAvatar = true
     var action: (() -> Void)?
-    /// Opens the sender's page from their name, a chevron after it: an
-    /// account whose posts recommended the book. Nil leaves the name plain.
+    /// Opens the sender's page from their name and their face, as Messages
+    /// opens a contact: a friend, or an account whose posts recommended the
+    /// book. Nil leaves both plain.
     var onOpenSender: (() -> Void)?
 
     var body: some View {
@@ -33,7 +34,13 @@ struct MessageBubble: View {
             if isMine {
                 Spacer(minLength: 48)
             } else if showsAvatar {
-                face
+                if let onOpenSender {
+                    Button(action: onOpenSender) { face }
+                        .buttonStyle(.plain)
+                        .accessibilityHidden(true)
+                } else {
+                    face
+                }
             } else {
                 Color.clear.frame(width: 28, height: 1)
             }
@@ -69,11 +76,7 @@ struct MessageBubble: View {
     @ViewBuilder private func senderName(_ sender: String) -> some View {
         if let onOpenSender {
             Button(action: onOpenSender) {
-                HStack(spacing: 3) {
-                    Text(sender)
-                    Image(systemName: "chevron.forward")
-                        .font(.caption2.weight(.bold))
-                }
+                Text(sender)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .contentShape(.rect)

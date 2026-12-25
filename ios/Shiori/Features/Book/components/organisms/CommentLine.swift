@@ -9,6 +9,9 @@ struct CommentLine: View {
     let line: CommentThread.Line
     /// The reader's note tapped: their own page opens it to edit.
     var onEditNote: (() -> Void)?
+    /// A friend's name, face or words tapped: their page opens. Nil leaves
+    /// them plain.
+    var onOpenFriend: ((FriendOpinion) -> Void)?
 
     var body: some View {
         switch line {
@@ -24,7 +27,9 @@ struct CommentLine: View {
                 sender: opinion.friendName,
                 avatar: opinion.avatar,
                 showsSender: showsName,
-                showsAvatar: showsAvatar
+                showsAvatar: showsAvatar,
+                action: onOpenFriend.map { open in { open(opinion) } },
+                onOpenSender: onOpenFriend.map { open in { open(opinion) } }
             )
             .copyable(text)
             // Two lines of one friend sit close, as Messages runs them.
@@ -44,7 +49,7 @@ struct CommentLine: View {
         CommentLine(line: .month(guillaume.saidAt))
         CommentLine(line: .friend(
             guillaume, text: guillaume.note ?? "", showsName: true, showsAvatar: false, isVerdict: false
-        ))
+        ), onOpenFriend: { _ in })
         CommentLine(line: .friend(
             guillaume, text: CommentThread.verdict(of: guillaume) ?? "", showsName: false, showsAvatar: true, isVerdict: true
         ))

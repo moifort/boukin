@@ -85,6 +85,10 @@ struct FriendBookScreen: View {
                         openFriend = FriendPageDestination(
                             friendId: viewModel.friendId, name: friendName, avatar: entry.ownerAvatar
                         )
+                    case let .openCommenter(opinion):
+                        openFriend = FriendPageDestination(
+                            friendId: opinion.friendId, name: opinion.friendName, avatar: opinion.avatar
+                        )
                     }
                 }
             } else if let errorMessage = viewModel.errorMessage {
