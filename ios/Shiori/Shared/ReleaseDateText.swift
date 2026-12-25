@@ -127,14 +127,17 @@ enum ReleaseDateText {
 /// One square whatever it says, so the badges line up down a list.
 struct ReleaseDateBadge: View {
     let date: String
-    /// Over a card's own colours: in white with the month dimmed, on a
-    /// light blur ringed in white.
+    /// Over a card's own colours: in the text's colour with the month dimmed,
+    /// on a light blur ringed in it. White on a card, dark in both schemes;
+    /// black over a page's hero in light mode, as the text beside it.
     var onGlass = false
     /// On the corner of a rail's cover: a smaller leaf, as wide as its
     /// month needs.
     var isCompact = false
 
     private var corner: CGFloat { isCompact ? 8 : 10 }
+    /// Always white on a cover, whose colours follow no scheme.
+    private var ink: Color { isCompact ? .white : .primary }
 
     var body: some View {
         let parts = date.split(separator: "-").compactMap { Int($0) }
@@ -144,7 +147,7 @@ struct ReleaseDateBadge: View {
             if let bottom = bottom(parts) {
                 Text(verbatim: bottom)
                     .font(isCompact ? .system(size: 9, weight: .semibold) : onGlass ? .caption2.weight(.semibold) : .caption2)
-                    .foregroundStyle(onGlass ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(onGlass ? AnyShapeStyle(ink.opacity(0.75)) : AnyShapeStyle(.secondary))
             }
         }
         .lineLimit(1)
@@ -156,7 +159,7 @@ struct ReleaseDateBadge: View {
         .accessibilityLabel(Text(ReleaseDateText.phrase(date)))
         if onGlass {
             leaf
-                .foregroundStyle(.white)
+                .foregroundStyle(ink)
                 .background {
                     // A blur that lets the card's colours through, rather
                     // than the material's full tint.
@@ -164,7 +167,7 @@ struct ReleaseDateBadge: View {
                         .fill(.ultraThinMaterial)
                         .opacity(0.5)
                 }
-                .overlay(RoundedRectangle(cornerRadius: corner).stroke(.white, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: corner).stroke(ink, lineWidth: 1))
         } else {
             leaf.overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
         }
