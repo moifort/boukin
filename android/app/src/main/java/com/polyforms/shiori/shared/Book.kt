@@ -639,6 +639,8 @@ data class FollowedSeries(
     val isCatalogued: Boolean = false,
     val opinion: SeriesOpinion? = null,
     val announced: DiscoveredVolume? = null,
+    /** The key of `author`'s page, as the server folds it. Null without an author, and in a list kept before the server said it. */
+    val authorKey: String? = null,
 ) {
     val id: String get() = seriesId
 }

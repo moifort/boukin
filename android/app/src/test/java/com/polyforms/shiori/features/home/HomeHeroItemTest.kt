@@ -2,6 +2,9 @@ package com.polyforms.shiori.features.home
 
 import com.polyforms.shiori.features.discover.MonthlyDiscoveries
 import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
+import com.polyforms.shiori.features.news.ReleaseSource
+import com.polyforms.shiori.features.news.UpcomingRelease
+import com.polyforms.shiori.shared.BookFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,5 +37,52 @@ class HomeHeroItemTest {
         assertEquals("prompt-kindle", items.last().id)
         val alone = HomeHeroItem.items(emptyList(), emptyList(), prompt = HomePrompt.FRIENDS, today = today)
         assertEquals(listOf("prompt-friends"), alone.map { it.id })
+    }
+
+    private fun work(id: String, date: String, title: String = id, format: BookFormat = BookFormat.BOOK): HomeRelease = HomeRelease.Announced(
+        UpcomingRelease(
+            id = id,
+            source = ReleaseSource.AUTHOR,
+            format = format,
+            title = title,
+            authors = listOf("Martha Wells"),
+            date = date,
+            coverURL = null,
+            seriesName = null,
+            volume = null,
+            author = null,
+            sagaRating = null,
+            sagaFavorite = false,
+            favoriteAuthor = true,
+        ),
+    )
+
+    @Test
+    fun `an author's work leads once out and stays off the hero before`() {
+        val items = HomeHeroItem.items(listOf(work("coming", "2026-10-16"), work("out", "2026-10-14")), emptyList(), today = today)
+        assertEquals(listOf("release-announced-out"), items.map { it.id })
+        assertEquals("release-announced-out", HomeHeroItem.newestReleaseOut(items, today))
+    }
+
+    @Test
+    fun `an alert turns to the release it names, however old, and to the recording when it told one`() {
+        val early = LocalDate.of(2026, 11, 2)
+        val releases = listOf(
+            work("newest", "2026-11-02", "Autre"),
+            work("book", "2026-10-20", "Fondation"),
+            work("audio", "2026-10-20", "Fondation", BookFormat.AUDIOBOOK),
+            work("old", "2026-10-20", "Ancien"),
+        )
+        fun page(alert: String?): String? {
+            val focus = HeroFocus(alert)
+            val items = HomeHeroItem.items(releases, emptyList(), today = early, told = focus)
+            assertTrue(items.none { it.id == "release-announced-old" })
+            return HomeHeroItem.page(focus, items, early)
+        }
+        assertEquals("release-announced-book", page("« Fondation » de Martha Wells est sorti."))
+        assertEquals("release-announced-audio", page("« Fondation », lu par Frédéric Kneip, est sorti en livre audio."))
+        assertEquals("release-announced-book", page("\"Fondation\" by Martha Wells is out."))
+        assertEquals("release-announced-newest", page("« Inconnu » est sorti."))
+        assertEquals("release-announced-newest", page(null))
     }
 }

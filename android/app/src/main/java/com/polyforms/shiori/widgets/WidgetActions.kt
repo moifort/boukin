@@ -21,7 +21,12 @@ import com.polyforms.shiori.shared.SnapshotCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class WidgetRoute(val destination: String, val item: String?) {
+class WidgetRoute(
+    val destination: String,
+    val item: String?,
+    /** What the alert tapped said, which names the release it told: never in a widget's link. */
+    val alert: String? = null,
+) {
     companion object {
         private val destinations = setOf("book", "progress", "pile", "audio", "release", "statistics", "discovery", "home")
 

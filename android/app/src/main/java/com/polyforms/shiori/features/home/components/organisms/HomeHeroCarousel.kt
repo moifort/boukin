@@ -22,7 +22,11 @@ import com.polyforms.shiori.features.series.components.pages.takenAs
 import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.onClick
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,6 +92,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.painterResource
+import com.polyforms.shiori.features.authors.AuthorDestination
+import com.polyforms.shiori.features.home.HeroFocus
 import com.polyforms.shiori.features.home.HomeRelease
 import com.polyforms.shiori.features.home.releaseTile
 import com.polyforms.shiori.shared.Book
@@ -170,7 +176,8 @@ sealed interface HomeHeroItem {
         /**
          * Releases of the week around today first, then the month's discoveries. A month with no
          * selection for want of a rated book closes on its page; one whose discoveries ran out
-         * has none. The prompt comes last.
+         * has none. The prompt comes last. A release out that the alert tapped told stays in the line
+         * however long ago it came out: an alert may be two weeks behind the day.
          */
         fun items(
             releases: List<HomeRelease>,
@@ -181,6 +188,7 @@ sealed interface HomeHeroItem {
             today: LocalDate = LocalDate.now(),
             /** The books friends recommended: they lead. */
             recommendations: List<ReceivedRecommendation> = emptyList(),
+            told: HeroFocus? = null,
         ): List<HomeHeroItem> {
             val month = "%04d-%02d".format(today.year, today.monthValue)
             val out = mutableListOf<Pair<HomeRelease, Long>>()
@@ -188,10 +196,10 @@ sealed interface HomeHeroItem {
             val coming = mutableListOf<Pair<HomeRelease, Long>>()
             for (release in releases) {
                 if (release.id in seen) continue
-                // A favourite author's news stays in "Prochaines sorties": the hero tells the sagas'
-                // volumes and the editions awaited.
-                if (release is HomeRelease.Announced) continue
                 val date = release.date ?: continue
+                // A favourite author's work to come stays in "Prochaines sorties": the hero tells it
+                // once out, as the morning alert does, whose tap opens here.
+                if (release is HomeRelease.Announced && (daysFromToday(date, today) ?: 1) > 0) continue
                 if (date.length == 7) {
                     if (date == month) thisMonth += release
                     continue
@@ -199,7 +207,7 @@ sealed interface HomeHeroItem {
                 val days = daysFromToday(date, today) ?: continue
                 if (days > 0) {
                     if (days <= RELEASE_WINDOW) coming += release to days
-                } else if (-days <= RECENT_WINDOW || date.startsWith(month)) {
+                } else if (-days <= RECENT_WINDOW || date.startsWith(month) || told?.names(release) == true) {
                     out += release to days
                 }
             }
@@ -214,6 +222,23 @@ sealed interface HomeHeroItem {
             }
             return recommendations.map(::Recommendation) + lined.map(::Release) + discoveries.map(::Discovery) + done + listOfNotNull(prompt?.let(::Prompt))
         }
+
+        /**
+         * The page a release alert opens on: the release it names, a recording before the book of the
+         * same title when it told a recording, else the newest one out. Null when none is out.
+         */
+        fun page(told: HeroFocus, items: List<HomeHeroItem>, today: LocalDate = LocalDate.now()): String? {
+            val named = items.filterIsInstance<Release>().filter { told.names(it.release) }
+            val exact = named.firstOrNull { (it.release.recordingTitle != null) == told.tellsRecording }
+            return (exact ?: named.firstOrNull())?.id ?: newestReleaseOut(items, today)
+        }
+
+        /** The page of the newest release out: the first release page, out ones leading. Null when none is out. */
+        fun newestReleaseOut(items: List<HomeHeroItem>, today: LocalDate = LocalDate.now()): String? =
+            items.filterIsInstance<Release>().firstOrNull { item ->
+                val date = item.release.date ?: return@firstOrNull false
+                if (date.length == 7) date == "%04d-%02d".format(today.year, today.monthValue) else (daysFromToday(date, today) ?: 1) <= 0
+            }?.id
 
         fun releaseBadge(date: String, today: LocalDate = LocalDate.now()): String {
             val month = "%04d-%02d".format(today.year, today.monthValue)
@@ -304,13 +329,25 @@ fun HomeHeroCarousel(
     onTakeRecommendation: suspend (ReceivedRecommendation, RecommendationTake?) -> Boolean = { _, _ -> true },
     /** The closed eye on a recommendation: turned down, or taken back. */
     onDismissRecommendation: (ReceivedRecommendation, Boolean) -> Unit = { _, _ -> },
+    /** A release's author line: the author's page. */
+    onOpenAuthor: (AuthorDestination) -> Unit = {},
     backdropCover: String?,
     discoveryMonth: String,
+    /** Changed when a release alert is tapped: the carousel turns to the release it told. */
+    focus: HeroFocus? = null,
 ) {
     // In the page's scheme: white over the covers' darkened colours in dark, the page's ink over
     // their pale wash in light.
     ShioriTheme(dark = Shiori.colors.isDark) {
     val pager = rememberPagerState { items.size }
+    val latestItems by rememberUpdatedState(items)
+    LaunchedEffect(focus) {
+        if (focus == null) return@LaunchedEffect
+        // Once the pages are laid out, and the home back on screen: the turn is then seen.
+        delay(350)
+        val page = HomeHeroItem.page(focus, latestItems) ?: return@LaunchedEffect
+        pager.animateScrollToPage(latestItems.indexOfFirst { it.id == page })
+    }
     val topHeights = remember { mutableStateMapOf<String, Dp>() }
     val seen = remember { mutableStateMapOf<String, Boolean>() }
     // The stars just given on the rating page, drawn at once.
@@ -399,7 +436,7 @@ fun HomeHeroCarousel(
                                 item.recommendation,
                                 isDismissed = dismissedRecommendations[item.recommendation.id] == true,
                             ) { onOpenRecommendation(item.recommendation) }
-                            is HomeHeroItem.Release -> ReleaseTop(item.release)
+                            is HomeHeroItem.Release -> ReleaseTop(item.release, onOpenAuthor)
                             is HomeHeroItem.Discovery -> DiscoveryTop(
                                 item.suggestion,
                                 discoveryMonth,
@@ -563,16 +600,20 @@ private fun Badge(text: String) {
 }
 
 @Composable
-private fun ReleaseTop(release: HomeRelease) {
+private fun ReleaseTop(release: HomeRelease, onOpenAuthor: (AuthorDestination) -> Unit) {
     val tile = releaseTile(release)
     val date = release.date
     val countdown = date?.takeIf { it.length == 10 && (HomeHeroItem.daysFromToday(it) ?: 0) > 0 }?.let { ReleaseDateText.countdown(it) }
-    val meta = listOfNotNull(tile.authorLine, tile.series?.volume?.let { L("Tome %lld", it) }).filter { it.isNotEmpty() }.joinToString(" · ")
+    // An author whose page is known gets a line of their own, with its chevron; the tome then goes
+    // under it. The tome said again under a title that carries it ("Frieren, tome 15") says nothing.
+    val author = release.authorPage
+    val volume = tile.series?.takeUnless { tile.title.contains(it.name, ignoreCase = true) }?.volume?.let { L("Tome %lld", it) }
+    val meta = listOfNotNull(if (author == null) tile.authorLine else null, volume).filter { it.isNotEmpty() }.joinToString(" · ")
     val leafDate = date?.takeIf { it.length == 10 && ReleaseDateText.isUpcoming(it) }
     Box {
         // The series named again under a title that already carries it ("Frieren, tome 15") says nothing.
         val reason = tile.series?.name?.takeUnless { tile.title.contains(it, ignoreCase = true) }
-        PageTop(tile, date?.let { HomeHeroItem.releaseBadge(it) } ?: L("Bientôt"), tile.title, meta, reason, countdown, leafDate != null)
+        PageTop(tile, date?.let { HomeHeroItem.releaseBadge(it) } ?: L("Bientôt"), tile.title, meta, reason, countdown, leafDate != null, author = author, onOpenAuthor = onOpenAuthor)
         if (leafDate != null) Box(Modifier.align(Alignment.TopEnd)) { ReleaseDateBadge(leafDate, onGlass = true) }
     }
 }
@@ -643,6 +684,9 @@ private fun PageTop(
     isTurnedDown: Boolean = false,
     /** A discovery says why at a glance — the reader's own books — within the cover's height; the full sentence stays on its page. */
     whyChosen: Suggestion? = null,
+    /** The author on a line of their own that opens their page. */
+    author: AuthorDestination? = null,
+    onOpenAuthor: (AuthorDestination) -> Unit = {},
 ) {
     // Turned down from the eye: black and white, as on its page.
     val saturation = animateFloatAsState(if (isTurnedDown) 0f else 1f, tween(600), label = "coverTurnedDown")
@@ -651,8 +695,30 @@ private fun PageTop(
         Column(Modifier.weight(1f).padding(end = if (leavesRoom) 58.dp else 0.dp)) {
             Badge(badge)
             Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+            // As the book page heads its author: a chevron after the name, which opens their page.
+            if (author != null) {
+                Row(
+                    Modifier
+                        .testTag("home-release-author")
+                        .plainClickable { onOpenAuthor(author) }
+                        .semantics(mergeDescendants = true) { onClick(L("Ouvre la fiche de l'auteur"), null) }
+                        .padding(top = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(author.name, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = heroInk(0.6f))
+                }
+            }
             if (meta.isNotEmpty()) {
-                Text(meta, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                Text(
+                    meta,
+                    style = Shiori.type.subheadline,
+                    color = heroInk(0.85f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = if (author == null) 5.dp else 2.dp),
+                )
             }
             if (whyChosen != null || cover.communityRating != null) com.polyforms.shiori.shared.components.molecules.CommunityRatingLine(cover)
             if (!reason.isNullOrEmpty()) {

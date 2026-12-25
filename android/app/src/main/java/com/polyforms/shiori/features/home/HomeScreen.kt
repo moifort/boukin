@@ -33,7 +33,13 @@ import com.polyforms.shiori.LocalAppRouter
 import com.polyforms.shiori.features.admin.AdminScreen
 import com.polyforms.shiori.features.book.BookScreen
 import com.polyforms.shiori.features.book.components.pages.ReadingProgressSheet
+import com.polyforms.shiori.features.authors.AuthorScreen
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
+import com.polyforms.shiori.features.discover.AwaitedApi
+import com.polyforms.shiori.features.wishlist.WishScreen
+import com.polyforms.shiori.features.wishlist.WishlistApi
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
+import com.polyforms.shiori.shared.platform.ReloadsOnNotice
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
 import com.polyforms.shiori.features.discover.SuggestionScreen
 import com.polyforms.shiori.features.home.components.organisms.FinishedBookSheet
@@ -48,7 +54,7 @@ import com.polyforms.shiori.features.onboarding.LocalAccount
 import com.polyforms.shiori.features.series.SeriesScreen
 import com.polyforms.shiori.shared.platform.AccountSettingsButton
 import com.polyforms.shiori.shared.Book
-import com.polyforms.shiori.shared.DataChanges
+
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.styles.Shiori
@@ -82,6 +88,8 @@ fun HomeScreen(
     var sheet by remember { mutableStateOf<HomeSheet?>(null) }
     // The Goodreads import, opened from an empty library's hero.
     var importingGoodreads by remember { mutableStateOf(false) }
+    // Set by a release alert tapped: the hero turns to what it told.
+    var heroFocus by remember { mutableStateOf<HeroFocus?>(null) }
 
     LaunchedEffect(Unit) {
         if (LibraryPreparation.isActive) {
@@ -92,7 +100,11 @@ fun HomeScreen(
         }
         viewModel.loadOnAppear()
     }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { viewModel.load() } }
+    ReloadsOnDataChange { viewModel.load() }
+    // A wish made or dropped from any tab comes into the rail, or leaves.
+    ReloadsOnNotice(WishlistApi.didChange) { viewModel.reloadWishes() }
+    // A recording awaited or given up comes into the releases, or leaves.
+    ReloadsOnNotice(AwaitedApi.didChange) { viewModel.reloadReleases() }
     // Left for another tab or a page pushed over it: the discoveries taken and the releases seen
     // from the carousel leave the line while out of sight.
     // Derived, so the home hears of a tab change only when it is the one left or come back to:
@@ -117,6 +129,8 @@ fun HomeScreen(
             is HomeAction.ShowSeries -> router.openSeries(action.request)
             is HomeAction.OpenSeries -> navigator.push { SeriesScreen(action.id, opening = action.opening) }
             is HomeAction.OpenBook -> navigator.push { BookScreen(action.book.id, card = action.book) }
+            is HomeAction.OpenWish -> navigator.push { WishScreen(action.wish) }
+            is HomeAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name) }
             HomeAction.ShowStatistics -> navigator.push {
                 HomeStatisticsScreen(viewModel.dashboard, { router.openLibrary(it) }, viewModel.statistics)
             }
@@ -178,7 +192,15 @@ fun HomeScreen(
     LaunchedEffect(route) {
         if (route == null) return@LaunchedEffect
         sheet = null
-        if (viewModel.dashboard == null) viewModel.awaitOpening()
+        val tellsRelease = route.destination == "release" && route.item == null
+        if (viewModel.dashboard == null) {
+            viewModel.awaitOpening()
+        } else if (tellsRelease) {
+            // What the alert told may have come out since the releases on screen were read.
+            viewModel.reloadReleases()
+        }
+        // A release alert tapped: the page back at its top, the hero on the release it told.
+        if (tellsRelease) heroFocus = HeroFocus(route.alert)
         val dashboard = viewModel.dashboard
         val action = when (route.destination) {
             "statistics" -> HomeAction.ShowStatistics
@@ -213,6 +235,8 @@ fun HomeScreen(
                 isDownloaded = isDownloaded,
                 recommendations = viewModel.recommendations,
                 onTakeRecommendation = viewModel::take,
+                wishes = viewModel.wishes,
+                heroFocus = heroFocus,
                 onRefresh = viewModel::load,
                 header = {
                     // The settings come up as a sheet, as from every other tab's avatar.

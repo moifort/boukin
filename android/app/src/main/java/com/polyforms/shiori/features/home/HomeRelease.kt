@@ -1,7 +1,12 @@
 package com.polyforms.shiori.features.home
 
 import android.content.Context
+import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.discover.AuthorDiscovery
+import com.polyforms.shiori.features.discover.DiscoveryPage
+import com.polyforms.shiori.features.discover.ReleaseFormat
+import com.polyforms.shiori.features.news.NarratorNews
+import com.polyforms.shiori.features.news.UpcomingReleaseDestination
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.DiscoveryVolume
@@ -9,6 +14,7 @@ import com.polyforms.shiori.shared.ReleaseDateText
 import com.polyforms.shiori.features.news.ReleaseSource
 import com.polyforms.shiori.features.news.UpcomingRelease
 import java.text.Collator
+import java.time.LocalDate
 import com.polyforms.shiori.shared.AppContext
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
@@ -24,11 +30,30 @@ sealed interface HomeRelease {
     val date: String?
     val name: String
 
+    /** The title an alert names it by. */
+    val title: String?
+
+    /** The title of a recording, lowercased: what a narrator's news of the same recording is matched on. Null for a book. */
+    val recordingTitle: String?
+
+    /**
+     * The author whose page the release's author line opens: the saga's, the edition's first, a
+     * hearted author's. Null while the server has not said the key.
+     */
+    val authorPage: AuthorDestination?
+
     @Serializable
     data class Volume(val release: DiscoveryVolume) : HomeRelease {
         override val id: String get() = release.id
         override val date: String? get() = release.volume.date
         override val name: String get() = release.saga.series.name
+        override val title: String? get() = release.volume.title
+        override val recordingTitle: String? get() = release.volume.title.lowercase().takeIf { release.saga.series.isAudio }
+        override val authorPage: AuthorDestination?
+            get() {
+                val series = release.saga.series
+                return AuthorDestination(series.authorKey ?: return null, series.author ?: return null)
+            }
     }
 
     @Serializable
@@ -36,6 +61,13 @@ sealed interface HomeRelease {
         override val id: String get() = "awaited-${edition.id}"
         override val date: String? get() = edition.date
         override val name: String get() = edition.title
+        override val title: String? get() = edition.title
+        override val recordingTitle: String? get() = edition.title.lowercase().takeIf { edition.format == ReleaseFormat.AUDIOBOOK }
+        override val authorPage: AuthorDestination?
+            get() {
+                val release = edition.release
+                return AuthorDestination(release.authorKeys?.firstOrNull() ?: return null, release.authors.firstOrNull() ?: return null)
+            }
     }
 
     /** A favourite author's news the rows above do not hold: opened as Actualités opens it. */
@@ -44,33 +76,84 @@ sealed interface HomeRelease {
         override val id: String get() = "announced-${release.id}"
         override val date: String? get() = release.date
         override val name: String get() = release.title ?: release.seriesName ?: ""
+        override val title: String? get() = release.title
+        override val recordingTitle: String? get() = release.title?.lowercase()?.takeIf { release.format == BookFormat.AUDIOBOOK }
+        override val authorPage: AuthorDestination? get() = UpcomingReleaseDestination.author(release)
     }
 }
 
+/** A release alert tapped, which the home's hero turns to: two taps on the same alert are two, so it is compared by identity. */
+class HeroFocus(
+    /** What the alert said; null when it is not known. */
+    val alert: String?,
+) {
+    /** Whether the alert names this release: every one quotes its title, in the reader's language. */
+    fun names(release: HomeRelease): Boolean {
+        val alert = alert ?: return false
+        val title = release.title?.takeIf { it.isNotEmpty() } ?: return false
+        return listOf("« $title »", "\"$title\"").any { alert.contains(it, ignoreCase = true) }
+    }
+
+    /** Whether it told a recording rather than a book. */
+    val tellsRecording: Boolean get() = alert != null && (alert.endsWith("en livre audio.") || alert.endsWith("as an audiobook."))
+}
+
+/** What the home's releases are drawn from: Découvrir's rows and the editions awaited, in both formats. */
+class HomeReleaseSources(
+    val books: DiscoveryPage,
+    val audiobooks: DiscoveryPage,
+    val awaited: List<AwaitedEdition>,
+    /** The recordings of the narrators the reader hearted, out lately: their morning alert opens the home too. */
+    narrated: List<NarratorNews> = emptyList(),
+) {
+    val announced: List<UpcomingRelease> = favouriteAuthorsNews(books.authors, audiobooks.authors, awaited) + narrated.map(::narratorsNews)
+}
+
+/** A narrator's recording out, in the shape Actualités gives a narrator's release, so the home opens it as it does: on the narrator. */
+internal fun narratorsNews(news: NarratorNews) = UpcomingRelease(
+    id = "narrator~${news.id}",
+    source = ReleaseSource.NARRATOR,
+    format = BookFormat.AUDIOBOOK,
+    title = news.title,
+    authors = news.authors,
+    date = news.date,
+    coverURL = news.coverURL,
+    seriesName = null,
+    volume = null,
+    author = null,
+    sagaRating = null,
+    sagaFavorite = false,
+    narrator = news.narrator,
+    language = news.language,
+    favoriteAuthor = false,
+)
+
 /**
  * The favourite authors' news, as Actualités' "Auteurs préférés" holds it: each hearted author's
- * next work, in both formats, and the editions awaited of theirs, read off the Découvrir rows the
- * server marks with the reader's hearts, so the home asks nothing more for it.
+ * next work and the ones out lately, found among the books or the recordings, and the editions
+ * awaited of theirs, read off the Découvrir rows the server marks with the reader's hearts, so the
+ * home asks nothing more for it. A work is always the book, listed once: an author's news shows what
+ * they wrote, only a narrator's shows the recording. A work out is what the morning alert told:
+ * tapped, it opens the home, which must show it.
  */
 fun favouriteAuthorsNews(
     books: List<AuthorDiscovery>,
     audiobooks: List<AuthorDiscovery>,
     awaited: List<AwaitedEdition>,
 ): List<UpcomingRelease> {
-    val works = listOf(books to BookFormat.BOOK, audiobooks to BookFormat.AUDIOBOOK).flatMap { (rows, format) ->
-        rows.mapNotNull { row ->
-            val next = row.next
-            if (!row.author.favorite || next == null) return@mapNotNull null
+    val listed = mutableSetOf<String>()
+    val works = (books + audiobooks).filter { it.author.favorite }.flatMap { row ->
+        (listOfNotNull(row.next) + row.recent).filter { listed.add("${row.author.key}~${it.title}") }.map { work ->
             UpcomingRelease(
-                id = "author~${row.author.key}~${format.name.lowercase()}~${next.title}",
+                id = "author~${row.author.key}~book~${work.title}",
                 source = ReleaseSource.AUTHOR,
-                format = format,
-                title = next.title,
+                format = BookFormat.BOOK,
+                title = work.title,
                 authors = listOf(row.author.name),
-                date = next.date,
-                coverURL = next.coverURL,
-                seriesName = next.seriesName,
-                volume = next.volume,
+                date = work.date,
+                coverURL = work.coverURL,
+                seriesName = work.seriesName,
+                volume = work.volume,
                 author = UpcomingRelease.AuthorRef(row.author.key, row.author.name, true, row.author.portraitURL),
                 sagaRating = null,
                 sagaFavorite = false,
@@ -104,11 +187,29 @@ private val com.polyforms.shiori.features.discover.ReleaseFormat.bookFormatOfRel
 /**
  * The favourite authors' news the rows and the editions awaited leave out — a work their own watch
  * found, an edition awaited still undated — slotted among the dated by their day, the undated after
- * everything, however many: what Actualités' "Auteurs préférés" holds is on the home too. Their
- * followed sagas' volumes and the dated editions are already there.
+ * everything, however many: what Actualités' "Auteurs préférés" holds is on the home too. A work out
+ * since `since` joins the ones out, newest first: the morning alert told it, and its tap opens the
+ * home. So does a hearted narrator's recording out since `since`. Their followed sagas' volumes and
+ * the dated editions are already there.
  */
-fun withFavouriteAuthorsNews(releases: List<HomeRelease>, announced: List<UpcomingRelease>, today: String): List<HomeRelease> {
+fun withFavouriteAuthorsNews(
+    releases: List<HomeRelease>,
+    announced: List<UpcomingRelease>,
+    today: String,
+    since: String = recentSince(),
+): List<HomeRelease> {
+    fun isComing(date: String) = date == today || ReleaseDateText.isUpcoming(date)
+    // A recording the rows or the editions awaited already list stays theirs, and one read by two
+    // hearted narrators is shown once.
+    val recordings = releases.mapNotNull { it.recordingTitle }.toMutableSet()
     val news = announced.filter { release ->
+        if (release.source == ReleaseSource.NARRATOR) {
+            // A narrator's recording out since `since`, to the day: the morning alert told it. What
+            // is to come stays Actualités'.
+            val date = release.date ?: return@filter false
+            val title = release.title ?: return@filter false
+            return@filter date.length == 10 && date in since..today && recordings.add(title.lowercase())
+        }
         if (!release.isFavoriteAuthor) return@filter false
         when (release.source) {
             ReleaseSource.AUTHOR -> Unit
@@ -116,26 +217,32 @@ fun withFavouriteAuthorsNews(releases: List<HomeRelease>, announced: List<Upcomi
             ReleaseSource.SAGA, ReleaseSource.NARRATOR -> return@filter false
         }
         val date = release.date ?: return@filter true
-        date == today || ReleaseDateText.isUpcoming(date)
+        isComing(date) || (date.length == 10 && date >= since)
     }
     val dated = news.filter { it.date != null }.map { HomeRelease.Announced(it) }
     val undated = news.filter { it.date == null }.map { HomeRelease.Announced(it) }
     if (dated.isEmpty()) return releases + undated
     // The ones out lead, newest first; what is to come follows, soonest first: an announcement
     // takes its place among the latter.
-    val out = releases.filter { release ->
-        val date = release.date ?: return@filter false
-        !(date == today || ReleaseDateText.isUpcoming(date))
-    }
-    val outIds = out.map { it.id }.toSet()
     val collator = Collator.getInstance()
-    val coming = (releases.filter { it.id !in outIds } + dated).sortedWith { left, right ->
+    val (out, ahead) = (releases + dated).partition { release -> release.date?.let { !isComing(it) } ?: false }
+    val lately = out.sortedWith { left, right ->
+        val byDate = (right.date ?: "").compareTo(left.date ?: "")
+        if (byDate != 0) byDate else collator.compare(left.name, right.name)
+    }
+    val coming = ahead.sortedWith { left, right ->
         val l = ReleaseDateText.lastDay(left.date ?: "9999")
         val r = ReleaseDateText.lastDay(right.date ?: "9999")
         if (l != r) l.compareTo(r) else collator.compare(left.name, right.name)
     }
-    return out + coming + undated
+    return lately + coming + undated
 }
+
+/** How long a release out stays among the home's, in days. */
+internal const val RECENT_DAYS = 30L
+
+/** The first day of the window a release out stays in, `YYYY-MM-DD`. */
+fun recentSince(today: LocalDate = LocalDate.now()): String = today.minusDays(RECENT_DAYS).toString()
 
 /** A release as a cover draws it. */
 fun releaseTile(release: HomeRelease): Book = when (release) {

@@ -10,8 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.polyforms.shiori.features.authors.AuthorScreen
+import com.polyforms.shiori.features.authors.AuthorWorkScreen
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
+import com.polyforms.shiori.features.discover.ReleaseItem
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.news.components.pages.PendingReleasePage
 import com.polyforms.shiori.features.news.components.pages.PendingReleasePhase
@@ -23,7 +25,8 @@ import com.polyforms.shiori.shared.reportError
  * A release opened from a list, connected: pushed in the frame of the tap on `PendingReleasePage`,
  * the cover and title the list already had, while it looks the release up among the release
  * watches; then the page it opens in its place — the announced volume, the awaited edition, the
- * author, the narrator. An author's or a narrator's page needs no lookup and is drawn at once.
+ * author's work, the narrator. An author's work or a narrator's page needs no lookup and is drawn at
+ * once.
  */
 @Composable
 fun UpcomingReleaseScreen(release: UpcomingRelease, lookup: UpcomingReleaseDestination.Lookup = UpcomingReleaseDestination.Lookup.live) {
@@ -43,6 +46,11 @@ fun UpcomingReleaseScreen(release: UpcomingRelease, lookup: UpcomingReleaseDesti
         is UpcomingReleaseDestination.Announced -> AnnouncedVolumeScreen(destination.volume.saga, destination.volume.volume)
         is UpcomingReleaseDestination.Awaited -> AwaitedEditionScreen(destination.edition) {}
         is UpcomingReleaseDestination.Author -> AuthorScreen(destination.author.key, destination.author.name)
+        is UpcomingReleaseDestination.Work -> AuthorWorkScreen(
+            destination.work,
+            ReleaseItem.AuthorWork(destination.author.key, destination.work.title),
+            destination.author.name,
+        )
         is UpcomingReleaseDestination.Narrator -> NarratorScreen(destination.narrator.key, destination.narrator.name)
         null -> {
             LaunchedEffect(release.id) { resolve() }

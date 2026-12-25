@@ -19,6 +19,8 @@ import com.google.firebase.messaging.RemoteMessage
 import com.polyforms.shiori.MainActivity
 import com.polyforms.shiori.R
 import com.polyforms.shiori.features.settings.NotificationsApi
+import com.polyforms.shiori.widgets.WidgetRoute
+import java.net.URI
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -45,7 +47,7 @@ object PushRegistrar {
     /** Asks Android for the permission; set by the screen that can show the prompt. */
     var requester: (suspend () -> Boolean)? = null
 
-    /** A tap on an alert: the News tab opens, as on iOS. Replayed, since a tap on an alert
+    /** A tap on an alert that opens neither the home nor an invitation: the News tab opens, as on iOS. Replayed, since a tap on an alert
      *  shown while the app was closed arrives before the signed-in screen collects it. */
     val openNews = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
@@ -57,6 +59,23 @@ object PushRegistrar {
     fun isTappedAlert(intent: Intent): Boolean =
         intent.getBooleanExtra(MainActivity.OPEN_NEWS, false) ||
             (intent.extras?.containsKey("google.message_id") == true && intent.action != Intent.ACTION_SEND)
+
+    /** The server's kind of a release alert, which it sends as the notification's tag. */
+    internal const val RELEASE_KIND = "translation"
+
+    /** What a release alert said, handed to the activity with its tap: it names the release the home turns to. */
+    const val ALERT = "alert"
+
+    /**
+     * Where a tapped alert opens the home: a release out on its hero page, a recommendation on the
+     * home itself. Null for an alert whose link is not the home's. One the system drew while the app
+     * was closed hands over its link alone, neither its kind nor its words: the home opens on its top.
+     */
+    internal fun homeRoute(link: String?, alert: String?): WidgetRoute? {
+        val host = link?.let { runCatching { URI(it).host }.getOrNull() }
+        if (host != "home") return null
+        return if (alert != null) WidgetRoute("release", null, alert) else WidgetRoute("home", null)
+    }
 
     private val context: Context get() = AppContext.get()
     private val isReady: Boolean get() = FirebaseApp.getApps(context).isNotEmpty()
@@ -158,6 +177,7 @@ class ShioriMessagingService : FirebaseMessagingService() {
             Intent(this, MainActivity::class.java)
                 .putExtra(MainActivity.OPEN_NEWS, true)
                 .putExtra("link", message.data["link"])
+                .putExtra(PushRegistrar.ALERT, notification.body.takeIf { notification.tag == PushRegistrar.RELEASE_KIND })
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

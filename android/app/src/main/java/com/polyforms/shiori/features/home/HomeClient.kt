@@ -35,6 +35,12 @@ interface HomeClient {
     suspend fun lookUpDiscoveries(): MonthlyDiscoveries
     suspend fun discovery(format: ReleaseFormat): DiscoveryPage
     suspend fun awaited(format: ReleaseFormat): List<AwaitedEdition>
+
+    /** What the releases are drawn from, in one request; null asks each section apart. */
+    suspend fun releaseSources(): HomeReleaseSources? = null
+
+    /** The wishlist's latest books, the rail under the pile. */
+    suspend fun latestWishes(): LatestWishes = LatestWishes()
     suspend fun dismissSuggestion(id: String, reason: DismissalReason)
     suspend fun stopAwaiting(editionId: String)
     suspend fun reconsiderSuggestion(id: String)
@@ -80,6 +86,8 @@ interface HomeClient {
             override suspend fun lookUpDiscoveries() = SuggestionsApi.monthly(ReleaseFormat.BOOK, lookUp = true)
             override suspend fun discovery(format: ReleaseFormat) = DiscoverApi.discovery(format)
             override suspend fun awaited(format: ReleaseFormat) = AwaitedApi.awaited(format)
+            override suspend fun releaseSources() = HomeApi.releaseSources()
+            override suspend fun latestWishes() = HomeApi.latestWishes()
             override suspend fun dismissSuggestion(id: String, reason: DismissalReason) = SuggestionsApi.dismiss(id, reason)
             override suspend fun stopAwaiting(editionId: String) = AwaitedApi.stop(editionId)
             override suspend fun reconsiderSuggestion(id: String) = SuggestionsApi.reconsider(id)
