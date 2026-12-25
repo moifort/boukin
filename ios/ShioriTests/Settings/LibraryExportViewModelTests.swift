@@ -2,10 +2,12 @@ import Foundation
 import Testing
 @testable import Shiori
 
+/// One test at a time: an export empties the folder the exports share before it
+/// writes, so two of them at once delete each other's file, whatever its day.
 @MainActor
+@Suite(.serialized)
 struct LibraryExportViewModelTests {
-    /// A day long gone: the other tests export under the real day, and two
-    /// exports of one day share one file, so a fixed day equal to today races.
+    /// A fixed day, so the name of the file is known.
     private nonisolated static let noon = Date(timeIntervalSince1970: 1_767_268_800)
 
     @Test func exportHandsOverAFileNamedAfterTheDay() async throws {
