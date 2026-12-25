@@ -7,8 +7,7 @@ where a feature is designed, built and validated; Android follows.
 
 - `android/` is never where a feature starts, and never edited during feature or fix work: no
   Kotlin port, no string regeneration, even when the iOS change is validated. Android code is
-  written by the nightly `android-catch-up` routine, or its `android-catch-up-astra` variant
-  where Astra ports (where the project runs one), and at release
+  written by the nightly `android-catch-up` routine (where the project runs one), and at release
   time, nowhere else. Building Android to check that a shared `.graphql` edit still compiles is
   allowed; changing `android/` to make it compile waits for the catch-up or the release.
 - The nightly catch-up ports the iOS commits of `main` since its last pass into one pull request,
