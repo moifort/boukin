@@ -18,6 +18,9 @@ struct MessageBubble: View {
     /// What the sender wears beside their bubble; their initial on grey
     /// without one.
     var avatar: AccountAvatar?
+    /// An influencer's picture, worn as a friend wears their avatar. Their
+    /// initial while it loads and without one.
+    var portraitURL: URL?
     /// Whether this line carries the sender's name and face: Messages names
     /// a run of lines once, over its first, and signs it once, beside its
     /// last, keeping the face's room on the lines between.
@@ -98,15 +101,21 @@ struct MessageBubble: View {
     @ViewBuilder private var face: some View {
         if let avatar {
             AccountAvatarView(avatar: avatar, firstName: sender, size: 28)
+        } else if let portraitURL {
+            CoverImage(url: portraitURL) { initial } fallback: { initial }
+                .frame(width: 28, height: 28)
+                .clipShape(.circle)
+                .accessibilityHidden(true)
+                .transition(.opacity)
         } else {
             initial
         }
     }
 
     /// The sender's initial on a grey disc, as Messages draws a contact
-    /// without a photo.
+    /// without a photo; a handle's first letter, its `@` set aside.
     private var initial: some View {
-        Text(String(sender?.prefix(1) ?? "?").uppercased())
+        Text((sender?.first { $0 != "@" }).map { String($0) } ?? "?")
             .font(.subheadline.weight(.semibold))
             .textCase(.uppercase)
             .foregroundStyle(.white)
@@ -150,14 +159,16 @@ struct BubbleShape: Shape {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack(spacing: 12) {
         MessageBubble(text: "Si tu as aimé Hypérion, la suite est encore plus belle.", sender: "Camille", action: {})
         MessageBubble(text: "Le ton change complètement après les deux premiers tomes : moins de pèlerins, plus de fuite.", isMine: true, action: {})
         MessageBubble(text: "Joyeux anniversaire !", sender: "Camille", caption: "Offert par Camille", captionSymbol: "gift", action: {})
         MessageBubble(text: "Oui.", isMine: true)
-        MessageBubble(text: "Je te le conseille.", sender: "@lecturesdelea", onOpenSender: {})
+        MessageBubble(text: "Je te le conseille.", sender: "@lecturesdelea", portraitURL: InfluencerPage.preview.avatarURL, onOpenSender: {})
     }
     .padding(20)
     .background(Color(.systemGroupedBackground))
 }
+#endif

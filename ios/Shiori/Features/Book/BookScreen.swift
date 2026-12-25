@@ -45,7 +45,8 @@ struct BookScreen: View {
     @State private var openLacking: DiscoveryVolume?
     @State private var openAuthor: AuthorDestination?
     @State private var openNarrator: NarratorDestination?
-    @State private var openRecommender: InfluencerDestination?
+    @State private var openRecommender: Recommender?
+    @State private var portrait: RecommenderPortrait
     @State private var openFriend: FriendPageDestination?
     @Environment(\.dismiss) private var dismissPresentation
     /// The Audible player, in a build that carries it.
@@ -65,9 +66,13 @@ struct BookScreen: View {
         bookId: String,
         onChanged: @escaping (Book) -> Void = { _ in },
         onDeleted: @escaping (String) -> Void = { _ in },
-        client: BookClient = .live
+        client: BookClient = .live,
+        influencers: InfluencersClient = .live
     ) {
-        self.init(bookId: bookId, seed: nil, card: nil, onChanged: onChanged, onDeleted: onDeleted, client: client)
+        self.init(
+            bookId: bookId, seed: nil, card: nil, onChanged: onChanged, onDeleted: onDeleted, client: client,
+            influencers: influencers
+        )
     }
 
     /// Opened from a list: the page draws the row that was tapped on its
@@ -98,12 +103,14 @@ struct BookScreen: View {
         card: Book?,
         onChanged: @escaping (Book) -> Void,
         onDeleted: @escaping (String) -> Void,
-        client: BookClient
+        client: BookClient,
+        influencers: InfluencersClient = .live
     ) {
         self.bookId = bookId
         self.onChanged = onChanged
         self.onDeleted = onDeleted
         self.client = client
+        _portrait = State(wrappedValue: RecommenderPortrait(client: influencers))
         _viewModel = State(wrappedValue: BookViewModel(bookId: bookId, seed: seed, card: card, client: client))
     }
 
@@ -125,7 +132,8 @@ struct BookScreen: View {
                     onEditGenre: { showGenreEditor = true },
                     onEditRecommendation: { showRecommendation = true },
                     onEditGift: { showGift = true },
-                    onOpenRecommender: { openRecommender = InfluencerDestination(name: $0) },
+                    recommenderPortrait: portrait.url,
+                    onOpenRecommender: { openRecommender = .account(name: $0) },
                     onOpenFriend: {
                         openFriend = FriendPageDestination(friendId: $0.friendId, name: $0.friendName, avatar: $0.avatar)
                     },
@@ -375,7 +383,7 @@ struct BookScreen: View {
         .pushesDetail(item: $openAuthor) { author in
             AuthorScreen(key: author.key, name: author.name)
         }
-        .pushesDetail(item: $openRecommender) { InfluencerScreen(name: $0.name) }
+        .opensRecommender($openRecommender, portrait: portrait)
         .pushesDetail(item: $openFriend) { friend in
             FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
         }
@@ -404,6 +412,9 @@ struct BookScreen: View {
         }
         .task { await viewModel.loadOffer() }
         .task { await viewModel.loadFriendOpinions() }
+        .task(id: viewModel.book?.recommendation?.recommenderName) {
+            await portrait.load(name: viewModel.book?.recommendation?.recommenderName)
+        }
         // Who a book read may go to: a convenience, so a failed read offers
         // no recommendation rather than an error.
         .task { friends = (try? await client.friends()) ?? [] }
@@ -533,8 +544,10 @@ struct BookScreen: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
-        BookScreen(bookId: "preview", client: .preview)
+        BookScreen(bookId: "preview", client: .preview, influencers: .preview)
     }
 }
+#endif

@@ -109,8 +109,10 @@ struct UnownedBookPage: View {
     /// over their word on it under the facts, as a book's page draws who
     /// recommended it. Nil draws nothing.
     var recommendedBy: String? = nil
-    /// The page of the account that posted it, from their name over its
-    /// bubble. Nil leaves the name plain: a friend's word.
+    /// Their picture beside it, for an account that has one.
+    var recommenderPortrait: URL? = nil
+    /// Their page — the account that posted it, or the friend —, from their
+    /// name, their face or their words. Nil leaves all three plain.
     var onOpenRecommender: (() -> Void)? = nil
 
     /// Bumped on each tap of the bell, which swings as a bell rings.
@@ -175,6 +177,7 @@ struct UnownedBookPage: View {
                 MessageBubble(
                     text: String(localized: "Je te le conseille."),
                     sender: recommendedBy,
+                    portraitURL: recommenderPortrait,
                     action: onOpenRecommender,
                     onOpenSender: onOpenRecommender
                 )

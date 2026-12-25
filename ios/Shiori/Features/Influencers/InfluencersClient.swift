@@ -16,6 +16,9 @@ struct InfluencersClient: Sendable {
     var correct: @Sendable (_ name: String, _ correction: InfluencerCorrection) async throws -> InfluencerPage? = { _, _ in nil }
     /// The pictures the portrait picker offers.
     var portraitChoices: @Sendable (_ name: String) async throws -> [PortraitChoice] = { _ in [] }
+    /// The picture a comment wears, as stored: free. Nil before the account's
+    /// page was first opened, and for a name typed by hand.
+    var portrait: @Sendable (_ name: String) async throws -> URL? = { _ in nil }
 }
 
 extension InfluencersClient {
@@ -25,7 +28,8 @@ extension InfluencersClient {
         list: { try await InfluencersAPI.list(order: $0) },
         setFavorite: { try await InfluencersAPI.setFavorite(name: $0, favorite: $1) },
         correct: { try await InfluencersAPI.correct(name: $0, correction: $1) },
-        portraitChoices: { try await InfluencersAPI.portraitChoices(name: $0) }
+        portraitChoices: { try await InfluencersAPI.portraitChoices(name: $0) },
+        portrait: { try await InfluencersAPI.portrait(name: $0) }
     )
 }
 
@@ -35,7 +39,8 @@ extension InfluencersClient {
     static let preview = InfluencersClient(
         page: { _ in .preview },
         catalogue: { _ in .preview },
-        list: { FollowedInfluencer.previews(order: $0) }
+        list: { FollowedInfluencer.previews(order: $0) },
+        portrait: { _ in InfluencerPage.preview.avatarURL }
     )
 }
 #endif

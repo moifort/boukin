@@ -17,6 +17,9 @@ enum AwaitedEditionAction {
     case openLacking(DiscoveredVolume)
     /// Another cover picked for it, for every reader.
     case chooseCover
+    /// The page of the friend it was awaited at, or of the account whose
+    /// screenshot it was scanned from.
+    case openRecommender(Recommender)
 }
 
 /// One awaited edition — a translation or a recording of a book the reader
@@ -45,6 +48,8 @@ struct AwaitedEditionPage: View {
     var sagaCurrentId: String? = nil
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
+    /// The picture of the account that recommended it.
+    var recommenderPortrait: URL? = nil
     let onAction: (AwaitedEditionAction) async -> Void
 
     var body: some View {
@@ -76,7 +81,9 @@ struct AwaitedEditionPage: View {
             onOpenLacking: { act(.openLacking($0)) },
             onRemoveFromList: { await onAction(.stopAwaiting) },
             onChooseCover: { act(.chooseCover) },
-            recommendedBy: edition.recommendedBy
+            recommendedBy: edition.recommendedBy,
+            recommenderPortrait: recommenderPortrait,
+            onOpenRecommender: edition.recommender.map { recommender in { act(.openRecommender(recommender)) } }
         )
     }
 

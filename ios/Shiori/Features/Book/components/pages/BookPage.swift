@@ -24,6 +24,8 @@ struct BookPage: View {
     let onEditGenre: () -> Void
     let onEditRecommendation: () -> Void
     let onEditGift: () -> Void
+    /// The picture of the account that recommended the book, beside its words.
+    var recommenderPortrait: URL? = nil
     /// The page of whoever recommended the book, from their name over it.
     var onOpenRecommender: (String) -> Void = { _ in }
     /// A friend's page, from their name over their comment.
@@ -607,6 +609,7 @@ struct BookPage: View {
                         MessageBubble(
                             text: recommendation.comment ?? String(localized: "Je te le conseille."),
                             sender: recommendation.recommenderName ?? String(localized: "Conseillé"),
+                            portraitURL: recommenderPortrait,
                             action: onEditRecommendation,
                             onOpenSender: recommendation.recommenderName.map { name in { onOpenRecommender(name) } }
                         )
@@ -789,6 +792,7 @@ extension BookPage {
         previewing book: Book, volumes: [SeriesStripItem] = [], isComposingNote: Bool = false,
         recommends: Bool = false, hasRecommended: Bool = false,
         friendOpinions: FriendOpinions = FriendOpinions(),
+        recommenderPortrait: URL? = nil,
         completion: BookCompletion? = nil
     ) {
         self.init(
@@ -801,6 +805,7 @@ extension BookPage {
             onEditGenre: {},
             onEditRecommendation: {},
             onEditGift: {},
+            recommenderPortrait: recommenderPortrait,
             onEditNote: {},
             onEditField: { _ in },
             seriesVolumes: volumes,

@@ -25,7 +25,7 @@ struct ShowcaseScreen: View {
         "recommendation-sheet", "recommendation-sheet-filled",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-series-headline", "suggestion", "awaited-series", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -1287,10 +1287,18 @@ struct ShowcaseScreen: View {
                 // The bar `PileScreen` draws.
                 .scrollAwayBar(BookShelf.toRead.title)
             } }
-        case "awaited-series":
+        case "awaited-series", "awaited-recommended":
             // An edition awaited from a scan, with no copy on the shelf: the
             // saga's row still comes, from the saga the server names on it.
-            let edition = Self.awaitedWithSaga
+            // With who posted the screenshot, their picture beside their word.
+            let isRecommended = name == "awaited-recommended"
+            let edition = {
+                var edition = Self.awaitedWithSaga
+                guard isRecommended else { return edition }
+                edition.recommendedBy = InfluencerPage.preview.handle
+                edition.origin = .scan
+                return edition
+            }()
             let shown = Self.awaitedWithSagaShown
             let row = ReleaseSaga.row(Self.dungeonCrawlerCarlLacking, placing: shown)
             inTab(.library) { NavigationStack {
@@ -1299,7 +1307,8 @@ struct ShowcaseScreen: View {
                     shown: shown,
                     isDescribing: false,
                     sagaVolumes: row.volumes,
-                    sagaCurrentId: row.currentId
+                    sagaCurrentId: row.currentId,
+                    recommenderPortrait: isRecommended ? InfluencerPage.preview.avatarURL : nil
                 ) { _ in }
             } }
         case "author", "author-empty":

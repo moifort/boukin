@@ -12,6 +12,8 @@ struct AwaitedEditionScreen: View {
     @State private var choosesCover = false
     @State private var viewModel: AwaitedEditionViewModel
     @State private var openedFromSaga: ReleaseSagaDestination?
+    @State private var openedRecommender: Recommender?
+    @State private var portrait: RecommenderPortrait
     @Environment(\.dismiss) private var dismissPresentation
     @Environment(\.detailClosing) private var closing
 
@@ -24,8 +26,10 @@ struct AwaitedEditionScreen: View {
         edition: AwaitedEdition,
         client: DiscoverClient = .live,
         coverClient: ReleaseCoverClient = .live,
+        influencers: InfluencersClient = .live,
         onStop: (() -> Void)? = nil
     ) {
+        _portrait = State(initialValue: RecommenderPortrait(client: influencers))
         self.onStop = onStop
         self.coverClient = coverClient
         _viewModel = State(initialValue: AwaitedEditionViewModel(edition: edition, client: client))
@@ -42,7 +46,8 @@ struct AwaitedEditionScreen: View {
             sagaVolumes: viewModel.saga.volumes,
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
-            showsClose: closing.showsCloseButton
+            showsClose: closing.showsCloseButton,
+            recommenderPortrait: portrait.url
         ) { action in
             switch action {
             case .close:
@@ -66,8 +71,12 @@ struct AwaitedEditionScreen: View {
                 openedFromSaga = viewModel.saga.destination.map { .saga($0) }
             case .chooseCover:
                 choosesCover = true
+            case let .openRecommender(recommender):
+                openedRecommender = recommender
             }
         }
+        .opensRecommender($openedRecommender, portrait: portrait)
+        .task { await portrait.load(name: viewModel.edition.recommender?.accountName) }
         .task { await viewModel.describe() }
         .releaseCoverPicker(
             isPresented: $choosesCover,
@@ -90,8 +99,10 @@ struct AwaitedEditionScreen: View {
     }
 }
 
+#if DEBUG
 #Preview("Smoke") {
     NavigationStack {
-        AwaitedEditionScreen(edition: .preview, client: .preview, coverClient: .preview)
+        AwaitedEditionScreen(edition: .preview, client: .preview, coverClient: .preview, influencers: .preview)
     }
 }
+#endif

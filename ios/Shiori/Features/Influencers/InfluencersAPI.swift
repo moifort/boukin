@@ -16,6 +16,18 @@ enum InfluencersAPI {
         return data.influencer.map { InfluencerPage(fields: $0.fragments.influencerPageFields) }
     }
 
+    /// The account's picture as stored, for the comment it left on a book.
+    static func portrait(name: String) async throws -> URL? {
+        #if DEBUG
+        if Showcase.isOn { return InfluencerPage.preview.avatarURL }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.InfluencerPortraitQuery(name: name)
+        )
+        return data.influencer?.avatarUrl.flatMap(URL.init(string:))
+    }
+
     /// Hearts the account, or takes the heart back. Answers what is now true.
     static func setFavorite(name: String, favorite: Bool) async throws -> Bool {
         #if DEBUG

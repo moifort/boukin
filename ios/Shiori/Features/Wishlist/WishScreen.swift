@@ -7,7 +7,8 @@ struct WishScreen: View {
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
     @State private var openedFromSaga: ReleaseSagaDestination?
-    @State private var openedAccount: InfluencerDestination?
+    @State private var openedRecommender: Recommender?
+    @State private var portrait: RecommenderPortrait
     @State private var viewModel: WishViewModel
     @Environment(\.dismiss) private var dismissPresentation
     @Environment(\.detailClosing) private var closing
@@ -20,9 +21,11 @@ struct WishScreen: View {
         wish: Wish,
         client: WishlistClient = .live,
         discover: DiscoverClient = .live,
-        coverClient: ReleaseCoverClient = .live
+        coverClient: ReleaseCoverClient = .live,
+        influencers: InfluencersClient = .live
     ) {
         self.coverClient = coverClient
+        _portrait = State(initialValue: RecommenderPortrait(client: influencers))
         _viewModel = State(initialValue: WishViewModel(wish: wish, client: client, discover: discover))
     }
 
@@ -43,9 +46,11 @@ struct WishScreen: View {
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
             onOpenSagaVolume: { openedFromSaga = .volume($0) },
             onOpenSagaLacking: { openedFromSaga = .lacking($0) },
-            onOpenRecommender: { openedAccount = InfluencerDestination(name: $0) }
+            recommenderPortrait: portrait.url,
+            onOpenRecommender: { openedRecommender = $0 }
         )
-        .pushesDetail(item: $openedAccount) { InfluencerScreen(name: $0.name) }
+        .opensRecommender($openedRecommender, portrait: portrait)
+        .task { await portrait.load(name: viewModel.wish.recommender?.accountName) }
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
@@ -67,8 +72,10 @@ struct WishScreen: View {
     }
 }
 
+#if DEBUG
 #Preview("Smoke") {
     NavigationStack {
-        WishScreen(wish: Wish.previews[0], client: .preview, discover: .preview, coverClient: .preview)
+        WishScreen(wish: Wish.previews[0], client: .preview, discover: .preview, coverClient: .preview, influencers: .preview)
     }
 }
+#endif

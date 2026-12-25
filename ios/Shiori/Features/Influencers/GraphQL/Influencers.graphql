@@ -47,6 +47,15 @@ fragment InfluencerPageFields on Influencer {
   }
 }
 
+# The picture a comment wears beside an account's words, as stored: nothing is
+# asked of the web, which only the account's own page does. Null for a name
+# typed by hand.
+query InfluencerPortrait($name: PersonName!) {
+  influencer(name: $name, waitForCatalogue: false) {
+    avatarUrl
+  }
+}
+
 # Hearts an account, or takes the heart back: the reader's own, never shared.
 mutation SetInfluencerFavorite($name: PersonName!, $favorite: Boolean!) {
   setInfluencerFavorite(name: $name, favorite: $favorite)
