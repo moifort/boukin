@@ -18,7 +18,7 @@ struct ShowcaseScreen: View {
         "scan-analyzing", "shelf-detecting", "title-searching",
         "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "settings-not-asked", "notifications", "notifications-blocked", "notifications-not-asked", "settings-free", "settings-exporting", "settings-export-failed", "settings-export-empty", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
         "premium-member", "premium-member-store",
-        "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
+        "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "author-work-recording", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
         "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
@@ -860,6 +860,22 @@ struct ShowcaseScreen: View {
                         ),
                         item: .authorWork(authorKey: "stuart-turton", title: AuthorWork.preview.title),
                         author: "Stuart Turton",
+                        client: Self.authorWorkClient,
+                        coverClient: .preview
+                    )
+                    .environment(\.detailClosing, .pushed)
+                }
+            } }
+        case "author-work-recording":
+            // As Accueil opens it: a recording to come, preordered from Audible.
+            inTab(.home) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    AuthorWorkScreen(
+                        work: .recordingPreview,
+                        item: .authorWork(
+                            authorKey: "dan-simmons", title: AuthorWork.recordingPreview.title, format: .audiobook
+                        ),
+                        author: "Dan Simmons",
                         client: Self.authorWorkClient,
                         coverClient: .preview
                     )

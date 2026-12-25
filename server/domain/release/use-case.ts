@@ -16,7 +16,7 @@ import {
 } from '~/domain/discovery/business-rules'
 import { DiscoveryCommand } from '~/domain/discovery/command'
 import { DiscoveryQuery } from '~/domain/discovery/query'
-import type { ReleaseSeed } from '~/domain/discovery/types'
+import { RELEASE_FORMATS, type ReleaseFormat, type ReleaseSeed } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { NarratorQuery } from '~/domain/narrator/query'
 import type { NarratorKey } from '~/domain/narrator/types'
@@ -120,7 +120,11 @@ export namespace ReleaseUseCase {
     title: BookTitleValue,
     appLanguage: Language,
     now = new Date(),
+    format?: ReleaseFormat,
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
+    // A bibliography lists books: a recording is only ever a watch's.
+    if (format === 'audiobook')
+      return describeWatchedWork(userId, authorKey, title, appLanguage, now, ['audiobook'])
     const author = await AuthorQuery.byKey(authorKey)
     const bibliography = author ? bibliographyIn(author, appLanguage) : undefined
     const work = bibliography?.books.find((listed) => listed.title === title)
@@ -150,47 +154,60 @@ export namespace ReleaseUseCase {
   }
 
   /** The author's work just described, the reader's Découvrir and home marked
-   *  stale when its cover is one only its description knows: their kept rows
-   *  would draw the stand-in until the next day. One write; one that fails
-   *  leaves the page as it was answered. */
+   *  stale when its cover is one only its description knows, or when Audible
+   *  was just found to sell it: their kept rows would draw the stand-in until
+   *  the next day. One write; one that fails leaves the page as it was
+   *  answered. */
   const withListsRedrawn = async (
     userId: UserId,
     answer: ReleaseView | DescribeRefusal,
+    confirmed = false,
   ): Promise<ReleaseView | DescribeRefusal> => {
     if (typeof answer === 'string' || 'failed' in answer) return answer
-    if (answer.chosenCoverUrl || answer.coverUrl || !answer.describedCoverUrl) return answer
+    const onlyDescribed =
+      !answer.chosenCoverUrl && !answer.coverUrl && answer.describedCoverUrl !== undefined
+    if (!confirmed && !onlyDescribed) return answer
     try {
       await DiscoveryCommand.recordLibraryChange([userId])
     } catch (error) {
-      logger.warn('author work cover not redrawn', { error, release: answer.key })
+      logger.warn('author work not redrawn', { error, release: answer.key })
     }
     return answer
   }
 
   /** A work an author's watch announced, which their bibliography may not
    *  list yet: the release Home and Actualités put forward for a hearted
-   *  author, opened on its own page. The watches of both formats, in every
-   *  language the app speaks, are read at once: four reads at most, and only
-   *  when the bibliography had nothing of the title. */
+   *  author, opened on its own page. The watches of the formats asked, the
+   *  book's first, in every language the app speaks, are read at once: four
+   *  reads at most, and only when the bibliography had nothing of the title. */
   const describeWatchedWork = async (
     userId: UserId,
     authorKey: AuthorKey,
     title: BookTitleValue,
     appLanguage: Language,
     now: Date,
+    formats: readonly ReleaseFormat[] = RELEASE_FORMATS,
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
     const languages = [...new Set([appLanguage, ...SUPPORTED_LANGUAGES])]
     const keys = languages.flatMap((language) =>
-      (['book', 'audiobook'] as const).map((format) =>
-        authorWatchKeyOf({ authorKey, format, language }),
-      ),
+      formats.map((format) => authorWatchKeyOf({ authorKey, format, language })),
     )
     const watches = await DiscoveryQuery.authorWatches(keys)
     const ordered = keys.flatMap((key) => watches.get(key) ?? [])
     const found = watchedWorkOf(ordered, title)
     if (!found) return 'not-found'
-    const { identity, shown } = watchedWorkReleaseOf(found, todayOf(now))
-    return withListsRedrawn(userId, await describeShown(userId, identity, shown, appLanguage, now))
+    // A recording's store page is reached by its ASIN, which the web seldom names.
+    const work =
+      found.format === 'audiobook'
+        ? await DiscoveryUseCase.authorRecordingOnAudible(found.work, {
+            authorKey,
+            name: found.author,
+            language: found.language,
+          })
+        : found.work
+    const { identity, shown } = watchedWorkReleaseOf({ ...found, work }, todayOf(now))
+    const answer = await describeShown(userId, identity, shown, appLanguage, now)
+    return withListsRedrawn(userId, answer, work !== found.work)
   }
 
   /** Describe a recording a narrator's page offers to discover — as
@@ -223,7 +240,11 @@ export namespace ReleaseUseCase {
       saga,
       'audiobook',
     )
-    return describeShown(userId, identity, shown, appLanguage, now)
+    // Its catalogue names it by title alone: Audible says where it is sold. Free.
+    const sold = await DiscoveryUseCase.recordingTitled(recording.title, recording.author, language)
+    const found =
+      shown.found && typeof sold === 'object' ? { ...shown.found, asin: sold.asin } : shown.found
+    return describeShown(userId, identity, { ...shown, found }, appLanguage, now)
   }
 
   /** Describe what a list shows — an awaited edition, a winner, a discovery,

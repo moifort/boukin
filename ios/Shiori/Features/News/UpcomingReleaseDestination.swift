@@ -35,12 +35,15 @@ enum UpcomingReleaseDestination {
             guard let title = release.title else {
                 return .author(AuthorDestination(key: author.key, name: author.name))
             }
+            let isHeard = release.format == .audiobook
             let work = AuthorWork(
                 title: title,
-                publishedIn: release.date.flatMap { Int($0.prefix(4)) },
+                // A recording's year is not its book's, which its page brings.
+                publishedIn: isHeard ? nil : release.date.flatMap { Int($0.prefix(4)) },
                 coverURL: release.coverURL,
                 language: release.language,
-                format: release.format == .audiobook ? .audiobook : nil
+                format: isHeard ? .audiobook : nil,
+                date: release.date
             )
             return .work(work, authorKey: author.key, author: author.name)
         case .narrator:

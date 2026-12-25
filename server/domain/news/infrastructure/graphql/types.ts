@@ -1,3 +1,5 @@
+import { AudibleQuery } from '~/domain/audible/query'
+import { storeUrlOf } from '~/domain/awaited-edition/business-rules'
 import { BookFormatEnum, BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
@@ -217,6 +219,18 @@ export const NarratorNewsType = builder.objectRef<NarratorNews>('NarratorNews').
       type: 'CoverUrl',
       nullable: true,
       resolve: (news) => news.coverUrl ?? null,
+    }),
+    storeUrl: t.string({
+      nullable: true,
+      description:
+        'The recording’s page on the reader’s Audible store, or on the store of its language. ' +
+        'Null while Audible has not confirmed it.',
+      resolve: async (news, _args, { userId }) => {
+        if (!news.asin) return null
+        const own = await AudibleQuery.recordingUrlOf(userId, news.asin)
+        if (own) return own
+        return (news.language && storeUrlOf('audiobook', news.language, news)) ?? null
+      },
     }),
     language: t.field({
       type: BookLanguageEnum,

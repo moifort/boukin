@@ -510,7 +510,7 @@ describe('a work an author’s watch announced', () => {
     expect(watchedWorkOf([watch('book', 'Autre')] as never, BookTitle('Gwendy'))).toBeUndefined()
   })
 
-  test('is the written edition, announced until the last day of its date has passed', () => {
+  test('is the edition its watch looked up, announced until the last day of its date has passed', () => {
     const found = watchedWorkOf(
       [watch('audiobook', 'La Dernière Mission de Gwendy')] as never,
       BookTitle('La Dernière Mission de Gwendy'),
@@ -522,10 +522,10 @@ describe('a work an author’s watch announced', () => {
 
     expect(before.shown.state).toBe('announced')
     expect(after.shown.state).toBe('available')
-    expect(after.shown.releaseFormat).toBe('book')
-    expect(after.shown.seed.format).toBe('book')
+    expect(after.shown.releaseFormat).toBe('audiobook')
+    expect(after.shown.seed.format).toBe('audiobook')
     expect(after.identity.key).toBe(
-      releaseKeyOf('La Dernière Mission de Gwendy', 'Stephen King', 'book', 'fr'),
+      releaseKeyOf('La Dernière Mission de Gwendy', 'Stephen King', 'audiobook', 'fr'),
     )
     expect(after.shown.seed.releasedOn).toBe('2026-12-10' as ReleaseDate)
     expect(after.shown.fallbackCoverUrl).toBe(CoverUrlOf('https://covers.example/gwendy.jpg'))

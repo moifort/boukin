@@ -78,4 +78,15 @@ extension AuthorWork {
         coverURL: nil,
         language: .fr
     )
+
+    /// A novel recorded years after it came out, on sale from Audible in
+    /// twelve days.
+    static let recordingPreview = AuthorWork(
+        title: "L'Éveil d'Endymion",
+        publishedIn: nil,
+        coverURL: nil,
+        language: .fr,
+        format: .audiobook,
+        date: Calendar.current.date(byAdding: .day, value: 12, to: .now)!.formatted(.iso8601.year().month().day())
+    )
 }

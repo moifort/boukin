@@ -25,6 +25,7 @@ import { amazonEditionOf } from '~/domain/discovery/infrastructure/amazon-catalo
 import {
   audibleNarratedBy,
   audibleProductOf,
+  audibleProductTitled,
   audibleSeriesOf,
 } from '~/domain/discovery/infrastructure/audible-catalogue'
 import { volumesFrom, worksFrom } from '~/domain/discovery/parsing'
@@ -359,6 +360,35 @@ export const lookUpAllAuthors = async (
   return { watched, failed, deferred: 0 }
 }
 
+/** An author's recording as Audible sells it: under the ASIN the web named,
+ *  else found by its title, which the web names far more often. */
+const recordingOnAudible = async (
+  work: FoundWork,
+  known: FoundWork | undefined,
+  { name, language }: Pick<WatchedAuthor, 'name' | 'language'>,
+): Promise<FoundWork> => {
+  const confirmed = await confirmedOnAudible(work, known, language)
+  return confirmed.asin ? confirmed : confirmedByTitle(confirmed, name, language)
+}
+
+/** A recording with the ASIN, day and cover Audible sells it under, found by
+ *  its title and author; as the web named it when Audible sells none or could
+ *  not be asked. Free. */
+export const confirmedByTitle = async (
+  work: FoundWork,
+  author: string,
+  language: BookLanguage,
+): Promise<FoundWork> => {
+  const product = await audibleProductTitled(work.title, author, language)
+  if (typeof product === 'string') return work
+  return {
+    ...work,
+    asin: product.asin,
+    date: product.releaseDate ?? work.date,
+    coverUrl: product.coverUrl ?? work.coverUrl,
+  }
+}
+
 /** Look one author up in one language and format and keep what was found:
  *  a recording kept only once Audible confirms it, a printed book dated as
  *  Amazon dates it and given its cover — as a saga's volumes are. */
@@ -384,7 +414,7 @@ const lookUpAuthor = async (
     const before = known.get(slugify(work.title))
     found.push(
       author.format === 'audiobook'
-        ? await confirmedOnAudible(work, before, author.language)
+        ? await recordingOnAudible(work, before, author)
         : await withCover(await confirmedOnAmazon(withoutAsin(work), author.language), before),
     )
   }

@@ -97,13 +97,16 @@ extension Showcase {
                 seriesName: "Dungeon Crawler Carl", volume: 6, author: nil, sagaRating: 5, sagaFavorite: true,
                 language: language, favoriteAuthor: true
             ),
-            novel("murderbot", local("Journal d'un AssaSynth", "The Murderbot Diaries"), "Martha Wells",
-                  days: Showcase.heroIsAuthor ? -3 : 34, hearted: true),
+            Showcase.heroIsRecording
+                ? novel("hyperion-audio-04", local("L'Éveil d'Endymion", "The Rise of Endymion"), "Dan Simmons",
+                        days: -14, hearted: true, format: .audiobook)
+                : novel("murderbot", local("Journal d'un AssaSynth", "The Murderbot Diaries"), "Martha Wells",
+                        days: Showcase.heroIsAuthor ? -3 : 34, hearted: true),
             seriesRelease("one-piece", 114, "One Piece", "Eiichiro Oda", .manga, days: 45),
             seriesRelease("blue-lock", 35, "Blue Lock", "Muneyuki Kaneshiro", .manga, days: 50),
             UpcomingRelease(
                 id: "awaited~hyperion-audio-04", source: .awaited, format: .audiobook,
-                title: local("La Chute d'Endymion", "The Rise of Endymion"), authors: ["Dan Simmons"],
+                title: local("L'Éveil d'Endymion", "The Rise of Endymion"), authors: ["Dan Simmons"],
                 date: nil, coverURL: cover("hyperion-audio-04"), seriesName: nil, volume: nil, author: nil,
                 sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: true
             ),
@@ -113,10 +116,11 @@ extension Showcase {
     /// A novel by an author the reader follows: the headlines show it, the
     /// favourite authors' rail only when the reader `hearted` them.
     private static func novel(
-        _ slug: String, _ title: String, _ author: String, days: Int, hearted: Bool = false
+        _ slug: String, _ title: String, _ author: String, days: Int, hearted: Bool = false,
+        format: BookFormat = .book
     ) -> UpcomingRelease {
         UpcomingRelease(
-            id: "author~\(slug)", source: .author, format: .book, title: title, authors: [author],
+            id: "author~\(slug)", source: .author, format: format, title: title, authors: [author],
             date: isoDay(days), coverURL: cover(slug), seriesName: nil, volume: nil,
             author: .init(key: slug, name: author, favorite: hearted, portraitURL: nil),
             sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: hearted

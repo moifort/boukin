@@ -71,6 +71,13 @@ const AuthorWorkReleaseInput = builder.inputType('AuthorWorkReleaseInput', {
   fields: (t) => ({
     authorKey: t.field({ type: 'AuthorKey', required: true }),
     title: t.field({ type: 'BookTitle', required: true }),
+    format: t.field({
+      type: ReleaseFormatEnum,
+      required: false,
+      description:
+        '`AUDIOBOOK` for a recording the author’s release watch found, described as such. ' +
+        'Absent, the book first, then whichever edition the watches found.',
+    }),
   }),
 })
 
@@ -242,6 +249,8 @@ builder.mutationFields((t) => ({
             item.authorWork.authorKey,
             item.authorWork.title,
             language,
+            new Date(),
+            item.authorWork.format ?? undefined,
           ),
         )
       if (item.narratorWork)

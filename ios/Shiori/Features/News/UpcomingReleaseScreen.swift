@@ -51,7 +51,11 @@ struct UpcomingReleaseScreen: View {
         case let .author(author):
             AuthorScreen(key: author.key, name: author.name, isOffered: false)
         case let .work(work, authorKey, author):
-            AuthorWorkScreen(work: work, item: .authorWork(authorKey: authorKey, title: work.title), author: author)
+            AuthorWorkScreen(
+                work: work,
+                item: .authorWork(authorKey: authorKey, title: work.title, format: work.format ?? .book),
+                author: author
+            )
         case let .narrator(narrator):
             NarratorScreen(key: narrator.key, name: narrator.name)
         }

@@ -597,6 +597,11 @@ A book an author’s page offers to discover, as `booksNotHeld` lists it, or the
 """
 input AuthorWorkReleaseInput {
   authorKey: AuthorKey!
+
+  """
+  `AUDIOBOOK` for a recording the author’s release watch found, described as such. Absent, the book first, then whichever edition the watches found.
+  """
+  format: ReleaseFormat
   title: BookTitle!
 }
 
@@ -5008,6 +5013,11 @@ type NarratorNews {
   language: BookLanguage
   narrator: String!
   narratorKey: NarratorKey!
+
+  """
+  The recording’s page on the reader’s Audible store, or on the store of its language. Null while Audible has not confirmed it.
+  """
+  storeUrl: String
   title: BookTitle!
 }
 

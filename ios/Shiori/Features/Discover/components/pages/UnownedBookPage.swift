@@ -91,7 +91,8 @@ struct UnownedBookPage: View {
     /// suggestion's does; its capsule then says the one awaited.
     var awaitable: [ReleaseFormat] = []
     var onAwait: (ReleaseFormat) async -> Void = { _ in }
-    let onToggleBell: () -> Void
+    /// Nil where the page alerts on nothing: no bell.
+    var onToggleBell: (() -> Void)? = nil
     var onOpenSaga: () -> Void = {}
     var onOpenVolume: (Book) -> Void = { _ in }
     /// The page of a volume of the saga the reader lacks. Nil opens the saga.
@@ -328,7 +329,7 @@ struct UnownedBookPage: View {
 
     /// Nothing left to alert on once it is out, and no bell on a wish: it is
     /// taken off the list from the "…".
-    private var showsBell: Bool { isUpcoming && onRemoveFromList == nil }
+    private var showsBell: Bool { isUpcoming && onRemoveFromList == nil && onToggleBell != nil }
 
     /// On the pile, round on glass beside the store, or first in the row
     /// with no store; a tick once there.
@@ -452,11 +453,15 @@ struct UnownedBookPage: View {
 
     private func ring() {
         rings += 1
-        onToggleBell()
+        onToggleBell?()
     }
 
-    /// The "+", once the book is out: whether it is on the pile already.
-    private var offeredAddition: Bool? { isUpcoming ? nil : (shownAdded ?? isAdded) }
+    /// The "+", once the book is out, or while it is to come where the page
+    /// asks for the wish list alone (its menu still takes every format when
+    /// `onAddInFormat` is given): whether it is on the pile already.
+    private var offeredAddition: Bool? {
+        isUpcoming && additions != [.wishlist] ? nil : (shownAdded ?? isAdded)
+    }
 
     /// To come, unless its store says it is out: an edition out may carry no
     /// date, or only its year.

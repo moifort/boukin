@@ -155,6 +155,10 @@ enum Showcase {
     /// in place of Frieren's volume, for the captures of its author line.
     static let heroIsAuthor = ProcessInfo.processInfo.arguments.contains("-showcase-hero-author")
 
+    /// `-showcase-hero-recording`: a hearted author's novel just out as a
+    /// recording leads Accueil, for the captures of its tag.
+    static let heroIsRecording = ProcessInfo.processInfo.arguments.contains("-showcase-hero-recording")
+
     /// `-showcase-hero-popular`: Accueil's hero opens on its first popular
     /// book, for the captures of that page.
     static let heroOpensOnPopular = ProcessInfo.processInfo.arguments.contains("-showcase-hero-popular")
@@ -196,7 +200,7 @@ enum Showcase {
             authors: ["Kanehito Yamada", "Tsukasa Abe"],
             format: .manga, publisher: local("Ki-oon", "Viz Media"), genre: .fantasy, subgenres: ["Shōnen"], pages: 192,
             published: 15, owned: 14, read: 14, readBetween: (420, 45),
-            outDaysAgo: heroIsDungeonCrawlerCarl || heroIsTurton || heroIsAuthor ? nil : 9,
+            outDaysAgo: heroIsDungeonCrawlerCarl || heroIsTurton || heroIsAuthor || heroIsRecording ? nil : 9,
             rating: 5, favorite: true, slug: "frieren",
             firstPublishedIn: 2020
         ),

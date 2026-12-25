@@ -189,18 +189,26 @@ describe('upcomingOf', () => {
     expect(releases.map((release) => release.format)).toContain('audiobook')
   })
 
-  test('shows an author’s work as the book, even found among the recordings, once', () => {
+  // Its date is the recording's: drawn as the book, a novel of 2022 would be
+  // announced as coming out next month.
+  test('shows an author’s work only the recordings’ watch found as the recording', () => {
     const heard = { ...discovery, sagas: [] } as unknown as Discovery
     const onlyHeard = upcomingOf([{ format: 'audiobook', discovery: heard }])
     expect(onlyHeard.map(({ id, format }) => [id, format])).toEqual([
-      ['author~andy-weir~nouveau-roman~book', 'book'],
+      ['author~andy-weir~nouveau-roman~audiobook', 'audiobook'],
       ['awaited~a1', 'audiobook'],
     ])
+  })
+
+  test('shows an author’s work both watches found once, as the book', () => {
+    const heard = { ...discovery, sagas: [] } as unknown as Discovery
     const both = upcomingOf([
       { format: 'book', discovery: heard },
       { format: 'audiobook', discovery: heard },
     ])
-    expect(both.filter((release) => release.source === 'author')).toHaveLength(1)
+    expect(both.filter((release) => release.source === 'author').map(({ id }) => id)).toEqual([
+      'author~andy-weir~nouveau-roman~book',
+    ])
   })
 })
 

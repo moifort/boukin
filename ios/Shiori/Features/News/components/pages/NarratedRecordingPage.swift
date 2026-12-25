@@ -25,7 +25,7 @@ struct NarratedRecordingPage: View {
             book: book,
             releaseDate: news.date,
             isDescribing: false,
-            store: nil,
+            store: news.storeURL.map { UnownedBookStore(url: $0, isAudible: true) },
             isAlerted: false,
             isOut: true,
             isAdded: false,
@@ -49,7 +49,6 @@ struct NarratedRecordingPage: View {
             },
             taken: wishes.state(of: card, isWished: isWished),
             onUndo: { await onAction(.undo(card, isWished: isWished)) },
-            onToggleBell: {},
             onChooseCover: onChooseCover
         )
     }

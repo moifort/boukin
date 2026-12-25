@@ -99,6 +99,7 @@ import type {
 } from '~/domain/discovery/types'
 import {
   CALLS_AT_ONCE,
+  confirmedByTitle,
   confirmedOnAmazon,
   confirmedOnAudible,
   listedOnAudible,
@@ -165,6 +166,27 @@ export namespace DiscoveryUseCase {
    *  be asked. */
   export const recordingTitled = (title: string, author: string, language: BookLanguage) =>
     audibleProductTitled(title, author, language)
+
+  /** An author's recording a watch named without its ASIN, as Audible sells it
+   *  under that title, kept on the watch once found. As the watch names it when
+   *  Audible sells none or could not be asked. Free. */
+  export const authorRecordingOnAudible = async (
+    work: FoundWork,
+    watch: Pick<AuthorWatch, 'authorKey' | 'name' | 'language'>,
+  ): Promise<FoundWork> => {
+    if (work.asin) return work
+    const confirmed = await confirmedByTitle(work, watch.name, watch.language)
+    if (!confirmed.asin) return work
+    try {
+      await DiscoveryCommand.confirmRecording(
+        authorWatchKeyOf({ ...watch, format: 'audiobook' }),
+        confirmed,
+      )
+    } catch (error) {
+      logger.warn('recording not kept on its watch', { error, asin: confirmed.asin })
+    }
+    return confirmed
+  }
 
   /** A recording the web named, kept as the release watches keep theirs: its
    *  ASIN only once Audible's catalogue answers for it, with Audible's release
@@ -438,9 +460,10 @@ export namespace DiscoveryUseCase {
       todayOf(now),
       titlesOf(awaited),
     )
-    const [row] = await withListedCovers([
-      { ...releases, author: shelved, language: watched.language },
-    ])
+    const [row] = await withListedCovers(
+      [{ ...releases, author: shelved, language: watched.language }],
+      format,
+    )
     return { ...(row.next ? { next: row.next } : {}), recent: row.recent, awaited }
   }
 
@@ -1174,7 +1197,10 @@ const authorRowsOf = async (
   // An author with nothing dated of their own — an edition awaited, a volume
   // of a saga — closes the shelf.
   const dated = inDiscoveryOrder(rows)
-  const ordered = await withListedCovers([...dated, ...rows.filter((row) => !dated.includes(row))])
+  const ordered = await withListedCovers(
+    [...dated, ...rows.filter((row) => !dated.includes(row))],
+    format,
+  )
   const portrayed = await AuthorUseCase.withPortraits(ordered.map((row) => row.author))
   return {
     rows: ordered.map((row, index) => ({ ...row, author: portrayed[index] ?? row.author })),
@@ -1185,7 +1211,8 @@ const authorRowsOf = async (
 
 /** The authors' works drawn with the cover their page draws (`listedCoverOf`),
  *  off the shared releases that page keeps them in and the authors'
- *  bibliographies it starts from: one getAll each, and none for no work. */
+ *  bibliographies it starts from: one getAll each, and none for no work. A
+ *  recording no source has a cover for is drawn with its book's. */
 const withListedCovers = async <
   Row extends Pick<AuthorReleases, 'next' | 'recent'> & {
     author: Pick<ShelvedAuthor<Book>, 'key' | 'name'>
@@ -1193,13 +1220,17 @@ const withListedCovers = async <
   },
 >(
   rows: Row[],
+  format: ReleaseFormat,
 ): Promise<Row[]> => {
   const worked = rows.filter((row) => row.language && (row.next || row.recent.length > 0))
   if (worked.length === 0) return rows
-  const keyOf = (row: Row, work: FoundWork) =>
-    releaseKeyOf(work.title, row.author.name, 'book', row.language ?? DEFAULT_BOOK_LANGUAGE)
+  const keyOf = (row: Row, work: FoundWork, edition: ReleaseFormat) =>
+    releaseKeyOf(work.title, row.author.name, edition, row.language ?? DEFAULT_BOOK_LANGUAGE)
+  const editions = [...new Set<ReleaseFormat>([format, 'book'])]
   const keys = worked.flatMap((row) =>
-    [...(row.next ? [row.next] : []), ...row.recent].map((work) => keyOf(row, work)),
+    [...(row.next ? [row.next] : []), ...row.recent].flatMap((work) =>
+      editions.map((edition) => keyOf(row, work, edition)),
+    ),
   )
   const [kept, catalogues] = await Promise.all([
     ReleaseQuery.byKeys([...new Set(keys)]),
@@ -1211,10 +1242,18 @@ const withListedCovers = async <
     const bibliography = Object.entries(author?.bibliographies ?? {}).find(
       ([language]) => language === row.language,
     )?.[1]
-    const coverUrl = listedCoverOf(kept.get(keyOf(row, work)), work.coverUrl, {
-      listed: bibliography && offeredWorkOf(bibliography, work.title),
-      language: row.language,
-    })
+    const recorded =
+      format === 'audiobook'
+        ? listedCoverOf(kept.get(keyOf(row, work, format)), work.coverUrl, {
+            language: row.language,
+          })
+        : undefined
+    const coverUrl =
+      recorded ??
+      listedCoverOf(kept.get(keyOf(row, work, 'book')), work.coverUrl, {
+        listed: bibliography && offeredWorkOf(bibliography, work.title),
+        language: row.language,
+      })
     return coverUrl ? { ...work, coverUrl } : work
   }
   return rows.map((row) =>

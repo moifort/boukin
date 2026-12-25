@@ -513,7 +513,23 @@ extension Showcase {
             release.described = true
             return release
         }
-        if case let .authorWork(_, title) = item, title == AuthorWork.preview.title {
+        if case .authorWork(_, AuthorWork.recordingPreview.title, .audiobook) = item {
+            var release = AuthorWork.recordingPreview.release(author: "Dan Simmons")
+            release.synopsis = local(
+                "La Pax étend son emprise sur les mondes humains. Énée, celle qui enseigne, doit accomplir son destin, et Raul Endymion la suivre jusqu'au bout.",
+                "The Pax tightens its grip on the human worlds. Aenea, the one who teaches, must fulfil her destiny, and Raul Endymion follow her to the end."
+            )
+            release.coverURL = cover("hyperion-audio-04")
+            release.genre = .scienceFiction
+            release.publisher = "Audible Studios"
+            release.firstPublishedIn = 1997
+            release.narrators = ["Matthieu Dahan"]
+            release.durationMinutes = 1_830
+            release.storeURL = URL(string: "https://www.audible.fr")
+            release.described = true
+            return release
+        }
+        if case let .authorWork(_, title, _) = item, title == AuthorWork.preview.title {
             var release = AuthorWork.preview.release(author: "Stuart Turton")
             release.synopsis = local(
                 "1634. Le détective Samuel Pipps embarque enchaîné sur un navire de la Compagnie des Indes, avec son fidèle Arent Hayes. À bord, un démon semble frapper : l'enquête commence en pleine mer.",

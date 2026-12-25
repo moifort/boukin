@@ -33,6 +33,13 @@ final class AuthorWorkViewModel {
     /// The work as the rail drew it, then as the server described it.
     var shown: Book { describer.release.book(id: "work-\(work.id)") }
     var storeURL: URL? { describer.release.storeURL }
+    /// The day of a work announced or just out; nil for one out for long.
+    var releaseDate: String? { describer.release.date }
+    /// Whether it is still to come: its store takes a preorder.
+    var isUpcoming: Bool {
+        let release = describer.release
+        return release.state == .announced && release.date.map { ReleaseDateText.isUpcoming($0) } ?? true
+    }
     var isDescribing: Bool { describer.isDescribing }
     /// The release the page shows: its cover is picked for every reader.
     var releaseKey: String { describer.release.key }

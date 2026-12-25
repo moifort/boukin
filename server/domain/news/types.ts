@@ -1,4 +1,5 @@
 import type { SharedFavorite } from '~/domain/analytics/types'
+import type { AudibleAsin } from '~/domain/audible/types'
 import type { AuthorKey, PortraitUrl } from '~/domain/author/types'
 import type { BookFormat, BookLanguage, CoverUrl, NarratorName } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
@@ -96,6 +97,8 @@ export type NarratorNews = {
   authors: AuthorName[]
   date: ReleaseDate
   coverUrl?: CoverUrl
+  /** The recording on Audible, which says where it is sold. */
+  asin?: AudibleAsin
   /** The language the narrator recorded it in. */
   language?: BookLanguage
 }

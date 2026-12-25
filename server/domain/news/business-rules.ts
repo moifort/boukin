@@ -176,14 +176,18 @@ const authorFormatOf = (books: readonly Pick<Book, 'format'>[]): BookFormat => {
   return [...counts].sort(([, left], [, right]) => right - left)[0]?.[0] ?? 'book'
 }
 
-/** One work of an author's row, under the id it keeps from announced to out.
- *  Always the written work, whichever watch found it: an author's news shows
- *  the book, even to a reader who listens to them, and a work both watches
- *  found is listed once. Only a narrator's news shows the recording. */
-const authorWorkRelease = (row: AuthorDiscovery, work: FoundWork): UpcomingRelease => ({
-  id: `author~${row.author.key}~${slugify(work.title)}~book`,
+/** One work of an author's row, under the id it keeps from announced to out,
+ *  in the format of the watch that found it: its date is that edition's. A
+ *  recording often comes out years after its book, which its day would
+ *  otherwise announce as new. */
+const authorWorkRelease = (
+  row: AuthorDiscovery,
+  work: FoundWork,
+  format: ReleaseFormat,
+): UpcomingRelease => ({
+  id: `author~${row.author.key}~${slugify(work.title)}~${format}`,
   source: 'author' as const,
-  format: work.format ?? authorFormatOf(row.author.books),
+  format: format === 'audiobook' ? 'audiobook' : (work.format ?? authorFormatOf(row.author.books)),
   title: work.title,
   authors: [row.author.name],
   ...(work.date ? { date: work.date } : {}),
@@ -199,8 +203,40 @@ const authorWorkRelease = (row: AuthorDiscovery, work: FoundWork): UpcomingRelea
   ...(row.language ? { language: row.language } : {}),
 })
 
-const authorRelease = (row: AuthorDiscovery, format: ReleaseFormat): UpcomingRelease[] => {
-  const works = row.next ? [authorWorkRelease(row, row.next)] : []
+const writtenKeyOf = (row: AuthorDiscovery, work: FoundWork) =>
+  `${row.author.key}~${slugify(work.title)}`
+
+/** The works the authors' book watches found, announced or just out: a
+ *  recording of one of them is not told apart from its book. */
+const writtenWorksOf = (
+  pages: readonly { format: ReleaseFormat; rows: readonly AuthorDiscovery[] }[],
+): ReadonlySet<string> =>
+  new Set(
+    pages
+      .filter(({ format }) => format === 'book')
+      .flatMap(({ rows }) => rows)
+      .flatMap((row) =>
+        [...(row.next ? [row.next] : []), ...row.recent].map((work) => writtenKeyOf(row, work)),
+      ),
+  )
+
+/** The works of an author's row told as their news, in the row's format. */
+const authorWorksToldOf = (
+  row: AuthorDiscovery,
+  works: readonly FoundWork[],
+  format: ReleaseFormat,
+  written: ReadonlySet<string>,
+): UpcomingRelease[] =>
+  works
+    .filter((work) => format === 'book' || !written.has(writtenKeyOf(row, work)))
+    .map((work) => authorWorkRelease(row, work, format))
+
+const authorRelease = (
+  row: AuthorDiscovery,
+  format: ReleaseFormat,
+  written: ReadonlySet<string>,
+): UpcomingRelease[] => {
+  const works = authorWorksToldOf(row, row.next ? [row.next] : [], format, written)
   const awaited = row.awaited.flatMap((view): UpcomingRelease[] =>
     view.state === 'announced' ? [awaitedRelease(view, format)] : [],
   )
@@ -236,12 +272,15 @@ export const upcomingOf = (
   awaited: readonly AwaitedEditionView[] = [],
   today: string = todayOf(new Date()),
 ): UpcomingRelease[] => {
+  const written = writtenWorksOf(
+    discoveries.map(({ format, discovery }) => ({ format, rows: discovery.authors })),
+  )
   const all = [
     ...discoveries.flatMap(({ format, discovery }) => [
       ...discovery.sagas.flatMap((row) =>
         row.next ? [sagaRelease(row.series, row.next, format, today)] : [],
       ),
-      ...discovery.authors.flatMap((row) => authorRelease(row, format)),
+      ...discovery.authors.flatMap((row) => authorRelease(row, format, written)),
     ]),
     // After the authors' rows, which already list the waits they announce:
     // what is left are the announced waits of authors the reader does not hold.
@@ -341,13 +380,17 @@ export const yearReleasesOf = (
       )
       .map((view) => awaitedRelease(view, view.format)),
   ]
-  const works = authors.flatMap(({ rows }) =>
+  const written = writtenWorksOf(authors)
+  const works = authors.flatMap(({ format, rows }) =>
     rows
       .filter((row) => row.author.favorite === true)
       .flatMap((row) =>
-        row.recent
-          .filter((work) => work.date !== undefined && work.date.startsWith(year))
-          .map((work) => authorWorkRelease(row, work)),
+        authorWorksToldOf(
+          row,
+          row.recent.filter((work) => work.date?.startsWith(year)),
+          format,
+          written,
+        ),
       ),
   )
   const seen = new Set<string>()
@@ -454,6 +497,7 @@ export const narratedWorksOf = (
           authors: work.authors,
           date: work.date,
           ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
+          ...(work.asin ? { asin: work.asin } : {}),
           language: watch.language,
         })
     }

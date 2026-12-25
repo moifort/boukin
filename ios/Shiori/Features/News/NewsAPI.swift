@@ -95,7 +95,8 @@ enum NewsAPI {
             date: row.date,
             coverURL: row.coverUrl.flatMap(URL.init(string:)),
             format: .audiobook,
-            language: row.language?.asDomain
+            language: row.language?.asDomain,
+            storeURL: row.storeUrl.flatMap(URL.init(string:))?.storeProductPage
         )
     }
 

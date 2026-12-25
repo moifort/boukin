@@ -80,13 +80,27 @@ const watchesIn = <T extends { key: string; checkedAt: Date }>(
   datesOf: (watch: T) => readonly (string | undefined)[],
 ) => {
   const cacheKeyOf = (key: string) => `${cacheTag}:${key}`
+  const storedOf = (watch: T): T =>
+    withoutAbsentFields({
+      ...withoutReleaseDays(watch),
+      releaseDays: releaseDaysOf(datesOf(watch)),
+    })
   return {
     find: async (keys: readonly string[]): Promise<T[]> =>
       (await findDocumentsPerRequest(collection(), keys, cacheKeyOf)).map(withoutReleaseDays),
     save: async (watch: T): Promise<void> => {
-      const stored = { ...withoutReleaseDays(watch), releaseDays: releaseDaysOf(datesOf(watch)) }
-      await collection().doc(watch.key).set(withoutAbsentFields(stored))
+      await collection().doc(watch.key).set(storedOf(watch))
       evictFromRequestCache(cacheKeyOf(watch.key))
+    },
+    // From the watch as stored when the transaction runs, never from a copy
+    // read earlier: a lookup crossing it keeps what it found.
+    revise: async (key: string, revise: (stored: T) => T): Promise<void> => {
+      await transactionally(async (tx) => {
+        const ref = collection().doc(key)
+        const stored = (await tx.get(ref)).data()
+        if (stored) tx.set(ref, storedOf(revise(withoutReleaseDays(stored))))
+      })
+      evictFromRequestCache(cacheKeyOf(key))
     },
     findReleasedOn: async (days: readonly string[]): Promise<T[]> => {
       if (days.length === 0) return []
@@ -140,6 +154,7 @@ export const {
 export const {
   find: findAuthorWatches,
   save: saveAuthorWatch,
+  revise: reviseAuthorWatch,
   findCheckedSince: findAuthorWatchesCheckedSince,
   findReleasedOn: findAuthorWatchesReleasedOn,
 } = authorWatchesOf

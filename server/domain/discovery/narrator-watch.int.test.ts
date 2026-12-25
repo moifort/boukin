@@ -127,6 +127,7 @@ describe('the narrators’ news', () => {
 
     expect(news.map((item) => String(item.title))).toEqual(['Fondation'])
     expect(news[0]?.narrator).toBe('Bernard Gabay' as never)
+    expect(news[0]?.asin).toBeDefined()
   })
 
   test('falls silent on a narrator whose heart was taken back', async () => {

@@ -27,7 +27,7 @@
 #              | kindle-library | audible-library | kindle-source | audible-source
 #              | scan-analyzing | shelf-detecting | title-searching
 #              | review | add-sheet | scan-no-result | scan-failed | shelf-checklist
-#              | settings-blocked | settings-not-asked | notifications | notifications-blocked | notifications-not-asked | settings-free | settings-exporting | settings-export-failed | settings-export-empty | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | annex-volume | narrated-recording | reading-progress
+#              | settings-blocked | settings-not-asked | notifications | notifications-blocked | notifications-not-asked | settings-free | settings-exporting | settings-export-failed | settings-export-empty | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress
 #              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
 #              | onboarding-audible-connected | onboarding-audible-failed | onboarding-amazon
 #              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-recommended
@@ -78,7 +78,7 @@ screen_flag() {
       | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
       | scan-analyzing | shelf-detecting | title-searching \
       | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | settings-not-asked | notifications | notifications-blocked | notifications-not-asked | settings-free | settings-exporting | settings-export-failed | settings-export-empty | changelog | profile | profile-free | avatar-picker \
-      | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
+      | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
       | onboarding-audible-failed | onboarding-amazon \
       | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-recommended | influencer | influencer-pending | influencers | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \

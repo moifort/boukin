@@ -4,6 +4,7 @@ import type {
   DiscoveryPassState,
   DiscoveryProjection,
   DiscoveryReader,
+  FoundWork,
   NarratorWatch,
   ReleaseFormat,
   SagaWatch,
@@ -48,6 +49,17 @@ export namespace DiscoveryCommand {
 
   export const saveAuthorWatch = (watch: AuthorWatch): Promise<void> =>
     repository.saveAuthorWatch(watch)
+
+  /** A recording an author's watch named without its ASIN, now as Audible sells
+   *  it: every list drawn from the watch shows the day and the cover its page
+   *  shows. */
+  export const confirmRecording = (watchKey: string, recording: FoundWork): Promise<void> =>
+    repository.reviseAuthorWatch(watchKey, (watch) => ({
+      ...watch,
+      works: watch.works.map((work) =>
+        work.title === recording.title && !work.asin ? recording : work,
+      ),
+    }))
 
   export const saveNarratorWatch = (watch: NarratorWatch): Promise<void> =>
     repository.saveNarratorWatch(watch)

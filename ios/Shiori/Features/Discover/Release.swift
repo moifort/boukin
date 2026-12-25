@@ -168,8 +168,9 @@ enum ReleaseItem: Hashable, Sendable {
     /// are, the friendship checked by the server.
     case friendWish(friendId: String, id: String)
     /// A book an author's page offers to discover, by the author's key and
-    /// its title in the bibliography of the reader's language.
-    case authorWork(authorKey: String, title: String)
+    /// its title in the bibliography of the reader's language, or a work their
+    /// release watch found: the recording when `format` says so.
+    case authorWork(authorKey: String, title: String, format: ReleaseFormat = .book)
     /// A recording a narrator's page offers, as its rail lists it.
     case narratorWork(narratorKey: String, title: String)
     /// A book Découvrir's « Populaires » offers, by its key and format.
@@ -268,9 +269,11 @@ private extension ReleaseItem {
             ShioriGraphQL.ReleaseItemInput(
                 friendWish: .some(ShioriGraphQL.FriendWishReleaseInput(friendId: friendId, wishId: id))
             )
-        case let .authorWork(authorKey, title):
+        case let .authorWork(authorKey, title, format):
             ShioriGraphQL.ReleaseItemInput(
-                authorWork: .some(ShioriGraphQL.AuthorWorkReleaseInput(authorKey: authorKey, title: title))
+                authorWork: .some(ShioriGraphQL.AuthorWorkReleaseInput(
+                    authorKey: authorKey, format: .some(.case(format.graphQL)), title: title
+                ))
             )
         case let .narratorWork(narratorKey, title):
             ShioriGraphQL.ReleaseItemInput(

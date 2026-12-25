@@ -187,20 +187,20 @@ struct HomeReleaseSources: Sendable {
     /// Each hearted author's next work and the ones out lately, found among
     /// the books or the recordings, and the editions awaited of theirs: the
     /// shape Actualités gives them, so the home opens them as it does. A work
-    /// is always the book, listed once: an author's news shows what they
-    /// wrote, only a narrator's shows the recording. A work out is what the
-    /// morning alert told: tapped, it opens the home, which must show it.
+    /// is told in the format it was found in, whose day its date is, and once,
+    /// as the book, when found in both. A work out is what the morning alert
+    /// told: tapped, it opens the home, which must show it.
     static func favouriteAuthorsNews(
         books: DiscoveryPage, audiobooks: DiscoveryPage, awaited: [AwaitedEdition]
     ) -> [UpcomingRelease] {
         var listed = Set<String>()
-        let works = [books, audiobooks].flatMap { page in
+        let works = [(books, BookFormat.book), (audiobooks, .audiobook)].flatMap { page, format in
             page.authors.flatMap { row -> [UpcomingRelease] in
                 guard row.author.favorite else { return [] }
                 return ([row.next].compactMap { $0 } + row.recent)
                     .filter { listed.insert("\(row.author.key)~\($0.title)").inserted }
                     .map { next in UpcomingRelease(
-                        id: "author~\(row.author.key)~\(BookFormat.book)~\(next.title)", source: .author, format: .book,
+                        id: "author~\(row.author.key)~\(format)~\(next.title)", source: .author, format: format,
                         title: next.title, authors: [row.author.name], date: next.date, coverURL: next.coverURL,
                         seriesName: next.seriesName, volume: next.volume,
                         author: .init(

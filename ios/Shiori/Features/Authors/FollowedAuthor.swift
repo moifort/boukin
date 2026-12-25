@@ -133,8 +133,11 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
     /// Who wrote it, on a narrator's page, where the works are not one
     /// author's. Nil on an author's page.
     var author: String? = nil
-    /// Heard rather than read: a narrator's recording. Nil is a book.
+    /// Heard rather than read: a recording. Nil is a book.
     var format: ReleaseFormat? = nil
+    /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`: the day of a work announced or just
+    /// out. Nil on an author's or a narrator's rail, whose works are out.
+    var date: String? = nil
 
     /// The work as the rail drew it, until the server describes it for its page.
     func release(author: String) -> Release {
@@ -144,8 +147,9 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
             authors: [self.author ?? author],
             releaseFormat: format ?? .book,
             language: language,
-            state: .available,
+            state: date.map { ReleaseDateText.isUpcoming($0) } == true ? .announced : .available,
             watched: false,
+            date: date,
             coverURL: coverURL,
             series: series
         )

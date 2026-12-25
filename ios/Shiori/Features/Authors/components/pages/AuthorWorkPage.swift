@@ -3,14 +3,18 @@ import SwiftUI
 /// A book an author's page offers to discover, drawn as every book the reader
 /// does not hold is (`UnownedBookPage`): the hero over the cover's colours,
 /// the white button that orders it from its store, the "+" that puts it on the
-/// pile, among the books read or on the wishlist. Then its summary, its saga
-/// and its facts. Its "…" picks another cover, for every reader, and
-/// reports an error on the page.
+/// pile, among the books read or on the wishlist. A recording is ordered from
+/// Audible, and a work still to come is preordered, its day in the hero. Then
+/// its summary, its saga and its facts. Its "…" picks another cover, for
+/// every reader, and reports an error on the page.
 /// Pure and previewable.
 struct AuthorWorkPage: View {
     /// The work once described, as a book's page draws it.
     let shown: Book
     let storeURL: URL?
+    /// The day of a work announced or just out. Nil keeps its year alone.
+    var releaseDate: String? = nil
+    var isUpcoming = false
     let isDescribing: Bool
     var taken: TakenState? = nil
     var isWished = false
@@ -38,12 +42,12 @@ struct AuthorWorkPage: View {
     var body: some View {
         UnownedBookPage(
             book: shown,
-            releaseDate: nil,
+            releaseDate: releaseDate,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: false) },
+            store: storeURL.map { UnownedBookStore(url: $0, isAudible: shown.format == .audiobook) },
             isAlerted: false,
             state: state,
-            isOut: true,
+            isOut: !isUpcoming,
             isAdded: taken != nil,
             sagaName: shown.series?.name,
             sagaVolumes: sagaVolumes,
@@ -51,14 +55,13 @@ struct AuthorWorkPage: View {
             currentVolumeId: sagaCurrentId,
             showsClose: showsClose,
             onClose: onClose,
-            additions: [.pile, .read],
+            additions: isUpcoming ? [.wishlist] : [.pile, .read],
             onAddInFormat: onAdd,
             isWished: isWished,
             onToggleWish: onToggleWish,
             taken: taken,
             onUndo: onUndo,
             refusals: refusals,
-            onToggleBell: {},
             onOpenSaga: onOpenSaga,
             onOpenVolume: onOpenSagaVolume,
             onOpenLacking: onOpenSagaLacking,
@@ -81,6 +84,23 @@ struct AuthorWorkPage: View {
         AuthorWorkPage(
             shown: AuthorWork.preview.release(author: "Stuart Turton").book(id: "work"),
             storeURL: URL(string: "https://www.amazon.fr/dp/2355847844"),
+            isDescribing: false,
+            showsClose: false,
+            onAdd: { _, _ in },
+            onToggleWish: {}
+        )
+    }
+    .environment(\.colorScheme, .dark)
+}
+
+#Preview("Enregistrement à venir") {
+    let recording = AuthorWork.recordingPreview
+    NavigationStack {
+        AuthorWorkPage(
+            shown: recording.release(author: "Dan Simmons").book(id: "work"),
+            storeURL: URL(string: "https://www.audible.fr/pd/B0HNPC2DBH"),
+            releaseDate: recording.date,
+            isUpcoming: true,
             isDescribing: false,
             showsClose: false,
             onAdd: { _, _ in },

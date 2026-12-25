@@ -123,5 +123,6 @@ fragment NarratorNewsFields on NarratorNews {
   authors
   date
   coverUrl
+  storeUrl
   language
 }

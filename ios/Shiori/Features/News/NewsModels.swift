@@ -62,6 +62,8 @@ struct NarratorNews: Identifiable, Hashable, Codable, Sendable {
     let format: BookFormat
     /// The language the narrator recorded it in.
     var language: BookLanguage?
+    /// Its page on Audible, once Audible confirmed it.
+    var storeURL: URL? = nil
 
     /// Where the feed files it: the first day the date can mean.
     func day(calendar: Calendar) -> Date? {

@@ -97,9 +97,11 @@ mock.module('~/system/gemini', () => ({
  *  test sets `audibleSeries`. */
 let audibleSeries: unknown[] | 'unknown' = 'unknown'
 const seriesAsked: string[] = []
+/** The recordings Audible sells, by the title they are searched by. */
+const soldOnAudible = new Map<string, object>()
 mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
   audibleNarratedBy: async () => [],
-  audibleProductTitled: async () => 'unknown',
+  audibleProductTitled: async (title: string) => soldOnAudible.get(title) ?? 'unknown',
   audibleEditionOf: async () => 'unknown',
   audibleProductOf: async (asin: string) =>
     asin === 'B0DM67WR2V'
@@ -1038,6 +1040,54 @@ describe('the Authors shelf', () => {
     const [row] = (await DiscoveryUseCase.discover(reader, 'fr', 'book', now)).authors
 
     expect(row.next?.coverUrl).toBe(CoverUrl('https://covers.example/listed.jpg'))
+  })
+
+  test('dates and draws a recording the web named without its ASIN as Audible sells it', async () => {
+    await stock(reader, 'audiobook')
+    soldOnAudible.set('Kaiju Battlefield Surgeon', {
+      asin: 'B0KAIJU001',
+      releaseDate: '2026-11-18',
+      coverUrl: 'https://covers.example/recording.jpg',
+    })
+
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    soldOnAudible.clear()
+    const [row] = (await DiscoveryUseCase.discover(reader, 'fr', 'audiobook', now)).authors
+    expect(row.next).toMatchObject({
+      asin: 'B0KAIJU001',
+      date: '2026-11-18',
+      coverUrl: 'https://covers.example/recording.jpg',
+    })
+  })
+
+  test('draws a recording with its book’s cover while it has none of its own', async () => {
+    await stock(reader, 'audiobook')
+    await DiscoveryUseCase.watchDueSagas(now)
+    const book = releaseKeyOf('Kaiju Battlefield Surgeon', 'Matt Dinniman', 'book', 'fr')
+    const recording = releaseKeyOf('Kaiju Battlefield Surgeon', 'Matt Dinniman', 'audiobook', 'fr')
+    const coverOf = async () => {
+      startFakeRequest()
+      const page = await DiscoveryUseCase.authorReleases(
+        reader,
+        authorKeyOf('Matt Dinniman'),
+        'audiobook',
+        now,
+      )
+      return page.next?.coverUrl
+    }
+
+    fake.seed('releases', book, {
+      key: book,
+      chosenCover: { url: 'https://covers.example/book.jpg', chosenAt: now },
+    })
+    expect(await coverOf()).toBe(CoverUrl('https://covers.example/book.jpg'))
+
+    fake.seed('releases', recording, {
+      key: recording,
+      chosenCover: { url: 'https://covers.example/recording.jpg', chosenAt: now },
+    })
+    expect(await coverOf()).toBe(CoverUrl('https://covers.example/recording.jpg'))
   })
 
   test('watches an author only in the formats the reader holds them in', async () => {

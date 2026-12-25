@@ -38,6 +38,8 @@ struct AuthorWorkScreen: View {
         AuthorWorkPage(
             shown: viewModel.shown,
             storeURL: viewModel.storeURL,
+            releaseDate: viewModel.releaseDate,
+            isUpcoming: viewModel.isUpcoming,
             isDescribing: viewModel.isDescribing,
             taken: viewModel.taken,
             isWished: viewModel.isWished,

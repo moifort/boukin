@@ -3,9 +3,26 @@ import type { UserId } from '~/domain/shared/types'
 import { fakeDb, type FakeFirestore, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
+// Audible sells the one recording, as it sells most the web names by title alone.
+mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
+  audibleEditionOf: async () => 'unknown',
+  audibleNarratedBy: async () => 'unknown',
+  audibleProductOf: async () => 'unknown',
+  audibleSeriesOf: async () => 'unknown',
+  audibleProductTitled: async (title: string) =>
+    title === 'La Dernière Mission de Gwendy'
+      ? {
+          asin: 'B0HNPC2DBH',
+          title,
+          releaseDate: '2026-12-11',
+          coverUrl: 'https://covers.example/audible.jpg',
+        }
+      : 'unknown',
+}))
 
 const { ReleaseUseCase } = await import('~/domain/release/use-case')
 const { AuthorKey } = await import('~/domain/author/primitives')
+const { NarratorKey } = await import('~/domain/narrator/primitives')
 const { DiscoveryQuery } = await import('~/domain/discovery/query')
 const { describedFromOf, releaseKeyOf } = await import('~/domain/release/business-rules')
 const { BookTitle } = await import('~/domain/shared/primitives')
@@ -81,5 +98,99 @@ describe('a book an author’s page offers, described for its page', () => {
     await ReleaseUseCase.describeAuthorWork(reader, AuthorKey('stuart-turton'), title, 'fr')
 
     expect(await DiscoveryQuery.libraryChange(reader)).toBeUndefined()
+  })
+})
+
+describe('a recording an author’s release watch found, described for its page', () => {
+  const key = AuthorKey('stuart-turton')
+  const title = BookTitle('La Dernière Mission de Gwendy')
+  const now = new Date('2026-12-05T08:00:00Z')
+  const watched = (format: 'book' | 'audiobook', work: object) =>
+    fake.seed('author-watches', `stuart-turton--${format}--fr`, {
+      key: `stuart-turton--${format}--fr`,
+      authorKey: 'stuart-turton',
+      name: 'Stuart Turton',
+      format,
+      language: 'fr',
+      checkedAt: new Date('2026-12-01'),
+      works: [work],
+    })
+  const described = (format: 'book' | 'audiobook', named: string = title) => {
+    const release = releaseKeyOf(named, 'Stuart Turton', format, 'fr')
+    fake.seed('releases', release, {
+      key: release,
+      descriptions: {
+        fr: {
+          describedAt: now,
+          describedFrom: describedFromOf({ title: BookTitle(named), language: 'fr' }),
+          description: { book: { title: named, authors: [], synopsis: 'Une boîte.' } },
+        },
+      },
+    })
+  }
+
+  test('is the recording, on the page Audible sells it from', async () => {
+    watched('audiobook', { title, date: '2026-12' })
+    described('audiobook')
+
+    const view = await ReleaseUseCase.describeAuthorWork(reader, key, title, 'fr', now, 'audiobook')
+
+    expect(view).toMatchObject({
+      releaseFormat: 'audiobook',
+      state: 'announced',
+      date: '2026-12-11',
+      asin: 'B0HNPC2DBH',
+      coverUrl: 'https://covers.example/audible.jpg',
+    })
+  })
+
+  test('leaves the day and the cover of its page to the lists drawn from its watch', async () => {
+    watched('audiobook', { title, date: '2026-12' })
+    described('audiobook')
+
+    await ReleaseUseCase.describeAuthorWork(reader, key, title, 'fr', now, 'audiobook')
+
+    expect(fake.data('author-watches', 'stuart-turton--audiobook--fr')).toMatchObject({
+      works: [{ title, date: '2026-12-11', asin: 'B0HNPC2DBH' }],
+      releaseDays: ['2026-12-11'],
+    })
+    expect(await DiscoveryQuery.libraryChange(reader)).toBeDefined()
+  })
+
+  test('is not the book of the same title, which its bibliography lists', async () => {
+    const devil = BookTitle('Le Diable et l’Eau sombre')
+    watched('audiobook', { title: devil, date: '2026-12-11' })
+    described('audiobook', devil)
+
+    const view = await ReleaseUseCase.describeAuthorWork(reader, key, devil, 'fr', now, 'audiobook')
+
+    expect(view).toMatchObject({ releaseFormat: 'audiobook', date: '2026-12-11' })
+  })
+
+  test('is not found when only the book is announced', async () => {
+    watched('book', { title, date: '2026-12-11' })
+
+    expect(
+      await ReleaseUseCase.describeAuthorWork(reader, key, title, 'fr', now, 'audiobook'),
+    ).toBe('not-found')
+  })
+
+  test('is sold on Audible too when a narrator’s page offers it', async () => {
+    fake.seed('narrators', 'bernard-gabay', {
+      key: 'bernard-gabay',
+      name: 'Bernard Gabay',
+      recordings: [{ title, author: 'Stuart Turton', language: 'fr' }],
+    })
+    described('audiobook')
+
+    const view = await ReleaseUseCase.describeNarratorWork(
+      reader,
+      NarratorKey('bernard-gabay'),
+      title,
+      'fr',
+      now,
+    )
+
+    expect(view).toMatchObject({ releaseFormat: 'audiobook', asin: 'B0HNPC2DBH' })
   })
 })
