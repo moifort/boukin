@@ -7,6 +7,9 @@ import com.polyforms.shiori.features.authors.AuthorListOrder
 import com.polyforms.shiori.features.authors.AuthorScreen
 import com.polyforms.shiori.features.authors.AuthorShelfScreen
 import com.polyforms.shiori.features.book.BookScreen
+import com.polyforms.shiori.features.influencers.InfluencerDestination
+import com.polyforms.shiori.features.influencers.InfluencerScreen
+import com.polyforms.shiori.features.influencers.InfluencerShelfScreen
 import com.polyforms.shiori.features.narrators.NarratorDestination
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.narrators.NarratorShelfScreen
@@ -40,6 +43,8 @@ sealed interface LibraryDestination {
     data class Author(val author: AuthorDestination) : LibraryDestination
     data class Narrators(val order: AuthorListOrder = AuthorListOrder.RECENT) : LibraryDestination
     data class Narrator(val narrator: NarratorDestination) : LibraryDestination
+    data object Influencers : LibraryDestination
+    data class Influencer(val influencer: InfluencerDestination) : LibraryDestination
     data object Wishlist : LibraryDestination
 
     companion object {
@@ -73,6 +78,8 @@ fun LibraryDestinationScreen(destination: LibraryDestination, client: LibraryCli
         is LibraryDestination.Author -> AuthorScreen(destination.author.key, destination.author.name)
         is LibraryDestination.Narrators -> NarratorShelfScreen(destination.order, library = client)
         is LibraryDestination.Narrator -> NarratorScreen(destination.narrator.key, destination.narrator.name)
+        LibraryDestination.Influencers -> InfluencerShelfScreen(library = client)
+        is LibraryDestination.Influencer -> InfluencerScreen(destination.influencer.name, library = client)
         LibraryDestination.Wishlist -> WishlistScreen()
     }
 }

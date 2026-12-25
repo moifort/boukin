@@ -1,13 +1,18 @@
 package com.polyforms.shiori.features.home
 
+import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.discover.asPopular
-
+import com.polyforms.shiori.features.news.asNews
+import com.polyforms.shiori.features.wishlist.WishlistFixtures
+import com.polyforms.shiori.features.wishlist.asDomain
 import com.polyforms.shiori.graphql.ReadingYearsQuery
 import com.polyforms.shiori.features.discover.MonthlyDiscoveries
 import com.polyforms.shiori.features.discover.asDomain
 import com.polyforms.shiori.graphql.DashboardQuery
 import com.polyforms.shiori.graphql.DismissHomePromptMutation
 import com.polyforms.shiori.graphql.HomeOpeningQuery
+import com.polyforms.shiori.graphql.HomeReleasesQuery
+import com.polyforms.shiori.graphql.HomeWishesQuery
 import com.polyforms.shiori.graphql.fragment.DashboardFields
 import com.polyforms.shiori.graphql.fragment.MonthlyDiscoveriesFields
 import com.polyforms.shiori.graphql.type.DiscoveriesStatus
@@ -44,6 +49,28 @@ object HomeApi {
             discoveries = data.monthlyDiscoveries.monthlyDiscoveriesFields.asDiscoveries,
             // A prompt a newer server names and this build does not know is left out.
             prompts = data.me.homePrompts.mapNotNull { prompt -> HomePrompt.entries.firstOrNull { it.name == prompt.rawValue } },
+        )
+    }
+
+    /** The wishlist's latest books, the rail under the pile: ten, as many as the pile shows. */
+    suspend fun latestWishes(): LatestWishes {
+        if (Showcase.isOn) return HomeFixtures.latestWishes
+        val latest = GraphQLClient.fetch(HomeWishesQuery(Optional.present(10))).latestWishes
+        return LatestWishes(latest.wishes.map { it.wishFields.asDomain }, latest.count)
+    }
+
+    /**
+     * What the home's releases are drawn from, in one request: Découvrir's rows and the editions
+     * awaited in both formats, and the recordings of the narrators the reader hearted.
+     */
+    suspend fun releaseSources(): HomeReleaseSources? {
+        if (Showcase.isOn) return null
+        val data = GraphQLClient.fetch(HomeReleasesQuery())
+        return HomeReleaseSources(
+            books = data.books.discoveryFields.asDomain,
+            audiobooks = data.audiobooks.discoveryFields.asDomain,
+            awaited = data.awaitedAudiobooks.map { it.awaitedEditionFields.asDomain } + data.awaitedBooks.map { it.awaitedEditionFields.asDomain },
+            narrated = data.narratorNews.map { it.narratorNewsFields.asNews },
         )
     }
 
@@ -169,6 +196,8 @@ object HomeFixtures {
         favoriteCount = 15,
         libraryIsEmpty = false,
     )
+
+    val latestWishes: LatestWishes by lazy { LatestWishes(WishlistFixtures.wishes, WishlistFixtures.wishes.size) }
 
     val prompts = listOf(HomePrompt.AUDIBLE, HomePrompt.KINDLE, HomePrompt.FRIENDS)
 

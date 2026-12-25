@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 import com.polyforms.shiori.shared.InstantSerializer
 import com.polyforms.shiori.graphql.ChangelogQuery
 import com.polyforms.shiori.graphql.DeleteAccountMutation
+import com.polyforms.shiori.graphql.LibraryExportCsvQuery
+import com.polyforms.shiori.graphql.LibraryExportIsEmptyQuery
 import com.polyforms.shiori.graphql.NotificationSettingsQuery
 import com.polyforms.shiori.graphql.RegisterDeviceMutation
 import com.polyforms.shiori.graphql.SetAlertMutation
@@ -14,6 +16,7 @@ import com.polyforms.shiori.shared.GraphQLClient
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.parseISO8601
 import java.time.Instant
+import java.time.ZoneId
 import com.polyforms.shiori.graphql.type.AlertKind as GAlertKind
 
 @Serializable
@@ -51,6 +54,12 @@ data class NotificationSettings(val enabled: Set<AlertKind>, val deviceCount: In
 object SettingsApi {
     suspend fun changelog(): List<ChangelogEntry> =
         GraphQLClient.fetch(ChangelogQuery()).changelog.map { ChangelogEntry(it.version, parseISO8601(it.date), it.notes) }
+
+    /** Whether the reader has neither book nor wish to export. */
+    suspend fun libraryIsEmpty(): Boolean = GraphQLClient.fetch(LibraryExportIsEmptyQuery()).libraryExport.isEmpty
+
+    /** The whole library and the wish list as CSV, dated by the phone's days. */
+    suspend fun libraryCsv(): String = GraphQLClient.fetch(LibraryExportCsvQuery(ZoneId.systemDefault().id)).libraryExport.csv
 
     suspend fun deleteAccount() {
         GraphQLClient.perform(DeleteAccountMutation(), changesLibrary = false)

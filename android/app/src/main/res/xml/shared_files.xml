@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the share sheet may read: the last export of the library, and nothing else. -->
+<paths>
+    <cache-path
+        name="library-export"
+        path="library-export/" />
+</paths>

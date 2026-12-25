@@ -135,6 +135,45 @@ class WishlistShelvesTest {
     }
 
     @Test
+    fun `recommenders group the list, the latest recommended first, the rest last`() {
+        fun at(seconds: Long) = Instant.ofEpochSecond(seconds)
+        val scanned = Wish(
+            "scanned", "Piranesi", listOf("Susanna Clarke"), BookFormat.BOOK, null, null, null, null, null,
+            Wish.Origin.SCAN, "@lecturesdelea", null, at(6_000), genre = BookGenre.FANTASY,
+        )
+        val list = Wishlist(
+            wishes = listOf(scanned, wished("discovered", at(5_000))),
+            awaited = listOf(
+                edition("lea-new", AwaitedState.AVAILABLE, awaitedAt = at(4_000), recommendedBy = "Léa"),
+                edition("tok-old", AwaitedState.AVAILABLE, awaitedAt = at(3_000), recommendedBy = "@lecturesdelea"),
+                edition("lea-old", AwaitedState.AVAILABLE, awaitedAt = at(2_000), recommendedBy = "Léa"),
+                edition("blank", AwaitedState.AVAILABLE, awaitedAt = at(1_000), recommendedBy = " "),
+            ),
+        )
+        val sections = list.recommenders()
+        assertEquals(listOf("@lecturesdelea", "Léa", L("Sans conseil")), sections.map { it.title })
+        assertEquals(
+            listOf(listOf("wish-scanned", "edition-tok-old"), listOf("edition-lea-new", "edition-lea-old"), listOf("wish-discovered", "edition-blank")),
+            sections.map { section -> section.entries.map { it.id } },
+        )
+        // Under a recommender the foot says the genre; the rest keeps its rail's word.
+        assertEquals(BookGenre.FANTASY.shortLabel, sections[0].entries[0].foot(sections[0].rail!!).text)
+        assertNull(sections[2].rail)
+        // "Conseillés": those someone recommended, a handle whole, a friend by first name.
+        assertEquals(listOf("wish-scanned", "edition-lea-new", "edition-tok-old", "edition-lea-old"), list.recommended.map { it.id })
+        assertEquals("Léa", recommenderLabel("Léa Martin"))
+        assertEquals("@lecturesdelea", recommenderLabel("@lecturesdelea"))
+    }
+
+    @Test
+    fun `an edition awaited from a scan opens its account, a friend's does not`() {
+        val scanned = edition("scan", AwaitedState.UNANNOUNCED, bookId = null, recommendedBy = "@lecturesdelea").copy(origin = Wish.Origin.SCAN)
+        val friend = edition("friend", AwaitedState.UNANNOUNCED, recommendedBy = "Léa").copy(origin = Wish.Origin.FRIEND)
+        assertEquals(listOf("@lecturesdelea"), Wishlist(awaited = listOf(scanned)).recommenders().map { it.account })
+        assertEquals(listOf(null), Wishlist(awaited = listOf(friend)).recommenders().map { it.account })
+    }
+
+    @Test
     fun `the available filter keeps only what can be had now`() {
         val list = Wishlist(awaited = listOf(
             edition("none", AwaitedState.UNANNOUNCED),

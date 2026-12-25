@@ -14,9 +14,9 @@ import com.polyforms.shiori.features.book.BookScreen
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.series.components.pages.SeriesShelfPage
 import com.polyforms.shiori.features.series.components.pages.SetAsideSeriesPage
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.PushedScrollAwayBar
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.rememberScrollAwayState
 import com.polyforms.shiori.shared.platform.currentNavigator
 import kotlinx.coroutines.launch
@@ -28,7 +28,7 @@ fun SeriesShelfScreen(filter: SeriesShelfFilter = SeriesShelfFilter.ALL, client:
     val viewModel = remember { SeriesShelfViewModel(client, scope, filter) }
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { viewModel.load() } }
+    ReloadsOnDataChange { viewModel.load() }
     val bar = rememberScrollAwayState()
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         SeriesShelfPage(

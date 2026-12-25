@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +65,7 @@ import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.components.organisms.AwaitedEditionReleaseRow
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookGift
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.DateText
 import com.polyforms.shiori.shared.DiscoveredVolume
@@ -178,10 +180,13 @@ fun BookPage(
     onEdit: () -> Unit,
     onEditGenre: () -> Unit,
     onEditRecommendation: () -> Unit,
+    onEditGift: () -> Unit,
     onEditNote: () -> Unit,
     onEditField: (BookField) -> Unit,
     modifier: Modifier = Modifier,
     onOpenProgress: () -> Unit = {},
+    /** The page of whoever recommended the book, from their name over it. */
+    onOpenRecommender: (String) -> Unit = {},
     seriesVolumes: List<SeriesStripItem> = emptyList(),
     /** The saga's catalogue is being built: covers wait in the row. */
     isCataloguingSaga: Boolean = false,
@@ -230,6 +235,19 @@ fun BookPage(
     LaunchedEffect(book.status) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     LaunchedEffect(revealNote, book.note, book.recommendation, isComposingNote) {
         if (revealNote > 0 || isComposingNote) scroll.animateScrollTo(scroll.maxValue)
+    }
+    // A gift just recorded is shown where it stands. Null until the whole record is there: what comes
+    // with it was not said just now.
+    var knownGift by remember(book.id) { mutableStateOf<java.util.Optional<BookGift>?>(null) }
+    LaunchedEffect(book.id, book.gift, completion == null) {
+        if (completion != null) return@LaunchedEffect
+        val before = knownGift
+        knownGift = java.util.Optional.ofNullable(book.gift)
+        if (before != null && book.gift != null && before.orElse(null) != book.gift) {
+            // The comment first takes its room.
+            withFrameNanos {}
+            scroll.animateScrollTo(scroll.maxValue)
+        }
     }
     Column(
         modifier
@@ -367,10 +385,10 @@ fun BookPage(
                 }
             }
             // What was said of the book, as a conversation in Messages: the recommender's words first, then the
-            // friends who keep the same story — each one's note, then their verdict in words — and the reader's
+            // giver's, then the friends who keep the same story — each one's note, then their verdict in words — and the reader's
             // own note in its place, the oldest first, the month written over each month's first line.
             val lines = CommentThread.lines(friendOpinions.opinions, book.note, friendOpinions.noteDate)
-            if (book.recommendation != null || lines.isNotEmpty()) {
+            if (book.recommendation != null || book.gift != null || lines.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RowHeader(L("Commentaires"))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -379,6 +397,16 @@ fun BookPage(
                                 recommendation.comment ?: L("Je te le conseille."),
                                 sender = recommendation.recommenderName ?: L("Conseillé"),
                                 action = onEditRecommendation,
+                                onOpenSender = recommendation.recommenderName?.let { name -> { onOpenRecommender(name) } },
+                            )
+                        }
+                        book.gift?.let { gift ->
+                            MessageBubble(
+                                gift.message ?: L("Je te l'offre."),
+                                sender = gift.giverName,
+                                caption = gift.giverName?.let { L("Offert par %@", it) } ?: L("Offert"),
+                                captionSymbol = "gift",
+                                action = onEditGift,
                             )
                         }
                         lines.forEach { line ->
@@ -513,6 +541,7 @@ private fun BookPagePreview() = PreviewSurface {
         onEdit = {},
         onEditGenre = {},
         onEditRecommendation = {},
+        onEditGift = {},
         onEditNote = {},
         onEditField = {},
     )

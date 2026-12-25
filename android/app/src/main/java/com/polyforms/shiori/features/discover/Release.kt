@@ -43,6 +43,8 @@ data class Release(
     val title: String,
     val originalTitle: String = title,
     val authors: List<String>,
+    /** The key of each author's page, one per name in `authors`. Null in a list kept before the server said it. */
+    val authorKeys: List<String>? = null,
     /** What the book is: a novel, a manga, a recording. */
     val format: BookFormat,
     val releaseFormat: ReleaseFormat,
@@ -138,6 +140,7 @@ val ReleaseFields.asRelease: Release
         title = title,
         originalTitle = originalTitle,
         authors = authors,
+        authorKeys = authorKeys,
         format = format.asDomain,
         releaseFormat = releaseFormat.asRelease(),
         language = language?.asDomain,

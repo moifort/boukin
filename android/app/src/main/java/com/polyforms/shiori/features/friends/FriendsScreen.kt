@@ -27,6 +27,7 @@ import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.AsyncToolbarButton
 import com.polyforms.shiori.shared.isCancellation
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.ScrollAwayBar
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.platform.ShioriSheet
@@ -55,7 +56,7 @@ fun FriendsScreen(friendRequest: String?, welcomedFriend: String?, client: Frien
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
     // A friend added or a book taken changes what the rails say: asked again on the next look.
-    LaunchedEffect(Unit) { DataChanges.notices.collect { viewModel.load() } }
+    ReloadsOnDataChange { viewModel.load() }
     LaunchedEffect(friendRequest) {
         val friendId = friendRequest ?: return@LaunchedEffect
         navigator.popToRoot()

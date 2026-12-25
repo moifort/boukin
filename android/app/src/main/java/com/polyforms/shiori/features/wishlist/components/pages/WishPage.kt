@@ -44,6 +44,8 @@ fun WishPage(
     onOpenSaga: () -> Unit = {},
     onOpenSagaVolume: (Book) -> Unit = {},
     onOpenSagaLacking: (DiscoveredVolume) -> Unit = {},
+    /** The page of the account whose screenshot it was scanned from. */
+    onOpenRecommender: ((String) -> Unit)? = null,
 ) {
     UnownedBookPage(
         book = shown,
@@ -69,6 +71,8 @@ fun WishPage(
         onOpenLacking = onOpenSagaLacking,
         onChooseCover = onChooseCover,
         recommendedBy = wish.recommendedBy,
+        // A scanned screenshot's account has a page; a friend's word, not here.
+        onOpenRecommender = if (wish.origin == Wish.Origin.SCAN) wish.recommendedBy?.let { name -> onOpenRecommender?.let { open -> { open(name) } } } else null,
     )
 }
 

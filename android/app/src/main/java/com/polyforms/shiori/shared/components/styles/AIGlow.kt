@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.delay
 
 /**
  * What every AI effect of the app shares on Android: a clock that only ever invalidates drawing,
@@ -30,7 +31,7 @@ object AIGlow {
 }
 
 /**
- * Seconds since the effect appeared, advanced every frame. Read it only while drawing (in a draw
+ * Seconds since the effect appeared, advanced at the pace of [everyEffectFrame]. Read it only while drawing (in a draw
  * or `graphicsLayer` block): the page around never recomposes for it. Holds at `0` with
  * animations off.
  */
@@ -41,7 +42,22 @@ fun rememberEffectClock(): State<Float> {
     LaunchedEffect(still) {
         if (still) return@LaunchedEffect
         val start = withFrameNanos { it } - (seconds.floatValue * 1e9f).toLong()
-        while (true) withFrameNanos { seconds.floatValue = (it - start) / 1e9f }
+        everyEffectFrame { seconds.floatValue = (it - start) / 1e9f }
     }
     return seconds
 }
+
+/**
+ * Runs `draw` with the frame's time about thirty times a second, whatever the screen refreshes at:
+ * a slow glow needs no more, and between two of its frames nothing wakes. Compose stops the frames
+ * itself once the app is behind.
+ */
+internal suspend fun everyEffectFrame(draw: (Long) -> Unit): Nothing {
+    while (true) {
+        withFrameNanos(draw)
+        // Short of the next thirtieth, so the wait never skips the frame that falls on it.
+        delay(EFFECT_FRAME_MS)
+    }
+}
+
+private const val EFFECT_FRAME_MS = 25L

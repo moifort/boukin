@@ -70,6 +70,11 @@ fun MessageBubble(
     isMine: Boolean = false,
     sender: String? = null,
     action: (() -> Unit)? = null,
+    /** Drawn over the bubble in place of the bare name, with its symbol: what the sender did, « Offert par Camille ». The name still gives the initial. */
+    caption: String? = null,
+    captionSymbol: String? = null,
+    /** Opens the sender's page from their name, a chevron after it: an account whose posts recommended the book. Null leaves the name plain. */
+    onOpenSender: (() -> Unit)? = null,
     /** What the sender wears beside their bubble; their initial on grey without one. */
     avatar: AccountAvatar? = null,
     /**
@@ -98,8 +103,17 @@ fun MessageBubble(
             }
         }
         Column(horizontalAlignment = if (isMine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f, fill = false)) {
-            if (!isMine && showsSender && sender != null) {
-                Text(sender, style = Shiori.type.caption, color = colors.secondaryLabel, modifier = Modifier.padding(start = 12.dp))
+            val said = caption ?: sender
+            if (!isMine && showsSender && said != null) {
+                Row(
+                    Modifier.padding(start = 12.dp).then(if (onOpenSender != null) Modifier.plainClickable(onClick = onOpenSender) else Modifier),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (captionSymbol != null) Icon(Symbol(captionSymbol), null, Modifier.size(13.dp), tint = colors.secondaryLabel)
+                    Text(said, style = Shiori.type.caption, color = colors.secondaryLabel)
+                    if (onOpenSender != null) Icon(Symbol("chevron.right"), null, Modifier.size(11.dp), tint = colors.secondaryLabel)
+                }
             }
             Text(
                 text,
@@ -171,7 +185,8 @@ fun MessageComposer(
 @Composable
 private fun MessageBubblePreview() = PreviewSurface {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MessageBubble("Le meilleur space opera que j'aie lu. Lis-le !", sender = "Léa")
+        MessageBubble("Le meilleur space opera que j'aie lu. Lis-le !", sender = "Léa", onOpenSender = {})
+        MessageBubble("Joyeux anniversaire !", sender = "Camille", caption = "Offert par Camille", captionSymbol = "gift")
         MessageBubble("Je le commence ce soir.", isMine = true)
         MessageComposer(current = null, onCancel = {}, onSend = {})
     }

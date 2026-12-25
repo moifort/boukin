@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.home
 
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.shared.BookLanguage
@@ -91,6 +92,9 @@ data class GenreInsights(
     @Serializable data class DroppedRecord(val genre: BookGenre, val droppedCount: Int, val startedCount: Int)
     @Serializable data class Unexplored(val genre: BookGenre, val pileCount: Int)
 }
+
+/** The wishlist's latest books, as the home shows them under the pile, and how many the list holds. */
+data class LatestWishes(val wishes: List<Wish> = emptyList(), val count: Int = 0)
 
 /** The dashboard, the month's discoveries as they stand, and what the hero asks: one request. */
 data class HomeOpening(

@@ -25,7 +25,8 @@ import com.polyforms.shiori.shared.components.styles.ultraThinDark
 
 /**
  * Whose book it is, in the top corner of a cover: the friend's avatar and first name on a dark
- * glass capsule, white like every label on a cover.
+ * glass capsule, white like every label on a cover. On the wishlist, who recommended it, a friend or
+ * an account's handle.
  */
 @Composable
 fun FriendCoverTag(name: String, avatar: AccountAvatar, modifier: Modifier = Modifier) {
@@ -39,7 +40,8 @@ fun FriendCoverTag(name: String, avatar: AccountAvatar, modifier: Modifier = Mod
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AccountAvatarView(avatar, name, 18.dp)
+        // An account's handle, "@lecturesdelea", by its first letter.
+        AccountAvatarView(avatar, name.removePrefix("@"), 18.dp)
         Text(
             name,
             style = Shiori.type.caption2.copy(fontWeight = FontWeight.SemiBold),

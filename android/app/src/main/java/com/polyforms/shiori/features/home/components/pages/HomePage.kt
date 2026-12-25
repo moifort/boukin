@@ -27,6 +27,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +43,10 @@ import com.polyforms.shiori.features.discover.MonthlyDiscoveries
 import com.polyforms.shiori.features.discover.Suggestion
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoice
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoices
+import com.polyforms.shiori.features.authors.AuthorDestination
+import com.polyforms.shiori.features.home.HeroFocus
+import com.polyforms.shiori.features.home.LatestWishes
+import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.features.home.Dashboard
 import com.polyforms.shiori.features.home.HomeRelease
 import com.polyforms.shiori.features.home.HomePrompt
@@ -90,6 +96,8 @@ sealed interface HomeAction {
     data class ShowSeries(val request: SeriesRequest) : HomeAction
     data class OpenSeries(val id: String, val opening: SeriesOpening? = null) : HomeAction
     data class OpenBook(val book: Book) : HomeAction
+    /** A cover of "Liste d'envies": the wish's page. */
+    data class OpenWish(val wish: Wish) : HomeAction
     data object ShowStatistics : HomeAction
     data class FinishBook(val book: Book) : HomeAction
     data class RecordProgress(val book: Book) : HomeAction
@@ -105,6 +113,8 @@ sealed interface HomeAction {
     /** An empty library's Goodreads import. */
     data object ImportGoodreads : HomeAction
     data class OpenRelease(val release: HomeRelease) : HomeAction
+    /** A release's author line: the author's page. */
+    data class OpenAuthor(val author: AuthorDestination) : HomeAction
     data class OpenDiscovery(val suggestion: Suggestion) : HomeAction
     data class SeeRelease(val release: HomeRelease) : HomeAction
     data class UnseeRelease(val release: HomeRelease) : HomeAction
@@ -147,8 +157,9 @@ fun homeHeroItems(
     discoveries: MonthlyDiscoveries?,
     prompt: HomePrompt? = null,
     recommendations: List<ReceivedRecommendation> = emptyList(),
+    told: HeroFocus? = null,
 ): List<HomeHeroItem> =
-    HomeHeroItem.items(releases, discoveries?.shownOnHome ?: emptyList(), discoveries?.needsRatingsMonth, seen, prompt, recommendations = recommendations)
+    HomeHeroItem.items(releases, discoveries?.shownOnHome ?: emptyList(), discoveries?.needsRatingsMonth, seen, prompt, recommendations = recommendations, told = told)
 
 /**
  * Whether the Home opens on a hero that runs up under the bar: the carousel, the empty shelf's
@@ -163,10 +174,11 @@ fun opensOnHero(
     isSearching: Boolean,
     prompt: HomePrompt? = null,
     recommendations: List<ReceivedRecommendation> = emptyList(),
+    told: HeroFocus? = null,
 ): Boolean {
     dashboard ?: return false
     if (dashboard.libraryIsEmpty) return true
-    return homeHeroItems(releases, seen, discoveries, prompt, recommendations).isNotEmpty() || isSearching || discoveries?.doneMonth() != null
+    return homeHeroItems(releases, seen, discoveries, prompt, recommendations, told).isNotEmpty() || isSearching || discoveries?.doneMonth() != null
 }
 
 /** How far down the bare backdrop reaches: the head and the figures. */
@@ -197,11 +209,17 @@ fun HomePage(
     recommendations: List<ReceivedRecommendation> = emptyList(),
     /** A choice from a friend's recommendation's "+ Ajouter", or null when it is taken back. Answers whether the server took it. */
     onTakeRecommendation: suspend (ReceivedRecommendation, RecommendationTake?) -> Boolean = { _, _ -> true },
+    /** The wishlist's latest books, under the pile, and how many it holds. */
+    wishes: LatestWishes = LatestWishes(),
+    /** Changed when a release alert is tapped: the page goes back to its top and the hero turns to the release it told. */
+    heroFocus: HeroFocus? = null,
     onAction: (HomeAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val items = homeHeroItems(releases, seenReleases, discoveries, prompt, recommendations)
-    val onHero = opensOnHero(dashboard, releases, seenReleases, discoveries, isSearchingDiscoveries, prompt, recommendations)
+    val scroll = rememberScrollState()
+    LaunchedEffect(heroFocus) { if (heroFocus != null) scroll.animateScrollTo(0) }
+    val items = homeHeroItems(releases, seenReleases, discoveries, prompt, recommendations, heroFocus)
+    val onHero = opensOnHero(dashboard, releases, seenReleases, discoveries, isSearchingDiscoveries, prompt, recommendations, heroFocus)
     // The month's discoveries all answered and nothing else to put forward: no hero, the bar's
     // title and the figures over the colours of the book read now, melting into the rows.
     val onBareBackdrop = onHero && items.isEmpty() && !dashboard.libraryIsEmpty && !isSearchingDiscoveries && discoveries?.doneMonth() != null
@@ -229,7 +247,7 @@ fun HomePage(
             refreshing = false
         }
     }, Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom())) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = pageEndRoom())) {
             if (onBareBackdrop) {
                 Box {
                     // Up under the bar and the status bar, as a hero's, and taking no room: the
@@ -276,8 +294,10 @@ fun HomePage(
                         onOpenRecommendation = { onAction(HomeAction.OpenRecommendation(it)) },
                         onTakeRecommendation = onTakeRecommendation,
                         onDismissRecommendation = { recommendation, dismissed -> onAction(HomeAction.DismissRecommendation(recommendation, dismissed)) },
+                        onOpenAuthor = { onAction(HomeAction.OpenAuthor(it)) },
                         backdropCover = dashboard.leadCoverURL,
                         discoveryMonth = month,
+                        focus = heroFocus,
                     )
                     dashboard.libraryIsEmpty -> HomeEmptyHero(
                         onScan = { onAction(HomeAction.Scan) },
@@ -299,6 +319,16 @@ fun HomePage(
                 if (dashboard.toRead.isNotEmpty()) {
                     Section(L("Pile à lire"), onTitle = { onAction(HomeAction.ShowLibrary(LibraryRequest(filter = LibraryFilter.Status(ReadingStatus.TO_READ)))) }) {
                         PosterRow(dashboard.toRead.map { PosterRowItem(it, HomeCaptions.shelved(it)) }) { onAction(HomeAction.OpenBook(it)) }
+                    }
+                }
+                // The wishlist's latest books, the last wished first, each under where it came from:
+                // the friend, the award, "Découverte".
+                if (wishes.wishes.isNotEmpty()) {
+                    Section(L("Liste d'envies"), onTitle = { onAction(HomeAction.ShowLibrary(LibraryRequest(opensWishlist = true))) }) {
+                        PosterRow(
+                            wishes.wishes.map { wish -> PosterRowItem(wish.cover, wish.originCaption) { onAction(HomeAction.OpenWish(wish)) } },
+                            Modifier.testTag("home-wishes"),
+                        ) {}
                     }
                 }
                 if (releases.isNotEmpty() && !dashboard.libraryIsEmpty) {
@@ -414,5 +444,6 @@ private fun HomePagePreview() = PreviewSurface {
         onDiscoveryChoice = { _, _ -> true },
         onRefresh = {},
         header = { HomeHeader(isAdmin = false, avatar = {}) {} },
+        wishes = com.polyforms.shiori.features.home.HomeFixtures.latestWishes,
     ) {}
 }

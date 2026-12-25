@@ -50,6 +50,7 @@ import com.polyforms.shiori.features.listening.press
 import com.polyforms.shiori.features.book.components.pages.CoverPickerSheet
 import com.polyforms.shiori.features.book.components.pages.FieldEditSheet
 import com.polyforms.shiori.features.book.components.pages.GenreEditSheet
+import com.polyforms.shiori.features.book.components.pages.GiftSheet
 import com.polyforms.shiori.features.book.components.pages.RatingPromptSheet
 import com.polyforms.shiori.features.book.components.pages.ReadingProgressSheet
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
@@ -59,6 +60,7 @@ import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
 import com.polyforms.shiori.features.discover.SagaDiscovery
 import com.polyforms.shiori.features.discover.SagaReleases
+import com.polyforms.shiori.features.influencers.InfluencerScreen
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.search.RecentlyViewed
 import com.polyforms.shiori.features.series.SeriesScreen
@@ -74,6 +76,7 @@ import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.GeneratingPillHost
 import com.polyforms.shiori.shared.components.molecules.MessageComposer
 import com.polyforms.shiori.shared.components.styles.Shiori
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.platform.currentNavigator
@@ -152,13 +155,11 @@ fun BookScreen(
     LaunchedEffect(bookId) { AwaitedApi.didChange.collect { viewModel.loadOffer() } }
     LaunchedEffect(bookId) {
         DataChanges.notices.collect { change ->
-            when {
-                change == null -> viewModel.refresh()
-                // A lacking volume's page found a cover: the saga row takes it back.
-                change is com.polyforms.shiori.shared.DataChange.SeriesChange && change.id == viewModel.book?.series?.id -> viewModel.loadSagaVolumes()
-            }
+            // A lacking volume's page found a cover: the saga row takes it back.
+            if (change is com.polyforms.shiori.shared.DataChange.SeriesChange && change.id == viewModel.book?.series?.id) viewModel.loadSagaVolumes()
         }
     }
+    ReloadsOnWideChange { viewModel.refresh() }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
         val book = viewModel.book
@@ -177,6 +178,8 @@ fun BookScreen(
                         onEdit = { sheet = Sheet.Edit },
                         onEditGenre = { sheet = Sheet.Genre },
                         onEditRecommendation = { sheet = Sheet.Recommendation },
+                        onEditGift = { sheet = Sheet.Gift },
+                        onOpenRecommender = { name -> navigator.push { InfluencerScreen(name) } },
                         onEditNote = { composingNote = true },
                         onEditField = { sheet = Sheet.Field(it) },
                         onOpenProgress = { sheet = Sheet.Progress },
@@ -269,6 +272,7 @@ fun BookScreen(
                         BookMenuAction.ChooseCover -> sheet = Sheet.Cover
                         BookMenuAction.JoinSeries -> sheet = Sheet.JoinSeries
                         BookMenuAction.Recommend -> sheet = Sheet.Recommendation
+                        BookMenuAction.RecordGift -> sheet = Sheet.Gift
                         BookMenuAction.RecommendToFriend -> openRecommendToFriend()
                         is BookMenuAction.AwaitEdition -> viewModel.awaitEdition(action.format)
                         is BookMenuAction.StopAwaiting -> scope.launch { viewModel.stopAwaiting(action.edition) }
@@ -302,6 +306,7 @@ fun BookScreen(
             Sheet.Recommendation -> RecommendationSheet(book.recommendation, dismiss) { recommendation ->
                 failure(viewModel.setRecommendation(recommendation))
             }
+            Sheet.Gift -> GiftSheet(book.gift, dismiss) { gift -> failure(viewModel.setGift(gift)) }
             Sheet.Cover -> {
                 LaunchedEffect(Unit) { viewModel.loadCoverChoices() }
                 CoverPickerSheet(book, viewModel.coverChoices, viewModel.coverChoicesFailed, dismiss) { choice ->
@@ -373,6 +378,7 @@ private sealed interface Sheet {
     data object Genre : Sheet
     data object JoinSeries : Sheet
     data object Recommendation : Sheet
+    data object Gift : Sheet
     data object Cover : Sheet
     data object Progress : Sheet
     data object Rating : Sheet

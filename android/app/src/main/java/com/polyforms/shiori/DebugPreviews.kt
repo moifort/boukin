@@ -65,6 +65,7 @@ fun DebugPreviews(name: String) {
                 onEdit = {},
                 onEditGenre = {},
                 onEditRecommendation = {},
+                onEditGift = {},
                 onEditNote = {},
                 onEditField = {},
             )
@@ -203,7 +204,7 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.goodreads.components.pages.GoodreadsSourcePage(com.polyforms.shiori.features.goodreads.GoodreadsFixtures.summary, false, {}, {})
             }
             "settings" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
-                com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, false, "1.0", "1") {}
+                com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, com.polyforms.shiori.shared.NotificationAuthorization.AUTHORIZED, com.polyforms.shiori.features.settings.LibraryExportState.READY, "1.0", "1") {}
             }
             "friends" -> FriendsPreview(null)
             "friends-one" -> FriendsPreview("sophie")
@@ -475,6 +476,7 @@ fun DebugPreviews(name: String) {
                 onEdit = {},
                 onEditGenre = {},
                 onEditRecommendation = {},
+                onEditGift = {},
                 onEditNote = {},
                 onEditField = {},
                 completion = com.polyforms.shiori.features.book.components.pages.BookCompletion.LOADING,

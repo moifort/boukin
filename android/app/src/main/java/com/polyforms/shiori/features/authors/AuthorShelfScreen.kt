@@ -25,10 +25,10 @@ import com.polyforms.shiori.features.library.LibraryClient
 import com.polyforms.shiori.features.library.LibraryDestination
 import com.polyforms.shiori.features.library.LibraryDestinationScreen
 import com.polyforms.shiori.features.library.rememberBookQuickActions
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.PushedScrollAwayBar
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.rememberScrollAwayState
 import com.polyforms.shiori.shared.platform.currentNavigator
 
@@ -65,11 +65,9 @@ fun AuthorShelfScreen(
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
     LaunchedEffect(Unit) { loadReleases() }
-    LaunchedEffect(Unit) {
-        DataChanges.notices.collect {
-            scope.launch { viewModel.load(keepingDepth = true) }
-            scope.launch { loadReleases() }
-        }
+    ReloadsOnDataChange {
+        scope.launch { viewModel.load(keepingDepth = true) }
+        scope.launch { loadReleases() }
     }
 
     val bar = rememberScrollAwayState()

@@ -54,8 +54,8 @@ class MainActivity : ComponentActivity() {
         route(intent)
     }
 
-    /** A tapped alert opens the News tab, as on iOS; an invitation link asks before it is
-     *  taken up. An alert reaches here two ways: shown by [ShioriMessagingService] while the app
+    /** A tapped alert opens the page it links to, the home on what it told or the News tab, as on
+     *  iOS; an invitation link asks before it is taken up. An alert reaches here two ways: shown by [ShioriMessagingService] while the app
      *  is open, with [OPEN_NEWS], or shown by the system while it is closed, which hands the
      *  activity FCM's own extras. */
     private fun route(intent: Intent) {
@@ -66,9 +66,11 @@ class MainActivity : ComponentActivity() {
         }
         if (PushRegistrar.isTappedAlert(intent)) {
             val code = intent.getStringExtra("link")?.let { InvitationLink.code(android.net.Uri.parse(it)) }
-            if (code != null) {
-                invitations.tryEmit(code)
+            val home = PushRegistrar.homeRoute(intent.getStringExtra("link"), intent.getStringExtra(PushRegistrar.ALERT))
+            if (code != null || home != null) {
+                if (code != null) invitations.tryEmit(code) else if (home != null) widgetRoutes.tryEmit(home)
                 intent.removeExtra("link")
+                intent.removeExtra(PushRegistrar.ALERT)
                 intent.removeExtra(OPEN_NEWS)
                 intent.removeExtra("google.message_id")
                 return

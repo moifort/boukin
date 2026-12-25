@@ -9,6 +9,7 @@ import com.polyforms.shiori.features.discover.EditionOffer
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.ApiError
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookGift
 import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
@@ -284,6 +285,8 @@ class BookViewModel(
     suspend fun setFavorite(favorite: Boolean) = mutate(showing = { it.copy(favorite = favorite) }) { client.setFavorite(bookId, favorite) }
 
     suspend fun setRecommendation(recommendation: BookRecommendation?): Boolean = guarded { client.setRecommendation(bookId, recommendation) }
+
+    suspend fun setGift(gift: BookGift?): Boolean = guarded { client.setGift(bookId, gift) }
 
     suspend fun setNote(note: String?): Boolean {
         val before = book?.note

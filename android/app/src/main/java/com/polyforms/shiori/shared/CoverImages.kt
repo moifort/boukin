@@ -91,7 +91,7 @@ sealed interface CoverEffect {
 
 /**
  * A cover drawn through an effect, filling its frame. The effect is computed once, off the main
- * thread, and kept in memory (`CoverEffectTransformation`): a live blur on each cover of a
+ * thread, and kept in memory and on disk (`CoverEffectTransformation`): a live blur on each cover of a
  * scrolled page is paid on every frame, which is what made the iOS home lag on 2026-11-01.
  */
 @Composable
@@ -118,7 +118,7 @@ fun CoverEffectImage(url: String, effect: CoverEffect, modifier: Modifier = Modi
         null
     } else {
         val request = remember(key, effect, canvas) {
-            val transformation = CoverEffectTransformation(effect, canvas.width, canvas.height)
+            val transformation = CoverEffectTransformation(effect, canvas.width, canvas.height, CoverEffectStore(context.cacheDir.resolve("cover-effects"), key))
             // The source: iOS's 120 pixels for a wash, half as much again as the frame for a melt.
             val source = if (effect is CoverEffect.Melt) maxOf(canvas.width, canvas.height) * 3 / 2 else 120
             ImageRequest.Builder(context)

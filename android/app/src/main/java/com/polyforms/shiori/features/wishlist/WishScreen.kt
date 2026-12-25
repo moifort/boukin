@@ -10,6 +10,7 @@ import com.polyforms.shiori.features.discover.DiscoverClient
 import com.polyforms.shiori.features.discover.ReleaseCoverClient
 import com.polyforms.shiori.features.discover.ReleaseCoverPicker
 import com.polyforms.shiori.features.discover.ReleaseSaga
+import com.polyforms.shiori.features.influencers.InfluencerScreen
 import com.polyforms.shiori.features.wishlist.components.pages.WishPage
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.platform.ShioriAlert
@@ -45,6 +46,7 @@ fun WishScreen(
         onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },
         onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },
         onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
+        onOpenRecommender = { name -> navigator.push { InfluencerScreen(name) } },
     )
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)

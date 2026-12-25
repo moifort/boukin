@@ -30,13 +30,13 @@ import com.polyforms.shiori.features.series.components.pages.SeriesEditSheet
 import com.polyforms.shiori.features.series.components.pages.SeriesPage
 import com.polyforms.shiori.features.series.components.pages.VolumeCountSheet
 import com.polyforms.shiori.shared.BookFormat
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.AsyncToolbarButton
 import com.polyforms.shiori.shared.components.styles.IconGesture
 import com.polyforms.shiori.shared.components.styles.iconGesture
 import com.polyforms.shiori.shared.components.molecules.GeneratingPillHost
 import com.polyforms.shiori.shared.components.styles.Shiori
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.platform.currentNavigator
@@ -65,13 +65,9 @@ fun SeriesScreen(
         viewModel.buildCatalogueIfAwaiting()
     }
     LaunchedEffect(seriesId) { viewModel.loadReleases() }
-    LaunchedEffect(seriesId) {
-        DataChanges.notices.collect {
-            if (it == null) {
-                viewModel.load()
-                viewModel.loadReleases()
-            }
-        }
+    ReloadsOnWideChange {
+        viewModel.load()
+        viewModel.loadReleases()
     }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {

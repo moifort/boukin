@@ -35,6 +35,12 @@
  "Alertes": {
   "en": "Alerts"
  },
+ "Pas encore activées sur ce téléphone": {
+  "en": "Not turned on on this phone yet"
+ },
+ "Ce téléphone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver.": {
+  "en": "This phone does not allow notifications yet: none of these alerts can arrive."
+ },
  "Désactivées dans les réglages du téléphone": {
   "en": "Turned off in the phone's settings"
  },

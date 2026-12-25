@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.PreviewSurface
+import com.polyforms.shiori.shared.components.styles.everyEffectFrame
 import com.polyforms.shiori.shared.components.styles.reduceMotion
 import kotlin.math.PI
 
@@ -61,11 +62,9 @@ private fun ShaderOrb(drawn: Dp) {
             return@LaunchedEffect
         }
         val start = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { now ->
-                val turn = (((now - start) / 1e9f) / PERIOD_SECONDS) % 1f
-                phase = (FIRST_PHASE + turn * 2f * PI.toFloat()) % (2f * PI.toFloat())
-            }
+        everyEffectFrame { now ->
+            val turn = (((now - start) / 1e9f) / PERIOD_SECONDS) % 1f
+            phase = (FIRST_PHASE + turn * 2f * PI.toFloat()) % (2f * PI.toFloat())
         }
     }
     Canvas(Modifier.requiredSize(drawn)) {

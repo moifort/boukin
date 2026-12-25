@@ -68,6 +68,9 @@ class HomeViewModel(
      * book, the wish, the edition awaited — which its capsule takes back.
      */
     private val recommendationTakes = mutableMapOf<String, Pair<RecommendationTake, String>>()
+    /** The wishlist's latest books, the rail under the pile. */
+    var wishes by mutableStateOf(LatestWishes())
+        private set
     var isLookingUpDiscoveries by mutableStateOf(false)
         private set
     var isLoading by mutableStateOf(false)
@@ -167,20 +170,34 @@ class HomeViewModel(
         errorMessage = null
         val fetchedReleases = async { fetchReleases() }
         val recommended = async { runCatching { client.recommendations() }.getOrNull() }
+        val wished = async { runCatching { client.latestWishes() }.getOrNull() }
         try {
             val started = System.currentTimeMillis()
             val fetched = fetchTop()
             dashboardAt = started
             dashboard = fetched
             loaded = true
-            publishWidgets()
             cache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
             scope.launch { lookUpDiscoveriesIfDue() }
         } catch (error: Exception) {
             if (!isCancellation(error)) errorMessage = reportError(error)
         }
-        keep(fetchedReleases.await())
+        keep(fetchedReleases.await(), publish = false)
         recommended.await()?.let { recommendations = it }
+        wished.await()?.let { wishes = it }
+        // Once, on everything the load brought: each publication redraws every widget.
+        publishWidgets()
+    }
+
+    /** The wishes alone, when one was made or dropped: the figures around them have not moved. */
+    suspend fun reloadWishes() {
+        try {
+            wishes = client.latestWishes()
+        } catch (error: Exception) {
+            // The rail on screen stays.
+            if (isCancellation(error)) throw error
+            reportError(error)
+        }
     }
 
     /**
@@ -237,7 +254,7 @@ class HomeViewModel(
         }
         if (top != null) {
             discoveriesRead = true
-            show(top.discoveries)
+            show(top.discoveries, publish = false)
             showPopular(top.popular)
             prompts = top.prompts
             return@coroutineScope top.dashboard
@@ -247,10 +264,10 @@ class HomeViewModel(
         client.dashboard()
     }
 
-    private fun keep(fetched: List<HomeRelease>?) {
+    private fun keep(fetched: List<HomeRelease>?, publish: Boolean = true) {
         fetched ?: return
         releases = fetched
-        publishWidgets()
+        if (publish) publishWidgets()
         releasesCache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
     }
 
@@ -284,9 +301,9 @@ class HomeViewModel(
         }
     }
 
-    private fun show(found: MonthlyDiscoveries) {
+    private fun show(found: MonthlyDiscoveries, publish: Boolean = true) {
         discoveries = keepingTaken(found)
-        publishWidgets()
+        if (publish) publishWidgets()
         discoveriesCache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(found) } }
     }
 
@@ -355,19 +372,38 @@ class HomeViewModel(
 
     suspend fun reloadReleases() = keep(fetchReleases())
 
+    /**
+     * The sections in one request, which reads the library once for them. Should it fail, they are
+     * asked one by one: null when either format of the rows could not be read, the editions awaited
+     * left out when theirs could not.
+     */
+    private suspend fun fetchReleaseSources(): HomeReleaseSources? {
+        try {
+            client.releaseSources()?.let { return it }
+        } catch (error: Exception) {
+            if (isCancellation(error)) throw error
+        }
+        return coroutineScope {
+            val books = async { runCatching { client.discovery(ReleaseFormat.BOOK) }.getOrNull() }
+            val audiobooks = async { runCatching { client.discovery(ReleaseFormat.AUDIOBOOK) }.getOrNull() }
+            val recordings = async { runCatching { client.awaited(ReleaseFormat.AUDIOBOOK) }.getOrNull() }
+            val translations = async { runCatching { client.awaited(ReleaseFormat.BOOK) }.getOrNull() }
+            HomeReleaseSources(
+                books = books.await() ?: return@coroutineScope null,
+                audiobooks = audiobooks.await() ?: return@coroutineScope null,
+                awaited = (recordings.await() ?: emptyList()) + (translations.await() ?: emptyList()),
+            )
+        }
+    }
+
     /** The month's last releases and the coming ones, of the sagas followed and the editions awaited. */
-    private suspend fun fetchReleases(): List<HomeRelease>? = coroutineScope {
-        val books = async { runCatching { client.discovery(ReleaseFormat.BOOK) }.getOrNull() }
-        val audiobooks = async { runCatching { client.discovery(ReleaseFormat.AUDIOBOOK) }.getOrNull() }
-        val recordings = async { runCatching { client.awaited(ReleaseFormat.AUDIOBOOK) }.getOrNull() }
-        val translations = async { runCatching { client.awaited(ReleaseFormat.BOOK) }.getOrNull() }
-        val bookPage = books.await() ?: return@coroutineScope null
-        val audioPage = audiobooks.await() ?: return@coroutineScope null
-        val rows = bookPage.rows + audioPage.rows
-        val awaited = (recordings.await() ?: emptyList()) + (translations.await() ?: emptyList())
+    private suspend fun fetchReleases(): List<HomeRelease>? {
+        val sources = fetchReleaseSources() ?: return null
+        val rows = sources.books.rows + sources.audiobooks.rows
+        val awaited = sources.awaited
         val collator = Collator.getInstance()
         val recentVolumes = rows.flatMap { saga -> saga.recent.map { HomeRelease.Volume(DiscoveryVolume(saga, it)) } }
-        val since = LocalDate.now().minusDays(RECENT_DAYS).toString()
+        val since = recentSince()
         val recentAwaited = awaited
             .filter { edition -> edition.state == AwaitedState.AVAILABLE && edition.date?.let { it.length == 10 && it >= since } == true }
             .map { HomeRelease.Awaited(it) }
@@ -385,8 +421,7 @@ class HomeViewModel(
             }
             .sortedWith { a, b -> if (a.second != b.second) a.second.compareTo(b.second) else collator.compare(a.first.name, b.first.name) }
             .map { it.first }
-        val announced = favouriteAuthorsNews(bookPage.authors, audioPage.authors, awaited)
-        withFavouriteAuthorsNews(recent.take(RELEASES_SHOWN) + upcoming.take(RELEASES_SHOWN), announced, today)
+        return withFavouriteAuthorsNews(recent.take(RELEASES_SHOWN) + upcoming.take(RELEASES_SHOWN), sources.announced, today, since)
     }
 
     suspend fun awaitOpening() {
@@ -486,7 +521,7 @@ class HomeViewModel(
         private const val SEARCH_POLL_MILLIS = 5_000L
         private const val SEARCH_POLLS = 40
         private const val RELEASES_SHOWN = 10
-        private const val RECENT_DAYS = 30L
+
 
         fun selectionIsDue(discoveries: MonthlyDiscoveries?, now: Instant = Instant.now()): Boolean {
             if (discoveries == null || discoveries.month != MonthlyDiscoveries.month(now)) return true

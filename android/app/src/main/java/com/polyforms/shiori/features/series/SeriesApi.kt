@@ -182,6 +182,7 @@ val FollowedSeriesRow.asFollowed: FollowedSeries
         isAudio = audio,
         saga = saga,
         author = author,
+        authorKey = authorKey,
         language = language?.asDomain,
         state = state?.asDomain,
         genre = genre?.asDomain,

@@ -102,7 +102,7 @@ object NewsApi {
     }
 }
 
-private val NarratorNewsFields.asNews: NarratorNews
+internal val NarratorNewsFields.asNews: NarratorNews
     get() = NarratorNews(id, narratorKey, narrator, title, authors, date, coverUrl, BookFormat.AUDIOBOOK, language?.asDomain)
 
 val UpcomingReleaseFields.asDomain: UpcomingRelease?

@@ -250,6 +250,10 @@ data class SeriesMembership(
 @Serializable
 data class BookRecommendation(val recommenderName: String? = null, val comment: String? = null)
 
+/** Who gave the book, and the words that came with it. */
+@Serializable
+data class BookGift(val giverName: String? = null, val message: String? = null)
+
 /**
  * How a book reached the library, recorded once when it was added: the screen, the share or the
  * import it came from. Absent on books added before origins were recorded.
@@ -321,6 +325,7 @@ data class Book(
     val favorite: Boolean = false,
     val note: String? = null,
     val recommendation: BookRecommendation? = null,
+    val gift: BookGift? = null,
     /** How the book reached the library; null on books added before it was kept. */
     val origin: BookOrigin? = null,
     val hidden: Boolean = false,
@@ -634,6 +639,8 @@ data class FollowedSeries(
     val isCatalogued: Boolean = false,
     val opinion: SeriesOpinion? = null,
     val announced: DiscoveredVolume? = null,
+    /** The key of `author`'s page, as the server folds it. Null without an author, and in a list kept before the server said it. */
+    val authorKey: String? = null,
 ) {
     val id: String get() = seriesId
 }

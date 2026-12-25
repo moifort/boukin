@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import com.polyforms.shiori.shared.platform.TabItem
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import java.time.Duration
 import java.time.Instant
 
 enum class TabSelection {
@@ -128,6 +129,15 @@ val LocalAppRouter = staticCompositionLocalOf { AppRouter() }
 /** Whether the tab the calling screen is in is the one shown: false while it waits under another. */
 val LocalTabIsShown = compositionLocalOf { true }
 
+/** How long the app must have been away for its return to read the open screens again. */
+object Absence {
+    val refreshDelay: Duration = Duration.ofSeconds(60)
+
+    /** A brief switch to another app, or a lock and unlock, does not wake the network. */
+    fun callsForReload(leftAt: Instant?, now: Instant): Boolean =
+        leftAt != null && Duration.between(leftAt, now) >= refreshDelay
+}
+
 /**
  * The app once signed in: four tabs, each its own navigation stack kept alive, and the scan
  * button detached at the bar's end, which opens the add sheet rather than a tab. The bar folds
@@ -144,7 +154,7 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
     // A return to the front after a while: every open screen reads again, as on iOS.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (backgroundedAt == null) backgroundedAt = Instant.now() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        if (backgroundedAt != null) DataChanges.post(null)
+        if (Absence.callsForReload(backgroundedAt, Instant.now())) DataChanges.post(null)
         backgroundedAt = null
     }
 

@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.news
 
 import com.polyforms.shiori.features.authors.AuthorDestination
+import com.polyforms.shiori.features.authors.AuthorWork
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.DiscoverApi
@@ -12,7 +13,8 @@ import com.polyforms.shiori.shared.BookFormat
 
 /**
  * What a release of "À venir" opens: a saga's next volume on its announced page, an edition
- * awaited on its page, an author's work on the author, a narrator's recording on the narrator.
+ * awaited on its page, an author's work on its own page (the author when the work has no title yet),
+ * a narrator's recording on the narrator.
  *
  * Never awaited before a push: a tap pushes `UpcomingReleaseScreen`, which looks the release up
  * behind its loader.
@@ -21,6 +23,9 @@ sealed interface UpcomingReleaseDestination {
     data class Announced(val volume: DiscoveryVolume) : UpcomingReleaseDestination
     data class Awaited(val edition: AwaitedEdition) : UpcomingReleaseDestination
     data class Author(val author: AuthorDestination) : UpcomingReleaseDestination
+
+    /** A work an author's watch announced, on the page any of the author's works opens on. */
+    data class Work(val work: AuthorWork, val author: AuthorDestination) : UpcomingReleaseDestination
     data class Narrator(val narrator: NarratorDestination) : UpcomingReleaseDestination
 
     /** What the release watches hold, looked up without any web search. */
@@ -37,13 +42,28 @@ sealed interface UpcomingReleaseDestination {
     }
 
     companion object {
+        /** The author a release of a hearted author names, as its author line opens them. Null for a release that names no author's page. */
+        fun author(release: UpcomingRelease): AuthorDestination? = release.author?.let { AuthorDestination(it.key, it.name) }
+
         /**
          * What the release itself names, with nothing to fetch: an author's page, a narrator's.
          * Null for a volume or an edition, which the release watches hold.
          */
         fun immediate(release: UpcomingRelease): UpcomingReleaseDestination? = when (release.source) {
             ReleaseSource.SAGA, ReleaseSource.AWAITED -> null
-            ReleaseSource.AUTHOR -> release.author?.let { Author(AuthorDestination(it.key, it.name)) }
+            ReleaseSource.AUTHOR -> author(release)?.let { author ->
+                val title = release.title ?: return@let Author(author)
+                Work(
+                    AuthorWork(
+                        title = title,
+                        publishedIn = release.date?.take(4)?.toIntOrNull(),
+                        coverURL = release.coverURL,
+                        language = release.language,
+                        format = if (release.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else null,
+                    ),
+                    author,
+                )
+            }
             ReleaseSource.NARRATOR -> {
                 // "narrator~<narrator key>~<title>".
                 val parts = release.id.split("~")

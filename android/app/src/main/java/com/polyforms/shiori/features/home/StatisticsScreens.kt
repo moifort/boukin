@@ -35,10 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.book.BookScreen
 import com.polyforms.shiori.features.library.LibraryRequest
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.styles.Shiori
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.currentNavigator
 import com.polyforms.shiori.shared.reportError
@@ -52,7 +52,7 @@ import com.polyforms.shiori.shared.reportError
 fun HomeStatisticsScreen(dashboard: Dashboard?, onShowLibrary: (LibraryRequest) -> Unit, model: StatisticsViewModel) {
     val navigator = currentNavigator
     LaunchedEffect(Unit) { model.loadYears() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { model.loadYears() } }
+    ReloadsOnDataChange { model.loadYears() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (dashboard != null) {
             StatisticsPage(dashboard, model.years) { action ->
@@ -81,7 +81,7 @@ fun GenreInsightsScreen(model: StatisticsViewModel) {
     LaunchedEffect(Unit) { model.loadGenres() }
     // The covers come from the statistics' years, read already when the page is opened from there.
     LaunchedEffect(Unit) { if (model.years == null) model.loadYears() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { model.loadGenres() } }
+    ReloadsOnDataChange { model.loadGenres() }
     // Dark in both schemes: the statistics' wall continues behind the genres.
     ShioriTheme(dark = true) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {

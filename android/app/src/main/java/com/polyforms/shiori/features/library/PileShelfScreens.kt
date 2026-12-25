@@ -27,10 +27,10 @@ import com.polyforms.shiori.features.series.upNext
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistFormatMenu
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.isCancellation
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.ScrollAwayBar
 import com.polyforms.shiori.shared.platform.currentNavigator
 import com.polyforms.shiori.shared.platform.rememberScrollAwayState
@@ -68,7 +68,7 @@ fun PileBooksScreen(view: ShelvesView, initialGenre: BookGenre? = null, initialR
         }
     }
     LaunchedEffect(Unit) { if (entries.isEmpty()) load() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { scope.launch { load() } } }
+    ReloadsOnDataChange { load() }
 
     // The pills: the genres left once the reason is picked; none on a genre page.
     fun genres(): List<BookGenre> {
@@ -121,7 +121,7 @@ fun PileSeriesScreen(view: ShelvesView = ShelvesView(), initialGenre: BookGenre?
     var genre by remember { mutableStateOf(view.genre ?: initialGenre) }
     var format by remember { mutableStateOf(view.format) }
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { scope.launch { viewModel.load() } } }
+    ReloadsOnDataChange { viewModel.load() }
 
     // The sagas being read with a volume to read next, "Séries à continuer".
     val toContinue = viewModel.series.filter { !it.isSetAside }.upNext.map { it.first }

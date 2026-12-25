@@ -45,7 +45,7 @@ class LibraryShelvesViewModel(
     }
 
     private fun cache(view: ShelvesView) =
-        if (caching) SnapshotCache("library-shelves-${view.cacheKey}", 1, LibraryShelves.serializer()) else null
+        if (caching) SnapshotCache("library-shelves-${view.cacheKey}", 2, LibraryShelves.serializer()) else null
 
     suspend fun select(format: BookFormat?) {
         if (view.format == format) return

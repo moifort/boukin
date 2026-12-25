@@ -84,7 +84,7 @@ fun PortraitPickerSheet(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             val colors = Shiori.colors
             when {
-                choices != null && offered.isEmpty() -> Message(L("Aucun portrait trouvé pour cet auteur. Collez l'adresse d'une image."))
+                choices != null && offered.isEmpty() -> Message(L("Aucun portrait trouvé. Collez l'adresse d'une image."))
                 choices != null -> offered.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         row.forEach { choice ->
@@ -164,7 +164,7 @@ private fun Tile(initials: String, choice: PortraitChoice, isPicked: Boolean, on
             }
         }
         Text(
-            label(choice.source),
+            choice.network?.label ?: label(choice.source),
             style = Shiori.type.caption,
             color = if (isPicked) colors.label else colors.secondaryLabel,
             maxLines = 1,
