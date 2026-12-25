@@ -2,6 +2,7 @@ import { ApolloServer, type ApolloServerPlugin } from '@apollo/server'
 import { unwrapResolverError } from '@apollo/server/errors'
 import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default'
 import { GraphQLError } from 'graphql'
+import { lostCoversDrawnFromCopies } from '~/domain/cover-copy/infrastructure/graphql/lost-covers'
 import { discoveryProjectionInvalidation } from '~/domain/discovery/infrastructure/graphql/projection-invalidation'
 import type { GraphQLContext } from '~/domain/shared/graphql/builder'
 import { logBootSteps, recordBootStep, resetBootClock } from '~/system/boot-marks'
@@ -97,6 +98,7 @@ export const createApolloServer = async (): Promise<ApolloServer<GraphQLContext>
     sentryErrorCapture,
     operationMetrics,
     discoveryProjectionInvalidation,
+    lostCoversDrawnFromCopies,
   ]
   // Dev-only: serve the embedded Apollo Sandbox on GET /graphql (Accept: text/html).
   if (import.meta.dev) plugins.push(ApolloServerPluginLandingPageLocalDefault({ embed: true }))

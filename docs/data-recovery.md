@@ -13,6 +13,7 @@ the Deploy workflow (since 2026-10-19, commit 5dc4f24).
 | Delete protection (`DELETE_PROTECTION_ENABLED`) | Deleting the `(default)` database from the console, `gcloud` or a script | — |
 | Point-in-time recovery (`POINT_IN_TIME_RECOVERY_ENABLED`) | Documents deleted or overwritten by a bug, a migration, a bad command | 7 days, to the minute |
 | Terraform `deletion_policy = ABANDON` (provider default) | `terraform destroy` leaves the database alone | — |
+| Spare copies of the covers and portraits (`keep-cover-copies`, nightly at 5:00) | An image its source stopped serving: drawn from `cover-copies/` in the bucket after three failed nights, from its source again once it answers | While something draws it, then 30 days |
 | GCP project soft delete (platform default) | Deleting the whole project | 30 days |
 
 **Not in place, on purpose:** scheduled Firestore backups, an export to a bucket in another

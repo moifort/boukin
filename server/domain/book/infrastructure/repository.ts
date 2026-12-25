@@ -28,6 +28,7 @@ import type {
   BookFormat,
   BookId,
   BookMedium,
+  CoverUrl,
   ReadingStatus,
   RecommenderKey,
   ShelfBook,
@@ -65,6 +66,7 @@ import {
   transactionally,
   withoutAbsentFields,
 } from '~/utils/firestore'
+import { isPresent } from '~/utils/input'
 
 // One flat collection for every reader, never a subcollection: a book carries its
 // owner in `userId`, and a library is an equality query on that field, which the
@@ -464,6 +466,18 @@ export const findShelfPage = async (
   const rows = seen(snapshot.docs.map((doc) => asBook(doc.data())))
   return { books: rows.slice(0, limit), hasMore: rows.length > limit }
 }
+
+/** Every image address the libraries hold: the covers picked, the Kindle's and
+ *  the publishers', whichever is drawn now. For the nightly pass that copies
+ *  them, which reads every book. */
+export const findCoverUrls = async (): Promise<CoverUrl[]> =>
+  (await books().select('chosenCover', 'kindleCoverUrl', 'publishedCoverUrl').get()).docs.flatMap(
+    (doc) => {
+      const { chosenCover, kindleCoverUrl, publishedCoverUrl } = doc.data() as Partial<Book>
+      const chosen = chosenCover?.source === 'url' ? chosenCover.url : undefined
+      return [chosen, kindleCoverUrl, publishedCoverUrl].filter(isPresent)
+    },
+  )
 
 // The id alone reaches any reader's book now that the collection is shared, so
 // a book owned by someone else answers exactly like one that does not exist.

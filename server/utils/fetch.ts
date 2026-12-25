@@ -9,6 +9,23 @@ export const isTimeout = (error: unknown): boolean =>
  *  refuse those that don't. */
 export const USER_AGENT = 'Boukin/1.0 (https://github.com/moifort/boukin)'
 
+/** The body, or undefined past `maxBytes`: read piece by piece and given up on
+ *  there, so an address that streams without end never fills the memory. */
+export const bodyWithin = async (
+  response: Response,
+  maxBytes: number,
+): Promise<Buffer | undefined> => {
+  const pieces: Uint8Array[] = []
+  let length = 0
+  for await (const piece of response.body ?? []) {
+    length += piece.length
+    // Leaving the loop cancels the stream.
+    if (length > maxBytes) return undefined
+    pieces.push(piece)
+  }
+  return Buffer.concat(pieces)
+}
+
 /** A JSON answer fetched under the server's name. Throws on an answer that is not a
  *  success, naming the host and the status; the caller decides what a failure
  *  means, and gives the timeout as `signal`. */

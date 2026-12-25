@@ -100,6 +100,36 @@ resource "google_cloud_scheduler_job" "sync_kindle_libraries" {
   depends_on = [google_project_service.apis]
 }
 
+# Copies each night the covers and faces the app draws from other people's
+# servers, checks that those servers still answer, and has an image drawn from
+# its copy once its source failed three nights. After the Audible and Kindle
+# passes, whose new books' covers it copies. No model call. Idempotent.
+resource "google_cloud_scheduler_job" "keep_cover_copies" {
+  project   = google_project.this.project_id
+  region    = var.region
+  name      = "keep-cover-copies"
+  schedule  = "0 5 * * *"
+  time_zone = "Europe/Paris"
+
+  # The job stops on its own before the service's 180s ceiling.
+  attempt_deadline = "180s"
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.server.uri}/admin/keep-cover-copies"
+    oidc_token {
+      service_account_email = google_service_account.admin_invoker.email
+      audience              = local.self_url
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 # Keeps Découvrir and the sagas' release dates fresh: each hourly run reads again
 # the libraries last read a day ago, then looks up on the web the sagas anybody
 # follows whose watch is a week old, until two minutes are spent, so the work is

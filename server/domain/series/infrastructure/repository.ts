@@ -1,3 +1,4 @@
+import type { CoverUrl } from '~/domain/book/types'
 import { seriesIdOf } from '~/domain/series/primitives'
 import type { Series, SeriesEdition as Edition, SeriesMiss } from '~/domain/series/types'
 import { db } from '~/system/firebase'
@@ -21,6 +22,14 @@ const series = () => db().collection('series').withConverter(genericDataConverte
 const documentIdOf = ({ saga, language }: Edition) => seriesIdOf(saga, language)
 const cacheKeyOf = (id: string) => `series:${id}`
 const cacheKey = (edition: Edition) => cacheKeyOf(documentIdOf(edition))
+
+/** Every cover the catalogues draw, for the nightly pass that copies them. */
+export const findCoverUrls = async (): Promise<CoverUrl[]> =>
+  (await series().select('volumes').get()).docs.flatMap((doc) =>
+    ((doc.data() as Partial<Series>).volumes ?? []).flatMap(({ covers }) =>
+      Object.values(covers ?? {}),
+    ),
+  )
 
 export const findById = (edition: Edition): Promise<Series | undefined> =>
   memoizedPerRequest(cacheKey(edition), async () => {

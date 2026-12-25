@@ -1,6 +1,9 @@
+import type { PortraitUrl } from '~/domain/author/types'
+import type { CoverUrl } from '~/domain/book/types'
 import type { Narrator, NarratorKey } from '~/domain/narrator/types'
 import { db } from '~/system/firebase'
 import { genericDataConverter, oneDocumentByKey } from '~/utils/firestore'
+import { isPresent } from '~/utils/input'
 
 // A single global collection, as `authors` is: a narrator's face is a fact
 // about the world with no reference to any reader, so one document serves
@@ -19,3 +22,11 @@ export const { findByKey, findManyByKeys, revise } = oneDocumentByKey<NarratorKe
   collection: narrators,
   cacheKeyOf: (key) => `narrators:${key}`,
 })
+
+/** Every face and cover the narrators' pages draw, for the nightly pass that
+ *  copies them. */
+export const findImageUrls = async (): Promise<(CoverUrl | PortraitUrl)[]> =>
+  (await narrators().select('portraitUrl', 'recordings').get()).docs.flatMap((doc) => {
+    const { portraitUrl, recordings } = doc.data() as Partial<Narrator>
+    return [portraitUrl, ...(recordings ?? []).map(({ coverUrl }) => coverUrl)].filter(isPresent)
+  })

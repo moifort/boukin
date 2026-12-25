@@ -7,11 +7,18 @@ import type {
   EditionPassState,
   EditionWatch,
 } from '~/domain/awaited-edition/types'
-import type { Book } from '~/domain/book/types'
+import type { Book, CoverUrl } from '~/domain/book/types'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { UserId } from '~/domain/shared/types'
+import { isPresent } from '~/utils/input'
 
 export namespace AwaitedEditionQuery {
+  /** Every cover the awaited editions hold, for the copies kept of them. */
+  export const coversKept = async (): Promise<CoverUrl[]> =>
+    (await repository.findAll()).flatMap(({ source }) =>
+      [source.coverUrl, source.catalogueCoverUrl].filter(isPresent),
+    )
+
   export const byId = (userId: UserId, id: AwaitedEditionId): Promise<AwaitedEdition | undefined> =>
     repository.findById(userId, id)
 

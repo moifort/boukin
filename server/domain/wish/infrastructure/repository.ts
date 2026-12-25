@@ -1,4 +1,5 @@
 import type { WriteBatch } from 'firebase-admin/firestore'
+import type { CoverUrl } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
 import type { Wish, WishId } from '~/domain/wish/types'
 import { db } from '~/system/firebase'
@@ -24,6 +25,12 @@ export const findAllByUser = (userId: UserId): Promise<Wish[]> =>
       return snapshot.docs.map((doc) => doc.data())
     },
     { shareInFlight: true },
+  )
+
+/** Every cover the wishlists draw, for the nightly pass that copies them. */
+export const findCoverUrls = async (): Promise<CoverUrl[]> =>
+  (await wishes().select('coverUrl').get()).docs.flatMap(
+    (doc) => (doc.data() as Partial<Wish>).coverUrl ?? [],
   )
 
 export const save = async (wish: Wish): Promise<Wish> => {

@@ -1,9 +1,13 @@
+import type { CoverUrl } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
 import { recommendingOriginOf } from '~/domain/wish/business-rules'
 import * as repository from '~/domain/wish/infrastructure/repository'
 import type { Wish, WishedBook, WishOrigin } from '~/domain/wish/types'
 
 export namespace WishQuery {
+  /** Every cover the wishlists draw, for the copies kept of them. */
+  export const coversKept = (): Promise<CoverUrl[]> => repository.findCoverUrls()
+
   export const byUser = (userId: UserId): Promise<Wish[]> => repository.findAllByUser(userId)
 
   /** Who recommended a story wished for — the friend it was seen at, whom a

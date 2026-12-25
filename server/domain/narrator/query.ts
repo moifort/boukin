@@ -1,12 +1,15 @@
 import { AuthorQuery } from '~/domain/author/query'
 import type { PortraitUrl } from '~/domain/author/types'
-import type { NarratorName } from '~/domain/book/types'
+import type { CoverUrl, NarratorName } from '~/domain/book/types'
 import * as favoriteRepository from '~/domain/narrator/infrastructure/favorite-repository'
 import * as repository from '~/domain/narrator/infrastructure/repository'
 import type { Narrator, NarratorKey } from '~/domain/narrator/types'
 import type { AuthorName, UserId } from '~/domain/shared/types'
 
 export namespace NarratorQuery {
+  /** Every face and cover the narrators' pages draw, for the copies kept of them. */
+  export const imagesKept = (): Promise<(CoverUrl | PortraitUrl)[]> => repository.findImageUrls()
+
   export const byKey = (key: NarratorKey): Promise<Narrator | undefined> =>
     repository.findByKey(key)
 

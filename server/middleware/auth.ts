@@ -58,6 +58,10 @@ export default defineEventHandler(async (event) => {
   // route verifies against Apple's root certificates before acting on anything.
   if (path.startsWith('/apple/notifications')) return
 
+  // The server's copy of an image whose source is gone. Image loaders send no
+  // token, and the picture was public where it came from.
+  if (path.startsWith('/covers/')) return
+
   // Development object store: the signed URL is the credential, exactly as it is
   // on the real bucket, and the routes behind it only exist in a dev build.
   if (import.meta.dev && path.startsWith('/dev/storage/')) return

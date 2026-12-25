@@ -10,9 +10,13 @@ import type {
   PortraitSource,
   PortraitUrl,
 } from '~/domain/author/types'
+import type { CoverUrl } from '~/domain/book/types'
 import type { AuthorName, UserId } from '~/domain/shared/types'
 
 export namespace AuthorQuery {
+  /** Every face and cover the authors' pages draw, for the copies kept of them. */
+  export const imagesKept = (): Promise<(CoverUrl | PortraitUrl)[]> => repository.findImageUrls()
+
   export const byKey = (key: AuthorKey): Promise<Author | undefined> => repository.findByKey(key)
 
   export const byKeys = (keys: readonly AuthorKey[]): Promise<Author[]> =>

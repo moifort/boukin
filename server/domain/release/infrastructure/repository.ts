@@ -14,6 +14,7 @@ import {
   transactionally,
   withoutAbsentFields,
 } from '~/utils/firestore'
+import { isPresent } from '~/utils/input'
 
 // Shared, holding no reference to any reader: keyed by the book, the format
 // and the language of the edition. The edition watch and the page's
@@ -28,6 +29,21 @@ const cacheKeyOf = (key: string) => `releases:${key}`
  *  request read the same documents. */
 export const findReleases = (keys: readonly string[]): Promise<Release[]> =>
   findDocumentsPerRequest(releases(), keys, cacheKeyOf)
+
+/** Every cover the releases draw — the one picked, the edition's, its
+ *  translation's, its descriptions' — for the nightly pass that copies them. */
+export const findCoverUrls = async (): Promise<CoverUrl[]> =>
+  (
+    await releases().select('chosenCover', 'found', 'translation', 'descriptions').get()
+  ).docs.flatMap((doc) => {
+    const { chosenCover, found, translation, descriptions } = doc.data() as Partial<Release>
+    return [
+      chosenCover?.url,
+      found?.coverUrl,
+      translation?.edition?.coverUrl,
+      ...Object.values(descriptions ?? {}).map(({ description }) => description.book.coverUrl),
+    ].filter(isPresent)
+  })
 
 /** The releases found out on a day between `since` and `until`, both
  *  included: one range query on `found.date`, which its automatic

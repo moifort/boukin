@@ -1,5 +1,6 @@
-# Photos: the covers a scan keeps of a reader's own copy of a book, and the
-# pictures readers choose for their avatar.
+# Photos: the covers a scan keeps of a reader's own copy of a book, the
+# pictures readers choose for their avatar, and the spare copies of the covers
+# drawn from other people's servers (cover-copies/).
 #
 # The bucket is private and stays private. Nothing in it is ever public, and the
 # app holds no Storage SDK: the backend writes the photos the app sends it, and

@@ -85,3 +85,9 @@ describe('the /admin/* gate', () => {
     expect((await call('/admin/migrate', 'Bearer static-admin-token')).status).toBe(401)
   })
 })
+
+describe('the copies of lost covers', () => {
+  test('are served to an image loader, which sends no token', async () => {
+    expect((await call('/covers/0123456789abcdef0123456789abcdef')).status).toBe(200)
+  })
+})
