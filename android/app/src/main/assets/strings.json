@@ -425,6 +425,9 @@
  "978…": {
   "en": "978…"
  },
+ "@pseudo": {
+  "en": "@handle"
+ },
  "Abandonner": {
   "en": "Drop"
  },
@@ -451,6 +454,9 @@
  },
  "Action impossible": {
   "en": "Couldn't do that"
+ },
+ "Activer les notifications": {
+  "en": "Turn On Notifications"
  },
  "Activité des amis": {
   "en": "Friends' activity"
@@ -514,6 +520,9 @@
  },
  "Ajoutez un auteur pour créer une nouvelle série.": {
   "en": "Add an author to create a new series."
+ },
+ "Ajoutez un premier livre pour l'exporter": {
+  "en": "Add a first book to export it"
  },
  "Ajoutez-y un livre depuis Découvrir ou chez un ami, ou guettez sa traduction.": {
   "en": "Add a book from Discover or a friend's shelf, or watch for its translation."
@@ -653,6 +662,9 @@
  "Aucun auteur préféré": {
   "en": "No favorite authors"
  },
+ "Aucun conseil dans la bibliothèque": {
+  "en": "No recommendations in the library"
+ },
  "Aucun coup de cœur": {
   "en": "No favourites"
  },
@@ -661,6 +673,9 @@
  },
  "Aucun genre renseigné": {
   "en": "No genres assigned"
+ },
+ "Aucun influenceur": {
+  "en": "No influencers"
  },
  "Aucun jour facturé": {
   "en": "No billed day"
@@ -679,6 +694,9 @@
  },
  "Aucun livre audio sur ce compte.": {
   "en": "No audiobooks on this account."
+ },
+ "Aucun livre conseillé par %@ dans votre bibliothèque.": {
+  "en": "No book recommended by %@ in your library."
  },
  "Aucun livre dans ce fichier": {
   "en": "No book in this file"
@@ -722,8 +740,8 @@
  "Aucun narrateur préféré": {
   "en": "No favorite narrators"
  },
- "Aucun portrait trouvé pour cet auteur. Collez l'adresse d'une image.": {
-  "en": "No portrait found for this author. Paste an image address."
+ "Aucun portrait trouvé. Collez l'adresse d'une image.": {
+  "en": "No portrait found. Paste the address of an image."
  },
  "Aucun résultat": {
   "en": "No results"
@@ -980,6 +998,9 @@
  "Ce livre n'est plus partagé.": {
   "en": "This book is no longer shared."
  },
+ "Ce qu'on vous a écrit ou dit…": {
+  "en": "What they wrote or said…"
+ },
  "Ce qu'on vous en a dit…": {
   "en": "What you were told about it…"
  },
@@ -1009,6 +1030,9 @@
  },
  "Ces séries ne sont plus suivies : elles n'apparaissent ni dans « Séries à continuer », ni dans les sorties, ni sur l'accueil. Leurs tomes restent dans la bibliothèque.": {
   "en": "These series are no longer followed: they appear neither in “Series to Continue”, nor in the releases, nor on the home screen. Their volumes stay in the library."
+ },
+ "Cet iPhone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver.": {
+  "en": "This iPhone does not allow notifications yet: none of these alerts can arrive."
  },
  "Cette adresse mène à une page, pas à une image. Ouvrez l'image de la couverture seule, puis copiez son adresse.": {
   "en": "This address leads to a page, not an image. Open the cover image on its own, then copy its address."
@@ -1175,6 +1199,9 @@
  "Compte Audible déconnecté": {
   "en": "Audible account disconnected"
  },
+ "Comptes": {
+  "en": "Accounts"
+ },
  "Conditions d’utilisation": {
   "en": "Terms of Use"
  },
@@ -1249,8 +1276,11 @@
   "fr": "Conseillé à %1$@ et %2$lld autres",
   "en": "Recommended to %@ and %lld others"
  },
- "Conseillés par vos amis": {
-  "en": "Recommended by friends"
+ "Conseillés": {
+  "en": "Recommended"
+ },
+ "Conseils": {
+  "en": "Recommendations"
  },
  "Conseils d'amis": {
   "en": "Friends' recommendations"
@@ -1353,6 +1383,9 @@
  },
  "Date": {
   "en": "Date"
+ },
+ "Date d’ajout": {
+  "en": "Date added"
  },
  "Dates de lecture": {
   "en": "Reading dates"
@@ -1619,6 +1652,9 @@
  "Est-ce le même livre ?": {
   "en": "Is it the same book?"
  },
+ "Exporter ma bibliothèque": {
+  "en": "Export my library"
+ },
  "Facturation indisponible": {
   "en": "Billing unavailable"
  },
@@ -1654,6 +1690,9 @@
  },
  "Fiche indisponible": {
   "en": "Page unavailable"
+ },
+ "Fichier CSV, pour tableur ou autre app": {
+  "en": "CSV file, for a spreadsheet or another app"
  },
  "Fifi Brindacier": {
   "en": "Pippi Longstocking"
@@ -1939,6 +1978,12 @@
  "Indisponible": {
   "en": "Unavailable"
  },
+ "Influenceurs": {
+  "en": "Influencers"
+ },
+ "Influenceurs indisponibles": {
+  "en": "Influencers unavailable"
+ },
  "Informations": {
   "en": "Details"
  },
@@ -2001,6 +2046,9 @@
  },
  "Je t'ouvre ma bibliothèque sur Boukin": {
   "en": "I'm opening my library to you on Boukin"
+ },
+ "Je te l'offre.": {
+  "en": "This one's for you."
  },
  "Je te le conseille.": {
   "en": "I recommend it."
@@ -2083,6 +2131,9 @@
  "La Créature": {
   "en": "The Creature"
  },
+ "La biographie compte au plus 400 caractères.": {
+  "en": "The biography holds 400 characters at most."
+ },
  "La durée s'écrit comme 14h30, 14 h ou 45 min.": {
   "en": "Write the duration as 14h30, 14h or 45 min."
  },
@@ -2148,6 +2199,9 @@
  },
  "Le fichier n'a pas pu être lu.": {
   "en": "The file could not be read."
+ },
+ "Le fichier n'a pas pu être préparé. Réessayez.": {
+  "en": "The file couldn't be prepared. Try again."
  },
  "Le fichier se prépare, quelques minutes pour une grande bibliothèque.": {
   "en": "The file gets ready, a few minutes for a large library."
@@ -2237,6 +2291,9 @@
  "Les auteurs de vos livres apparaîtront ici.": {
   "en": "The authors of your books will appear here."
  },
+ "Les comptes des captures d’écran scannées apparaîtront ici.": {
+  "en": "Accounts from scanned screenshots will appear here."
+ },
  "Les découvertes de %@": {
   "en": "%@’s discoveries"
  },
@@ -2248,6 +2305,9 @@
  },
  "Les livres audio en cours et à lire s'enchaîneront ici, une fois ce livre fini.": {
   "en": "The audiobooks under way and on your pile will follow here once this one ends."
+ },
+ "Les livres conseillés par %@ et ajoutés à la pile s'affichent ici.": {
+  "en": "Books recommended by %@ and added to the pile show here."
  },
  "Les livres de « %@ » rejoindront la série choisie, à leur numéro de tome.": {
   "en": "The books of “%@” will join the chosen series, at their volume number."
@@ -2338,6 +2398,9 @@
  },
  "Livre introuvable": {
   "en": "Book not found"
+ },
+ "Livre offert": {
+  "en": "Gifted book"
  },
  "Livres": {
   "en": "Books"
@@ -2690,6 +2753,9 @@
  "Notifications désactivées": {
   "en": "Notifications turned off"
  },
+ "Notifications pas encore activées": {
+  "en": "Notifications not turned on yet"
+ },
  "Noté %lld sur 5 par %@": {
   "fr": "Noté %1$lld sur 5 par %2$@",
   "en": "Rated %1$lld out of 5 by %2$@"
@@ -2730,6 +2796,15 @@
  "Obélix": {
   "en": "Obelix"
  },
+ "Offert": {
+  "en": "A gift"
+ },
+ "Offert par": {
+  "en": "Gift from"
+ },
+ "Offert par %@": {
+  "en": "Gift from %@"
+ },
  "Open Library": {
   "en": "Open Library"
  },
@@ -2765,6 +2840,9 @@
  },
  "Ouvrez la page d'export": {
   "en": "Open the export page"
+ },
+ "Ouvrir %@": {
+  "en": "Open %@"
  },
  "Ouvrir Goodreads": {
   "en": "Open Goodreads"
@@ -2841,6 +2919,9 @@
  },
  "Pas encore": {
   "en": "Not yet"
+ },
+ "Pas encore activées sur cet iPhone": {
+  "en": "Not turned on on this iPhone yet"
  },
  "Pas encore annoncé": {
   "en": "Not announced yet"
@@ -3079,6 +3160,9 @@
  "Préparation de votre import": {
   "en": "Preparing your import"
  },
+ "Préparation du fichier…": {
+  "en": "Preparing the file…"
+ },
  "Préquelle": {
   "en": "Prequel"
  },
@@ -3223,6 +3307,9 @@
  "Retirer la note": {
   "en": "Remove the rating"
  },
+ "Retirer le cadeau": {
+  "en": "Remove gift"
+ },
  "Retirer le conseil": {
   "en": "Remove the recommendation"
  },
@@ -3330,6 +3417,9 @@
  },
  "Saisir le titre": {
   "en": "Type the title"
+ },
+ "Sans conseil": {
+  "en": "No recommendation"
  },
  "Sans couverture": {
   "en": "Without a cover"
@@ -3734,6 +3824,9 @@
  "Tous les auteurs": {
   "en": "All authors"
  },
+ "Tous les influenceurs": {
+  "en": "All influencers"
+ },
  "Tous les narrateurs": {
   "en": "All narrators"
  },
@@ -3788,6 +3881,9 @@
  "Tranches bien lisibles, ou couvertures posées à plat.": {
   "en": "Spines clearly readable, or covers laid flat."
  },
+ "Trier par": {
+  "en": "Sort by"
+ },
  "Type": {
   "en": "Type"
  },
@@ -3829,6 +3925,9 @@
  },
  "Un livre que vous avez aussi en papier garde une seule fiche.": {
   "en": "A book you also own in print keeps one record."
+ },
+ "Un mot avec le cadeau ?": {
+  "en": "A note with the gift?"
  },
  "Un titre, l'IA cherche le reste": {
   "en": "A title, AI finds the rest"
@@ -3916,6 +4015,9 @@
  },
  "Vos dates de lecture": {
   "en": "Your reading dates"
+ },
+ "Vos données": {
+  "en": "Your data"
  },
  "Vos ebooks": {
   "en": "Your ebooks"
@@ -4105,6 +4207,9 @@
  },
  "commencé aujourd'hui": {
   "en": "started today"
+ },
+ "conseils": {
+  "en": "recommended"
  },
  "coups de cœur": {
   "en": "favorites"
