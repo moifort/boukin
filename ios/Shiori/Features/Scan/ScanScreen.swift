@@ -27,6 +27,12 @@ struct ScanScreen: View {
             }
         }
 
+        /// Whether the pass begins on the viewfinder: the other starts bring
+        /// what to analyse with them.
+        var opensCamera: Bool {
+            if case .camera = self { true } else { false }
+        }
+
         var id: String {
             switch self {
             case .camera: "camera"
@@ -82,7 +88,9 @@ struct ScanScreen: View {
         self.onAddedSeries = onAddedSeries ?? { _ in }
         self.onWished = onWished
         self.client = client
-        _viewModel = State(initialValue: ScanViewModel(origin: origin ?? start.origin, client: client))
+        _viewModel = State(initialValue: ScanViewModel(
+            origin: origin ?? start.origin, opensCamera: start.opensCamera, client: client
+        ))
     }
 
     var body: some View {
@@ -255,7 +263,9 @@ struct ScanScreen: View {
             UIImage(data: data)
                 .flatMap { $0.resized(maxDimension: 1000).jpegData(compressionQuality: 0.8) }
         }.value
-        guard let jpeg else { return }
+        // Closed meanwhile: no analysis is paid for.
+        guard !Task.isCancelled else { return }
+        guard let jpeg else { return viewModel.photoIsUnreadable() }
         await viewModel.capture(jpeg)
     }
 }

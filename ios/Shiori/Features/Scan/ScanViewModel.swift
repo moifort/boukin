@@ -20,7 +20,7 @@ final class ScanViewModel {
         case failed
     }
 
-    private(set) var step: Step = .camera
+    private(set) var step: Step
     /// The shot being analysed, kept so a failed analysis can be run again on
     /// it, and so the waiting screen can show the reader their own cover under
     /// the scan rather than a generic loader.
@@ -59,10 +59,19 @@ final class ScanViewModel {
     private let client: ScanClient
     /// How a book saved here reached the library: a scan, a typed title, a share.
     private let origin: BookOrigin.Kind
+    /// Where the pass begins, and what stays drawn behind the paywall.
+    private var firstStep: Step
 
-    init(origin: BookOrigin.Kind = .scan, client: ScanClient) {
+    /// `opensCamera` is false for a page or a photo shared, a photo picked and
+    /// a title typed: there is already something to analyse, so the first
+    /// frame is the analysis. A viewfinder drawn before it, even for an
+    /// instant, starts the camera nobody asked for.
+    init(origin: BookOrigin.Kind = .scan, opensCamera: Bool = true, client: ScanClient) {
         self.origin = origin
         self.client = client
+        let first: Step = opensCamera ? .camera : .analyzing
+        firstStep = first
+        step = first
     }
 
     func capture(_ jpeg: Data) async {
@@ -83,13 +92,19 @@ final class ScanViewModel {
             step = .review
         } catch let error as APIError where error.opensSubscription {
             track(.scanBlockedByQuota)
-            step = .camera
+            step = firstStep
             paywallShown = true
         } catch {
             track(.scanFailed)
             failure = reportError(error)
             step = .failed
         }
+    }
+
+    /// The photo handed over is no image the phone can read: said as a cover
+    /// nobody recognized, rather than left on an analysis that never ends.
+    func photoIsUnreadable() {
+        step = .noResult
     }
 
     /// Looks a book up from a page the reader shared from Safari or a bookshop.
@@ -113,7 +128,7 @@ final class ScanViewModel {
             step = .review
         } catch let error as APIError where error.opensSubscription {
             track(.scanBlockedByQuota)
-            step = .camera
+            step = firstStep
             paywallShown = true
         } catch {
             track(.scanFailed)
@@ -143,7 +158,7 @@ final class ScanViewModel {
             step = .review
         } catch let error as APIError where error.opensSubscription {
             track(.scanBlockedByQuota)
-            step = .camera
+            step = firstStep
             paywallShown = true
         } catch {
             track(.scanFailed)
@@ -361,6 +376,7 @@ final class ScanViewModel {
         ownedCopy = nil
         communityRating = nil
         sagaVolumes = []
+        firstStep = .camera
         step = .camera
     }
 }

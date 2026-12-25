@@ -34,6 +34,54 @@ struct ScanViewModelTests {
         #expect(viewModel.step == .camera)
     }
 
+    // A screenshot shared from TikTok drew the viewfinder before the analysis.
+    @Test(arguments: [ScanScreen.Start.photo(Data([1])), .link("https://example.com"), .title("Dune")])
+    func whatIsSharedOrTypedNeverOpensTheCamera(start: ScanScreen.Start) async {
+        var client = ScanClient.preview
+        client.scan = { _ in throw APIError.domain(code: "QUOTA_EXHAUSTED", messages: []) }
+        client.lookUpLink = { _ in throw APIError.domain(code: "QUOTA_EXHAUSTED", messages: []) }
+        client.lookUpTitle = { _ in throw APIError.domain(code: "QUOTA_EXHAUSTED", messages: []) }
+        let viewModel = ScanViewModel(opensCamera: start.opensCamera, client: client)
+        #expect(viewModel.step == .analyzing)
+
+        // Nor behind the paywall.
+        switch start {
+        case let .photo(data): await viewModel.capture(data)
+        case let .link(link): await viewModel.lookUp(link: link)
+        case let .title(title): await viewModel.lookUp(title: title)
+        case .camera: Issue.record("the camera is not among them")
+        }
+        #expect(viewModel.paywallShown)
+        #expect(viewModel.step == .analyzing)
+    }
+
+    @Test func anotherPhotoAskedFromAShareOpensTheCamera() async {
+        var client = ScanClient.preview
+        client.scan = { _ in throw APIError.domain(code: "QUOTA_EXHAUSTED", messages: []) }
+        let viewModel = ScanViewModel(opensCamera: false, client: client)
+
+        viewModel.retake()
+        #expect(viewModel.step == .camera)
+
+        // And stays there behind the paywall: nothing is analysed any more.
+        await viewModel.capture(Data([1]))
+        #expect(viewModel.paywallShown)
+        #expect(viewModel.step == .camera)
+    }
+
+    @Test func theScannerStillOpensOnTheCamera() {
+        #expect(ScanScreen.Start.camera.opensCamera)
+        #expect(ScanViewModel(client: .preview).step == .camera)
+    }
+
+    @Test func anUnreadablePhotoIsSaidRatherThanAnalysedForever() {
+        let viewModel = ScanViewModel(opensCamera: false, client: .preview)
+
+        viewModel.photoIsUnreadable()
+
+        #expect(viewModel.step == .noResult)
+    }
+
     @Test func failedAnalysisKeepsTheShotForARetry() async {
         let fails = Flag()
         fails.isOn = true

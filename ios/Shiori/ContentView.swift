@@ -64,9 +64,8 @@ struct ContentView: View {
     /// The add sheet opens on its title field: a scan that recognized nothing
     /// hands the reader to the typed title.
     @State private var addSheetTypesTitle = false
-    /// Set by a scan that recognized nothing and was asked for the title: once
-    /// its cover has gone, the add sheet opens on the title field.
-    @State private var typesTitleAfterScan = false
+    /// What a scan was closed for, carried out once its cover has gone.
+    @State private var afterScan: AfterScan?
     /// What the add sheet chose, acted on once it has closed: the scanner and
     /// the picker are presentations of their own and would fight the sheet on
     /// its way out.
@@ -133,40 +132,14 @@ struct ContentView: View {
                     onChoose: choose
                 )
             }
-            .fullScreenCover(item: $scanStart, onDismiss: openTitleAfterScan) { boxed in
-                ScanScreen(
-                    start: boxed.start,
-                    onDismiss: { scanStart = nil },
-                    onTypeTitle: {
-                        typesTitleAfterScan = true
-                        scanStart = nil
-                    },
-                    onAwait: { draft, format in
-                        scanStart = nil
-                        showAwaited(draft, format)
-                    },
-                    onAdded: { book in
-                        scanStart = nil
-                        showAdded(book)
-                    },
-                    onAddedSeries: { seriesId in
-                        scanStart = nil
-                        showSeries(seriesId)
-                    },
-                    onWished: {
-                        scanStart = nil
-                        showWishlist()
-                    }
-                )
+            .fullScreenCover(item: $scanStart, onDismiss: finishScan) { boxed in
+                scanScreen(boxed.start) { close($scanStart, opened: boxed, then: $0) }
             }
-            .fullScreenCover(item: $shelfStart, onDismiss: openTitleAfterScan) { boxed in
+            .fullScreenCover(item: $shelfStart, onDismiss: finishScan) { boxed in
                 ShelfImportScreen(
                     start: boxed.start,
-                    onDismiss: { shelfStart = nil },
-                    onTypeTitle: {
-                        typesTitleAfterScan = true
-                        shelfStart = nil
-                    }
+                    onDismiss: { close($shelfStart, opened: boxed) },
+                    onTypeTitle: { close($shelfStart, opened: boxed, then: .typeTitle) }
                 )
             }
             .sheet(isPresented: $shelfPaywall) {
@@ -186,32 +159,8 @@ struct ContentView: View {
             // up. On every return to the front, because the extension cannot
             // bring the app forward itself — the reader shares, then opens
             // Shiori, and the book is waiting for them.
-            .fullScreenCover(item: $sharedStart, onDismiss: openTitleAfterScan) { start in
-                ScanScreen(
-                    start: start,
-                    onDismiss: { sharedStart = nil },
-                    onTypeTitle: {
-                        typesTitleAfterScan = true
-                        sharedStart = nil
-                    },
-                    onAwait: { draft, format in
-                        sharedStart = nil
-                        showAwaited(draft, format)
-                    },
-                    onAdded: { book in
-                        sharedStart = nil
-                        showAdded(book)
-                    },
-                    onAddedSeries: { seriesId in
-                        sharedStart = nil
-                        showSeries(seriesId)
-                    },
-                    onWished: {
-                        sharedStart = nil
-                        showWishlist()
-                    },
-                    origin: .share
-                )
+            .fullScreenCover(item: $sharedStart, onDismiss: finishScan) { start in
+                scanScreen(start, origin: .share) { close($sharedStart, opened: start, then: $0) }
             }
             // The link does everything: tapped, it is taken up at once, and
             // the Amis tab opens on the friend arriving among the others.
@@ -405,7 +354,9 @@ struct ContentView: View {
         // What the share extension left belongs to the reader's real app.
         if Showcase.isOn { return }
         #endif
-        guard sharedStart == nil, scanStart == nil, let taken = SharedIntake.take() else { return }
+        guard sharedStart == nil, scanStart == nil, shelfStart == nil,
+            let taken = SharedIntake.take()
+        else { return }
         if let image = taken.image {
             sharedStart = .photo(image)
         } else if let url = taken.intake.url, !url.isEmpty {
@@ -560,11 +511,69 @@ struct ContentView: View {
         pendingPlayerBook = nil
     }
 
-    /// A book awaited from a scan's review: the wishlist, where its edition
-    /// shows once the server has looked it up — a web search the reader is
-    /// not kept waiting on: the list redraws itself on the change notice.
-    private func showAwaited(_ draft: BookDraft, _ format: ReleaseFormat) {
-        showWishlist()
+    /// A scan, whichever way it was opened: each way out of it closes the
+    /// cover and says where to go once it has gone.
+    private func scanScreen(
+        _ start: ScanScreen.Start,
+        origin: BookOrigin.Kind? = nil,
+        close: @escaping (AfterScan?) -> Void
+    ) -> some View {
+        ScanScreen(
+            start: start,
+            onDismiss: { close(nil) },
+            onTypeTitle: { close(.typeTitle) },
+            onAwait: { draft, format in
+                close(.openLibrary(LibraryRequest(opensWishlist: true)))
+                awaitEdition(draft, format)
+            },
+            // Scrolled to where the book's date shelves it.
+            onAdded: { close(.openLibrary(LibraryRequest(focus: $0.id))) },
+            onAddedSeries: { close(.openLibrary(LibraryRequest(opensSeries: $0))) },
+            onWished: { close(.openLibrary(LibraryRequest(opensWishlist: true))) },
+            origin: origin
+        )
+    }
+
+    /// Where a scan leads once closed.
+    private enum AfterScan {
+        /// Nothing was recognized: the add sheet, on its title field.
+        case typeTitle
+        /// The Library, on what was just added to it or to the wishlist.
+        case openLibrary(LibraryRequest)
+    }
+
+    /// Closes one scan, and that one alone: an answer that comes back after the
+    /// reader closed it neither closes the scan opened since nor leads anywhere.
+    private func close<Start: Identifiable>(
+        _ cover: Binding<Start?>, opened: Start, then next: AfterScan? = nil
+    ) {
+        guard cover.wrappedValue?.id == opened.id else { return }
+        afterScan = next
+        cover.wrappedValue = nil
+    }
+
+    /// The scan's cover has gone: what it was closed for. After the cover,
+    /// never during: two presentations fight, and a page pushed on a hidden tab
+    /// while the cover slides away and the tabs switch is the likely cause of a
+    /// wishlist once left blank. The Library is opened as the home opens it.
+    private func finishScan() {
+        // What was shared while the scan was open waited for its turn.
+        guard let next = afterScan else { return takeSharedIntake() }
+        afterScan = nil
+        switch next {
+        case .typeTitle:
+            addSheetTypesTitle = true
+            showAddSheet = true
+        case let .openLibrary(request):
+            libraryMode = request
+            selectedTab = .library
+        }
+    }
+
+    /// A book awaited from a scan's review. The server looks its edition up,
+    /// a web search the reader is not kept waiting on: the wishlist redraws
+    /// itself on the change notice.
+    private func awaitEdition(_ draft: BookDraft, _ format: ReleaseFormat) {
         Task {
             do {
                 _ = try await AwaitedAPI.awaitScanned(draft, format: format, origin: .scan)
@@ -572,38 +581,6 @@ struct ContentView: View {
                 _ = reportError(error)
             }
         }
-    }
-
-    /// The Library's wishlist, opened over its shelves.
-    private func showWishlist() {
-        libraryMode = LibraryRequest(opensWishlist: true)
-        Task { @MainActor in selectedTab = .library }
-    }
-
-    /// A book added from a scan: the Library's books, scrolled to where its
-    /// date shelves it.
-    private func showAdded(_ book: Book) {
-        libraryMode = LibraryRequest(focus: book.id)
-        // The tab comes forward once the list has taken the request, so it
-        // opens on the list by date rather than flashing the mosaic it was
-        // left on.
-        Task { @MainActor in selectedTab = .library }
-    }
-
-    /// A saga added whole from a scan: its page in the Library.
-    private func showSeries(_ seriesId: String) {
-        libraryMode = LibraryRequest(opensSeries: seriesId)
-        Task { @MainActor in selectedTab = .library }
-    }
-
-    /// A scan's cover has gone: when it was left for the typed title, the add
-    /// sheet opens on its field. After the cover, never during, or the two
-    /// presentations fight.
-    private func openTitleAfterScan() {
-        guard typesTitleAfterScan else { return }
-        typesTitleAfterScan = false
-        addSheetTypesTitle = true
-        showAddSheet = true
     }
 
     private func choose(_ source: AddBookSource) {
