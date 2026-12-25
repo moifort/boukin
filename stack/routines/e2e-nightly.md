@@ -115,8 +115,14 @@ Android run, as a second task of this routine (`<app>-e2e-ios`, 5:45, Opus).
   build cannot reach the keychain), takes the build slot and the simulator lock, uses the one
   existing simulator booted with DeviceHub open, and writes the same report as Android.
 - **The task** waits for Android's phone lock (`flock -w 5400`), runs, fetches the results,
-  reruns the whole suite once on a failure to tell flaky from broken, and reports. It changes no
-  code.
+  reruns the whole suite once on a failure to tell flaky from broken, then **repairs what is
+  broken before it ends**: the test when the app is right, the app or the server when it is
+  wrong, never a weakened assertion. It brings its `claude/e2e-<slug>` pull request to `main`
+  and replays the suite there until it is green
+  ([04-push](../rules/04-push.md#a-pull-request-has-one-owner-until-main-is-green)). It stops at
+  a report only for what needs the person: a product choice, a secret, an access, a new cost.
+- **A simulator shared with other projects** holds their photos too, some dated later than the
+  test's own: the e2e build finds its test photo by what it is (its size), never as the newest.
 
 ## When it runs
 Chained on the Android catch-up: that routine's last step writes a dated marker

@@ -32,8 +32,7 @@ the first run, start from the last commit of `main` that touched `android/`
 (`git log -1 --format=%H origin/main -- android`). Read it first; rewrite it last.
 
 ## 1. Last night's pull request
-- `git fetch origin`. The previous `claude/android-*` pull request (or `astra/android-*`, left by
-  the [android-catch-up-astra](android-catch-up-astra.md) variant): merged and green on `main`,
+- `git fetch origin`. The previous `claude/android-*` pull request: merged and green on `main`,
   still open (its session still running in `tmux ls` is left alone), or red with its session
   gone, in which case tonight picks it up on the same branch rather than opening a new one.
 - **One open `claude/android-*` pull request at a time.** While one is open and not picked up,
