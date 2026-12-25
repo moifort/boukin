@@ -22,6 +22,7 @@ final class HomeViewModel {
         dashboard = cache?.read()
         releases = releasesCache?.read() ?? []
         discoveries = discoveriesCache?.read()
+        if caching { StatisticsViewModel.warm() }
     }
 
     private let widgetOwner: String?

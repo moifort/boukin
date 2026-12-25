@@ -12,13 +12,30 @@ final class StatisticsViewModel {
     init(client: HomeClient, caching: Bool = true) {
         self.client = client
         if caching {
-            yearsCache = SnapshotCache("statistics-years", version: 1)
-            genresCache = SnapshotCache("genre-insights", version: 1)
+            yearsCache = Self.yearsSnapshot
+            genresCache = Self.genresSnapshot
         } else {
             (yearsCache, genresCache) = (nil, nil)
         }
         years = yearsCache?.read()
         genres = genresCache?.read()
+    }
+
+    private nonisolated static let yearsSnapshot = SnapshotCache<[ReadingYear]>("statistics-years", version: 1)
+    private nonisolated static let genresSnapshot = SnapshotCache<GenreInsights>("genre-insights", version: 1)
+
+    /// Reads what the page opens on (its two snapshots and the cover wall)
+    /// from disk into memory, off the main thread, a moment after the home
+    /// is up: the first tap on the figures then pushes the page at once
+    /// instead of decoding a wall of covers before it. The wait keeps the
+    /// reads out of the app's launch.
+    nonisolated static func warm() {
+        Task.detached(priority: .background) {
+            try? await Task.sleep(for: .seconds(3))
+            _ = yearsSnapshot.read()
+            _ = genresSnapshot.read()
+            CoverWallRender.warm()
+        }
     }
 
     private let client: HomeClient

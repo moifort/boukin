@@ -25,9 +25,11 @@ struct StatisticsWall<Content: View>: View {
         GeometryReader { proxy in
             let size = CGSize(width: proxy.size.width, height: Self.height)
             let key = CoverWallRender.key(covers, size: size, scale: displayScale)
-            // The wall drawn last time, in memory or on disk, stands from the
-            // first frame: the shapes show only when there is none to show.
-            let shown = rendered ?? (covers.isEmpty ? nil : CoverWallRender.cached(key))
+            // The wall drawn last time stands from the first frame when it is
+            // in memory: the home reads it from disk ahead of the first
+            // opening. The disk is never read here, on the main thread: two
+            // full-screen images decoded before the push held the tap back.
+            let shown = rendered ?? (covers.isEmpty ? nil : CoverWallRender.remembered(key))
             ZStack(alignment: .bottomLeading) {
                 ZStack {
                     if let rendered = shown {
@@ -54,8 +56,12 @@ struct StatisticsWall<Content: View>: View {
                     rendered = nil
                     return
                 }
-                if let cached = CoverWallRender.cached(key) {
-                    rendered = cached
+                // The one kept on disk, read off the main thread, fades in.
+                let stored = await Task.detached(priority: .userInitiated) {
+                    CoverWallRender.cached(key)
+                }.value
+                if let stored {
+                    rendered = stored
                     return
                 }
                 let images = await CoverWallRender.images(covers, size: size, scale: displayScale)
@@ -145,9 +151,11 @@ enum CoverWallLayout {
 /// blurred, transparent above its foot. Kept in memory by the covers and the
 /// size, so coming back to the page draws it again on the first frame, and
 /// the last one on disk beside the snapshots, so a cold launch does too
-/// instead of decoding two dozen covers and blurring them again.
+/// instead of decoding two dozen covers and blurring them again. The disk is
+/// read off the main thread only: `warm()` ahead of the first opening, or the
+/// wall's own task.
 enum CoverWallRender {
-    struct Images: Equatable {
+    struct Images: Equatable, Sendable {
         let sharp: UIImage
         let blurred: UIImage
     }
@@ -170,9 +178,25 @@ enum CoverWallRender {
             + "@\(Int(size.width))x\(Int(size.height))x\(Int(scale))"
     }
 
+    /// The wall already drawn for `key`, if it is in memory: cheap enough for
+    /// the page's first frame.
+    static func remembered(_ key: String) -> Images? {
+        cache.object(forKey: key as NSString)?.images
+    }
+
+    /// The last wall kept on disk, whatever covers it was drawn for, put in
+    /// memory under its own key: the first opening then finds it there.
+    /// Reads and decodes two full-screen images: never on the main thread.
+    static func warm() {
+        guard let (key, images) = WallFile.readLast(),
+              cache.object(forKey: key as NSString) == nil
+        else { return }
+        cache.setObject(Box(images), forKey: key as NSString)
+    }
+
     /// The wall already drawn for `key`: from memory, else the one kept on
-    /// disk when it was drawn for the same covers at the same size.
-    /// Synchronous, so the page's first frame carries it.
+    /// disk when it was drawn for the same covers at the same size. Reads the
+    /// disk: never on the main thread.
     static func cached(_ key: String) -> Images? {
         if let box = cache.object(forKey: key as NSString) { return box.images }
         guard let images = WallFile.read(key) else { return nil }
@@ -219,16 +243,23 @@ enum CoverWallRender {
         private static var blurredFile: URL { folder.appending(path: "statistics-wall-blur.png") }
 
         static func read(_ key: String) -> Images? {
+            readLast(matching: key)?.1
+        }
+
+        /// The wall on disk and the key it was drawn for; nil without decoding
+        /// anything when it was drawn for another key than `matching`.
+        static func readLast(matching key: String? = nil) -> (String, Images)? {
             #if DEBUG
             if Showcase.isOn { return nil }
             #endif
-            guard let stored = try? String(contentsOf: keyFile, encoding: .utf8), stored == key,
+            guard let stored = try? String(contentsOf: keyFile, encoding: .utf8),
+                  key == nil || stored == key,
                   let sharpData = try? Data(contentsOf: sharpFile),
                   let blurredData = try? Data(contentsOf: blurredFile),
                   let sharp = UIImage(data: sharpData)?.preparingForDisplay(),
                   let blurred = UIImage(data: blurredData)?.preparingForDisplay()
             else { return nil }
-            return Images(sharp: sharp, blurred: blurred)
+            return (stored, Images(sharp: sharp, blurred: blurred))
         }
 
         static func write(_ images: Images, key: String) {
