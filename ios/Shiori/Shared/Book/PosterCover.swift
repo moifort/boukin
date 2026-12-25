@@ -25,6 +25,8 @@ struct PosterCover: View {
     var marksReading = false
     /// Stars drawn in place of the line, a half one cut down the middle.
     var rating: Double?
+    /// A heart drawn in place of the stars: a favourite.
+    var isFavorite = false
     /// The cover in black and white: a book given up on.
     var isGreyed = false
     /// An outlined word drawn in the corner in place of "Audio": a
@@ -89,7 +91,7 @@ struct PosterCover: View {
             .overlay(alignment: .bottom) {
                 Group {
                     if let rating {
-                        PosterStars(rating: rating)
+                        PosterStars(rating: rating, isFavorite: isFavorite)
                             .foregroundStyle(captionColor)
                             .accessibilityLabel(caption)
                     } else {
@@ -136,6 +138,7 @@ struct PosterCover: View {
         dimming = label.dimming
         marksReading = label.marksReading
         rating = label.rating
+        isFavorite = label.isFavorite
         isGreyed = label.isGreyed
         cornerTag = label.cornerTag
     }
@@ -245,13 +248,14 @@ struct PosterCover: View {
 
 /// A read book's stars in a poster's foot: always five, the ones not given
 /// drawn as outlines, so every rated cover carries a row of the same length.
-/// A favourite, five out of five, wears a heart instead.
+/// A favourite wears a heart instead; five stars without one stay stars.
 private struct PosterStars: View {
     let rating: Double
+    let isFavorite: Bool
 
     var body: some View {
         Group {
-            if rating >= 5 {
+            if isFavorite {
                 Image(systemName: "heart.fill")
             } else {
                 HStack(spacing: 1) {
@@ -271,6 +275,7 @@ private struct PosterStars: View {
     HStack(spacing: 13) {
         PosterCover(book: .preview, label: PosterLabel(caption: "★★★½", rating: 3.5))
         PosterCover(book: .preview, label: PosterLabel(caption: "★★★★★", rating: 5))
+        PosterCover(book: .preview, label: PosterLabel(caption: "Coup de cœur", rating: 5, isFavorite: true))
         PosterCover(book: .preview, label: PosterLabel(caption: "depuis 6j", marksReading: true))
         PosterCover(book: .previewFromShelf, label: PosterLabel(caption: "68%", marksReading: true))
         PosterCover(book: .preview, label: PosterLabel(caption: "Abandonné", dimming: PosterLabel.setAsideDimming, isGreyed: true))

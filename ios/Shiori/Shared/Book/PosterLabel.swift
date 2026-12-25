@@ -14,6 +14,9 @@ struct PosterLabel: Hashable, Sendable {
     /// The stars drawn in place of the line, half a star included: the
     /// caption then only names them for VoiceOver.
     var rating: Double?
+    /// A white heart drawn in place of the stars: the book is a favourite.
+    /// Five stars given without a heart stay five stars.
+    var isFavorite = false
     /// How dark the cover is drawn: a book given up on is dimmed further.
     var dimming: Double = 0.12
     /// Drawn in black and white, as a saga no longer followed: a book given up on.
@@ -92,7 +95,9 @@ struct PosterLabel: Hashable, Sendable {
     }
 
     private static func readLabel(_ book: Book, now: Date, calendar: Calendar) -> PosterLabel {
-        if book.favorite { return PosterLabel(caption: stars(5), rating: 5) }
+        if book.favorite {
+            return PosterLabel(caption: String(localized: "Coup de cœur"), rating: 5, isFavorite: true)
+        }
         if let rating = book.shownRating { return PosterLabel(caption: stars(rating), rating: rating) }
         guard let date = book.shelvedAt else { return PosterLabel(caption: String(localized: "Lu")) }
         if calendar.isDate(date, inSameDayAs: now) { return PosterLabel(caption: String(localized: "Lu aujourd'hui")) }

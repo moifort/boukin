@@ -112,12 +112,26 @@ struct PosterLabelTests {
         #expect(label.marksReading)
     }
 
-    @Test func aFavouriteIsFiveStarsNeverAHeart() {
+    @Test func aFavouriteWearsAHeartWhateverItsStars() {
         var loved = book("f", .read, shelved: 3)
         loved.favorite = true
         loved.rating = 3
 
-        #expect(PosterLabel.of(loved, in: .read, now: now, calendar: calendar).caption == "★★★★★")
+        let label = PosterLabel.of(loved, in: .read, now: now, calendar: calendar)
+
+        #expect(label.isFavorite)
+        #expect(label.caption == String(localized: "Coup de cœur"))
+    }
+
+    @Test func fiveStarsWithoutAHeartStayFiveStars() {
+        var praised = book("s", .read, shelved: 3)
+        praised.rating = 5
+
+        let label = PosterLabel.of(praised, in: .read, now: now, calendar: calendar)
+
+        #expect(!label.isFavorite)
+        #expect(label.rating == 5)
+        #expect(label.caption == "★★★★★")
     }
 
     @Test func aBookReadAndUnratedSaysWhen() {
