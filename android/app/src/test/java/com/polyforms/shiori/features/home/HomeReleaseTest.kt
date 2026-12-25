@@ -1,8 +1,8 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.features.authors.FollowedAuthor
 import com.polyforms.shiori.features.discover.AuthorDiscovery
 import com.polyforms.shiori.features.discover.DiscoveredWork
-import com.polyforms.shiori.features.discover.FollowedAuthor
 import com.polyforms.shiori.features.news.NarratorNews
 import com.polyforms.shiori.features.news.ReleaseSource
 import com.polyforms.shiori.features.news.UpcomingRelease
