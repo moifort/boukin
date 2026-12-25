@@ -6,6 +6,7 @@ import type { EditionOffer } from '~/domain/awaited-edition/types'
 import { AwaitedEditionUseCase, type AwaitOutcome } from '~/domain/awaited-edition/use-case'
 import {
   coverSourcesOf,
+  isLovedBook,
   isOnShelf,
   lastAddedOf,
   lastDroppedOf,
@@ -188,6 +189,10 @@ const FAVORITES_RECENT_MS = 30 * 24 * 60 * 60 * 1000
 
 /** How many of them the dashboard shows. */
 const FAVORITES_SHOWN = 12
+
+/** A friend's books are judged on their own heart and stars alone: no saga
+ *  lends a volume its verdict, since no cover of theirs draws one. */
+const NO_SAGA_VERDICT: ReadonlyMap<SagaKey, { favorite?: boolean }> = new Map()
 
 /** A friend who loves something, by first name. */
 export type FriendLover = { userId: UserId; firstName?: string }
@@ -553,13 +558,12 @@ export namespace FriendshipUseCase {
   /** One page of a friend's library — or of the reader's own, previewed —
    *  as their own Library tab draws it: newest first on the day each book was
    *  shelved, the dropped books left out unless asked for, the ones marked "do
-   *  not share" never. `loved` is the favourites view: the books they hearted
-   *  or rated, hearts first and then five stars down to one, each rank newest
-   *  on the shelf first — on their own verdict alone, as a friend's row draws
-   *  it, never their saga's stars. `liked` keeps what the "Ils ont aimé" rail
-   *  stands for, hearted or four stars and more, newest on the shelf first.
-   *  `format` keeps one format alone, as the pills over the reader's own
-   *  "Livres" do. Null for a stranger. */
+   *  not share" never. `loved` keeps their "Coups de cœur" by the floor the
+   *  reader's own holds (`isLovedBook`), `liked` what the "Ils ont aimé" rail
+   *  stands for, hearted or four stars and more: both on the friend's own
+   *  verdict alone, as their covers draw it, never their saga's stars, and
+   *  whatever the status. `format` keeps one format alone, as the pills over
+   *  the reader's own "Livres" do. Null for a stranger. */
   export const libraryPage = async (
     viewerId: UserId,
     ownerId: UserId,
@@ -582,16 +586,10 @@ export namespace FriendshipUseCase {
       (book) =>
         (!statuses || statuses.includes(book.status)) &&
         (!view.format || book.format === view.format) &&
+        (!view.loved || isLovedBook(book, NO_SAGA_VERDICT)) &&
         (!view.liked || isLikedBook(book)),
     )
-    const ordered = view.loved
-      ? lovedFirst(
-          kept,
-          (book) => lovedRankOf({ favorite: book.favorite, rating: book.rating }),
-          shelfOrder,
-        )
-      : shelvedOf(kept)
-    const { books: shown, hasMore } = shelfPageOf(ordered, page.limit, page.after)
+    const { books: shown, hasMore } = shelfPageOf(shelvedOf(kept), page.limit, page.after)
     const signed = await withEditionCovers(shown)
     return {
       books: signed.map((book) => ({ ...book, inLibrary: ownsStory(owned, book) })),

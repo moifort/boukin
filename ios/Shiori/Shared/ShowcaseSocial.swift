@@ -14,7 +14,7 @@ extension Showcase {
         after: String?
     ) -> (books: [FriendBook], hasMore: Bool) {
         let kept = shelved.filter { book in
-            (filter != .loved || book.favorite)
+            (filter != .loved || book.favorite || (book.rating ?? 0) >= 4.5)
                 && (filter != .liked || book.favorite || (book.rating ?? 0) >= 4)
                 && (filter.status.map { book.status == $0 } ?? (filter.verdict != nil || book.status != .dropped))
                 && (format.map { book.format == $0 } ?? true)

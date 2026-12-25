@@ -499,12 +499,27 @@ describe("the reader's own shelf, as friends see it", () => {
     })
   })
 
-  test("ranks a friend's favourite books, hearts first, then their stars", async () => {
-    const unjudged = await addBook(alice, 'title: "Sans avis", status: READ')
-    const rated = await addBook(alice, 'title: "Quatre étoiles", status: READ')
+  // As on the reader's own "Coups de cœur": four stars are liked, not loved.
+  // A volume left unrated takes nothing from its hearted saga: no cover of a
+  // friend's draws a verdict they did not give.
+  test("keeps a friend's favourite books, the last shelved first", async () => {
+    setSystemTime(new Date('2026-09-01T00:00:00Z'))
     const hearted = await addBook(alice, 'title: "Coup de cœur", status: READ')
-    await as(alice)(`mutation { rateBook(id: "${rated}", rating: 4) { id } }`)
+    setSystemTime(new Date('2026-09-02T00:00:00Z'))
+    const praised = await addBook(alice, 'title: "Quatre étoiles et demie", status: READ')
+    const liked = await addBook(alice, 'title: "Quatre étoiles", status: READ')
+    const disliked = await addBook(alice, 'title: "Une étoile", status: READ')
+    await addBook(alice, 'title: "Sans avis", status: READ')
+    // The heart rates the volumes read that day, so this one comes after it.
+    await as(alice)(
+      'mutation { setSeriesFavorite(seriesId: "dune--frank-herbert", favorite: true) { favorite } }',
+    )
+    await addBook(alice, dune(1))
+    setSystemTime()
     await as(alice)(`mutation { setBookFavorite(id: "${hearted}", favorite: true) { id } }`)
+    await as(alice)(`mutation { rateBook(id: "${praised}", rating: 4.5) { id } }`)
+    await as(alice)(`mutation { rateBook(id: "${liked}", rating: 4) { id } }`)
+    await as(alice)(`mutation { rateBook(id: "${disliked}", rating: 1) { id } }`)
     await befriend()
 
     const loved = await as(bob)(
@@ -514,12 +529,11 @@ describe("the reader's own shelf, as friends see it", () => {
     expect(loved.errors).toBeUndefined()
     expect(loved.data?.friendLibraryPage).toEqual({
       books: [
+        { id: praised, title: 'Quatre étoiles et demie' },
         { id: hearted, title: 'Coup de cœur' },
-        { id: rated, title: 'Quatre étoiles' },
       ],
       hasMore: false,
     })
-    expect(JSON.stringify(loved.data)).not.toContain(unjudged)
   })
 
   // "Voir ses N séries": every saga with all its covers, the one shelved last first.

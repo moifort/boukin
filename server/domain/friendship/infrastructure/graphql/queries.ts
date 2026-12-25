@@ -271,8 +271,8 @@ builder.queryFields((t) => ({
       loved: t.arg.boolean({
         required: false,
         description:
-          'The favourites view: the books they hearted or rated, hearts first, then ' +
-          'five stars down to one, each rank newest on the shelf first.',
+          'Keep only their favourites, the books they hearted or gave four and a half stars ' +
+          'or more, newest on the shelf first.',
       }),
       liked: t.arg.boolean({
         required: false,
