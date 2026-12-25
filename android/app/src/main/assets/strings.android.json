@@ -5,8 +5,8 @@
  "L’abonnement se renouvelle automatiquement sauf résiliation au moins 24 heures avant la fin de la période en cours. La gestion et la résiliation se font dans les abonnements Google Play.": {
   "en": "The subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel it in your Google Play subscriptions."
  },
- "Cette version de Shiori n'est plus compatible avec le serveur. La dernière version est disponible sur Google Play.": {
-  "en": "This version of Shiori no longer works with the server. The latest version is available on Google Play."
+ "Cette version de Boukin n'est plus compatible avec le serveur. La dernière version est disponible sur Google Play.": {
+  "en": "This version of Boukin no longer works with the server. The latest version is available on Google Play."
  },
  "Continuer avec Google": {
   "en": "Continue with Google"
@@ -47,8 +47,8 @@
  "Ouvrir les réglages du téléphone": {
   "en": "Open the phone's settings"
  },
- "Shiori n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages du téléphone pour recevoir ces alertes.": {
-  "en": "Shiori is not allowed to notify you. Turn its notifications on in the phone's settings to receive these alerts."
+ "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages du téléphone pour recevoir ces alertes.": {
+  "en": "Boukin is not allowed to notify you. Turn its notifications on in the phone's settings to receive these alerts."
  },
  "Votre bibliothèque, vos notes et vos séries seront effacées sans possibilité de récupération. Un abonnement Premium éventuel n'est pas résilié et reste à annuler dans Google Play.": {
   "en": "Your library, notes and series will be erased with no way to recover them. A Premium subscription is not cancelled and must be cancelled in Google Play."
@@ -71,13 +71,55 @@
  "Coller": {
   "en": "Paste"
  },
- "Goodreads réserve cette page à l'ordinateur. Si son site mobile s'affiche, touchez ⋮ › Version pour ordinateur. Depuis Fichiers, Partager › Shiori fonctionne aussi.": {
-  "en": "Goodreads keeps this page for computers. If its mobile site shows, tap ⋮ › Desktop site. From Files, Share › Shiori works too."
+ "Goodreads réserve cette page à l'ordinateur. Si son site mobile s'affiche, touchez ⋮ › Version pour ordinateur. Depuis Fichiers, Partager › Boukin fonctionne aussi.": {
+  "en": "Goodreads keeps this page for computers. If its mobile site shows, tap ⋮ › Desktop site. From Files, Share › Boukin works too."
  },
  "Suivant": {
   "en": "Next"
  },
  "Précédent": {
   "en": "Previous"
+ },
+ "Plus de découvertes ce mois-ci : prochaines en %@.": {
+  "en": "No more discoveries this month: the next ones arrive in %@."
+ },
+ "Aucun abonnement Boukin n’a été acheté avec ce compte Google Play.": {
+  "en": "No Boukin subscription was bought with this Google Play account."
+ },
+ "La résiliation se fait dans les abonnements Google Play.": {
+  "en": "Cancel anytime in your Google Play subscriptions."
+ },
+ "Une erreur est survenue": {
+  "en": "Something went wrong"
+ },
+ "Rien d'annoncé pour l'instant": {
+  "en": "Nothing announced yet"
+ },
+ "Les prochaines sorties de vos séries, de vos auteurs et de vos livres guettés s'afficheront ici.": {
+  "en": "Upcoming releases from your series, your authors and the books you watch will show here."
+ },
+ "L'agenda": {
+  "en": "Agenda"
+ },
+ "1 nouvelle": {
+  "en": "1 update"
+ },
+ "%lld nouvelles": {
+  "en": "%lld updates"
+ },
+ "Nouveau roman": {
+  "en": "New novel"
+ },
+ "Nouveau livre": {
+  "en": "New book"
+ },
+ "sans titre": {
+  "en": "untitled"
+ },
+ "Rien de terminé parmi ses livres partagés.": {
+  "en": "Nothing finished among their shared books."
+ },
+ "%lld sur sa pile": {
+  "en": "%lld on their pile"
  }
 }

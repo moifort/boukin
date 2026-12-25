@@ -541,7 +541,7 @@ struct ShowcaseScreen: View {
         case "subscription-trial", "subscription-lapsed":
             SubscriptionWallPage(
                 kind: name == "subscription-trial" ? .trial : .lapsed,
-                offers: PremiumOffer.previewOffers, savings: 0.42,
+                offers: Showcase.offers, savings: 0.42,
                 onBuy: { _ in }, onRestore: {}, onAccount: {}
             )
             .background { CoverVeil(covering: true) }
