@@ -75,6 +75,7 @@ struct NarratorShelfScreen: View {
             async let releases: Void = loadReleases()
             _ = await (narrators, releases)
         }
+        .reloadsOnNotice(.shioriPortraitFound) { await viewModel.load(keepingDepth: true) }
     }
 
     /// Everything announced, read off the release watches with no web lookup,

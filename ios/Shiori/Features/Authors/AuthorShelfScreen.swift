@@ -72,6 +72,7 @@ struct AuthorShelfScreen: View {
             _ = await (authors, releases)
         }
         .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await loadReleases() }
+        .reloadsOnNotice(.shioriPortraitFound) { await viewModel.load(keepingDepth: true) }
     }
 
     /// Everything announced, read off the release watches with no web lookup,

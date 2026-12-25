@@ -71,6 +71,7 @@ final class NarratorViewModel {
             // back since is the page's.
             built.favorite = isFavorite
             withAnimation(.smooth) { page = built }
+            if built.portraitURL != nil { NotificationCenter.default.post(name: .shioriPortraitFound, object: nil) }
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)

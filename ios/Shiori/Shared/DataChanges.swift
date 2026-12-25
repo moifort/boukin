@@ -16,6 +16,11 @@ extension Notification.Name {
     /// has open can patch that one row instead of reloading. A notice with no
     /// object may have changed anything.
     static let shioriDataDidChange = Notification.Name("ShioriDataDidChange")
+
+    /// The first lookup of an author, a narrator or an influencer found their
+    /// face: no mutation says so, and the list their page was opened from
+    /// still draws their initials.
+    static let shioriPortraitFound = Notification.Name("ShioriPortraitFound")
 }
 
 extension View {

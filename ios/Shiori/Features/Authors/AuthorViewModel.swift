@@ -86,6 +86,9 @@ final class AuthorViewModel {
         do {
             let built = try await client.catalogue(key, isOffered ? name : nil)
             withAnimation(.smooth) { if let built { page = built } }
+            if built?.author.portraitURL != nil {
+                NotificationCenter.default.post(name: .shioriPortraitFound, object: nil)
+            }
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)
