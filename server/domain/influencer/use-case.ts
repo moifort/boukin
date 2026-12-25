@@ -63,6 +63,8 @@ export type FollowedInfluencer = {
   handle: PersonName
   platforms: SocialPlatform[]
   avatarPath?: ObjectPath
+  /** The reader hearted the account. */
+  favorite: boolean
   lastSeenAt: Date
   books: Book[]
   wishlist: InfluencerWishlist
@@ -209,17 +211,18 @@ export namespace InfluencerUseCase {
 
   /** The accounts the reader scanned a post of and that still recommend one
    *  of their books, on the shelf or in the wishlist, with their pictures:
-   *  the Library's « Influenceurs » list. The library, the wishlist and the
-   *  sightings once, their catalogues in one getAll; nothing is asked of the web. */
+   *  the Library's « Influenceurs » list. The library, the wishlist, the hearts
+   *  and the sightings once, their catalogues in one getAll; nothing is asked of the web. */
   export const followed = async (
     userId: UserId,
     language: Language,
     order: InfluencerOrder,
   ): Promise<FollowedInfluencer[]> => {
-    const [sightings, books, wished] = await Promise.all([
+    const [sightings, books, wished, hearted] = await Promise.all([
       InfluencerQuery.sightings(userId),
       BookQuery.shelf(userId),
       wishlistOf(userId, language),
+      InfluencerQuery.favoriteKeys(userId),
     ])
     const byKey = new Map<string, Book[]>()
     for (const book of books) {
@@ -251,6 +254,7 @@ export namespace InfluencerUseCase {
         handle: sighting.handle,
         platforms: sighting.platforms,
         avatarPath: pictureOf(sighting.key),
+        favorite: hearted.has(sighting.key),
         lastSeenAt: sighting.lastSeenAt,
         books: [...toRead, ...read, ...dropped],
         wishlist: sighting.wishlist,

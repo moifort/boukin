@@ -131,6 +131,8 @@ struct FollowedInfluencer: Codable, Sendable, Identifiable, Hashable {
     let books: [Book]
     /// Those of the wishlist it recommended.
     var wishlist = Wishlist()
+    /// The reader hearted the account: a heart follows its name.
+    var favorite = false
 
     var id: String { handle }
 

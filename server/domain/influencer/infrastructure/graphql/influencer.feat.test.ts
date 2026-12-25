@@ -241,12 +241,22 @@ describe('influencer', () => {
     const heart = (favorite: boolean) =>
       execute(`mutation { setInfluencerFavorite(name: "@LecturesDeLéa", favorite: ${favorite}) }`)
     const favorite = async () =>
-      (await execute('{ influencer(name: "@lecturesdelea") { favorite } }')).data?.influencer
+      (
+        await execute(
+          '{ influencer(name: "@lecturesdelea") { favorite } influencers(order: RECENT) { favorite } }',
+        )
+      ).data
 
     expect((await heart(true)).data?.setInfluencerFavorite).toBe(true)
-    expect(await favorite()).toEqual({ favorite: true })
+    expect(await favorite()).toEqual({
+      influencer: { favorite: true },
+      influencers: [{ favorite: true }],
+    })
     await heart(false)
-    expect(await favorite()).toEqual({ favorite: false })
+    expect(await favorite()).toEqual({
+      influencer: { favorite: false },
+      influencers: [{ favorite: false }],
+    })
   })
 
   test('corrects the biography and the accounts for good, no lookup after', async () => {

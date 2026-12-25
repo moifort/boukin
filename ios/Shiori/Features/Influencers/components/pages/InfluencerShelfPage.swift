@@ -12,7 +12,8 @@ enum InfluencerShelfAction {
 }
 
 /// The accounts the reader scanned a post of, as the narrators list draws its
-/// people: a row per account (its picture and its handle, opening its page),
+/// people: a row per account (its picture and its handle, a heart after it
+/// when the reader hearted it, opening its page),
 /// then the books it recommended as posters, the wishlist's after those still
 /// to read. Ordered by the pills: the one met
 /// last first, or A to Z. Pure and previewable.
@@ -78,6 +79,7 @@ struct InfluencerShelfPage: View {
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                    if influencer.favorite { FavoriteHeart() }
                     Image(systemName: "chevron.right")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.secondary)

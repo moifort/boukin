@@ -82,7 +82,8 @@ enum InfluencersAPI {
                 wishlist: Wishlist(
                     wishes: row.wishes.map { Wish(fields: $0.fragments.wishFields) },
                     awaited: row.awaited.map { AwaitedEdition(fields: $0.fragments.awaitedEditionFields) }
-                )
+                ),
+                favorite: row.favorite
             )
         }
     }

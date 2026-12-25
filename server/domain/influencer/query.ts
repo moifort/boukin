@@ -1,5 +1,6 @@
 import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
+import type { RecommenderKey } from '~/domain/book/types'
 import { profileLinksOf, recommendationsRead } from '~/domain/influencer/business-rules'
 import * as repository from '~/domain/influencer/infrastructure/repository'
 import type { InfluencerCatalogue, InfluencerProfile } from '~/domain/influencer/types'
@@ -52,6 +53,10 @@ export namespace InfluencerQuery {
 
   /** The accounts the reader met. */
   export const sightings = (userId: UserId) => repository.findAllBy(userId)
+
+  /** The accounts the reader hearted, by key: one query. */
+  export const favoriteKeys = async (userId: UserId): Promise<Set<RecommenderKey>> =>
+    new Set((await repository.findFavoritesOf(userId)).map((favorite) => favorite.key))
 
   /** How many accounts the reader met: one aggregation. */
   export const count = (userId: UserId): Promise<number> => repository.countBy(userId)

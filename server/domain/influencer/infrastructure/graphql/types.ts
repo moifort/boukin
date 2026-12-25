@@ -214,6 +214,10 @@ export const FollowedInfluencerType = builder
         description: 'Its profile picture, signed. Null until looked up, or when none.',
         resolve: (row) => (row.avatarPath ? objectStore().downloadUrl(row.avatarPath) : null),
       }),
+      favorite: t.boolean({
+        description: 'The reader hearted the account: their own heart, never shared.',
+        resolve: (row) => row.favorite,
+      }),
       recommendedCount: t.field({
         type: 'Count',
         description: 'The books it recommended, on the shelf and in the wishlist.',

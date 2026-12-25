@@ -2399,6 +2399,9 @@ type FollowedInfluencer {
 
   """Its recommendations still to read, then those read; 20 at most."""
   books: [Book!]!
+
+  """The reader hearted the account: their own heart, never shared."""
+  favorite: Boolean!
   handle: PersonName!
   platforms: [SocialPlatform!]!
 

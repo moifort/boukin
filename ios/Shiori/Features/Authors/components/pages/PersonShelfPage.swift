@@ -180,7 +180,7 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
                     Text(Self.name(of: person))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    if person.favorite { favoriteHeart }
+                    if person.favorite { FavoriteHeart() }
                 }
                 // The hairline starts under the name, as in Music.
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
@@ -208,15 +208,6 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
         return AttributedString(person.name.dropLast(surname.count)) + bold
     }
 
-    /// The reader hearted them: in the text's own colour, as every mark is
-    /// off a cover.
-    private var favoriteHeart: some View {
-        Image(systemName: "heart.fill")
-            .font(.footnote)
-            .foregroundStyle(.primary)
-            .accessibilityLabel("Préféré")
-    }
-
     private func row(_ person: Person) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Button { onAction(.openPerson(person)) } label: {
@@ -226,7 +217,7 @@ struct PersonShelfPage<Person: ShelvedPerson>: View {
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    if person.favorite, order != .loved { favoriteHeart }
+                    if person.favorite, order != .loved { FavoriteHeart() }
                     Image(systemName: "chevron.right")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.secondary)

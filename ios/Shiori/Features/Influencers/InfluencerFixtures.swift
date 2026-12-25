@@ -127,7 +127,7 @@ extension FollowedInfluencer {
             FollowedInfluencer(
                 handle: lea.handle, platforms: lea.platforms, avatarURL: lea.avatarURL,
                 recommendedCount: lea.recommendedCount, books: lea.toRead + lea.read + lea.dropped,
-                wishlist: lea.wishlist
+                wishlist: lea.wishlist, favorite: true
             ),
             FollowedInfluencer(
                 handle: "@pagesdemarie", platforms: [.instagram], avatarURL: nil, recommendedCount: 3,

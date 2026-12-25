@@ -72,6 +72,7 @@ const favorites = oneDocumentPerUserAndKey({
 
 export const findFavorite = (userId: InfluencerFavorite['userId'], key: RecommenderKey) =>
   favorites.findOne(userId, documentKeyOf(key))
+export const findFavoritesOf = favorites.findAllByUser
 export const saveFavorite = favorites.save
 export const removeFavorite = (userId: InfluencerFavorite['userId'], key: RecommenderKey) =>
   favorites.remove(userId, documentKeyOf(key))
