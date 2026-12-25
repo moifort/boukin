@@ -1,6 +1,7 @@
 package com.polyforms.shiori.shared.components.styles
 
 import androidx.compose.material.icons.outlined.Percent
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Shield
@@ -248,6 +249,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "person.badge.plus" -> Icons.Outlined.PersonAdd
     "pencil", "square.and.pencil" -> Icons.Outlined.Edit
     "music.mic" -> Icons.Outlined.Mic
+    "megaphone" -> Icons.Outlined.Campaign
     "circle" -> Icons.Outlined.Circle
     "circle.fill" -> Icons.Filled.Circle
     "theatermasks" -> Icons.Outlined.TheaterComedy

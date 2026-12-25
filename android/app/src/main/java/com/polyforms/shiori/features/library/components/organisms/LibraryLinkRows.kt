@@ -26,16 +26,25 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 
-enum class LibraryLink { BOOKS, SERIES, AUTHORS, NARRATORS, PILE, WISHLIST }
+enum class LibraryLink { BOOKS, SERIES, AUTHORS, NARRATORS, INFLUENCERS, PILE, WISHLIST }
 
-/** The Library's ways in: every book, the sagas, the authors, the narrators, the pile, the wishlist. */
+/** The Library's ways in: every book, the sagas, the authors, the narrators, the influencers, the pile, the wishlist. */
 @Composable
-fun LibraryLinkRows(showsSeries: Boolean, showsAuthors: Boolean, showsNarrators: Boolean, showsPile: Boolean = true, onOpen: (LibraryLink) -> Unit) {
+fun LibraryLinkRows(
+    showsSeries: Boolean,
+    showsAuthors: Boolean,
+    showsNarrators: Boolean,
+    /** Offered from the first account the reader scanned a post of. */
+    showsInfluencers: Boolean = false,
+    showsPile: Boolean = true,
+    onOpen: (LibraryLink) -> Unit,
+) {
     Column(Modifier.padding(horizontal = 20.dp)) {
         LibraryLinkRow("book.pages", L("Livres")) { onOpen(LibraryLink.BOOKS) }
         if (showsSeries) LibraryLinkRow("square.stack", L("Séries")) { onOpen(LibraryLink.SERIES) }
         if (showsAuthors) LibraryLinkRow("author", L("Auteurs")) { onOpen(LibraryLink.AUTHORS) }
         if (showsNarrators) LibraryLinkRow("music.mic", L("Narrateurs")) { onOpen(LibraryLink.NARRATORS) }
+        if (showsInfluencers) LibraryLinkRow("megaphone", L("Influenceurs")) { onOpen(LibraryLink.INFLUENCERS) }
         if (showsPile) LibraryLinkRow("books.vertical", BookShelf.TO_READ.title) { onOpen(LibraryLink.PILE) }
         // Always offered: an empty wishlist says how to fill it.
         LibraryLinkRow("bookmark", L("Liste d'envies")) { onOpen(LibraryLink.WISHLIST) }
@@ -60,5 +69,5 @@ fun LibraryLinkRow(symbol: String, title: String, modifier: Modifier = Modifier,
 @Preview(showBackground = true)
 @Composable
 private fun LibraryLinkRowsPreview() = PreviewSurface {
-    LibraryLinkRows(showsSeries = true, showsAuthors = true, showsNarrators = true) {}
+    LibraryLinkRows(showsSeries = true, showsAuthors = true, showsNarrators = true, showsInfluencers = true) {}
 }

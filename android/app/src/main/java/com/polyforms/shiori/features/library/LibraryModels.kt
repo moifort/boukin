@@ -35,8 +35,13 @@ data class LibraryShelves(
     val series: List<FollowedSeries> = emptyList(),
     val authors: List<FollowedAuthor> = emptyList(),
     val narrators: List<NarratorRow> = emptyList(),
+    /** How many accounts the reader scanned a post of. */
+    val influencerCount: Int = 0,
 ) {
     val isEmpty: Boolean get() = recent.isEmpty()
+
+    /** "Influenceurs" is offered from the first account. */
+    val showsInfluencers: Boolean get() = influencerCount > 0
 }
 
 @Serializable

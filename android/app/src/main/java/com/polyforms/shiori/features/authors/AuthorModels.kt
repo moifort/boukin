@@ -2,6 +2,7 @@
 
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.Release
 import com.polyforms.shiori.shared.VolumeKind
@@ -141,8 +142,14 @@ data class PersonCorrection(
     val isEmpty: Boolean get() = this == PersonCorrection()
 }
 
-/** A face the reader may give an author or a narrator. */
-data class PortraitChoice(val source: Source, val url: String, val isCurrent: Boolean) {
+/** A face the reader may give an author, a narrator or an influencer. */
+data class PortraitChoice(
+    val source: Source,
+    val url: String,
+    val isCurrent: Boolean,
+    /** The network it is the profile photo of, for an influencer: named in place of the source. */
+    val network: SocialPlatform? = null,
+) {
     enum class Source { WIKIPEDIA, WIKIDATA, OPEN_LIBRARY, WEB }
 
     val id: String get() = url

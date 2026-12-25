@@ -73,6 +73,7 @@ fun LibraryShelvesScreen(
                 is LibraryShelvesAction.OpenAuthor -> open(LibraryDestination.Author(AuthorDestination(action.author)))
                 LibraryShelvesAction.OpenNarrators -> open(LibraryDestination.Narrators())
                 is LibraryShelvesAction.OpenNarrator -> open(LibraryDestination.Narrator(NarratorDestination(action.narrator.key, action.narrator.name)))
+                LibraryShelvesAction.OpenInfluencers -> open(LibraryDestination.Influencers)
                 LibraryShelvesAction.OpenWishlist -> open(LibraryDestination.Wishlist)
                 // A genre tile opens "Livres" on its genre, its pill chosen.
                 is LibraryShelvesAction.OpenGenre -> open(

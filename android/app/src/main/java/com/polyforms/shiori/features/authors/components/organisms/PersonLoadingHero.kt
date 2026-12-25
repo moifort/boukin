@@ -27,14 +27,19 @@ import com.polyforms.shiori.shared.components.styles.Shiori
  * their name — over a loader for the rest, rather than a blank page.
  */
 @Composable
-fun PersonLoadingHero(name: String, portraitSize: Dp = 160.dp) {
+fun PersonLoadingHero(
+    name: String,
+    portraitSize: Dp = 160.dp,
+    /** What stands under the disc, when it is not the name its initials are taken from: a handle with its "@". */
+    title: String = name,
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         AuthorAvatar(initialsOf(name), null, Modifier.padding(top = 128.dp).shadow(18.dp, CircleShape), size = portraitSize)
-        Text(name, Modifier.fillMaxWidth().padding(horizontal = 20.dp), style = Shiori.type.title, color = Shiori.colors.label, textAlign = TextAlign.Center)
+        Text(title, Modifier.fillMaxWidth().padding(horizontal = 20.dp), style = Shiori.type.title, color = Shiori.colors.label, textAlign = TextAlign.Center)
         CircularProgressIndicator(Modifier.padding(top = 28.dp))
     }
 }

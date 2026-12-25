@@ -64,6 +64,7 @@ sealed interface LibraryShelvesAction {
     data class OpenAuthor(val author: FollowedAuthor) : LibraryShelvesAction
     data object OpenNarrators : LibraryShelvesAction
     data class OpenNarrator(val narrator: NarratorRow) : LibraryShelvesAction
+    data object OpenInfluencers : LibraryShelvesAction
     data object OpenWishlist : LibraryShelvesAction
     data class OpenGenre(val genre: BookGenre) : LibraryShelvesAction
     data class SelectFormat(val format: BookFormat?) : LibraryShelvesAction
@@ -101,13 +102,19 @@ fun LibraryShelvesPage(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 // The tab's root draws its name in the bar that scrolls away, with the avatar.
                 Spacer(Modifier.statusBarsPadding().height(64.dp))
-                LibraryLinkRows(showsSeries = true, showsAuthors = true, showsNarrators = shelves.narrators.isNotEmpty()) { link ->
+                LibraryLinkRows(
+                    showsSeries = true,
+                    showsAuthors = true,
+                    showsNarrators = shelves.narrators.isNotEmpty(),
+                    showsInfluencers = shelves.showsInfluencers,
+                ) { link ->
                     send(
                         when (link) {
                             LibraryLink.BOOKS -> LibraryShelvesAction.OpenShelf(BookShelf.ALL)
                             LibraryLink.SERIES -> LibraryShelvesAction.OpenSeriesShelf
                             LibraryLink.AUTHORS -> LibraryShelvesAction.OpenAuthors
                             LibraryLink.NARRATORS -> LibraryShelvesAction.OpenNarrators
+                            LibraryLink.INFLUENCERS -> LibraryShelvesAction.OpenInfluencers
                             LibraryLink.PILE -> LibraryShelvesAction.OpenShelf(BookShelf.TO_READ)
                             LibraryLink.WISHLIST -> LibraryShelvesAction.OpenWishlist
                         },

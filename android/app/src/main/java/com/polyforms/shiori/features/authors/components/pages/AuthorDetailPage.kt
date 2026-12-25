@@ -189,6 +189,8 @@ fun PersonHero(
     origin: String?,
     biography: String?,
     figures: List<Pair<String, String>>?,
+    /** Between the biography and the figures: where else to find them. */
+    links: @Composable () -> Unit = {},
 ) {
     val colors = Shiori.colors
     Box(Modifier.fillMaxWidth()) {
@@ -205,6 +207,7 @@ fun PersonHero(
                 origin?.let { Text(it, style = Shiori.type.subheadline, color = colors.secondaryLabel) }
             }
             biography?.let { PersonBiography(it, Modifier.padding(horizontal = 20.dp)) }
+            links()
             if (figures != null) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp), verticalAlignment = Alignment.Top) {
                     figures.forEach { (value, label) ->

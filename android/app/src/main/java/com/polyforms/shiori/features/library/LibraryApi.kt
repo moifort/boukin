@@ -40,6 +40,7 @@ object LibraryApi {
                 FollowedAuthor(it.key, it.name, it.indexLetter, it.portraitUrl, it.bookCount, it.seriesCount, it.favoriteCount, it.averageRating, parseISO8601(it.shelvedAt), emptyList(), it.favorite)
             },
             narrators = s.narrators.map { NarratorRow(it.key, it.name, it.portraitUrl) },
+            influencerCount = s.influencerCount,
         )
     }
 
