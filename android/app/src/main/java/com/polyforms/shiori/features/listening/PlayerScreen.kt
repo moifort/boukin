@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,10 @@ import kotlinx.coroutines.launch
 fun PlayerScreen(player: AudiblePlayer, onOpenBook: (String) -> Unit) {
     val closePlayer = LocalClosePlayer.current
     val scope = rememberCoroutineScope()
+    DisposableEffect(player) {
+        player.setFullPlayerVisible(true)
+        onDispose { player.setFullPlayerVisible(false) }
+    }
     // What follows the title playing, asked again whenever it changes.
     var queue by remember { mutableStateOf<List<ListeningQueueEntry>?>(null) }
     val item = playerPageItem(player, queue)

@@ -15,10 +15,10 @@ import com.polyforms.shiori.features.library.components.pages.PilePage
 import com.polyforms.shiori.features.series.SeriesClient
 import com.polyforms.shiori.features.series.SeriesShelfViewModel
 import com.polyforms.shiori.features.series.keeps
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.PushedScrollAwayBar
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.rememberScrollAwayState
 import com.polyforms.shiori.shared.platform.currentNavigator
 import kotlinx.coroutines.launch
@@ -35,11 +35,9 @@ fun PileScreen(view: ShelvesView = ShelvesView(), client: LibraryClient = Librar
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
     LaunchedEffect(Unit) { series.loadOnAppear() }
-    LaunchedEffect(Unit) {
-        DataChanges.notices.collect {
-            scope.launch { viewModel.load() }
-            scope.launch { series.load() }
-        }
+    ReloadsOnDataChange {
+        scope.launch { viewModel.load() }
+        scope.launch { series.load() }
     }
 
     // The view the pile was opened in, its genre pill left to the lists.

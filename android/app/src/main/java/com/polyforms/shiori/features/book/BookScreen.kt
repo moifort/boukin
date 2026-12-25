@@ -76,6 +76,7 @@ import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.GeneratingPillHost
 import com.polyforms.shiori.shared.components.molecules.MessageComposer
 import com.polyforms.shiori.shared.components.styles.Shiori
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.platform.currentNavigator
@@ -154,13 +155,11 @@ fun BookScreen(
     LaunchedEffect(bookId) { AwaitedApi.didChange.collect { viewModel.loadOffer() } }
     LaunchedEffect(bookId) {
         DataChanges.notices.collect { change ->
-            when {
-                change == null -> viewModel.refresh()
-                // A lacking volume's page found a cover: the saga row takes it back.
-                change is com.polyforms.shiori.shared.DataChange.SeriesChange && change.id == viewModel.book?.series?.id -> viewModel.loadSagaVolumes()
-            }
+            // A lacking volume's page found a cover: the saga row takes it back.
+            if (change is com.polyforms.shiori.shared.DataChange.SeriesChange && change.id == viewModel.book?.series?.id) viewModel.loadSagaVolumes()
         }
     }
+    ReloadsOnWideChange { viewModel.refresh() }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
         val book = viewModel.book

@@ -25,13 +25,14 @@ import com.polyforms.shiori.features.library.LibraryDestinationScreen
 import com.polyforms.shiori.features.library.rememberBookQuickActions
 import com.polyforms.shiori.features.wishlist.WishlistApi
 import com.polyforms.shiori.features.wishlist.rememberWishlistActions
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.AsyncToolbarButton
 import com.polyforms.shiori.shared.components.molecules.GeneratingPillHost
 import com.polyforms.shiori.shared.components.styles.IconGesture
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.components.styles.iconGesture
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
+import com.polyforms.shiori.shared.platform.ReloadsOnNotice
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.platform.currentNavigator
@@ -60,9 +61,9 @@ fun InfluencerScreen(name: String, client: InfluencersClient = InfluencersClient
         viewModel.load()
         viewModel.buildCatalogueIfAwaiting()
     }
-    LaunchedEffect(name) { DataChanges.notices.collect { viewModel.load() } }
-    LaunchedEffect(name) { WishlistApi.didChange.collect { viewModel.load() } }
-    LaunchedEffect(name) { AwaitedApi.didChange.collect { viewModel.load() } }
+    ReloadsOnDataChange { viewModel.load() }
+    ReloadsOnNotice(WishlistApi.didChange) { viewModel.load() }
+    ReloadsOnNotice(AwaitedApi.didChange) { viewModel.load() }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
         InfluencerDetailPage(viewModel.name, viewModel.page, viewModel.isLoading, viewModel.errorMessage) { action ->

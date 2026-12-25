@@ -1,14 +1,50 @@
 package com.polyforms.shiori.shared
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import coil3.size.Size
 import coil3.transform.Transformation
+import java.io.File
+import java.security.MessageDigest
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+
+/**
+ * The effects of one cover kept in the phone's cache, so a cold launch blurs nothing again. A wash
+ * is opaque and stored as a JPEG; a melt keeps its transparency in a PNG. A file missing, cut or
+ * unreadable is computed again.
+ */
+internal class CoverEffectStore(private val folder: File, private val coverKey: String) {
+    fun read(effectKey: String): Bitmap? {
+        val file = file(effectKey)
+        return if (file.exists()) runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() else null
+    }
+
+    fun write(effectKey: String, image: Bitmap) {
+        runCatching {
+            folder.mkdirs()
+            // Written aside then renamed: a reader never meets half a file.
+            val draft = File.createTempFile("effect", null, folder)
+            val format = if (image.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+            val isWritten = draft.outputStream().use { image.compress(format, 82, it) }
+            if (!isWritten || !draft.renameTo(file(effectKey))) draft.delete()
+        }
+    }
+
+    internal fun file(effectKey: String): File {
+        val digest = MessageDigest.getInstance("SHA-256").digest("$VERSION@$coverKey@$effectKey".toByteArray())
+        return folder.resolve(digest.joinToString("") { "%02x".format(it) })
+    }
+
+    private companion object {
+        /** Raised when an effect is drawn otherwise: what older builds stored is then left behind. */
+        const val VERSION = "v1"
+    }
+}
 
 /**
  * A cover turned into its effect once, off the main thread, as iOS's `CoverEffect.applied`: the
@@ -19,12 +55,19 @@ internal class CoverEffectTransformation(
     /** The frame a melt is drawn in, at one pixel a dp: a blur holds no detail to lose. */
     private val canvasWidth: Int,
     private val canvasHeight: Int,
+    /** Where the result is kept from one launch to the next; null keeps it in memory alone. */
+    private val store: CoverEffectStore? = null,
 ) : Transformation() {
     override val cacheKey: String = "$effect@${canvasWidth}x$canvasHeight"
 
-    override suspend fun transform(input: Bitmap, size: Size): Bitmap = when (effect) {
-        CoverEffect.Backdrop -> backdrop(input)
-        is CoverEffect.Melt -> melt(input, effect)
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        store?.read(cacheKey)?.let { return it }
+        val applied = when (effect) {
+            CoverEffect.Backdrop -> backdrop(input)
+            is CoverEffect.Melt -> melt(input, effect)
+        }
+        store?.write(cacheKey, applied)
+        return applied
     }
 
     /** A hero's colours: small, blurred and saturated. */
@@ -36,7 +79,7 @@ internal class CoverEffectTransformation(
         val pixels = drawn(input, width, height)
         gaussianBlur(pixels, width, height, BACKDROP_SIGMA)
         for (index in pixels.indices) pixels[index] = saturated(pixels[index], 1.5f)
-        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) }
     }
 
     /** The foot of a cover melting into a blur, transparent above it, along a smoothstep. */

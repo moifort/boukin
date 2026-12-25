@@ -17,9 +17,10 @@ import com.polyforms.shiori.features.library.LibraryDestinationScreen
 import com.polyforms.shiori.features.library.rememberBookQuickActions
 import com.polyforms.shiori.features.wishlist.WishlistApi
 import com.polyforms.shiori.features.wishlist.rememberWishlistActions
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.PushedScrollAwayBar
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
+import com.polyforms.shiori.shared.platform.ReloadsOnNotice
 import com.polyforms.shiori.shared.platform.currentNavigator
 import com.polyforms.shiori.shared.platform.rememberScrollAwayState
 
@@ -33,9 +34,9 @@ fun InfluencerShelfScreen(client: InfluencersClient = InfluencersClient.live, li
     val wishlistAction = rememberWishlistActions()
 
     LaunchedEffect(Unit) { viewModel.load() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { viewModel.load() } }
-    LaunchedEffect(Unit) { WishlistApi.didChange.collect { viewModel.load() } }
-    LaunchedEffect(Unit) { AwaitedApi.didChange.collect { viewModel.load() } }
+    ReloadsOnDataChange { viewModel.load() }
+    ReloadsOnNotice(WishlistApi.didChange) { viewModel.load() }
+    ReloadsOnNotice(AwaitedApi.didChange) { viewModel.load() }
 
     val bar = rememberScrollAwayState()
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {

@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import com.polyforms.shiori.LocalAppRouter
 import com.polyforms.shiori.LocalTabIsShown
 import com.polyforms.shiori.features.authors.AuthorScreen
+import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.AwardWinnerScreen
 import com.polyforms.shiori.features.discover.SuggestionScreen
 import com.polyforms.shiori.features.friends.CopiedStatus
@@ -22,9 +23,10 @@ import com.polyforms.shiori.features.news.components.pages.NewsAction
 import com.polyforms.shiori.features.news.components.pages.NewsPage
 import com.polyforms.shiori.features.settings.NotificationSettingsScreen
 import com.polyforms.shiori.shared.BookFormat
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.shared.platform.Navigator
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
+import com.polyforms.shiori.shared.platform.ReloadsOnNotice
 import com.polyforms.shiori.shared.platform.currentNavigator
 import kotlinx.coroutines.launch
 
@@ -52,7 +54,8 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
     val router = LocalAppRouter.current
     var showsAlerts by remember { mutableStateOf(false) }
     OnEachVisit { viewModel.loadOnAppear() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { viewModel.load() } }
+    ReloadsOnDataChange { viewModel.load() }
+    ReloadsOnNotice(AwaitedApi.didChange) { viewModel.load() }
     // Laid out again only when what it is made of changes, not on each recomposition of the screen.
     val agenda by remember { derivedStateOf { viewModel.agenda() } }
     lateinit var handle: suspend (NewsAction) -> Unit

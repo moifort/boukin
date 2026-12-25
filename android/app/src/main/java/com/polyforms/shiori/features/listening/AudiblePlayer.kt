@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.AudioAttributes
@@ -158,6 +159,13 @@ class AudiblePlayer(
     private var lastProgressAt = Instant.EPOCH
     private var lastTickPosition = -1.0
 
+    /** The clock that moves [elapsed], at the pace [tickSeconds] gives, and the pace it runs at. */
+    private var clockJob: Job? = null
+    private var clockPace: Long? = null
+    private var periodicSaveJob: Job? = null
+    private var isInBackground = false
+    private var isFullPlayerVisible = false
+
     /** The silences since the sound last came or the reader last asked: the second gives up. */
     private val silentPlays = SilentPlays()
 
@@ -171,7 +179,6 @@ class AudiblePlayer(
     private var lastSaved: Double? = null
     /** When a sent position reloads Accueil and the lists: see the type. */
     private val libraryNotice = ListeningLibraryNotice()
-    private var lastSaveAt = Instant.EPOCH
     private var sleepJob: Job? = null
 
     /**
@@ -219,6 +226,28 @@ class AudiblePlayer(
         resumesOnReconnect = false
         isPositionKnown = false
         start(null)
+    }
+
+    /**
+     * The full-screen player opened or closed: the clock ticks every second only while it shows,
+     * and slows down for the pill, which counts in minutes.
+     */
+    fun setFullPlayerVisible(visible: Boolean) {
+        if (isFullPlayerVisible == visible) return
+        isFullPlayerVisible = visible
+        if (visible) syncElapsed()
+        updateClock()
+    }
+
+    /**
+     * Where the stream stands right now: between two ticks, or in the background where nothing
+     * ticks, [elapsed] is behind it. A title that is over keeps the end [finished] gave it.
+     */
+    private fun syncElapsed() {
+        if (phase != Phase.Ready || !exoBuilt || isShowingPreview) return
+        if (exo.mediaItemCount == 0 || exo.playbackState == Player.STATE_ENDED) return
+        val seconds = max(0L, exo.currentPosition) / 1000.0
+        elapsed = if (duration > 0) min(seconds, duration) else seconds
     }
 
     // Commands
@@ -315,11 +344,18 @@ class AudiblePlayer(
         if (phase == Phase.Loading) widgetSkip += seconds else skip(seconds)
     }
 
-    fun skip(seconds: Double) = seek(elapsed + seconds)
+    fun skip(seconds: Double) {
+        syncElapsed()
+        seek(elapsed + seconds)
+    }
 
-    fun previousChapter() = seek(progress.previousChapterStart)
+    fun previousChapter() {
+        syncElapsed()
+        seek(progress.previousChapterStart)
+    }
 
     fun nextChapter() {
+        syncElapsed()
         progress.nextChapterStart?.let(::seek)
     }
 
@@ -456,6 +492,7 @@ class AudiblePlayer(
      */
     private fun rewindForRestart(seconds: Double) {
         if (seconds <= 0) return
+        syncElapsed()
         val floor = progress.chapter?.start ?: 0.0
         seek(max(floor, elapsed - seconds))
     }
@@ -472,6 +509,7 @@ class AudiblePlayer(
         sleepJob?.cancel()
         watchdogJob?.cancel()
         waitingRetryJob?.cancel()
+        periodicSaveJob?.cancel()
         sleepTimer = null
         setVolume(1f)
         teardownStream()
@@ -674,17 +712,17 @@ class AudiblePlayer(
 
             override fun onPlayerError(error: PlaybackException) = streamFailed(error)
         })
-        scope.launch {
-            while (isActive) {
-                delay(TICK_MS)
-                tick(player)
-            }
-        }
         exoBuilt = true
         return player
     }
 
     private fun playingChanged(player: Player) {
+        readPlaying(player)
+        updateClock()
+        updatePeriodicSave()
+    }
+
+    private fun readPlaying(player: Player) {
         if (phase == Phase.Waiting) return
         val playing = player.isPlaying
         val buffering = player.playWhenReady && player.playbackState == Player.STATE_BUFFERING
@@ -692,10 +730,54 @@ class AudiblePlayer(
         isPlaying = playing
         isBuffering = buffering
         if (playing) widgetActivity = System.currentTimeMillis()
+        syncElapsed()
         WidgetPublisher.publishAudio(this)
         // A stall in the middle of a listening is watched as a play is: rebuilt if the sound does
         // not come back.
         if (buffering && resumesOnReconnect) armPlayWatchdog()
+    }
+
+    /**
+     * Starts, paces or stops the clock for what is on screen: none while paused, nor in the
+     * background once the sound came.
+     */
+    private fun updateClock() {
+        val pace = tickSeconds(
+            isPlaying = isPlaying && phase == Phase.Ready,
+            hasPlayed = hasPlayed,
+            isInBackground = isInBackground,
+            isFullPlayerVisible = isFullPlayerVisible,
+        )
+        if (pace == clockPace) return
+        clockPace = pace
+        clockJob?.cancel()
+        clockJob = pace?.let {
+            scope.launch {
+                while (isActive) {
+                    delay(it * 1000)
+                    tick(exo)
+                }
+            }
+        }
+    }
+
+    /** The heartbeat of a playing title, apart from the clock: it saves in the background too. */
+    private fun updatePeriodicSave() {
+        if (!isPlaying) {
+            periodicSaveJob?.cancel()
+            return
+        }
+        if (periodicSaveJob?.isActive == true) return
+        periodicSaveJob = scope.launch {
+            while (isActive) {
+                delay(SAVE_INTERVAL * 1000)
+                if (!isPlaying) return@launch
+                widgetActivity = System.currentTimeMillis()
+                syncElapsed()
+                WidgetPublisher.publishAudio(this@AudiblePlayer)
+                saveNow(periodic = true)
+            }
+        }
     }
 
     /**
@@ -707,10 +789,14 @@ class AudiblePlayer(
     private fun armPlayWatchdog() {
         watchdogJob?.cancel()
         watchedSince = Instant.now()
+        // From where the stream stands: only a move from here is sound.
+        if (exoBuilt) lastTickPosition = exo.currentPosition / 1000.0
         watchdogJob = scope.launch {
             while (isActive) {
                 delay(1000)
                 if (!resumesOnReconnect) return@launch
+                // The clock may be slow, or stopped: the watch reads the stream itself.
+                if (phase == Phase.Ready && exoBuilt) noteProgress(exo)
                 when (phase) {
                     Phase.Waiting, is Phase.Failed -> return@launch
                     Phase.Ready -> if (exoBuilt && exo.isPlaying && lastProgressAt.isAfter(watchedSince)) {
@@ -731,6 +817,7 @@ class AudiblePlayer(
     private fun silentPlay() {
         val state = if (exoBuilt) "playbackState=${exo.playbackState} playWhenReady=${exo.playWhenReady} " +
             "suppression=${exo.playbackSuppressionReason} error=${exo.playerError?.errorCodeName}" else "no player"
+        syncElapsed()
         val answer = silentPlays.silence()
         reportError(SilentPlay("phase=$phase $state online=$isOnline silences=${silentPlays.count} answer=$answer"))
         if (answer == SilentPlays.Answer.GIVE_UP) {
@@ -746,6 +833,8 @@ class AudiblePlayer(
     }
 
     private fun streamFailed(error: PlaybackException) {
+        // A failed stream keeps its position: the rebuild starts from there, not from the last tick.
+        syncElapsed()
         // The network went: wait for it rather than give up.
         if (!isOnline || isConnectivityLoss(error)) {
             waitForNetwork(if (isPositionKnown) elapsed else null)
@@ -793,15 +882,15 @@ class AudiblePlayer(
         if (phase != Phase.Ready && phase != Phase.Waiting) return
         // Not yet where the reader stands: saving would put them back at 0.
         if (!isPositionKnown) return
+        syncElapsed()
         val position = elapsed
         lastSaved?.let { if (abs(it - position) < 1) return }
         lastSaved = position
         val savedAt = Instant.now()
-        lastSaveAt = savedAt
         positions.record(playback.asin, position, playback.contentReference, savedAt)
         if (!isOnline) return
         // The server moves the book with the position: Accueil hears of it when the reader
-        // stops, not at every half-minute save.
+        // stops, not at every periodic save.
         val announces = libraryNotice.shouldAnnounce(playback.asin, position, duration, periodic)
         send(playback.asin, playback.contentReference, position, savedAt, announcing = announces)
     }
@@ -840,22 +929,23 @@ class AudiblePlayer(
 
     private fun tick(player: Player) {
         if (phase != Phase.Ready || player.playbackState == Player.STATE_IDLE) return
-        elapsed = player.currentPosition / 1000.0
-        if (player.isPlaying && abs(elapsed - lastTickPosition) > 0.1) lastProgressAt = Instant.now()
-        lastTickPosition = elapsed
+        syncElapsed()
+        noteProgress(player)
         // The first tick of sound sends the position at once: the server takes the book off the
-        // pile with it, and Accueil hears of it then, not half a minute later.
+        // pile with it, and Accueil hears of it then, not minutes later. The clock then slows to what is on screen.
         if (player.isPlaying && !hasPlayed) {
             hasPlayed = true
             lastSaved = null
             saveNow()
-            return
         }
-        if (isPlaying && Duration.between(lastSaveAt, Instant.now()).seconds >= SAVE_INTERVAL) {
-            widgetActivity = System.currentTimeMillis()
-            WidgetPublisher.publishAudio(this)
-            saveNow(periodic = true)
-        }
+        updateClock()
+    }
+
+    /** The sound is moving: what the watchdog waits for. */
+    private fun noteProgress(player: Player) {
+        val position = player.currentPosition / 1000.0
+        if (player.isPlaying && abs(position - lastTickPosition) > 0.1) lastProgressAt = Instant.now()
+        lastTickPosition = position
     }
 
     // Observation
@@ -889,9 +979,18 @@ class AudiblePlayer(
     }
 
     private fun observeApp() {
+        isInBackground = !ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStop(owner: LifecycleOwner) = saveNow()
+            override fun onStop(owner: LifecycleOwner) {
+                isInBackground = true
+                saveNow()
+                updateClock()
+            }
+
             override fun onStart(owner: LifecycleOwner) {
+                isInBackground = false
+                syncElapsed()
+                updateClock()
                 if (isOnline) sendPendingPositions()
                 // Back in the foreground: a wait the reader wants ended is tried again.
                 if (phase == Phase.Waiting && resumesOnReconnect) restart()
@@ -980,8 +1079,24 @@ class AudiblePlayer(
         /** The step of the ±30 s buttons, the notification's included. */
         const val SKIP_INTERVAL = 30.0
 
-        /** How often a playing title saves its position on Audible, in seconds. */
-        const val SAVE_INTERVAL = 30L
+        /**
+         * How often a playing title saves its position on Audible, in seconds. A start, a pause, a
+         * seek, a return to the background and the end already save at once: a shorter heartbeat
+         * would only keep the radio awake through a long listening.
+         */
+        const val SAVE_INTERVAL = 300L
+
+        /**
+         * How often the player wakes to move its clock, in seconds, or null when nothing needs it:
+         * paused, or in the background once the first sound was told.
+         */
+        fun tickSeconds(isPlaying: Boolean, hasPlayed: Boolean, isInBackground: Boolean, isFullPlayerVisible: Boolean): Long? = when {
+            !isPlaying -> null
+            !hasPlayed -> 1
+            isInBackground -> null
+            isFullPlayerVisible -> 1
+            else -> 15
+        }
 
         /** How long the licence may take, in seconds, before the player shows the wait for the network. */
         const val LICENCE_DEADLINE = 20L
@@ -1006,7 +1121,6 @@ class AudiblePlayer(
 
         /** How often the volume steps down during the fade. */
         private const val FADE_STEP_MS = 100L
-        private const val TICK_MS = 500L
 
         /** How hard the phone is moved, in g, to count as a shake. */
         private const val SHAKE_FORCE = 2.7f

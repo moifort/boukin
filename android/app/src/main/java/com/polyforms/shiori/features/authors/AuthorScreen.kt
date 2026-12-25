@@ -26,11 +26,11 @@ import com.polyforms.shiori.features.library.LibraryClient
 import com.polyforms.shiori.features.library.LibraryDestinationScreen
 import com.polyforms.shiori.features.library.rememberBookQuickActions
 import com.polyforms.shiori.features.series.SeriesScreen
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.AsyncToolbarButton
 import com.polyforms.shiori.shared.components.molecules.GeneratingPillHost
 import com.polyforms.shiori.shared.components.styles.Shiori
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.platform.currentNavigator
@@ -57,7 +57,7 @@ fun AuthorScreen(
         viewModel.load()
         viewModel.buildCatalogueIfAwaiting()
     }
-    LaunchedEffect(key) { DataChanges.notices.collect { viewModel.load() } }
+    ReloadsOnDataChange { viewModel.load() }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
         AuthorDetailPage(viewModel.page, viewModel.isLoading, viewModel.errorMessage, name = name) { action ->

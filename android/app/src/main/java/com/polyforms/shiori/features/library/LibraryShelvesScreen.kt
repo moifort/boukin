@@ -19,9 +19,9 @@ import com.polyforms.shiori.features.library.components.pages.LibraryShelvesPage
 import com.polyforms.shiori.features.narrators.NarratorDestination
 import com.polyforms.shiori.features.series.SeriesRequest
 import com.polyforms.shiori.features.series.SeriesShelfFilter
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.SeriesState
 import com.polyforms.shiori.shared.components.styles.Shiori
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.currentNavigator
 
 /** The Library's shelves, connected: opens whatever they link to. */
@@ -39,7 +39,7 @@ fun LibraryShelvesScreen(
     val quick = rememberBookQuickActions(client, ::open)
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { viewModel.load() } }
+    ReloadsOnDataChange { viewModel.load() }
     LaunchedEffect(libraryRequest) {
         val asked = libraryRequest ?: return@LaunchedEffect
         onRequestTaken()

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home
 
+import android.os.PowerManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -69,11 +70,15 @@ class StatisticsViewModel(private val client: HomeClient, private val scope: Cor
         }
     }
 
-    /** The covers into Coil's caches ahead of the page drawing them, at the size a year's tile decodes them. */
+    /**
+     * The covers into Coil's caches ahead of the page drawing them, at the size a year's tile
+     * decodes them: once each, and none while the phone saves its battery.
+     */
     private fun prefetch(urls: List<String>) {
         val context = AppContext.get()
+        if (context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true) return
         val loader = SingletonImageLoader.get(context)
-        urls.forEach { url ->
+        urls.distinctBy(CoverImages::key).forEach { url ->
             val key = CoverImages.key(url)
             loader.enqueue(
                 ImageRequest.Builder(context)

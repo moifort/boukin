@@ -13,10 +13,10 @@ import com.polyforms.shiori.features.library.components.pages.BookMosaicPage
 import com.polyforms.shiori.features.library.components.pages.BookShelfAction
 import com.polyforms.shiori.features.library.components.pages.MosaicStatusMenu
 import com.polyforms.shiori.shared.BookFormat
-import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.PushedScrollAwayBar
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.rememberScrollAwayState
 import com.polyforms.shiori.shared.platform.currentNavigator
 
@@ -43,7 +43,7 @@ fun BookShelfScreen(
     val quick = rememberBookQuickActions(client, ::open)
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
-    LaunchedEffect(Unit) { DataChanges.notices.collect { viewModel.load(keepingDepth = true) } }
+    ReloadsOnDataChange { viewModel.load(keepingDepth = true) }
 
     val handle: suspend (BookShelfAction) -> Unit = { action ->
         when (action) {
