@@ -114,6 +114,7 @@ val BookDetail.asBook: Book
         favorite = favorite,
         note = note,
         recommendation = recommendation?.let { BookRecommendation(it.recommenderName, it.comment) },
+        gift = gift?.let { BookGift(it.giverName, it.message) },
         origin = origin?.let { origin -> origin.kind.asDomain?.let { BookOrigin(it, origin.friendName) } },
         hidden = hidden,
         awaitingDescription = awaitingDescription,

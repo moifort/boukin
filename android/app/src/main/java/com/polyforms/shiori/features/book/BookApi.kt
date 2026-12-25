@@ -22,6 +22,7 @@ import com.polyforms.shiori.graphql.RateBookMutation
 import com.polyforms.shiori.graphql.RecordReadingPageMutation
 import com.polyforms.shiori.graphql.SaveBookMutation
 import com.polyforms.shiori.graphql.SetBookFavoriteMutation
+import com.polyforms.shiori.graphql.SetBookGiftMutation
 import com.polyforms.shiori.graphql.SetBookHiddenMutation
 import com.polyforms.shiori.graphql.SetBookNoteMutation
 import com.polyforms.shiori.graphql.SetBookRecommendationMutation
@@ -29,6 +30,7 @@ import com.polyforms.shiori.graphql.SetReadingStatusMutation
 import com.polyforms.shiori.graphql.SubgenresQuery
 import com.polyforms.shiori.graphql.UpdateBookMutation
 import com.polyforms.shiori.graphql.type.BookEditInput
+import com.polyforms.shiori.graphql.type.GiftInput
 import com.polyforms.shiori.graphql.type.NewBookInput
 import com.polyforms.shiori.graphql.type.RecommendationInput
 import com.polyforms.shiori.graphql.type.SeriesMembershipInput
@@ -37,6 +39,7 @@ import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
+import com.polyforms.shiori.shared.BookGift
 import com.polyforms.shiori.shared.BookOrigin
 import com.polyforms.shiori.shared.asInput
 import com.polyforms.shiori.shared.BookLanguage
@@ -378,6 +381,12 @@ object BookApi {
         val input = recommendation?.let { RecommendationInput(comment = it.comment.asOptional(), recommenderName = it.recommenderName.asOptional()) }
         return GraphQLClient.perform(SetBookRecommendationMutation(id, Optional.present(input)), DataChange.BookChange(id))
             .setBookRecommendation.bookDetail.asBook
+    }
+
+    /** Records who gave the book, replacing what was there. Null forgets it. */
+    suspend fun setGift(id: String, gift: BookGift?): Book {
+        val input = gift?.let { GiftInput(giverName = it.giverName.asOptional(), message = it.message.asOptional()) }
+        return GraphQLClient.perform(SetBookGiftMutation(id, Optional.present(input)), DataChange.BookChange(id)).setBookGift.bookDetail.asBook
     }
 
     suspend fun setNote(id: String, note: String?): Book =

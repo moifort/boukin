@@ -50,6 +50,7 @@ import com.polyforms.shiori.features.listening.press
 import com.polyforms.shiori.features.book.components.pages.CoverPickerSheet
 import com.polyforms.shiori.features.book.components.pages.FieldEditSheet
 import com.polyforms.shiori.features.book.components.pages.GenreEditSheet
+import com.polyforms.shiori.features.book.components.pages.GiftSheet
 import com.polyforms.shiori.features.book.components.pages.RatingPromptSheet
 import com.polyforms.shiori.features.book.components.pages.ReadingProgressSheet
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
@@ -59,6 +60,7 @@ import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
 import com.polyforms.shiori.features.discover.SagaDiscovery
 import com.polyforms.shiori.features.discover.SagaReleases
+import com.polyforms.shiori.features.influencers.InfluencerScreen
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.search.RecentlyViewed
 import com.polyforms.shiori.features.series.SeriesScreen
@@ -177,6 +179,8 @@ fun BookScreen(
                         onEdit = { sheet = Sheet.Edit },
                         onEditGenre = { sheet = Sheet.Genre },
                         onEditRecommendation = { sheet = Sheet.Recommendation },
+                        onEditGift = { sheet = Sheet.Gift },
+                        onOpenRecommender = { name -> navigator.push { InfluencerScreen(name) } },
                         onEditNote = { composingNote = true },
                         onEditField = { sheet = Sheet.Field(it) },
                         onOpenProgress = { sheet = Sheet.Progress },
@@ -269,6 +273,7 @@ fun BookScreen(
                         BookMenuAction.ChooseCover -> sheet = Sheet.Cover
                         BookMenuAction.JoinSeries -> sheet = Sheet.JoinSeries
                         BookMenuAction.Recommend -> sheet = Sheet.Recommendation
+                        BookMenuAction.RecordGift -> sheet = Sheet.Gift
                         BookMenuAction.RecommendToFriend -> openRecommendToFriend()
                         is BookMenuAction.AwaitEdition -> viewModel.awaitEdition(action.format)
                         is BookMenuAction.StopAwaiting -> scope.launch { viewModel.stopAwaiting(action.edition) }
@@ -302,6 +307,7 @@ fun BookScreen(
             Sheet.Recommendation -> RecommendationSheet(book.recommendation, dismiss) { recommendation ->
                 failure(viewModel.setRecommendation(recommendation))
             }
+            Sheet.Gift -> GiftSheet(book.gift, dismiss) { gift -> failure(viewModel.setGift(gift)) }
             Sheet.Cover -> {
                 LaunchedEffect(Unit) { viewModel.loadCoverChoices() }
                 CoverPickerSheet(book, viewModel.coverChoices, viewModel.coverChoicesFailed, dismiss) { choice ->
@@ -373,6 +379,7 @@ private sealed interface Sheet {
     data object Genre : Sheet
     data object JoinSeries : Sheet
     data object Recommendation : Sheet
+    data object Gift : Sheet
     data object Cover : Sheet
     data object Progress : Sheet
     data object Rating : Sheet

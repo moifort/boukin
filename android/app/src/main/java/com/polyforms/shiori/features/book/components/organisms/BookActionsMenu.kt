@@ -29,6 +29,8 @@ sealed interface BookMenuAction {
     data object ChooseCover : BookMenuAction
     data object JoinSeries : BookMenuAction
     data object Recommend : BookMenuAction
+    /** Who gave the book: "Offert par". */
+    data object RecordGift : BookMenuAction
     /** Pressed on a friend: "Partager avec un ami". */
     data object RecommendToFriend : BookMenuAction
     data class AwaitEdition(val format: ReleaseFormat) : BookMenuAction
@@ -57,6 +59,8 @@ fun BookActionsMenu(
         // The other way round: the reader presses the book on a friend.
         if (canRecommend) add(MenuEntry.Item(L("Partager avec un ami"), "paperplane") { onAction(BookMenuAction.RecommendToFriend) })
         add(MenuEntry.Item(L("Conseillé par"), "person.badge.plus") { onAction(BookMenuAction.Recommend) })
+        // Who gave it, recorded and corrected the same way.
+        add(MenuEntry.Item(L("Offert par"), "gift") { onAction(BookMenuAction.RecordGift) })
         offer.awaitable.forEach { format ->
             add(MenuEntry.Item(format.awaitLabel, "binoculars") {
                 onAction(BookMenuAction.AwaitEdition(format))

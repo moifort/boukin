@@ -8,6 +8,7 @@ import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.EditionOffer
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookGift
 import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.ReadingStatus
@@ -28,6 +29,7 @@ interface BookClient {
     /** An audiobook first in the listening order, its status unmoved. */
     suspend fun queueNext(id: String): Book
     suspend fun setRecommendation(id: String, recommendation: BookRecommendation?): Book
+    suspend fun setGift(id: String, gift: BookGift?): Book
     suspend fun setNote(id: String, note: String?): Book
     suspend fun setHidden(id: String, hidden: Boolean): Book
     suspend fun delete(id: String)
@@ -62,6 +64,7 @@ interface BookClient {
             override suspend fun setFavorite(id: String, favorite: Boolean) = BookApi.setFavorite(id, favorite)
             override suspend fun queueNext(id: String) = BookApi.queueNext(id)
             override suspend fun setRecommendation(id: String, recommendation: BookRecommendation?) = BookApi.setRecommendation(id, recommendation)
+            override suspend fun setGift(id: String, gift: BookGift?) = BookApi.setGift(id, gift)
             override suspend fun setNote(id: String, note: String?) = BookApi.setNote(id, note)
             override suspend fun setHidden(id: String, hidden: Boolean) = BookApi.setHidden(id, hidden)
             override suspend fun delete(id: String) = BookApi.delete(id)

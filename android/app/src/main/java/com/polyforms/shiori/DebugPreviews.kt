@@ -65,6 +65,7 @@ fun DebugPreviews(name: String) {
                 onEdit = {},
                 onEditGenre = {},
                 onEditRecommendation = {},
+                onEditGift = {},
                 onEditNote = {},
                 onEditField = {},
             )
@@ -475,6 +476,7 @@ fun DebugPreviews(name: String) {
                 onEdit = {},
                 onEditGenre = {},
                 onEditRecommendation = {},
+                onEditGift = {},
                 onEditNote = {},
                 onEditField = {},
                 completion = com.polyforms.shiori.features.book.components.pages.BookCompletion.LOADING,
