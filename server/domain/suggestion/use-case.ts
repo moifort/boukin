@@ -91,28 +91,38 @@ export namespace SuggestionUseCase {
   ): Promise<MonthlyDiscoveries> => {
     const month = monthOf(now)
     if (!isConfigured()) return { month, status: 'none', suggestions: [], needsRatings: false }
-    const [library, queue] = await Promise.all([libraryOf(userId), SuggestionQuery.queue(userId)])
-    const { books, opinions, dismissals, awaited } = library
+    const queue = await SuggestionQuery.queue(userId)
     const mayGenerate = (current: typeof queue) => shouldGenerate(current, now, appLanguage)
+    const willGenerate = lookUp && !testReader && mayGenerate(queue)
+    const status = statusOf(queue, now, appLanguage)
+    if (queue?.month !== month && !willGenerate) {
+      const books = await BookQuery.shelf(userId)
+      return {
+        month,
+        status,
+        suggestions: [],
+        needsRatings: books.length > 0 && !(await hasTasteDigest(userId, books)),
+      }
+    }
+    const library = await libraryOf(userId)
+    const { books, opinions, dismissals, awaited } = library
     let suggestions = queue?.month === month ? keptOf(queue.suggestions, library, appLanguage) : []
-    let status = statusOf(queue, now, appLanguage)
+    let nextStatus = status
     if (
-      lookUp &&
-      !testReader &&
-      mayGenerate(queue) &&
+      willGenerate &&
       (await SuggestionCommand.claimGeneration(userId, mayGenerate, now, appLanguage))
     ) {
       const selection = await newSelection(userId, library, appLanguage, now)
       if (selection) {
         suggestions = selection
-        status = 'ready'
+        nextStatus = 'ready'
       } else {
-        status = queue?.month === month ? 'ready' : 'none'
+        nextStatus = queue?.month === month ? 'ready' : 'none'
       }
     }
     return {
       month,
-      status,
+      status: nextStatus,
       suggestions: await viewsOf(suggestions, {
         userId,
         format,
@@ -262,6 +272,19 @@ type Library = {
   /** The keys of the books turned down in « Populaires » and the prizes:
    *  `shelfKeyOf(title, author)`, the book in either of its titles. */
   turnedDownElsewhere: Set<string>
+}
+
+/** Whether the reader has enough ratings, hearts, drops or dismissals to
+ *  build a taste digest. Checks the shelf alone first so a reader with any
+ *  rated, hearted or dropped book skips reading opinions and dismissals when
+ *  no monthly queue exists yet. */
+const hasTasteDigest = async (userId: UserId, books: readonly ShelfBook[]): Promise<boolean> => {
+  if (tasteDigestOf(books, [], [])) return true
+  const [opinions, dismissals] = await Promise.all([
+    SeriesOpinionQuery.all(userId),
+    SuggestionQuery.dismissals(userId),
+  ])
+  return Boolean(tasteDigestOf(books, opinions, dismissals))
 }
 
 /** What the selection is made from and checked against. */

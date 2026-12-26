@@ -51,26 +51,22 @@ export namespace AcclaimedUseCase {
    *  read enough. One read of the library, one of the dismissals, one per
    *  chart. */
   export const rail = async (userId: UserId, appLanguage: Language): Promise<AcclaimedView[]> => {
+    const books = await BookQuery.shelf(userId)
+    const picked = chartsFor(readGenresOf(books), appLanguage)
+    if (picked.length === 0) return []
     // A book turned down anywhere in Découvrir is turned down here too: a
     // month's discovery by its title and author, a prize winner by its key,
     // which names the book as this rail's does.
-    const [books, dismissed, wishes, awaited, discoveriesDismissed, prizesDismissed] =
+    const [dismissed, wishes, awaited, discoveriesDismissed, prizesDismissed, keptCharts] =
       await Promise.all([
-        BookQuery.shelf(userId),
         AcclaimedQuery.dismissedKeys(userId),
         WishQuery.byUser(userId),
         AwaitedEditionQuery.byUser(userId),
         SuggestionQuery.dismissals(userId),
         AwardQuery.dismissedKeys(userId),
+        AcclaimedQuery.chartsByIds(picked.map(({ chart }) => chart.id)),
       ])
-    const picked = chartsFor(readGenresOf(books), appLanguage)
-    if (picked.length === 0) return []
-    const charts = new Map(
-      (await AcclaimedQuery.chartsByIds(picked.map(({ chart }) => chart.id))).map((chart) => [
-        chart.id,
-        chart,
-      ]),
-    )
+    const charts = new Map(keptCharts.map((chart) => [chart.id, chart]))
     return railOf(
       picked.flatMap(({ chart, genre }) => {
         const kept = charts.get(chart.id)

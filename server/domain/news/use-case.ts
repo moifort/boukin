@@ -157,15 +157,16 @@ const withReleaseViews = async (
 }
 
 const narratedOf = async (userId: UserId, now: Date) => {
-  const [reader, library, hearted] = await Promise.all([
+  const [reader, hearted] = await Promise.all([
     DiscoveryQuery.reader(userId),
-    BookQuery.shelf(userId),
     NarratorQuery.favoriteKeys(userId),
   ])
-  const watches = await DiscoveryQuery.narratorWatches(
-    (reader?.narrators ?? [])
-      .filter((narrator) => hearted.has(narrator.narratorKey))
-      .map(narratorWatchKeyOf),
-  )
-  return narratedWorksOf([...watches.values()], shelfKeysOf(library), todayOf(now))
+  const keys = (reader?.narrators ?? [])
+    .filter((narrator) => hearted.has(narrator.narratorKey))
+    .map(narratorWatchKeyOf)
+  if (keys.length === 0) return { upcoming: [], recent: [] }
+  const watches = await DiscoveryQuery.narratorWatches(keys)
+  if (watches.size === 0 || [...watches.values()].every((watch) => watch.works.length === 0))
+    return { upcoming: [], recent: [] }
+  return narratedWorksOf([...watches.values()], await BookQuery.shelfKeys(userId), todayOf(now))
 }

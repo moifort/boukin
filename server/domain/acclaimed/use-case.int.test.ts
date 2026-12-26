@@ -230,8 +230,19 @@ describe('the rail', () => {
     expect(await AcclaimedUseCase.rail(reader, 'fr')).toEqual([])
   })
 
-  test('is empty for a reader with no genre read enough', async () => {
-    expect(await AcclaimedUseCase.rail('newcomer' as UserId, 'fr')).toEqual([])
+  test('is empty for a reader with no genre read enough, without scanning dismissals or waits', async () => {
+    const newcomer = 'newcomer' as UserId
+    for (let i = 0; i < 10; i += 1)
+      fake.seed('awaited-editions', `newcomer-awaited-${i}`, {
+        id: `newcomer-awaited-${i}`,
+        userId: newcomer,
+        watchKey: `book-${i}--author--book--fr`,
+      })
+    const before = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+
+    expect(await AcclaimedUseCase.rail(newcomer, 'fr')).toEqual([])
+    expect(fake.queryReads - before.queries).toBe(1)
+    expect(fake.queriedDocs - before.queriedDocs).toBe(0)
   })
 
   test('is never the English charts for a French reader', async () => {

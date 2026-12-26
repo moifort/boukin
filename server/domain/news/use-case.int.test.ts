@@ -97,4 +97,13 @@ describe('the news feed', () => {
     const second = await NewsUseCase.feed(reader, 1, first.nextCursor)
     expect(second.events[0]?.id).not.toBe(first.events[0]?.id)
   })
+
+  test('narratorNews skips reading the library when no narrator is hearted', async () => {
+    const before = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+
+    expect(await NewsUseCase.narratorNews(reader)).toEqual([])
+    // Only the narrator-favorites check (1 empty query); books are never scanned.
+    expect(fake.queryReads - before.queries).toBe(1)
+    expect(fake.queriedDocs - before.queriedDocs).toBe(0)
+  })
 })
