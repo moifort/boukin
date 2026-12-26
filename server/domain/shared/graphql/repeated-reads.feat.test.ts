@@ -156,10 +156,10 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    // One of them reads the reader's hearted authors, once a request, for the
-    // releases' `favoriteAuthor`: no projection holds them. Another, the
-    // « Populaires » the reader turned down.
-    expect(again.queryReads).toBe(10)
+    // Includes the reader's hearted authors, once a request, for the releases'
+    // `favoriteAuthor`; skips the popular/dismissal/opinion scans when no chart
+    // or monthly queue applies.
+    expect(again.queryReads).toBe(7)
     expect(again.docReads).toBe(30)
   })
 
@@ -201,9 +201,10 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    // Two of them, what the popular books leave out: the popular books and
-    // the prize winners the reader turned down.
-    expect(again.queryReads).toBe(7)
+    // With no qualifying genre chart and no monthly queue yet (and a rated book
+    // already on the shelf), the dismissal, wish, awaited and opinion scans are
+    // all skipped.
+    expect(again.queryReads).toBe(1)
     expect(again.docReads).toBe(5)
   })
 

@@ -580,4 +580,33 @@ describe('the first of the month’s pass', () => {
       await SuggestionUseCase.generateForEveryReader(new Date('2026-11-02T09:00:00Z')),
     ).toEqual({ due: 1, told: 1 })
   })
+
+  test('skips awaited, wish, dismissal and opinion scans when no queue exists for the month', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      fake.seed('awaited-editions', `awaited-${i}`, {
+        id: `awaited-${i}`,
+        userId: reader,
+        watchKey: `book-${i}--author--book--fr`,
+      })
+      fake.seed('series-opinions', `${reader}~s-${i}`, {
+        userId: reader,
+        seriesId: `s-${i}`,
+        rating: 5,
+      })
+    }
+    const before = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+
+    const result = await SuggestionUseCase.monthly(reader, 'book', 'fr', false, october)
+
+    expect(result).toEqual({
+      month: '2026-10',
+      status: 'none',
+      suggestions: [],
+      needsRatings: false,
+    })
+    // Only the shelf read (1 query) — awaited-editions, wishes, dismissals and
+    // series-opinions are never scanned.
+    expect(fake.queryReads - before.queries).toBeLessThanOrEqual(1)
+    expect(fake.queriedDocs - before.queriedDocs).toBeLessThan(10)
+  })
 })
