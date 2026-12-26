@@ -26,7 +26,7 @@ struct ShowcaseScreen: View {
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "library-share", "share-lists", "share-lists-message", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
-        "genres", "genres-first",
+        "genres", "genres-first", "genre", "genre-popular", "genre-pile",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
         "author", "author-empty", "narrator", "influencer", "influencer-edit", "influencer-pending", "influencers", "influencers-az", "influencers-loved", "influencers-loved-empty", "search", "search-empty", "search-results", "search-none",
@@ -57,6 +57,60 @@ struct ShowcaseScreen: View {
             }
         }
     }()
+
+    /// A genre's page on the showcase's covers.
+    private static func genreContent(_ genre: BookGenre) -> GenreContent {
+        func waiting(_ slug: String, _ title: String, _ author: String, days: Double) -> Book {
+            var book = Book(
+                id: slug, title: title, authors: [author], genre: genre, coverURL: Showcase.cover(slug), status: .toRead
+            )
+            book.shelvedAt = Showcase.daysAgo(days)
+            return book
+        }
+        func popular(_ slug: String, _ title: String, _ author: String, _ stars: Double, _ count: Int) -> AcclaimedBook {
+            AcclaimedBook(
+                id: slug, key: slug, format: .book, genre: genre, stars: stars, ratingsCount: count,
+                release: Release(
+                    key: slug, title: title, authors: [author], releaseFormat: .book, language: Showcase.local(.fr, .en),
+                    state: .available, watched: false, coverURL: Showcase.cover(slug)
+                )
+            )
+        }
+        switch genre {
+        case .scienceFiction:
+            var winner = AwardWinner.preview
+            winner.release.coverURL = Showcase.cover("buffalo-hunter")
+            return GenreContent(
+                pile: [
+                    waiting("hyperion", Showcase.local("Hypérion", "Hyperion"), "Dan Simmons", days: 1),
+                    waiting("ubik", "Ubik", "Philip K. Dick", days: 3),
+                    waiting("murderbot", Showcase.local("Journal d'un AssaSynth", "The Murderbot Diaries"), "Martha Wells", days: 15),
+                ],
+                offers: GenreOffers(winners: [winner], popular: [
+                    popular("fondation", Showcase.local("Fondation", "Foundation"), "Isaac Asimov", 4.9, 124),
+                    popular("dune", "Dune", "Frank Herbert", 4.7, 1224),
+                    popular("nuit-des-temps", Showcase.local("La Nuit des temps", "The Ice People"), "René Barjavel", 4.6, 361),
+                    popular("silo", "Silo", "Hugh Howey", 4.6, 540),
+                    popular("seul-sur-mars", Showcase.local("Seul sur Mars", "The Martian"), "Andy Weir", 4.6, 893),
+                ])
+            )
+        case .fantasy:
+            return GenreContent(offers: GenreOffers(popular: [
+                popular("fourth-wing", "Fourth Wing", "Rebecca Yarros", 4.8, 721),
+                popular("nom-du-vent", Showcase.local("Le Nom du vent", "The Name of the Wind"), "Patrick Rothfuss", 4.7, 512),
+                popular("horde-du-contrevent", "La Horde du Contrevent", "Alain Damasio", 4.6, 407),
+                popular("sorceleur-01", Showcase.local("Le Dernier Vœu", "The Last Wish"), "Andrzej Sapkowski", 4.6, 314),
+            ]))
+        default:
+            return GenreContent(
+                pile: [waiting(
+                    "vingt-mille-lieues", Showcase.local("Vingt mille lieues sous les mers", "Twenty Thousand Leagues Under the Seas"),
+                    "Jules Verne", days: 1
+                )],
+                offers: GenreOffers()
+            )
+        }
+    }
 
     /// A friend's shelf that holds no book.
     private static let emptyFriendShelf: FriendsClient = {
@@ -1133,8 +1187,23 @@ struct ShowcaseScreen: View {
                     GenreInsightsPage(
                         insights: name == "genres" ? .preview : .firstBook,
                         books: name == "genres" ? Self.genreBooks : []
-                    )
+                    ) { _ in }
                     .modifier(ShowcaseGenreEnd())
+                }
+            } }
+        case "genre", "genre-popular", "genre-pile":
+            // Pushed from « Genres lus », as a genre to explore opens it:
+            // everything, the popular books alone, a genre with no chart.
+            inTab(.home) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    let genre: BookGenre = switch name {
+                    case "genre": .scienceFiction
+                    case "genre-popular": .fantasy
+                    default: .adventure
+                    }
+                    GenrePage(genre: genre, content: Self.genreContent(genre), isLoading: false, errorMessage: nil) { _ in }
+                        .scrollAwayBar(genre.label)
+                        .modifier(ShowcaseGenreEnd())
                 }
             } }
         case "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend":

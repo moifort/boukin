@@ -179,11 +179,14 @@ struct NewsPage: View {
 /// between its laurels, the friend, the follow — the title, the author, and
 /// at the foot the large cards' buttons: "+ Ajouter", and the closed eye for
 /// a prize.
-private struct NewsAgendaLead: View {
+struct NewsAgendaLead: View {
     let card: NewsCard
     let isWished: Bool
     var wishes: NewsWishes = []
     var coverWidth: CGFloat = NewsLargeCard.coverWidth
+    /// An acclaimed book's genre on its cover's foot. Off on the genre's own
+    /// page, which is titled by it.
+    var namesGenre = true
     let onAction: (NewsAction) async -> Void
 
     var body: some View {
@@ -230,7 +233,7 @@ private struct NewsAgendaLead: View {
 
     /// The line on the cover's foot: an acclaimed book's genre, "SF".
     private var coverCaption: String? {
-        if case let .acclaimed(book) = card { return book.genre.shortLabel }
+        if namesGenre, case let .acclaimed(book) = card { return book.genre.shortLabel }
         return nil
     }
 }

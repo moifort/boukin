@@ -1,0 +1,11 @@
+# What a genre's page offers beyond the reader's own pile, whether or not they
+# read it: the novels its awards crowned at their latest ceremony, and the books
+# its store chart acclaims.
+query GenreOffers($genre: Genre!) {
+  awardSections(format: BOOK, genre: $genre) {
+    ...AwardSectionFields
+  }
+  acclaimedBooks(genre: $genre) {
+    ...AcclaimedBookFields
+  }
+}

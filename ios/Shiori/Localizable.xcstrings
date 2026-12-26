@@ -8853,6 +8853,22 @@
         }
       }
     },
+    "Genre indisponible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genre unavailable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genre indisponible"
+          }
+        }
+      }
+    },
     "Genres" : {
       "localizations" : {
         "en" : {
@@ -11825,6 +11841,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les livres en double avec Audible ou Kindle restent une seule fiche."
+          }
+        }
+      }
+    },
+    "Les livres les mieux notés du genre s'afficheront ici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The genre's best-rated books will show here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les livres les mieux notés du genre s'afficheront ici."
           }
         }
       }
@@ -15141,6 +15173,22 @@
         }
       }
     },
+    "Pas encore de classement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ranking yet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de classement"
+          }
+        }
+      }
+    },
     "Pas encore en audio" : {
       "localizations" : {
         "en" : {
@@ -15713,6 +15761,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Populaire · %@"
+          }
+        }
+      }
+    },
+    "Populaires" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popular"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires"
           }
         }
       }
