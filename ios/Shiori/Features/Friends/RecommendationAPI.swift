@@ -91,6 +91,9 @@ enum RecommendationAPI {
 
     /// Turned down from the home screen's eye, or taken back.
     static func dismiss(id: String, dismissed: Bool = true) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.DismissRecommendationMutation(id: id, dismissed: dismissed),

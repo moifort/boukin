@@ -20,8 +20,9 @@ enum SuggestionAction {
 /// white "Ajouter" and the home hero's closed eye under it — then why it was chosen, as a card over the colours of the
 /// reader's books it draws on, the summary once written, and the facts as
 /// tiles. "+ Ajouter" adds, wishes for or awaits it, one action at a time;
-/// the eye turns it down, black and white. The page stays open on the choice,
-/// which the same button takes back.
+/// the eye turns it down, black and white, and the page closes unless it is
+/// taken back in time. It stays open on any other choice, which the same
+/// button takes back.
 struct SuggestionPage: View {
     let suggestion: Suggestion
     /// The suggestion once described, as a book's page draws it.
@@ -38,9 +39,13 @@ struct SuggestionPage: View {
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
     let choices: DiscoveryChoices
+    /// A sheet of the screen's over the page: the eye's fill waits.
+    var isCovered = false
     /// Asks the server, and says whether it took the choice.
     let onChoice: (Suggestion, DiscoveryChoice) async -> Bool
     let onAction: (SuggestionAction) async -> Void
+
+    @State private var isReporting = false
 
     var body: some View {
         ScrollView {
@@ -73,7 +78,8 @@ struct SuggestionPage: View {
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(
                     onChooseCover: { act(.chooseCover) },
-                    report: DataReportSubject(book: shown, place: .discovery)
+                    report: DataReportSubject(book: shown, place: .discovery),
+                    onReporting: { isReporting = $0 }
                 )
             }
         }
@@ -95,7 +101,11 @@ struct SuggestionPage: View {
             isSetAside: choices.isTurnedDown(suggestion)
         ) {
             HStack(spacing: 12) {
-                DiscoveryButtons(item: suggestion, choices: choices, onChoice: onChoice, look: .full)
+                DiscoveryButtons(
+                    item: suggestion, choices: choices, onChoice: onChoice, look: .full,
+                    // Not taken back in time: the page closes on its own.
+                    hiding: .init(isShown: !isCovered && !isReporting) { act(.close) }
+                )
             }
             .controlSize(.large)
         }

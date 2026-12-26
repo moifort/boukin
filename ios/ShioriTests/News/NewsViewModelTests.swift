@@ -254,6 +254,32 @@ struct NewsViewModelTests {
         #expect(deleted.all == ["book-1"])
     }
 
+    @Test func aCardNotTakenBackInTimeLeavesAndReturnsWhenItsPageSaysSo() async {
+        let viewModel = NewsViewModel(client: .preview, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.dismiss(card)
+        viewModel.setHidden(true, card)
+        #expect(viewModel.dismissed.contains(card.key))
+        #expect(!viewModel.wished.isTurnedDown(card))
+
+        viewModel.setHidden(false, card)
+        #expect(!viewModel.dismissed.contains(card.key))
+    }
+
+    @Test func aCardRefusedAfterItLeftComesBack() async {
+        var client = NewsClient.preview
+        client.dismissSuggestion = { _ in throw Boom() }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        viewModel.setHidden(true, card)
+        await viewModel.dismiss(card)
+
+        #expect(!viewModel.dismissed.contains(card.key))
+        #expect(!viewModel.wished.isTurnedDown(card))
+    }
+
     @Test func aCardTurnedDownStaysGreyUntilThePageComesBack() async {
         let viewModel = NewsViewModel(client: .preview, caching: false)
         let card = NewsCard.suggestion(.preview)

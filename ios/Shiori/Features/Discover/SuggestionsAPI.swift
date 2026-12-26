@@ -233,6 +233,9 @@ enum SuggestionsAPI {
 
     /// "Pas intéressé" or "Je n'aime pas": never suggested again.
     static func dismiss(id: String, reason: DismissalReason) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         let told: ShioriGraphQL.DismissalReason = switch reason {
         case .notInterested: .notInterested
         case .disliked: .disliked
@@ -246,6 +249,9 @@ enum SuggestionsAPI {
 
     /// A dismissal taken back: the suggestion returns to the line.
     static func reconsider(id: String) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.ReconsiderSuggestionMutation(id: id),

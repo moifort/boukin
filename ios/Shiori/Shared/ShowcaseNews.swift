@@ -161,7 +161,9 @@ extension Showcase {
                     mentions: winner.mentions.map { AwardMention(award: $0.award, year: year) },
                     state: winner.state, watched: winner.watched, date: winner.date,
                     coverURL: cover(winner.title == "La Maison vide" ? "maison-vide" : "buffalo-hunter"),
-                    storeURL: nil, awaitableFormats: winner.awaitableFormats, awaitedEditionId: nil
+                    storeURL: nil, awaitableFormats: winner.awaitableFormats, awaitedEditionId: nil,
+                    // The eye turns the novel down by it.
+                    key: winner.id
                 )
             })
         }

@@ -162,8 +162,7 @@ struct NewsLargeCard: View {
         // Dark in both schemes: over a cover.
         .environment(\.colorScheme, .dark)
         .background { CoverBackdrop(url: card.cover.coverURL, ground: .clear, tint: card.cover.coverGround) }
-        // Turned down from its eye: black and white until the reader comes
-        // back to the page.
+        // Turned down from its eye: black and white until it leaves.
         .saturation(wishes.isTurnedDown(card) ? 0 : 1)
         .animation(.smooth, value: wishes.isTurnedDown(card))
         .clipShape(.rect(cornerRadius: 18))
@@ -190,8 +189,9 @@ struct NewsLargeCard: View {
 /// Its menu offers each format the book may be taken in, the wish list, then
 /// the editions to await; the action chosen is said in its place, a second
 /// tap taking it back. A book the reader holds already says "Ajouté". The
-/// eye turns the card black and white in one tap; a second, or a tap on the
-/// greyed "+ Ajouter", brings the colour back.
+/// eye turns the card black and white in one tap, « Masqué » draining until
+/// it leaves, in the room "+ Ajouter" gave up; a second brings the colour
+/// back.
 struct NewsCardButtons: View {
     let card: NewsCard
     var isWished = false
@@ -209,32 +209,35 @@ struct NewsCardButtons: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            AddMenuButton(
-                // The size is spelled per instance of the generic button.
-                size: size == .page ? .page : .card,
-                done: done,
-                isTurnedDown: isTurnedDown,
-                onReconsider: { act(.reconsider(card)) },
-                onUndo: done == .owned ? nil : { act(.undo(card, isWished: isWished)) }
-            ) {
-                BookAddMenuItems(
-                    formats: formats,
-                    owned: false,
-                    awaitable: awaitable,
-                    onAdd: { status, format in await onAction(.add(card, status, format)) },
-                    onAwait: { format in act(.awaitEdition(card, format)) },
-                    onWish: { format in await onAction(.wish(card, format)) },
-                    wishable: wishable
-                )
-            }
+            if !isTurnedDown { addButton }
             if card.isDismissable {
-                NotInterestedToggle(isOn: isTurnedDown, size: size) { turnDown in
+                NotInterestedToggle(isOn: isTurnedDown, size: size, hiding: .init { act(.hide(card)) }) { turnDown in
                     await onAction(turnDown ? .dismiss(card) : .reconsider(card))
                 }
                 .disabled(done != nil && !isTurnedDown)
                 .opacity(done != nil && !isTurnedDown ? 0.45 : 1)
             }
         }
+    }
+
+    private var addButton: some View {
+        AddMenuButton(
+            // The size is spelled per instance of the generic button.
+            size: size == .page ? .page : .card,
+            done: done,
+            onUndo: done == .owned ? nil : { act(.undo(card, isWished: isWished)) }
+        ) {
+            BookAddMenuItems(
+                formats: formats,
+                owned: false,
+                awaitable: awaitable,
+                onAdd: { status, format in await onAction(.add(card, status, format)) },
+                onAwait: { format in act(.awaitEdition(card, format)) },
+                onWish: { format in await onAction(.wish(card, format)) },
+                wishable: wishable
+            )
+        }
+        .transition(.addMenuLeaving)
     }
 
     private func act(_ action: NewsAction) {

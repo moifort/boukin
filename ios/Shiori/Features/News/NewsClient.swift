@@ -49,7 +49,7 @@ struct NewsClient: Sendable {
     var dismissSuggestion: @Sendable (_ id: String) async throws -> Void = { _ in }
     /// "Pas intéressé" on a prize's winner.
     var dismissWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
-    /// The eye pressed again on a discovery, or its greyed "+ Ajouter".
+    /// The eye pressed again on a discovery, in time.
     var reconsiderSuggestion: @Sendable (_ id: String) async throws -> Void = { _ in }
     var reconsiderWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
     /// « Populaires », asked alone when the opening fails.

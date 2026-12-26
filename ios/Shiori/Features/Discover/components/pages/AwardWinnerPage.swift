@@ -20,7 +20,8 @@ enum AwardWinnerAction {
 /// "+ Ajouter" and closed eye under it, then the summary once written, the
 /// facts as tiles and the other winners as posters. "+ Ajouter" adds, wishes
 /// for or awaits it, one action at a time; the eye turns it down, black and
-/// white. The page stays open on the choice, which the same button takes back.
+/// white, and the page closes unless it is taken back in time. It stays open
+/// on any other choice, which the same button takes back.
 struct AwardWinnerPage: View {
     let winner: AwardWinner
     /// The winner once described, as a book's page draws it.
@@ -39,9 +40,13 @@ struct AwardWinnerPage: View {
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
     let choices: DiscoveryChoices
+    /// A sheet of the screen's over the page: the eye's fill waits.
+    var isCovered = false
     /// Asks the server, and says whether it took the choice.
     let onChoice: (AwardWinner, DiscoveryChoice) async -> Bool
     let onAction: (AwardWinnerAction) async -> Void
+
+    @State private var isReporting = false
 
     var body: some View {
         ScrollView {
@@ -72,7 +77,8 @@ struct AwardWinnerPage: View {
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(
                     onChooseCover: { act(.chooseCover) },
-                    report: DataReportSubject(book: shown, place: .discovery)
+                    report: DataReportSubject(book: shown, place: .discovery),
+                    onReporting: { isReporting = $0 }
                 )
             }
         }
@@ -99,7 +105,11 @@ struct AwardWinnerPage: View {
                 if winner.inLibrary == true, choices.mark(of: winner) == nil {
                     OwnedCapsule(size: .page)
                 } else {
-                    DiscoveryButtons(item: winner, choices: choices, onChoice: onChoice, look: .full)
+                    DiscoveryButtons(
+                    item: winner, choices: choices, onChoice: onChoice, look: .full,
+                    // Not taken back in time: the page closes on its own.
+                    hiding: .init(isShown: !isCovered && !isReporting) { act(.close) }
+                )
                 }
             }
             .controlSize(.large)

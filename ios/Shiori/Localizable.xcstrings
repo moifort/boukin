@@ -11197,22 +11197,6 @@
         }
       }
     },
-    "Le livre vous intéresse finalement" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The book interests you after all"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le livre vous intéresse finalement"
-          }
-        }
-      }
-    },
     "Le même : votre livre prend la note et la date de Goodreads." : {
       "localizations" : {
         "en" : {
@@ -12725,6 +12709,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marvin"
+          }
+        }
+      }
+    },
+    "Masqué" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masqué"
           }
         }
       }

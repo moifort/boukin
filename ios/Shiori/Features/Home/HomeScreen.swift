@@ -387,7 +387,10 @@ struct HomeScreen: View {
     private func afterClosing(_ detail: HomeDetail) {
         switch detail {
         case .series: Task { await viewModel.load() }
-        case .discovery: Task { await viewModel.loadDiscoveries() }
+        case let .discovery(suggestion):
+            // Turned down on its page: gone from the hero before it shows.
+            if viewModel.discoveryChoices.isTurnedDown(suggestion) { viewModel.hideFromHero(.discovery(suggestion)) }
+            Task { await viewModel.loadDiscoveries() }
         // Added from its page: the hero lets it go.
         case .popular: Task { await viewModel.loadPopular() }
         // Added or wished from the friend's page: the hero lets it go.
@@ -420,6 +423,8 @@ struct HomeScreen: View {
                     discoveryChoices: viewModel.discoveryChoices,
                     onPopularChoice: viewModel.choose,
                     onTakeRecommendation: viewModel.take,
+                    onDismissRecommendation: viewModel.dismiss,
+                    onDismissPrompt: viewModel.dismiss,
                     onTakeRelease: viewModel.take,
                     listeningState: { ListeningButtonState.of($0, player: player) },
                     isDownloaded: { book in
@@ -457,11 +462,8 @@ struct HomeScreen: View {
                     case .openPrompt(.audible): openSource = .audible
                     case .openPrompt(.kindle): openSource = .kindle
                     case .openPrompt(.friends): Task { await invite() }
-                    case let .dismissPrompt(prompt): viewModel.dismiss(prompt)
-                    case let .undismissPrompt(prompt): viewModel.undismiss(prompt)
                     case let .openRecommendation(recommendation): detail = .recommendation(recommendation)
-                    case let .dismissRecommendation(recommendation, dismissed):
-                        viewModel.dismiss(recommendation, dismissed: dismissed)
+                    case let .hideFromHero(item): viewModel.hideFromHero(item)
                     }
                 }
                 .refreshable { await viewModel.load() }

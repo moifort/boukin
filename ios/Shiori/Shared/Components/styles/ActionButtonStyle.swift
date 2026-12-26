@@ -22,6 +22,8 @@ struct ActionButtonStyle: ButtonStyle {
         case white
         /// Glass, white text: beside the white one, or the action done.
         case glass
+        /// Drawn by the label: a fill that is neither whole.
+        case own
     }
 
     enum Shape {
@@ -130,13 +132,17 @@ private struct ActionFill<S: Shape>: ViewModifier {
     let shape: S
 
     func body(content: Content) -> some View {
-        content
-            .glassEffect(fill == .glass ? .regular : .identity, in: shape)
-            .background {
-                shape.fill(Color.primary)
-                    .shadow(color: .black.opacity(isRaised ? 0.45 : 0), radius: 11, y: 8)
-                    .opacity(fill == .white ? 1 : 0)
-            }
+        if fill == .own {
+            content
+        } else {
+            content
+                .glassEffect(fill == .glass ? .regular : .identity, in: shape)
+                .background {
+                    shape.fill(Color.primary)
+                        .shadow(color: .black.opacity(isRaised ? 0.45 : 0), radius: 11, y: 8)
+                        .opacity(fill == .white ? 1 : 0)
+                }
+        }
     }
 }
 

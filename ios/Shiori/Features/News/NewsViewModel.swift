@@ -380,8 +380,9 @@ final class NewsViewModel {
     }
 
     /// "Pas intéressé" from a card's eye: black and white at once, back in
-    /// colour if the server refused. It leaves the page once the reader comes
-    /// back to it (`loadOnAppear`).
+    /// colour if the server refused. It leaves once its button has drained
+    /// (`setHidden`), or when the reader comes back to the page before that
+    /// (`loadOnAppear`).
     func dismiss(_ card: NewsCard) async {
         let client = client
         let write: () async throws -> Void
@@ -398,12 +399,29 @@ final class NewsViewModel {
         }
         withAnimation(.smooth) { wished.turnDown(card.key) }
         if !(await perform(write)) {
-            withAnimation(.smooth) { wished.reconsider(card.key) }
+            // Refused after the card had left: it comes back.
+            withAnimation(.smooth) {
+                wished.reconsider(card.key)
+                dismissed.remove(card.key)
+            }
         }
     }
 
-    /// The eye pressed again, or the greyed "+ Ajouter": the book interests
-    /// the reader after all, back in colour and kept.
+    /// A card out of the page: its eye was not taken back in time, or its
+    /// book was turned down on its own page. Back in it when that page takes
+    /// the refusal back. The server was told already.
+    func setHidden(_ hidden: Bool, _ card: NewsCard) {
+        withAnimation(.smooth) {
+            if hidden {
+                dismissed.insert(card.key)
+                wished.reconsider(card.key)
+            } else {
+                dismissed.remove(card.key)
+            }
+        }
+    }
+
+    /// The eye pressed again in time: the book interests the reader after all, back in colour and kept.
     func reconsider(_ card: NewsCard) async {
         let client = client
         let write: () async throws -> Void

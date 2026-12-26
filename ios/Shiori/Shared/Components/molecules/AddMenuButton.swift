@@ -118,9 +118,6 @@ struct AddMenuButton<MenuItems: View>: View {
     var done: TakenState? = nil
     /// Greyed out and inert: the book cannot be taken from here.
     var isDisabled = false
-    /// Turned down from the eye: greyed, and a tap calls `onReconsider`.
-    var isTurnedDown = false
-    var onReconsider: () -> Void = {}
     /// Bumped by the caller when the server refused a choice: it shakes.
     var refusals = 0
     /// A tap on the capsule: the choice taken back. Nil leaves it inert (a
@@ -138,21 +135,20 @@ struct AddMenuButton<MenuItems: View>: View {
     /// words slide in, the white fill melts into glass and the circle
     /// stretches into a capsule. Two buttons swapped (a Menu for a Button)
     /// would cross over: glass does not fade, so the "+" stayed drawn over
-    /// the capsule until it vanished in one frame. Once a choice is made, or
-    /// the book turned down, a clear button laid over the menu takes the tap.
+    /// the capsule until it vanished in one frame. Once a choice is made, a
+    /// clear button laid over the menu takes the tap.
     var body: some View {
         Menu { menu() } label: { label }
             .menuStyle(.button)
             .buttonStyle(style)
             .disabled(isDisabled)
-            .allowsHitTesting(done == nil && !isTurnedDown)
-            .accessibilityHidden(done != nil || isTurnedDown)
+            .allowsHitTesting(done == nil)
+            .accessibilityHidden(done != nil)
             .accessibilityLabel("Ajouter")
             .accessibilityIdentifier("add-menu")
             .overlay { tapOverlay }
-            .opacity(isDisabled || (isTurnedDown && done == nil) ? 0.45 : 1)
+            .opacity(isDisabled ? 0.45 : 1)
             .animation(.bouncy(duration: 0.4), value: done)
-            .animation(.smooth(duration: 0.25), value: isTurnedDown)
             .refusalShake(trigger: refusals)
             .sensoryFeedback(trigger: done) { _, done in
                 done != nil ? .success : .impact(weight: .light)
@@ -203,42 +199,31 @@ struct AddMenuButton<MenuItems: View>: View {
     }
 
     /// Takes the tap once the menu has nothing to offer: a choice to take
-    /// back, or a refusal to reconsider.
+    /// back.
     @ViewBuilder private var tapOverlay: some View {
-        if done != nil || isTurnedDown {
-            Button(action: activate) { Color.clear.contentShape(.capsule) }
+        if let done {
+            Button { if onUndo != nil { confirmsUndo = true } } label: { Color.clear.contentShape(.capsule) }
                 .buttonStyle(.plain)
-                .allowsHitTesting(done == nil || onUndo != nil)
-                .accessibilityLabel(done.map { Text($0.accessibilityTitle) } ?? Text("Ajouter"))
-                .accessibilityHint(accessibilityHint)
-                .accessibilityIdentifier(done == nil ? "add-menu" : "add-taken")
+                .allowsHitTesting(onUndo != nil)
+                .accessibilityLabel(Text(done.accessibilityTitle))
+                .accessibilityHint(onUndo == nil ? "" : String(localized: "Annule ce choix"))
+                .accessibilityIdentifier("add-taken")
                 // Attached to the button, as "Supprimer" asks: the dialog rises
                 // from the button that asked, and nothing changes until confirmed.
                 .confirmationDialog(
-                    done?.undoQuestion ?? "", isPresented: $confirmsUndo, titleVisibility: .visible
+                    done.undoQuestion, isPresented: $confirmsUndo, titleVisibility: .visible
                 ) {
-                    if let done {
-                        Button(done.undoAction, role: .destructive) { onUndo?() }
-                            .accessibilityIdentifier("add-taken-confirm")
-                    }
+                    Button(done.undoAction, role: .destructive) { onUndo?() }
+                        .accessibilityIdentifier("add-taken-confirm")
                     Button("Annuler", role: .cancel) {}
                 }
         }
     }
+}
 
-    private func activate() {
-        if done != nil {
-            if onUndo != nil { confirmsUndo = true }
-        } else if isTurnedDown {
-            onReconsider()
-        }
-    }
-
-    private var accessibilityHint: String {
-        if done != nil { return onUndo == nil ? "" : String(localized: "Annule ce choix") }
-        if isTurnedDown { return String(localized: "Le livre vous intéresse finalement") }
-        return ""
-    }
+extension AnyTransition {
+    /// "+ Ajouter" leaving a row whose eye widens into « Masqué ».
+    static var addMenuLeaving: AnyTransition { .scale(scale: 0.6, anchor: .leading).combined(with: .opacity) }
 }
 
 /// The barred eye beside "+ Ajouter": one tap turns the book down, its cover
@@ -247,6 +232,8 @@ struct AddMenuButton<MenuItems: View>: View {
 struct NotInterestedToggle: View {
     let isOn: Bool
     var size: AddMenuButton<EmptyView>.Size = .card
+    /// Not taken back in time: what leaves with the book.
+    let hiding: ActionToggle.Hiding
     let onToggle: (Bool) async -> Void
 
     var body: some View {
@@ -257,6 +244,7 @@ struct NotInterestedToggle: View {
             turnOffLabel: "Ça m'intéresse finalement",
             size: size == .card ? 28 : 50,
             gesture: .blink,
+            hiding: hiding,
             onToggle: onToggle
         )
         .accessibilityIdentifier("discovery-dismiss")
@@ -270,7 +258,6 @@ struct NotInterestedToggle: View {
         AddMenuButton(size: .page) { Button("À lire") {} }
         AddMenuButton(size: .page, done: .toRead(isAudio: true), onUndo: {}) { Button("À lire") {} }
         AddMenuButton(size: .page, done: .awaited(.book), onUndo: {}) { Button("À lire") {} }
-        AddMenuButton(size: .page, isTurnedDown: true) { Button("À lire") {} }
         AddMenuButton(size: .page, isGlass: true) { Button("À lire") {} }
         AddMenuButton(size: .page, saysDoneByIcon: true, done: .wished, onUndo: {}) { Button("À lire") {} }
         AddMenuButton(done: .owned) { EmptyView() }

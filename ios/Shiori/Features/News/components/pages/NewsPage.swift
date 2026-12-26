@@ -10,8 +10,10 @@ enum NewsAction {
     case unwish(NewsCard)
     /// "Pas intéressé" on a discovery or a prize: black and white.
     case dismiss(NewsCard)
-    /// The eye pressed again, or the greyed "+ Ajouter": in colour again.
+    /// The eye pressed again: in colour again.
     case reconsider(NewsCard)
+    /// Turned down and not taken back in time: the card leaves.
+    case hide(NewsCard)
     /// A card's capsule pressed: what its "+ Ajouter" did is taken back.
     case undo(NewsCard, isWished: Bool)
     /// The "+" of a large card: onto the pile or among the books read, in
@@ -202,8 +204,7 @@ private struct NewsAgendaLead: View {
         // title or its prizes say.
         .frame(height: NewsLargeCard.height)
         .modifier(NewsAgendaCard(card: card, onAction: onAction))
-        // Turned down from its eye: black and white until the reader comes
-        // back to the page.
+        // Turned down from its eye: black and white until it leaves.
         .saturation(wishes.isTurnedDown(card) ? 0 : 1)
         .animation(.smooth, value: wishes.isTurnedDown(card))
     }
@@ -313,6 +314,7 @@ struct NewsPrizesSlider: View {
                             .containerRelativeFrame(.horizontal) { width, _ in
                                 SeriesReleaseCard.railWidth(width, count: cards.count)
                             }
+                            .transition(.scale(scale: 0.9).combined(with: .opacity))
                     }
                 }
                 .scrollTargetLayout()

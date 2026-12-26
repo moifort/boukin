@@ -155,6 +155,46 @@ struct HomeViewModelTests {
         #expect(store.all.isEmpty)
     }
 
+    @Test func hiddenReleaseLeavesTheHeroAloneBeforeThePageIsLeft() {
+        let suite = "home-hidden-\(UUID().uuidString)"
+        let store = SeenReleases(defaults: { UserDefaults(suiteName: suite)! })
+        let viewModel = HomeViewModel(client: .preview, caching: false, seenStore: store)
+        let release = HomeRelease.volume(.preview)
+
+        viewModel.see(release)
+        viewModel.hideFromHero(.release(release))
+
+        #expect(viewModel.hiddenReleases == [release.id])
+    }
+
+    @Test func hiddenDiscoveryLeavesTheLineAndTheOnesTakenStay() async {
+        let full = MonthlyDiscoveries.preview
+        let hidden = full.suggestions[0], taken = full.suggestions[1]
+        var client = HomeClient.preview
+        client.discoveries = { full }
+        let viewModel = HomeViewModel(client: client, caching: false)
+        await viewModel.loadDiscoveries()
+
+        viewModel.hold(hidden)
+        viewModel.hold(taken)
+        viewModel.hideFromHero(.discovery(hidden))
+
+        #expect(viewModel.discoveries?.suggestions.map(\.id) == full.suggestions.dropFirst().map(\.id))
+    }
+
+    @Test func recommendationRefusedAfterItLeftLeadsAgain() async {
+        var client = HomeClient.preview
+        client.dismissRecommendation = { _, _ in throw Boom() }
+        let viewModel = HomeViewModel(client: client, caching: false)
+        let recommendation = ReceivedRecommendation.preview
+
+        viewModel.hideFromHero(.recommendation(recommendation))
+        let taken = await viewModel.dismiss(recommendation, dismissed: true)
+
+        #expect(!taken)
+        #expect(viewModel.recommendations.map(\.id) == [recommendation.id])
+    }
+
     @Test func failureOverNothingIsSaid() async {
         var client = HomeClient.preview
         client.dashboard = { throw Boom() }

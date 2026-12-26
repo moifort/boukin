@@ -54,6 +54,9 @@ enum HomeAPI {
     /// A prompt turned down, or taken back: kept on the account, so it holds
     /// on every device.
     static func dismiss(_ prompt: HomePrompt, dismissed: Bool) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         let value: ShioriGraphQL.HomePrompt = switch prompt {
         case .audible: .audible
         case .kindle: .kindle
@@ -61,7 +64,10 @@ enum HomeAPI {
         }
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.DismissHomePromptMutation(prompt: .case(value), dismissed: dismissed)
+            mutation: ShioriGraphQL.DismissHomePromptMutation(prompt: .case(value), dismissed: dismissed),
+            // The hero shows it already: a reload would take the prompt off
+            // before its time to be taken back is up.
+            changesLibrary: false
         )
     }
 

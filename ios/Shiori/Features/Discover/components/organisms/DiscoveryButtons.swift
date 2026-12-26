@@ -104,7 +104,7 @@ extension BookDraft {
 
 /// What the reader decides about a discovery from its "+ Ajouter" and its
 /// closed eye: one action at a time, which the same button takes back.
-enum DiscoveryChoice {
+enum DiscoveryChoice: Equatable {
     /// On the pile, in the format chosen.
     case add(BookFormat)
     /// Among the books read, in the format chosen.
@@ -191,18 +191,20 @@ final class DiscoveryChoices {
     /// button turns. From the "+", the mark waits for the menu to fold back
     /// into the button (drawn while it folds, it went unseen). Refused, the
     /// mark goes back to what it was and the buttons shake.
+    /// Answers the call on its way, nil when one was already.
+    @discardableResult
     func choose<Item: Discovery>(
         _ choice: DiscoveryChoice,
         for item: Item,
         from button: DiscoveryButton,
         leaving mark: DiscoveryMark?,
         ask: @escaping (Item, DiscoveryChoice) async -> Bool
-    ) {
+    ) -> Task<Void, Never>? {
         let id = item.id
-        guard !sending.contains(id) else { return }
+        guard !sending.contains(id) else { return nil }
         sending.insert(id)
         let before = marks[id]
-        Task {
+        return Task {
             let accepted = Task { await ask(item, choice) }
             if button == .add { try? await Task.sleep(for: .addMenuFold) }
             withAnimation(.snappy) { marks[id] = .some(mark) }
@@ -211,7 +213,8 @@ final class DiscoveryChoices {
                 sending.remove(id)
                 if !taken {
                     marks[id] = before
-                    refusals[id, default: 0] += 1
+                    // The eye shakes by itself.
+                    if button == .add { refusals[id, default: 0] += 1 }
                 }
             }
         }
@@ -224,8 +227,8 @@ final class DiscoveryChoices {
 /// where the row has no room for the word. The "+" opens every way
 /// to take the book — on the pile or read, in print or as a recording, on the
 /// wish list, an edition awaited — and says the one chosen. The eye turns the
-/// book down in one tap, black and white, and a second tap, or one on the
-/// greyed "+", takes it back. No GlassEffectContainer around them: a menu
+/// book down in one tap, black and white: the "+" leaves the row, the eye
+/// widens into « Masqué », and a second tap takes it back. No GlassEffectContainer around them: a menu
 /// opened from inside one loses a moving tap on a row over a neighbouring
 /// button.
 struct DiscoveryButtons<Item: Discovery>: View {
@@ -235,6 +238,9 @@ struct DiscoveryButtons<Item: Discovery>: View {
     /// change only then.
     let onChoice: (Item, DiscoveryChoice) async -> Bool
     var look: Look = .round
+    /// Turned down and not taken back in time: the book leaves the hero's
+    /// line, or its page closes.
+    let hiding: ActionToggle.Hiding
 
     /// How the "+" is drawn.
     enum Look {
@@ -254,16 +260,20 @@ struct DiscoveryButtons<Item: Discovery>: View {
     private var isSending: Bool { choices.sending.contains(item.id) }
     private var isTurnedDown: Bool { mark == .notInterested }
 
-    /// On the hero, round or in words, the "+" leaves once the book is
-    /// turned down; on the page it greys and takes the refusal back.
-    private var showsAdd: Bool { look == .full || !isTurnedDown }
-
     var body: some View {
-        if showsAdd { addButton }
+        if !isTurnedDown { addButton }
         // Offered while nothing else was chosen: a book taken is not turned
         // down.
-        NotInterestedToggle(isOn: isTurnedDown, size: .page) { turnDown in
-            choose(turnDown ? .notInterested : .reconsider, from: .eye, leaving: turnDown ? .notInterested : nil)
+        NotInterestedToggle(
+            isOn: isTurnedDown,
+            size: .page,
+            hiding: hiding
+        ) { turnDown in
+            // Waited for: refused, the eye shakes.
+            await choices.choose(
+                turnDown ? .notInterested : .reconsider, for: item, from: .eye,
+                leaving: turnDown ? .notInterested : nil, ask: onChoice
+            )?.value
         }
         .disabled(mark != nil && !isTurnedDown)
         // Waits while a choice is on its way, without greying.
@@ -278,8 +288,6 @@ struct DiscoveryButtons<Item: Discovery>: View {
             isGlass: look == .hero,
             saysDoneByIcon: look != .full,
             done: mark?.taken,
-            isTurnedDown: isTurnedDown,
-            onReconsider: { choose(.reconsider, from: .add, leaving: nil) },
             refusals: choices.refusals[item.id] ?? 0,
             onUndo: {
                 if let undo = mark?.undo { choose(undo, from: .add, leaving: nil) }
@@ -288,7 +296,7 @@ struct DiscoveryButtons<Item: Discovery>: View {
             DiscoveryAddActions(item: item) { choose($0, from: .add, leaving: $1) }
         }
         .accessibilityIdentifier("discovery-menu")
-        .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
+        .transition(.addMenuLeaving)
     }
 
     private func choose(_ choice: DiscoveryChoice, from button: DiscoveryButton, leaving mark: DiscoveryMark?) {
@@ -341,15 +349,15 @@ struct DiscoveryAddActions<Item: Discovery>: View {
     VStack(alignment: .leading, spacing: 24) {
         // The home's hero: "+ Ajouter" on glass and the eye.
         HStack(spacing: 10) {
-            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, look: .hero)
+            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, look: .hero, hiding: .init {})
         }
         // The hero without room: the round "+" and the eye.
         HStack(spacing: 10) {
-            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices()) { _, _ in true }
+            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, hiding: .init {})
         }
         // The page: "+ Ajouter" in full, then the eye.
         HStack(spacing: 10) {
-            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, look: .full)
+            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, look: .full, hiding: .init {})
         }
     }
     .padding()

@@ -276,13 +276,29 @@ final class HomeViewModel {
         }
     }
 
+    /// The recommendations turned down since the page was reached: leaving it
+    /// takes them off the line.
+    private var dismissedRecommendations: Set<ReceivedRecommendation.ID> = []
+
     /// The hero's eye on a friend's recommendation: it stays on the page,
-    /// black and white, until the reader leaves it.
-    func dismiss(_ recommendation: ReceivedRecommendation, dismissed: Bool) {
-        Task {
-            do { try await client.dismissRecommendation(recommendation.id, dismissed) } catch {
-                actionError = reportError(error)
+    /// black and white, until its time to be taken back is up. Answers
+    /// whether the server took it: refused, the page stays.
+    func dismiss(_ recommendation: ReceivedRecommendation, dismissed: Bool) async -> Bool {
+        do {
+            try await client.dismissRecommendation(recommendation.id, dismissed)
+            if dismissed {
+                dismissedRecommendations.insert(recommendation.id)
+            } else {
+                dismissedRecommendations.remove(recommendation.id)
             }
+            return true
+        } catch {
+            actionError = reportError(error)
+            // Refused after the page had left: it leads again.
+            if dismissed, !recommendations.contains(where: { $0.id == recommendation.id }) {
+                withAnimation(.smooth) { recommendations.insert(recommendation, at: 0) }
+            }
+            return false
         }
     }
 
@@ -406,6 +422,8 @@ final class HomeViewModel {
     func releaseTaken() async {
         heldReleases = []
         heldPrompts = []
+        recommendations.removeAll { dismissedRecommendations.contains($0.id) }
+        dismissedRecommendations = []
         if !heldPopular.isEmpty {
             heldPopular = []
             Task { await loadPopular() }
@@ -415,8 +433,34 @@ final class HomeViewModel {
         await loadDiscoveries()
     }
 
+    /// A hero page whose eye was pressed and not taken back in time: it leaves
+    /// the line at once, the others held where they stand. The refusal itself
+    /// went out on the tap.
+    /// The carousel animates it.
+    func hideFromHero(_ item: HomeHeroItem) {
+        switch item {
+        case let .release(release): heldReleases.remove(release.id)
+        case let .prompt(prompt): heldPrompts.remove(prompt)
+        case let .recommendation(recommendation): recommendations.removeAll { $0.id == recommendation.id }
+        case let .popular(book):
+            heldPopular.removeAll { $0.id == book.id }
+            popular.removeAll { $0.id == book.id }
+        case let .discovery(suggestion):
+            taken.removeAll { $0.id == suggestion.id }
+            guard let shown = discoveries else { return }
+            discoveries = MonthlyDiscoveries(
+                month: shown.month,
+                status: shown.status,
+                suggestions: shown.suggestions.filter { $0.id != suggestion.id },
+                needsRatings: shown.needsRatings
+            )
+        case .needsRatings: break
+        }
+    }
+
     /// A release marked seen from the carousel's eye: kept on the device, and
-    /// on screen until the reader leaves the page.
+    /// on screen until its time to be taken back is up or the reader leaves the
+    /// page.
     func see(_ release: HomeRelease) {
         heldReleases.insert(release.id)
         seenReleases.insert(release.id)
@@ -424,27 +468,25 @@ final class HomeViewModel {
     }
 
     /// A prompt turned down from the hero's closed eye: kept on the account,
-    /// and on screen until the reader leaves the page.
-    func dismiss(_ prompt: HomePrompt) {
+    /// and on screen until its time to be taken back is up or the reader leaves
+    /// the page.
+    /// The eye pressed again, it is asked again. Answers whether the server
+    /// took it, which keeps the answer for every device: refused, the prompt
+    /// goes back as it stood.
+    func dismiss(_ prompt: HomePrompt, dismissed: Bool) async -> Bool {
         heldPrompts.insert(prompt)
-        dismissedPrompts.insert(prompt)
-        Task { await send(prompt, dismissed: true) }
-    }
-
-    /// The eye pressed again: the prompt is asked again.
-    func undismiss(_ prompt: HomePrompt) {
-        dismissedPrompts.remove(prompt)
-        Task { await send(prompt, dismissed: false) }
-    }
-
-    /// Tells the server, which keeps the answer for every device. A failure
-    /// puts the prompt back as it stood: the next opening would anyway.
-    private func send(_ prompt: HomePrompt, dismissed: Bool) async {
+        setDismissed(prompt, dismissed)
         do {
             try await client.dismissPrompt(prompt, dismissed)
+            return true
         } catch {
-            if dismissed { dismissedPrompts.remove(prompt) } else { dismissedPrompts.insert(prompt) }
+            setDismissed(prompt, !dismissed)
+            return false
         }
+    }
+
+    private func setDismissed(_ prompt: HomePrompt, _ dismissed: Bool) {
+        if dismissed { dismissedPrompts.insert(prompt) } else { dismissedPrompts.remove(prompt) }
     }
 
     /// The eye pressed again: the release is put forward again.
@@ -678,6 +720,10 @@ final class HomeViewModel {
             return true
         } catch {
             actionError = reportError(error)
+            // Refused after the page had left: it is asked again.
+            if choice == .notInterested, !(discoveries?.suggestions.contains { $0.id == suggestion.id } ?? false) {
+                Task { await loadDiscoveries() }
+            }
             return false
         }
     }
@@ -716,6 +762,10 @@ final class HomeViewModel {
             return true
         } catch {
             actionError = reportError(error)
+            // Refused after the page had left: it is asked again.
+            if choice == .notInterested, !popular.contains(where: { $0.id == book.id }) {
+                Task { await loadPopular() }
+            }
             return false
         }
     }
