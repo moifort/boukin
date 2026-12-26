@@ -254,7 +254,7 @@ const editionsOf = async (
     RELEASE_FORMATS.map((format) => watchKeyOf(work, format, appLanguage)),
   )
   const [releases, awaited] = await Promise.all([
-    ReleaseQuery.byKeys(keys),
+    ReleaseQuery.sparseByKeys(keys),
     AwaitedEditionQuery.byUser(userId),
   ])
   return {

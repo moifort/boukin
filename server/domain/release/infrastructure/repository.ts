@@ -1,3 +1,4 @@
+import { gunzipSync, gzipSync } from 'node:zlib'
 import type { BookLanguage, CoverUrl } from '~/domain/book/types'
 import type {
   KeptDescription,
@@ -7,7 +8,7 @@ import type {
 } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { db } from '~/system/firebase'
-import { evictFromRequestCache, memoizedPerRequest } from '~/system/request-cache'
+import { evictFromRequestCache, isInRequestCache, memoizedPerRequest } from '~/system/request-cache'
 import {
   findDocumentsPerRequest,
   genericDataConverter,
@@ -34,8 +35,83 @@ const chosenCoversDoc = () =>
     .withConverter(genericDataConverter<ChosenCoversIndex>())
     .doc('current')
 
+// Every existing release key in one compact gzipped document so multi-key
+// list screens (`HomeReleases`, `NewsOpening`, `DiscoverSides`, `NewsFeed`)
+// skip `getAll` reads for the ~80–95% of volumes/works that have no `releases`
+// document yet. Mirrors `library-snapshots`'s 900 KiB document cap: past it,
+// falls back transparently to direct `getAll` reads.
+type ReleaseKeysIndex = { keys?: string; overflow?: boolean; updatedAt: Date }
+const releaseKeysDoc = () =>
+  db()
+    .collection('release-keys')
+    .withConverter(genericDataConverter<ReleaseKeysIndex>())
+    .doc('current')
+
+const MAX_STORED_RELEASE_KEYS = 850_000
 const cacheKeyOf = (key: string) => `releases:${key}`
 const CHOSEN_COVERS_CACHE_KEY = 'releases:chosen-covers'
+const RELEASE_KEYS_CACHE_KEY = 'releases:keys'
+
+const encodeReleaseKeys = (keys: ReadonlySet<string>): string =>
+  gzipSync(JSON.stringify([...keys])).toString('base64')
+
+const decodeReleaseKeys = (raw: string | undefined): Set<string> => {
+  if (!raw) return new Set()
+  const parsed = JSON.parse(gunzipSync(Buffer.from(raw, 'base64')).toString('utf8')) as unknown
+  return Array.isArray(parsed)
+    ? new Set(parsed.filter((item): item is string => typeof item === 'string'))
+    : new Set()
+}
+
+/** The set of every existing release key, or `'unindexed'` if the index grew
+ *  past Firestore's document ceiling. One document read per request, shared
+ *  across concurrent resolvers and requests in flight; lazily backfilled once
+ *  from `releases` document IDs on a database that has not built it yet. */
+const findKnownReleaseKeys = (): Promise<ReadonlySet<string> | 'unindexed'> =>
+  memoizedPerRequest(
+    RELEASE_KEYS_CACHE_KEY,
+    async () => {
+      const ref = releaseKeysDoc()
+      const kept = (await ref.get()).data()
+      if (kept) return kept.overflow ? 'unindexed' : decodeReleaseKeys(kept.keys)
+      const snapshot = await releases().select().get()
+      const backfilled = new Set(snapshot.docs.map((doc) => doc.id))
+      const encoded = encodeReleaseKeys(backfilled)
+      const overflow = encoded.length > MAX_STORED_RELEASE_KEYS
+      return transactionally(async (tx) => {
+        const current = (await tx.get(ref)).data()
+        if (current) return current.overflow ? 'unindexed' : decodeReleaseKeys(current.keys)
+        tx.set(
+          ref,
+          overflow
+            ? { overflow: true, updatedAt: new Date() }
+            : { keys: encoded, updatedAt: new Date() },
+        )
+        return overflow ? 'unindexed' : backfilled
+      })
+    },
+    { shareInFlight: true },
+  )
+
+/** Keep `release-keys/current` in step when a release document is created. */
+const registerReleaseKeyInTx = (
+  tx: Parameters<Parameters<typeof transactionally>[0]>[0],
+  keysRef: ReturnType<typeof releaseKeysDoc>,
+  keysIndex: ReleaseKeysIndex | undefined,
+  key: string,
+): boolean => {
+  if (!keysIndex || keysIndex.overflow) return false
+  const known = decodeReleaseKeys(keysIndex.keys)
+  if (known.has(key)) return false
+  known.add(key)
+  const encoded = encodeReleaseKeys(known)
+  if (encoded.length > MAX_STORED_RELEASE_KEYS) {
+    tx.set(keysRef, { overflow: true, updatedAt: new Date() })
+  } else {
+    tx.set(keysRef, { keys: encoded, updatedAt: new Date() })
+  }
+  return true
+}
 
 const parseChosenCovers = (raw: string | undefined): Record<string, CoverUrl> => {
   if (!raw) return {}
@@ -48,6 +124,20 @@ const parseChosenCovers = (raw: string | undefined): Record<string, CoverUrl> =>
  *  request read the same documents. */
 export const findReleases = (keys: readonly string[]): Promise<Release[]> =>
   findDocumentsPerRequest(releases(), keys, cacheKeyOf)
+
+/** Same as `findReleases`, for sparse lookups where most keys have no stored
+ *  release document (`HomeReleases`, `NewsOpening`, `NewsFeed`, `AwardSections`,
+ *  `AcclaimedBooks`). Once two or more keys are gathered in a tick — or the
+ *  index is already in this request's cache — filters against
+ *  `release-keys/current` so missing keys bill zero Firestore reads. Single-key
+ *  lookups bypass the index so they never pay two reads instead of one. */
+export const findSparseReleases = (keys: readonly string[]): Promise<Release[]> =>
+  findDocumentsPerRequest(releases(), keys, cacheKeyOf, async (wanted) => {
+    if (wanted.length <= 1 && !isInRequestCache(RELEASE_KEYS_CACHE_KEY)) return wanted
+    const known = await findKnownReleaseKeys()
+    if (known === 'unindexed') return wanted
+    return wanted.filter((key) => known.has(key))
+  })
 
 /** Every hand-picked release cover, keyed by release key: one document read
  *  per request, shared across concurrent requests in flight. On a database
@@ -111,8 +201,11 @@ export const saveWatch = async (
   watch: Omit<Release, 'descriptions' | 'chosenCover' | 'translation'>,
 ): Promise<void> => {
   const ref = releases().doc(watch.key)
+  const keysRef = releaseKeysDoc()
+  let registered = false
   await transactionally(async (tx) => {
-    const existing = (await tx.get(ref)).data()
+    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
+    const existing = existingSnap.data()
     const { descriptions, chosenCover, translation } = existing ?? {}
     tx.set(
       ref,
@@ -123,8 +216,10 @@ export const saveWatch = async (
         ...(translation ? { translation } : {}),
       }),
     )
+    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), watch.key)
   })
   evictFromRequestCache(cacheKeyOf(watch.key))
+  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
 }
 
 /** A description in one language of the app, kept beside whatever the
@@ -136,17 +231,22 @@ export const saveDescription = async (
   kept: KeptDescription,
 ): Promise<Release> => {
   const ref = releases().doc(identity.key)
+  const keysRef = releaseKeysDoc()
+  let registered = false
   const saved = await transactionally(async (tx) => {
-    const existing = (await tx.get(ref)).data()
+    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
+    const existing = existingSnap.data()
     const release: Release = {
       ...identity,
       ...existing,
       descriptions: { ...existing?.descriptions, [language]: kept },
     }
     tx.set(ref, withoutAbsentFields(release))
+    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
     return release
   })
   evictFromRequestCache(cacheKeyOf(identity.key))
+  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
   return saved
 }
 
@@ -154,11 +254,16 @@ export const saveDescription = async (
  *  nobody kept it yet; one already kept is left as it is. */
 export const saveIdentity = async (identity: ReleaseIdentity): Promise<void> => {
   const ref = releases().doc(identity.key)
+  const keysRef = releaseKeysDoc()
+  let registered = false
   await transactionally(async (tx) => {
-    if ((await tx.get(ref)).data()) return
+    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
+    if (existingSnap.data()) return
     tx.set(ref, withoutAbsentFields({ ...identity }))
+    registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
   })
   evictFromRequestCache(cacheKeyOf(identity.key))
+  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
 }
 
 /** The cover a reader picked for a release, written over the one picked
@@ -199,8 +304,11 @@ export const saveTranslation = async (
   originalLanguage?: BookLanguage,
 ): Promise<void> => {
   const ref = releases().doc(identity.key)
+  const keysRef = releaseKeysDoc()
+  let registered = false
   await transactionally(async (tx) => {
-    const existing = (await tx.get(ref)).data()
+    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
+    const existing = existingSnap.data()
     tx.set(
       ref,
       withoutAbsentFields({
@@ -210,6 +318,8 @@ export const saveTranslation = async (
         translation,
       }),
     )
+    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
   })
   evictFromRequestCache(cacheKeyOf(identity.key))
+  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
 }

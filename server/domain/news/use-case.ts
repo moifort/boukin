@@ -216,7 +216,7 @@ const withReleaseViews = async (
   now: Date,
 ): Promise<UpcomingRelease[]> => {
   const [kept, hearted] = await Promise.all([
-    ReleaseQuery.byKeys(releaseKeysOf(releases)),
+    ReleaseQuery.sparseByKeys(releaseKeysOf(releases)),
     AuthorQuery.favoriteKeys(userId),
   ])
   return withReleaseViewsOf(withFavoriteAuthorsOf(releases, hearted), kept, language, now)

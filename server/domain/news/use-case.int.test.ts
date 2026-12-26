@@ -185,8 +185,9 @@ describe('the news feed', () => {
       () => NewsUseCase.yearReleases(reader, 'fr', today),
     ])
     expect(again[0]).toEqual(first[0])
-    // 2 projections + 1 libraryChange + 6 release views (no 6 series + 6 saga-watches).
-    expect(fake.docReads - before.docs).toBe(9)
+    // 2 projections + 1 libraryChange + 1 release-keys index (skips 6 absent
+    // releases, and 0 series / 0 saga-watches).
+    expect(fake.docReads - before.docs).toBe(4)
     expect(fake.queriedDocs - before.queriedDocs).toBe(0)
   })
 })

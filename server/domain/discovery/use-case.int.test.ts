@@ -134,6 +134,8 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 }))
 
 const { BookUseCase } = await import('~/domain/book/use-case')
+const { ReleaseCommand } = await import('~/domain/release/command')
+const { ReleaseQuery } = await import('~/domain/release/query')
 const { DiscoveryUseCase } = await import('~/domain/discovery/use-case')
 const { AuthorCommand } = await import('~/domain/author/command')
 const { DiscoveryQuery } = await import('~/domain/discovery/query')
@@ -709,6 +711,8 @@ describe('the Découvrir tab', () => {
   test('works the tab out with a handful of documents when nothing is projected', async () => {
     await stock(reader)
     await DiscoveryUseCase.watchDueSagas(now)
+    // Warm `release-keys/current` once so the counts below reflect steady state.
+    await ReleaseQuery.sparseByKeys(['warm-1', 'warm-2'])
     startFakeRequest()
     const before = { docs: fake.docReads, queries: fake.queryReads }
 
@@ -718,10 +722,10 @@ describe('the Découvrir tab', () => {
     // (the library was warmed by watchDueSagas and validated by one read of
     // `users/{reader}`); the projection and the last change, the reader's
     // record, the saga's catalogue, its watch, the author's watch and their
-    // catalogue for the portrait, and the shared release of each of their two
-    // works shown, for the cover its page found.
+    // catalogue for the portrait, and the single `release-keys/current` index
+    // (skipping the two absent work releases).
     expect(fake.queryReads - before.queries).toBe(4)
-    expect(fake.docReads - before.docs).toBe(10)
+    expect(fake.docReads - before.docs).toBe(9)
   })
 })
 
@@ -1120,16 +1124,30 @@ describe('the Authors shelf', () => {
       return page.next?.coverUrl
     }
 
-    fake.seed('releases', book, {
+    await ReleaseCommand.keep({
       key: book,
-      chosenCover: { url: 'https://covers.example/book.jpg', chosenAt: now },
+      title: BookTitle('Kaiju Battlefield Surgeon'),
+      author: AuthorName('Matt Dinniman'),
+      originalLanguage: 'fr',
+      format: 'book',
+      language: 'fr',
     })
+    await ReleaseCommand.chooseCover(book, CoverUrl('https://covers.example/book.jpg'), now)
     expect(await coverOf()).toBe(CoverUrl('https://covers.example/book.jpg'))
 
-    fake.seed('releases', recording, {
+    await ReleaseCommand.keep({
       key: recording,
-      chosenCover: { url: 'https://covers.example/recording.jpg', chosenAt: now },
+      title: BookTitle('Kaiju Battlefield Surgeon'),
+      author: AuthorName('Matt Dinniman'),
+      originalLanguage: 'fr',
+      format: 'audiobook',
+      language: 'fr',
     })
+    await ReleaseCommand.chooseCover(
+      recording,
+      CoverUrl('https://covers.example/recording.jpg'),
+      now,
+    )
     expect(await coverOf()).toBe(CoverUrl('https://covers.example/recording.jpg'))
   })
 

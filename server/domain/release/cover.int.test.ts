@@ -235,4 +235,52 @@ describe('chosen covers index read budget', () => {
     expect(fake.docReads - readsAfter.docReads).toBe(1)
     expect(fake.queryReads - readsAfter.queryReads).toBe(0)
   })
+
+  test('sparseByKeys skips absent releases via release-keys/current and registers new writes atomically', async () => {
+    const fake = resetFakeFirestore()
+    fake.seed('releases', key, {
+      key,
+      title: 'Piranesi',
+      author: 'Susanna Clarke',
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+    })
+    const keys = [key, ...Array.from({ length: 49 }, (_, i) => `absent-${i}--author--book--fr`)]
+
+    // First call lazily backfills `release-keys/current`.
+    startFakeRequest()
+    const first = await ReleaseQuery.sparseByKeys(keys)
+    expect(first.size).toBe(1)
+    expect(first.get(key)?.title).toBe(BookTitle('Piranesi'))
+
+    // Steady-state sparse lookup over 50 keys reads 1 index doc + 1 existing release (not 50).
+    startFakeRequest()
+    const readsBefore = { docReads: fake.docReads, queryReads: fake.queryReads }
+    const again = await ReleaseQuery.sparseByKeys(keys)
+    expect(again.size).toBe(1)
+    expect(fake.docReads - readsBefore.docReads).toBe(2)
+    expect(fake.queryReads - readsBefore.queryReads).toBe(0)
+
+    // Saving a new release registers its key in `release-keys/current` atomically.
+    const secondKey = releaseKeyOf('Dune', 'Frank Herbert', 'book', 'fr')
+    await ReleaseCommand.saveWatch({
+      key: secondKey,
+      title: BookTitle('Dune'),
+      author: AuthorName('Frank Herbert'),
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      checkedAt: new Date('2026-12-01'),
+    })
+
+    startFakeRequest()
+    const readsAfter = { docReads: fake.docReads, queryReads: fake.queryReads }
+    const updated = await ReleaseQuery.sparseByKeys([key, secondKey, ...keys.slice(1)])
+    expect(updated.size).toBe(2)
+    expect(updated.get(secondKey)?.title).toBe(BookTitle('Dune'))
+    // 1 index doc + 2 existing releases (49 absent keys skipped).
+    expect(fake.docReads - readsAfter.docReads).toBe(3)
+    expect(fake.queryReads - readsAfter.queryReads).toBe(0)
+  })
 })
