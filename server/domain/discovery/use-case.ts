@@ -130,7 +130,7 @@ import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
 import { freeSearchesLeft } from '~/system/gemini/free-searches'
 import { createLogger } from '~/system/logger'
-import { withRequestCacheScope } from '~/system/request-cache'
+import { memoizedPerRequest, withRequestCacheScope } from '~/system/request-cache'
 import { slugify } from '~/utils/slug'
 
 const logger = createLogger('discovery')
@@ -238,7 +238,10 @@ export namespace DiscoveryUseCase {
       await recordOpening(projection, now)
       return withHeartsOf(projection.discovery, hearted)
     }
-    return withHeartsOf(await projectDiscovery(userId, language, format, now, now), hearted)
+    return withHeartsOf(
+      await projectDiscovery(userId, language, format, now, now, undefined, change?.changedAt),
+      hearted,
+    )
   }
 
   /** What came out since the start of the year for the reader: the volumes of
@@ -1029,10 +1032,16 @@ const projectDiscovery = async (
   now: Date,
   openedAt: Date,
   shared?: ReaderContext,
+  changedAt?: Date,
 ): Promise<Discovery> => {
   // `now` is taken before the first read: a change made while the tab is
   // worked out leaves the projection stale.
-  const { library, awaited } = shared ?? (await readerContextOf(userId, language, now))
+  const { library, awaited } =
+    shared ??
+    (await memoizedPerRequest(
+      `discovery:reader-context:${userId}:${language}:${todayOf(now)}:${changedAt?.getTime() ?? ''}`,
+      () => readerContextOf(userId, language, now),
+    ))
   const { watches, authorWatches } = await watchesOf(library, format)
   const discovery = await discoveryOf(library, watches, authorWatches, awaited, format, now)
   await keepProjection({

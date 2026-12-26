@@ -191,8 +191,10 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    expect(again.queryReads).toBe(0)
-    expect(again.docReads).toBe(25)
+    // One series-opinions scan shared across every book's `seriesRating`,
+    // instead of one unbatched doc read per read saga volume.
+    expect(again.queryReads).toBe(1)
+    expect(again.docReads).toBe(1)
   })
 
   test('HomeOpening skips the library scan on a second request and answers identically', async () => {
@@ -225,8 +227,43 @@ describe('re-opening the most frequent screens', () => {
       billedAgain += again.billed
     }
     // Baseline was 608 (130 + 125 + 124 + 124 + 105); target is <= 304.
-    expect(billedAgain).toBeLessThanOrEqual(115)
+    expect(billedAgain).toBeLessThanOrEqual(91)
     expect(billedAgain).toBeLessThanOrEqual(304)
+  })
+
+  test('HomeReleases and LibraryPage read series opinions in one scan rather than per book', async () => {
+    // Seed a watch for each saga so fresh projections return author & saga rows
+    // whose books resolve `seriesRating`.
+    const { watchKeyOf } = await import('~/domain/discovery/business-rules')
+    for (let saga = 0; saga < 12; saga++) {
+      const format = saga % 3 === 0 ? 'audiobook' : 'book'
+      const author = `Author ${saga % 6}`
+      const key = seriesKeyOf(`Saga ${saga}`, author, format)
+      const watchKey = watchKeyOf({ seriesId: key, language: 'fr' })
+      fake.seed('saga-watches', watchKey, {
+        key: watchKey,
+        seriesId: key,
+        name: `Saga ${saga}`,
+        author,
+        language: 'fr',
+        checkedAt: new Date(),
+        volumes: [{ number: 6, title: `Saga ${saga}, volume 6`, date: '2027-02-01' }],
+      })
+    }
+    const firstHome = await measure('HomeReleases')
+    const warmHome = await measure('HomeReleases')
+    expect(warmHome.data).toEqual(firstHome.data)
+    // Before: 24+ unbatched series-opinions doc.get() calls on top of 12 release
+    // reads + 5 metadata reads. After: 1 series-opinions queryRead, 0 opinion docReads.
+    expect(warmHome.docReads).toBeLessThanOrEqual(17)
+    expect(warmHome.queryReads).toBeLessThanOrEqual(4)
+
+    // Ask enough read books to reach the 24 read saga volumes behind the 40
+    // standalone novels so `seriesRating` actually runs across all twelve sagas.
+    const readPage = await measure('LibraryPage', { status: 'READ', limit: 80 })
+    // 1 books page query + 1 series-opinions scan (0 per-book opinion docReads).
+    expect(readPage.docReads).toBe(0)
+    expect(readPage.queryReads).toBe(2)
   })
 
   test('DiscoverSides and MyAuthorsPage also skip the library scan on a second request', async () => {

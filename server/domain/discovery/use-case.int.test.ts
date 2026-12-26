@@ -917,6 +917,22 @@ describe('the Découvrir projection', () => {
     })
   })
 
+  test('shares reader context when discovering both formats in parallel on stale projections', async () => {
+    await stock(reader)
+    startFakeRequest()
+    const writesBefore = fake.directWrites.length
+
+    await Promise.all([
+      DiscoveryUseCase.discover(reader, 'fr', 'book', now),
+      DiscoveryUseCase.discover(reader, 'fr', 'audiobook', now),
+    ])
+
+    const readerWrites = fake.directWrites
+      .slice(writesBefore)
+      .filter((write) => write.collection === 'discovery-readers')
+    expect(readerWrites).toHaveLength(1)
+  })
+
   test('forgets the projections with the reader', async () => {
     await stock(reader)
     await opened()
