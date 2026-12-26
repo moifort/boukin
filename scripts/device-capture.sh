@@ -30,7 +30,7 @@
 #              | settings-blocked | settings-not-asked | notifications | notifications-blocked | notifications-not-asked | settings-free | settings-exporting | settings-export-failed | settings-export-empty | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress
 #              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
 #              | onboarding-audible-connected | onboarding-audible-failed | onboarding-amazon
-#              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-recommended
+#              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended
 #              | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion | awaited-series | awaited-recommended | series-undated
 #              | announced-volume-out | announced-volume-out-audio
 #              | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many
@@ -82,7 +82,7 @@ screen_flag() {
       | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
       | onboarding-audible-failed | onboarding-amazon \
-      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-recommended | influencer | influencer-pending | influencers | influencers-az | influencers-loved | influencers-loved-empty | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
+      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended | influencer | influencer-pending | influencers | influencers-az | influencers-loved | influencers-loved-empty | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
       | awaited-series | awaited-recommended | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
       | data-report | data-report-other | data-report-sent \

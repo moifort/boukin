@@ -11,19 +11,21 @@ enum WishlistBooksAction {
     case selectOrder(WishlistOrder)
     /// A section's title under "Conseillé par": the account's page.
     case openAccount(String)
-    /// "Disponibles", the pill after "Tout": what can be had now alone.
-    case selectAvailable(Bool)
+    /// "Disponibles", the pill after "Tout"; nil once it, or the chip of
+    /// another section, is taken off.
+    case selectAvailability(WishlistAvailability?)
     /// Pulled down: the wishlist asked again, as every other list.
     case refresh
 }
 
 /// The wishlist's "Livres", as the library's: the covers alone, five by row,
 /// edge to edge, under the month each came onto the list. Every cover says at
-/// its foot what the rail of its way in says, an edition announced its day; one
-/// not to be had yet is greyed. The pills narrow it to what can be had now and
-/// to a genre; the toolbar's menu sorts it — by month added, or under whoever
-/// recommended each book — and narrows it to a way in. A saga's own page draws it bare,
-/// without either.
+/// its foot what its way in says, an edition announced its day; one not to be
+/// had yet is greyed. The pills narrow it to what can be had now and to a
+/// genre, behind the chip of "À paraître" or "Pas encore sortis" when opened
+/// from it; the toolbar's menu sorts it — by month added, or under whoever
+/// recommended each book — and narrows it to a way in. A saga's own page draws
+/// it bare, without either.
 struct WishlistBooksPage: View {
     let title: String
     let months: [WishlistMonth]
@@ -34,9 +36,12 @@ struct WishlistBooksPage: View {
     /// The orders the menu offers; one alone offers no "Trier par".
     var orders: [WishlistOrder] = []
     var selectedOrder: WishlistOrder = .added
-    /// The "Disponibles" pill; nil offers none, as on a saga's page or a list
-    /// with nothing to wait for.
-    var available: Bool?
+    /// What the list is narrowed to: "Disponibles" lights its pill, the other
+    /// two wear a chip that takes them off.
+    var availability: WishlistAvailability?
+    /// Whether the "Disponibles" pill is offered: not on a saga's page, nor
+    /// on a list with nothing to wait for.
+    var offersAvailable = false
     /// "Partager" beside the filter; a saga's page offers none.
     var sharesLists = true
     /// "Retirer" on a cover's long press; a friend's list offers none.
@@ -55,14 +60,20 @@ struct WishlistBooksPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if genres.count > 1 || available != nil {
+                if !genres.isEmpty || offersAvailable || chip != nil {
                     FilterPills(
-                        pills: genres.count > 1
-                            ? genres.map { FilterPills.Pill(id: $0.rawValue, label: $0.label) } : [],
+                        pills: genres.map { FilterPills.Pill(id: $0.rawValue, label: $0.label) },
                         selected: selectedGenre?.rawValue,
+                        // A chip alone: "Tout" would have nothing to choose from.
+                        allLabel: !genres.isEmpty || chip == nil ? String(localized: "Tout") : nil,
                         onSelect: { onAction(.selectGenre($0.flatMap(BookGenre.init(rawValue:)))) },
-                        toggle: available.map { FilterPills.Switch(label: String(localized: "Disponibles"), isOn: $0) },
-                        onToggle: { onAction(.selectAvailable($0)) }
+                        toggle: offersAvailable && chip == nil
+                            ? FilterPills.Switch(
+                                label: WishlistAvailability.available.label, isOn: availability == .available
+                            ) : nil,
+                        onToggle: { onAction(.selectAvailability($0 ? .available : nil)) },
+                        chip: chip,
+                        onClearChip: { onAction(.selectAvailability(nil)) }
                     )
                     .padding(.bottom, 8)
                 }
@@ -91,7 +102,7 @@ struct WishlistBooksPage: View {
             .padding(.bottom, 32)
             .animation(.smooth, value: months)
             .animation(.smooth, value: selectedGenre)
-            .animation(.smooth, value: available)
+            .animation(.smooth, value: availability)
             .animation(.smooth, value: selectedOrder)
         }
         .background(Color(.systemGroupedBackground))
@@ -119,9 +130,11 @@ struct WishlistBooksPage: View {
         }
     }
 
-    /// One cover, as the library's mosaic draws it, its way in's word at its
-    /// foot; an edition not to be had yet in black and white and dimmed, as a
-    /// volume a series lacks.
+    /// The chip leading the pills, for what the "Disponibles" pill does not say.
+    private var chip: String? {
+        availability.flatMap { $0 == .available ? nil : $0.label }
+    }
+
     /// A section's title: the month, the recommender; an account met on a
     /// screenshot opens its page, a chevron after its name.
     @ViewBuilder private func sectionTitle(_ month: WishlistMonth) -> some View {
@@ -144,6 +157,9 @@ struct WishlistBooksPage: View {
         }
     }
 
+    /// One cover, as the library's mosaic draws it, its way in's word at its
+    /// foot; an edition not to be had yet in black and white and dimmed, as a
+    /// volume a series lacks.
     private func cell(_ entry: WishlistEntry, foot: WishlistFoot) -> some View {
         GeometryReader { proxy in
             BookCover(book: entry.cover, width: proxy.size.width, showsFormatBadge: false, cornerRadius: 0)
@@ -170,9 +186,9 @@ struct WishlistBooksPage: View {
 
     /// The order and the way in: the pills hold what can be had and the
     /// genres. Only what the list holds is offered; a single order and a
-    /// single way in offer no menu.
+    /// single way in offer no menu, unless one is picked.
     @ToolbarContentBuilder private var filterMenu: some ToolbarContent {
-        if sources.count > 1 || orders.count > 1 {
+        if offersSources || orders.count > 1 {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     if orders.count > 1 {
@@ -182,7 +198,7 @@ struct WishlistBooksPage: View {
                             }
                         }
                     }
-                    if sources.count > 1 {
+                    if offersSources {
                         Section("Provenance") {
                             choice(String(localized: "Toutes"), isOn: selectedSource == nil) { onAction(.selectSource(nil)) }
                             ForEach(sources) { source in
@@ -201,6 +217,8 @@ struct WishlistBooksPage: View {
         }
     }
 
+    private var offersSources: Bool { sources.count > 1 || selectedSource != nil }
+
     /// One line of the menu, ticked when it is the one picked.
     private func choice(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -216,7 +234,7 @@ struct WishlistBooksPage: View {
             months: Wishlist.preview.months(),
             genres: Wishlist.preview.genres,
             sources: Wishlist.preview.sources,
-            available: false
+            offersAvailable: true
         ) { _ in }
     }
     .environment(\.colorScheme, .dark)
@@ -231,7 +249,7 @@ struct WishlistBooksPage: View {
             sources: Wishlist.preview.sources,
             orders: WishlistOrder.allCases,
             selectedOrder: .recommender,
-            available: false
+            offersAvailable: true
         ) { _ in }
     }
     .environment(\.colorScheme, .dark)
@@ -241,9 +259,23 @@ struct WishlistBooksPage: View {
     NavigationStack {
         WishlistBooksPage(
             title: "Livres",
-            months: Wishlist.preview.narrowed(available: true).months(),
-            genres: Wishlist.preview.narrowed(available: true).genres,
-            available: true
+            months: Wishlist.preview.narrowed(availability: .available).months(),
+            genres: Wishlist.preview.narrowed(availability: .available).genres,
+            availability: .available,
+            offersAvailable: true
+        ) { _ in }
+    }
+    .environment(\.colorScheme, .dark)
+}
+
+#Preview("Pas encore sortis") {
+    NavigationStack {
+        WishlistBooksPage(
+            title: "Livres",
+            months: Wishlist.preview.narrowed(availability: .undated).months(),
+            genres: Wishlist.preview.narrowed(availability: .undated).genres,
+            availability: .undated,
+            offersAvailable: true
         ) { _ in }
     }
     .environment(\.colorScheme, .dark)

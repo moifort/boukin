@@ -13,11 +13,10 @@ struct WishlistScreen: View {
 
     /// The lists the rows at the top open.
     private enum Shelf: Identifiable, Hashable {
-        case books(WishlistSource?), availableBooks, recommended, series
+        case books(WishlistAvailability?), recommended, series
         var id: String {
             switch self {
-            case let .books(source): "books-\(source?.rawValue ?? "all")"
-            case .availableBooks: "books-available"
+            case let .books(availability): "books-\(availability?.rawValue ?? "all")"
             case .recommended: "books-recommended"
             case .series: "series"
             }
@@ -44,8 +43,7 @@ struct WishlistScreen: View {
             case let .dropWish(wish): Task { await viewModel.remove(wish) }
             case let .dropEdition(edition): Task { await viewModel.stopAwaiting(edition) }
             case let .selectGenre(genre): withAnimation(.smooth) { viewModel.genre = genre }
-            case let .openBooks(source): shelf = .books(source)
-            case .openAvailableBooks: shelf = .availableBooks
+            case let .openBooks(availability): shelf = .books(availability)
             case .openRecommended: shelf = .recommended
             case .openSeries: shelf = .series
             case .refresh: Task { await viewModel.load() }
@@ -66,8 +64,8 @@ struct WishlistScreen: View {
         .pushesDetail(item: $shelf) { shelf in
             switch shelf {
             // The genre picked on the list follows into its pages.
-            case let .books(source): WishlistBooksScreen(viewModel: viewModel, source: source, genre: viewModel.genre)
-            case .availableBooks: WishlistBooksScreen(viewModel: viewModel, genre: viewModel.genre, available: true)
+            case let .books(availability):
+                WishlistBooksScreen(viewModel: viewModel, genre: viewModel.genre, availability: availability)
             case .recommended: WishlistBooksScreen(viewModel: viewModel, genre: viewModel.genre, order: .recommender)
             case .series: WishlistSeriesScreen(viewModel: viewModel, genre: viewModel.genre)
             }

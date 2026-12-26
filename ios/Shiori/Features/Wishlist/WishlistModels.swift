@@ -93,50 +93,22 @@ extension SnapshotCache where Value == Wishlist {
 }
 
 /// Everything the reader would like and does not hold: the books wished for
-/// and the editions awaited, cut into the sections the list draws — one per
-/// way a book came onto it.
+/// and the editions awaited, cut into the sections the list draws.
 struct Wishlist: Codable, Sendable, Hashable {
     var wishes: [Wish] = []
     var awaited: [AwaitedEdition] = []
 
     var isEmpty: Bool { wishes.isEmpty && awaited.isEmpty }
 
-    /// How many covers "Récemment ajoutés" holds at most.
+    /// How many covers the home's rail holds at most.
     static let recentlyAddedLimit = 10
 
     /// The last books that came onto the list, whatever they are: wished for
-    /// or awaited, out or not, however long ago, the latest first. An edition
-    /// out may sit here and in "Récemment disponibles" both: the reader asked
-    /// for this rail unfiltered.
+    /// or awaited, out or not, however long ago, the latest first.
     var recentlyAdded: [WishlistEntry] { Array(entries.prefix(Self.recentlyAddedLimit)) }
-
-    /// How many covers "Récemment disponibles" holds at most.
-    static let recentlyAvailableLimit = 10
-
-    /// The editions awaited that are out, the one the reader could have last
-    /// first, whenever that was: a book wished for was always to be had, and
-    /// is not among them.
-    var recentlyAvailable: [AwaitedEdition] {
-        released
-            .sorted { ($0.availableSince ?? .distantPast) > ($1.availableSince ?? .distantPast) }
-            .prefix(Self.recentlyAvailableLimit)
-            .map(\.self)
-    }
 
     /// The editions awaited that are out.
     var released: [AwaitedEdition] { awaited.filter { $0.state == .available } }
-
-    /// The editions awaited still to come: the ones announced for a day, the
-    /// soonest first, then the others as the server ordered them.
-    var pending: [AwaitedEdition] {
-        let waiting = awaited.filter { $0.state != .available }
-        let dated = waiting.filter { $0.announcedDate != nil }.sorted { ($0.date ?? "") < ($1.date ?? "") }
-        return dated + waiting.filter { $0.announcedDate == nil }
-    }
-
-    /// The books wished for from one origin, the latest first as the server
-    /// sends them.
-    func wishes(from origin: Wish.Origin) -> [Wish] { wishes.filter { $0.origin == origin } }
 
     /// The genres on the list, as the pills offer them: alphabetical.
     var genres: [BookGenre] {
@@ -153,10 +125,6 @@ struct Wishlist: Codable, Sendable, Hashable {
             }
         )
     }
-
-    /// What can be had now, for the pile's rail: the editions out, then every
-    /// book wished for.
-    var availableNow: [Book] { released.map(\.cover) + wishes.map(\.cover) }
 }
 
 /// One cover of the wishlist, whichever way it came: a book wished for or an
@@ -181,25 +149,11 @@ enum WishlistEntry: Identifiable, Hashable {
 }
 
 extension AwaitedEdition {
-    /// When it came onto the list, as "Récemment ajoutés" files it: the day
-    /// it was awaited.
+    /// When it came onto the list, as "Livres" files it: the day it was
+    /// awaited.
     var addedAt: Date? { awaitedAt }
 
     /// Its genre, the source book's or its description's: what the pills
     /// narrow the list by.
     var genre: BookGenre? { release.genre }
-}
-
-extension Wishlist {
-    /// The pile's rail labels each book with where it came from.
-    func caption(of book: Book) -> String {
-        if let wish = wishes.first(where: { $0.cover.id == book.id }) { return wish.originCaption }
-        return String(localized: "Guetté")
-    }
-
-    /// The wish a cover of the pile's rail stands for, if it is one.
-    func wish(for book: Book) -> Wish? { wishes.first { $0.cover.id == book.id } }
-
-    /// The edition a cover of the pile's rail stands for, if it is one.
-    func edition(for book: Book) -> AwaitedEdition? { awaited.first { $0.cover.id == book.id } }
 }

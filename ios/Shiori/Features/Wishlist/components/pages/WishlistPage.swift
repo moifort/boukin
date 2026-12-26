@@ -8,28 +8,22 @@ enum WishlistAction {
     case dropWish(Wish)
     case dropEdition(AwaitedEdition)
     case selectGenre(BookGenre?)
-    /// "Livres", narrowed to one way in when a rail's header asked.
-    case openBooks(WishlistSource?)
-    /// "Livres" with "Disponibles" on, from "Récemment disponibles".
-    case openAvailableBooks
+    /// "Livres", narrowed to what a section's header holds.
+    case openBooks(WishlistAvailability?)
     /// "Livres" sorted by "Conseillé par", from "Conseillés".
     case openRecommended
     case openSeries
     case refresh
 }
 
-/// "Liste d'envies", cut as the pile is: what came on last, each at the day it
-/// was added, then the editions awaited that are out, the one the reader could
-/// have last first —, what someone recommended, a friend or the account a
-/// screenshot was scanned from, each under its recommender —
-/// then a rail per way a book came onto the list: the reader's own shelf,
-/// the discoveries, the award winners, a followed author's, the
-/// scans, the Goodreads import. An edition awaited sits in the rail of the
-/// page it was awaited from: what can be had first, then what is announced
-/// under its day, then — greyed — what is not to be had yet, so a way in
-/// whose books are all still to come is drawn too. The pills narrow every
-/// rail to a genre; a book with none shows under "Tout" alone. A section
-/// with nothing in it is not drawn.
+/// "Liste d'envies", cut by whether a book can be had, so each sits in one
+/// section alone: what is out or was wished for, the one the reader could have
+/// last first; what is announced under its day, the soonest first; what is not
+/// out, greyed, the latest added first. Between them "Conseillés" lists again
+/// what someone recommended, a friend or the account a screenshot was scanned
+/// from, each under its recommender. Where a book came from is a filter of
+/// "Livres". The pills narrow every section to a genre; a book with none shows
+/// under "Tout" alone. A section with nothing in it is not drawn.
 struct WishlistPage: View {
     let wishlist: Wishlist
     var genres: [BookGenre] = []
@@ -70,17 +64,13 @@ struct WishlistPage: View {
                         selected: selectedGenre?.rawValue
                     ) { onAction(.selectGenre($0.flatMap(BookGenre.init(rawValue:)))) }
                 }
-                // Each header opens "Livres", the latest added first: the
-                // whole list from the newest rail, else its own way in.
-                rail("Récemment ajoutés", wishlist.recentlyAdded.map { item($0, in: .recent) }, id: "recent", opens: .openBooks(nil))
-                rail("Récemment disponibles", wishlist.recentlyAvailable.map { item(.edition($0), in: .available) }, id: "available", opens: .openAvailableBooks)
-                rail("Conseillés", wishlist.recommended.map { item($0, in: .recommended) }, id: "recommended", opens: .openRecommended)
-                rail("De votre bibliothèque", items(of: .library), id: "library", opens: .openBooks(.library))
-                rail("Découvertes", items(of: .discovery), id: "discovered", opens: .openBooks(.discovery))
-                rail("Primés", items(of: .award), id: "awarded", opens: .openBooks(.award))
-                rail("De vos auteurs", items(of: .author), id: "authors", opens: .openBooks(.author))
-                rail("Scannés", items(of: .scan), id: "scanned", opens: .openBooks(.scan))
-                rail("Importés de Goodreads", items(of: .goodreads), id: "goodreads", opens: .openBooks(.goodreads))
+                section(.available)
+                section(.dated)
+                rail(
+                    "Conseillés", wishlist.recommendedRail.map { item($0, in: .recommended) },
+                    id: "recommended", opens: .openRecommended
+                )
+                section(.undated)
             }
             // Full width even with every section empty, so the empty state
             // laid over the page is not squeezed into a zero-wide column.
@@ -104,17 +94,18 @@ struct WishlistPage: View {
         }
     }
 
-    /// One way in's rail: all its books and editions, the latest added
-    /// first, as "Livres" opened from it lists them; one not to be had yet
-    /// keeps its place, greyed.
-    private func items(of source: WishlistSource) -> [PosterRow.Item] {
-        wishlist.narrowed(source: source).entries.map { item($0, in: .source(source)) }
+    /// What can be had, what is announced or what is not out; its header
+    /// opens "Livres" narrowed to it.
+    private func section(_ availability: WishlistAvailability) -> some View {
+        rail(
+            LocalizedStringKey(availability.label), wishlist.rail(availability).map { item($0, in: .availability(availability)) },
+            id: availability.rawValue, opens: .openBooks(availability)
+        )
     }
 
-    /// A cover with what its rail wants at its foot: the time since it was
-    /// added, the friend, the award, the author, the genre — or an edition's
-    /// release day. One not to be had yet is greyed, and
-    /// VoiceOver says so.
+    /// A cover with what its rail wants at its foot: since when it can be had
+    /// or was added, its genre, or an edition's release day. One not to be had
+    /// yet is greyed, and VoiceOver says so.
     private func item(_ entry: WishlistEntry, in rail: WishlistRail) -> PosterRow.Item {
         PosterRow.Item(
             entry, in: rail, now: now,

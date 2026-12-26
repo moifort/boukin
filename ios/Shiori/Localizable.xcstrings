@@ -7017,38 +7017,6 @@
         }
       }
     },
-    "De vos auteurs" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From your authors"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De vos auteurs"
-          }
-        }
-      }
-    },
-    "De votre bibliothèque" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From your library"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De votre bibliothèque"
-          }
-        }
-      }
-    },
     "Demain" : {
       "localizations" : {
         "en" : {
@@ -9897,22 +9865,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importé le"
-          }
-        }
-      }
-    },
-    "Importés de Goodreads" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imported from Goodreads"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importés de Goodreads"
           }
         }
       }
@@ -14985,6 +14937,22 @@
         }
       }
     },
+    "Pas encore sortis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not out yet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore sortis"
+          }
+        }
+      }
+    },
     "Pas intéressé" : {
       "localizations" : {
         "en" : {
@@ -17321,22 +17289,6 @@
         }
       }
     },
-    "Récemment disponibles" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recently available"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Récemment disponibles"
-          }
-        }
-      }
-    },
     "Récents" : {
       "localizations" : {
         "en" : {
@@ -17813,22 +17765,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scanné"
-          }
-        }
-      }
-    },
-    "Scannés" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanned"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scannés"
           }
         }
       }

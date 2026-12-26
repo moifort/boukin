@@ -43,11 +43,10 @@ struct FriendWishlistScreen: View {
     var body: some View {
         let base = wishlist ?? Wishlist()
         let filtered = base.narrowed(source: source)
-        let genres = filtered.genres
         WishlistBooksPage(
             title: String(localized: "Livres"),
             months: filtered.narrowed(format: nil, genre: genre).months(),
-            genres: genres.count > 1 ? genres : [],
+            genres: filtered.genres.pills(picked: genre),
             selectedGenre: genre,
             sources: base.sources,
             selectedSource: source,
@@ -65,7 +64,7 @@ struct FriendWishlistScreen: View {
             case .refresh: Task { await load() }
             case let .open(.wish(wish)): openedWish = wish
             // A friend's list holds no edition awaited, and is never the reader's to drop.
-            case .open(.edition), .drop, .selectAvailable, .selectOrder, .openAccount: break
+            case .open(.edition), .drop, .selectAvailability, .selectOrder, .openAccount: break
             }
         }
         // The list it belongs to under the title, as the reader's own says it.

@@ -9,7 +9,7 @@ extension Wishlist {
 }
 
 /// The wishlist's "Livres", connected: the list the wishlist screen loaded,
-/// narrowed here by what can be had now, genre and way in; a cover
+/// narrowed here by whether a book can be had, genre and way in; a cover
 /// opens its page. Given a saga, it shows that saga's books alone, without
 /// filters.
 struct WishlistBooksScreen: View {
@@ -18,20 +18,18 @@ struct WishlistBooksScreen: View {
 
     @State private var genre: BookGenre?
     @State private var source: WishlistSource?
-    @State private var available = false
+    @State private var availability: WishlistAvailability?
     @State private var order: WishlistOrder = .added
 
-    /// A rail's header opens it narrowed to that rail's way in — or to what
-    /// can be had, for "Récemment disponibles" —, and to the genre the list's
-    /// pills hold.
+    /// A section's header opens it narrowed to what that section holds, and
+    /// to the genre the list's pills hold.
     init(
-        viewModel: WishlistViewModel, series: String? = nil, source: WishlistSource? = nil,
-        genre: BookGenre? = nil, available: Bool = false, order: WishlistOrder = .added
+        viewModel: WishlistViewModel, series: String? = nil, genre: BookGenre? = nil,
+        availability: WishlistAvailability? = nil, order: WishlistOrder = .added
     ) {
         self.viewModel = viewModel
         self.series = series
-        _source = State(initialValue: source)
-        _available = State(initialValue: series == nil && available)
+        _availability = State(initialValue: series == nil ? availability : nil)
         _order = State(initialValue: series == nil ? order : .added)
         _genre = State(initialValue: series == nil ? genre : nil)
     }
@@ -45,14 +43,12 @@ struct WishlistBooksScreen: View {
 
     /// The pills: the genres left once the other filters are picked.
     private func genres(in filtered: Wishlist) -> [BookGenre] {
-        guard series == nil else { return [] }
-        let genres = filtered.genres
-        return genres.count > 1 ? genres : []
+        series == nil ? filtered.genres.pills(picked: genre) : []
     }
 
     var body: some View {
         let base = self.base
-        let filtered = base.narrowed(source: source).narrowed(available: available)
+        let filtered = base.narrowed(source: source).narrowed(availability: availability)
         WishlistBooksPage(
             title: series ?? String(localized: "Livres"),
             months: filtered.narrowed(format: nil, genre: genre).sections(by: order),
@@ -63,9 +59,10 @@ struct WishlistBooksScreen: View {
             // "Conseillé par" while the list holds a book someone recommended.
             orders: series == nil && !base.recommended.isEmpty ? WishlistOrder.allCases : [],
             selectedOrder: order,
+            availability: availability,
             // Offered while something cannot be had yet, or it is on.
-            available: series == nil && (available || base.entries.contains { !$0.isAvailable })
-                ? available : nil,
+            offersAvailable: series == nil
+                && (availability == .available || base.awaited.contains { $0.availability != .available }),
             sharesLists: series == nil,
             // An empty list says how it fills, not that a filter kept nothing.
             emptyMessage: base.entries.isEmpty && !viewModel.isLoading
@@ -80,7 +77,8 @@ struct WishlistBooksScreen: View {
             case let .selectGenre(genre): withAnimation(.smooth) { self.genre = genre }
             case let .selectSource(source): withAnimation(.smooth) { self.source = source; dropGenreLeftOut() }
             case let .selectOrder(order): withAnimation(.smooth) { self.order = order }
-            case let .selectAvailable(on): withAnimation(.smooth) { available = on; dropGenreLeftOut() }
+            case let .selectAvailability(picked):
+                withAnimation(.smooth) { availability = picked; dropGenreLeftOut() }
             case let .openAccount(name): openedAccount = InfluencerDestination(name: name)
             case .refresh: Task { await viewModel.load() }
             }
@@ -91,14 +89,16 @@ struct WishlistBooksScreen: View {
         .pushesDetail(item: $openedWish) { WishScreen(wish: $0) }
         .pushesDetail(item: $openedEdition) { AwaitedEditionScreen(edition: $0) }
         .pushesDetail(item: $openedAccount) { InfluencerScreen(name: $0.name) }
-        // Opened on "Disponibles", the list's genre may hold nothing to be had.
+        // Opened from a section, the list's genre may hold nothing of it.
         .onAppear { dropGenreLeftOut() }
+        // Its last book taken off, here or on the page it opened.
+        .onChange(of: viewModel.wishlist) { withAnimation(.smooth) { dropGenreLeftOut() } }
     }
 
     /// A genre the new filters leave no book in lets go, as the list's does.
     private func dropGenreLeftOut() {
-        let filtered = base.narrowed(source: source).narrowed(available: available)
-        if let genre, !genres(in: filtered).contains(genre) { self.genre = nil }
+        let filtered = base.narrowed(source: source).narrowed(availability: availability)
+        if let genre, !filtered.genres.contains(genre) { self.genre = nil }
     }
 }
 
@@ -117,8 +117,7 @@ struct WishlistSeriesScreen: View {
     }
 
     private var genres: [BookGenre] {
-        let genres = viewModel.wishlist.narrowed(format: format, genre: nil).genres
-        return genres.count > 1 ? genres : []
+        viewModel.wishlist.narrowed(format: format, genre: nil).genres.pills(picked: genre)
     }
 
     var body: some View {

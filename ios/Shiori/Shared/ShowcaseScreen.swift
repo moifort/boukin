@@ -23,7 +23,7 @@ struct ShowcaseScreen: View {
         "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
         "recommendation-sheet", "recommendation-sheet-filled",
-        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
+        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "books", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
@@ -1069,9 +1069,13 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack {
                 BookShelfScreen(view: ShelvesView(genre: .scienceFiction), status: .dropped, client: .preview)
             } }
-        case "wishlist-books", "wishlist-recommended":
+        case "wishlist-books", "wishlist-undated", "wishlist-recommended":
             inTab(.library) { NavigationStack {
-                ShowcaseWishlistBooks(wishlist: Self.wishlist, order: name == "wishlist-books" ? .added : .recommender)
+                ShowcaseWishlistBooks(
+                    wishlist: Self.wishlist, order: name == "wishlist-recommended" ? .recommender : .added,
+                    // Opened from "Pas encore sortis", its chip leading the pills.
+                    availability: name == "wishlist-undated" ? .undated : nil
+                )
             } }
         case "wishlist-series":
             inTab(.library) { NavigationStack {
@@ -1649,19 +1653,19 @@ private struct ShowcaseGenreEnd: ViewModifier {
 private struct ShowcaseWishlistBooks: View {
     let wishlist: Wishlist
     @State var order: WishlistOrder = .added
-    @State private var available = false
+    @State var availability: WishlistAvailability?
     @State private var genre: BookGenre?
 
     var body: some View {
-        let shown = wishlist.narrowed(available: available)
+        let shown = wishlist.narrowed(availability: availability)
         WishlistBooksPage(
             title: String(localized: "Livres"), months: shown.narrowed(format: nil, genre: genre).sections(by: order),
             genres: shown.genres, selectedGenre: genre, sources: wishlist.sources,
-            orders: WishlistOrder.allCases, selectedOrder: order, available: available
+            orders: WishlistOrder.allCases, selectedOrder: order, availability: availability, offersAvailable: true
         ) { action in
             switch action {
             case let .selectOrder(picked): withAnimation(.smooth) { order = picked }
-            case let .selectAvailable(on): withAnimation(.smooth) { available = on }
+            case let .selectAvailability(picked): withAnimation(.smooth) { availability = picked }
             case let .selectGenre(picked): withAnimation(.smooth) { genre = picked }
             default: break
             }

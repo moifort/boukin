@@ -466,7 +466,7 @@ struct HomePage: View {
         }
     }
 
-    /// The wishlist's last added, as its own "Récemment ajoutés": wishes and
+    /// The wishlist's last added, as its "Livres" lists them: wishes and
     /// editions awaited together, out or not, the latest first, each under
     /// where it came from — the friend, the award, "Découverte" — or an
     /// edition announced under its day. One not to be had yet is greyed.

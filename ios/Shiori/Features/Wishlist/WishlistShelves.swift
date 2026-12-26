@@ -1,7 +1,7 @@
 import Foundation
 
-/// Where a book of the wishlist came from, as the list files it in a rail and
-/// the "Livres" page's menu narrows it: the wish's origin, or for an edition
+/// Where a book of the wishlist came from, as the "Livres" page's menu narrows
+/// it and its covers say it: the wish's origin, or for an edition
 /// awaited, the page it was awaited from — the reader's own shelf, a friend's,
 /// a scan.
 enum WishlistSource: String, CaseIterable, Identifiable, Sendable {
@@ -110,20 +110,20 @@ extension WishlistEntry {
         }
     }
 
-    /// At its foot in one rail of the list, and in the "Livres" mosaic under
-    /// its own way in: what that way in wants to know of it — the friend, the
-    /// award, the author, else the genre —, the header saying the rest. An edition announced says its release
-    /// day everywhere, in plain white like every foot;
-    /// one not to be had yet says what its neighbours say, the grey telling
-    /// the rest.
+    /// At its foot in one rail of the list — since when it can be had or was
+    /// added —, and in the "Livres" mosaic under its own way in: what that way
+    /// in wants to know of it, the friend, the award, the author, else the
+    /// genre. An edition announced says its release day everywhere, in plain
+    /// white like every foot; one not to be had yet says what its neighbours
+    /// say, the grey telling the rest.
     func foot(in rail: WishlistRail, now: Date = .now, calendar: Calendar = .current) -> WishlistFoot {
         if case let .edition(edition) = self, let date = edition.announcedDate {
             return WishlistFoot(text: ReleaseDateText.short(date))
         }
         let listedDay = listedAt.map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? ""
         let text: String = switch rail {
-        case .recent: addedAt.map { PosterLabel.added($0, now: now, calendar: calendar) } ?? listedDay
-        case .available: availableSince.map { PosterLabel.since($0, now: now, calendar: calendar) } ?? listedDay
+        case .availability(.available): hadSince.map { PosterLabel.since($0, now: now, calendar: calendar) } ?? listedDay
+        case .availability: addedAt.map { PosterLabel.added($0, now: now, calendar: calendar) } ?? listedDay
         case .recommended, .recommender: genre?.shortLabel ?? listedDay
         case .source(.friend): friendName.map(PileSection.firstName) ?? listedDay
         case .source(.award): awardName ?? listedDay
@@ -139,10 +139,18 @@ extension WishlistEntry {
         name.hasPrefix("@") ? name : PileSection.firstName(name)
     }
 
-    /// Once out, when the reader could have it: an edition's alone.
-    private var availableSince: Date? {
-        if case let .edition(edition) = self { return edition.availableSince }
-        return nil
+    /// Since when the reader could have it: the day an edition came out for
+    /// them, the day a book was wished for, which was always to be had.
+    var hadSince: Date? {
+        if case let .edition(edition) = self { return edition.availableSince ?? edition.addedAt }
+        return addedAt
+    }
+
+    /// What files a dated edition by its release: a month or a year alone
+    /// comes after every day it holds.
+    var releaseOrder: String {
+        guard case let .edition(edition) = self, let date = edition.date else { return "~" }
+        return date + "~"
     }
 
     /// The day it went on the list: wished for, or awaited.
@@ -176,8 +184,8 @@ extension WishlistEntry {
         }
     }
 
-    /// At its foot in the "Livres" mosaic: what the rail of its own way in
-    /// says, whatever the page is narrowed to — one rule for both.
+    /// At its foot in the "Livres" mosaic: what its own way in says, whatever
+    /// the page is narrowed to.
     var mosaicFoot: WishlistFoot { foot(in: .source(source)) }
 
     /// At its foot in the home's rail, which no header sorts by way in: where
@@ -200,10 +208,11 @@ extension WishlistEntry {
         return false
     }
 
-    /// To be had now: a wish, or an edition out. What "Disponibles" keeps.
-    var isAvailable: Bool {
-        guard case let .edition(edition) = self else { return true }
-        return edition.state == .available
+    /// Whether it can be had: the page's sections, and what a header or
+    /// "Disponibles" narrows "Livres" to. A wish always can.
+    var availability: WishlistAvailability {
+        guard case let .edition(edition) = self else { return .available }
+        return edition.availability
     }
 }
 
@@ -218,8 +227,13 @@ extension AwaitedEdition {
         return bookId == nil ? .scan : .library
     }
 
+    var availability: WishlistAvailability {
+        if state == .available { return .available }
+        return announcedDate == nil ? .undated : .dated
+    }
+
     /// Not out and not dated: nothing to get, no day to wait for.
-    var isUnavailable: Bool { state != .available && announcedDate == nil }
+    var isUnavailable: Bool { availability == .undated }
 
     /// Where it stands while it is not out, as VoiceOver reads it beside a
     /// cover: the day it comes, or that it cannot be had — never the
@@ -231,19 +245,37 @@ extension AwaitedEdition {
     }
 }
 
+/// Whether a book of the wishlist can be had: what the page is cut by.
+enum WishlistAvailability: String, CaseIterable, Sendable {
+    /// Out, or a book wished for.
+    case available
+    /// Announced for a day.
+    case dated
+    /// Neither out nor dated.
+    case undated
+
+    /// Its section's title, and the chip "Livres" wears when opened from it.
+    var label: String {
+        switch self {
+        case .available: String(localized: "Disponibles")
+        case .dated: String(localized: "À paraître")
+        case .undated: String(localized: "Pas encore sortis")
+        }
+    }
+}
+
 /// A rail of the wishlist page, which decides what a cover's foot says.
 enum WishlistRail: Hashable, Sendable {
-    /// "Récemment ajoutés".
-    case recent
-    /// "Récemment disponibles".
-    case available
+    /// What can be had, since when; what is announced, its day; what is not
+    /// out, since when it is on the list.
+    case availability(WishlistAvailability)
     /// "Conseillés": the recommender in a pill across the top, the genre at
     /// the foot.
     case recommended
     /// A recommender's section of "Livres" sorted by "Conseillé par": the
     /// header names them, the foot says the genre.
     case recommender
-    /// One way in's rail.
+    /// One way in, as a cover of the "Livres" mosaic says it.
     case source(WishlistSource)
 }
 
@@ -284,7 +316,7 @@ struct WishlistSeries: Identifiable, Hashable {
 struct WishlistMonth: Identifiable, Hashable {
     let title: String
     let entries: [WishlistEntry]
-    /// What its covers say at their foot; nil, what their way in's rail says.
+    /// What its covers say at their foot; nil, what their way in says.
     var rail: WishlistRail? = nil
     /// The account whose influencer page the section's title opens: a
     /// recommender met on a screenshot. Nil draws a plain title.
@@ -329,12 +361,34 @@ extension Wishlist {
         )
     }
 
-    /// The list narrowed to what can be had now — every wish, the editions
-    /// out —, as the "Disponibles" pill asks; false keeps it whole.
-    func narrowed(available: Bool) -> Wishlist {
-        guard available else { return self }
-        return Wishlist(wishes: wishes, awaited: awaited.filter { $0.state == .available })
+    /// The list narrowed to what can be had now, what is announced or what is
+    /// not out; nil keeps it whole.
+    func narrowed(availability: WishlistAvailability?) -> Wishlist {
+        guard let availability else { return self }
+        return Wishlist(
+            wishes: availability == .available ? wishes : [],
+            awaited: awaited.filter { $0.availability == availability }
+        )
     }
+
+    /// How many covers a rail of the page holds at most: its header opens
+    /// the rest.
+    static let railLimit = 20
+
+    /// One section of the page: what the reader could have last first, what
+    /// comes soonest first, what is not out the latest added first.
+    func rail(_ availability: WishlistAvailability) -> [WishlistEntry] {
+        let entries = narrowed(availability: availability).entries
+        let ordered = switch availability {
+        case .available: entries.sorted { ($0.hadSince ?? .distantPast) > ($1.hadSince ?? .distantPast) }
+        case .dated: entries.sorted { $0.releaseOrder < $1.releaseOrder }
+        case .undated: entries
+        }
+        return Array(ordered.prefix(Self.railLimit))
+    }
+
+    /// "Conseillés" on the page, the latest added first.
+    var recommendedRail: [WishlistEntry] { Array(recommended.prefix(Self.railLimit)) }
 
     /// The list narrowed to one saga.
     func narrowed(series name: String) -> Wishlist {
@@ -344,15 +398,14 @@ extension Wishlist {
         )
     }
 
-    /// The books someone recommended, the latest added first: the
-    /// "Conseillés" rail.
+    /// The books someone recommended, the latest added first.
     var recommended: [WishlistEntry] {
         entries.filter { $0.recommendedBy != nil }
     }
 
     /// The covers under whoever recommended them, the one recommended to
     /// last first, each the latest added first; the rest last under "Sans
-    /// conseil", saying what their way in's rail says.
+    /// conseil", saying what their way in says.
     func recommenders() -> [WishlistMonth] {
         var sections: [(name: String, entries: [WishlistEntry])] = []
         var rest: [WishlistEntry] = []
@@ -391,9 +444,9 @@ extension Wishlist {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// The covers by month added, the latest first, as every rail orders
-    /// them; those with no date last. One not to be had yet keeps its place
-    /// and is greyed: "Disponibles" is what leaves it out.
+    /// The covers by month added, the latest first; those with no date
+    /// last. One not to be had yet keeps its place and is greyed:
+    /// "Disponibles" is what leaves it out.
     func months(calendar: Calendar = .current) -> [WishlistMonth] {
         var months: [(month: ShelfMonth?, title: String, entries: [WishlistEntry])] = []
         for entry in entries {
