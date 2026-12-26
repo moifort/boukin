@@ -453,9 +453,12 @@ final class HomeViewModel {
                 month: shown.month,
                 status: shown.status,
                 suggestions: shown.suggestions.filter { $0.id != suggestion.id },
-                needsRatings: shown.needsRatings
+                needsRatings: shown.needsRatings,
+                booksNeeded: shown.booksNeeded,
+                booksRequired: shown.booksRequired
             )
-        case .needsRatings: break
+        // No eye on these.
+        case .needsRatings, .fewBooks: break
         }
     }
 
