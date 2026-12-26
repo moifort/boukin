@@ -5,6 +5,7 @@ import {
   inLibraryView,
   isOnShelf,
   sameAuthor,
+  shelfDateOf,
   shelvedOf,
 } from '~/domain/book/business-rules'
 import { type Book, BOOK_FORMATS, type BookFormat, type Genre, GENRES } from '~/domain/book/types'
@@ -60,7 +61,8 @@ export const genreShelvesOf = <T extends Book>(
   )
 }
 
-const hasCover = (book: Book): boolean => {
+/** Whether a book has a cover to draw, a photo or a published one. */
+export const hasCover = (book: Book): boolean => {
   const sources = coverSourcesOf(book)
   return Boolean(sources.coverPath || sources.publishedCoverUrl)
 }
@@ -221,4 +223,23 @@ export const pileGenresOf = (books: readonly Book[], view: ShelvesView): Genre[]
       .flatMap((book) => (book.genre ? [book.genre] : [])),
   )
   return GENRES.filter((genre) => held.has(genre))
+}
+
+/** The most books the image of a shared list draws: a wall of nine covers. */
+export const SHARED_BOOKS = 9
+
+/** The books the image of a shared list draws, in the list's order: those with
+ *  a cover first, since an empty square in the wall says nothing. */
+export const drawnInShareOf = <T>(books: readonly T[], isCovered: (book: T) => boolean): T[] =>
+  [...books.filter(isCovered), ...books.filter((book) => !isCovered(book))].slice(0, SHARED_BOOKS)
+
+/** The books read over the last twelve months, the best rated first, then the
+ *  one finished last: the image shows the best of the year. A book read
+ *  without a date counts by the day it was shelved, as "Livres" files it. */
+export const readLastYearOf = <T extends Book>(books: readonly T[], now: Date): T[] => {
+  const since = new Date(now)
+  since.setUTCFullYear(since.getUTCFullYear() - 1)
+  return shelvedOf(
+    books.filter((book) => book.status === 'read' && shelfDateOf(book) >= since),
+  ).sort((left, right) => (right.rating ?? 0) - (left.rating ?? 0))
 }

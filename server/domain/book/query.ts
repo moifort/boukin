@@ -126,7 +126,10 @@ export namespace BookQuery {
     view: LibraryView,
   ): Promise<{ books: BookView[]; hasMore: boolean }> => {
     const statuses = shownStatusesOf(view)
-    const shown = (book: Book) => inLibraryView(book, view) && statuses.includes(book.status)
+    const shown = (book: Book) =>
+      inLibraryView(book, view) &&
+      statuses.includes(book.status) &&
+      !(view.shareable && book.hidden)
     /** One page of books already in shelf order, with their covers signed. */
     const pageOf = async (ordered: readonly Book[]) => {
       const { books, hasMore } = shelfPageOf(ordered, page.limit, page.after)
@@ -157,7 +160,9 @@ export namespace BookQuery {
     }
     // A genre or a subgenre has no index: one shelf of a genre is a small part
     // of a library the request scans once, kept in memory for its next page.
-    if ((view.genre || view.subgenre) && !view.loved) return shelvedInMemory()
+    // Nor has "do not share", which a page filtered after its cursor would
+    // come back short of.
+    if ((view.genre || view.subgenre || view.shareable) && !view.loved) return shelvedInMemory()
     if (view.loved) {
       const [books, opinions] = await Promise.all([
         repository.findShelfByUser(userId),

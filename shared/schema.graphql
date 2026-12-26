@@ -3775,7 +3775,12 @@ type LibraryShelves {
   """
   The sagas of "Coups de cœur": those the reader hearted holding a book of the view, the one shelved last first, set aside or not. Reads those catalogues in one getAll.
   """
-  lovedSeries: [FollowedSeries!]!
+  lovedSeries(
+    """
+    Only the sagas the reader may send somebody, for a list written into a message: one whose every volume is marked "do not share" left out.
+    """
+    shareable: Boolean
+  ): [FollowedSeries!]!
 
   """
   Who reads the view’s recordings, the one shelved last first, a dozen at most, with their faces: their entries in one getAll. Empty when the view holds no audiobook.
@@ -5681,6 +5686,11 @@ type Query {
     """
     loved: Boolean @deprecated(reason: "The Library tab has no favourites view any more: \"Coups de cœur\" is `favorite`.")
 
+    """
+    Only the books the reader may send somebody, for a list written into a message: those marked "do not share" left out. Ordered in memory from the library scan.
+    """
+    shareable: Boolean
+
     """Keep only books in this status. Omit for the whole library."""
     status: ReadingStatus
 
@@ -5991,6 +6001,11 @@ type Query {
   A root query rather than a field on `Series`: the catalogue holds no reference to any reader, and it must stay that way.
   """
   seriesOpinion(seriesId: SeriesId!): SeriesOpinion
+
+  """
+  The lists the reader may send a friend, the empty ones left out, and what the image of each draws. No book marked "do not share" is in them. The library is the scan the request shares; the gifts read the wishes, the releases of the latest nine, and every edition awaited with its release. Nothing calls a paid service.
+  """
+  shareLists: [ShareList!]!
 
   """
   Look up published covers for a batch of books detected on a shelf photo, in the same order as the input list (null when no free catalogue has one). Free catalogues only (BnF, Open Library, Laguna, Amazon, ePagine) — nothing billed. Called progressively while the reader reviews the checklist so detection never waits on cover sources.
@@ -6781,6 +6796,43 @@ input SeriesVolumeInput {
 
   """Null for an unnumbered work"""
   volume: VolumeNumber
+}
+
+"""
+A list the reader sends a friend, as an image or a message. Never empty.
+"""
+type ShareList {
+  """The nine books its image draws at most, those with a cover first."""
+  books: [SharedBook!]!
+
+  """How many books it holds, the ones not drawn included."""
+  count: Count!
+  kind: ShareListKind!
+}
+
+"""
+The lists a reader sends a friend, in the order "À partager" draws them.
+"""
+enum ShareListKind {
+  """"Idées cadeaux": the wishes, and the editions awaited that are out."""
+  GIFT_IDEAS
+
+  """"Coups de cœur", the latest shelved first."""
+  LOVED
+
+  """
+  "En 12 mois": the books read over the last twelve months, best rated first.
+  """
+  READ_LAST_YEAR
+}
+
+"""A book of a list to share, as its image draws it."""
+type SharedBook {
+  coverUrl: String
+
+  """Its own stars, never those of its saga. Null for a gift idea."""
+  rating: StarRating
+  title: BookTitle!
 }
 
 """

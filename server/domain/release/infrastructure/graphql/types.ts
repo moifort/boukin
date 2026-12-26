@@ -13,7 +13,6 @@ import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseShown, ReleaseView } from '~/domain/release/types'
 import { builder, type GraphQLContext } from '~/domain/shared/graphql/builder'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
-import { objectStore } from '~/system/object-store'
 
 const ReleaseSeriesType = builder
   .objectRef<NonNullable<ReleaseView['series']>>('ReleaseSeries')
@@ -34,17 +33,6 @@ const ReleaseSeriesType = builder
       }),
     }),
   })
-
-/** The cover a release is drawn with, in a list and on its page alike: the one
- *  a reader picked by hand, else the edition's own once found, else the book
- *  shown's, else the one its page's description found. */
-export const releaseCoverUrlOf = async (view: ReleaseView) =>
-  view.chosenCoverUrl ??
-  view.coverUrl ??
-  (view.coverPath ? await objectStore().downloadUrl(view.coverPath) : null) ??
-  view.describedCoverUrl ??
-  view.fallbackCoverUrl ??
-  null
 
 export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
   description:
@@ -105,7 +93,7 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
       description:
         'The edition’s own cover once found, else its translation’s, else the cover of the ' +
         'book shown, else the one its page’s description found.',
-      resolve: releaseCoverUrlOf,
+      resolve: async (view) => (await ReleaseQuery.coverUrlOf(view)) ?? null,
     }),
     storeUrl: t.string({
       nullable: true,

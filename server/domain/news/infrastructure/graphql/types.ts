@@ -5,7 +5,6 @@ import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/typ
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import { FeedEventKindEnum, ReleaseSourceEnum } from '~/domain/news/infrastructure/graphql/enums'
 import type { FeedEvent, FeedPage, NarratorNews, UpcomingRelease } from '~/domain/news/types'
-import { releaseCoverUrlOf } from '~/domain/release/infrastructure/graphql/types'
 import { ReleaseQuery } from '~/domain/release/query'
 import { builder } from '~/domain/shared/graphql/builder'
 import { AvatarColorEnum, AvatarHeroEnum } from '~/domain/user/infrastructure/graphql/enums'
@@ -157,7 +156,8 @@ export const UpcomingReleaseType = builder.objectRef<UpcomingRelease>('UpcomingR
         'the edition’s own once found, else the book’s, else the one the page’s ' +
         'description found.',
       resolve: async (release) =>
-        release.release ? await releaseCoverUrlOf(release.release) : (release.coverUrl ?? null),
+        (release.release ? await ReleaseQuery.coverUrlOf(release.release) : release.coverUrl) ??
+        null,
     }),
     series: t.field({
       type: UpcomingSeriesType,
