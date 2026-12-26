@@ -2,19 +2,26 @@
 # stack back to its first page (ContentView.kt, popToRoot). The night is one take, so a tab can
 # still hold a page an earlier chapter opened; a relaunch used to clear every tab. On the tab's
 # first page the second tap does nothing. A tab bar folded by a scrolled page is unfolded first.
+# The tab is the one on the scanner's row: a page can hold the same word, such as "Bibliothèque" under
+# an edition awaited in Home's wishlist rail, and the first tap would open that book instead.
 appId: ${APP_ID}
 ---
 - runFlow:
     when:
-      notVisible: "${TAB}"
+      notVisible:
+        text: "${TAB}"
+        leftOf: "Scanner"
     commands:
       - swipe:
           direction: DOWN
       - swipe:
           direction: DOWN
-- tapOn: "${TAB}"
 - tapOn:
     text: "${TAB}"
+    leftOf: "Scanner"
+- tapOn:
+    text: "${TAB}"
+    leftOf: "Scanner"
     optional: true
 # The page the tab pops back from slides away before its first page answers a tap.
 - waitForAnimationToEnd:
