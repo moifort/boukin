@@ -23,9 +23,6 @@ struct PastedInvitationSheet: View {
             Image(systemName: "person.badge.plus")
                 .font(.system(size: 30))
                 .frame(width: 76, height: 76)
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                }
                 .accessibilityHidden(true)
             Text("Une invitation vous attend")
                 .font(.title2.weight(.bold))
