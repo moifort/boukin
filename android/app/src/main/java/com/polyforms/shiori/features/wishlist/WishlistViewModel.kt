@@ -50,6 +50,9 @@ class WishlistViewModel(private val client: WishlistClient, private val scope: C
     var genre by mutableStateOf<BookGenre?>(null)
     private var loaded = false
 
+    /** Marks the latest load: the list asked for before an edition was added never replaces the one asked for after. */
+    private var generation = 0
+
     /** The genre pills: the genres the list holds, books wished for and editions awaited alike. One alone offers none. */
     val genres: List<BookGenre>
         get() = wishlist.genres.takeIf { it.size > 1 } ?: emptyList()
@@ -63,18 +66,21 @@ class WishlistViewModel(private val client: WishlistClient, private val scope: C
     }
 
     suspend fun load() {
+        generation += 1
+        val requested = generation
         isLoading = true
         errorMessage = null
         try {
             val fetched = client.wishlist()
+            if (requested != generation) return
             wishlist = fetched
             loaded = true
             if (genre != null && genre !in genres) genre = null
             cache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
         } catch (error: Exception) {
-            if (!isCancellation(error)) errorMessage = reportError(error)
+            if (requested == generation && !isCancellation(error)) errorMessage = reportError(error)
         } finally {
-            isLoading = false
+            if (requested == generation) isLoading = false
         }
     }
 
