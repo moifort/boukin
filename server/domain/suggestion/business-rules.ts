@@ -66,7 +66,7 @@ export const shouldGenerate = (
 
 /** How many books, read or not, a library holds before a selection is made
  *  from it: under that, the model knows too little of the reader. */
-const BOOKS_FOR_A_SELECTION = 10
+export const BOOKS_FOR_A_SELECTION = 10
 
 /** How many books the library still lacks for a selection to be made. */
 export const booksNeededOf = (books: readonly unknown[]): number =>

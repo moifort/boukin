@@ -76,7 +76,7 @@ enum HomeAPI {
     static func latestWishes() async throws -> LatestWishes {
         #if DEBUG
         if Showcase.isOn {
-            return Showcase.isLibraryEmpty ? LatestWishes() : .preview
+            return Showcase.isLibraryEmpty || Showcase.hasFewBooks ? LatestWishes() : .preview
         }
         #endif
         let data = try await GraphQLHelpers.fetch(
@@ -93,7 +93,7 @@ enum HomeAPI {
     /// rows and the editions awaited, in both formats.
     static func releaseSources() async throws -> HomeReleaseSources {
         #if DEBUG
-        if Showcase.isOn, Showcase.isLibraryEmpty {
+        if Showcase.isOn, Showcase.isLibraryEmpty || Showcase.hasFewBooks {
             let none = DiscoveryPage(rows: [], authors: [], unwatched: 0, followed: 0)
             return HomeReleaseSources(books: none, audiobooks: none, awaited: [])
         }

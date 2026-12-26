@@ -3915,6 +3915,9 @@ type MonthlyDiscoveries {
   """
   booksNeeded: Int!
 
+  """How many books a library holds before a selection is made from it."""
+  booksRequired: Int!
+
   """`YYYY-MM`: the month the line is titled after."""
   month: String!
 

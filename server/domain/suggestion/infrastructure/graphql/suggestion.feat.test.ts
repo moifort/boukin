@@ -140,12 +140,13 @@ describe('monthlyDiscoveries on a small shelf', () => {
   test('answers how many books are missing, and no selection', async () => {
     fake = resetFakeFirestore()
     const { data, errors } = await ask(
-      'query { monthlyDiscoveries(format: BOOK, lookUp: true) { status booksNeeded needsRatings suggestions { id } } }',
+      'query { monthlyDiscoveries(format: BOOK, lookUp: true) { status booksNeeded booksRequired needsRatings suggestions { id } } }',
     )
     expect(errors).toBeUndefined()
     expect(data?.monthlyDiscoveries).toEqual({
       status: 'NONE',
       booksNeeded: 10,
+      booksRequired: 10,
       needsRatings: false,
       suggestions: [],
     })

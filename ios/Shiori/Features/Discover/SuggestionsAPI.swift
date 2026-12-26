@@ -122,6 +122,10 @@ struct MonthlyDiscoveries: Hashable, Sendable, Codable {
     /// Nothing in the library rated, loved, dropped or dismissed: no
     /// selection is made until the reader rates a book.
     var needsRatings = false
+    /// How many books the library still lacks for a selection to be made, out
+    /// of how many it takes: 0 once it holds enough.
+    var booksNeeded = 0
+    var booksRequired = 0
 
     /// "Les découvertes d'octobre", "Les découvertes de novembre" — "October's
     /// discoveries" in English.
@@ -271,7 +275,9 @@ extension MonthlyDiscoveries {
             month: fields.month,
             status: status,
             suggestions: fields.suggestions.map { Suggestion(fields: $0.fragments.suggestionFields) },
-            needsRatings: fields.needsRatings
+            needsRatings: fields.needsRatings,
+            booksNeeded: fields.booksNeeded,
+            booksRequired: fields.booksRequired
         )
     }
 }

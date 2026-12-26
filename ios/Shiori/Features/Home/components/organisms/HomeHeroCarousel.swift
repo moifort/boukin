@@ -23,8 +23,10 @@ enum RecommendationTake: Equatable, Sendable {
 /// What the home screen's carousel puts forward, a page each: what came out
 /// lately, then what comes out within the week, then the month's discoveries —
 /// or, once the reader took or turned down every one, the page that says the
-/// month is done; or, when nothing on the shelf is rated, the page that asks
-/// for a rating, without which no selection is made. Last, one thing the
+/// month is done; or, while the shelf holds too few books, the page that shows
+/// what is coming and how many are missing; or, when nothing on the shelf is
+/// rated, the page that asks for a rating, without which no selection is made.
+/// Last, one thing the
 /// reader has not set up yet: Audible, Kindle or a first friend.
 enum HomeHeroItem: Identifiable {
     /// A book a friend finished and recommended to the reader: it leads.
@@ -37,6 +39,9 @@ enum HomeHeroItem: Identifiable {
     /// Nothing on the shelf rated, so no selection made for the month,
     /// `YYYY-MM`.
     case needsRatings(String)
+    /// Too few books on the shelf for a selection yet: what it will bring,
+    /// and how many are missing.
+    case fewBooks(SelectionGoal)
     /// Something to set up, after every other page.
     case prompt(HomePrompt)
 
@@ -47,6 +52,8 @@ enum HomeHeroItem: Identifiable {
         case let .discovery(suggestion): "discovery-\(suggestion.id)"
         case let .popular(book): "popular-\(book.id)"
         case let .needsRatings(month): "needs-ratings-\(month)"
+        // Not by its count, which rolls in place as books are added.
+        case let .fewBooks(goal): "few-books-\(goal.month)"
         case let .prompt(prompt): "prompt-\(prompt.rawValue)"
         }
     }
@@ -65,7 +72,8 @@ enum HomeHeroItem: Identifiable {
     /// then what is announced for this month without a day. Then what comes
     /// out within the week, the soonest first, then the discoveries. A
     /// release the reader marked seen is left out. A month with no selection
-    /// for want of a rated book closes on its page; one whose discoveries ran
+    /// for want of a rated book closes on its page, one for want of books says
+    /// so before the popular ones; one whose discoveries ran
     /// out has none: the hero goes. A release out that the alert tapped told
     /// stays in the line however long ago it came out: an alert may be two
     /// weeks behind the day.
@@ -75,6 +83,7 @@ enum HomeHeroItem: Identifiable {
         discoveries: [Suggestion],
         popular: [AcclaimedBook] = [],
         needsRatingsMonth: String? = nil,
+        selectionGoal: SelectionGoal? = nil,
         seen: Set<HomeRelease.ID> = [],
         told: HeroFocus? = nil,
         prompt: HomePrompt? = nil,
@@ -113,8 +122,9 @@ enum HomeHeroItem: Identifiable {
         let done = discoveries.isEmpty
             ? needsRatingsMonth.map { [HomeHeroItem.needsRatings($0)] } ?? []
             : []
+        let goal = discoveries.isEmpty ? selectionGoal.map { [HomeHeroItem.fewBooks($0)] } ?? [] : []
         return recommendations.map(HomeHeroItem.recommendation)
-            + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery)
+            + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery) + goal
             + popular.prefix(popularLimit).map(HomeHeroItem.popular) + done
             + (prompt.map { [HomeHeroItem.prompt($0)] } ?? [])
     }
@@ -228,6 +238,8 @@ struct HomeHeroCarousel: View {
     var onTakeRelease: (HomeRelease, RecommendationTake?) async -> Bool = { _, _ in true }
     /// A release's author line: the author's page.
     var onOpenAuthor: (AuthorDestination) -> Void = { _ in }
+    /// The scan of a whole shelf, from the page that counts the books missing.
+    var onScanShelf: () -> Void = {}
     /// The books read, to rate them, from the page that asks for a rating:
     /// "Autre livre" once the last one finished is offered there.
     var onRate: () -> Void = {}
@@ -322,8 +334,7 @@ struct HomeHeroCarousel: View {
     /// buttons and the dots. A short page no longer takes the tallest one's
     /// room, which left a gap between its cover and its buttons.
     private var height: CGFloat {
-        let shown = current ?? items.first?.id
-        let top = max(Self.coverHeight, shown.flatMap { topHeights[$0] } ?? 0)
+        let top = max(Self.coverHeight, shownID.flatMap { topHeights[$0] } ?? 0)
         return Self.topPadding + top + Self.buttonsGap + Self.buttonsHeight
             + Self.dotsGap + Self.dotsHeight + Self.bottomPadding
     }
@@ -346,6 +357,7 @@ struct HomeHeroCarousel: View {
                             } else {
                                 needsRatingsPage(month, id: item.id)
                             }
+                        case let .fewBooks(goal): fewBooksPage(goal, id: item.id)
                         case let .prompt(prompt): promptPage(prompt, id: item.id)
                         }
                     }
@@ -401,6 +413,9 @@ struct HomeHeroCarousel: View {
         }
         .accessibilityIdentifier("home-discovery")
     }
+
+    /// The page in sight: the first one until the reader swipes.
+    private var shownID: HomeHeroItem.ID? { current ?? items.first?.id }
 
     private var currentIndex: Int {
         items.firstIndex { $0.id == current } ?? 0
@@ -971,6 +986,47 @@ struct HomeHeroCarousel: View {
         .accessibilityIdentifier("home-needs-ratings")
     }
 
+    /// A shelf just begun: where the cover would stand, how far the shelf is
+    /// from its first selection; beside it the month and what the selection
+    /// will bring; under both, the scan that fills the shelf in one photo.
+    private func fewBooksPage(_ goal: SelectionGoal, id: HomeHeroItem.ID) -> some View {
+        layout(id: id) {
+            SelectionGoalStack(held: goal.held, required: goal.required, isShown: shownID == id)
+                .scaleEffect(0.84)
+                .frame(width: Self.coverWidth, height: Self.coverHeight)
+        } side: {
+            Text(MonthlyDiscoveries.title(month: goal.month))
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .glassEffect(.clear, in: .capsule)
+            Text("Vos livres du mois")
+                .font(.title2.weight(.bold))
+                .padding(.top, 10)
+            Text("Des lectures choisies d'après vos goûts, chaque mois, dès que la bibliothèque compte \(goal.required) livres.")
+                .font(.subheadline)
+                .foregroundStyle(Color.primary.opacity(0.75))
+                // Always in full: the carousel grows to the page's height.
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+        } buttons: {
+            Button(action: onScanShelf) {
+                Label("Scanner une étagère", systemImage: "books.vertical.fill")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .buttonStyle(.actionPrimary)
+            .controlSize(.large)
+            .accessibilityIdentifier("home-few-books-scan")
+            // The row keeps to the left edge, as the discovery's does.
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background { pageBackdrop(backdropCover) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-few-books")
+    }
+
     /// Something the reader has not set up yet, sold in a line: where the
     /// cover would stand, the blank covers carrying the service's logo or the
     /// friend's symbol; beside it what it brings; under both, the way to it
@@ -1263,9 +1319,9 @@ private struct DoneStack: View {
 
     var body: some View {
         ZStack {
-            cover.rotationEffect(.degrees(-7)).offset(x: -14, y: 4)
-            cover.rotationEffect(.degrees(6)).offset(x: 14, y: 6)
-            cover
+            BlankCover().rotationEffect(.degrees(-7)).offset(x: -14, y: 4)
+            BlankCover().rotationEffect(.degrees(6)).offset(x: 14, y: 6)
+            BlankCover()
                 .overlay {
                     Group {
                         switch mark {
@@ -1285,22 +1341,6 @@ private struct DoneStack: View {
         }
         .frame(width: 150, height: 206)
         .accessibilityHidden(true)
-    }
-
-    private var cover: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [Color.primary.opacity(0.2), Color.primary.opacity(0.06)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.24), lineWidth: 1)
-            }
-            .frame(width: 130, height: 192)
     }
 }
 
@@ -1406,6 +1446,21 @@ private extension HomePrompt {
             onOpen: { _ in },
             onChoice: { _, _ in true },
             choices: DiscoveryChoices()
+        )
+        Color.clear.frame(height: 600)
+    }
+    .background(Color(.systemGroupedBackground))
+}
+
+#Preview("Few books") {
+    ScrollView {
+        HomeHeroCarousel(
+            items: [.fewBooks(.preview)],
+            onOpenRelease: { _ in },
+            onOpen: { _ in },
+            onChoice: { _, _ in true },
+            choices: DiscoveryChoices(),
+            backdropCover: Book.preview.coverURL
         )
         Color.clear.frame(height: 600)
     }

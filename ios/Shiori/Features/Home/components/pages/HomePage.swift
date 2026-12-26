@@ -175,6 +175,7 @@ struct HomePage: View {
                         onUnseeRelease: { onAction(.unseeRelease($0)) },
                         onTakeRelease: onTakeRelease,
                         onOpenAuthor: { onAction(.openAuthor($0)) },
+                        onScanShelf: { onAction(.scanShelf) },
                         onRate: { onAction(.showLibrary(LibraryRequest(filter: .status(.read)))) },
                         lastFinished: dashboard.lastFinished,
                         onRateBook: { onAction(.rateLastFinished($0, $1)) },
@@ -309,6 +310,7 @@ struct HomePage: View {
             discoveries: shownDiscoveries,
             popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
+            selectionGoal: discoveries?.selectionGoal,
             seen: seenReleases,
             told: heroFocus,
             prompt: prompt,
@@ -346,6 +348,7 @@ struct HomePage: View {
             discoveries: discoveries?.shownOnHome ?? [],
             popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
+            selectionGoal: discoveries?.selectionGoal,
             seen: seenReleases,
             told: heroFocus,
             prompt: prompt,
@@ -745,9 +748,18 @@ extension MonthlyDiscoveries {
     }
 
     /// The month, when nothing on the shelf is rated and so no selection is
-    /// made: the carousel closes on the page that asks for a rating.
+    /// made: the carousel closes on the page that asks for a rating. Not
+    /// while books are missing too: they come first.
     var needsRatingsMonth: String? {
-        needsRatings && status != .ready ? month : nil
+        needsRatings && booksNeeded == 0 && status != .ready ? month : nil
+    }
+
+    /// How far a shelf just begun is from the month's selection, which takes
+    /// a few books. Nil once it holds enough, and for an empty one, which its
+    /// own welcome greets.
+    var selectionGoal: SelectionGoal? {
+        guard booksNeeded > 0, booksNeeded < booksRequired, status != .ready else { return nil }
+        return SelectionGoal(month: month, held: booksRequired - booksNeeded, required: booksRequired)
     }
 }
 
@@ -894,6 +906,19 @@ extension Dashboard {
             dashboard: .preview,
             discoveries: MonthlyDiscoveries(
                 month: MonthlyDiscoveries.month(of: .now), status: .none, suggestions: [], needsRatings: true
+            ),
+            isCompact: true
+        ) { _ in }
+    }
+}
+
+#Preview("A few books, phone") {
+    NavigationStack {
+        HomePage(
+            dashboard: .preview,
+            discoveries: MonthlyDiscoveries(
+                month: MonthlyDiscoveries.month(of: .now), status: .none, suggestions: [],
+                booksNeeded: 3, booksRequired: 10
             ),
             isCompact: true
         ) { _ in }

@@ -421,6 +421,14 @@ extension Showcase {
     /// server counts them.
     static var dashboard: Dashboard {
         let year = calendar.component(.year, from: .now)
+        // A shelf just begun (`-showcase-few-books`): two read, one open, four
+        // on the pile, no saga.
+        let shelf = Self.books
+        func first(_ count: Int, _ status: ReadingStatus) -> [Book] {
+            Array(shelf.filter { $0.status == status && $0.format == .book }.prefix(count))
+        }
+        let books: [Book] = hasFewBooks ? first(2, .read) + first(1, .reading) + first(4, .toRead) : shelf
+        let sagas: [Saga] = hasFewBooks ? [] : Self.sagas
         let read = books.filter { $0.status == .read }
         func finishedYear(_ book: Book) -> Int? { book.finishedAt.map { calendar.component(.year, from: $0) } }
         let thisYear = read.filter { finishedYear($0) == year }

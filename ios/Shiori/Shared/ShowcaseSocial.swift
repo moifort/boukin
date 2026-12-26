@@ -471,7 +471,17 @@ extension Showcase {
     /// On with `-showcase-month-done`: every discovery of the month answered.
     static let isMonthDone = ProcessInfo.processInfo.arguments.contains("-showcase-month-done")
 
+    /// On with `-showcase-few-books`: a shelf just begun, seven books on it,
+    /// too few for the month's selection.
+    static let hasFewBooks = ProcessInfo.processInfo.arguments.contains("-showcase-few-books")
+
     static var monthlyDiscoveries: MonthlyDiscoveries {
+        if hasFewBooks {
+            return MonthlyDiscoveries(
+                month: MonthlyDiscoveries.month(of: .now), status: .none, suggestions: [],
+                booksNeeded: 3, booksRequired: 10
+            )
+        }
         if isMonthDone {
             return MonthlyDiscoveries(month: MonthlyDiscoveries.month(of: .now), status: .ready, suggestions: [])
         }

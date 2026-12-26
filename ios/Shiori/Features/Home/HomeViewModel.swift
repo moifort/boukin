@@ -15,7 +15,7 @@ final class HomeViewModel {
         if caching {
             cache = SnapshotCache("dashboard", version: 5)
             releasesCache = SnapshotCache("dashboard-releases", version: 3)
-            discoveriesCache = SnapshotCache("dashboard-discoveries", version: 3)
+            discoveriesCache = SnapshotCache("dashboard-discoveries", version: 4)
         } else {
             (cache, releasesCache, discoveriesCache) = (nil, nil, nil)
         }
@@ -399,9 +399,10 @@ final class HomeViewModel {
 
     /// Whether the month's selection is still to be made or on its way: none
     /// for this month, or one being made elsewhere, which is waited on too.
+    /// Not while the shelf is too small or unrated: the server would refuse.
     static func selectionIsDue(_ discoveries: MonthlyDiscoveries?, now: Date = .now) -> Bool {
         guard let discoveries, discoveries.month == MonthlyDiscoveries.month(of: now) else { return true }
-        return discoveries.status != .ready
+        return discoveries.status != .ready && discoveries.booksNeeded == 0 && !discoveries.needsRatings
     }
 
     private func show(_ found: MonthlyDiscoveries, publish: Bool = true) {
@@ -504,7 +505,10 @@ final class HomeViewModel {
             let index = shown.firstIndex { $0.id == suggestion.id } ?? suggestions.count
             suggestions.insert(suggestion, at: min(index, suggestions.count))
         }
-        return MonthlyDiscoveries(month: found.month, status: found.status, suggestions: suggestions)
+        return MonthlyDiscoveries(
+            month: found.month, status: found.status, suggestions: suggestions,
+            needsRatings: found.needsRatings, booksNeeded: found.booksNeeded, booksRequired: found.booksRequired
+        )
     }
 
     /// The wishes alone, when one was made or dropped: the figures around

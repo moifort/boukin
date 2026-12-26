@@ -141,6 +141,16 @@ enum HomePrompt: String, Sendable, Hashable, CaseIterable {
     case friends
 }
 
+/// How far a shelf just begun is from the month's selection.
+struct SelectionGoal: Hashable, Sendable {
+    /// `YYYY-MM`.
+    let month: String
+    let held: Int
+    let required: Int
+
+    static let preview = SelectionGoal(month: "2026-12", held: 7, required: 10)
+}
+
 /// What the home's releases are drawn from, asked in one request: Découvrir's
 /// rows in both formats and the editions awaited in both.
 /// The wishlist's latest books, as the home shows them under the pile, and

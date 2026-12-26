@@ -380,6 +380,19 @@ struct HomeViewModelTests {
         #expect(viewModel.isSearchingDiscoveries == false)
     }
 
+    @Test func selectionIsNotDueWhileBooksOrRatingsAreMissing() {
+        let month = MonthlyDiscoveries.month(of: .now)
+        func isDue(needsRatings: Bool, booksNeeded: Int) -> Bool {
+            HomeViewModel.selectionIsDue(MonthlyDiscoveries(
+                month: month, status: .none, suggestions: [],
+                needsRatings: needsRatings, booksNeeded: booksNeeded, booksRequired: 10
+            ))
+        }
+        #expect(!isDue(needsRatings: false, booksNeeded: 3))
+        #expect(!isDue(needsRatings: true, booksNeeded: 0))
+        #expect(isDue(needsRatings: false, booksNeeded: 0))
+    }
+
     @Test func selectionIsNotAskedBeforeTheFirstBook() async {
         let calls = Calls()
         var client = HomeClient.preview

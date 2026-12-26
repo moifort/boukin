@@ -1193,6 +1193,66 @@
         }
       }
     },
+    "%lld livres sur %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@held@ of %2$lld"
+          },
+          "substitutions" : {
+            "held" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg book"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg books"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@held@ sur %2$lld"
+          },
+          "substitutions" : {
+            "held" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg livre"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg livres"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld livres trouvés" : {
       "localizations" : {
         "en" : {
@@ -7285,6 +7345,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Des découvertes sur mesure"
+          }
+        }
+      }
+    },
+    "Des lectures choisies d'après vos goûts, chaque mois, dès que la bibliothèque compte %lld livres." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Books picked to your taste, every month, once the library holds %lld books."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des lectures choisies d'après vos goûts, chaque mois, dès que la bibliothèque compte %lld livres."
           }
         }
       }
@@ -20729,6 +20805,22 @@
         }
       }
     },
+    "Vos livres du mois" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your books of the month"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos livres du mois"
+          }
+        }
+      }
+    },
     "Vos livres d’%@ arrivent" : {
       "localizations" : {
         "en" : {
@@ -22273,6 +22365,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "sur %1$@ · étape %2$lld sur %3$lld"
+          }
+        }
+      }
+    },
+    "sur %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sur %lld"
           }
         }
       }
