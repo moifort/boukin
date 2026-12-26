@@ -1158,20 +1158,23 @@ const withHeartsOf = (discovery: Discovery, hearted: ReadonlySet<AuthorKey>): Di
 /** The reader's sagas and authors, and what the passes know of them. The
  *  library is read once, shared by the sagas and the authors. */
 const libraryOf = async (userId: UserId, known?: DiscoveryReader): Promise<Library> => {
-  const [followed, shelved, reader, books, opinions, heartedNarrators] = await Promise.all([
-    SeriesUseCase.followed(userId),
-    AuthorUseCase.shelvedAuthors(userId),
-    known ? Promise.resolve(known) : DiscoveryQuery.reader(userId),
-    BookQuery.shelf(userId),
-    SeriesOpinionQuery.all(userId),
-    NarratorQuery.favoriteKeys(userId),
-  ])
+  const [followed, shelved, reader, books, opinions, hearted, heartedNarrators] = await Promise.all(
+    [
+      SeriesUseCase.followed(userId),
+      AuthorUseCase.shelvedAuthors(userId),
+      known ? Promise.resolve(known) : DiscoveryQuery.reader(userId),
+      BookQuery.shelf(userId),
+      SeriesOpinionQuery.all(userId),
+      AuthorQuery.favoriteKeys(userId),
+      NarratorQuery.favoriteKeys(userId),
+    ],
+  )
   return {
     followed,
     shelved,
     sagas: watchedSagasOf(followed),
     authors: watchedAuthorsOf(
-      shelved.filter(isFollowedAuthor),
+      shelved.filter((author) => isFollowedAuthor(author, hearted)),
       new Set(followed.filter(({ state }) => state === 'unfollowed').map(({ id }) => id)),
     ),
     narrators: watchedNarratorsOf(shelvedNarratorsOf(books, opinions), heartedNarrators),

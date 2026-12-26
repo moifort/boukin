@@ -80,6 +80,7 @@ const REDRAW_DISCOVERY = [
   'removeSeriesRating',
   'removeWish',
   'seekGoodreadsCovers',
+  'setAuthorFavorite',
   'setBookFavorite',
   'setBookHidden',
   'setBookNote',
@@ -171,7 +172,6 @@ describe('the Découvrir projection after a mutation', () => {
     await answered('mutation { describeReleaseOf(item: { wishId: "w" }) { title } }')
     await answered('mutation { setInfluencerFavorite(name: "@lea", favorite: true) }')
     await answered('mutation { correctInfluencer(name: "@lea", biography: "b") { handle } }')
-    await answered('mutation { setAuthorFavorite(key: "a", favorite: true) }')
 
     expect(stamped).toEqual([])
     expect(refreshed).toEqual([])

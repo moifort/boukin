@@ -1142,6 +1142,26 @@ describe('the Authors shelf', () => {
     expect((await DiscoveryUseCase.discover(reader, 'fr', 'book', now)).authors).toEqual([])
   })
 
+  test('looks an author up once hearted, though held by one unrated book', async () => {
+    fake.seed('users', reader, { userId: reader, firstName: 'Bob' })
+    await BookUseCase.add(reader, {
+      title: BookTitle('Carl 1'),
+      authors: [AuthorName('Matt Dinniman')],
+      status: 'read',
+      language: 'fr',
+      format: 'book',
+    })
+    await DiscoveryUseCase.watchDueSagas(now)
+    expect(authorCalls).toEqual([])
+
+    await AuthorCommand.setFavorite(reader, authorKeyOf('Matt Dinniman'), true)
+    startFakeRequest()
+    await DiscoveryUseCase.discover(reader, 'fr', 'book', now)
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    expect(authorCalls).toEqual(['Matt Dinniman (livre)'])
+  })
+
   test('never looks up an author whose every book the reader gave up on', async () => {
     await stock(reader, 'book', 'dropped')
 
