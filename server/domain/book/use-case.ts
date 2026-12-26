@@ -293,7 +293,7 @@ export namespace BookUseCase {
     // A recording joins nothing, so the library is not read for it.
     const joined =
       format !== 'audiobook' &&
-      recordJoinedBy(await BookQuery.all(userId), {
+      recordJoinedBy(await BookQuery.shelf(userId), {
         title: named.title,
         authors: named.authors ?? [],
         isbn13: named.isbn13,

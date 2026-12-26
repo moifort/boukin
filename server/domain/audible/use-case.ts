@@ -90,7 +90,7 @@ export namespace AudibleUseCase {
     if (fetched === 'not-connected') return fetched
 
     const wanted = new Set<string>(asins)
-    const owned = await BookQuery.all(userId)
+    const owned = await BookQuery.shelf(userId)
     const chosen = toImportable(
       fetched,
       owned,

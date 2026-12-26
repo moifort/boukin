@@ -438,7 +438,7 @@ export namespace BookCommand {
             facts.format ?? book.format,
             ('language' in facts ? facts.language : book.language) ?? DEFAULT_BOOK_LANGUAGE,
             book.series,
-            (await repository.findAllByUser(userId)).flatMap((other) =>
+            (await repository.findShelfByUser(userId)).flatMap((other) =>
               other.series ? [other.series] : [],
             ),
           )

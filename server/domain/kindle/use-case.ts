@@ -96,7 +96,7 @@ export namespace KindleUseCase {
     const wanted = new Set<string>(asins)
     // The preview's readings, from the shared store: the book written is the
     // one the reader ticked, not a second answer of the model.
-    const owned = await BookQuery.all(userId)
+    const owned = await BookQuery.shelf(userId)
     const reads = await readingsOf(titles, now)
     const chosen = toImportable(
       titles,
@@ -155,7 +155,7 @@ export namespace KindleUseCase {
 
     const [library, owned, removals] = await Promise.all([
       fetchLibrary(userId),
-      BookQuery.all(userId),
+      BookQuery.shelf(userId),
       BookQuery.syncRemovals(userId, 'kindle'),
     ])
     if (library === 'not-connected') return library
