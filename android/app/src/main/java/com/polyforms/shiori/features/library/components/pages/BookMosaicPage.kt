@@ -120,6 +120,9 @@ fun LazyGridScope.fullWidth(key: Any, inset: Dp = 0.dp, contentType: Any? = null
     ) { content() }
 }
 
+/** What a friend thought of the books their shelf keeps: read and rated four stars and up or hearted, or hearted alone. */
+enum class BookVerdict { LIKED, LOVED }
+
 /**
  * "Livres": every book, five covers to a row, month by month, narrowed from the bar
  * ([MosaicStatusMenu]) to one reading status and to the favourites — then titled "Coups de cœur",
@@ -142,7 +145,8 @@ fun BookMosaicPage(
     hasMore: Boolean,
     loadMoreFailed: Boolean,
     ownedByReader: ((Book) -> Boolean)? = null,
-    isLovedShelf: Boolean = false,
+    /** Only the books a friend liked, or loved; null on every other shelf. */
+    verdict: BookVerdict? = null,
     title: String = BookShelf.ALL.title,
     /** Whether the favourites alone are kept; null where the menu offers no such choice, on a friend's shelf. */
     favorite: Boolean? = null,
@@ -196,7 +200,8 @@ fun BookMosaicPage(
                     when {
                         isLoading -> CircularProgressIndicator()
                         errorMessage != null -> FailureState(L("Bibliothèque indisponible"), errorMessage) { onAction(BookShelfAction.Refresh) }
-                        favorite == true || isLovedShelf -> EmptyState("heart", L("Aucun coup de cœur"), if (ownedByReader != null) L("Aucun livre de cette bibliothèque n'est encore un coup de cœur.") else L("Les livres que vous aimez s'afficheront ici."))
+                        verdict == BookVerdict.LIKED -> EmptyState("heart", L("Aucun livre aimé"), L("Aucun livre de cette bibliothèque n'a encore quatre étoiles ou un cœur."))
+                        favorite == true || verdict == BookVerdict.LOVED -> EmptyState("heart", L("Aucun coup de cœur"), if (ownedByReader != null) L("Aucun livre de cette bibliothèque n'est encore un coup de cœur.") else L("Les livres que vous aimez s'afficheront ici."))
                         // A genre with no book under the status chosen.
                         selectedGenre != null -> EmptyState("book-slash", L("Aucun livre"), "")
                         selectedStatus != null -> EmptyState(selectedStatus.symbol, L("Aucun livre"), L("Aucun livre de la bibliothèque n'a ce statut."))

@@ -41,27 +41,25 @@ import kotlinx.coroutines.launch
 fun FriendLibraryScreen(
     friendId: String,
     friendName: String,
-    /** What the view opens on, as a rail of the Amis tab asks for the books in progress, the hearted ones, the read ones or the pile. */
+    /** What the view opens on, as a rail of the Amis tab asks for the books in progress, the liked ones, the hearted ones, the read ones or the pile. */
     filter: FriendShelfFilter = FriendShelfFilter.All,
     /** Opened from the friend's « Pile à lire » row. */
     opensPile: Boolean = false,
     client: FriendsClient = FriendsClient.live,
 ) {
-    // The view opens on its status and every format: that query's last first page is read now, so the first frame carries it.
-    val initialStatus = (filter as? FriendShelfFilter.Status)?.status
-    val loved = filter == FriendShelfFilter.Loved
+    // The view opens on its filter and every format: that query's last first page is read now, so the first frame carries it.
     val model = remember(friendId) {
-        FriendShelfListModel<FriendBook>({ it.id }, { it.copy(inLibrary = true) }, "friend-books-$friendId", FriendBook.serializer(), query = "${if (loved) "loved" else initialStatus ?: "all"}-all")
+        FriendShelfListModel<FriendBook>({ it.id }, { it.copy(inLibrary = true) }, "friend-books-$friendId", FriendBook.serializer(), query = "${filter.queryKey}-all")
     }
-    var status by remember { mutableStateOf(initialStatus) }
+    var shown by remember { mutableStateOf(filter) }
     var format by remember { mutableStateOf<BookFormat?>(null) }
 
     /** The formats the friend holds, kept from the pages shown without a format chosen: the pills. */
     var formats by remember { mutableStateOf<List<BookFormat>>(emptyList()) }
     val navigator = currentNavigator
     val scope = rememberCoroutineScope()
-    val query = "${if (loved) "loved" else status ?: "all"}-${format ?: "all"}"
-    val fetch: suspend (String?) -> Pair<List<FriendBook>, Boolean> = { after -> client.libraryPage(friendId, status, format, after, loved) }
+    val query = "${shown.queryKey}-${format ?: "all"}"
+    val fetch: suspend (String?) -> Pair<List<FriendBook>, Boolean> = { after -> client.libraryPage(friendId, shown, format, after) }
 
     /** The pills offer every format the books shown so far hold; a format chosen keeps them as they are. */
     fun noteFormats() {
@@ -80,26 +78,24 @@ fun FriendLibraryScreen(
         BookMosaicPage(
             sections = when {
                 model.loadedQuery != query -> emptyList()
-                loved -> ListSection.byYear(model.rows.map { it.book }) { it.shelvedAt }
+                shown.verdict != null -> ListSection.byYear(model.rows.map { it.book }) { it.shelvedAt }
                 else -> ListSection.byMonth(model.rows.map { it.book }) { it.shelvedAt }
             },
             formats = formats,
             selectedFormat = format,
-            selectedStatus = status,
+            selectedStatus = shown.onlyStatus,
             isLoading = model.loadedQuery != query && model.errorMessage == null,
             errorMessage = if (model.loadedQuery != query || model.rows.isEmpty()) model.errorMessage else null,
             hasMore = model.hasMore,
             loadMoreFailed = model.loadMoreFailed,
-            isLovedShelf = loved,
+            verdict = shown.verdict,
             ownedByReader = { book -> model.rows.firstOrNull { it.id == book.id }?.inLibrary == true },
         ) { action ->
             when (action) {
                 is BookShelfAction.OpenBook -> model.rows.firstOrNull { it.id == action.book.id }?.let { row ->
                     navigator.push { FriendBookScreen(friendId, row.id, friendName, onAdded = { model.markOwned(row.id) }, seed = row.book) }
                 }
-                is BookShelfAction.SelectStatus -> {
-                    status = action.status
-                }
+                is BookShelfAction.SelectStatus -> shown = FriendShelfFilter.keeping(action.status)
                 is BookShelfAction.SelectFormat -> format = action.format
                 // A friend's shelf offers no genre pill.
                 is BookShelfAction.SelectGenre -> Unit
@@ -131,16 +127,23 @@ fun FriendLibraryScreen(
         // reader's own pile and wishlist « Livres » say it.
         PushedScrollAwayBar(
             bar,
-            subtitle = when {
-                loved -> L("Coups de cœur")
-                opensPile && status == ReadingStatus.TO_READ -> L("Pile à lire")
-                else -> null
+            subtitle = when (shown) {
+                FriendShelfFilter.Liked -> L("%@ a aimé", friendName)
+                FriendShelfFilter.Loved -> L("Coups de cœur")
+                else -> if (opensPile && shown.onlyStatus == ReadingStatus.TO_READ) L("Pile à lire") else null
             },
         ) {
-            if (filter.showsStatusMenu) MosaicStatusMenu(status) { status = it }
+            if (shown.showsStatusMenu) MosaicStatusMenu(shown.onlyStatus) { shown = FriendShelfFilter.keeping(it) }
         }
     }
     model.addFailed?.let { ShioriAlert(L("Ajout impossible"), it, onDismiss = { model.addFailed = null }) }
 }
 
-internal val FriendShelfFilter.showsStatusMenu: Boolean get() = this != FriendShelfFilter.Loved
+/** What the filter is called in the key of its cached first page. */
+private val FriendShelfFilter.queryKey: String
+    get() = when (this) {
+        FriendShelfFilter.All -> "all"
+        is FriendShelfFilter.Status -> status.name
+        FriendShelfFilter.Liked -> "liked"
+        FriendShelfFilter.Loved -> "loved"
+    }

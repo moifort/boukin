@@ -32,7 +32,7 @@ object FriendsFixtures {
         val toRead = DebugFixtures.toRead
         FriendsShelf(
             reading = listOf(entry(sophie, reading[0], 1), entry(marc, reading[1], 2), entry(camille, reading[2], 3), entry(lea, toRead[2], 4)),
-            favorites = listOf(
+            liked = listOf(
                 entry(lea, toRead[4].copy(status = ReadingStatus.READ, favorite = true, finishedAt = ago(6))),
                 entry(marc, toRead[3].copy(status = ReadingStatus.READ, favorite = true, finishedAt = ago(12))),
             ),
@@ -55,7 +55,7 @@ object FriendsFixtures {
 
     /** A friend's whole library, as their "Livres" pages it. */
     val library: List<FriendBook>
-        get() = (shelf.reading + shelf.favorites + shelf.finished + shelf.pile).map { it.book }.distinctBy { it.id }
+        get() = (shelf.reading + shelf.liked + shelf.finished + shelf.pile).map { it.book }.distinctBy { it.id }
             // Newest first on the day each book was shelved, as the server pages it.
             .sortedByDescending { it.book.shelvedAt }
 
@@ -82,8 +82,16 @@ object FriendsFixtures {
     val client: FriendsClient = object : FriendsClient {
         override suspend fun friends() = FriendsFixtures.friends
         override suspend fun myShelf() = DebugFixtures.myShelf
-        override suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: com.polyforms.shiori.shared.BookFormat?, after: String?, loved: Boolean) =
-            library.filter { (status == null || it.book.status == status) && (format == null || it.book.format == format) && (!loved || it.book.favorite) } to false
+        override suspend fun libraryPage(friendId: String, filter: FriendShelfFilter, format: com.polyforms.shiori.shared.BookFormat?, after: String?) =
+            library.filter { row ->
+                val kept = when (filter) {
+                    FriendShelfFilter.All -> true
+                    is FriendShelfFilter.Status -> row.book.status == filter.status
+                    FriendShelfFilter.Liked -> row.book.favorite || (row.book.rating ?: 0.0) >= 4
+                    FriendShelfFilter.Loved -> row.book.favorite
+                }
+                kept && (format == null || row.book.format == format)
+            } to false
         override suspend fun friendsOf(friendId: String) = friendsOfFriend
         override suspend fun sagaPage(friendId: String, state: com.polyforms.shiori.shared.SeriesState?, loved: Boolean, after: String?) = sagas to false
         override suspend fun book(friendId: String, bookId: String) = library.firstOrNull { it.id == bookId }

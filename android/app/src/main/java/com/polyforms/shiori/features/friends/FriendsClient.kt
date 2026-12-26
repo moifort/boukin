@@ -10,7 +10,6 @@ import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.wishlist.WishlistApi
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
-import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SeriesState
 import com.polyforms.shiori.shared.Volume
 import java.time.Instant
@@ -27,7 +26,7 @@ interface FriendsClient {
     suspend fun friends(): List<Friend>
     suspend fun myShelf(): FriendProfile
     /** One page of a friend's books; `loved` keeps the hearted ones, as their hearts' rail asks. */
-    suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?, loved: Boolean = false): Pair<List<FriendBook>, Boolean>
+    suspend fun libraryPage(friendId: String, filter: FriendShelfFilter, format: BookFormat?, after: String?): Pair<List<FriendBook>, Boolean>
 
     /** The people a friend shares with, at the foot of their page. */
     suspend fun friendsOf(friendId: String): List<FriendOfFriend> = emptyList()
@@ -68,8 +67,8 @@ interface FriendsClient {
         val live: FriendsClient = object : FriendsClient {
             override suspend fun friends() = FriendsApi.friends()
             override suspend fun myShelf() = FriendsApi.myShelf()
-            override suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?, loved: Boolean) =
-                FriendsApi.libraryPage(friendId, status, format, after, loved)
+            override suspend fun libraryPage(friendId: String, filter: FriendShelfFilter, format: BookFormat?, after: String?) =
+                FriendsApi.libraryPage(friendId, filter, format, after)
             override suspend fun friendsOf(friendId: String) = FriendsApi.friendsOf(friendId)
             override suspend fun sagaPage(friendId: String, state: SeriesState?, loved: Boolean, after: String?) =
                 FriendsApi.sagaPage(friendId, state, loved, after)
