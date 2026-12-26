@@ -72,6 +72,10 @@ class HomeViewModel(
     /** The wishlist's latest books, the rail under the pile. */
     var wishes by mutableStateOf(LatestWishes())
         private set
+
+    /** The editions the reader awaits, out or not: the releases draw them, and the wishlist's rail sets them among the wishes. */
+    var awaited by mutableStateOf(emptyList<AwaitedEdition>())
+        private set
     var isLookingUpDiscoveries by mutableStateOf(false)
         private set
     var isLoading by mutableStateOf(false)
@@ -169,7 +173,7 @@ class HomeViewModel(
 
     private suspend fun refresh() = coroutineScope {
         errorMessage = null
-        val fetchedReleases = async { fetchReleases() }
+        val fetchedReleases = async { fetchReleaseSources() }
         val recommended = async { runCatching { client.recommendations() }.getOrNull() }
         val wished = async { runCatching { client.latestWishes() }.getOrNull() }
         try {
@@ -303,8 +307,11 @@ class HomeViewModel(
         client.dashboard()
     }
 
-    private fun keep(fetched: List<HomeRelease>?, publish: Boolean = true) {
-        fetched ?: return
+    /** Release sources that came back redraw the releases and the editions awaited of the wishlist's rail; a failure keeps both on screen. */
+    private fun keep(sources: HomeReleaseSources?, publish: Boolean = true) {
+        sources ?: return
+        awaited = sources.awaited
+        val fetched = releasesOf(sources)
         releases = fetched
         if (publish) publishWidgets()
         releasesCache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
@@ -409,7 +416,7 @@ class HomeViewModel(
         return found.copy(suggestions = suggestions)
     }
 
-    suspend fun reloadReleases() = keep(fetchReleases())
+    suspend fun reloadReleases() = keep(fetchReleaseSources())
 
     /**
      * The sections in one request, which reads the library once for them. Should it fail, they are
@@ -436,8 +443,7 @@ class HomeViewModel(
     }
 
     /** The month's last releases and the coming ones, of the sagas followed and the editions awaited. */
-    private suspend fun fetchReleases(): List<HomeRelease>? {
-        val sources = fetchReleaseSources() ?: return null
+    private fun releasesOf(sources: HomeReleaseSources): List<HomeRelease> {
         val rows = sources.books.rows + sources.audiobooks.rows
         val awaited = sources.awaited
         val collator = Collator.getInstance()

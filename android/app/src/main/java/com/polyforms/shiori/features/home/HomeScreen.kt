@@ -2,6 +2,7 @@ package com.polyforms.shiori.features.home
 
 import com.polyforms.shiori.features.goodreads.GoodreadsImportMode
 import com.polyforms.shiori.features.goodreads.GoodreadsImportScreen
+import com.polyforms.shiori.features.wishlist.Wishlist
 import com.polyforms.shiori.shared.platform.FullScreenCover
 import com.polyforms.shiori.features.friends.FriendBookScreen
 import androidx.compose.foundation.background
@@ -236,7 +237,7 @@ fun HomeScreen(
                 recommendations = viewModel.recommendations,
                 onTakeRecommendation = viewModel::take,
                 onTakeRelease = viewModel::take,
-                wishes = viewModel.wishes,
+                wishlist = Wishlist(viewModel.wishes.wishes, viewModel.awaited),
                 heroFocus = heroFocus,
                 onRefresh = viewModel::load,
                 header = {

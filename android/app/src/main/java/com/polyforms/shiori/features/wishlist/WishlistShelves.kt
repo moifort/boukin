@@ -141,6 +141,18 @@ fun WishlistEntry.foot(rail: WishlistRail, now: Instant = Instant.now()): Wishli
 /** At its foot in the "Livres" mosaic: what the rail of its own way in says, whatever the page is narrowed to — one rule for both. */
 val WishlistEntry.mosaicFoot: WishlistFoot get() = foot(WishlistRail.Source(source))
 
+/**
+ * At its foot in the home's rail, which no header sorts by way in: where it came from, "Camille",
+ * "Découverte", "Bibliothèque" — an edition announced says its day instead.
+ */
+val WishlistEntry.homeFoot: String
+    get() = when (this) {
+        is WishlistEntry.OfWish -> wish.originCaption
+        is WishlistEntry.OfEdition -> edition.announcedDate?.let { ReleaseDateText.short(it) }
+            ?: edition.recommendedBy.takeIf { edition.source == WishlistSource.FRIEND }
+            ?: edition.source.caption()
+    }
+
 /** The day it went on the list: wished for, or awaited. */
 private val WishlistEntry.listedAt: Instant?
     get() = when (this) {

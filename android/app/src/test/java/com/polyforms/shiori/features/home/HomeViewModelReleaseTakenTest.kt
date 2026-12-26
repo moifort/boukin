@@ -66,7 +66,7 @@ class HomeViewModelReleaseTakenTest {
         override suspend fun discoveries() = onDiscoveries()
         override suspend fun lookUpDiscoveries() = onDiscoveries()
         override suspend fun discovery(format: ReleaseFormat) = DiscoveryPage(emptyList(), emptyList(), 0, 0)
-        override suspend fun awaited(format: ReleaseFormat) = emptyList<AwaitedEdition>()
+        override suspend fun awaited(format: ReleaseFormat) = WishlistFixtures.wishlist.awaited.filter { it.format == format }
         override suspend fun dismissSuggestion(id: String, reason: DismissalReason) {}
         override suspend fun stopAwaiting(editionId: String) { calls += "stop $editionId" }
         override suspend fun reconsiderSuggestion(id: String) {}
@@ -119,6 +119,13 @@ class HomeViewModelReleaseTakenTest {
         assertTrue(viewModel.take(awaited, null))
         assertEquals(listOf("stop ${edition.id}"), calls)
         assertFalse(viewModel.take(news(null), RecommendationTake.Wish(ReleaseFormat.BOOK)))
+    }
+
+    @Test
+    fun `the editions awaited reach the wishlist's rail with the releases`() = runBlocking {
+        val viewModel = HomeViewModel(client(), scope = this, caching = false)
+        viewModel.reloadReleases()
+        assertEquals(WishlistFixtures.wishlist.awaited.map { it.id }.toSet(), viewModel.awaited.map { it.id }.toSet())
     }
 
     @Test

@@ -3,6 +3,12 @@ package com.polyforms.shiori.features.home.components.pages
 import com.polyforms.shiori.features.series.SeriesOpening
 import com.polyforms.shiori.features.home.components.organisms.RecommendationTake
 import com.polyforms.shiori.features.friends.ReceivedRecommendation
+import com.polyforms.shiori.features.wishlist.Wishlist
+import com.polyforms.shiori.features.wishlist.WishlistEntry
+import com.polyforms.shiori.features.wishlist.cover
+import com.polyforms.shiori.features.wishlist.homeFoot
+import com.polyforms.shiori.features.wishlist.isUnavailable
+import com.polyforms.shiori.shared.book.PosterLabel
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -45,7 +51,6 @@ import com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoi
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoices
 import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.home.HeroFocus
-import com.polyforms.shiori.features.home.LatestWishes
 import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.features.home.Dashboard
 import com.polyforms.shiori.features.home.HomeRelease
@@ -211,8 +216,8 @@ fun HomePage(
     onTakeRecommendation: suspend (ReceivedRecommendation, RecommendationTake?) -> Boolean = { _, _ -> true },
     /** A choice from a release's "+ Ajouter", or null when its capsule takes it back. Answers whether the server took it. */
     onTakeRelease: suspend (HomeRelease, RecommendationTake?) -> Boolean = { _, _ -> true },
-    /** The wishlist's latest books, under the pile, and how many it holds. */
-    wishes: LatestWishes = LatestWishes(),
+    /** The wishlist under the pile: its latest wishes and the editions awaited, of which the rail shows the last added. */
+    wishlist: Wishlist = Wishlist(),
     /** Changed when a release alert is tapped: the page goes back to its top and the hero turns to the release it told. */
     heroFocus: HeroFocus? = null,
     onAction: (HomeAction) -> Unit,
@@ -324,12 +329,14 @@ fun HomePage(
                         PosterRow(dashboard.toRead.map { PosterRowItem(it, HomeCaptions.shelved(it)) }) { onAction(HomeAction.OpenBook(it)) }
                     }
                 }
-                // The wishlist's latest books, the last wished first, each under where it came from:
-                // the friend, the award, "Découverte".
-                if (wishes.wishes.isNotEmpty()) {
+                // The wishlist's last added, as its own "Récemment ajoutés": wishes and editions awaited
+                // together, out or not, the latest first, each under where it came from — the friend, the
+                // award, "Découverte" — or an edition announced under its day.
+                val wished = wishlist.recentlyAdded
+                if (wished.isNotEmpty()) {
                     Section(L("Liste d'envies"), onTitle = { onAction(HomeAction.ShowLibrary(LibraryRequest(opensWishlist = true))) }) {
                         PosterRow(
-                            wishes.wishes.map { wish -> PosterRowItem(wish.cover, wish.originCaption) { onAction(HomeAction.OpenWish(wish)) } },
+                            wished.map { wishItem(it, onAction) },
                             Modifier.testTag("home-wishes"),
                         ) {}
                     }
@@ -418,6 +425,23 @@ fun HomeHeader(isAdmin: Boolean, avatar: @Composable () -> Unit, onAdmin: () -> 
     }
 }
 
+/** One not to be had yet is greyed, and TalkBack says so. */
+private fun wishItem(entry: WishlistEntry, onAction: (HomeAction) -> Unit) = PosterRowItem(
+    entry.cover,
+    if (entry.isUnavailable) {
+        PosterLabel(entry.homeFoot, dimming = PosterLabel.SET_ASIDE_DIMMING, isGreyed = true, spokenState = L("Indisponible"))
+    } else {
+        PosterLabel(entry.homeFoot)
+    },
+) {
+    onAction(
+        when (entry) {
+            is WishlistEntry.OfWish -> HomeAction.OpenWish(entry.wish)
+            is WishlistEntry.OfEdition -> HomeAction.OpenRelease(HomeRelease.Awaited(entry.edition))
+        },
+    )
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun HomePageMonthDonePreview() = PreviewSurface {
@@ -447,6 +471,6 @@ private fun HomePagePreview() = PreviewSurface {
         onDiscoveryChoice = { _, _ -> true },
         onRefresh = {},
         header = { HomeHeader(isAdmin = false, avatar = {}) {} },
-        wishes = com.polyforms.shiori.features.home.HomeFixtures.latestWishes,
+        wishlist = com.polyforms.shiori.features.wishlist.WishlistFixtures.wishlist,
     ) {}
 }
