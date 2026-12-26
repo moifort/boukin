@@ -26,7 +26,9 @@ class MainActivity : ComponentActivity() {
         val preview = if (BuildConfig.DEBUG) intent.getStringExtra("preview") else null
         // `--es appearance light|dark`: a capture in either mode, whatever the phone is set to.
         val appearance = if (BuildConfig.DEBUG) intent.getStringExtra("appearance") else null
-        route(intent)
+        // Android hands the same intent back to an activity it builds again, on a rotation, a switch
+        // to dark mode or a return after the process was ended: only the first one is an arrival.
+        if (savedInstanceState == null) route(intent)
         setContent {
             ShioriTheme(dark = appearance?.let { it == "dark" } ?: androidx.compose.foundation.isSystemInDarkTheme()) {
                 if (preview != null) DebugPreviews(preview) else androidx.compose.runtime.CompositionLocalProvider(
