@@ -31,7 +31,6 @@ import com.polyforms.shiori.features.listening.press
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
 import com.polyforms.shiori.LocalAppRouter
-import com.polyforms.shiori.features.admin.AdminScreen
 import com.polyforms.shiori.features.book.BookScreen
 import com.polyforms.shiori.features.book.components.pages.ReadingProgressSheet
 import com.polyforms.shiori.features.authors.AuthorScreen
@@ -65,7 +64,6 @@ import kotlinx.coroutines.launch
 
 private sealed interface HomeSheet {
     data class Source(val source: ImportSource) : HomeSheet
-    data object Admin : HomeSheet
     data class Finished(val book: Book) : HomeSheet
     data class Progress(val book: Book) : HomeSheet
 }
@@ -242,12 +240,12 @@ fun HomeScreen(
                 onRefresh = viewModel::load,
                 header = {
                     // The settings come up as a sheet, as from every other tab's avatar.
-                    HomeHeader(account.isAdmin, avatar = {
+                    HomeHeader(avatar = {
                         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             com.polyforms.shiori.features.library.ShareListsButton()
                             AccountSettingsButton()
                         }
-                    }) { sheet = HomeSheet.Admin }
+                    })
                 },
             ) { action -> handle(action) }
             error != null -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
@@ -258,7 +256,6 @@ fun HomeScreen(
     }
 
     when (val shown = sheet) {
-        HomeSheet.Admin -> ShioriSheet({ sheet = null }) { dismiss -> AdminScreen(onClose = dismiss) }
         is HomeSheet.Source -> AmazonImportSheet(shown.source) {
             sheet = null
             // A connection alone sends no data change, but takes its prompt off the hero.

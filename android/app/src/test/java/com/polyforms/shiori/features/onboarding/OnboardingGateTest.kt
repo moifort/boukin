@@ -37,13 +37,12 @@ private fun launchState(completed: Boolean = true, premium: Boolean = true, firs
     firstName = firstName,
     avatar = AccountAvatar.Hero(AvatarHero.entries.first()),
     onboardingCompleted = completed,
-    isAdmin = false,
     entitlement = EntitlementState(premium, null, null, null),
     quota = QuotaState(premium, 0, 10, 10, 0, 10, null),
 )
 
 private fun memory(uid: String = "reader-1", completed: Boolean = true) =
-    LaunchMemory.of(uid, "Léa", AccountAvatar.Initials, completed, isAdmin = true, isPremium = true)
+    LaunchMemory.of(uid, "Léa", AccountAvatar.Initials, completed, isPremium = true)
 
 private val offline: suspend () -> LaunchState = { throw UnknownHostException("api.shiori") }
 
@@ -55,7 +54,6 @@ class OnboardingGateTest {
         gate.refresh("reader-1", plan)
         assertEquals(OnboardingGate.State.Ready, gate.state)
         assertEquals("Léa", gate.firstName)
-        assertTrue(gate.isAdmin)
         assertEquals(true, plan.remembered)
     }
 
@@ -101,7 +99,6 @@ class OnboardingGateTest {
         gate.refresh("reader-1", plan)
         assertEquals(OnboardingGate.State.Ready, gate.state)
         assertEquals("Lea", gate.firstName)
-        assertEquals(false, gate.isAdmin)
         assertEquals(false, plan.started?.isPremium)
         assertEquals("reader-1", store.stored?.uid)
         assertEquals(false, store.stored?.isPremium)
@@ -148,7 +145,7 @@ class OnboardingGateTest {
             AccountAvatar.Photo("https://example.com/me.jpg"),
             AccountAvatar.Initials,
         ).forEach { avatar ->
-            assertEquals(avatar, LaunchMemory.of("reader-1", null, avatar, true, false, null).avatar)
+            assertEquals(avatar, LaunchMemory.of("reader-1", null, avatar, true, null).avatar)
         }
     }
 

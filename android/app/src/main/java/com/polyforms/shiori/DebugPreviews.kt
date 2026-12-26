@@ -81,7 +81,7 @@ fun DebugPreviews(name: String) {
                     discoveryChoices = remember { DiscoveryChoices() },
                     onDiscoveryChoice = { _, _ -> true },
                     onRefresh = {},
-                    header = { HomeHeader(false, avatar = {}) {} },
+                    header = { HomeHeader(avatar = {}) },
                 ) {}
             }
             "statistics" -> com.polyforms.shiori.features.home.HomeStatisticsScreen(DebugFixtures.dashboard, {}, previewStatistics())
@@ -354,7 +354,7 @@ fun DebugPreviews(name: String) {
                     discoveryChoices = remember { DiscoveryChoices() },
                     onDiscoveryChoice = { _, _ -> true },
                     onRefresh = {},
-                    header = { HomeHeader(false, avatar = {}) {} },
+                    header = { HomeHeader(avatar = {}) },
                     prompt = com.polyforms.shiori.features.home.HomePrompt.AUDIBLE.takeIf { name == "home-prompt" },
                     listeningState = { book -> com.polyforms.shiori.features.home.HomeFixtures.listenButton.takeIf { name == "home-listening" && book.format == com.polyforms.shiori.shared.BookFormat.AUDIOBOOK } },
                     isDownloaded = { name == "home-listening" && it.format == com.polyforms.shiori.shared.BookFormat.AUDIOBOOK },

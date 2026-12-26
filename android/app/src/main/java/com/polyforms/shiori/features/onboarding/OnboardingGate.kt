@@ -40,8 +40,6 @@ class OnboardingGate(
 
     var state by mutableStateOf<State>(State.Loading)
         private set
-    var isAdmin by mutableStateOf(false)
-        private set
     var firstName by mutableStateOf<String?>(null)
         private set
     var avatar by mutableStateOf<AccountAvatar>(AccountAvatar.Initials)
@@ -73,7 +71,6 @@ class OnboardingGate(
         completedByWizard = false
         val remembered = memory.read()?.takeIf { it.uid == uid }
         if (remembered != null) {
-            isAdmin = remembered.isAdmin
             firstName = remembered.firstName
             avatar = remembered.avatar
             remembered.isPremium?.let { subscriptions.remember(it) }
@@ -83,7 +80,6 @@ class OnboardingGate(
         }
         try {
             val launch = launch()
-            isAdmin = launch.isAdmin
             if (!completedByWizard) {
                 // Over a remembered launch, whatever moved since changes in place.
                 firstName = launch.firstName
@@ -121,12 +117,11 @@ class OnboardingGate(
     /**
      * Clears the resolved state on sign-out so a different account signing in next never sees the
      * previous user's state for a frame. The account's launch memory goes with it: whoever signs in
-     * next never has the last reader's name, plan or admin flag on the phone, even unread. (The
+     * next never has the last reader's name or plan on the phone, even unread. (The
      * sign-out also deletes every snapshot; this does not rely on it.)
      */
     fun reset() {
         state = State.Loading
-        isAdmin = false
         firstName = null
         avatar = AccountAvatar.Initials
         uid = null
@@ -137,13 +132,12 @@ class OnboardingGate(
 
     private fun remember(onboardingCompleted: Boolean, isPremium: Boolean?) {
         val uid = uid ?: return
-        memory.write(LaunchMemory.of(uid, firstName, avatar, onboardingCompleted, isAdmin, isPremium))
+        memory.write(LaunchMemory.of(uid, firstName, avatar, onboardingCompleted, isPremium))
     }
 }
 
-/** What the screens read of the account: its admin flag, first name and face. */
+/** What the screens read of the account: its first name and face. */
 data class AccountEnvironment(
-    val isAdmin: Boolean = false,
     val firstName: String? = null,
     val avatar: AccountAvatar = AccountAvatar.Initials,
     val showAvatar: (AccountAvatar) -> Unit = {},

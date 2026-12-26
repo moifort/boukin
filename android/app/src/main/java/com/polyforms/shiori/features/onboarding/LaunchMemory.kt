@@ -22,7 +22,6 @@ data class LaunchMemory(
     val avatarColor: AvatarColor? = null,
     val avatarURL: String? = null,
     val onboardingCompleted: Boolean,
-    val isAdmin: Boolean,
     /** The plan as the server last said it. Offline it only routes: every paid call is still the server's to refuse. */
     val isPremium: Boolean?,
 ) {
@@ -33,7 +32,7 @@ data class LaunchMemory(
             ?: AccountAvatar.Initials
 
     companion object {
-        fun of(uid: String, firstName: String?, avatar: AccountAvatar, onboardingCompleted: Boolean, isAdmin: Boolean, isPremium: Boolean?) =
+        fun of(uid: String, firstName: String?, avatar: AccountAvatar, onboardingCompleted: Boolean, isPremium: Boolean?) =
             LaunchMemory(
                 uid = uid,
                 firstName = firstName,
@@ -42,7 +41,6 @@ data class LaunchMemory(
                 // A photo not sent yet is the server's to keep, not this file's.
                 avatarURL = (avatar as? AccountAvatar.Photo)?.url,
                 onboardingCompleted = onboardingCompleted,
-                isAdmin = isAdmin,
                 isPremium = isPremium,
             )
     }
