@@ -565,6 +565,11 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   A text-only item never moves into the iPhone Duo's vertical bar. Close or cancel is
   `.cancellationAction`, confirm is `.confirmingAction` (pinned trailing from iOS 27, so it
   heads the Duo's vertical bar and never overflows).
+- **A bar that scrolls away takes no touch while it shows nothing.** A clear navigation bar still
+  takes every tap on its width, and sends the page to its top. The home and the tabs' own pages
+  let them through (`scrollBarGround(leavesWhole:)`, `NavigationBarTouches`), because every item
+  of their bar leaves with it. A bar that keeps a button (Back, a filter, the sidebar's) keeps
+  its touches: `leavesWhole` stays off there.
 - **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): glass, an arrow on
   the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
   page, the reader who uses the feature already included, until « Compris » is pressed; one an

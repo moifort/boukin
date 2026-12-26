@@ -255,7 +255,7 @@ struct HomeScreen: View {
             // The bar stays clear over the hero, as the TV app's does, the
             // buttons on their own glass. Called back over the rails, the page
             // blurs under it so its name sits on no rail's title.
-            .scrollBarGround(bar, always: !opensOnHero)
+            .scrollBarGround(bar, always: !opensOnHero, leavesWhole: opensOnHero)
             // The first time only: after that, writes made anywhere
             // arrive through the change notice below.
             .task {
