@@ -6,10 +6,6 @@ query Launch {
   me {
     firstName
     onboardingCompleted
-    # Deprecated and unread by the iOS app: still selected because the Android
-    # app generates from these documents and reads it until its catch-up ports
-    # the removal of the admin screen.
-    isAdmin
     avatarHero
     avatarColor
     avatarUrl
@@ -27,10 +23,6 @@ mutation CompleteOnboarding($input: CompleteOnboardingInput!) {
     userId
     firstName
     onboardingCompleted
-    # Deprecated and unread by the iOS app: still selected because the Android
-    # app generates from these documents and reads it until its catch-up ports
-    # the removal of the admin screen.
-    isAdmin
     avatarHero
     avatarColor
     avatarUrl

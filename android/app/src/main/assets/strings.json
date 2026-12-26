@@ -41,12 +41,6 @@
  "%@ a terminé": {
   "en": "%@ finished it"
  },
- "%@ brut": {
-  "en": "%@ gross"
- },
- "%@ d'infra": {
-  "en": "%@ of infra"
- },
  "%@ et %@": {
   "fr": "%1$@ et %2$@",
   "en": "%1$@ and %2$@"
@@ -125,10 +119,6 @@
  },
  "%@ vous le conseillent": {
   "en": "%@ recommend it to you"
- },
- "%@ vs %@": {
-  "fr": "%1$@ vs %2$@",
-  "en": "%1$@ vs %2$@"
  },
  "%@ · %@": {
   "fr": "%1$@ · %2$@",
@@ -383,9 +373,6 @@
  "%lldmin": {
   "en": "%lldmin"
  },
- "+%lld ce mois": {
-  "en": "+%lld this month"
- },
  "+%lld pages": {
   "en": "+%lld pages"
  },
@@ -464,9 +451,6 @@
  "Activité des amis": {
   "en": "Friends' activity"
  },
- "Actualisation": {
-  "en": "Refreshed"
- },
  "Actuel": {
   "en": "Current"
  },
@@ -475,9 +459,6 @@
  },
  "Adamsberg": {
   "en": "Adamsberg"
- },
- "Admin": {
-  "en": "Admin"
  },
  "Adoré": {
   "en": "Loved"
@@ -683,9 +664,6 @@
  "Aucun influenceur préféré": {
   "en": "No favorite influencers"
  },
- "Aucun jour facturé": {
-  "en": "No billed day"
- },
  "Aucun livre": {
   "en": "No books"
  },
@@ -793,9 +771,6 @@
  },
  "Aucune lecture en cours": {
   "en": "No book in progress"
- },
- "Aucune session": {
-  "en": "No sessions"
  },
  "Aucune sortie datée": {
   "en": "No upcoming release dates"
@@ -985,9 +960,6 @@
  },
  "Carl": {
   "en": "Carl"
- },
- "Catalogue des sagas": {
-  "en": "Saga catalogue"
  },
  "Catalogue provisoire, dessiné d'après le nombre de tomes que vous avez indiqué.": {
   "en": "Provisional catalogue, drawn from the number of volumes you entered."
@@ -1351,12 +1323,6 @@
  "Couvertures et séries": {
   "en": "Covers and series"
  },
- "Coût du mois": {
-  "en": "Cost this month"
- },
- "Coûts par jour": {
-  "en": "Costs per day"
- },
  "Critiques": {
   "en": "Reviews"
  },
@@ -1622,9 +1588,6 @@
  "Enregistrer": {
   "en": "Save"
  },
- "Enrichissement des scans": {
-  "en": "Scan enrichment"
- },
  "Entre deux lectures": {
   "en": "Between two books"
  },
@@ -1663,15 +1626,6 @@
  },
  "Exporter ma bibliothèque": {
   "en": "Export my library"
- },
- "Facturation indisponible": {
-  "en": "Billing unavailable"
- },
- "Facture, comptes et sessions": {
-  "en": "Bill, accounts and sessions"
- },
- "Facturé jusqu'au %@": {
-  "en": "Billed until %@"
  },
  "Fantastique": {
   "en": "Fantasy"
@@ -1741,15 +1695,6 @@
  },
  "Gaston Lagaffe": {
   "en": "Gaston Lagaffe"
- },
- "Gemini": {
-  "en": "Gemini"
- },
- "Gemini / Infra": {
-  "en": "Gemini / Infra"
- },
- "Gemini du mois": {
-  "en": "Gemini this month"
  },
  "Genre": {
   "en": "Genre"
@@ -2002,9 +1947,6 @@
  "Informations fausses": {
   "en": "Wrong details"
  },
- "Infra": {
-  "en": "Infra"
- },
  "Initiales": {
   "en": "Initials"
  },
@@ -2070,9 +2012,6 @@
  },
  "Jeunesse": {
   "en": "Children’s books"
- },
- "Jour": {
-  "en": "Day"
  },
  "Jour J": {
   "en": "Today"
@@ -2609,9 +2548,6 @@
  "Mélanger la pile": {
   "en": "Shuffle reading list"
  },
- "Métriques indisponibles": {
-  "en": "Metrics unavailable"
- },
  "Même livre": {
   "en": "Same book"
  },
@@ -2926,9 +2862,6 @@
  "Pas de connexion internet. Réessayez une fois en ligne.": {
   "en": "No internet connection. Try again once you're online."
  },
- "Pas encore": {
-  "en": "Not yet"
- },
  "Pas encore activées sur cet iPhone": {
   "en": "Not turned on on this iPhone yet"
  },
@@ -3226,12 +3159,6 @@
  "Rechercher une série": {
   "en": "Search for a series"
  },
- "Recherches Google": {
-  "en": "Google searches"
- },
- "Recherches Google par étape": {
-  "en": "Google searches by step"
- },
  "Recherches récentes": {
   "en": "Recent searches"
  },
@@ -3339,9 +3266,6 @@
  },
  "Revenir à « À lire » efface les dates de lecture et la progression à l'enregistrement.": {
   "en": "Going back to “To read” clears the reading dates and the progress when you save."
- },
- "Revenus Premium": {
-  "en": "Premium revenue"
  },
  "Rien d'ouvert": {
   "en": "Nothing open"
@@ -3501,18 +3425,6 @@
  },
  "Se poursuit en arrière-plan": {
   "en": "Continuing in the background"
- },
- "Servis par le cache": {
-  "en": "Served from cache"
- },
- "Sessions": {
-  "en": "Sessions"
- },
- "Sessions indisponibles": {
-  "en": "Sessions unavailable"
- },
- "Sessions par jour": {
-  "en": "Sessions per day"
  },
  "Seulement un fichier, que vous choisissez : votre compte Goodreads reste tel quel.": {
   "en": "Just a file, which you choose: your Goodreads account stays as it is."
@@ -3958,9 +3870,6 @@
  },
  "Une île, un meurtre et 107 heures pour sauver les derniers humains.": {
   "en": "An island, a murder and 107 hours to save the last people on Earth."
- },
- "Utilisateurs": {
-  "en": "Users"
  },
  "Vaelin Al Sorna": {
   "en": "Vaelin Al Sorna"
@@ -4516,8 +4425,5 @@
  },
  "−%@": {
   "en": "−%@"
- },
- "≈ %@ fin de mois": {
-  "en": "≈ %@ by month end"
  }
 }

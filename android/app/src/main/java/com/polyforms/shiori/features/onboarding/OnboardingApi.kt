@@ -24,20 +24,18 @@ data class LaunchState(
     val firstName: String?,
     val avatar: AccountAvatar,
     val onboardingCompleted: Boolean,
-    val isAdmin: Boolean,
     val entitlement: EntitlementState,
     val quota: QuotaState,
 )
 
 object OnboardingApi {
     suspend fun launch(): LaunchState {
-        if (Showcase.isOn) return LaunchState(ShowcaseData.firstName, AccountAvatar.Initials, true, false, ShowcaseData.entitlement, ShowcaseData.quota)
+        if (Showcase.isOn) return LaunchState(ShowcaseData.firstName, AccountAvatar.Initials, true, ShowcaseData.entitlement, ShowcaseData.quota)
         val data = GraphQLClient.fetch(LaunchQuery())
         return LaunchState(
             firstName = data.me.firstName,
             avatar = avatar(data.me.avatarHero?.rawValue, data.me.avatarColor?.rawValue, data.me.avatarUrl),
             onboardingCompleted = data.me.onboardingCompleted,
-            isAdmin = data.me.isAdmin,
             entitlement = data.entitlement.entitlementFields.asState,
             quota = data.quota.quotaFields.asState,
         )

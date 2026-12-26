@@ -411,16 +411,12 @@ private fun releaseTag(seriesId: String, releases: List<HomeRelease>): String? {
     return null
 }
 
-/** The Home's bar: its title, then the admin's shield and the account's face. */
+/** The Home's bar: its title, then the account's face. */
 @Composable
-fun HomeHeader(isAdmin: Boolean, avatar: @Composable () -> Unit, onAdmin: () -> Unit) {
+fun HomeHeader(avatar: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(L("Accueil"), style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = Shiori.colors.label)
         Spacer(Modifier.weight(1f))
-        if (isAdmin) {
-            com.polyforms.shiori.shared.components.atoms.ToolbarIconButton(L("Admin"), "shield", onClick = onAdmin)
-            Spacer(Modifier.width(8.dp))
-        }
         avatar()
     }
 }
@@ -454,7 +450,7 @@ private fun HomePageMonthDonePreview() = PreviewSurface {
         discoveryChoices = androidx.compose.runtime.remember { com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoices() },
         onDiscoveryChoice = { _, _ -> true },
         onRefresh = {},
-        header = { HomeHeader(isAdmin = false, avatar = {}) {} },
+        header = { HomeHeader(avatar = {}) },
     ) {}
 }
 
@@ -470,7 +466,7 @@ private fun HomePagePreview() = PreviewSurface {
         discoveryChoices = androidx.compose.runtime.remember { com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoices() },
         onDiscoveryChoice = { _, _ -> true },
         onRefresh = {},
-        header = { HomeHeader(isAdmin = false, avatar = {}) {} },
+        header = { HomeHeader(avatar = {}) },
         wishlist = com.polyforms.shiori.features.wishlist.WishlistFixtures.wishlist,
     ) {}
 }
