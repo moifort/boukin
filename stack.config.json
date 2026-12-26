@@ -13,6 +13,7 @@
     "CODE_DIR": "/Users/thibaut/Code",
     "GITHUB_OWNER": "moifort",
     "GITHUB_REPO": "moifort/boukin",
+    "OBSERVER_CONFIG": "$HOME/.config/shiori-observer/gcloud",
     "REPO_NAME": "boukin",
     "REVIEW_LANGUAGE": "French",
     "SERVED_LANGUAGES": "English and French",

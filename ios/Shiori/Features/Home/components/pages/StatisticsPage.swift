@@ -240,6 +240,8 @@ private struct CountUp: View {
                 shown = Int((Double(value) * (1 - pow(1 - progress, 2))).rounded())
             }
             try? await Task.sleep(for: .milliseconds(18 + Int(34 * progress)))
+            // The page left: the last value at once, rather than every beat without its pause.
+            if Task.isCancelled { break }
         }
         counted = true
     }

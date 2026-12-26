@@ -1,0 +1,60 @@
+name: Image actions
+
+# Buildx and build-push run in Deploy alone, on main: a new major of either would meet the
+# runner for the first time in production. A pull request that changes them plays them here
+# on a minimal image: no secret, no registry, no remote cache, no Terraform.
+on:
+  pull_request:
+    paths: ['.github/workflows/deploy.yml', '.github/workflows/image-actions.yml']
+
+concurrency:
+  group: image-actions-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  minimal-image:
+    name: 🐳 Docker actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: These are the versions Deploy runs
+        run: |
+          set -euo pipefail
+          grep -oE 'uses: docker/[a-z-]+-action@[^ ]+' .github/workflows/image-actions.yml \
+            | while read -r line; do
+              grep -qF "$line" .github/workflows/deploy.yml || {
+                echo "::error::Deploy does not run ${line#uses: }: give both files one version"
+                exit 1
+              }
+            done
+
+      - name: Write a minimal image
+        run: |
+          mkdir -p "$RUNNER_TEMP/image"
+          printf 'FROM scratch\nARG BUN_VERSION\nLABEL bun=$BUN_VERSION\nCOPY hello /hello\n' > "$RUNNER_TEMP/image/Dockerfile"
+          echo hello > "$RUNNER_TEMP/image/hello"
+
+      - uses: docker/setup-buildx-action@v4
+
+      # The inputs Deploy gives, less what leaves the runner.
+      - name: Build it
+        id: docker
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ runner.temp }}/image
+          platforms: linux/amd64
+          build-args: BUN_VERSION=check
+          push: false
+          outputs: type=oci,dest=${{ runner.temp }}/image.tar
+
+      - name: Deploy reads this output
+        env:
+          DIGEST: ${{ steps.docker.outputs.digest }}
+        run: test -n "$DIGEST"

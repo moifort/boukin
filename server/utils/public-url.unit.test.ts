@@ -112,15 +112,17 @@ afterEach(() => {
 })
 
 describe('fetchPublic', () => {
+  const { signal } = new AbortController()
+
   test('answers a public page', async () => {
     answers({ 'https://example.com/': new Response('ok') })
-    const response = await fetchPublic('https://example.com/')
+    const response = await fetchPublic('https://example.com/', { signal })
     expect(await response?.text()).toBe('ok')
   })
 
   test('never asks a private host', async () => {
     const asked = answers({})
-    expect(await fetchPublic('http://169.254.169.254/')).toBeUndefined()
+    expect(await fetchPublic('http://169.254.169.254/', { signal })).toBeUndefined()
     expect(asked).toEqual([])
   })
 
@@ -130,14 +132,14 @@ describe('fetchPublic', () => {
       'https://a.example/b': redirect('https://c.example/', 301),
       'https://c.example/': new Response('end'),
     })
-    const response = await fetchPublic('https://a.example/')
+    const response = await fetchPublic('https://a.example/', { signal })
     expect(await response?.text()).toBe('end')
     expect(asked).toEqual(['https://a.example/', 'https://a.example/b', 'https://c.example/'])
   })
 
   test('refuses a redirect to a private host without asking it', async () => {
     const asked = answers({ 'https://a.example/': redirect('http://localhost:3000/admin') })
-    expect(await fetchPublic('https://a.example/')).toBeUndefined()
+    expect(await fetchPublic('https://a.example/', { signal })).toBeUndefined()
     expect(asked).toEqual(['https://a.example/'])
   })
 
@@ -146,16 +148,16 @@ describe('fetchPublic', () => {
       'https://a.example/': redirect('https://b.example/'),
       'https://b.example/': redirect('https://a.example/'),
     })
-    expect(await fetchPublic('https://a.example/')).toBeUndefined()
+    expect(await fetchPublic('https://a.example/', { signal })).toBeUndefined()
     expect(asked.length).toBe(6)
   })
 
   test('hands back a redirect with no location as it came', async () => {
     answers({ 'https://a.example/': new Response(null, { status: 302 }) })
-    expect((await fetchPublic('https://a.example/'))?.status).toBe(302)
+    expect((await fetchPublic('https://a.example/', { signal }))?.status).toBe(302)
   })
 
-  test('passes the method and headers on every hop', async () => {
+  test('passes the method, the headers and the deadline on every hop', async () => {
     const inits: (RequestInit | undefined)[] = []
     spyOn(globalThis, 'fetch').mockImplementation((async (
       url: URL | string,
@@ -166,10 +168,14 @@ describe('fetchPublic', () => {
         ? redirect('https://b.example/')
         : new Response(null)
     }) as unknown as typeof fetch)
-    await fetchPublic('https://a.example/', { method: 'HEAD', headers: { accept: 'image/*' } })
-    expect(inits.map((init) => [init?.method, init?.redirect])).toEqual([
-      ['HEAD', 'manual'],
-      ['HEAD', 'manual'],
+    await fetchPublic('https://a.example/', {
+      method: 'HEAD',
+      headers: { accept: 'image/*' },
+      signal,
+    })
+    expect(inits.map((init) => [init?.method, init?.redirect, init?.signal])).toEqual([
+      ['HEAD', 'manual', signal],
+      ['HEAD', 'manual', signal],
     ])
   })
 })

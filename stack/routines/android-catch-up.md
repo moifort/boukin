@@ -52,7 +52,9 @@ Android guide says Android does not have. Nothing to port: report it in one line
 2. Read `CLAUDE.md`, `docs/android-guide.md` (mapping table, conventions) and the stack rule
    `19-android`. Work inline, never a subagent.
 3. For each kept commit, oldest first: `git show <sha> -- ios shared`, then edit the Kotlin file
-   of the same name (the mirror), keeping the Android conventions the guide names. GraphQL
+   of the same name (the mirror), keeping the Android conventions the guide names.
+   Then read the final Swift file beside the final Kotlin one, not the diff alone: same order of
+   sections, same labels, same conditions. A difference the guide does not list is ported too. GraphQL
    operations are shared: a moved or renamed fragment needs its Kotlin users updated. New or
    changed strings: regenerate them with the project's script (`bun scripts/android-strings.ts`).
    Run what runs here: `bun scripts/check-android-components.ts`, and the server checks if a
@@ -73,6 +75,11 @@ Android guide says Android does not have. Nothing to port: report it in one line
    rebase on `origin/main`, push (`--force-with-lease`, this branch only), watch again; a
    conflicting rebase is aborted and reported, never forced. Then
    `gh pr merge <number> --squash --delete-branch`.
+   When the project builds Android on pull requests alone, no build of `main` will come: check that
+   the squash holds what was built, `git rev-parse <checked head>^{tree}` and
+   `git rev-parse <merge commit>^{tree}` answering the same id, that the job really compiled that
+   head, and that the build does not depend on the branch or the commit id. A difference is
+   reported and built again.
 3. **Watch `main` to the end**: the runs of the merge commit (find them by `headSha` in
    `gh run list --branch main --json databaseId,headSha,name,status,conclusion`), each to its
    conclusion. A red caused by the port is fixed forward on `claude/android-<date>-fix` through
@@ -92,5 +99,6 @@ or stopped red), when the project runs the [e2e-nightly](e2e-nightly.md) routine
 marker that starts it, today's date on the first line and how the night ended on the second:
 `printf '%s\n%s\n' "$(date +%F)" "<merged <sha> | nothing to port | red, PR #<n> open>" >
 <data dir>/done`. When a pull request was merged, write it only once Build Android of the merge
-commit on `main` is green, so the tests install the APK of `main` after the port. The host
+commit on `main` is green, or the two trees were found equal (step 4), so the tests install the
+APK of `main` after the port. The host
 starts the tests as soon as the file changes; never run them from this session.

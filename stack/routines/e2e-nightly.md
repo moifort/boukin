@@ -93,6 +93,16 @@ language.
   crash replays; a crash or an ANR fails the night with its stack. Every picture it leaves in
   the gallery (a random gesture can take a system screenshot) is deleted right after it: a
   journey that picks the newest photo would otherwise scan it the next night, and pay.
+- **One failure counts once.** With `stopApp: false`, a sheet a failed flow left open fails every flow
+  after it. Each flow starts by closing what is open, or relaunches the app; the closing of the
+  sheet itself is checked in the flow it belongs to, so that this hides no defect.
+- **The cleanup has its own verdict.** The script logs the exit code of the deletion of A by itself, and
+  exits non-zero when either the journeys or the cleanup failed: a code added up says "A was not
+  deleted" when three journeys failed and the deletion went well.
+- **A flow touches a name, never a point.** A button found by its position has no accessible name: it
+  gets one ([19-android](../rules/19-android.md#components)). Two rows whose labels differ only by
+  case, or a counter and the row below it, are told apart by an id (`testTagsAsResourceId`), once
+  the content that moves them has loaded, and each id is checked to open its own page.
 
 ## The iOS side (projects with the `ios` stack and a Mac left on)
 The same journeys run on iOS from the person's Mac, started by the server over SSH, after the
@@ -122,7 +132,16 @@ Android run, as a second task of this routine (`<app>-e2e-ios`, 5:45, Opus).
   ([04-push](../rules/04-push.md#a-pull-request-has-one-owner-until-main-is-green)). It stops at
   a report only for what needs the person: a product choice, a secret, an access, a new cost.
 - **A simulator shared with other projects** holds their photos too, some dated later than the
-  test's own: the e2e build finds its test photo by what it is (its size), never as the newest.
+  test's own: the e2e build finds its test photo by what it is (its size), never as the newest, and
+  the suite stops before the scan, with a clear message, when it is not there. An unknown photo is
+  never kept by the scan cache, so each night pays for it. The library itself is never emptied.
+- **A failure is read before it is looked at**: `screen-hierarchy/*.json` gives the texts on screen, and
+  `device-simulator.log` the size and the duration of each request. Take the useful lines only
+  (the log reaches 30 MB and may hold identifiers) and delete the copy. A picture comes after.
+- **SSH from a sandbox** (`bwrap`): the system's own client configuration may be unreadable there and
+  fail before any connection. The direct link to the Mac takes `-F /dev/null` with everything it
+  needs on the command line: its key, its `UserKnownHostsFile`, `StrictHostKeyChecking=yes` and
+  `ConnectTimeout`. `status` succeeds, and an unknown host key is refused, before any `run`.
 
 ## When it runs
 Chained on the Android catch-up: that routine's last step writes a dated marker
@@ -131,11 +150,15 @@ as soon as it changes, so the APK tested is the one of `main` after tonight's po
 night, even when nothing was ported: a server deploy can break the app too. A fallback timer
 at 7:00 starts it on the last APK of `main` if the catch-up never finished, and the report
 says so. A guard on the service (`ExecCondition` on a `last-run` date) keeps it to one run a
-day, whichever trigger comes first.
+day, whichever trigger comes first. Under a supervisor that gives each run a stamp, whatever
+checks that the APK was tested today reads that stamp (this routine, this project, this local
+date), never a `last-run` file nobody writes any more; a proof absent, out of date or already
+used is refused.
 
 ## Steps
 1. Fetch, and run the script from a detached worktree of `origin/main` (the main checkout is
-   shared with other sessions): `android/e2e/run.sh`, 40 minutes at most after acquiring the locks
+   shared with other sessions), after checking that it is one and that `TMPDIR` is on the disk
+   ([16-routines](../rules/16-routines.md#rules)): `android/e2e/run.sh`, 40 minutes at most after acquiring the locks
    (a green night takes about 25). It writes
    `<data dir>/runs/latest/report.md` with `junit.xml`, `maestro.log` and the screenshots of
    every failed step. Exit 0 all green, 1 a flow failed, 2 the run could not start.

@@ -9,6 +9,11 @@ name: Build
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      release_only:
+        description: 'Only compile Release: the proof a pull request without an iOS file lacks'
+        type: boolean
+        default: false
   pull_request:
     paths: ['ios/**', 'shared/schema.graphql', '.github/workflows/build-ios.yml', 'scripts/ci-cache.sh']
 
@@ -26,6 +31,7 @@ jobs:
   # Fast static checks on Linux: fail in ~10 seconds instead of waiting on macOS.
   static:
     name: 🔍 iOS static checks
+    if: ${{ !inputs.release_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,6 +47,7 @@ jobs:
   # Debug build + unit tests + localization catalog check.
   ios:
     name: 📱 iOS
+    if: ${{ !inputs.release_only }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -238,7 +245,10 @@ jobs:
           xcodebuild test-without-building \
             -xctestrun "$xctestrun" \
             -destination "id=$SIMULATOR_UDID" \
+            -resultBundlePath "$RUNNER_TEMP/unit.xcresult" \
             -only-testing:ShioriTests
+          # A scheme that lost its test target succeeds without running one.
+          scripts/check-tests-ran.sh "$RUNNER_TEMP/unit.xcresult"
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -247,15 +257,20 @@ jobs:
       - name: Every string has its French and its English
         run: bun scripts/check-strings.ts "$RUNNER_TEMP/DerivedData"
 
-  # Runs in parallel with Debug + tests on pull requests so Release-only errors
-  # (e.g. symbols guarded by #if DEBUG) never reach main and add zero wall-clock time.
+  # Compiles Release on pull requests, after Debug + tests, so Release-only errors
+  # (e.g. symbols guarded by #if DEBUG) never reach main. Side by side, the two jobs wait for
+  # two of the few xcode-27 runners, and GitHub cancels the one it cannot place within fifteen
+  # minutes.
   # Builds arm64 only (not x86_64), without debug information and without optimising: what
   # this job looks for is settled when the sources are type-checked under Release's own
   # conditions, and the optimiser was most of its time. The optimised build is the nightly
   # archive's, and scripts/check-ios-release.sh's before a push. Backed by its own CAS cache.
   ios-release:
     name: 📱 iOS Release
-    if: github.event_name == 'pull_request'
+    needs: ios
+    if: >-
+      !cancelled() && (inputs.release_only ||
+      (github.event_name == 'pull_request' && needs.ios.result == 'success'))
     runs-on: xcode-27
     timeout-minutes: 45
     env:

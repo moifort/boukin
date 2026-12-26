@@ -109,8 +109,8 @@ struct LibraryPreparationView: View {
             let outcome = await outcome(of: step, deadline: deadline)
             withAnimation(.snappy) { outcomes[step] = outcome }
             try? await Task.sleep(for: Self.pace)
+            guard !Task.isCancelled else { return }
         }
-        guard !Task.isCancelled else { return }
         preparation.finish()
     }
 

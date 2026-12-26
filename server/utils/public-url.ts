@@ -110,10 +110,11 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
  *  `isPublicUrl` before being asked, and followed by hand, at most five times.
  *  Undefined when a hop is refused or the chain runs too long — the caller
  *  answers it as it answers a host that cannot be reached. Throws what `fetch`
- *  throws: the caller's timeout, a host that does not answer. */
+ *  throws: the caller's timeout, which bounds every hop, a host that does not
+ *  answer. */
 export const fetchPublic = async (
   url: string | URL,
-  init: Omit<RequestInit, 'redirect'> = {},
+  init: Omit<RequestInit, 'redirect' | 'signal'> & { signal: AbortSignal },
 ): Promise<Response | undefined> => {
   let current = String(url)
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -121,6 +122,7 @@ export const fetchPublic = async (
       logger.info('private address refused', { host: hostOf(current), hop })
       return undefined
     }
+    // deadline: `init.signal`, which every caller has to give.
     const response = await fetch(current, { ...init, redirect: 'manual' })
     const location = response.headers.get('location')
     if (!REDIRECT_STATUSES.has(response.status) || !location) return response

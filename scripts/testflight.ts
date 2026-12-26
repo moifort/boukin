@@ -44,6 +44,16 @@ const env = (name: string) => {
   return value
 }
 
+// All the missing settings at once, by name alone: found one per run, three missing
+// secrets cost three failed releases. An inherited secret counts: only what reached
+// this job's environment is read.
+const requireSettings = () => {
+  const missing = ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8'].filter((name) => !process.env[name])
+  if (missing.length === 0) return
+  console.error(`::error::App Store Connect settings missing: ${missing.join(', ')}`)
+  process.exit(1)
+}
+
 const apiToken = () => {
   const kid = env('ASC_KEY_ID')
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
@@ -206,6 +216,7 @@ if (!marketing || (command !== 'submitted' && !build)) {
     'Usage: testflight.ts check|notes|share <marketing> <build> | submitted <marketing>',
   )
 }
+requireSettings()
 if (command === 'submitted') await submitted(marketing)
 else if (command === 'check') await check(marketing, build)
 else if (command === 'notes' && file) await notes(marketing, build, file)
