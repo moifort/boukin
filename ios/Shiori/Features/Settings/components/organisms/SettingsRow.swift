@@ -19,6 +19,8 @@ struct SettingsRow: View {
     /// fraction of it, so its inset stays constant at every text size.
     @ScaledMetric(relativeTo: .body) private var iconBadgeSize: CGFloat = 28
     private var glyphSize: CGFloat { iconBadgeSize * 0.5 }
+    /// The middle of a title over one line of subtitle.
+    @ScaledMetric(relativeTo: .body) private var twoLineCenter: CGFloat = 20
 
     init(icon: String, title: LocalizedStringKey, subtitle: String? = nil) {
         self.icon = icon
@@ -58,6 +60,9 @@ struct SettingsRow: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            // Read by the row's label style: the badge stays level with the top
+            // of a subtitle that wraps, not with the middle of the row.
+            .alignmentGuide(VerticalAlignment.center) { min($0.height / 2, twoLineCenter) }
         } icon: {
             glyph
                 .font(.system(size: glyphSize))
@@ -70,6 +75,7 @@ struct SettingsRow: View {
                     in: RoundedRectangle(cornerRadius: iconBadgeSize * 6 / 28, style: .continuous)
                 )
         }
+        .labelStyle(SettingsRowLabelStyle(iconWidth: iconBadgeSize * 24 / 28))
         // A plain button only answers where something is drawn: stretched and
         // shaped, the whole row is the target, not just its title.
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -93,6 +99,20 @@ struct SettingsRow: View {
     }
 }
 
+/// A list's own label layout, its icon column, gap and glyph scale, so the text
+/// lines up with the profile's row, but one that heeds the title's alignment
+/// guide, which the system's ignores.
+private struct SettingsRowLabelStyle: LabelStyle {
+    let iconWidth: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 16) {
+            configuration.icon.imageScale(.large).frame(width: iconWidth)
+            configuration.title
+        }
+    }
+}
+
 #Preview {
     List {
         SettingsRow(icon: "person.crop.circle.fill", title: "Profil", subtitle: "thibaut@example.com")
@@ -102,5 +122,9 @@ struct SettingsRow: View {
             subtitle: "Ajoutez un premier livre pour l'exporter"
         )
         .unavailable()
+        SettingsRow(
+            icon: "cart.fill", title: "Partenaire Amazon",
+            subtitle: "En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises."
+        )
     }
 }
