@@ -890,6 +890,33 @@ describe('the Découvrir projection', () => {
     expect(await refreshedOn(days(11, 30))).toEqual(days(11, 24))
   })
 
+  test('shares library, catalogue and awaited reads when refreshing both formats of one reader', async () => {
+    await stock(reader)
+    await DiscoveryUseCase.discover(reader, 'fr', 'book', now)
+    await DiscoveryUseCase.discover(reader, 'fr', 'audiobook', now)
+    const tomorrow = new Date('2026-09-27T08:00:00Z')
+    startFakeRequest()
+    const before = {
+      docs: fake.docReads,
+      queries: fake.queryReads,
+      queriedDocs: fake.queriedDocs,
+    }
+
+    const refreshed = await DiscoveryUseCase.refreshProjections([], tomorrow)
+
+    expect(refreshed).toEqual({ refreshed: 2, failed: 0, deferred: 0 })
+    // One projectionStates scan + one scan each of books, series-opinions,
+    // narrator-favorites and awaited-editions — never doubled across the two formats.
+    expect(fake.queryReads - before.queries).toBeLessThanOrEqual(5)
+    // libraryChanges (1) + reader (1) + series catalogue (1) + watches for each format (2):
+    // shared reader context keeps total docReads well below running two isolated scopes.
+    expect(fake.docReads - before.docs).toBeLessThanOrEqual(10)
+    expect(await DiscoveryQuery.projection(reader, 'book')).toMatchObject({ day: '2026-09-27' })
+    expect(await DiscoveryQuery.projection(reader, 'audiobook')).toMatchObject({
+      day: '2026-09-27',
+    })
+  })
+
   test('forgets the projections with the reader', async () => {
     await stock(reader)
     await opened()
