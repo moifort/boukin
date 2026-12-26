@@ -235,6 +235,7 @@ fun HomeScreen(
                 isDownloaded = isDownloaded,
                 recommendations = viewModel.recommendations,
                 onTakeRecommendation = viewModel::take,
+                onTakeRelease = viewModel::take,
                 wishes = viewModel.wishes,
                 heroFocus = heroFocus,
                 onRefresh = viewModel::load,

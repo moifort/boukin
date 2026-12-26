@@ -9,9 +9,19 @@ import com.polyforms.shiori.features.discover.MonthlyDiscoveries
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.Suggestion
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoice
+import com.polyforms.shiori.features.friends.CopiedStatus
+import com.polyforms.shiori.features.home.components.organisms.RecommendationTake
+import com.polyforms.shiori.features.news.ReleaseSource
+import com.polyforms.shiori.features.news.UpcomingRelease
+import com.polyforms.shiori.features.wishlist.WishlistFixtures
+import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.shared.components.molecules.TakenState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
@@ -36,8 +46,9 @@ class HomeViewModelReleaseTakenTest {
     ).copy(chartKey = chartKey)
 
     private fun client(
-        onPopular: suspend () -> List<Suggestion>,
-        onDiscoveries: suspend () -> MonthlyDiscoveries,
+        onPopular: suspend () -> List<Suggestion> = { emptyList() },
+        onDiscoveries: suspend () -> MonthlyDiscoveries = { MonthlyDiscoveries("2026-12", MonthlyDiscoveries.Status.READY, emptyList()) },
+        calls: MutableList<String> = mutableListOf(),
     ): HomeClient = object : HomeClient {
         override suspend fun popular() = onPopular()
         override suspend fun dashboard() = Dashboard(
@@ -57,16 +68,57 @@ class HomeViewModelReleaseTakenTest {
         override suspend fun discovery(format: ReleaseFormat) = DiscoveryPage(emptyList(), emptyList(), 0, 0)
         override suspend fun awaited(format: ReleaseFormat) = emptyList<AwaitedEdition>()
         override suspend fun dismissSuggestion(id: String, reason: DismissalReason) {}
-        override suspend fun stopAwaiting(editionId: String) {}
+        override suspend fun stopAwaiting(editionId: String) { calls += "stop $editionId" }
         override suspend fun reconsiderSuggestion(id: String) {}
         override suspend fun genreInsights() = GenreInsights(0, emptyList(), emptyList(), emptyList(), null, null, null, null, null, emptyList())
-        override suspend fun addBook(draft: BookDraft) = "book-1"
-        override suspend fun wish(draft: BookDraft) = "wish-1"
-        override suspend fun deleteBook(id: String) {}
+        override suspend fun addBook(draft: BookDraft): String {
+            calls += "add ${draft.title} ${draft.format} ${draft.status}"
+            return "book-1"
+        }
+        override suspend fun wish(draft: BookDraft): String {
+            calls += "wish ${draft.title} ${draft.format}"
+            return "wish-1"
+        }
+        override suspend fun removeWish(wishId: String) { calls += "unwish $wishId" }
+        override suspend fun deleteBook(id: String) { calls += "delete $id" }
         override suspend fun awaitEdition(draft: BookDraft, format: ReleaseFormat) = "edition-1"
         override suspend fun finish(bookId: String) {}
         override suspend fun recordPage(bookId: String, page: Int?, status: ReadingStatus?) {}
         override suspend fun rate(bookId: String, stars: Double) {}
+    }
+
+    private fun news(title: String?) = HomeRelease.Announced(
+        UpcomingRelease(
+            id = "news", source = ReleaseSource.AUTHOR, format = BookFormat.BOOK, title = title, authors = listOf("Martha Wells"),
+            date = "2026-12-10", coverURL = null, seriesName = null, volume = null, author = null, sagaRating = null, sagaFavorite = false,
+        ),
+    )
+
+    @Test
+    fun `a release taken from the hero is taken back by its capsule`() = runBlocking {
+        val calls = mutableListOf<String>()
+        val viewModel = HomeViewModel(client(calls = calls), scope = this, caching = false)
+        val release = news("Platform Decay")
+
+        assertTrue(viewModel.take(release, RecommendationTake.Add(CopiedStatus.READ, BookFormat.AUDIOBOOK)))
+        assertTrue(viewModel.take(release, null))
+        assertTrue(viewModel.take(release, RecommendationTake.Wish(ReleaseFormat.BOOK)))
+        assertTrue(viewModel.take(release, null))
+        assertEquals(listOf("add Platform Decay AUDIOBOOK READ", "delete book-1", "wish Platform Decay BOOK", "unwish wish-1"), calls)
+    }
+
+    @Test
+    fun `an edition awaited says so and may be given up, and nameless news offers nothing`() = runBlocking {
+        val calls = mutableListOf<String>()
+        val viewModel = HomeViewModel(client(calls = calls), scope = this, caching = false)
+        val edition = WishlistFixtures.wishlist.awaited.first()
+        val awaited = HomeRelease.Awaited(edition)
+
+        assertEquals(TakenState.Awaited(edition.format), awaited.awaitedState)
+        assertNull(awaited.draft)
+        assertTrue(viewModel.take(awaited, null))
+        assertEquals(listOf("stop ${edition.id}"), calls)
+        assertFalse(viewModel.take(news(null), RecommendationTake.Wish(ReleaseFormat.BOOK)))
     }
 
     @Test

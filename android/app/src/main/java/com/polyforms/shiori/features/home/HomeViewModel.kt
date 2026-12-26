@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.friends.ReceivedRecommendation
 import com.polyforms.shiori.features.home.components.organisms.RecommendationTake
 import androidx.compose.runtime.getValue
@@ -228,6 +229,44 @@ class HomeViewModel(
         if (isCancellation(error)) throw error
         actionError = reportError(error)
         false
+    }
+
+    /** What the hero's "+ Ajouter" made of each release, with the id of what it made, which its capsule takes back. */
+    private val releaseTakes = mutableMapOf<String, Pair<RecommendationTake, String>>()
+
+    /**
+     * A choice from a release's "+ Ajouter", or null when its capsule takes the last one back: what
+     * was made here, or the edition awaited before. Answers whether the server took it.
+     */
+    suspend fun take(release: HomeRelease, choice: RecommendationTake?): Boolean {
+        try {
+            if (choice != null) {
+                val draft = release.draft ?: return false
+                releaseTakes[release.id] = choice to when (choice) {
+                    is RecommendationTake.Add ->
+                        client.addBook(draft.taken(choice.format, if (choice.status == CopiedStatus.READ) ReadingStatus.READ else ReadingStatus.TO_READ))
+                    is RecommendationTake.Wish -> client.wish(draft.wished(choice.format))
+                    is RecommendationTake.AwaitEdition -> client.awaitEdition(draft, choice.format)
+                }
+                return true
+            }
+            val made = releaseTakes[release.id]
+            if (made != null) {
+                when (made.first) {
+                    is RecommendationTake.Add -> client.deleteBook(made.second)
+                    is RecommendationTake.Wish -> client.removeWish(made.second)
+                    is RecommendationTake.AwaitEdition -> client.stopAwaiting(made.second)
+                }
+                releaseTakes.remove(release.id)
+            } else if (release is HomeRelease.Awaited) {
+                client.stopAwaiting(release.edition.id)
+            }
+            return true
+        } catch (error: Exception) {
+            if (isCancellation(error)) throw error
+            actionError = reportError(error)
+            return false
+        }
     }
 
     /** The hero's eye on a friend's recommendation: it stays on the page, black and white, until the reader leaves it. */

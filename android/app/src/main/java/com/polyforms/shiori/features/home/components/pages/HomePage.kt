@@ -209,6 +209,8 @@ fun HomePage(
     recommendations: List<ReceivedRecommendation> = emptyList(),
     /** A choice from a friend's recommendation's "+ Ajouter", or null when it is taken back. Answers whether the server took it. */
     onTakeRecommendation: suspend (ReceivedRecommendation, RecommendationTake?) -> Boolean = { _, _ -> true },
+    /** A choice from a release's "+ Ajouter", or null when its capsule takes it back. Answers whether the server took it. */
+    onTakeRelease: suspend (HomeRelease, RecommendationTake?) -> Boolean = { _, _ -> true },
     /** The wishlist's latest books, under the pile, and how many it holds. */
     wishes: LatestWishes = LatestWishes(),
     /** Changed when a release alert is tapped: the page goes back to its top and the hero turns to the release it told. */
@@ -293,6 +295,7 @@ fun HomePage(
                         onUndismissPrompt = { onAction(HomeAction.UndismissPrompt(it)) },
                         onOpenRecommendation = { onAction(HomeAction.OpenRecommendation(it)) },
                         onTakeRecommendation = onTakeRecommendation,
+                        onTakeRelease = onTakeRelease,
                         onDismissRecommendation = { recommendation, dismissed -> onAction(HomeAction.DismissRecommendation(recommendation, dismissed)) },
                         onOpenAuthor = { onAction(HomeAction.OpenAuthor(it)) },
                         backdropCover = dashboard.leadCoverURL,

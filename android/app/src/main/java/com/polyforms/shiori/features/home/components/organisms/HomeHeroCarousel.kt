@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import com.polyforms.shiori.features.home.awaitedState
+import com.polyforms.shiori.features.home.draft
+import com.polyforms.shiori.features.home.takenFormats
+import com.polyforms.shiori.shared.components.styles.FitsOrElse
 import com.polyforms.shiori.shared.components.styles.pageInk
 import com.polyforms.shiori.shared.components.styles.heroInk
 import java.time.Instant
@@ -330,6 +334,11 @@ fun HomeHeroCarousel(
      * back. Answers whether the server took it: the button changes only then.
      */
     onTakeRecommendation: suspend (ReceivedRecommendation, RecommendationTake?) -> Boolean = { _, _ -> true },
+    /**
+     * A choice from a release's "+ Ajouter", or null when its capsule takes it back. Answers whether
+     * the server took it: the button changes only then.
+     */
+    onTakeRelease: suspend (HomeRelease, RecommendationTake?) -> Boolean = { _, _ -> true },
     /** The closed eye on a recommendation: turned down, or taken back. */
     onDismissRecommendation: (ReceivedRecommendation, Boolean) -> Unit = { _, _ -> },
     /** A release's author line: the author's page. */
@@ -399,6 +408,33 @@ fun HomeHeroCarousel(
                 refusedRecommendations[id] = (refusedRecommendations[id] ?: 0) + 1
             }
             workingRecommendations.remove(id)
+        }
+    }
+    // What the reader just made of each release from its "+ Ajouter", as for a recommendation: null
+    // kept once taken back.
+    val takenReleases = remember { mutableStateMapOf<String, TakenState?>() }
+    val workingReleases = remember { mutableStateMapOf<String, Boolean>() }
+    val refusedReleases = remember { mutableStateMapOf<String, Int>() }
+    // The choice made here, or the edition it awaited already.
+    fun taken(release: HomeRelease): TakenState? =
+        if (release.id in takenReleases) takenReleases[release.id] else release.awaitedState
+    // As a recommendation's: said once the menu folded, sent behind it without a ring; refused, the
+    // button goes back and shakes.
+    fun take(release: HomeRelease, choice: RecommendationTake?) {
+        val id = release.id
+        if (workingReleases[id] == true) return
+        workingReleases[id] = true
+        val had = id in takenReleases
+        val before = takenReleases[id]
+        scope.launch {
+            val accepted = async { onTakeRelease(release, choice) }
+            if (choice != null) delay(com.polyforms.shiori.shared.components.molecules.ADD_MENU_FOLD_MS)
+            takenReleases[id] = choice?.taken
+            if (!accepted.await()) {
+                if (had) takenReleases[id] = before else takenReleases.remove(id)
+                refusedReleases[id] = (refusedReleases[id] ?: 0) + 1
+            }
+            workingReleases.remove(id)
         }
     }
     // The eye, or the greyed "+ Ajouter": turned down, or taken back.
@@ -498,28 +534,30 @@ fun HomeHeroCarousel(
                                 Spacer(Modifier.weight(1f))
                             }
                             is HomeHeroItem.Release -> {
-                                HeroButton(L("Voir la sortie"), "calendar") { onOpenRelease(item.release) }
-                                // A release the reader wants out of the line says so in words: the
-                                // barred eye alone read as "not interested" on a discovery. Pressed, it
-                                // turns white and stays until the reader leaves the page; pressed
-                                // again, it comes back.
-                                val isSeen = seen[item.release.id] == true
-                                ActionButton(
-                                    {
-                                        if (isSeen) {
-                                            seen.remove(item.release.id)
-                                            onUnseeRelease(item.release)
+                                val release = item.release
+                                val done = taken(release)
+                                ReleaseButtons(
+                                    release,
+                                    done = done,
+                                    isSeen = seen[release.id] == true,
+                                    refusals = refusedReleases[release.id] ?: 0,
+                                    onOpen = { onOpenRelease(release) },
+                                    // A choice made here is taken back from here, and so is an edition
+                                    // awaited before: its capsule offers to stop awaiting it.
+                                    onUndo = if (done != null) ({ take(release, null) }) else null,
+                                    onTake = { take(release, it) },
+                                    onSee = { hide ->
+                                        if (hide) {
+                                            seen[release.id] = true
+                                            onSeeRelease(release)
                                         } else {
-                                            seen[item.release.id] = true
-                                            onSeeRelease(item.release)
+                                            seen.remove(release.id)
+                                            onUnseeRelease(release)
                                         }
                                     },
-                                    fill = if (isSeen) ActionFill.WHITE else ActionFill.GLASS,
-                                    size = ActionSize.LARGE,
-                                    contentDescription = if (isSeen) L("Afficher à nouveau") else L("Ne plus afficher"),
-                                ) { ActionLabel(if (isSeen) L("Masquée") else L("Ne plus afficher"), "eye.slash", ActionSize.LARGE.side) }
-                                // The row keeps to the left edge, as the discovery's does.
-                                Spacer(Modifier.weight(1f))
+                                    // The row keeps to the left edge, as the discovery's does.
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                             is HomeHeroItem.Discovery -> {
                                 // "Découvrir" at its own width, white, the row to the left as on a friend's
@@ -582,6 +620,67 @@ private fun HeroPagerDots(count: Int, pager: PagerState, modifier: Modifier = Mo
             Box(Modifier.size(width, dotsHeight).background(pageInk(if (on) 0.95f else 0.4f), CircleShape))
         }
     }
+}
+
+/**
+ * "Voir la sortie", white, then "+ Ajouter" on glass with the menu every book the reader does not
+ * hold opens, then the closed eye alone, which takes the release out of the line; all three to the
+ * left. "+ Ajouter" in words where the row holds it, the round "+" where it does not.
+ */
+@Composable
+private fun ReleaseButtons(
+    release: HomeRelease,
+    done: TakenState?,
+    isSeen: Boolean,
+    refusals: Int,
+    onOpen: () -> Unit,
+    onUndo: (() -> Unit)?,
+    onTake: (RecommendationTake) -> Unit,
+    onSee: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    @Composable
+    fun Buttons(isRound: Boolean) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            HeroButton(L("Voir la sortie"), "calendar", onClick = onOpen)
+            AddMenuButton(
+                bookAddMenu(
+                    formats = release.takenFormats,
+                    owned = false,
+                    awaitable = emptyList(),
+                    wished = false,
+                    onAdd = { status, format -> onTake(RecommendationTake.Add(status, format)) },
+                    onWish = { format -> onTake(RecommendationTake.Wish(format)) },
+                    onAwait = { format -> onTake(RecommendationTake.AwaitEdition(format)) },
+                ),
+                Modifier.testTag("home-release-add"),
+                size = AddMenuSize.PAGE,
+                isRound = isRound,
+                isGlass = true,
+                saysDoneByIcon = isRound,
+                done = done,
+                isDisabled = done == null && release.draft == null,
+                refusals = refusals,
+                onUndo = onUndo,
+            )
+            // Pressed, it fills white and stays until the reader leaves the page; pressed again, the
+            // release comes back.
+            ActionToggle(
+                isOn = isSeen,
+                symbol = "eye.slash",
+                turnOnLabel = L("Ne plus afficher"),
+                turnOffLabel = L("Afficher à nouveau"),
+                modifier = Modifier.testTag("home-release-seen"),
+                size = AddMenuSize.PAGE.height,
+                gesture = IconGesture.BLINK,
+            ) { onSee(it) }
+        }
+    }
+    FitsOrElse(
+        // The row at its full width, never drawn: a fresh one per state, so nothing in it ever plays.
+        probe = { androidx.compose.runtime.key(done, isSeen) { Buttons(isRound = false) } },
+        modifier = modifier,
+    ) { fits -> Buttons(isRound = !fits) }
 }
 
 /** A hero page's first action: white, 50 high, as wide as the room beside the round buttons. */
