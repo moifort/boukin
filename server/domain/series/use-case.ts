@@ -1,4 +1,3 @@
-import { AdminCommand } from '~/domain/admin/command'
 import { AnalyticsUseCase } from '~/domain/analytics/use-case'
 import { inSagaOrder, readVolumeNumbersOf, shelfDateOf } from '~/domain/book/business-rules'
 import { BookCommand, type NewBook } from '~/domain/book/command'
@@ -570,7 +569,7 @@ export namespace SeriesUseCase {
     const source = catalogueAskedFor(sagaKey, held, proposed)
     if (!source) return undefined
 
-    const { series: catalogued, usage } = await ScanCommand.catalogueSeries(
+    const { series: catalogued } = await ScanCommand.catalogueSeries(
       sagaKey,
       source.name,
       source.author,
@@ -579,12 +578,6 @@ export namespace SeriesUseCase {
     )
     const series =
       catalogued && edition ? await withWatchWrittenIn(catalogued, edition) : catalogued
-    // Telemetry: the catalogue is already built, so a failed counter write is
-    // logged rather than turned into an error the reader has to read.
-    if (usage)
-      await AdminCommand.recordCatalogueUsage(usage).catch((error) =>
-        logger.warn('AI usage not recorded', { error }),
-      )
     // The dashboard measures a saga against its catalogue, and this saga had
     // none until now: flagged here, or the progress bar would wait for the next
     // unrelated book write to appear.

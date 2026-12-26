@@ -52,8 +52,7 @@ The e2e build signs the test readers in by **Firebase email and password** inste
     failed). `run.sh` refuses to start if a flow names Android's A, and
     `common/delete-account.yaml` deletes only a profile named `E2E-iOS`.
   - The iOS reader must be in `TEST_USER_EMAILS` (the repository variable the Deploy
-    workflow hands the server): Premium, out of the admin metrics, and let in by the password
-    guard.
+    workflow hands the server): Premium, and let in by the password guard.
 - **The passwords** live in `~/Code/.shiori-e2e.env` (mode 600, never in the repository).
   `run.sh` writes them into `ios/Shiori/Shared/E2ESecrets.swift` (gitignored) before the
   build, so they never travel as a launch argument that Maestro would print in its logs.

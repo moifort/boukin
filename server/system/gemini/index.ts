@@ -20,8 +20,6 @@ import { requireSubscriber } from '~/system/subscriber-gate'
  *  doubles on January 1st 2027 where this one holds. Same capabilities on all
  *  three things a scan needs — image input, a JSON schema, Google Search
  *  grounding — and there is no Lite at the 3.6 generation to compare against.
- *  What it costs is priced in `server/domain/admin/business-rules.ts`; changing
- *  the model here means changing the rates there.
  */
 const GEMINI_MODEL = 'gemini-3.5-flash-lite'
 

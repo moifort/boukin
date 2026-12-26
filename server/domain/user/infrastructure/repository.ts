@@ -2,7 +2,7 @@ import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import type { UserProfile } from '~/domain/user/types'
 import { db } from '~/system/firebase'
-import { deleteAuthUser, uidsOfEmails } from '~/system/identity'
+import { deleteAuthUser } from '~/system/identity'
 import {
   evictUserDocCache,
   readUserDoc,
@@ -40,21 +40,6 @@ export const findProfiles = async (userIds: readonly UserId[]): Promise<UserProf
 export const findAllProfiles = async (): Promise<UserProfile[]> =>
   (await profiles().get()).docs.map((doc) => doc.data()).filter(isProfile)
 
-// How many accounts have a profile — a Firestore count() aggregate, one billed
-// query round-trip however large the collection grows, never a scan. Filters
-// out bare `{ libraryVersion }` markers written before onboarding completes.
-export const countProfiles = async (): Promise<number> => {
-  const snap = await profiles().where('userId', '!=', '').count().get()
-  return snap.data().count
-}
-
-// How many accounts completed onboarding on or after a moment — a count()
-// aggregate on a single-field range, which Firestore indexes on its own.
-export const countProfilesSince = async (since: Date): Promise<number> => {
-  const snap = await profiles().where('onboardingCompletedAt', '>=', since).count().get()
-  return snap.data().count
-}
-
 export const saveProfile = async (profile: UserProfile): Promise<UserProfile> => {
   // Merge so a `libraryVersion` stamped before onboarding completes survives.
   await profiles().doc(profile.userId).set(withoutAbsentFields(profile), { merge: true })
@@ -65,8 +50,8 @@ export const saveProfile = async (profile: UserProfile): Promise<UserProfile> =>
   return profile
 }
 
-// Change the first name alone, on the profile as it stands: the avatar, the
-// admin flag and the onboarding date are left as they are.
+// Change the first name alone, on the profile as it stands: the avatar and the
+// onboarding date are left as they are.
 export const renameProfile = async (
   userId: UserId,
   firstName: UserProfile['firstName'],
@@ -120,7 +105,3 @@ export const removeProfile = async (userId: UserId): Promise<void> => {
 export const removeAuthUser = async (userId: UserId): Promise<void> => {
   await deleteAuthUser(userId)
 }
-
-// The accounts behind these sign-in emails, as the auth provider knows them.
-export const findIdsByEmail = async (emails: readonly string[]): Promise<UserId[]> =>
-  (await uidsOfEmails(emails)).map((uid) => uid as UserId)

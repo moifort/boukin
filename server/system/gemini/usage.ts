@@ -1,5 +1,5 @@
 /** What a model call consumed, and how grounded calls are billed: the figures
- *  the scan metrics, the admin's price and the switch to Claude read. */
+ *  the usage log and the switch to Claude read. */
 
 /** What one Gemini step consumed. Thinking tokens bill at the output rate and
  *  are the largest line on a scan, so they are kept apart rather than folded

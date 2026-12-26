@@ -1,5 +1,4 @@
 import type { KindleCredentials, KindleTitle } from 'kindle-api-ts'
-import { AdminCommand } from '~/domain/admin/command'
 import { AnalyticsUseCase } from '~/domain/analytics/use-case'
 import {
   kindleMoveOf,
@@ -423,17 +422,13 @@ const readingsOf = async (
   const answers = await Promise.all(
     batches.map(async (batch) => {
       try {
-        const { value, usage } = await readTitles(
+        const { value } = await readTitles(
           batch.map((title) => ({
             asin: title.asin,
             title: title.title,
             author: title.authors[0],
           })),
         )
-        if (usage)
-          await AdminCommand.recordEnrichmentUsage(usage).catch((error) =>
-            logger.warn('Kindle title reading usage could not be recorded', { error }),
-          )
         return value.books ?? []
       } catch (error) {
         // A caller without Premium is refused the model: its titles fall back on the

@@ -19,7 +19,6 @@ mock.module('~/system/object-store', () => ({
 }))
 mock.module('~/system/identity', () => ({
   deleteAuthUser: async () => undefined,
-  uidsOfEmails: async () => [],
 }))
 
 const { schema } = await import('~/domain/shared/graphql/schema')

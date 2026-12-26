@@ -23,7 +23,7 @@ private let offline = NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConne
 
 private func launchState(completed: Bool = true, premium: Bool = true, firstName: String = "Léa") -> LaunchState {
     LaunchState(
-        firstName: firstName, avatar: .tinted(.allCases[0]), onboardingCompleted: completed, isAdmin: false,
+        firstName: firstName, avatar: .tinted(.allCases[0]), onboardingCompleted: completed,
         entitlement: EntitlementState(isPremium: premium, appAccountToken: nil, productId: nil, expiresOn: nil),
         quota: QuotaState(
             isPremium: premium, used: 0, limit: 10, remaining: 10, welcomeRemaining: 0,
@@ -35,7 +35,7 @@ private func launchState(completed: Bool = true, premium: Bool = true, firstName
 private func memory(uid: String = "reader-1", completed: Bool = true) -> LaunchMemory {
     LaunchMemory(
         uid: uid, firstName: "Léa", avatar: .initials, onboardingCompleted: completed,
-        isAdmin: true, isPremium: true
+        isPremium: true
     )
 }
 
@@ -47,7 +47,6 @@ struct OnboardingGateTests {
         await gate.refresh(uid: "reader-1", subscriptions: plan)
         #expect(gate.state == .ready)
         #expect(gate.firstName == "Léa")
-        #expect(gate.isAdmin)
         #expect(plan.remembered == true)
     }
 
@@ -88,7 +87,6 @@ struct OnboardingGateTests {
         await gate.refresh(uid: "reader-1", subscriptions: plan)
         #expect(gate.state == .ready)
         #expect(gate.firstName == "Lea")
-        #expect(gate.isAdmin == false)
         #expect(plan.started?.isPremium == false)
         #expect(store.stored?.uid == "reader-1")
         #expect(store.stored?.isPremium == false)
@@ -132,7 +130,7 @@ struct OnboardingGateTests {
         let photo = URL(string: "https://example.com/a.jpg")!
         for avatar in [AccountAvatar.initials, .tinted(.allCases[0]), .hero(.allCases[0]), .photo(photo)] {
             let memory = LaunchMemory(
-                uid: "u", firstName: nil, avatar: avatar, onboardingCompleted: true, isAdmin: false, isPremium: nil
+                uid: "u", firstName: nil, avatar: avatar, onboardingCompleted: true, isPremium: nil
             )
             #expect(memory.avatar == avatar)
         }

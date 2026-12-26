@@ -13,139 +13,34 @@ let fake = resetFakeFirestore()
 
 beforeEach(() => {
   fake = resetFakeFirestore()
-})
-
-const execute = (source: string) => graphql({ schema, source, contextValue: { event: {}, userId } })
-
-const seedProfile = (admin: boolean) => {
+  // A profile the removal migration has not reached yet still carries the flag.
   fake.seed('users', userId, {
     userId,
     firstName: 'Thibaut',
     onboardingCompletedAt: new Date('2026-09-01T00:00:00.000Z'),
-    ...(admin ? { admin: true } : {}),
+    admin: true,
   })
-}
+})
 
-const month = new Date().toISOString().slice(0, 7)
-const [year, monthIndex] = month.split('-').map(Number) as [number, number]
-const daysInMonth = new Date(Date.UTC(year, monthIndex, 0)).getUTCDate()
+const execute = (source: string) => graphql({ schema, source, contextValue: { event: {}, userId } })
 
-const metricsQuery = `query {
-  adminMetrics {
-    costs {
-      geminiEur
-      infraEur
-      totalEur
-      projectedEur
-      previousMonthEur
-      changeVsPreviousMonth
-      billedThrough
-      days { day geminiEur infraEur }
-    }
-    sessions { day sessions }
-    totalUsers
-    newUsers
-    premiumTotal
-    premiumTrial
-    newPremium
-    revenueProceedsEur
-    revenueGrossEur
-    scans
-    cacheHits
-    searches
-    vision { promptTokens outputTokens thinkingTokens searches }
-    enrichment { promptTokens searches }
-    catalogue { promptTokens searches }
-    refreshedAt
-  }
-}`
+// The admin screen is gone, but installed builds still ask for both fields.
+describe('the deprecated admin fields', () => {
+  test('refuse the metrics to every caller, reading nothing', async () => {
+    const before = { docs: fake.docReads, queries: fake.queryReads }
 
-describe('who may read the admin metrics', () => {
-  test('an ordinary account is refused with FORBIDDEN', async () => {
-    seedProfile(false)
+    const result = await execute('query { adminMetrics { totalUsers } }')
 
-    const result = await execute(metricsQuery)
-
-    expect(result.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
     expect(result.data).toBeNull()
-  })
-
-  test('an account without any profile is refused too', async () => {
-    const result = await execute(metricsQuery)
-
     expect(result.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+    expect(fake.docReads - before.docs).toBe(0)
+    expect(fake.queryReads - before.queries).toBe(0)
   })
 
-  test('an admin account gets the payload before the first refresh has ever run', async () => {
-    seedProfile(true)
-
-    const result = await execute(metricsQuery)
+  test('say no account is an admin, a flagged one included', async () => {
+    const result = await execute('query { me { isAdmin } }')
 
     expect(result.errors).toBeUndefined()
-    expect(result.data?.adminMetrics).toMatchObject({
-      costs: null,
-      sessions: null,
-      totalUsers: 0,
-      newUsers: 0,
-      premiumTotal: 0,
-      premiumTrial: 0,
-      newPremium: 0,
-      revenueProceedsEur: null,
-      scans: 0,
-      cacheHits: 0,
-      searches: 0,
-      vision: { promptTokens: 0, searches: 0 },
-      catalogue: { promptTokens: 0, searches: 0 },
-      refreshedAt: null,
-    })
-  })
-
-  test('serves the month s bill, its projection and the sessions the projection holds', async () => {
-    seedProfile(true)
-    fake.seed('admin-metrics', 'current', {
-      totalUsers: 42,
-      newUsers: 6,
-      premium: { total: 5, monthly: 2, yearly: 3, trial: 1 },
-      newPremium: 2,
-      revenue: { month, proceedsEur: 12.4, grossEur: 17.9 },
-      costs: {
-        month,
-        days: [
-          { day: `${month}-02`, geminiEur: 0.5, infraEur: 0.25 },
-          { day: `${month}-01`, geminiEur: 1, infraEur: 0.25 },
-        ],
-      },
-      sessions: { month, days: [{ day: `${month}-01`, sessions: 14 }] },
-      refreshedAt: new Date(`${month}-03T04:00:00.000Z`),
-    })
-
-    const result = await execute(metricsQuery)
-
-    expect(result.errors).toBeUndefined()
-    expect(result.data?.adminMetrics).toMatchObject({
-      costs: {
-        geminiEur: 1.5,
-        infraEur: 0.5,
-        totalEur: 2,
-        // 2 € over the first two days, extended to every day of the month.
-        projectedEur: daysInMonth,
-        previousMonthEur: null,
-        changeVsPreviousMonth: null,
-        billedThrough: `${month}-02`,
-        days: [
-          { day: `${month}-01`, geminiEur: 1, infraEur: 0.25 },
-          { day: `${month}-02`, geminiEur: 0.5, infraEur: 0.25 },
-        ],
-      },
-      sessions: [{ day: `${month}-01`, sessions: 14 }],
-      totalUsers: 42,
-      newUsers: 6,
-      premiumTotal: 5,
-      premiumTrial: 1,
-      newPremium: 2,
-      revenueProceedsEur: 12.4,
-      revenueGrossEur: 17.9,
-      refreshedAt: `${month}-03T04:00:00.000Z`,
-    })
+    expect(result.data?.me).toEqual({ isAdmin: false })
   })
 })

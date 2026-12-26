@@ -1,38 +1,10 @@
-# Refreshes the admin metrics projection (user counts, subscribers, App Store
-# revenue, GCP bill) once a day, before anyone in France is awake. The endpoint
-# is idempotent. Every job here calls /admin/* with an ID token minted for the
-# invoker account (admin-callers.tf): no secret in any job's configuration.
-resource "google_cloud_scheduler_job" "refresh_admin_metrics" {
-  project   = google_project.this.project_id
-  region    = var.region
-  name      = "refresh-admin-metrics"
-  schedule  = "0 6 * * *"
-  time_zone = "Europe/Paris"
-
-  # The refresh calls App Store Connect (~30 daily reports) and BigQuery; give
-  # it the function's full 180s rather than the scheduler's shorter default.
-  attempt_deadline = "180s"
-
-  retry_config {
-    retry_count = 3
-  }
-
-  http_target {
-    http_method = "POST"
-    uri         = "${google_cloud_run_v2_service.server.uri}/admin/refresh-metrics"
-    oidc_token {
-      service_account_email = google_service_account.admin_invoker.email
-      audience              = local.self_url
-    }
-  }
-
-  depends_on = [google_project_service.apis]
-}
+# Every job here calls /admin/* with an ID token minted for the invoker account
+# (admin-callers.tf): no secret in any job's configuration.
 
 # Passes over every reader who left the Audible sync on, once a night: titles
 # bought since the last pass are catalogued, and imported books follow the
-# listening. Runs before the metrics refresh and well before anyone in France is
-# awake, so a reader wakes up to a library already up to date.
+# listening. Runs well before anyone in France is awake, so a reader wakes up
+# to a library already up to date.
 #
 # The endpoint answers 200 even when a reader's sync failed — the body carries
 # the counts — so a retry here means the whole population is read again, not one

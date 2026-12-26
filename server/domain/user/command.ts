@@ -8,7 +8,7 @@ export namespace UserCommand {
   // Persist the profile that marks onboarding done, in the language the app is
   // shown in on the phone that finishes it.
   // Called again on a finished profile it changes the first name alone: the
-  // avatar, the admin flag and the date onboarding was completed stay.
+  // avatar and the date onboarding was completed stay.
   export const completeOnboarding = async (
     userId: UserId,
     firstName: PersonName,

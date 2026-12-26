@@ -91,7 +91,7 @@ export const findByAppAccountToken = async (
   return snap.docs[0]?.data()
 }
 
-// The whole collection, for the admin metrics refresh and the scheduled passes. One document
+// The whole collection, for the scheduled passes. One document
 // per subscriber and store ever, so streaming it stays a small, single query.
 export const findAll = async (): Promise<Entitlement[]> =>
   (await entitlements().get()).docs.map((doc) => doc.data())

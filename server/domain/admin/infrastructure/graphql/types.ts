@@ -1,11 +1,50 @@
-import type {
-  AdminMetricsView,
-  AiStepUsage,
-  DailyCost,
-  DailySessions,
-  MonthCostsView,
-} from '~/domain/admin/types'
 import { builder } from '~/domain/shared/graphql/builder'
+import type { Day, Eur } from '~/domain/shared/types'
+
+// The shape `adminMetrics` answered with while the admin screen existed. The field
+// is deprecated and refuses every caller, so nothing builds these values any more:
+// the types stay only so the schema keeps what installed builds were compiled
+// against, and go with the field at the next removal of deprecations.
+
+type AiStepUsage = {
+  promptTokens: number
+  outputTokens: number
+  thinkingTokens: number
+  searches: number
+}
+
+type DailyCost = { day: Day; geminiEur: Eur; infraEur: Eur }
+
+type DailySessions = { day: Day; sessions: number }
+
+type MonthCostsView = {
+  geminiEur: Eur
+  infraEur: Eur
+  totalEur: Eur
+  projectedEur?: Eur
+  previousMonthEur?: Eur
+  changeVsPreviousMonth?: number
+  billedThrough?: Day
+  days: DailyCost[]
+}
+
+type AdminMetricsView = {
+  costs?: MonthCostsView
+  sessions?: DailySessions[]
+  totalUsers: number
+  newUsers: number
+  premium: { total: number; trial?: number }
+  newPremium: number
+  revenue?: { proceedsEur: Eur; grossEur: Eur }
+  scans: number
+  cacheHits: number
+  searches: number
+  vision: AiStepUsage
+  enrichment: AiStepUsage
+  catalogue: AiStepUsage
+  discovery: AiStepUsage
+  refreshedAt?: Date
+}
 
 const AiTokenUsageType = builder.objectRef<AiStepUsage>('AiTokenUsage').implement({
   description:

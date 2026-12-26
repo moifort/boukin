@@ -209,38 +209,6 @@
         }
       }
     },
-    "%@ brut" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ gross"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ brut"
-          }
-        }
-      }
-    },
-    "%@ d'infra" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ of infra"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ d'infra"
-          }
-        }
-      }
-    },
     "%@ et %@" : {
       "localizations" : {
         "en" : {
@@ -621,22 +589,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ vous le conseillent"
-          }
-        }
-      }
-    },
-    "%@ vs %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ vs %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ vs %2$@"
           }
         }
       }
@@ -1801,22 +1753,6 @@
         }
       }
     },
-    "+%lld ce mois" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+%lld this month"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+%lld ce mois"
-          }
-        }
-      }
-    },
     "+%lld pages" : {
       "localizations" : {
         "en" : {
@@ -2233,22 +2169,6 @@
         }
       }
     },
-    "Actualisation" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Refreshed"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualisation"
-          }
-        }
-      }
-    },
     "Actuel" : {
       "localizations" : {
         "en" : {
@@ -2293,22 +2213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adamsberg"
-          }
-        }
-      }
-    },
-    "Admin" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Admin"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Admin"
           }
         }
       }
@@ -3401,22 +3305,6 @@
         }
       }
     },
-    "Aucun jour facturé" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No billed day"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun jour facturé"
-          }
-        }
-      }
-    },
     "Aucun livre" : {
       "localizations" : {
         "en" : {
@@ -3989,22 +3877,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune lecture en cours"
-          }
-        }
-      }
-    },
-    "Aucune session" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No sessions"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune session"
           }
         }
       }
@@ -5013,22 +4885,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carl"
-          }
-        }
-      }
-    },
-    "Catalogue des sagas" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saga catalogue"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Catalogue des sagas"
           }
         }
       }
@@ -6937,38 +6793,6 @@
         }
       }
     },
-    "Coût du mois" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cost this month"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coût du mois"
-          }
-        }
-      }
-    },
-    "Coûts par jour" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Costs per day"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coûts par jour"
-          }
-        }
-      }
-    },
     "Critiques" : {
       "localizations" : {
         "en" : {
@@ -8377,22 +8201,6 @@
         }
       }
     },
-    "Enrichissement des scans" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan enrichment"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enrichissement des scans"
-          }
-        }
-      }
-    },
     "Entre deux lectures" : {
       "localizations" : {
         "en" : {
@@ -8597,54 +8405,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exporter ma bibliothèque"
-          }
-        }
-      }
-    },
-    "Facturation indisponible" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Billing unavailable"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Facturation indisponible"
-          }
-        }
-      }
-    },
-    "Facture, comptes et sessions" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bill, accounts and sessions"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Facture, comptes et sessions"
-          }
-        }
-      }
-    },
-    "Facturé jusqu'au %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Billed until %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Facturé jusqu'au %@"
           }
         }
       }
@@ -9013,54 +8773,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gaston Lagaffe"
-          }
-        }
-      }
-    },
-    "Gemini" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemini"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemini"
-          }
-        }
-      }
-    },
-    "Gemini / Infra" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemini / Infra"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemini / Infra"
-          }
-        }
-      }
-    },
-    "Gemini du mois" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemini this month"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemini du mois"
           }
         }
       }
@@ -10381,22 +10093,6 @@
         }
       }
     },
-    "Infra" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infra"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infra"
-          }
-        }
-      }
-    },
     "Initiales" : {
       "localizations" : {
         "en" : {
@@ -10745,22 +10441,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jeunesse"
-          }
-        }
-      }
-    },
-    "Jour" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Day"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jour"
           }
         }
       }
@@ -13609,22 +13289,6 @@
         }
       }
     },
-    "Métriques indisponibles" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metrics unavailable"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Métriques indisponibles"
-          }
-        }
-      }
-    },
     "Même livre" : {
       "localizations" : {
         "en" : {
@@ -15273,22 +14937,6 @@
         }
       }
     },
-    "Pas encore" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not yet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas encore"
-          }
-        }
-      }
-    },
     "Pas encore activées sur cet iPhone" : {
       "localizations" : {
         "en" : {
@@ -16873,38 +16521,6 @@
         }
       }
     },
-    "Recherches Google" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google searches"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recherches Google"
-          }
-        }
-      }
-    },
-    "Recherches Google par étape" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google searches by step"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recherches Google par étape"
-          }
-        }
-      }
-    },
     "Recherches récentes" : {
       "localizations" : {
         "en" : {
@@ -17477,22 +17093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revenir à « À lire » efface les dates de lecture et la progression à l'enregistrement."
-          }
-        }
-      }
-    },
-    "Revenus Premium" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Premium revenue"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revenus Premium"
           }
         }
       }
@@ -18341,70 +17941,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se poursuit en arrière-plan"
-          }
-        }
-      }
-    },
-    "Servis par le cache" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Served from cache"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Servis par le cache"
-          }
-        }
-      }
-    },
-    "Sessions" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions"
-          }
-        }
-      }
-    },
-    "Sessions indisponibles" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions unavailable"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions indisponibles"
-          }
-        }
-      }
-    },
-    "Sessions par jour" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions per day"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions par jour"
           }
         }
       }
@@ -20773,22 +20309,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une île, un meurtre et 107 heures pour sauver les derniers humains."
-          }
-        }
-      }
-    },
-    "Utilisateurs" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Users"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilisateurs"
           }
         }
       }
@@ -23725,22 +23245,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "−%@"
-          }
-        }
-      }
-    },
-    "≈ %@ fin de mois" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ %@ by month end"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ %@ fin de mois"
           }
         }
       }

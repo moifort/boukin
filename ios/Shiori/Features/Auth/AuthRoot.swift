@@ -62,7 +62,6 @@ struct AuthRoot: View {
         .environment(subscriptions)
         .environment(knownPeople)
         .onChange(of: accountID, initial: true) { knownPeople.open(for: accountID) }
-        .environment(\.isAdmin, gate.isAdmin)
         .environment(\.accountFirstName, gate.firstName)
         .environment(\.accountAvatar, gate.avatar)
         .environment(\.showAccountAvatar, ShowAccountAvatar { gate.showAvatar($0) })

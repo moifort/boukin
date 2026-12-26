@@ -1,3 +1,7 @@
+# The admin screen is gone from the iOS app and nothing here is called. The
+# document stays because the Android app generates from these documents and
+# still compiles its admin screen against it, until its catch-up ports the
+# removal; then it goes, with `me.isAdmin` in Onboarding.graphql.
 query AdminMetrics {
   adminMetrics {
     costs {
