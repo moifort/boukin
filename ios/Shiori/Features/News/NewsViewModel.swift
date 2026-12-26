@@ -46,7 +46,8 @@ final class NewsViewModel {
     private var heartWrites: [String: Task<Void, Never>] = [:]
     /// The hearts the server took on this visit, by person id.
     private var heartsKept: Set<String> = []
-    /// Discoveries and winners turned down: gone from the page at once.
+    /// The cards whose book was turned down, or taken from the card and not
+    /// taken back in time: gone from the page at once.
     private(set) var dismissed: Set<String> = []
     private(set) var isLoading = false
     private(set) var isLoadingMore = false
@@ -59,12 +60,19 @@ final class NewsViewModel {
     /// Rows whose book the reader just wished for or awaited, by the same
     /// keys, and the awaited editions just taken off the wish list.
     private(set) var wished = NewsWishes()
-    /// The wish each key's book became, so a second tap takes it back.
-    private var wishIds: [String: String] = [:]
-    /// The book a card's "+ Ajouter" put on the shelf, and the edition it
-    /// awaited, by the card's key: its capsule pressed takes them back.
-    private var bookIds: [String: String] = [:]
-    private var editionIds: [String: String] = [:]
+    /// What a card's "+ Ajouter" made of its book on the server.
+    private enum Made {
+        case wish(String)
+        case book(String)
+        case edition(String)
+    }
+    /// By the card's key: its capsule pressed takes it back.
+    private var made: [String: Made] = [:]
+    private let writes = WriteQueue()
+    /// The cards of a friend's book, a release or a prize that left once taken,
+    /// kept on the device: the server goes on telling them, as news, while it
+    /// drops a discovery or a popular book by itself.
+    private let leftStore: SeenReleases?
     private(set) var awaited: Set<String> = []
     private(set) var alertsSilenced = false
 
@@ -100,10 +108,12 @@ final class NewsViewModel {
 
     /// - Parameter caching: off in tests, which must neither read nor leave
     ///   a snapshot on disk, nor the day Amis was last opened.
-    init(client: NewsClient, caching: Bool = true) {
+    init(client: NewsClient, caching: Bool = true, leftStore: SeenReleases? = nil) {
         self.client = client
         defaults = caching ? .standard : nil
         cache = caching ? SnapshotCache<Snapshot>("news", version: 8) : nil
+        self.leftStore = leftStore ?? (caching ? SeenReleases.takenCards : nil)
+        dismissed = self.leftStore?.all ?? []
         friendsSeenAt = defaults?.object(forKey: Self.friendsSeenKey) as? Date
         ringsSeenAt = friendsSeenAt
         if let snapshot = cache?.read() {
@@ -190,13 +200,14 @@ final class NewsViewModel {
     // MARK: - Loading
 
     /// Each visit lights the rings of who moved since the last one, and lets
-    /// the cards turned down on the last one go.
+    /// the cards turned down or taken on the last one go.
     func loadOnAppear() async {
         markFriendsSeen()
         if !wished.turnedDown.isEmpty {
             dismissed.formUnion(wished.turnedDown)
             wished.forgetTurnedDown()
         }
+        leaveTaken()
         // The cards touched on the last visit go, and the server is asked
         // whether their news, or they again, take the place.
         let hadCards = !heldCards.isEmpty
@@ -232,14 +243,33 @@ final class NewsViewModel {
                 moreOnServer = first.hasMore
                 errorMessage = nil
             }
-            if case let .success(favourites) = favourites { liked = favourites }
-            if case let .success(dated) = dated { releases = dated }
-            if case let .success(voices) = voices { narratorNews = voices }
-            if case let .success(year) = year { yearReleases = year }
-            if case let .success(winners) = winners { awardSections = winners }
-            if case let .success(discoveries) = discoveries { suggestions = discoveries }
+            // A card whose book was just taken or turned down keeps its place
+            // while its button fills or drains, though the server no longer
+            // offers the book.
+            let taken = wished.takenHere.union(wished.turnedDown)
+            if case let .success(favourites) = favourites {
+                liked = favourites.keeping(liked.filter { taken.contains($0.bookId) }, asIn: liked)
+            }
+            if case let .success(dated) = dated {
+                releases = dated.keeping(releases.filter { taken.contains(NewsCard.upcoming($0).key) }, asIn: releases)
+            }
+            if case let .success(voices) = voices {
+                let held = narratorNews.filter { taken.contains(ReleasedItem.narrator($0, day: .now).id) }
+                narratorNews = voices.keeping(held, asIn: narratorNews)
+            }
+            if case let .success(year) = year {
+                let held = yearReleases.filter { taken.contains(ReleasedItem.release($0, day: .now).id) }
+                yearReleases = year.keeping(held, asIn: yearReleases)
+            }
+            if case let .success(winners) = winners { awardSections = keepingTaken(winners, taken) }
+            if case let .success(discoveries) = discoveries {
+                let held = suggestions.filter { taken.contains(NewsCard.suggestion($0).key) }
+                suggestions = discoveries.keeping(held, asIn: suggestions)
+            }
             if case let .success(wishlist) = wishlist { wishlistReleases = wishlist }
-            if case let .success(charts) = charts { acclaimed = charts }
+            if case let .success(charts) = charts {
+                acclaimed = charts.keeping(acclaimed.filter { taken.contains(NewsCard.acclaimed($0).key) }, asIn: acclaimed)
+            }
             if case let .success(missing) = missing {
                 var shown = missing
                 for kind in heldCards { shown[kind] = missingFavorites[kind] }
@@ -261,6 +291,14 @@ final class NewsViewModel {
         hasLoaded = true
         if case .success = first { saveSnapshot() }
         alertsSilenced = await silenced
+    }
+
+    private func keepingTaken(_ found: [AwardSection], _ taken: Set<String>) -> [AwardSection] {
+        found.map { section in
+            guard let shown = awardSections.first(where: { $0.id == section.id })?.winners else { return section }
+            let held = shown.filter { taken.contains(NewsCard.award($0).key) }
+            return AwardSection(genre: section.genre, winners: section.winners.keeping(held, asIn: shown))
+        }
     }
 
     func loadMore() async {
@@ -342,16 +380,52 @@ final class NewsViewModel {
         await wish(key: item.id) { try await $0.wishReleased(draft) }
     }
 
-    /// Shown wished at once, as the button's check answers the tap; back if
-    /// the server refused. The wish's id is kept for a second tap.
     private func wish(key: String, _ write: @escaping (NewsClient) async throws -> String) async {
-        wished.insert(key)
         let client = client
-        var wishId: String?
-        if await perform({ wishId = try await write(client) }) {
-            wishIds[key] = wishId
-        } else {
-            wished.remove(key)
+        await take(key, as: .wished) { .wish(try await write(client)) }
+    }
+
+    /// The choice said at once, once the menu has folded, and sent behind; back
+    /// if the server refused. What it made is kept for a second tap.
+    private func take(_ key: String, as state: TakenState, _ write: @escaping () async throws -> Made) async {
+        let sent = writes.send(key) { [self] in
+            await perform { made[key] = try await write() }
+        }
+        try? await Task.sleep(for: .addMenuFold)
+        withAnimation(.snappy) { wished.did(state, key) }
+        guard await writes.isRefused(sent, key) else { return }
+        withAnimation(.smooth) {
+            wished.takeBack(key)
+            wished.refuse(key)
+            // Refused after the card had left: it comes back.
+            bringBack(key)
+        }
+    }
+
+    /// The choice taken back at once, and undone on the server once it has it;
+    /// said again if the server refused.
+    private func takeBack(_ key: String, _ state: TakenState) async {
+        withAnimation(.snappy) {
+            wished.takeBack(key)
+            bringBack(key)
+        }
+        let client = client
+        let sent = writes.send(key, undoes: true) { [self] in
+            guard let made = made[key] else { return true }
+            let isUndone = await perform {
+                switch made {
+                case let .wish(id): try await client.removeWish(id)
+                case let .book(id): try await client.deleteBook(id)
+                case let .edition(id): try await client.stopAwaiting(id)
+                }
+            }
+            if isUndone { self.made[key] = nil }
+            return isUndone
+        }
+        guard await writes.isRefused(sent, key) else { return }
+        withAnimation(.snappy) {
+            wished.did(state, key)
+            wished.refuse(key)
         }
     }
 
@@ -394,13 +468,8 @@ final class NewsViewModel {
     func unwish(_ card: NewsCard) async {
         let key = card.key
         let client = client
-        if let wishId = wishIds[key] {
-            wished.remove(key)
-            if await perform({ try await client.removeWish(wishId) }) {
-                wishIds[key] = nil
-            } else {
-                wished.insert(key)
-            }
+        if writes.isBusy(key) || made[key] != nil {
+            await takeBack(key, .wished)
         } else if let editionId = card.awaitedEditionId {
             wished.drop(key)
             if !(await perform({ try await client.stopAwaiting(editionId) })) {
@@ -437,18 +506,41 @@ final class NewsViewModel {
         }
     }
 
-    /// A card out of the page: its eye was not taken back in time, or its
-    /// book was turned down on its own page. Back in it when that page takes
-    /// the refusal back. The server was told already.
+    /// A card out of the page: its eye, or what its "+ Ajouter" made of the
+    /// book, was not taken back in time, or its book was turned down on its own
+    /// page. Back in it when that page takes the refusal back. The server was
+    /// told already.
     func setHidden(_ hidden: Bool, _ card: NewsCard) {
         withAnimation(.smooth) {
             if hidden {
+                if wished.isTakenHere(card) { leave(card.key) }
                 dismissed.insert(card.key)
                 wished.reconsider(card.key)
             } else {
-                dismissed.remove(card.key)
+                bringBack(card.key)
             }
         }
+    }
+
+    /// The page left: the cards of the books taken go with the visit, but the
+    /// one whose own page opened, which still says and undoes the choice.
+    func leaveTaken(but opened: String? = nil) {
+        for key in wished.takenHere where key != opened {
+            leave(key)
+            dismissed.insert(key)
+        }
+    }
+
+    /// A card gone with its book taken. A friend's book, a release or a
+    /// prize stays away for good on this device; the server drops the others.
+    private func leave(_ key: String) {
+        wished.forget(key)
+        if !["suggestion-", "acclaimed-"].contains(where: key.hasPrefix) { leftStore?.see(key) }
+    }
+
+    private func bringBack(_ key: String) {
+        dismissed.remove(key)
+        leftStore?.unsee(key)
     }
 
     /// The eye pressed again in time: the book interests the reader after all, back in colour and kept.
@@ -502,13 +594,9 @@ final class NewsViewModel {
             let taken = book.draft.taken(as: format, status == .read ? .read : .toRead)
             add = { try await client.addReleased(taken) }
         }
-        var bookId: String?
-        if await perform({ bookId = try await add() }) {
-            bookIds[card.key] = bookId
-            let isAudio = format == .audiobook
-            withAnimation(.snappy) {
-                wished.did(status == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio), card.key)
-            }
+        let isAudio = format == .audiobook
+        await take(card.key, as: status == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio)) {
+            .book(try await add())
         }
     }
 
@@ -539,36 +627,16 @@ final class NewsViewModel {
             let draft = book.draft
             write = { try await client.awaitReleased(draft, format, .discovery) }
         }
-        var editionId: String?
-        if await perform({ editionId = try await write() }) {
-            editionIds[card.key] = editionId
-            withAnimation(.snappy) { wished.did(.awaited(format), card.key) }
-        }
+        await take(card.key, as: .awaited(format)) { .edition(try await write()) }
     }
 
     /// A card's capsule pressed: what its "+ Ajouter" did is taken back, and
     /// "+ Ajouter" comes back.
     func undo(_ card: NewsCard, isWished: Bool) async {
-        let key = card.key
         switch wished.state(of: card, isWished: isWished) {
-        case .wished:
-            await unwish(card)
-        case .toRead, .read:
-            guard let bookId = bookIds[key] else { return }
-            let client = client
-            if await perform({ try await client.deleteBook(bookId) }) {
-                bookIds[key] = nil
-                withAnimation(.snappy) { wished.did(nil, key) }
-            }
-        case .awaited:
-            guard let editionId = editionIds[key] else { return }
-            let client = client
-            if await perform({ try await client.stopAwaiting(editionId) }) {
-                editionIds[key] = nil
-                withAnimation(.snappy) { wished.did(nil, key) }
-            }
-        case .owned, nil:
-            return
+        case .wished: await unwish(card)
+        case let state? where state != .owned: await takeBack(card.key, state)
+        default: return
         }
     }
 

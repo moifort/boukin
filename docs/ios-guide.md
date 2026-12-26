@@ -600,6 +600,13 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   back, and then the hero's page or the large card leaves its line, a book's own page closes. It
   drains only while in sight, no sheet over it, never under VoiceOver or Switch Control; leaving
   the tab drops the book at once. Refused by the server, even after it left, the book comes back. A new eye passes `hiding`.
+  A choice made of "+ Ajouter" does the same on the hero and on a large card, the other way:
+  the eye leaves, the capsule says the choice in words and the white fills it from the leading
+  edge (`AddMenuButton(leaving:)`, `LeavingFill`), then the page or the card goes. A second tap
+  undoes it at once, without the dialog. Adding fills, hiding drains, never the reverse. Only a
+  choice made here counts down, never what the server already said of the book; the row stays
+  on screen through the reload its own write sets off (`keeping(_:asIn:)`). A book's own page
+  keeps the dialog and closes on nothing.
 - **A button that needs no answer acts at once**. Adding to a list,
   watching (« Guetter »), marking read, a favourite, a recommendation taken: the done state is
   drawn on the tap (after the menu folds, ≈450 ms), the request leaves behind it, and a refusal

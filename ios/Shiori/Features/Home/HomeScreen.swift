@@ -387,8 +387,9 @@ struct HomeScreen: View {
         switch detail {
         case .series: Task { await viewModel.load() }
         case let .discovery(suggestion):
-            // Turned down on its page: gone from the hero before it shows.
-            if viewModel.discoveryChoices.isTurnedDown(suggestion) { viewModel.hideFromHero(.discovery(suggestion)) }
+            // Turned down or taken on its page: gone from the hero before it shows.
+            let choices = viewModel.discoveryChoices
+            if choices.isTurnedDown(suggestion) || choices.isTakenHere(suggestion) { viewModel.hideFromHero(.discovery(suggestion)) }
             Task { await viewModel.loadDiscoveries() }
         // Added from its page: the hero lets it go.
         case .popular: Task { await viewModel.loadPopular() }

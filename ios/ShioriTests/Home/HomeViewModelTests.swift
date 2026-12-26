@@ -195,6 +195,139 @@ struct HomeViewModelTests {
         #expect(viewModel.recommendations.map(\.id) == [recommendation.id])
     }
 
+    @Test func recommendationTakenStaysThroughTheReloadUntilItsButtonHasFilled() async {
+        let recommendation = ReceivedRecommendation.preview
+        let awaited = Calls()
+        var client = HomeClient.preview
+        // The server drops it once something was made of it.
+        client.recommendations = { awaited.all.isEmpty ? [recommendation] : [] }
+        client.awaitRecommended = { _, _, _ in awaited.record("edition"); return "edition" }
+        let viewModel = HomeViewModel(client: client, caching: false)
+        await viewModel.load()
+
+        #expect(await viewModel.take(recommendation, .awaitEdition(.audiobook)))
+        await viewModel.load()
+        #expect(viewModel.recommendations.map(\.id) == [recommendation.id])
+
+        viewModel.hideFromHero(.recommendation(recommendation))
+        await viewModel.load()
+        #expect(viewModel.recommendations.isEmpty)
+    }
+
+    @Test func recommendationTakenLeavesWithThePage() async {
+        let recommendation = ReceivedRecommendation.preview
+        var client = HomeClient.preview
+        client.recommendations = { [recommendation] }
+        client.wishRecommended = { _, _, _ in "wish" }
+        let viewModel = HomeViewModel(client: client, caching: false)
+        await viewModel.load()
+
+        #expect(await viewModel.take(recommendation, .wish(.book)))
+        await viewModel.releaseTaken()
+
+        #expect(viewModel.recommendations.isEmpty)
+    }
+
+    @Test func recommendationWhoseTakeWasRefusedAfterItLeftLeadsAgain() async {
+        let recommendation = ReceivedRecommendation.preview
+        var client = HomeClient.preview
+        client.wishRecommended = { _, _, _ in throw Boom() }
+        let viewModel = HomeViewModel(client: client, caching: false)
+
+        #expect(await viewModel.take(recommendation, .wish(.book)) == false)
+        #expect(viewModel.recommendations.map(\.id) == [recommendation.id])
+    }
+
+    @Test func releaseTakenIsSeenOnceItLeaves() {
+        let suite = "home-taken-\(UUID().uuidString)"
+        let store = SeenReleases(defaults: { UserDefaults(suiteName: suite)! })
+        let viewModel = HomeViewModel(client: .preview, caching: false, seenStore: store)
+        let release = HomeRelease.volume(.preview)
+
+        viewModel.hideFromHero(.release(release))
+
+        #expect(viewModel.hiddenReleases == [release.id])
+        #expect(store.all == [release.id])
+    }
+
+    @Test func choiceTakenBackOnItsWayIsUndoneOnceTheServerHasIt() async {
+        let takes = HeroTakes()
+        let asked = Calls()
+        takes.take("page", .wish(.book)) { choice in
+            asked.record(choice == nil ? "undo" : "wish")
+            try? await Task.sleep(for: .milliseconds(600))
+            return true
+        }
+        await eventually { takes.isTakenHere("page") }
+
+        takes.take("page", nil) { choice in
+            asked.record(choice == nil ? "undo" : "wish")
+            return true
+        }
+        #expect(!takes.isTakenHere("page"))
+        // Chosen again before the first one was answered: sent last, and kept.
+        takes.take("page", .awaitEdition(.book)) { _ in
+            asked.record("await")
+            return true
+        }
+        await eventually { asked.all.count == 3 && takes.isTakenHere("page") }
+
+        #expect(asked.all == ["wish", "undo", "await"])
+        #expect(takes.state(of: "page", server: nil) == .awaited(.book))
+    }
+
+    @Test func choiceRefusedOnceTakenBackLeavesNothingToUndo() async {
+        let takes = HeroTakes()
+        let asked = Calls()
+        let answered = Flag()
+        takes.take("page", .wish(.book)) { _ in
+            while !answered.isOn { try? await Task.sleep(for: .milliseconds(10)) }
+            asked.record("wish")
+            return false
+        }
+        await eventually { takes.isTakenHere("page") }
+        takes.take("page", nil) { _ in
+            asked.record("undo")
+            return true
+        }
+        answered.isOn = true
+        await eventually { asked.all.count == 1 }
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(asked.all == ["wish"])
+        #expect(!takes.isTakenHere("page"))
+    }
+
+    @Test func releaseTakenAsThePageIsLeftIsSeenOnceAnswered() async {
+        let suite = "home-left-\(UUID().uuidString)"
+        let store = SeenReleases(defaults: { UserDefaults(suiteName: suite)! })
+        let answered = Flag()
+        var client = HomeClient.preview
+        client.wish = { _ in
+            while !answered.isOn { try await Task.sleep(for: .milliseconds(10)) }
+            return "wish"
+        }
+        let viewModel = HomeViewModel(client: client, caching: false, seenStore: store)
+        let release = HomeRelease.volume(.preview)
+
+        let taking = Task { await viewModel.take(release, .wish(.book)) }
+        try? await Task.sleep(for: .milliseconds(50))
+        await viewModel.releaseTaken()
+        answered.isOn = true
+
+        #expect(await taking.value)
+        #expect(store.all == [release.id])
+    }
+
+    @Test func rowsHeldKeepTheirOrderWhateverTheOrderTheyWereTakenIn() {
+        struct Row: Identifiable, Equatable { let id: String }
+        let shown = ["a", "b", "c", "d"].map(Row.init)
+
+        let kept = [shown[1], shown[3]].keeping([shown[2], shown[0]], asIn: shown)
+
+        #expect(kept == shown)
+    }
+
     @Test func failureOverNothingIsSaid() async {
         var client = HomeClient.preview
         client.dashboard = { throw Boom() }

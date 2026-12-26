@@ -12,7 +12,7 @@ enum NewsAction {
     case dismiss(NewsCard)
     /// The eye pressed again: in colour again.
     case reconsider(NewsCard)
-    /// Turned down and not taken back in time: the card leaves.
+    /// Turned down, or taken, and not taken back in time: the card leaves.
     case hide(NewsCard)
     /// A card's capsule pressed: what its "+ Ajouter" did is taken back.
     case undo(NewsCard, isWished: Bool)

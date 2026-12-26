@@ -36,12 +36,21 @@ struct NewsScreen: View {
                 .presentationDetents([.medium, .large])
             }
             .pushesPlayerBook()
+            // Left for another tab or a page pushed over it: the books taken
+            // leave while out of sight.
+            .onDisappear { viewModel.leaveTaken(but: openedRecording) }
         } detail: { detail in
             detailContent(detail)
         }
         .task { await viewModel.loadOnAppear() }
         .reloadsOnDataChange { await viewModel.load() }
         .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
+    }
+
+    /// The recording's page acts through this screen's model.
+    private var openedRecording: String? {
+        if case let .recording(card, _) = detail { return card.key }
+        return nil
     }
 
     @ViewBuilder

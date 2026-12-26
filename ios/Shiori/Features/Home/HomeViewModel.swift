@@ -83,6 +83,11 @@ final class HomeViewModel {
     private(set) var releases: [HomeRelease] = []
     /// The books friends recommended that lead the hero, the latest first.
     private(set) var recommendations: [ReceivedRecommendation] = []
+    /// The recommendations and the releases the reader took something of from
+    /// the hero: the server drops them, but they stay on screen until their
+    /// button has filled, or the reader leaves the page.
+    private var takenRecommendations: [ReceivedRecommendation] = []
+    private var takenReleases: [HomeRelease] = []
     /// The wishlist's latest books, the rail under the pile.
     private(set) var wishes = LatestWishes()
     /// The editions the reader awaits, out or not: the releases draw them,
@@ -201,7 +206,7 @@ final class HomeViewModel {
         }
         keep(releases: await releases, publish: false)
         if let fetched = await recommended {
-            withAnimation(.smooth) { recommendations = fetched }
+            withAnimation(.smooth) { recommendations = fetched.keeping(takenRecommendations, asIn: recommendations) }
         }
         keep(wishes: await wished)
         publishWidgets()
@@ -211,6 +216,9 @@ final class HomeViewModel {
     /// or nil to take the last one back. Answers whether the server took it.
     func take(_ recommendation: ReceivedRecommendation, _ choice: RecommendationTake?) async -> Bool {
         let friendId = recommendation.friendId, bookId = recommendation.bookId
+        if !takenRecommendations.contains(where: { $0.id == recommendation.id }) {
+            takenRecommendations.append(recommendation)
+        }
         do {
             switch choice {
             case let .add(status, format):
@@ -233,6 +241,7 @@ final class HomeViewModel {
             return true
         } catch {
             actionError = reportError(error)
+            leadAgain(recommendation)
             return false
         }
     }
@@ -245,6 +254,7 @@ final class HomeViewModel {
     /// the last one back: what was made here, or the edition awaited before.
     /// Says whether the server took it; the button changes only then.
     func take(_ release: HomeRelease, _ choice: RecommendationTake?) async -> Bool {
+        if !takenReleases.contains(where: { $0.id == release.id }) { takenReleases.append(release) }
         do {
             switch choice {
             case let .add(status, format):
@@ -268,10 +278,16 @@ final class HomeViewModel {
                 } else if case let .awaited(edition) = release {
                     try await client.stopAwaiting(edition.id)
                 }
+                // Taken back after the page had left: put forward again.
+                unsee(release)
             }
+            // The reader left the page before the server answered.
+            if choice != nil, !takenReleases.contains(where: { $0.id == release.id }) { seeForGood(release) }
             return true
         } catch {
             actionError = reportError(error)
+            // Refused after the page had left: it is put forward again.
+            if choice != nil { withAnimation(.smooth) { unsee(release) } }
             return false
         }
     }
@@ -294,12 +310,15 @@ final class HomeViewModel {
             return true
         } catch {
             actionError = reportError(error)
-            // Refused after the page had left: it leads again.
-            if dismissed, !recommendations.contains(where: { $0.id == recommendation.id }) {
-                withAnimation(.smooth) { recommendations.insert(recommendation, at: 0) }
-            }
+            if dismissed { leadAgain(recommendation) }
             return false
         }
+    }
+
+    /// Refused after the page had left: it leads again.
+    private func leadAgain(_ recommendation: ReceivedRecommendation) {
+        guard !recommendations.contains(where: { $0.id == recommendation.id }) else { return }
+        withAnimation(.smooth) { recommendations.insert(recommendation, at: 0) }
     }
 
     /// The dashboard, with the month's discoveries as they stand in the same
@@ -335,7 +354,7 @@ final class HomeViewModel {
     /// The releases replace the ones on screen and are kept for the next
     /// launch.
     private func keep(releases: [HomeRelease], publish: Bool) {
-        withAnimation(.smooth) { self.releases = releases }
+        withAnimation(.smooth) { self.releases = releases.keeping(takenReleases, asIn: self.releases) }
         if publish { publishWidgets() }
         if let cache = releasesCache { Task.detached { cache.write(releases) } }
     }
@@ -349,12 +368,7 @@ final class HomeViewModel {
     /// The line the server sent, with the books acted on since the page
     /// opened kept where they stood.
     private func show(popular found: [AcclaimedBook]) {
-        var books = found
-        for book in heldPopular where !books.contains(where: { $0.id == book.id }) {
-            let index = popular.firstIndex { $0.id == book.id } ?? books.count
-            books.insert(book, at: min(index, books.count))
-        }
-        withAnimation(.smooth) { popular = books }
+        withAnimation(.smooth) { popular = found.keeping(heldPopular, asIn: popular) }
     }
 
     /// The discoveries alone: read in the printed format, as Découvrir draws
@@ -418,13 +432,21 @@ final class HomeViewModel {
         taken.append(suggestion)
     }
 
-    /// The reader left the page: the discoveries they took and the releases
-    /// they saw leave the line, out of sight, before they come back.
+    /// The reader left the page: the books they took and the releases they saw
+    /// leave the line, out of sight, before they come back.
     func releaseTaken() async {
         heldReleases = []
         heldPrompts = []
-        recommendations.removeAll { dismissedRecommendations.contains($0.id) }
+        recommendations.removeAll {
+            dismissedRecommendations.contains($0.id) || recommendationTakes[$0.id] != nil
+        }
         dismissedRecommendations = []
+        takenRecommendations = []
+        if !takenReleases.isEmpty {
+            for release in takenReleases where releaseTakes[release.id] != nil { seeForGood(release) }
+            takenReleases = []
+            Task { await reloadReleases() }
+        }
         if !heldPopular.isEmpty {
             heldPopular = []
             Task { await loadPopular() }
@@ -434,15 +456,21 @@ final class HomeViewModel {
         await loadDiscoveries()
     }
 
-    /// A hero page whose eye was pressed and not taken back in time: it leaves
-    /// the line at once, the others held where they stand. The refusal itself
-    /// went out on the tap.
+    /// A hero page whose book was turned down, or taken, and not taken back in
+    /// time: it leaves the line at once, the others held where they stand. The
+    /// choice itself went out on the tap.
     /// The carousel animates it.
     func hideFromHero(_ item: HomeHeroItem) {
         switch item {
-        case let .release(release): heldReleases.remove(release.id)
+        case let .release(release):
+            takenReleases.removeAll { $0.id == release.id }
+            // Taken, it is seen too: the server may go on telling a release
+            // the reader wished for.
+            seeForGood(release)
         case let .prompt(prompt): heldPrompts.remove(prompt)
-        case let .recommendation(recommendation): recommendations.removeAll { $0.id == recommendation.id }
+        case let .recommendation(recommendation):
+            takenRecommendations.removeAll { $0.id == recommendation.id }
+            recommendations.removeAll { $0.id == recommendation.id }
         case let .popular(book):
             heldPopular.removeAll { $0.id == book.id }
             popular.removeAll { $0.id == book.id }
@@ -469,6 +497,12 @@ final class HomeViewModel {
         heldReleases.insert(release.id)
         seenReleases.insert(release.id)
         seenStore.see(release.id)
+    }
+
+    /// Seen, and out of the line at once.
+    private func seeForGood(_ release: HomeRelease) {
+        see(release)
+        heldReleases.remove(release.id)
     }
 
     /// A prompt turned down from the hero's closed eye: kept on the account,
@@ -503,13 +537,8 @@ final class HomeViewModel {
     /// opened put back where they stood.
     private func keepingTaken(_ found: MonthlyDiscoveries) -> MonthlyDiscoveries {
         guard !taken.isEmpty, let shown = discoveries?.suggestions else { return found }
-        var suggestions = found.suggestions
-        for suggestion in taken where !suggestions.contains(where: { $0.id == suggestion.id }) {
-            let index = shown.firstIndex { $0.id == suggestion.id } ?? suggestions.count
-            suggestions.insert(suggestion, at: min(index, suggestions.count))
-        }
         return MonthlyDiscoveries(
-            month: found.month, status: found.status, suggestions: suggestions,
+            month: found.month, status: found.status, suggestions: found.suggestions.keeping(taken, asIn: shown),
             needsRatings: found.needsRatings, booksNeeded: found.booksNeeded, booksRequired: found.booksRequired
         )
     }
@@ -728,7 +757,7 @@ final class HomeViewModel {
         } catch {
             actionError = reportError(error)
             // Refused after the page had left: it is asked again.
-            if choice == .notInterested, !(discoveries?.suggestions.contains { $0.id == suggestion.id } ?? false) {
+            if !(discoveries?.suggestions.contains { $0.id == suggestion.id } ?? false) {
                 Task { await loadDiscoveries() }
             }
             return false
@@ -770,7 +799,7 @@ final class HomeViewModel {
         } catch {
             actionError = reportError(error)
             // Refused after the page had left: it is asked again.
-            if choice == .notInterested, !popular.contains(where: { $0.id == book.id }) {
+            if !popular.contains(where: { $0.id == book.id }) {
                 Task { await loadPopular() }
             }
             return false

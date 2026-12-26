@@ -417,6 +417,86 @@ struct NewsViewModelTests {
         #expect(!viewModel.dismissed.contains(card.key))
     }
 
+    @Test func aCardWhoseBookWasTakenLeavesForGood() async {
+        let suite = "news-taken-\(UUID().uuidString)"
+        let store = SeenReleases(key: "news-taken-cards", defaults: { UserDefaults(suiteName: suite)! })
+        let viewModel = NewsViewModel(client: .preview, caching: false, leftStore: store)
+        let card = NewsCard.friend(FriendMove(lead: FeedEvent.previews[0], others: []))
+
+        await viewModel.wish(card)
+        #expect(viewModel.wished.isTakenHere(card))
+        #expect(!viewModel.dismissed.contains(card.key))
+
+        viewModel.setHidden(true, card)
+        #expect(viewModel.dismissed.contains(card.key))
+        #expect(!viewModel.wished.isTakenHere(card))
+
+        let nextLaunch = NewsViewModel(client: .preview, caching: false, leftStore: store)
+        #expect(nextLaunch.dismissed.contains(card.key))
+    }
+
+    @Test func aCardWhoseBookWasTakenLeavesOnTheNextVisit() async {
+        let viewModel = NewsViewModel(client: .preview, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.wish(card)
+        await viewModel.loadOnAppear()
+
+        #expect(viewModel.dismissed.contains(card.key))
+    }
+
+    @Test func aWishRefusedAfterItsCardLeftBringsItBack() async {
+        var client = NewsClient.preview
+        client.wishFriendBook = { _, _, _ in
+            try await Task.sleep(for: .milliseconds(900))
+            throw Boom()
+        }
+        let suite = "news-refused-\(UUID().uuidString)"
+        let store = SeenReleases(key: "news-taken-cards", defaults: { UserDefaults(suiteName: suite)! })
+        let viewModel = NewsViewModel(client: client, caching: false, leftStore: store)
+        let card = NewsCard.friend(FriendMove(lead: FeedEvent.previews[0], others: []))
+
+        let wish = Task { await viewModel.wish(card) }
+        await eventually { viewModel.wished.isTakenHere(card) }
+        viewModel.setHidden(true, card)
+        #expect(store.all == [card.key])
+        await wish.value
+
+        #expect(!viewModel.dismissed.contains(card.key))
+        #expect(store.all.isEmpty)
+        #expect(viewModel.wished.refusals(of: card) == 1)
+    }
+
+    /// The undo is said before the server answers, so the card's time cannot
+    /// run out meanwhile.
+    @Test func anAddTakenBackIsSaidAtOnceAndUndoneOnceTheServerHasIt() async {
+        let calls = Calls()
+        let answered = Flag()
+        var client = NewsClient.preview
+        client.addReleased = { _ in
+            while !answered.isOn { try await Task.sleep(for: .milliseconds(10)) }
+            calls.record("add")
+            return "book-1"
+        }
+        client.deleteBook = { calls.record($0) }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        let add = Task { await viewModel.add(card, .toRead, as: .book) }
+        await eventually { viewModel.wished.isTakenHere(card) }
+        let undo = Task { await viewModel.undo(card, isWished: false) }
+        await eventually { !viewModel.wished.isTakenHere(card) }
+        #expect(calls.all.isEmpty)
+
+        answered.isOn = true
+        await add.value
+        await undo.value
+
+        #expect(calls.all == ["add", "book-1"])
+        #expect(!viewModel.wished.isTakenHere(card))
+        #expect(!viewModel.dismissed.contains(card.key))
+    }
+
     @Test func aCardRefusedAfterItLeftComesBack() async {
         var client = NewsClient.preview
         client.dismissSuggestion = { _ in throw Boom() }

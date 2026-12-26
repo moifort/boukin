@@ -39,9 +39,10 @@ struct ActionToggle: View {
     @State private var turns = 0
     @State private var confirmsTurnOff = false
 
-    /// The button once on, where it hides what it belongs to: it widens into
-    /// « Masqué », whose white fill drains to say how long is left to take it
-    /// back.
+    /// The button once on, where it takes away what it belongs to: the eye
+    /// widens into « Masqué », whose white fill drains to say how long is left
+    /// to take it back; a choice made of "+ Ajouter" fills instead
+    /// (`LeavingFill`).
     struct Hiding {
         /// False where the row has no room for the word: the fill drains on
         /// the round button.
@@ -49,7 +50,7 @@ struct ActionToggle: View {
         /// Whether what it belongs to is on screen: the fill only drains
         /// under the reader's eyes, and starts over when they come back.
         var isShown = true
-        /// The time is up and the state still on: what it belongs to leaves.
+        /// The time is up and the choice stands: what it belongs to leaves.
         let onHidden: () -> Void
     }
 
@@ -123,47 +124,17 @@ struct ActionToggle: View {
 
 /// The label of a button that hides: the icon alone on glass while off; on,
 /// « Masqué » beside it over a white fill that drains towards the leading edge
-/// while the choice can be taken back, the ink inverted as it passes. Under
-/// VoiceOver or Switch Control nothing drains and nothing leaves by itself:
-/// a few seconds are too short to come back to the button.
+/// while the choice can be taken back.
 private struct HidingLabel<Icon: View>: View {
     let isOn: Bool
     let size: CGFloat
     let hiding: ActionToggle.Hiding
     @ViewBuilder let icon: Icon
 
-    /// The time to take the choice back, and the part of it the button takes
-    /// to widen, before the fill moves.
-    private static var delay: TimeInterval { 5 }
-    private static var widening: TimeInterval { 0.3 }
-
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
-    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlOn
-    @Environment(\.scenePhase) private var scenePhase
-    /// Scrolled out of sight, the fill waits.
-    @State private var isInSight = true
-    /// How much of the white is left.
-    @State private var remaining: CGFloat = 1
-
     var body: some View {
         label
             .background { Color.clear.glassEffect(.regular, in: .capsule) }
-            .overlay {
-                label
-                    .foregroundStyle(Color(.systemBackground))
-                    .background(Color.primary)
-                    .mask { Rectangle().scaleEffect(x: remaining, anchor: .leading) }
-                    .opacity(isOn ? 1 : 0)
-                    .clipShape(.capsule)
-                    .accessibilityHidden(true)
-            }
-            .onScrollVisibilityChange(threshold: 0.5) { isInSight = $0 }
-            .task(id: drains) { await drain() }
-    }
-
-    /// Only under the reader's eyes: the page shown, the app in front.
-    private var drains: Bool {
-        isOn && hiding.isShown && isInSight && scenePhase == .active && !isVoiceOverOn && !isSwitchControlOn
+            .overlay { LeavingFill(isOn: isOn, direction: .drains, hiding: hiding) { label } }
     }
 
     /// On a card, beside its small "+ Ajouter": the same type and margins.
@@ -182,19 +153,6 @@ private struct HidingLabel<Icon: View>: View {
         .fixedSize()
         .padding(.horizontal, isOn && hiding.showsWord ? (isSmall ? 10 : 16) : 0)
         .frame(minWidth: size, minHeight: size)
-    }
-
-    /// Taken back, or the page left, the task is cancelled: nothing leaves.
-    private func drain() async {
-        // Taken back, the white fades out as it stands.
-        if isOn { remaining = 1 }
-        guard drains else { return }
-        do {
-            try await Task.sleep(for: .seconds(Self.widening))
-            withAnimation(.linear(duration: Self.delay - Self.widening)) { remaining = 0 }
-            try await Task.sleep(for: .seconds(Self.delay - Self.widening))
-        } catch { return }
-        hiding.onHidden()
     }
 }
 

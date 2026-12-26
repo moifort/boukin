@@ -191,7 +191,8 @@ struct NewsLargeCard: View {
 /// tap taking it back. A book the reader holds already says "Ajouté". The
 /// eye turns the card black and white in one tap, « Masqué » draining until
 /// it leaves, in the room "+ Ajouter" gave up; a second brings the colour
-/// back.
+/// back. A choice made of "+ Ajouter" does the same the other way: the eye
+/// leaves, the capsule fills, then the card goes.
 struct NewsCardButtons: View {
     let card: NewsCard
     var isWished = false
@@ -202,6 +203,8 @@ struct NewsCardButtons: View {
 
     private var isTurnedDown: Bool { wishes.isTurnedDown(card) }
     private var done: TakenState? { wishes.state(of: card, isWished: isWished) }
+    /// On a page of its own nothing leaves.
+    private var isLeaving: Bool { size != .page && wishes.isTakenHere(card) }
 
     var body: some View {
         if !card.isKeptRelease { buttons }
@@ -210,14 +213,16 @@ struct NewsCardButtons: View {
     private var buttons: some View {
         HStack(spacing: 8) {
             if !isTurnedDown { addButton }
-            if card.isDismissable {
+            if card.isDismissable, !isLeaving {
                 NotInterestedToggle(isOn: isTurnedDown, size: size, hiding: .init { act(.hide(card)) }) { turnDown in
                     await onAction(turnDown ? .dismiss(card) : .reconsider(card))
                 }
                 .disabled(done != nil && !isTurnedDown)
                 .opacity(done != nil && !isTurnedDown ? 0.45 : 1)
+                .transition(.addMenuLeaving)
             }
         }
+        .animation(.snappy, value: isLeaving)
     }
 
     private var addButton: some View {
@@ -225,7 +230,9 @@ struct NewsCardButtons: View {
             // The size is spelled per instance of the generic button.
             size: size == .page ? .page : .card,
             done: done,
-            onUndo: done == .owned ? nil : { act(.undo(card, isWished: isWished)) }
+            refusals: wishes.refusals(of: card),
+            onUndo: done == .owned ? nil : { act(.undo(card, isWished: isWished)) },
+            leaving: isLeaving ? .init { act(.hide(card)) } : nil
         ) {
             BookAddMenuItems(
                 formats: formats,

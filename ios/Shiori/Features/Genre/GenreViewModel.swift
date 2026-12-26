@@ -18,8 +18,8 @@ final class GenreViewModel {
     /// Said only over an empty page.
     private(set) var errorMessage: String?
 
-    /// The content without the books turned down: gone once their eye has
-    /// drained, back if the server refused.
+    /// The content without the books turned down or taken: gone once their
+    /// button has drained or filled, back if the server refused.
     var shown: GenreContent {
         guard let offers = content.offers, !cards.dismissed.isEmpty else { return content }
         let gone = cards.dismissed
@@ -63,7 +63,8 @@ final class GenreViewModel {
 
     /// A book just added, wished for or turned down here keeps its place, its
     /// button saying so and taking it back, though the server no longer offers
-    /// it: a card leaving under the finger would move every one below.
+    /// it: the card leaves once its button has filled or drained, not before,
+    /// under the finger.
     private func keepingActedOn(_ fresh: [AcclaimedBook]) -> [AcclaimedBook] {
         let shown = content.offers?.popular ?? []
         let actedOn = shown.filter(isActedOn)

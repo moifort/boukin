@@ -88,6 +88,11 @@ enum TakenState: Equatable, Sendable {
 /// dialog hung on the capsule ("Retirer de la liste d'envies ?"), then undoes
 /// it and gives "+ Ajouter" back. A book held already says "Ajouté" with a check.
 ///
+/// Where a choice takes the book away — a page of the home's hero, a large
+/// card — the capsule says it over a white that fills from the leading edge
+/// for five seconds (`leaving`), then the page or the card goes. Until then a
+/// second tap undoes it at once, without the dialog.
+///
 /// Turned down (the closed eye beside it), the button greys but stays live:
 /// a tap says the book interests the reader after all, and takes the refusal
 /// back rather than opening the menu. Nothing it sends needs an answer: the
@@ -123,6 +128,10 @@ struct AddMenuButton<MenuItems: View>: View {
     /// A tap on the capsule: the choice taken back. Nil leaves it inert (a
     /// book held already).
     var onUndo: (() -> Void)? = nil
+    /// Set once a choice made here takes the book away: what leaves when the
+    /// white has filled the capsule. Nil where nothing leaves, a book's own
+    /// page or what the server says of the book.
+    var leaving: ActionToggle.Hiding? = nil
     @ViewBuilder let menu: () -> MenuItems
 
     /// Bumped as a choice is said: its icon plays its gesture then.
@@ -146,6 +155,13 @@ struct AddMenuButton<MenuItems: View>: View {
             .accessibilityHidden(done != nil)
             .accessibilityLabel("Ajouter")
             .accessibilityIdentifier("add-menu")
+            .overlay {
+                // Over the button rather than in it: white held inside a glass
+                // comes out grey.
+                if done != nil, let leaving {
+                    LeavingFill(isOn: true, direction: .fills, hiding: leaving) { label }
+                }
+            }
             .overlay { tapOverlay }
             .opacity(isDisabled ? 0.45 : 1)
             .animation(.bouncy(duration: 0.4), value: done)
@@ -165,7 +181,13 @@ struct AddMenuButton<MenuItems: View>: View {
 
     /// Round while it says nothing but its icon: the "+" beside a store, or
     /// a choice said by its icon alone.
-    private var isIconOnly: Bool { done == nil ? isRound : saysDoneByIcon }
+    /// Counting down, it says its word wherever the row holds it.
+    private var isIconOnly: Bool {
+        guard done != nil else { return isRound }
+        return leaving.map { !$0.showsWord } ?? saysDoneByIcon
+    }
+
+    private var isLeaving: Bool { done != nil && leaving != nil }
 
     /// A capsule drawn by the label itself (a circle is a capsule as wide as
     /// it is high), so the shape stretches rather than being swapped.
@@ -198,11 +220,18 @@ struct AddMenuButton<MenuItems: View>: View {
         .frame(minWidth: height, minHeight: height)
     }
 
+    /// Counting down, the tap is the way back itself: no dialog, which would
+    /// outlast the time it asks about.
+    private func undo(asks: Bool) {
+        guard let onUndo else { return }
+        if asks { confirmsUndo = true } else { onUndo() }
+    }
+
     /// Takes the tap once the menu has nothing to offer: a choice to take
     /// back.
     @ViewBuilder private var tapOverlay: some View {
         if let done {
-            Button { if onUndo != nil { confirmsUndo = true } } label: { Color.clear.contentShape(.capsule) }
+            Button { undo(asks: !isLeaving) } label: { Color.clear.contentShape(.capsule) }
                 .buttonStyle(.plain)
                 .allowsHitTesting(onUndo != nil)
                 .accessibilityLabel(Text(done.accessibilityTitle))
@@ -222,7 +251,8 @@ struct AddMenuButton<MenuItems: View>: View {
 }
 
 extension AnyTransition {
-    /// "+ Ajouter" leaving a row whose eye widens into « Masqué ».
+    /// "+ Ajouter" leaving a row whose eye widens into « Masqué », and the eye
+    /// leaving one whose "+ Ajouter" fills.
     static var addMenuLeaving: AnyTransition { .scale(scale: 0.6, anchor: .leading).combined(with: .opacity) }
 }
 
@@ -260,6 +290,8 @@ struct NotInterestedToggle: View {
         AddMenuButton(size: .page, done: .awaited(.book), onUndo: {}) { Button("À lire") {} }
         AddMenuButton(size: .page, isGlass: true) { Button("À lire") {} }
         AddMenuButton(size: .page, saysDoneByIcon: true, done: .wished, onUndo: {}) { Button("À lire") {} }
+        AddMenuButton(size: .page, done: .wished, onUndo: {}, leaving: .init {}) { Button("À lire") {} }
+        AddMenuButton(done: .awaited(.audiobook), onUndo: {}, leaving: .init {}) { Button("À lire") {} }
         AddMenuButton(done: .owned) { EmptyView() }
     }
     .padding()
