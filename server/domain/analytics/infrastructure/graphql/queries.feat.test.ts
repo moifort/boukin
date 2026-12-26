@@ -220,6 +220,40 @@ describe('the genre insights through the API', () => {
     expect(fake.batches.length).toBe(writes)
   })
 
+  test('offers to explore the genres the app language’s charts have five books for', async () => {
+    const chart = (id: string, genre: string, count: number) =>
+      fake.seed('acclaimed-charts', id, {
+        id,
+        language: 'en',
+        genres: [genre],
+        readAt: new Date(),
+        books: Array.from({ length: count }, (_, i) => ({
+          key: `book-${i}--author`,
+          title: `Book ${i}`,
+          authors: ['Author'],
+          language: 'en',
+          format: 'book',
+          stars: 4.5,
+          count: 1000,
+        })),
+      })
+    chart('en~romance', 'romance', 5)
+    chart('en~humor', 'humor', 4)
+    chart('fr~history', 'history', 5)
+    await addBook('title: "Les Fleurs du mal", status: TO_READ, genre: POETRY')
+    const reads = fake.docReads
+
+    const result = await execute('{ genreInsights { unexplored { genre pileCount } } }')
+
+    expect(result.errors).toBeUndefined()
+    expect((result.data?.genreInsights as { unexplored: unknown[] }).unexplored).toEqual([
+      { genre: 'POETRY', pileCount: 1 },
+      { genre: 'ROMANCE', pileCount: 0 },
+    ])
+    // The nine charts of the language, and the profile for that language.
+    expect(fake.docReads - reads).toBeLessThanOrEqual(11)
+  })
+
   test('counts a rated saga’s unrated finished volumes in the taste map and average rating', async () => {
     for (const volume of [1, 2, 3]) {
       await addBook(

@@ -3060,7 +3060,7 @@ type GenreInsights {
   tasteMap: [GenreTaste!]!
 
   """
-  The genres never finished, OTHER aside, those waiting on the pile first.
+  The genres never finished that open on something, six at most, OTHER aside: those waiting on the pile first, then those whose store chart acclaims at least five books the reader does not hold. Two genres one store chart answers for are never both listed.
   """
   unexplored: [UnexploredGenre!]!
 }
@@ -5229,9 +5229,14 @@ enum PushEnvironment {
 
 type Query {
   """
-  Découvrir’s « Populaires »: the books the store charts of the genres the reader reads most acclaim — 4.6 stars or more from at least 300 readers, the book itself, no later volume — in the app’s language, that the reader neither keeps nor turned down, one genre after the other, ten at most. Empty when the reader reads no genre enough.
+  Découvrir’s « Populaires »: the books the store charts of the genres the reader reads most acclaim — rated 4.5 stars or more by enough readers, the book itself, no later volume — in the app’s language, that the reader neither keeps nor turned down, one genre after the other, ten at most. Empty when the reader reads no genre enough.
+  
+  With a genre: the books its own chart acclaims, twenty at most, whether or not the reader reads it. Empty for a genre no chart answers for.
   """
-  acclaimedBooks: [AcclaimedBook!]!
+  acclaimedBooks(
+    """One genre’s chart, for its page, rather than the reader’s own genres."""
+    genre: Genre
+  ): [AcclaimedBook!]!
 
   """
   The reader's Audible connection, or null when there is none.
@@ -5283,8 +5288,15 @@ type Query {
 
   """
   The novels the latest ceremony of each literary award crowned, one section per genre the reader reads most — three at most, the most read first — in one format, with where their edition stands in the app’s language. A novel two genres’ awards crowned is in one section only: the genre whose own award crowned it, else the one read most. Empty when the reader reads no genre with awards enough.
+  
+  With a genre: its section alone, whether or not the reader reads it, or nothing.
   """
-  awardSections(format: ReleaseFormat!): [AwardSection!]!
+  awardSections(
+    format: ReleaseFormat!
+
+    """One genre’s awards, for its page, rather than the reader’s own genres."""
+    genre: Genre
+  ): [AwardSection!]!
 
   """
   One book of the reader library. Null when they do not own it.

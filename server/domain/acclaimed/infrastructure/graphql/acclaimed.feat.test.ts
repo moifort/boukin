@@ -95,4 +95,33 @@ describe('« Populaires »', () => {
     await ask('mutation { reconsiderAcclaimedBook(key: "silo--hugh-howey") }')
     expect((await ask(RAIL)).data?.acclaimedBooks).toHaveLength(1)
   })
+
+  test('lists one genre’s chart to a reader who never read it, and nothing without a chart', async () => {
+    fake.seed('acclaimed-charts', 'fr~romance', {
+      id: 'fr~romance',
+      language: 'fr',
+      genres: ['romance'],
+      readAt: new Date(),
+      books: [
+        {
+          key: 'fourth-wing--rebecca-yarros',
+          title: 'Fourth Wing',
+          authors: ['Rebecca Yarros'],
+          language: 'fr',
+          format: 'book',
+          stars: 5,
+          count: 721,
+        },
+      ],
+    })
+    const result = await ask(`{
+      romance: acclaimedBooks(genre: ROMANCE) { key genre }
+      poetry: acclaimedBooks(genre: POETRY) { key genre }
+    }`)
+    expect(result.errors).toBeUndefined()
+    expect(result.data as Record<string, unknown>).toEqual({
+      romance: [{ key: 'fourth-wing--rebecca-yarros', genre: 'ROMANCE' }],
+      poetry: [],
+    })
+  })
 })

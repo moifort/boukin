@@ -21,6 +21,7 @@ import type {
   SharedShelfToday,
   TimeZone,
   Trend,
+  UnexploredGenre,
   YearBook,
   YearCount,
 } from '~/domain/analytics/types'
@@ -614,6 +615,7 @@ const MAP_PLACES = 10
 export const genreInsightsOf = (
   books: readonly Book[],
   opinions: readonly SeriesOpinion[] = [],
+  explorable: ReadonlyMap<Genre, string> = new Map(),
 ): GenreInsights => {
   const read = books.filter(({ status }) => status === 'read')
   const readByGenre = byGenre(read)
@@ -635,13 +637,34 @@ export const genreInsightsOf = (
     longest: longestOf(readByGenre),
     fastest: fastestOf(readByGenre),
     mostDropped: mostDroppedOf(books),
-    unexplored: GENRES.filter((genre) => genre !== 'other' && !readByGenre.has(genre))
-      .map((genre) => ({
-        genre,
-        pileCount: books.filter((book) => book.status === 'to-read' && book.genre === genre).length,
-      }))
-      .sort((left, right) => right.pileCount - left.pileCount),
+    unexplored: unexploredOf(books, new Set(readByGenre.keys()), explorable),
   }
+}
+
+/** How many genres are offered to explore. */
+const MAX_UNEXPLORED = 6
+
+/** The genres never finished that open on something: those waiting on the
+ *  pile, the fullest first, then those a store chart answers for (`explorable`,
+ *  each genre's chart). One genre a chart, so no two open on the same books. */
+const unexploredOf = (
+  books: readonly Book[],
+  read: ReadonlySet<Genre>,
+  explorable: ReadonlyMap<Genre, string>,
+): UnexploredGenre[] => {
+  const waiting = byGenre(books.filter(({ status }) => status === 'to-read'))
+  const charts = new Set<string>()
+  return GENRES.filter((genre) => genre !== 'other' && !read.has(genre))
+    .map((genre) => ({ genre, pileCount: waiting.get(genre)?.length ?? 0 }))
+    .sort((left, right) => right.pileCount - left.pileCount)
+    .filter(({ genre, pileCount }) => {
+      const chart = explorable.get(genre)
+      if (chart === undefined) return pileCount > 0
+      if (charts.has(chart)) return false
+      charts.add(chart)
+      return true
+    })
+    .slice(0, MAX_UNEXPLORED)
 }
 
 /** The formats read, each with the genre it carries most. */

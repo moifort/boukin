@@ -1,4 +1,6 @@
 import type { WriteBatch } from 'firebase-admin/firestore'
+import { explorableChartsOf } from '~/domain/acclaimed/business-rules'
+import { AcclaimedQuery } from '~/domain/acclaimed/query'
 import {
   analyticsViewOf,
   dashboardOf,
@@ -29,6 +31,7 @@ import type { Book } from '~/domain/book/types'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { cataloguesOf } from '~/domain/series/business-rules'
 import { SeriesQuery } from '~/domain/series/query'
+import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import { objectStore } from '~/system/object-store'
 import { atomically } from '~/utils/firestore'
@@ -72,14 +75,19 @@ export namespace AnalyticsUseCase {
   }
 
   /** What the reader's genres say about their tastes. Two queries (library and
-   *  saga opinions), nothing stored: the page is opened rarely, and a stored
+   *  saga opinions) and the store charts of the app's language, for the genres
+   *  to explore; nothing stored: the page is opened rarely, and a stored
    *  copy would be marked stale by every write for nobody to read. */
-  export const genreInsights = async (userId: UserId): Promise<GenreInsights> => {
-    const [books, opinions] = await Promise.all([
+  export const genreInsights = async (
+    userId: UserId,
+    appLanguage: Language,
+  ): Promise<GenreInsights> => {
+    const [books, opinions, charts] = await Promise.all([
       BookQuery.shelf(userId),
       SeriesOpinionQuery.all(userId),
+      AcclaimedQuery.chartsIn(appLanguage),
     ])
-    return genreInsightsOf(books, opinions)
+    return genreInsightsOf(books, opinions, explorableChartsOf(charts, books, appLanguage))
   }
 
   /** The years of reading the statistics page draws, a cover per book. One

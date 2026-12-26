@@ -36,7 +36,16 @@ export const STORE_CHARTS: readonly StoreChart[] = [
     appleGenre: '10044',
     audibleDomain: 'api.audible.fr',
     audibleCategory: '21229021031',
-    genres: ['fantasy', 'horror'],
+    genres: ['fantasy'],
+  },
+  {
+    id: 'fr~horror',
+    language: 'fr',
+    appleCountry: 'fr',
+    appleGenre: '10048',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21229011031',
+    genres: ['horror'],
   },
   {
     id: 'fr~crime',
@@ -63,7 +72,16 @@ export const STORE_CHARTS: readonly StoreChart[] = [
     appleGenre: '9031',
     audibleDomain: 'api.audible.fr',
     audibleCategory: '21228884031',
-    genres: ['literary-fiction', 'historical-fiction'],
+    genres: ['literary-fiction'],
+  },
+  {
+    id: 'fr~historical-fiction',
+    language: 'fr',
+    appleCountry: 'fr',
+    appleGenre: '10047',
+    audibleDomain: 'api.audible.fr',
+    audibleCategory: '21229010031',
+    genres: ['historical-fiction'],
   },
   {
     id: 'fr~history',
@@ -102,6 +120,15 @@ export const STORE_CHARTS: readonly StoreChart[] = [
     genres: ['fantasy'],
   },
   {
+    id: 'en~horror',
+    language: 'en',
+    appleCountry: 'us',
+    appleGenre: '10048',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18574490011',
+    genres: ['horror'],
+  },
+  {
     id: 'en~crime',
     language: 'en',
     appleCountry: 'us',
@@ -126,7 +153,16 @@ export const STORE_CHARTS: readonly StoreChart[] = [
     appleGenre: '9031',
     audibleDomain: 'api.audible.com',
     audibleCategory: '18574426011',
-    genres: ['literary-fiction', 'historical-fiction'],
+    genres: ['literary-fiction'],
+  },
+  {
+    id: 'en~historical-fiction',
+    language: 'en',
+    appleCountry: 'us',
+    appleGenre: '10047',
+    audibleDomain: 'api.audible.com',
+    audibleCategory: '18574482011',
+    genres: ['historical-fiction'],
   },
   {
     id: 'en~history',
@@ -180,6 +216,9 @@ export const MAX_GENRES = 3
 /** How many books the rail shows. */
 export const RAIL_SIZE = 10
 
+/** How many books a chart must offer a reader to be worth opening a page on. */
+export const MIN_CHART_TO_EXPLORE = 5
+
 /** Confidence-weighted acclaim score: balances high averages with rating depth. */
 export const acclaimScoreOf = (
   book: Pick<AcclaimedBook, 'stars' | 'count'>,
@@ -210,10 +249,13 @@ export const isAcclaimed = (
 }
 
 /** A later volume of a series, as a store's title numbers it: "Tome 2",
- *  "Book 3", "(4)", "T6". Offering it to a reader who never read the first
- *  would be no advice. */
+ *  "Book 3", "(4)", "(2 of 3)", "T6", "#2", "Recueil 5", "Dôme 2". Offering it
+ *  to a reader who never read the first would be no advice. A year or a period
+ *  in brackets is no volume: "Témoignages de déportés (1942-1945)". */
 export const isLaterVolume = (title: string): boolean =>
-  /(?:\b(?:tome|t|vol|volume|book|livre|part|partie)\.?\s*|\()0*([2-9]|[1-9]\d+)\s*\)?(?:\s|$|[:,.\-–])/i.test(
+  /\s[2-9]$/.test(bookTitleOf(title)) ||
+  /\(\s*0*(?:[2-9]|[1-9]\d)\s*(?:\)|\/|(?:of|sur)\b)/i.test(title) ||
+  /(?:\b(?:tome|t|vol|volume|book|livre|part|partie|recueil)\.?\s*|#\s*)0*([2-9]|[1-9]\d+)\s*\)?(?:\s|$|[:,.\-–])/i.test(
     `${title} `,
   )
 
@@ -353,9 +395,29 @@ export const isKept = (book: AcclaimedBook, shelf: readonly ShelfBook[]): boolea
   (book.isbn13 !== undefined && shelf.some((kept) => kept.isbn13 === book.isbn13)) ||
   keepsStory(shelf, { title: book.title, author: book.authors[0] })
 
+/** The chart each genre may be explored through, by its id: one of those kept
+ *  that still offers the reader `MIN_CHART_TO_EXPLORE` books. Two genres one
+ *  chart answers for name the same. */
+export const explorableChartsOf = (
+  kept: readonly Pick<AcclaimedChart, 'id' | 'books'>[],
+  shelf: readonly ShelfBook[],
+  language: Language,
+): Map<Genre, string> => {
+  const byId = new Map(kept.map((chart) => [chart.id, chart.books]))
+  const offersEnough = (books: readonly AcclaimedBook[]) => {
+    let offered = 0
+    return books.some((book) => !isKept(book, shelf) && ++offered >= MIN_CHART_TO_EXPLORE)
+  }
+  return new Map(
+    STORE_CHARTS.filter(
+      (chart) => chart.language === language && offersEnough(byId.get(chart.id) ?? []),
+    ).flatMap((chart) => chart.genres.map((genre) => [genre, chart.id] as const)),
+  )
+}
+
 /** The rail: the charts' books the reader neither keeps, wishes for, awaits
  *  in any format nor turned down, one genre after the other — the most read
- *  first — so no genre fills it alone, `RAIL_SIZE` at most. `shelf` holds the
+ *  first — so no genre fills it alone, `size` at most. `shelf` holds the
  *  books and the wishes, `awaited` the watch keys of the editions awaited. */
 export const railOf = (
   charts: readonly { chart: Pick<AcclaimedChart, 'books'>; genre: Genre }[],
@@ -363,6 +425,7 @@ export const railOf = (
   dismissed: ReadonlySet<string>,
   language: Language,
   awaited: ReadonlySet<string> = new Set(),
+  size = RAIL_SIZE,
 ): AcclaimedView[] => {
   const seen = new Set<string>()
   const isAwaited = (book: AcclaimedBook) =>
@@ -374,13 +437,13 @@ export const railOf = (
     ),
   }))
   const rail: AcclaimedView[] = []
-  for (let round = 0; rail.length < RAIL_SIZE; round += 1) {
+  for (let round = 0; rail.length < size; round += 1) {
     const turn = queues.flatMap(({ genre, books }) =>
       books[round] ? [{ genre, book: books[round] }] : [],
     )
     if (turn.length === 0) break
     for (const { genre, book } of turn) {
-      if (rail.length >= RAIL_SIZE || seen.has(book.key)) continue
+      if (rail.length >= size || seen.has(book.key)) continue
       seen.add(book.key)
       rail.push({ book, genre, language, watchKey: watchKeyOf(book, language) })
     }

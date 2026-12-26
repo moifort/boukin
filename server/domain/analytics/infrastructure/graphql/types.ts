@@ -505,7 +505,10 @@ export const GenreInsightsType = builder.objectRef<GenreInsights>('GenreInsights
     }),
     unexplored: t.field({
       type: [UnexploredGenreType],
-      description: 'The genres never finished, OTHER aside, those waiting on the pile first.',
+      description:
+        'The genres never finished that open on something, six at most, OTHER aside: those ' +
+        'waiting on the pile first, then those whose store chart acclaims at least five books ' +
+        'the reader does not hold. Two genres one store chart answers for are never both listed.',
       resolve: (insights) => insights.unexplored,
     }),
   }),

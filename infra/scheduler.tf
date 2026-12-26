@@ -161,9 +161,9 @@ resource "google_cloud_scheduler_job" "watch_award_winners" {
   depends_on = [google_project_service.apis]
 }
 
-# « Populaires »: the Amazon charts of every genre, read monthly (the 1st) — 14 charts, two
-# pages each, no model call. A chart Amazon turns away is asked once more in the same pass;
-# a run forced the same month asks only the charts still missing.
+# « Populaires »: Apple Books' and Audible's best sellers of every genre, read monthly (the
+# 1st), eighteen charts, about 490 free requests and no model call. A run forced the same
+# month asks only the charts still missing.
 resource "google_cloud_scheduler_job" "watch_store_charts" {
   project   = google_project.this.project_id
   region    = var.region

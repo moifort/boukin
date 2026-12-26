@@ -347,8 +347,8 @@ export type GenreInsights = {
   longest?: { genre: Genre; averagePages: number }
   fastest?: { genre: Genre; averageDays: number }
   mostDropped?: { genre: Genre; droppedCount: number; startedCount: number }
-  /** The genres of the closed list never finished, `other` aside, those with
-   *  books waiting on the pile first. */
+  /** The genres never finished that open on something, six at most: those with
+   *  books waiting on the pile first, then those a store chart answers for. */
   unexplored: UnexploredGenre[]
 }
 

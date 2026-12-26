@@ -1266,19 +1266,57 @@ describe('the genre insights', () => {
     expect(insights.mostDropped).toEqual({ genre: 'essay', droppedCount: 3, startedCount: 6 })
   })
 
-  test('lists the genres never finished, those waiting on the pile first', () => {
-    const insights = genreInsightsOf([
-      book({ genre: 'fantasy' }),
-      book({ genre: 'travel', status: 'to-read' }),
-      book({ genre: 'poetry', status: 'dropped' }),
+  describe('the genres to explore', () => {
+    const charted = new Map<Genre, string>([
+      ['fantasy', 'fantasy'],
+      ['science-fiction', 'science-fiction'],
+      ['horror', 'horror'],
+      ['crime', 'crime'],
+      ['thriller', 'crime'],
+      ['romance', 'romance'],
+      ['humor', 'humor'],
+      ['history', 'history'],
     ])
-    const genres = insights.unexplored.map(({ genre }) => genre)
+    const toExplore = (books: Book[]) =>
+      genreInsightsOf(books, [], charted).unexplored.map(
+        ({ genre, pileCount }) => `${genre}:${pileCount}`,
+      )
 
-    expect(insights.unexplored[0]).toEqual({ genre: 'travel', pileCount: 1 })
-    expect(genres).toContain('poetry')
-    expect(genres).not.toContain('fantasy')
-    expect(genres).not.toContain('other')
-    expect(genres).toHaveLength(20)
+    test('are those never finished, the pile’s first, six at most, one a chart', () => {
+      expect(
+        toExplore([
+          book({ genre: 'fantasy' }),
+          book({ genre: 'poetry', status: 'to-read' }),
+          ...many(2, { genre: 'romance', status: 'to-read' }),
+        ]),
+      ).toEqual([
+        'romance:2',
+        'poetry:1',
+        'science-fiction:0',
+        'horror:0',
+        // Thriller opens on the same books as crime: never both.
+        'crime:0',
+        'humor:0',
+      ])
+    })
+
+    test('go to the genre of a shared chart that waits on the pile', () => {
+      const genres = toExplore([book({ genre: 'thriller', status: 'to-read' })])
+      expect(genres[0]).toBe('thriller:1')
+      expect(genres).not.toContain('crime:0')
+    })
+
+    // A tap on one of them would open an empty page.
+    test('leave out a genre with neither a chart nor a book waiting', () => {
+      expect(
+        genreInsightsOf([
+          book({ genre: 'fantasy' }),
+          book({ genre: 'travel', status: 'to-read' }),
+          book({ genre: 'poetry', status: 'dropped' }),
+          book({ genre: 'other', status: 'to-read' }),
+        ]).unexplored,
+      ).toEqual([{ genre: 'travel', pileCount: 1 }])
+    })
   })
 
   const tagged = (label: string) => ({ label: Subgenre(label), language: 'fr' as const })

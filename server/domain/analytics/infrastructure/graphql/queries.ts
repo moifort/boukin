@@ -5,6 +5,7 @@ import {
 } from '~/domain/analytics/infrastructure/graphql/types'
 import { AnalyticsUseCase } from '~/domain/analytics/use-case'
 import { builder } from '~/domain/shared/graphql/builder'
+import { languageOfReader } from '~/domain/shared/graphql/reader-language'
 
 builder.queryField('dashboard', (t) =>
   t.field({
@@ -42,7 +43,8 @@ builder.queryField('genreInsights', (t) =>
       '  }\n' +
       '}\n' +
       '```',
-    resolve: (_root, _args, { userId }) => AnalyticsUseCase.genreInsights(userId),
+    resolve: async (_root, _args, context) =>
+      AnalyticsUseCase.genreInsights(context.userId, await languageOfReader(context)),
   }),
 )
 
