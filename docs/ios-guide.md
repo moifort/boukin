@@ -576,7 +576,10 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   opening, one on the screen. Where the button opens a page of its own (the home's figures), using
   it is worth « Compris ». The button says it is there with `.discoveryTipTarget([.tip])`,
   empty when what the bubble says would not be true of it; the Screen shows it with
-  `.discoveryTips([.tip])`, outside its `.toolbar`. A bubble whose feature ends in a
+  `.discoveryTips([.tip])`, outside its `.toolbar`. A plain button of the bar is found by its
+  titles (`barButton:`), never by its accessibility identifier, which exists only while
+  something drives the app: a bubble in the bar is checked on the iPhone, not only on a driven
+  simulator. A bubble whose feature ends in a
   notification adds « Activer les alertes » while iOS was never asked. Off in the showcase, but
   for its `tip-…` screens, and in the end-to-end runs.
 - **Every round or capsule action button uses `ActionButtonStyle`** (`.actionPrimary` white,

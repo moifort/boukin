@@ -55,6 +55,35 @@ struct DiscoveryTipsTests {
         #expect(anchor.frames[.series] == frame)
     }
 
+    /// As on a reader's phone, where nothing gives the bar's buttons an
+    /// accessibility identifier.
+    @Test func aBarButtonIsFoundByItsTitleAlone() async throws {
+        let probe = TipProbe()
+        let page = NavigationStack {
+            TipProbeView(probe: probe).toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(String("Suivre"), systemImage: "heart") {}.labelStyle(.iconOnly)
+                }
+            }
+        }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: page)
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        var found: TipProbe.BarButton?
+        for _ in 0..<40 where found == nil {
+            try await Task.sleep(for: .milliseconds(50))
+            found = probe.barButton(titled: ["Ne plus suivre", "Suivre"])
+        }
+
+        let button = try #require(found)
+        #expect(button.frame.midX > window.bounds.midX)
+        #expect(button.view != nil)
+        #expect(probe.barButton(titled: ["Autre"]) == nil)
+    }
+
     @Test func turnedOffItWantsNothing() {
         #expect(!DiscoveryTips(defaults: defaults, isOn: false).isWanted(.series))
     }

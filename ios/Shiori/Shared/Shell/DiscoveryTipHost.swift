@@ -287,8 +287,7 @@ private struct TipHalo: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Préféré", systemImage: "heart") {}
-                        .accessibilityIdentifier("author-favorite")
-                        .discoveryTipTarget([.author], barButton: "author-favorite")
+                        .discoveryTipTarget([.author], barButton: ["Préféré"])
                 }
             }
             .discoveryTips([.author])

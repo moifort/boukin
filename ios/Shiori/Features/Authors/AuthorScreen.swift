@@ -111,7 +111,7 @@ struct AuthorScreen: View {
                     // books held and not given up: with none, the heart
                     // announces nothing.
                     .discoveryTipTarget(
-                        page.keepsABook ? [.author] : [], barButton: "author-favorite"
+                        page.keepsABook ? [.author] : [], barButton: ["Préféré", "Retirer des préférés"]
                     )
                 }
                 // Only an author the reader holds a book of: the server corrects

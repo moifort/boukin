@@ -102,7 +102,7 @@ struct NarratorScreen: View {
                     .accessibilityIdentifier("narrator-favorite")
                     // As an author's: followed through the recordings held.
                     .discoveryTipTarget(
-                        page.keepsABook ? [.narrator] : [], barButton: "narrator-favorite"
+                        page.keepsABook ? [.narrator] : [], barButton: ["Préféré", "Retirer des préférés"]
                     )
                 }
                 // Only a narrator the reader holds a recording of: the server

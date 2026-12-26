@@ -212,16 +212,18 @@ extension EnvironmentValues {
 extension View {
     /// Marks the button a bubble points at. Empty, the button is left alone:
     /// what the bubble says is not true of it.
-    /// - Parameter barButton: the accessibility identifier of a plain button
-    ///   in the navigation bar, which UIKit draws itself.
-    func discoveryTipTarget(_ tips: [DiscoveryTip], barButton: String? = nil) -> some View {
+    /// - Parameter barButton: every title a plain button of the navigation bar
+    ///   takes, its state's included. UIKit draws such a button itself, and
+    ///   its title is all it keeps of SwiftUI's: an accessibility identifier
+    ///   is there only while something drives the app, never on a reader's phone.
+    func discoveryTipTarget(_ tips: [DiscoveryTip], barButton: [LocalizedStringResource] = []) -> some View {
         modifier(DiscoveryTipTarget(tips: tips, barButton: barButton))
     }
 }
 
 private struct DiscoveryTipTarget: ViewModifier {
     let tips: [DiscoveryTip]
-    let barButton: String?
+    let barButton: [LocalizedStringResource]
 
     @Environment(\.discoveryTipAnchor) private var anchor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -243,7 +245,7 @@ private struct DiscoveryTipTarget: ViewModifier {
         let isWatched = isWatched
         let isInBar = isInBar
         content
-            .background { if isInBar, barButton == nil { TipProbeView(probe: probe) } }
+            .background { if isInBar, barButton.isEmpty { TipProbeView(probe: probe) } }
             .scaleEffect(scale)
             .onGeometryChange(for: CGRect?.self) { proxy in
                 isWatched && !isInBar ? proxy.frame(in: .global) : nil
@@ -282,22 +284,21 @@ private struct DiscoveryTipTarget: ViewModifier {
     private func followInBar() async {
         var last: CGRect?
         while !Task.isCancelled {
-            let read = inBar?.frame
+            let read = barButton.isEmpty ? probe.frame : inBar?.frame
             if let read, read == last, read != frame { place(at: read) }
             last = read
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
 
-    /// The button as the bar draws it.
-    private var inBar: TipProbe? {
-        guard let barButton else { return probe }
-        return anchor?.page.barButton(barButton)
+    /// The plain button as the bar draws it.
+    private var inBar: TipProbe.BarButton? {
+        anchor?.page.barButton(titled: barButton.map { String(localized: $0) })
     }
 
     private func bounce() {
         // What SwiftUI scales is not what the bar draws.
-        if barButton != nil {
+        if !barButton.isEmpty {
             inBar?.view?.layer.add(Self.beat, forKey: "discovery-tip")
             return
         }
@@ -322,7 +323,12 @@ private struct DiscoveryTipTarget: ViewModifier {
 final class TipProbe {
     weak var view: UIView?
 
-    init(view: UIView? = nil) { self.view = view }
+    /// A plain button of the bar: where it is, in the window's coordinates,
+    /// and what draws it.
+    struct BarButton {
+        let frame: CGRect
+        let view: UIView?
+    }
 
     /// In the window's coordinates, as SwiftUI's global space. Nil before the
     /// view is laid out in one.
@@ -331,25 +337,23 @@ final class TipProbe {
         return view.convert(view.bounds, to: nil)
     }
 
-    /// The button of this identifier in the bar of the page the view is on.
-    /// Nil when the bar draws none: the bubble then never comes.
-    func barButton(_ identifier: String) -> TipProbe? {
+    /// The button of one of these titles in the bar of the page the view is
+    /// on. Nil when the bar draws none: the bubble then never comes.
+    func barButton(titled titles: [String]) -> BarButton? {
         var responder: UIResponder? = view
         while let current = responder {
-            if let bar = (current as? UIViewController)?.navigationController?.navigationBar {
-                return bar.descendant(identifier).map(TipProbe.init)
+            if let page = current as? UIViewController, let bar = page.navigationController?.navigationBar {
+                let items = page.navigationItem.trailingItemGroups.flatMap(\.barButtonItems)
+                guard bar.window != nil,
+                      let item = items.first(where: { $0.title.map(titles.contains) ?? false }),
+                      let frame = item.frame(in: bar), !frame.isEmpty
+                else { return nil }
+                return BarButton(
+                    frame: bar.convert(frame, to: nil),
+                    view: bar.hitTest(CGPoint(x: frame.midX, y: frame.midY), with: nil)
+                )
             }
             responder = current.next
-        }
-        return nil
-    }
-}
-
-private extension UIView {
-    func descendant(_ identifier: String) -> UIView? {
-        if accessibilityIdentifier == identifier { return self }
-        for view in subviews {
-            if let found = view.descendant(identifier) { return found }
         }
         return nil
     }
