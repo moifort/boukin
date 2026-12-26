@@ -48,6 +48,7 @@ struct BookShelfScreen: View {
             onAction: handle
         )
         .scrollAwayBar(viewModel.title)
+        .discoveryTips([.longPress])
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: client) }
         .performsBookQuickActions($quick, client: client) { destination = $0 }
         .task { await viewModel.loadOnAppear() }

@@ -62,6 +62,12 @@ struct AuthorPage: Codable, Sendable {
     /// builds the catalogue the screen asks for next.
     var isAwaitingCatalogue = false
 
+    /// The reader holds one of theirs, in a saga or not, that they did not
+    /// give up on: what the release watch follows them through.
+    var keepsABook: Bool {
+        (books + sagas.flatMap(\.volumes)).contains { $0.status != .dropped }
+    }
+
     /// The cover the hero's ground is blurred from, as the TV app sets a film
     /// over a person: the first the page draws — their first saga's card, else
     /// their first book, else one they could add. A portrait blurs into the

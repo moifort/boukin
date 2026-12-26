@@ -159,6 +159,14 @@ struct EditionOffer: Sendable, Equatable {
     var awaitable: [ReleaseFormat] {
         formats.filter { format in !awaited.contains { $0.format == format } }
     }
+
+    /// The bubbles that show the menu watching for them, awaited already or
+    /// not; none for an edition that came out since.
+    var tips: [DiscoveryTip] {
+        formats
+            .filter { format in !awaited.contains { $0.format == format && $0.state == .available } }
+            .map { $0 == .audiobook ? .awaitAudio : .awaitTranslation }
+    }
 }
 
 extension AwaitedEdition {

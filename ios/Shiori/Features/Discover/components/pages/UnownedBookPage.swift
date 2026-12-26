@@ -237,10 +237,11 @@ struct UnownedBookPage: View {
     /// says it ("Envie", "À lire", "Lu"); a second tap undoes it. Beside a
     /// store, which keeps the white and the room, it is the round "+".
     private func wishAndAdd(isWished: Bool) -> some View {
-        AddMenuButton(
+        let done = shownTaken ?? (taken ?? (isWished ? .wished : nil))
+        return AddMenuButton(
             size: .page,
             isRound: store != nil,
-            done: shownTaken ?? (taken ?? (isWished ? .wished : nil)),
+            done: done,
             onUndo: {
                 if taken == nil, isWished {
                     send(taken: .some(nil)) { await onToggleWish() }
@@ -251,6 +252,9 @@ struct UnownedBookPage: View {
         ) {
             menuSections(wishes: true)
         }
+        .discoveryTipTarget(
+            done == nil && awaitable.contains(.audiobook) && book.format != .audiobook ? [.awaitAudioToAdd] : []
+        )
     }
 
     /// The sections of the "+", as every "+ Ajouter" draws them: the

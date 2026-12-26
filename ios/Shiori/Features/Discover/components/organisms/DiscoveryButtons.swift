@@ -296,7 +296,13 @@ struct DiscoveryButtons<Item: Discovery>: View {
             DiscoveryAddActions(item: item) { choose($0, from: .add, leaving: $1) }
         }
         .accessibilityIdentifier("discovery-menu")
+        .discoveryTipTarget(look == .full && mark == nil && awaitsRecording ? [.awaitAudioToAdd] : [])
         .transition(.addMenuLeaving)
+    }
+
+    /// The menu offers the recording as one still to come.
+    private var awaitsRecording: Bool {
+        item.awaitableFormats.contains(.audiobook) && !item.wishableFormats.contains(.audiobook)
     }
 
     private func choose(_ choice: DiscoveryChoice, from button: DiscoveryButton, leaving mark: DiscoveryMark?) {

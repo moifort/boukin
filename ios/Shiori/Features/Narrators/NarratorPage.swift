@@ -35,6 +35,12 @@ struct NarratorPage: Codable, Sendable {
     /// first volume they read. Empty until the server asked.
     var recordingsNotHeld: [AuthorWork] = []
 
+    /// The reader holds one of theirs, in a saga or not, that they did not
+    /// give up on: what the release watch follows them through.
+    var keepsABook: Bool {
+        (books + sagas.flatMap(\.volumes)).contains { $0.status != .dropped }
+    }
+
     /// The initials drawn until they have a portrait, as an author's are:
     /// the first letter of the first and last words.
     var initials: String {

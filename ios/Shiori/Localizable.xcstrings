@@ -2197,6 +2197,22 @@
         }
       }
     },
+    "Activer les alertes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on alerts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les alertes"
+          }
+        }
+      }
+    },
     "Activer les notifications" : {
       "localizations" : {
         "en" : {
@@ -2577,6 +2593,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouté"
+          }
+        }
+      }
+    },
+    "Ajouté aux envies en livre audio, il prévient le jour de sa sortie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added to the wish list as an audiobook, it sends an alert the day it is out."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouté aux envies en livre audio, il prévient le jour de sa sortie."
           }
         }
       }
@@ -5077,6 +5109,22 @@
         }
       }
     },
+    "Ce livre s'écoute directement dans Boukin, et reprend là où il s'était arrêté sur Audible." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This book plays right in Boukin, and picks up where it stopped on Audible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce livre s'écoute directement dans Boukin, et reprend là où il s'était arrêté sur Audible."
+          }
+        }
+      }
+    },
     "Ce qu'on vous a écrit ou dit…" : {
       "localizations" : {
         "en" : {
@@ -6097,6 +6145,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Complété"
+          }
+        }
+      }
+    },
+    "Compris" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compris"
           }
         }
       }
@@ -11353,6 +11417,38 @@
         }
       }
     },
+    "Le menu guette l'édition audio et prévient le jour de sa sortie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The menu watches for the audiobook and sends an alert the day it is out."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le menu guette l'édition audio et prévient le jour de sa sortie."
+          }
+        }
+      }
+    },
+    "Le menu guette la traduction et prévient le jour de sa sortie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The menu watches for the English edition and sends an alert the day it is out."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le menu guette la traduction et prévient le jour de sa sortie."
+          }
+        }
+      }
+    },
     "Le même : votre livre prend la note et la date de Goodreads." : {
       "localizations" : {
         "en" : {
@@ -15221,6 +15317,38 @@
         }
       }
     },
+    "Pas encore en audio ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not on audio yet?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore en audio ?"
+          }
+        }
+      }
+    },
+    "Pas encore en français ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in English yet?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore en français ?"
+          }
+        }
+      }
+    },
     "Pas encore paru" : {
       "localizations" : {
         "en" : {
@@ -18709,6 +18837,38 @@
         }
       }
     },
+    "Suivre cet auteur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow this author"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivre cet auteur"
+          }
+        }
+      }
+    },
+    "Suivre cette voix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow this voice"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivre cette voix"
+          }
+        }
+      }
+    },
     "Suivre à nouveau" : {
       "localizations" : {
         "en" : {
@@ -18897,6 +19057,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sur sa pile"
+          }
+        }
+      }
+    },
+    "Sur une couverture, il permet de noter, d'aimer ou d'ouvrir la série." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a cover, it offers to rate, favorite or open the series."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur une couverture, il permet de noter, d'aimer ou d'ouvrir la série."
           }
         }
       }
@@ -19185,6 +19361,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Série notée %@"
+          }
+        }
+      }
+    },
+    "Série suivie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series followed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Série suivie"
           }
         }
       }
@@ -20357,6 +20549,22 @@
         }
       }
     },
+    "Un appui long" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch and hold"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un appui long"
+          }
+        }
+      }
+    },
     "Un champ vidé est effacé." : {
       "localizations" : {
         "en" : {
@@ -20369,6 +20577,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un champ vidé est effacé."
+          }
+        }
+      }
+    },
+    "Un cœur, et ses prochains enregistrements apparaissent dans Découvrir." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the heart, and their next recordings show up in Discover."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cœur, et ses prochains enregistrements apparaissent dans Découvrir."
+          }
+        }
+      }
+    },
+    "Un cœur, et ses prochains livres apparaissent dans Découvrir." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the heart, and their next books show up in Discover."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cœur, et ses prochains livres apparaissent dans Découvrir."
           }
         }
       }
@@ -20481,6 +20721,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un titre, l'IA cherche le reste"
+          }
+        }
+      }
+    },
+    "Une alerte annonce la sortie du prochain tome. La cloche l'arrête." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An alert announces the next volume. The bell turns it off."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une alerte annonce la sortie du prochain tome. La cloche l'arrête."
           }
         }
       }
@@ -23117,6 +23373,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À écouter"
+          }
+        }
+      }
+    },
+    "À écouter ici" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listen right here"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À écouter ici"
           }
         }
       }

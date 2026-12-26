@@ -100,6 +100,10 @@ struct NarratorScreen: View {
                         await viewModel.toggleFavorite()
                     }
                     .accessibilityIdentifier("narrator-favorite")
+                    // As an author's: followed through the recordings held.
+                    .discoveryTipTarget(
+                        page.keepsABook ? [.narrator] : [], barButton: "narrator-favorite"
+                    )
                 }
                 // Only a narrator the reader holds a recording of: the server
                 // corrects no one else.
@@ -134,6 +138,7 @@ struct NarratorScreen: View {
         }
         // The AI at work, said by a pill floating over the page.
         .generatingPill(viewModel.isCataloguing)
+        .discoveryTips([.narrator])
         .alert(
             "Action impossible",
             isPresented: .init(

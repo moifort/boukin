@@ -80,6 +80,7 @@ struct AwardWinnerScreen: View {
             Text(viewModel.actionError ?? "")
         }
         .onChange(of: choices.isTurnedDown(viewModel.winner)) { _, turnedDown in onTurnedDown(turnedDown) }
+        .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)

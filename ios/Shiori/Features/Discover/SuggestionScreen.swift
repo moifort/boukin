@@ -86,6 +86,7 @@ struct SuggestionScreen: View {
             Text(viewModel.actionError ?? "")
         }
         .onChange(of: choices.isTurnedDown(viewModel.suggestion)) { _, turnedDown in onTurnedDown(turnedDown) }
+        .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)

@@ -71,6 +71,14 @@ struct BookMosaicPage: View {
             && (!sections.isEmpty || selectedGenre != nil || selectedFormat != nil)
     }
 
+    /// The cover the "Un appui long" bubble points at: the second, whose
+    /// bubble leaves the first row readable, else the first. None on a
+    /// friend's shelf, whose menu is another.
+    private var tipCover: Book.ID? {
+        guard ownedByReader == nil, let row = sections.first?.rows else { return nil }
+        return (row.dropFirst().first ?? row.first)?.id
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -205,6 +213,7 @@ struct BookMosaicPage: View {
                             .accessibilityValue(LibraryMosaicFoot(book)?.spoken ?? Text(verbatim: ""))
                             .modifier(MosaicMenu(book: book, ownedByReader: ownedByReader) { onAction(.menu(book, $0)) })
                             .onAppear { onAction(.reached(book.id)) }
+                            .modifier(MosaicTip(isOn: book.id == tipCover))
                             .transition(.homeCard)
                         }
                     }
@@ -275,6 +284,15 @@ struct BookMosaicPage: View {
                 }
             }
         }
+    }
+}
+
+/// The cover the "Un appui long" bubble points at: the others measure nothing.
+private struct MosaicTip: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn { content.discoveryTipTarget([.longPress]) } else { content }
     }
 }
 

@@ -243,7 +243,7 @@ struct BookPage: View {
                 // "✓ Lu" beside it, the edit form changes a status set by
                 // mistake. The row scrolls sideways rather than shortening
                 // a label; only the remarks stand as an icon.
-                listenButton(listening)
+                listenButton(listening).discoveryTipTarget([.listen])
                 ratingButton(prominent: false)
                 noteButton()
                 recommendButton

@@ -9,7 +9,7 @@ struct ShowcaseScreen: View {
     let name: String
 
     /// The names this view draws; any other leaves the app on its tabs.
-    static let names: Set<String> = [
+    static let names: Set<String> = Set([
         "goodreads", "goodreads-explain", "goodreads-reading", "goodreads-books",
         "goodreads-done", "goodreads-source", "subscription-trial", "subscription-lapsed",
         "premium", "libraries", "libraries-all", "goodreads-same-book", "goodreads-progress",
@@ -31,7 +31,7 @@ struct ShowcaseScreen: View {
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
         "author", "author-empty", "narrator", "influencer", "influencer-edit", "influencer-pending", "influencers", "influencers-az", "influencers-loved", "influencers-loved-empty", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
-    ]
+    ]).union(ShowcaseTips.names)
 
     /// A sample of the books behind the genre preview's figures, as when
     /// the years snapshot holds only part of the shelf.
@@ -813,6 +813,9 @@ struct ShowcaseScreen: View {
                     }
                 }
             }
+        // The first-time bubbles, on their pages.
+        case let tip where ShowcaseTips.names.contains(tip):
+            inTab(.library) { ShowcaseTips(name: tip) }
         // Dungeon Crawler Carl, a cover that carries the page.
         // The App Store preview's scenes: the real screens, on the showcase.
         case "demo-book":

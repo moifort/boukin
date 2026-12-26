@@ -107,6 +107,12 @@ struct AuthorScreen: View {
                         await viewModel.toggleFavorite()
                     }
                     .accessibilityIdentifier("author-favorite")
+                    // The release watch follows a hearted author through the
+                    // books held and not given up: with none, the heart
+                    // announces nothing.
+                    .discoveryTipTarget(
+                        page.keepsABook ? [.author] : [], barButton: "author-favorite"
+                    )
                 }
                 // Only an author the reader holds a book of: the server corrects
                 // no one else.
@@ -142,6 +148,7 @@ struct AuthorScreen: View {
         // The AI at work, said by a pill floating over the page: the page
         // under it stays readable and every action at hand.
         .generatingPill(viewModel.isGenerating)
+        .discoveryTips([.author])
         .alert(
             "Action impossible",
             isPresented: .init(
