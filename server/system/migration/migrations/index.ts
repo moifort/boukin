@@ -98,6 +98,7 @@ import { booksCaughtUpOnDecember25 } from '~/system/migration/migrations/093-boo
 import { booksCaughtUpOnDecember26 } from '~/system/migration/migrations/094-books-caught-up-2026-12-26'
 import { adminScreenDataRemoved } from '~/system/migration/migrations/095-admin-screen-data-removed'
 import { shopPagesAreNoCovers } from '~/system/migration/migrations/096-shop-pages-are-no-covers'
+import { awaitedEditionsTakeTheirGenre } from '~/system/migration/migrations/097-awaited-editions-take-their-genre'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -193,4 +194,5 @@ export const migrations: Migration[] = [
   booksCaughtUpOnDecember26,
   adminScreenDataRemoved,
   shopPagesAreNoCovers,
+  awaitedEditionsTakeTheirGenre,
 ]
