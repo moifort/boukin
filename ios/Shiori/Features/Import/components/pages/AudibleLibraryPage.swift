@@ -145,6 +145,8 @@ struct AudibleLibraryPage: View {
             .disabled(!canImport && !isImporting)
             .actionWorking(isImporting)
             .accessibilityIdentifier("audible-import")
+            // The bar's material greys a solid fill: ready, it read as disabled.
+            .environment(\.backgroundMaterial, nil)
 
             if isImporting {
                 // A whole library is one request: it can take a minute, and a

@@ -141,6 +141,8 @@ struct KindleLibraryPage: View {
             .disabled(!canImport && !isImporting)
             .actionWorking(isImporting)
             .accessibilityIdentifier("kindle-import")
+            // The bar's material greys a solid fill: ready, it read as disabled.
+            .environment(\.backgroundMaterial, nil)
 
             if isImporting {
                 Text("Import en cours, gardez l'écran ouvert...")
