@@ -3,6 +3,7 @@ import type { AuthorKey } from '~/domain/author/types'
 import type { FollowedAuthor } from '~/domain/author/use-case'
 import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
 import type {
+  Book,
   BookFormat,
   BookLanguage,
   CoverUrl,
@@ -232,6 +233,23 @@ export type AuthorDiscovery = AuthorReleases & {
   sagas: SagaDiscovery[]
 }
 
+/** The fields of a followed saga that Actualités' year counts need, carried in
+ *  the Découvrir projection so opening Actualités never re-reads every
+ *  catalogue and watch. */
+export type YearVolumeSeries = Pick<
+  FollowedSeries,
+  'saga' | 'name' | 'author' | 'language' | 'opinion'
+> & {
+  books: readonly Pick<Book, 'format'>[]
+}
+
+/** One volume of a followed saga that came out since the start of the year. */
+export type YearSagaVolume = {
+  series: YearVolumeSeries
+  volume: ShownVolume
+  format: ReleaseFormat
+}
+
 /** The Découvrir tab in one format. */
 export type Discovery = {
   sagas: SagaDiscovery[]
@@ -314,7 +332,13 @@ export type DiscoveryPassState = {
  *  than the whole library, every catalogue and every watch it is drawn from.
  *  The projection writes it when the tab is opened while it is not fresh, and
  *  the hourly pass rewrites the ones its lookups or the new day made stale. */
-export type DiscoveryProjection = DiscoveryProjectionState & { discovery: Discovery }
+export type DiscoveryProjection = DiscoveryProjectionState & {
+  discovery: Discovery
+  /** Volumes of the reader's followed sagas in this format that came out since
+   *  the start of the projection's year. Absent on projections stored before
+   *  this field existed. */
+  yearVolumes?: YearSagaVolume[]
+}
 
 /** A projection without its rows: what says whether it is still fresh. */
 export type DiscoveryProjectionState = {

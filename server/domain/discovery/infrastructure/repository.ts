@@ -17,6 +17,7 @@ import type {
   NarratorWatch,
   ReleaseFormat,
   SagaWatch,
+  YearSagaVolume,
 } from '~/domain/discovery/types'
 import { RELEASE_FORMATS } from '~/domain/discovery/types'
 import type { UserId } from '~/domain/shared/types'
@@ -279,9 +280,14 @@ const MAX_STORED_ROWS = 900_000
 // An instant, as JSON writes a Date: read back as one.
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 
-const encodedRows = (discovery: Discovery) => gzipSync(JSON.stringify(discovery)).toString('base64')
+type StoredRows = Discovery & { yearVolumes?: YearSagaVolume[] }
 
-const decodedRows = (rows: string): Discovery =>
+const encodedRows = (discovery: Discovery, yearVolumes?: YearSagaVolume[]) =>
+  gzipSync(
+    JSON.stringify({ ...discovery, ...(yearVolumes !== undefined ? { yearVolumes } : {}) }),
+  ).toString('base64')
+
+const decodedRows = (rows: string): StoredRows =>
   JSON.parse(gunzipSync(Buffer.from(rows, 'base64')).toString('utf8'), (_key, value) =>
     typeof value === 'string' && INSTANT.test(value) ? new Date(value) : value,
   )
@@ -293,7 +299,8 @@ export const findProjection = async (
   const stored = (await projections().doc(projectionIdOf(userId, format)).get()).data()
   if (!stored?.rows) return undefined
   const { rows, ...state } = stored
-  return { ...state, discovery: decodedRows(rows) }
+  const { yearVolumes, ...discovery } = decodedRows(rows)
+  return { ...state, discovery, ...(yearVolumes !== undefined ? { yearVolumes } : {}) }
 }
 
 /** Every projection without its rows, for the hourly pass to tell the stale. */
@@ -324,9 +331,10 @@ export const recordProjectionOpened = async (
 /** Keeps the projection; false when it is too large to keep. */
 export const saveProjection = async ({
   discovery,
+  yearVolumes,
   ...state
 }: DiscoveryProjection): Promise<boolean> => {
-  const rows = encodedRows(discovery)
+  const rows = encodedRows(discovery, yearVolumes)
   if (rows.length > MAX_STORED_ROWS) return false
   await projections()
     .doc(projectionIdOf(state.userId, state.format))

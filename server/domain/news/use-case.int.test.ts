@@ -136,4 +136,51 @@ describe('the news feed', () => {
     expect(fake.queryReads - before.queries).toBe(1)
     expect(fake.queriedDocs - before.queriedDocs).toBe(0)
   })
+
+  test('yearReleases reads saga volumes from fresh projections without re-reading catalogues or watches', async () => {
+    const today = new Date('2026-10-30T09:00:00Z')
+    for (let i = 0; i < 6; i++) {
+      const saga = `saga-${i}--auteur`
+      shelve(`s-vol-${i}`, reader, `Saga ${i} Tome 1`, {
+        series: { id: `${saga}~fr`, saga, name: `Saga ${i}`, volume: 1, kind: 'main' },
+      })
+      fake.seed('series', `${saga}~fr`, {
+        id: `${saga}~fr`,
+        saga,
+        name: `Saga ${i}`,
+        author: 'Auteur',
+        language: 'fr',
+        catalogedAt: yesterday,
+        volumes: [
+          { number: 1, title: `Saga ${i} Tome 1`, kind: 'main', publishedIn: 2024 },
+          { number: 2, title: `Saga ${i} Tome 2`, kind: 'main', publishedIn: 2026 },
+        ],
+      })
+      fake.seed('saga-watches', `${saga}--fr`, {
+        key: `${saga}--fr`,
+        seriesId: saga,
+        name: `Saga ${i}`,
+        author: 'Auteur',
+        language: 'fr',
+        checkedAt: yesterday,
+        volumes: [{ number: 2, title: `Saga ${i} Tome 2`, date: '2026-06-15' }],
+      })
+    }
+
+    // First call builds the Découvrir projections (including yearVolumes).
+    const first = await inConcurrentFakeRequests([
+      () => NewsUseCase.yearReleases(reader, 'fr', today),
+    ])
+    expect(first[0]).toHaveLength(6)
+
+    // Second call reads from fresh projections: 0 series catalogues and 0 saga watches.
+    const before = { docs: fake.docReads, queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+    const again = await inConcurrentFakeRequests([
+      () => NewsUseCase.yearReleases(reader, 'fr', today),
+    ])
+    expect(again[0]).toEqual(first[0])
+    // 2 projections + 1 libraryChange + 6 release views (no 6 series + 6 saga-watches).
+    expect(fake.docReads - before.docs).toBe(9)
+    expect(fake.queriedDocs - before.queriedDocs).toBe(0)
+  })
 })

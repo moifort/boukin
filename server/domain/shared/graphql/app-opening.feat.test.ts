@@ -206,11 +206,11 @@ describe("the Actu tab's opening", () => {
     // the two Découvrir projections and the last change, nothing projected yet.
     // Each request reads the reader's profile once, for their language.
     expect(byReference(upcoming)).toBe(45)
-    // The composed openings read both tabs back from their projections: the
-    // Actu tab adds the year's releases and the queue of the month's
-    // discoveries over the catalogues and watches, the home only the reader's
-    // discovery record, for the narrators they hearted.
-    expect(byReference(opening)).toBe(30)
+    // The composed openings read both tabs back from their projections —
+    // including the year's saga volumes projected inside them — so the Actu
+    // tab adds only the reader's discovery record and the month's discoveries
+    // queue over the two projections, the library change and the profile.
+    expect(byReference(opening)).toBe(6)
     expect(byReference(releases)).toBe(5)
   })
 })

@@ -13,6 +13,8 @@ import type {
   NarratorWatch,
   ReleaseFormat,
   ShownVolume,
+  YearSagaVolume,
+  YearVolumeSeries,
 } from '~/domain/discovery/types'
 import type { Friend } from '~/domain/friendship/types'
 import type { FeedEvent, FeedEventKind, NarratorNews, UpcomingRelease } from '~/domain/news/types'
@@ -20,7 +22,6 @@ import { isPutForward } from '~/domain/recommendation/business-rules'
 import type { ReceivedRecommendation } from '~/domain/recommendation/types'
 import { releaseViewOf } from '~/domain/release/business-rules'
 import type { Release } from '~/domain/release/types'
-import type { FollowedSeries } from '~/domain/series/use-case'
 import type { Language } from '~/domain/shared/language'
 import { dayMinus } from '~/domain/shared/release-date'
 import { slugify } from '~/utils/slug'
@@ -195,7 +196,7 @@ export const feedPageOf = (
 // MARK: - Upcoming releases
 
 const sagaRelease = (
-  series: FollowedSeries,
+  series: YearVolumeSeries,
   volume: ShownVolume,
   format: ReleaseFormat,
   today: string,
@@ -414,7 +415,7 @@ const soonestFirst = (left: UpcomingRelease, right: UpcomingRelease): number => 
  *  alert tells, which must still be there once tapped. A work already listed
  *  as a volume or an edition is listed once. */
 export const yearReleasesOf = (
-  volumes: readonly { series: FollowedSeries; volume: ShownVolume; format: ReleaseFormat }[],
+  volumes: readonly YearSagaVolume[],
   awaited: readonly AwaitedEditionView[],
   today: string,
   authors: readonly { format: ReleaseFormat; rows: readonly AuthorDiscovery[] }[] = [],
