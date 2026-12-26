@@ -60,21 +60,23 @@ object PushRegistrar {
         intent.getBooleanExtra(MainActivity.OPEN_NEWS, false) ||
             (intent.extras?.containsKey("google.message_id") == true && intent.action != Intent.ACTION_SEND)
 
-    /** The server's kind of a release alert, which it sends as the notification's tag. */
-    internal const val RELEASE_KIND = "translation"
+    /** The server's kind of a release alert. */
+    private const val RELEASE_KIND = "translation"
 
-    /** What a release alert said, handed to the activity with its tap: it names the release the home turns to. */
-    const val ALERT = "alert"
+    /** What the server sends beside an alert, FCM's data: the system hands the same extras to the
+     *  activity for an alert it drew itself, the app closed. */
+    const val LINK = "link"
+    const val KIND = "kind"
+    const val BODY = "body"
 
     /**
      * Where a tapped alert opens the home: a release out on its hero page, a recommendation on the
-     * home itself. Null for an alert whose link is not the home's. One the system drew while the app
-     * was closed hands over its link alone, neither its kind nor its words: the home opens on its top.
+     * home itself, as on iOS. Null for an alert whose link is not the home's.
      */
-    internal fun homeRoute(link: String?, alert: String?): WidgetRoute? {
+    internal fun homeRoute(link: String?, kind: String?, body: String?): WidgetRoute? {
         val host = link?.let { runCatching { URI(it).host }.getOrNull() }
         if (host != "home") return null
-        return if (alert != null) WidgetRoute("release", null, alert) else WidgetRoute("home", null)
+        return if (kind == RELEASE_KIND && body != null) WidgetRoute("release", null, body) else WidgetRoute("home", null)
     }
 
     private val context: Context get() = AppContext.get()
@@ -107,9 +109,8 @@ object PushRegistrar {
         }
     }
 
-    /** One kind replaces its last alert when tagged; untagged alerts keep their own id. */
-    internal fun notificationId(tag: String?, messageId: String?): Int =
-        if (tag != null) 0 else messageId.hashCode()
+    /** Each alert keeps its own id, so none replaces another still unread. */
+    internal fun notificationId(messageId: String?): Int = messageId.hashCode()
 
     suspend fun requestPermission(): Boolean {
         if (Showcase.isOn) return true
@@ -169,15 +170,15 @@ class ShioriMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val notification = message.notification ?: return
-        val id = PushRegistrar.notificationId(notification.tag, message.messageId)
-        val requestCode = notification.tag?.hashCode() ?: id
+        val id = PushRegistrar.notificationId(message.messageId)
         val open = PendingIntent.getActivity(
             this,
-            requestCode,
+            id,
             Intent(this, MainActivity::class.java)
                 .putExtra(MainActivity.OPEN_NEWS, true)
-                .putExtra("link", message.data["link"])
-                .putExtra(PushRegistrar.ALERT, notification.body.takeIf { notification.tag == PushRegistrar.RELEASE_KIND })
+                .putExtra(PushRegistrar.LINK, message.data[PushRegistrar.LINK])
+                .putExtra(PushRegistrar.KIND, message.data[PushRegistrar.KIND])
+                .putExtra(PushRegistrar.BODY, message.data[PushRegistrar.BODY])
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -191,8 +192,7 @@ class ShioriMessagingService : FirebaseMessagingService() {
             .setContentIntent(open)
             .build()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED || Build.VERSION.SDK_INT < 33) {
-            // One kind replaces its last alert, as the server's tag asks; the iOS thread.
-            NotificationManagerCompat.from(this).notify(notification.tag, id, shown)
+            NotificationManagerCompat.from(this).notify(id, shown)
         }
     }
 }
