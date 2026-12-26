@@ -42,8 +42,9 @@ struct WishlistBooksPage: View {
     /// Whether the "Disponibles" pill is offered: not on a saga's page, nor
     /// on a list with nothing to wait for.
     var offersAvailable = false
-    /// "Partager" beside the filter; a saga's page offers none.
-    var sharesLists = true
+    /// "Idées cadeaux" sent from beside the filter: only the reader's whole
+    /// list offers it, once it holds a book a friend can buy.
+    var sharesGiftIdeas = false
     /// "Retirer" on a cover's long press; a friend's list offers none.
     var dropsWishes = true
     /// What the page says with nothing to show; nil says no filter matches.
@@ -109,8 +110,8 @@ struct WishlistBooksPage: View {
         .navigationTitle(title)
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
-            if sharesLists {
-                ToolbarItem(placement: .primaryAction) { ShareListsButton() }
+            if sharesGiftIdeas {
+                ToolbarItem(placement: .primaryAction) { ShareListsButton(list: .wishlist) }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             filterMenu

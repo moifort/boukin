@@ -20,9 +20,9 @@ enum BookShelfAction {
 /// opens the book. A menu in the toolbar narrows
 /// the mosaic to one reading status and to the favourites — then titled
 /// "Coups de cœur", under their year. Its pills narrow it to a genre, as the
-/// pile's do: a genre tile of the Library opens it on its own. Beside the
-/// menu, on the reader's own shelf,
-/// "Partager" opens the lists they send a friend.
+/// pile's do: a genre tile of the Library opens it on its own. On the
+/// reader's own "Coups de cœur", a button beside the menu sends the list to a
+/// friend.
 /// Every shelf of the reader's books opens here: the rails' headers, the
 /// pile's, the statistics.
 ///
@@ -42,7 +42,7 @@ struct BookMosaicPage: View {
     var selectedGenre: BookGenre?
     var selectedStatus: ReadingStatus?
     /// Whether the favourites alone are kept; nil where the menu offers no
-    /// such choice, on a friend's shelf, which offers no share either.
+    /// such choice, on a friend's shelf, which is not the reader's to send.
     var favorite: Bool?
     /// A friend's shelf opened on what they made of their books, which has no
     /// filter menu; nil for any other shelf.
@@ -62,6 +62,14 @@ struct BookMosaicPage: View {
     /// The books given up on, in black and white and dimmed, as a poster
     /// draws one; their stars stay white.
     private var isShowingDropped: Bool { selectedStatus == .dropped }
+
+    /// Whether the reader has favourites to send: a genre or a format with
+    /// none of them empties the page, not the list. A book given up on is
+    /// never in it.
+    private var sharesLoved: Bool {
+        favorite == true && !isShowingDropped
+            && (!sections.isEmpty || selectedGenre != nil || selectedFormat != nil)
+    }
 
     var body: some View {
         ScrollView {
@@ -216,8 +224,8 @@ struct BookMosaicPage: View {
         .navigationTitle(title)
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
-            if favorite != nil {
-                ToolbarItem(placement: .primaryAction) { ShareListsButton() }
+            if sharesLoved {
+                ToolbarItem(placement: .primaryAction) { ShareListsButton(list: .loved) }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             // The books a friend liked or loved are few: nothing to narrow.

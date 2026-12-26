@@ -31,6 +31,7 @@ mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({ coverOf: as
 
 const { schema } = await import('~/domain/shared/graphql/schema')
 const { BookUseCase } = await import('~/domain/book/use-case')
+const { WishUseCase } = await import('~/domain/wish/use-case')
 const { SeriesName, VolumeNumber, seriesKeyOf } = await import('~/domain/series/primitives')
 const { AuthorName, BookTitle, StarRating } = await import('~/domain/shared/primitives')
 
@@ -174,6 +175,43 @@ describe('re-opening the most frequent screens', () => {
     // one read, for the « Influenceurs » row.
     expect(again.queryReads).toBe(4)
     expect(again.docReads).toBe(25)
+  })
+
+  test('LibraryShelves with the lists to share adds the wishes, the awaited editions and their releases alone', async () => {
+    await WishUseCase.wish(
+      reader,
+      { title: BookTitle('Piranesi'), authors: [AuthorName('Susanna Clarke')], format: 'book' },
+      { kind: 'discovery' },
+    )
+    fake.seed('awaited-editions', 'awaited', {
+      id: 'awaited',
+      userId: reader,
+      format: 'book',
+      language: 'fr',
+      watchKey: 'awaited',
+      awaitedAt: new Date('2026-01-10T00:00:00.000Z'),
+      source: { ownerId: reader, title: 'Awaited', authors: ['Brandon Sanderson'], language: 'en' },
+    })
+    fake.seed('releases', 'awaited', {
+      key: 'awaited',
+      title: 'Awaited',
+      originalLanguage: 'en',
+      language: 'fr',
+      format: 'book',
+      checkedAt: new Date('2026-01-10T00:00:00.000Z'),
+      found: { title: 'Attendu', date: '2026-01-05', coverUrl: 'https://covers.test/a.jpg' },
+    })
+    const first = await measure('LibraryShelves', { withShareLists: true })
+    const again = await measure('LibraryShelves', { withShareLists: true })
+
+    expect(first.data).toMatchObject({ shareLists: [{ kind: 'GIFT_IDEAS', count: 2 }, {}, {}] })
+    expect(again.data).toEqual(first.data)
+    expect(again.queriedDocs).toBe(2)
+    // Two more queries, the wishes and the awaited editions; the library and
+    // the saga opinions are the ones the rails read.
+    expect(again.queryReads).toBe(6)
+    // Two more documents, the wish's release and the edition's.
+    expect(again.docReads).toBe(27)
   })
 
   test('MySeriesPage skips the library scan on a second request and answers identically', async () => {

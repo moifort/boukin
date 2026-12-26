@@ -50,7 +50,6 @@ struct FriendWishlistScreen: View {
             selectedGenre: genre,
             sources: base.sources,
             selectedSource: source,
-            sharesLists: false,
             dropsWishes: false,
             // Said once the list is read: while it loads, the spinner.
             emptyMessage: wishlist?.isEmpty == true

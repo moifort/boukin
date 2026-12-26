@@ -24,7 +24,7 @@ struct ShowcaseScreen: View {
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
         "recommendation-sheet", "recommendation-sheet-filled",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
-        "books", "books-pile", "books-genre", "books-genre-empty",
+        "library-share", "share-lists", "share-lists-message", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
@@ -1056,6 +1056,28 @@ struct ShowcaseScreen: View {
         // "Livres", whole or opened from the pile.
         case "books":
             inTab(.library) { NavigationStack { BookShelfScreen(client: .preview) } }
+        case "books-loved":
+            inTab(.library) { NavigationStack { BookShelfScreen(shelf: .loved, client: .preview) } }
+        // The library's foot, "À partager", then its sheet on each list.
+        case "library-share":
+            inTab(.library) { NavigationStack {
+                LibraryShelvesPage(
+                    shelves: Showcase.libraryShelves(view: ShelvesView()),
+                    formats: Showcase.libraryShelves(view: ShelvesView()).formats,
+                    selectedFormat: nil, isLoading: false, errorMessage: nil
+                ) { _ in }
+                .modifier(ShowcaseGenreEnd())
+            } }
+        case "share-lists", "share-lists-message", "share-lists-loved", "share-lists-year", "share-lists-empty":
+            inTab(.library) { LibraryShelvesScreen(client: .preview) }
+                .sheet(isPresented: .constant(true)) {
+                    ShareListsScreen(
+                        opening: name == "share-lists-loved" ? .loved : name == "share-lists-year" ? .readLastYear : .wishlist,
+                        lists: name == "share-lists-empty" ? [] : Showcase.shareLists,
+                        format: name == "share-lists-message" ? .message : .image,
+                        client: ShareListsClient(library: .preview, wishlist: .preview)
+                    )
+                }
         case "books-pile":
             inTab(.library) { NavigationStack {
                 BookShelfScreen(status: .toRead, client: .preview)
@@ -1090,7 +1112,7 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack {
                 WishlistPage(
                     wishlist: Self.wishlist, genres: Self.wishlist.genres, isLoading: false,
-                    errorMessage: nil
+                    errorMessage: nil, sharesGiftIdeas: true
                 ) { _ in }
                 // The bar `WishlistScreen` draws, not the system's.
                 .scrollAwayBar(String(localized: "Liste d'envies"))
@@ -1663,7 +1685,8 @@ private struct ShowcaseWishlistBooks: View {
         WishlistBooksPage(
             title: String(localized: "Livres"), months: shown.narrowed(format: nil, genre: genre).sections(by: order),
             genres: shown.genres, selectedGenre: genre, sources: wishlist.sources,
-            orders: WishlistOrder.allCases, selectedOrder: order, availability: availability, offersAvailable: true
+            orders: WishlistOrder.allCases, selectedOrder: order, availability: availability, offersAvailable: true,
+            sharesGiftIdeas: wishlist.hasGiftIdeas
         ) { action in
             switch action {
             case let .selectOrder(picked): withAnimation(.smooth) { order = picked }

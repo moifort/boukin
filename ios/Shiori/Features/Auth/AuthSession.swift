@@ -80,6 +80,7 @@ final class AuthSession {
         RecentSearches().clear()
         RecentlyViewed().clear()
         CoverImages.clear()
+        SoftCoverWall.clear()
         SharedIntake.clear()
     }
 

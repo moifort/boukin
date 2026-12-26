@@ -35,7 +35,8 @@ struct WishlistScreen: View {
             selectedGenre: viewModel.genre,
             isLoading: viewModel.isLoading,
             errorMessage: viewModel.errorMessage,
-            hasSeries: !viewModel.wishlist.series.isEmpty
+            hasSeries: !viewModel.wishlist.series.isEmpty,
+            sharesGiftIdeas: viewModel.wishlist.hasGiftIdeas
         ) { action in
             switch action {
             case let .openEdition(edition): openedEdition = edition

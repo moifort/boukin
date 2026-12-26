@@ -67,9 +67,6 @@ struct PileBooksPage: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle(BookShelf.all.title)
         .toolbar {
-            // "Partager" beside the filter, as the library's "Livres".
-            ToolbarItem(placement: .primaryAction) { ShareListsButton() }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
             reasonMenu
         }
         .refreshable(until: isLoading) { onAction(.refresh) }

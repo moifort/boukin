@@ -38,7 +38,8 @@
 #              reporting a wrong page: data-report | data-report-other | data-report-sent
 #              recommending to a friend: recommend-book | recommend-book-sent | recommend-sheet
 #              | recommend-sent | recommend-finished | friend-book-recommended
-#              "Livres": books | books-pile | books-genre | books-genre-empty
+#              lists to send: library-share (with -- -showcase-anchor bottom), share-lists, share-lists-message, share-lists-loved, share-lists-year, share-lists-empty
+#              "Livres": books | books-loved | books-pile | books-genre | books-genre-empty
 #              friends' comments on a book: book-friend-comments, friend-book-comments (with -- -showcase-anchor bottom)
 #              a book given: book-gift (with -- -showcase-anchor bottom), gift-sheet, gift-sheet-filled
 #              who recommended a book: recommendation-sheet, recommendation-sheet-filled
@@ -65,7 +66,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '8,41p' "$0" >&2
+  sed -n '8,42p' "$0" >&2
   exit 2
 }
 
@@ -86,7 +87,7 @@ screen_flag() {
       | awaited-series | awaited-recommended | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
       | data-report | data-report-other | data-report-sent \
-      | friend-book-recommended | book-friend-comments | friend-book-comments | book-gift | gift-sheet | gift-sheet-filled | recommendation-sheet | recommendation-sheet-filled | books | books-pile | books-genre | books-genre-empty \
+      | friend-book-recommended | book-friend-comments | friend-book-comments | book-gift | gift-sheet | gift-sheet-filled | recommendation-sheet | recommendation-sheet-filled | library-share | share-lists | share-lists-message | share-lists-loved | share-lists-year | share-lists-empty | books | books-loved | books-pile | books-genre | books-genre-empty \
       | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard)
       echo -showcase-screen ;;
     *) echo "error: unknown screen '$1' (home, library, news, friends, goodreads…)" >&2; exit 2 ;;

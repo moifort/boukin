@@ -17,6 +17,22 @@
         }
       }
     },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boukin saves the image of a list you share to your photos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boukin enregistre dans vos photos l'image d'une liste à partager."
+          }
+        }
+      }
+    },
     "NSPhotoLibraryUsageDescription" : {
       "localizations" : {
         "en" : {

@@ -15,6 +15,8 @@ struct LibraryClient: Sendable {
     var wholePile: @Sendable (ShelvesView) async throws -> Pile = { _ in Pile() }
     /// The hearted sagas of "Coups de cœur" in a view.
     var lovedSeries: @Sendable (ShelvesView) async throws -> [FollowedSeries] = { _ in [] }
+    /// The lists to send a friend, summed up for their images.
+    var shareLists: @Sendable () async throws -> [ShareListSummary] = { [] }
     /// The long press on a cover.
     var setStatus: @Sendable (_ id: String, ReadingStatus) async throws -> Book = { _, _ in .preview }
     var setFavorite: @Sendable (_ id: String, Bool) async throws -> Book = { _, _ in .preview }
@@ -32,6 +34,7 @@ extension LibraryClient {
         pile: { try await LibraryAPI.pile($0) },
         wholePile: { try await LibraryAPI.pile($0, complete: true) },
         lovedSeries: { try await LibraryAPI.lovedSeries($0) },
+        shareLists: { try await LibraryAPI.shareLists() },
         setStatus: { try await BookAPI.setStatus(id: $0, status: $1) },
         setFavorite: { try await BookAPI.setFavorite(id: $0, favorite: $1) },
         rate: { try await BookAPI.rate(id: $0, stars: $1) },
@@ -49,7 +52,8 @@ extension LibraryClient {
         shelf: { Showcase.shelfPage($0, limit: $1, after: $2) },
         pile: { Showcase.pile(view: $0) },
         wholePile: { Showcase.pile(view: $0, complete: true) },
-        lovedSeries: { Showcase.lovedSeries(view: $0) }
+        lovedSeries: { Showcase.lovedSeries(view: $0) },
+        shareLists: { Showcase.shareLists }
     )
 }
 #endif

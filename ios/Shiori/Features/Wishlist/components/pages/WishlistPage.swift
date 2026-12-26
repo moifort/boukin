@@ -33,6 +33,9 @@ struct WishlistPage: View {
     var now: Date = .now
     /// Whether the list holds a saga: the "Séries" row only then.
     var hasSeries = true
+    /// "Idées cadeaux" sent from the bar, once the whole list, whatever its
+    /// pill, holds a book a friend can buy.
+    var sharesGiftIdeas = false
     let onAction: (WishlistAction) -> Void
 
     /// Whose face goes on the covers of "Conseillés".
@@ -82,10 +85,10 @@ struct WishlistPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Liste d'envies")
-        // The same "Partager" as the library's: its lists, the wish list's
-        // "Idées cadeaux" among them.
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { ShareListsButton() }
+            if sharesGiftIdeas {
+                ToolbarItem(placement: .primaryAction) { ShareListsButton(list: .wishlist) }
+            }
         }
         .refreshable(until: isLoading) { onAction(.refresh) }
         .overlay { emptyState }

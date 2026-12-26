@@ -13,7 +13,8 @@ enum LibraryAPI {
             query: ShioriGraphQL.LibraryShelvesQuery(
                 format: GraphQLHelpers.graphQLNullable(view.format.map(graphQLFormat)),
                 genre: GraphQLHelpers.graphQLNullable(view.genre.map(graphQLGenre)),
-                subgenre: GraphQLHelpers.graphQLNullable(view.subgenre)
+                subgenre: GraphQLHelpers.graphQLNullable(view.subgenre),
+                withShareLists: .some(view == ShelvesView())
             )
         )
         let shelves = data.libraryShelves
@@ -59,11 +60,40 @@ enum LibraryAPI {
                     portraitURL: narrator.portraitUrl.flatMap(URL.init(string:))
                 )
             },
-            influencerCount: shelves.influencerCount
+            influencerCount: shelves.influencerCount,
+            shareLists: data.shareLists?.compactMap { shareList($0.fragments.shareListSummary) } ?? []
         )
     }
 
-    /// The hearted sagas of "Coups de cœur" in a view, the one shelved last first.
+    /// The lists the reader can send a friend, those with a book alone.
+    static func shareLists() async throws -> [ShareListSummary] {
+        #if DEBUG
+        if Showcase.isOn { return Showcase.shareLists }
+        #endif
+        let data = try await GraphQLHelpers.fetch(GraphQLClient.shared.apollo, query: ShioriGraphQL.ShareListsQuery())
+        return data.shareLists.compactMap { shareList($0.fragments.shareListSummary) }
+    }
+
+    /// Nil for a list this build does not know.
+    private static func shareList(_ row: ShioriGraphQL.ShareListSummary) -> ShareListSummary? {
+        let list: ShareList
+        switch row.kind {
+        case .case(.giftIdeas): list = .wishlist
+        case .case(.loved): list = .loved
+        case .case(.readLastYear): list = .readLastYear
+        case .unknown: return nil
+        }
+        return ShareListSummary(
+            list: list, count: row.count,
+            books: row.books.map {
+                SharedBook(title: $0.title, coverURL: $0.coverUrl.flatMap(URL.init(string:)), rating: $0.rating)
+            }
+        )
+    }
+
+    /// The hearted sagas of "Coups de cœur" in a view, the one shelved last
+    /// first. Read for a message to send alone, so never a saga whose books
+    /// are all marked "do not share".
     static func lovedSeries(_ view: ShelvesView) async throws -> [FollowedSeries] {
         #if DEBUG
         if Showcase.isOn { return Showcase.lovedSeries(view: view) }
@@ -73,7 +103,8 @@ enum LibraryAPI {
             query: ShioriGraphQL.LovedSeriesQuery(
                 format: GraphQLHelpers.graphQLNullable(view.format.map(graphQLFormat)),
                 genre: GraphQLHelpers.graphQLNullable(view.genre.map(graphQLGenre)),
-                subgenre: GraphQLHelpers.graphQLNullable(view.subgenre)
+                subgenre: GraphQLHelpers.graphQLNullable(view.subgenre),
+                shareable: .some(true)
             )
         )
         return data.libraryShelves.lovedSeries.map { row in
@@ -99,6 +130,7 @@ enum LibraryAPI {
                 format: GraphQLHelpers.graphQLNullable(view.format.map(graphQLFormat)),
                 genre: GraphQLHelpers.graphQLNullable(view.genre.map(graphQLGenre)),
                 subgenre: GraphQLHelpers.graphQLNullable(view.subgenre),
+                shareable: query.shareable ? .some(true) : .none,
                 limit: .some(Int32(limit)),
                 after: GraphQLHelpers.graphQLNullable(after)
             )

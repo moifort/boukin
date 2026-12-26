@@ -43,9 +43,36 @@ extension Showcase {
                 .reduce(into: [String]()) { names, name in if !names.contains(name) { names.append(name) } }
                 .map { NarratorRow(key: narratorKey($0), name: $0) },
             // A reader who scanned accounts: the « Influenceurs » row shows.
-            influencerCount: 12
+            influencerCount: 12,
+            shareLists: view == ShelvesView() ? shareLists : []
         )
     }
+
+    /// The lists to send a friend, each with nine covers as the server picks
+    /// them: the gift ideas from books the reader does not hold.
+    static let shareLists: [ShareListSummary] = {
+        func summary(_ list: ShareList, _ books: [Book], count: Int? = nil) -> ShareListSummary {
+            ShareListSummary(
+                list: list, count: count ?? books.count,
+                books: books.prefix(9).map { SharedBook(title: $0.title, coverURL: $0.coverURL, rating: $0.rating) }
+            )
+        }
+        let gifts: [(String, String)] = [
+            ("horde-du-contrevent", "La Horde du Contrevent"), ("murderbot", "Journal d'un AssaSynth"),
+            ("leviathan", "L'Éveil du Léviathan"), ("main-gauche-nuit", "La Main gauche de la nuit"),
+            ("depossedes", "Les Dépossédés"), ("rama", "Rendez-vous avec Rama"), ("ender", "La Stratégie Ender"),
+            ("station-eleven", "Station Eleven"), ("morning-star", "Morning Star"),
+        ]
+        let read = shelved.filter { $0.status == .read && $0.coverURL != nil }
+        return [
+            ShareListSummary(
+                list: .wishlist, count: 12,
+                books: gifts.map { SharedBook(title: $0.1, coverURL: cover($0.0)) }
+            ),
+            summary(.loved, shelved.filter { $0.status != .dropped && isLoved($0) && $0.coverURL != nil }),
+            summary(.readLastYear, read.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }, count: 34),
+        ]
+    }()
 
     /// The pile in sections, cut as the server cuts it: the history judges,
     /// the view narrows what is offered. No award winner, the showcase keeping

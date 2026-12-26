@@ -63,7 +63,7 @@ struct WishlistBooksScreen: View {
             // Offered while something cannot be had yet, or it is on.
             offersAvailable: series == nil
                 && (availability == .available || base.awaited.contains { $0.availability != .available }),
-            sharesLists: series == nil,
+            sharesGiftIdeas: series == nil && base.hasGiftIdeas,
             // An empty list says how it fills, not that a filter kept nothing.
             emptyMessage: base.entries.isEmpty && !viewModel.isLoading
                 ? String(localized: "Les livres que vous voulez lire apparaîtront ici.") : nil,

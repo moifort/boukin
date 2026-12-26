@@ -109,6 +109,9 @@ struct Wishlist: Codable, Sendable, Hashable {
 
     /// The editions awaited that are out.
     var released: [AwaitedEdition] { awaited.filter { $0.state == .available } }
+    /// Whether it holds a book a friend can buy now: "Idées cadeaux" is then
+    /// a list to send.
+    var hasGiftIdeas: Bool { !wishes.isEmpty || !released.isEmpty }
 
     /// The genres on the list, as the pills offer them: alphabetical.
     var genres: [BookGenre] {

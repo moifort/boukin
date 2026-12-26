@@ -231,7 +231,7 @@ struct HomeScreen: View {
                 ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
                 if opensOnHero {
                     // Over the hero the bar is empty; scrolling back up
-                    // calls it, the page's name on the left and the buttons
+                    // calls it, the page's name on the left and the avatar
                     // on the right.
                     ToolbarItem(placement: .topBarLeading) {
                         ScrollBarItem(bar: bar) {
@@ -244,10 +244,7 @@ struct HomeScreen: View {
                     .sharedBackgroundVisibility(.hidden)
                     ToolbarItem(placement: .topBarTrailing) {
                         ScrollBarItem(bar: bar) {
-                            HStack(spacing: 10) {
-                                ShareListsButton(look: .glass)
-                                avatarButton
-                            }
+                            avatarButton
                         }
                     }
                     .sharedBackgroundVisibility(.hidden)
@@ -277,8 +274,6 @@ struct HomeScreen: View {
 
     @ToolbarContentBuilder
     private var trailingButtons: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { ShareListsButton() }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) { avatarButton }
             .sharedBackgroundVisibility(.hidden)
     }

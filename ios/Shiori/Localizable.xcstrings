@@ -8101,6 +8101,22 @@
         }
       }
     },
+    "En 12 mois" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In 12 months"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En 12 mois"
+          }
+        }
+      }
+    },
     "En commun" : {
       "localizations" : {
         "en" : {
@@ -9625,6 +9641,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ils prennent la note et la date de Goodreads quand ils n'en ont pas. Un livre papier et sa version Kindle restent un seul livre."
+          }
+        }
+      }
+    },
+    "Image" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
           }
         }
       }
@@ -12981,6 +13013,22 @@
         }
       }
     },
+    "Mes coups de cœur" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My favourite reads"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes coups de cœur"
+          }
+        }
+      }
+    },
     "Mes coups de cœur 📚" : {
       "localizations" : {
         "en" : {
@@ -12993,6 +13041,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mes coups de cœur 📚"
+          }
+        }
+      }
+    },
+    "Mes idées cadeaux" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My gift ideas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes idées cadeaux"
           }
         }
       }
@@ -13045,6 +13109,22 @@
         }
       }
     },
+    "Message" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message"
+          }
+        }
+      }
+    },
     "Message envoyé" : {
       "localizations" : {
         "en" : {
@@ -13057,6 +13137,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Message envoyé"
+          }
+        }
+      }
+    },
+    "Message indisponible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message unavailable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message indisponible"
           }
         }
       }
@@ -14881,6 +14977,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partager"
+          }
+        }
+      }
+    },
+    "Partager : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager : %@"
           }
         }
       }
@@ -22081,6 +22193,22 @@
         }
       }
     },
+    "livre lu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "book read"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "livre lu"
+          }
+        }
+      }
+    },
     "livre lu en %@" : {
       "localizations" : {
         "en" : {
@@ -22093,6 +22221,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "livre lu en %@"
+          }
+        }
+      }
+    },
+    "livre lu en 12 mois" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "book read in 12 months"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "livre lu en 12 mois"
           }
         }
       }
@@ -22141,6 +22285,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "livres lus en %@"
+          }
+        }
+      }
+    },
+    "livres lus en 12 mois" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "books read in 12 months"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "livres lus en 12 mois"
           }
         }
       }
@@ -22717,6 +22877,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À paraître"
+          }
+        }
+      }
+    },
+    "À partager" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To share"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À partager"
           }
         }
       }
