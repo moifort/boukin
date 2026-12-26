@@ -7,7 +7,7 @@ import type {
 } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { db } from '~/system/firebase'
-import { evictFromRequestCache } from '~/system/request-cache'
+import { evictFromRequestCache, memoizedPerRequest } from '~/system/request-cache'
 import {
   findDocumentsPerRequest,
   genericDataConverter,
@@ -22,13 +22,63 @@ import { isPresent } from '~/utils/input'
 // it opens read the same thing.
 const releases = () => db().collection('releases').withConverter(genericDataConverter<Release>())
 
+// Every release key that carries a hand-picked cover, in one compact document
+// (as `lost-covers/current` keeps lost copies): stored as a single JSON string
+// so Firestore builds no per-key index entries. Feeds, shelves and series lists
+// check fifty to a hundred editions at a time where only a handful ever had a
+// cover picked, so one document read replaces dozens of release reads.
+type ChosenCoversIndex = { entries: string; updatedAt: Date }
+const chosenCoversDoc = () =>
+  db()
+    .collection('chosen-covers')
+    .withConverter(genericDataConverter<ChosenCoversIndex>())
+    .doc('current')
+
 const cacheKeyOf = (key: string) => `releases:${key}`
+const CHOSEN_COVERS_CACHE_KEY = 'releases:chosen-covers'
+
+const parseChosenCovers = (raw: string | undefined): Record<string, CoverUrl> => {
+  if (!raw) return {}
+  const parsed = JSON.parse(raw) as Record<string, CoverUrl>
+  return parsed && typeof parsed === 'object' ? parsed : {}
+}
 
 /** The releases under these keys, each read once per request whoever asks it:
  *  the awaited editions, the awards and the discoveries composed in one
  *  request read the same documents. */
 export const findReleases = (keys: readonly string[]): Promise<Release[]> =>
   findDocumentsPerRequest(releases(), keys, cacheKeyOf)
+
+/** Every hand-picked release cover, keyed by release key: one document read
+ *  per request, shared across concurrent requests in flight. On a database
+ *  that has not built the index yet, backfills it once from the releases that
+ *  carry a `chosenCover` (filtered query, never a full collection scan). */
+export const findChosenCovers = (): Promise<ReadonlyMap<string, CoverUrl>> =>
+  memoizedPerRequest(
+    CHOSEN_COVERS_CACHE_KEY,
+    async () => {
+      const ref = chosenCoversDoc()
+      const kept = (await ref.get()).data()
+      if (kept) return new Map(Object.entries(parseChosenCovers(kept.entries)))
+      const snapshot = await releases()
+        .where('chosenCover.url', '>', '')
+        .select('chosenCover')
+        .get()
+      const backfilled: Record<string, CoverUrl> = {}
+      for (const doc of snapshot.docs) {
+        const url = (doc.data() as Partial<Release>).chosenCover?.url
+        if (url) backfilled[doc.id] = url
+      }
+      const entries = await transactionally(async (tx) => {
+        const current = (await tx.get(ref)).data()
+        if (current) return parseChosenCovers(current.entries)
+        tx.set(ref, { entries: JSON.stringify(backfilled), updatedAt: new Date() })
+        return backfilled
+      })
+      return new Map(Object.entries(entries))
+    },
+    { shareInFlight: true },
+  )
 
 /** Every cover the releases draw — the one picked, the edition's, its
  *  translation's, its descriptions' — for the nightly pass that copies them. */
@@ -121,13 +171,22 @@ export const saveChosenCover = async (
   at: Date,
 ): Promise<{ before: CoverUrl | undefined } | 'not-found'> => {
   const ref = releases().doc(key)
+  const indexRef = chosenCoversDoc()
   const outcome = await transactionally(async (tx) => {
-    const existing = (await tx.get(ref)).data()
+    const [existingSnap, indexSnap] = await Promise.all([tx.get(ref), tx.get(indexRef)])
+    const existing = existingSnap.data()
     if (!existing) return 'not-found' as const
     tx.set(ref, withoutAbsentFields({ ...existing, chosenCover: { url, chosenAt: at } }))
+    const index = indexSnap.data()
+    if (index) {
+      const entries = parseChosenCovers(index.entries)
+      entries[key] = url
+      tx.set(indexRef, { entries: JSON.stringify(entries), updatedAt: at })
+    }
     return { before: existing.chosenCover?.url }
   })
   evictFromRequestCache(cacheKeyOf(key))
+  evictFromRequestCache(CHOSEN_COVERS_CACHE_KEY)
   return outcome
 }
 
