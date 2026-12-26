@@ -10,6 +10,8 @@ import {
   hasActiveWriteSession,
   lastWrittenVersionOf,
   type LibraryTier,
+  PATCH_FROM_BOOKS,
+  patchCachedLibrary,
   peekCachedLibrary,
   readCachedLibrary,
   recordLocalLibraryWrite,
@@ -48,6 +50,7 @@ import {
   readLibraryVersion,
   stampLibraryVersion,
   stampLibraryVersionInTransaction,
+  userDocRef,
 } from '~/system/library-version'
 import {
   evictFromRequestCache,
@@ -61,6 +64,7 @@ import {
   compositeId,
   deleteAllOwnedBy,
   deleteInBatches,
+  enlistBatchCommitGuard,
   findDocuments,
   genericDataConverter,
   transactionally,
@@ -561,6 +565,63 @@ export const findInSeries = async (seriesId: SeriesId): Promise<Book[]> => {
 // the reader's rating both survive; the same field written by both keeps the
 // last. A book deleted meanwhile stays deleted. A book never read here — a new
 // one — and a batched write, which a transaction cannot join, are written whole.
+type PendingBatchPatch = {
+  expectedVersion: string | undefined
+  newVersion: string
+  epochBefore: number
+  ops: ({ kind: 'upsert'; book: Book } | { kind: 'remove'; bookId: BookId })[]
+}
+
+const pendingBatchPatches = new WeakMap<WriteBatch, Map<UserId, PendingBatchPatch>>()
+
+/** Enlist a warm-cache in-place patch on `batch` when `userId` holds a cached
+ *  library of at least `PATCH_FROM_BOOKS` books. Returns `true` when the guard
+ *  is attached (so `atomically` will verify `users/{userId}.libraryVersion`
+ *  inside its commit transaction and patch or evict once committed). */
+const enlistWarmCachePatch = (
+  batch: WriteBatch,
+  userId: UserId,
+  newVersion: string,
+  op: { kind: 'upsert'; book: Book } | { kind: 'remove'; bookId: BookId },
+): boolean => {
+  let perUser = pendingBatchPatches.get(batch)
+  const existing = perUser?.get(userId)
+  if (existing) {
+    existing.ops.push(op)
+    return true
+  }
+  const cached = peekCachedLibrary(userId)
+  if (!cached || cached.tier === 'names' || cached.count < PATCH_FROM_BOOKS) return false
+  const pending: PendingBatchPatch = {
+    expectedVersion: cached.version,
+    newVersion,
+    epochBefore: writeEpochOf(userId),
+    ops: [op],
+  }
+  const attached = enlistBatchCommitGuard(batch, {
+    verify: async (tx) => {
+      const snap = await tx.get(userDocRef(userId))
+      return snap.data()?.libraryVersion === pending.expectedVersion
+    },
+    afterCommit: (verified) => {
+      if (
+        verified &&
+        writeEpochOf(userId) === pending.epochBefore &&
+        !hasActiveWriteSession(userId)
+      )
+        patchCachedLibrary(userId, pending.expectedVersion, pending.newVersion, pending.ops)
+      else recordLocalLibraryWrite(userId, pending.newVersion)
+    },
+  })
+  if (!attached) return false
+  if (!perUser) {
+    perUser = new Map()
+    pendingBatchPatches.set(batch, perUser)
+  }
+  perUser.set(userId, pending)
+  return true
+}
+
 export const save = async (written: Book, batch?: WriteBatch): Promise<Book> => {
   if (written.synopsis === undefined && readWithoutSynopsis(written.userId).has(written.id))
     throw new Error('A book read without its synopsis cannot be saved: read it whole first')
@@ -570,25 +631,63 @@ export const save = async (written: Book, batch?: WriteBatch): Promise<Book> => 
   if (batch) {
     batch.set(ref, stored(book))
     const version = inSession ? undefined : enlistLibraryVersionStamp(book.userId, batch)
-    recordLocalLibraryWrite(book.userId, version)
+    if (
+      version === undefined ||
+      !enlistWarmCachePatch(batch, book.userId, version, { kind: 'upsert', book })
+    ) {
+      recordLocalLibraryWrite(book.userId, version)
+    }
     seenCopies(book.userId).delete(book.id)
     forgetLibrary(book.userId)
     return book
   }
   const base = await copyRead(book.userId, book.id)
   const version = inSession ? undefined : newLibraryVersion()
+  const cached = version !== undefined && !inSession ? peekCachedLibrary(book.userId) : undefined
+  const canPatch =
+    cached !== undefined && cached.tier !== 'names' && cached.count >= PATCH_FROM_BOOKS
+  const epochBefore = canPatch ? writeEpochOf(book.userId) : 0
+  let versionMatched = false
   const saved = base
-    ? await savedOver(base, book, version)
+    ? await savedOver(
+        base,
+        book,
+        version,
+        canPatch ? cached.version : undefined,
+        canPatch
+          ? (matched) => {
+              versionMatched = matched
+            }
+          : undefined,
+      )
     : version === undefined
       ? await ref.set(stored(book)).then(() => book)
-      : await atomically(async (own) => {
-          own.set(ref, stored(book))
-          enlistLibraryVersionStamp(book.userId, own, version)
-          return book
-        })
+      : canPatch
+        ? await transactionally(async (tx) => {
+            const userSnap = await tx.get(userDocRef(book.userId))
+            versionMatched = userSnap.data()?.libraryVersion === cached.version
+            tx.set(ref, stored(book))
+            stampLibraryVersionInTransaction(book.userId, version, tx)
+            return book
+          })
+        : await atomically(async (own) => {
+            own.set(ref, stored(book))
+            enlistLibraryVersionStamp(book.userId, own, version)
+            return book
+          })
   if (!saved) return book
   if (version !== undefined) evictUserDocCache(book.userId)
-  recordLocalLibraryWrite(book.userId, version)
+  if (
+    canPatch &&
+    version !== undefined &&
+    versionMatched &&
+    writeEpochOf(book.userId) === epochBefore &&
+    !hasActiveWriteSession(book.userId)
+  ) {
+    patchCachedLibrary(book.userId, cached.version, version, [{ kind: 'upsert', book: saved }])
+  } else {
+    recordLocalLibraryWrite(book.userId, version)
+  }
   seenCopies(book.userId).set(saved.id, saved)
   reviseLibrary(book.userId, (library) =>
     library.some((other) => other.id === saved.id)
@@ -615,11 +714,19 @@ const savedOver = (
   base: Book,
   written: Book,
   version: string | undefined,
+  expectedVersion?: string | undefined,
+  onVersionCheck?: (matched: boolean) => void,
 ): Promise<Book | undefined> =>
   transactionally(async (transaction) => {
     const ref = books().doc(written.id)
-    const current = (await transaction.get(ref)).data()
+    const [bookSnap, userSnap] =
+      onVersionCheck !== undefined
+        ? await Promise.all([transaction.get(ref), transaction.get(userDocRef(written.userId))])
+        : [await transaction.get(ref), undefined]
+    const current = bookSnap.data()
     if (current?.userId !== written.userId) return undefined
+    if (onVersionCheck !== undefined)
+      onVersionCheck(userSnap?.data()?.libraryVersion === expectedVersion)
     const book = inItsEdition(withChangesOf(base, written, asBook(current)))
     transaction.set(ref, stored(book))
     if (version !== undefined)
@@ -646,21 +753,49 @@ export const remove = async (userId: UserId, bookId: BookId, batch?: WriteBatch)
   if (batch) {
     batch.delete(ref)
     const version = inSession ? undefined : enlistLibraryVersionStamp(userId, batch)
-    recordLocalLibraryWrite(userId, version)
+    if (
+      version === undefined ||
+      !enlistWarmCachePatch(batch, userId, version, { kind: 'remove', bookId })
+    ) {
+      recordLocalLibraryWrite(userId, version)
+    }
     seenCopies(userId).delete(bookId)
     forgetLibrary(userId)
     return
   }
   const version = inSession ? undefined : newLibraryVersion()
+  const cached = version !== undefined && !inSession ? peekCachedLibrary(userId) : undefined
+  const canPatch =
+    cached !== undefined && cached.tier !== 'names' && cached.count >= PATCH_FROM_BOOKS
+  const epochBefore = canPatch ? writeEpochOf(userId) : 0
+  let versionMatched = false
   if (version === undefined) {
     await ref.delete()
+  } else if (canPatch) {
+    await transactionally(async (tx) => {
+      const userSnap = await tx.get(userDocRef(userId))
+      versionMatched = userSnap.data()?.libraryVersion === cached.version
+      tx.delete(ref)
+      stampLibraryVersionInTransaction(userId, version, tx)
+    })
   } else {
     await atomically(async (own) => {
       own.delete(ref)
       enlistLibraryVersionStamp(userId, own, version)
     })
   }
-  recordLocalLibraryWrite(userId, version)
+  if (version !== undefined) evictUserDocCache(userId)
+  if (
+    canPatch &&
+    version !== undefined &&
+    versionMatched &&
+    writeEpochOf(userId) === epochBefore &&
+    !hasActiveWriteSession(userId)
+  ) {
+    patchCachedLibrary(userId, cached.version, version, [{ kind: 'remove', bookId }])
+  } else {
+    recordLocalLibraryWrite(userId, version)
+  }
   seenCopies(userId).delete(bookId)
   reviseLibrary(userId, (library) => library.filter((book) => book.id !== bookId))
 }
