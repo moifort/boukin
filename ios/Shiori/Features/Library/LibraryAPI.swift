@@ -65,15 +65,6 @@ enum LibraryAPI {
         )
     }
 
-    /// The lists the reader can send a friend, those with a book alone.
-    static func shareLists() async throws -> [ShareListSummary] {
-        #if DEBUG
-        if Showcase.isOn { return Showcase.shareLists }
-        #endif
-        let data = try await GraphQLHelpers.fetch(GraphQLClient.shared.apollo, query: ShioriGraphQL.ShareListsQuery())
-        return data.shareLists.compactMap { shareList($0.fragments.shareListSummary) }
-    }
-
     /// Nil for a list this build does not know.
     private static func shareList(_ row: ShioriGraphQL.ShareListSummary) -> ShareListSummary? {
         let list: ShareList
@@ -86,7 +77,7 @@ enum LibraryAPI {
         return ShareListSummary(
             list: list, count: row.count,
             books: row.books.map {
-                SharedBook(title: $0.title, coverURL: $0.coverUrl.flatMap(URL.init(string:)), rating: $0.rating)
+                SharedBook(coverURL: $0.coverUrl.flatMap(URL.init(string:)))
             }
         )
     }

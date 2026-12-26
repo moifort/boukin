@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// "Partager" in the bar of a list's own page, connected: opens the share
-/// sheet on that list, the others a swipe away.
-struct ShareListsButton: View {
+/// sheet of that list.
+struct ShareListButton: View {
     let list: ShareList
-    var client: ShareListsClient = .live
+    var client: ShareListClient = .live
 
     @State private var isSharing = false
 
@@ -12,7 +12,7 @@ struct ShareListsButton: View {
         Button("Partager", systemImage: "square.and.arrow.up") { isSharing = true }
             .labelStyle(.iconOnly)
             .accessibilityIdentifier("share-lists")
-            .sheet(isPresented: $isSharing) { ShareListsScreen(opening: list, client: client) }
+            .sheet(isPresented: $isSharing) { ShareListScreen(list: list, client: client) }
     }
 }
 
@@ -23,7 +23,7 @@ struct ShareListsButton: View {
             .navigationTitle("Liste d'envies")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    ShareListsButton(list: .wishlist, client: ShareListsClient(library: .preview, wishlist: .preview))
+                    ShareListButton(list: .wishlist, client: ShareListClient(library: .preview, wishlist: .preview))
                 }
             }
     }

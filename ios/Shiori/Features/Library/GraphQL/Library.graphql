@@ -136,21 +136,11 @@ query LibraryShelves(
   }
 }
 
-# What the images of the lists to share draw, for the wish list and "Coups de
-# cœur", which open their poster without the Library's entry screen.
-query ShareLists {
-  shareLists {
-    ...ShareListSummary
-  }
-}
-
 fragment ShareListSummary on ShareList {
   kind
   count
   books {
-    title
     coverUrl
-    rating
   }
 }
 

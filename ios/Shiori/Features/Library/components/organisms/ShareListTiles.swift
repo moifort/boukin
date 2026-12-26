@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "À partager": a thumbnail per list, the size of the covers above, each
-/// opening its poster.
+/// opening its message.
 struct ShareListTiles: View {
     let lists: [ShareListSummary]
     let onOpen: (ShareList) -> Void
@@ -97,7 +97,7 @@ struct ShareListTile: View {
 
 #Preview("Peu de livres, beaucoup de livres") {
     HStack(spacing: 13) {
-        ShareListTile(summary: ShareListSummary(list: .wishlist, count: 1, books: [SharedBook(title: "Dune", coverURL: Showcase.cover("dune"))]))
+        ShareListTile(summary: ShareListSummary(list: .wishlist, count: 1, books: [SharedBook(coverURL: Showcase.cover("dune"))]))
         ShareListTile(summary: ShareListSummary(list: .readLastYear, count: 1, books: []))
         ShareListTile(summary: ShareListSummary(list: .readLastYear, count: 236, books: Showcase.shareLists[1].books))
     }

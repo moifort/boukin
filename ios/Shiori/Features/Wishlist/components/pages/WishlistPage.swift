@@ -87,7 +87,7 @@ struct WishlistPage: View {
         .navigationTitle("Liste d'envies")
         .toolbar {
             if sharesGiftIdeas {
-                ToolbarItem(placement: .primaryAction) { ShareListsButton(list: .wishlist) }
+                ToolbarItem(placement: .primaryAction) { ShareListButton(list: .wishlist) }
             }
         }
         .refreshable(until: isLoading) { onAction(.refresh) }

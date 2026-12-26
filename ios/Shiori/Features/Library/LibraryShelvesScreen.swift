@@ -20,7 +20,7 @@ struct LibraryShelvesScreen: View {
     /// whatever was left pushed over the last one.
     @State private var visit = 0
     @State private var quick: BookQuickRequest?
-    /// The list whose image the share sheet opens on.
+    /// The list whose message the share sheet shows.
     @State private var sharing: ShareList?
 
     init(
@@ -82,10 +82,7 @@ struct LibraryShelvesScreen: View {
         }
         .performsBookQuickActions($quick, client: client) { destination = $0 }
         .sheet(item: $sharing) { list in
-            ShareListsScreen(
-                opening: list, lists: viewModel.shelves.shareLists,
-                client: ShareListsClient(library: client, wishlist: .live)
-            )
+            ShareListScreen(list: list, client: ShareListClient(library: client, wishlist: .live))
         }
         .task { await viewModel.loadOnAppear() }
         // A book added, finished, hearted or taken out: the rails are asked

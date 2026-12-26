@@ -298,21 +298,28 @@ const ShareListKindEnum = builder.enumType('ShareListKind', {
 })
 
 const SharedBookType = builder.objectRef<SharedBook>('SharedBook').implement({
-  description: 'A book of a list to share, as its image draws it.',
+  description: 'A book of a list to share, as its thumbnail draws it.',
   fields: (t) => ({
-    title: t.field({ type: 'BookTitle', resolve: (book) => book.title }),
+    title: t.field({
+      type: 'BookTitle',
+      deprecationReason:
+        'since 1.5 (2026-12-26): a list is sent as a message alone, no image names its books.',
+      resolve: (book) => book.title,
+    }),
     coverUrl: t.string({ nullable: true, resolve: (book) => book.coverUrl ?? null }),
     rating: t.field({
       type: 'StarRating',
       nullable: true,
       description: 'Its own stars, never those of its saga. Null for a gift idea.',
+      deprecationReason:
+        'since 1.5 (2026-12-26): a list is sent as a message alone, no image draws the stars.',
       resolve: (book) => book.rating ?? null,
     }),
   }),
 })
 
 const ShareListType = builder.objectRef<ShareList>('ShareList').implement({
-  description: 'A list the reader sends a friend, as an image or a message. Never empty.',
+  description: 'A list the reader sends a friend, as a message. Never empty.',
   fields: (t) => ({
     kind: t.field({ type: ShareListKindEnum, resolve: (list) => list.kind }),
     count: t.field({
@@ -322,7 +329,7 @@ const ShareListType = builder.objectRef<ShareList>('ShareList').implement({
     }),
     books: t.field({
       type: [SharedBookType],
-      description: 'The nine books its image draws at most, those with a cover first.',
+      description: 'The nine books its thumbnail draws at most, those with a cover first.',
       resolve: (list) => list.books,
     }),
   }),
@@ -332,8 +339,8 @@ builder.queryFields((t) => ({
   shareLists: t.field({
     type: [ShareListType],
     description:
-      'The lists the reader may send a friend, the empty ones left out, and what the image ' +
-      'of each draws. No book marked "do not share" is in them. The library is the scan the ' +
+      'The lists the reader may send a friend, the empty ones left out, and what the ' +
+      'thumbnail of each draws. No book marked "do not share" is in them. The library is the scan the ' +
       'request shares; the gifts read the wishes, the releases of the latest nine, and every ' +
       'edition awaited with its release. Nothing calls a paid service.',
     resolve: async (_root, _args, context) =>

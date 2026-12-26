@@ -54,7 +54,7 @@ extension Showcase {
         func summary(_ list: ShareList, _ books: [Book], count: Int? = nil) -> ShareListSummary {
             ShareListSummary(
                 list: list, count: count ?? books.count,
-                books: books.prefix(9).map { SharedBook(title: $0.title, coverURL: $0.coverURL, rating: $0.rating) }
+                books: books.prefix(9).map { SharedBook(coverURL: $0.coverURL) }
             )
         }
         let gifts: [(String, String)] = [
@@ -67,7 +67,7 @@ extension Showcase {
         return [
             ShareListSummary(
                 list: .wishlist, count: 12,
-                books: gifts.map { SharedBook(title: $0.1, coverURL: cover($0.0)) }
+                books: gifts.map { SharedBook(coverURL: cover($0.0)) }
             ),
             summary(.loved, shelved.filter { $0.status != .dropped && isLoved($0) && $0.coverURL != nil }),
             summary(.readLastYear, read.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }, count: 34),

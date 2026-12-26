@@ -235,7 +235,7 @@ struct BookMosaicPage: View {
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
             if sharesLoved {
-                ToolbarItem(placement: .primaryAction) { ShareListsButton(list: .loved) }
+                ToolbarItem(placement: .primaryAction) { ShareListButton(list: .loved) }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             // The books a friend liked or loved are few: nothing to narrow.

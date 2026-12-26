@@ -24,8 +24,6 @@ enum SoftCoverWall {
 
         /// Behind a thumbnail the size of a cover.
         static let thumbnail = Style(width: 102, height: 153, rows: 3, bleed: 6, blur: 3, veil: 0.106, veilOpacity: 0.51)
-        /// Behind a 9:16 poster, whose text runs longer.
-        static let poster = Style(width: 270, height: 480, rows: 4, bleed: 14, blur: 7, veil: 0.076, veilOpacity: 0.59)
     }
 
     private static let columns = 3

@@ -46,8 +46,8 @@ export type PileRequest = { userId: UserId; view: ShelvesView }
 export const SHARE_LISTS = ['gift-ideas', 'loved', 'read-last-year'] as const
 export type ShareListKind = (typeof SHARE_LISTS)[number]
 
-/** A book of a list to share, as its thumbnail and its poster draw it. */
+/** A book of a list to share, as its thumbnail draws it. */
 export type SharedBook = { title: BookTitle; coverUrl?: string; rating?: StarRating }
 
-/** A list to share: how many books it holds, and the few its image shows. */
+/** A list to share: how many books it holds, and the few its thumbnail shows. */
 export type ShareList = { kind: ShareListKind; count: number; books: SharedBook[] }

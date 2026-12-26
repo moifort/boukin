@@ -225,16 +225,16 @@ export const pileGenresOf = (books: readonly Book[], view: ShelvesView): Genre[]
   return GENRES.filter((genre) => held.has(genre))
 }
 
-/** The most books the image of a shared list draws: a wall of nine covers. */
+/** The most books the thumbnail of a shared list draws: a wall of nine covers. */
 export const SHARED_BOOKS = 9
 
-/** The books the image of a shared list draws, in the list's order: those with
+/** The books the thumbnail of a shared list draws, in the list's order: those with
  *  a cover first, since an empty square in the wall says nothing. */
 export const drawnInShareOf = <T>(books: readonly T[], isCovered: (book: T) => boolean): T[] =>
   [...books.filter(isCovered), ...books.filter((book) => !isCovered(book))].slice(0, SHARED_BOOKS)
 
 /** The books read over the last twelve months, the best rated first, then the
- *  one finished last: the image shows the best of the year. A book read
+ *  one finished last: the thumbnail shows the best of the year. A book read
  *  without a date counts by the day it was shelved, as "Livres" files it. */
 export const readLastYearOf = <T extends Book>(books: readonly T[], now: Date): T[] => {
   const since = new Date(now)

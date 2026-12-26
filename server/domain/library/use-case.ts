@@ -118,7 +118,7 @@ export namespace LibraryUseCase {
     SeriesUseCase.loved(userId, (book) => inLibraryView(book, view) && !(shareable && book.hidden))
 
   /** The lists the reader may send a friend, the empty ones left out: how many
-   *  books each holds and the few its image draws. The library is the scan the
+   *  books each holds and the few its thumbnail draws. The library is the scan the
    *  request shares, less what is marked "do not share"; the gifts read the
    *  wishes, the releases of the latest nine, and every edition awaited with
    *  its release, which says whether it is out. */

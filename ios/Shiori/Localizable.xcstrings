@@ -9773,22 +9773,6 @@
         }
       }
     },
-    "Image" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Image"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Image"
-          }
-        }
-      }
-    },
     "Import Audible interrompu" : {
       "localizations" : {
         "en" : {
@@ -13205,22 +13189,6 @@
         }
       }
     },
-    "Mes coups de cœur" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My favourite reads"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mes coups de cœur"
-          }
-        }
-      }
-    },
     "Mes coups de cœur 📚" : {
       "localizations" : {
         "en" : {
@@ -13233,22 +13201,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mes coups de cœur 📚"
-          }
-        }
-      }
-    },
-    "Mes idées cadeaux" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My gift ideas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mes idées cadeaux"
           }
         }
       }
@@ -13301,22 +13253,6 @@
         }
       }
     },
-    "Message" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message"
-          }
-        }
-      }
-    },
     "Message envoyé" : {
       "localizations" : {
         "en" : {
@@ -13329,22 +13265,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Message envoyé"
-          }
-        }
-      }
-    },
-    "Message indisponible" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message unavailable"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message indisponible"
           }
         }
       }
@@ -22753,22 +22673,6 @@
         }
       }
     },
-    "livre lu en 12 mois" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "book read in 12 months"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "livre lu en 12 mois"
-          }
-        }
-      }
-    },
     "livres" : {
       "localizations" : {
         "en" : {
@@ -22813,22 +22717,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "livres lus en %@"
-          }
-        }
-      }
-    },
-    "livres lus en 12 mois" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "books read in 12 months"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "livres lus en 12 mois"
           }
         }
       }

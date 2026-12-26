@@ -23,4 +23,11 @@ extension WishlistClient {
         addBook: { _ in },
         stopAwaiting: { _ in }
     )
+
+    /// A reader who wishes for nothing yet.
+    static let previewEmpty: WishlistClient = {
+        var client = preview
+        client.wishlist = { Wishlist() }
+        return client
+    }()
 }

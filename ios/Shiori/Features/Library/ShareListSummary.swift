@@ -1,14 +1,12 @@
 import Foundation
 
-/// A book of a list to share, as its thumbnail and its poster draw it.
+/// A book of a list to share, as its thumbnail draws it.
 struct SharedBook: Codable, Hashable, Sendable {
-    let title: String
     var coverURL: URL?
-    var rating: Double?
 }
 
 /// A list the reader may send a friend, as the server sums it up: how many
-/// books it holds and the nine its image draws at most, those with a cover
+/// books it holds and the nine its thumbnail draws at most, those with a cover
 /// first. Never empty, and never a book marked "do not share".
 struct ShareListSummary: Codable, Hashable, Sendable, Identifiable {
     let list: ShareList

@@ -111,7 +111,7 @@ struct WishlistBooksPage: View {
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
             if sharesGiftIdeas {
-                ToolbarItem(placement: .primaryAction) { ShareListsButton(list: .wishlist) }
+                ToolbarItem(placement: .primaryAction) { ShareListButton(list: .wishlist) }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             filterMenu

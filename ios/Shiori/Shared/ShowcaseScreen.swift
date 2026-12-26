@@ -24,7 +24,7 @@ struct ShowcaseScreen: View {
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
         "recommendation-sheet", "recommendation-sheet-filled",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
-        "library-share", "share-lists", "share-lists-message", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
+        "library-share", "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first", "genre", "genre-popular", "genre-pile",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
@@ -1135,14 +1135,15 @@ struct ShowcaseScreen: View {
                 ) { _ in }
                 .modifier(ShowcaseGenreEnd())
             } }
-        case "share-lists", "share-lists-message", "share-lists-loved", "share-lists-year", "share-lists-empty":
+        case "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty":
             inTab(.library) { LibraryShelvesScreen(client: .preview) }
                 .sheet(isPresented: .constant(true)) {
-                    ShareListsScreen(
-                        opening: name == "share-lists-loved" ? .loved : name == "share-lists-year" ? .readLastYear : .wishlist,
-                        lists: name == "share-lists-empty" ? [] : Showcase.shareLists,
-                        format: name == "share-lists-message" ? .message : .image,
-                        client: ShareListsClient(library: .preview, wishlist: .preview)
+                    ShareListScreen(
+                        list: name == "share-lists-loved" ? .loved : name == "share-lists-year" ? .readLastYear : .wishlist,
+                        client: ShareListClient(
+                            library: .preview,
+                            wishlist: name == "share-lists-empty" ? .previewEmpty : .preview
+                        )
                     )
                 }
         case "books-pile":

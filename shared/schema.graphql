@@ -6067,7 +6067,7 @@ type Query {
   seriesOpinion(seriesId: SeriesId!): SeriesOpinion
 
   """
-  The lists the reader may send a friend, the empty ones left out, and what the image of each draws. No book marked "do not share" is in them. The library is the scan the request shares; the gifts read the wishes, the releases of the latest nine, and every edition awaited with its release. Nothing calls a paid service.
+  The lists the reader may send a friend, the empty ones left out, and what the thumbnail of each draws. No book marked "do not share" is in them. The library is the scan the request shares; the gifts read the wishes, the releases of the latest nine, and every edition awaited with its release. Nothing calls a paid service.
   """
   shareLists: [ShareList!]!
 
@@ -6862,11 +6862,9 @@ input SeriesVolumeInput {
   volume: VolumeNumber
 }
 
-"""
-A list the reader sends a friend, as an image or a message. Never empty.
-"""
+"""A list the reader sends a friend, as a message. Never empty."""
 type ShareList {
-  """The nine books its image draws at most, those with a cover first."""
+  """The nine books its thumbnail draws at most, those with a cover first."""
   books: [SharedBook!]!
 
   """How many books it holds, the ones not drawn included."""
@@ -6890,13 +6888,13 @@ enum ShareListKind {
   READ_LAST_YEAR
 }
 
-"""A book of a list to share, as its image draws it."""
+"""A book of a list to share, as its thumbnail draws it."""
 type SharedBook {
   coverUrl: String
 
   """Its own stars, never those of its saga. Null for a gift idea."""
-  rating: StarRating
-  title: BookTitle!
+  rating: StarRating @deprecated(reason: "since 1.5 (2026-12-26): a list is sent as a message alone, no image draws the stars.")
+  title: BookTitle! @deprecated(reason: "since 1.5 (2026-12-26): a list is sent as a message alone, no image names its books.")
 }
 
 """
