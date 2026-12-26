@@ -67,12 +67,14 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (PushRegistrar.isTappedAlert(intent)) {
-            val code = intent.getStringExtra("link")?.let { InvitationLink.code(android.net.Uri.parse(it)) }
-            val home = PushRegistrar.homeRoute(intent.getStringExtra("link"), intent.getStringExtra(PushRegistrar.ALERT))
+            val link = intent.getStringExtra(PushRegistrar.LINK)
+            val code = link?.let { InvitationLink.code(android.net.Uri.parse(it)) }
+            val home = PushRegistrar.homeRoute(link, intent.getStringExtra(PushRegistrar.KIND), intent.getStringExtra(PushRegistrar.BODY))
             if (code != null || home != null) {
                 if (code != null) invitations.tryEmit(code) else if (home != null) widgetRoutes.tryEmit(home)
-                intent.removeExtra("link")
-                intent.removeExtra(PushRegistrar.ALERT)
+                intent.removeExtra(PushRegistrar.LINK)
+                intent.removeExtra(PushRegistrar.KIND)
+                intent.removeExtra(PushRegistrar.BODY)
                 intent.removeExtra(OPEN_NEWS)
                 intent.removeExtra("google.message_id")
                 return
