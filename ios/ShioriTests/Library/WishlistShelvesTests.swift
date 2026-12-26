@@ -30,6 +30,10 @@ struct WishlistShelvesTests {
         #expect(edition("own", state: .unannounced).source == .library)
         #expect(edition("friend", state: .unannounced, recommendedBy: "Sophie").source == .friend)
         #expect(edition("scan", state: .unannounced, bookId: nil).source == .scan)
+        // Awaited from the reader's own shelf, whoever they say recommended it.
+        var advised = edition("own", state: .unannounced, recommendedBy: "Marie")
+        advised.recommendation = BookRecommendation(recommenderName: "Marie")
+        #expect(advised.source == .library)
     }
 
     @Test func aDatedEditionStaysBrightUnderItsDay() {

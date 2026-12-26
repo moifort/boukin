@@ -31,10 +31,16 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
     /// was shared to the app from anywhere else. Nil for a cover photographed.
     var sharedOn: SocialPlatform? = nil
 
-    /// Who recommended it: the friend it was seen at, else whom the scan's
-    /// review named, as the account that posted a shared screenshot.
+    /// Who recommended it and what they said of it, as the reader wrote them,
+    /// else whom the scan's review named. Nil for a friend's book the reader
+    /// wrote nothing of.
+    var recommendation: BookRecommendation? = nil
+
+    /// Who recommended it: whom the reader named, else the friend it was seen
+    /// at, else whom the scan's review named, as the account that posted a
+    /// shared screenshot.
     var recommendedBy: String? {
-        origin == .friend || origin == .scan ? originLabel : nil
+        recommendation?.recommenderName ?? (origin == .friend || origin == .scan ? originLabel : nil)
     }
 
     /// Under its cover in the pile and under its author on its page:

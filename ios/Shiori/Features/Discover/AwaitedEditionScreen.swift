@@ -12,6 +12,7 @@ struct AwaitedEditionScreen: View {
     @State private var choosesCover = false
     @State private var viewModel: AwaitedEditionViewModel
     @State private var openedFromSaga: ReleaseSagaDestination?
+    @State private var editsRecommendation = false
     @State private var openedRecommender: Recommender?
     @State private var portrait: RecommenderPortrait
     @Environment(KnownPeople.self) private var known: KnownPeople?
@@ -86,14 +87,21 @@ struct AwaitedEditionScreen: View {
                 openedFromSaga = viewModel.saga.destination.map { .saga($0) }
             case .chooseCover:
                 choosesCover = true
+            case .editRecommendation:
+                editsRecommendation = true
             case let .openRecommender(recommender):
                 openedRecommender = recommender.resolved(among: Recommender.friendsKept)
             }
         }
         .putsAway("awaited-\(viewModel.edition.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .opensRecommender($openedRecommender, portrait: portrait)
-        .task { await portrait.load(name: viewModel.edition.recommender?.accountName) }
-        .task { known?.recognize([viewModel.edition.recommendedBy]) }
+        .task(id: viewModel.edition.recommender) {
+            known?.recognize([viewModel.edition.recommendedBy])
+            await portrait.load(name: viewModel.edition.recommender?.accountName)
+        }
+        .sheet(isPresented: $editsRecommendation) {
+            RecommendationSheet(current: viewModel.edition.recommendation, onSave: viewModel.setRecommendation)
+        }
         .task { await viewModel.describe() }
         .releaseCoverPicker(
             isPresented: $choosesCover,

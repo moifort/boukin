@@ -34,7 +34,8 @@ struct WishlistBooksScreen: View {
         _genre = State(initialValue: series == nil ? genre : nil)
     }
     @State private var openedEdition: AwaitedEdition?
-    @State private var openedAccount: InfluencerDestination?
+    @State private var openedRecommender: Recommender?
+    @State private var portrait = RecommenderPortrait()
     @State private var openedWish: Wish?
 
     private var base: Wishlist {
@@ -79,7 +80,7 @@ struct WishlistBooksScreen: View {
             case let .selectOrder(order): withAnimation(.smooth) { self.order = order }
             case let .selectAvailability(picked):
                 withAnimation(.smooth) { availability = picked; dropGenreLeftOut() }
-            case let .openAccount(name): openedAccount = InfluencerDestination(name: name)
+            case let .openAccount(name): openedRecommender = .named(name, among: Recommender.friendsKept)
             case .refresh: Task { await viewModel.load() }
             }
         }
@@ -88,7 +89,7 @@ struct WishlistBooksScreen: View {
         .scrollAwayBar(series ?? String(localized: "Livres"), subtitle: String(localized: "Liste d'envies"))
         .pushesDetail(item: $openedWish) { WishScreen(wish: $0) }
         .pushesDetail(item: $openedEdition) { AwaitedEditionScreen(edition: $0) }
-        .pushesDetail(item: $openedAccount) { InfluencerScreen(name: $0.name) }
+        .opensRecommender($openedRecommender, portrait: portrait)
         // Opened from a section, the list's genre may hold nothing of it.
         .onAppear { dropGenreLeftOut() }
         // Its last book taken off, here or on the page it opened.

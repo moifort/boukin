@@ -22,7 +22,7 @@ struct ShowcaseScreen: View {
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
         "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
-        "recommendation-sheet", "recommendation-sheet-filled",
+        "recommendation-sheet", "recommendation-sheet-filled", "awaited-recommendable", "awaited-recommended-words",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "wish", "wish-discovery", "pile", "pile-books", "pile-series",
         "library-share", "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "announced-by-publisher", "announced-by-publisher-long", "announced-by-platform", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
@@ -1478,6 +1478,20 @@ struct ShowcaseScreen: View {
                     sagaCurrentId: row.currentId,
                     recommenderPortrait: isRecommended ? InfluencerPage.preview.avatarURL : nil
                 ) { _ in }
+            } }
+        case "awaited-recommendable", "awaited-recommended-words":
+            // Connected on the preview client: « Conseillé par » in the menu,
+            // its sheet, then the bubble; or the bubble already there.
+            let edition = {
+                var edition = AwaitedEdition.preview
+                guard name == "awaited-recommended-words" else { return edition }
+                let words = Showcase.local("Lis-le cet été, d'une traite.", "Read it this summer, in one go.")
+                edition.recommendation = BookRecommendation(recommenderName: Showcase.local("Camille", "Chloe"), comment: words)
+                edition.recommendedBy = edition.recommendation?.recommenderName
+                return edition
+            }()
+            inTab(.library) { NavigationStack {
+                AwaitedEditionScreen(edition: edition, client: .preview, coverClient: .preview, influencers: .preview)
             } }
         case "awaited-unsold", "awaited-on-sale", "awaited-preorder":
             // A recording awaited: out but not on Audible, sold there, or to

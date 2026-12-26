@@ -94,13 +94,13 @@ extension WishlistEntry {
         return name
     }
 
-    /// The account that posted the screenshot it was scanned from: whose
-    /// influencer page its section of "Conseillé par" opens. Nil for a
-    /// friend's, who has a page of their own.
+    /// Whom the reader named, or the account that posted the screenshot it was
+    /// scanned from: whose page its section of "Conseillé par" opens. Nil for
+    /// the friend it was seen at, who has a page of their own.
     var postedBy: String? {
         switch self {
-        case let .wish(wish): wish.origin == .scan ? recommendedBy : nil
-        case let .edition(edition): edition.origin == .scan ? recommendedBy : nil
+        case let .wish(wish): wish.recommender?.accountName == nil ? nil : recommendedBy
+        case let .edition(edition): edition.recommender?.accountName == nil ? nil : recommendedBy
         }
     }
 
@@ -225,7 +225,7 @@ extension AwaitedEdition {
     /// before origins were kept.
     var source: WishlistSource {
         if let origin { return origin.source }
-        if recommendedBy != nil { return .friend }
+        if recommendedBy != nil, recommendation?.recommenderName == nil { return .friend }
         return bookId == nil ? .scan : .library
     }
 

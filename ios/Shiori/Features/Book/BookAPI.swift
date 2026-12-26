@@ -385,18 +385,12 @@ enum BookAPI {
             return book
         }
         #endif
-        let input = recommendation.map {
-            ShioriGraphQL.RecommendationInput(
-                comment: GraphQLHelpers.graphQLNullable($0.comment),
-                recommenderName: GraphQLHelpers.graphQLNullable($0.recommenderName)
-            )
-        }
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             concerning: .book(id: id),
             mutation: ShioriGraphQL.SetBookRecommendationMutation(
                 id: id,
-                recommendation: input.map { .some($0) } ?? .null
+                recommendation: recommendation.graphQL
             )
         )
         return data.setBookRecommendation.fragments.bookDetail.asBook
@@ -683,5 +677,24 @@ struct BookCorrection: Equatable, Sendable {
         case let .set(value): .some(value)
         case .clear: .null
         }
+    }
+}
+
+extension BookRecommendation? {
+    /// As the recommendation mutations take it, on a book, a wish and an
+    /// edition awaited alike: nil forgets the one there.
+    var graphQL: GraphQLNullable<ShioriGraphQL.RecommendationInput> {
+        guard let self else { return .null }
+        return .some(ShioriGraphQL.RecommendationInput(
+            comment: GraphQLHelpers.graphQLNullable(self.comment),
+            recommenderName: GraphQLHelpers.graphQLNullable(self.recommenderName)
+        ))
+    }
+
+    /// What a scan's review sends as the book goes on the wish list: the words
+    /// typed there, with their name. A name alone, which the screenshot may
+    /// have given, goes as where the book came from.
+    var wordsOnTheList: GraphQLNullable<ShioriGraphQL.RecommendationInput> {
+        self?.comment == nil ? .none : graphQL
     }
 }

@@ -14,7 +14,8 @@ final class WishViewModel {
         describer = ReleaseDescriber(release: wish.release) { try await discover.describe(item) }
     }
 
-    let wish: Wish
+    /// Replaced once the reader says who recommended it.
+    private(set) var wish: Wish
     private let client: WishlistClient
     private let describer: ReleaseDescriber
 
@@ -54,6 +55,18 @@ final class WishViewModel {
     /// Off the list. Says whether it went.
     func remove() async -> Bool {
         await act { try await self.client.remove(self.wish.id) }
+    }
+
+    /// Records who recommended it; nil forgets them. Answers nil once saved,
+    /// or what the sheet, which stays open, says of the failure.
+    func setRecommendation(_ recommendation: BookRecommendation?) async -> String? {
+        do {
+            let updated = try await client.setRecommendation(wish.id, recommendation)
+            withAnimation(.smooth) { wish = updated }
+            return nil
+        } catch {
+            return reportError(error)
+        }
     }
 
     private func act(_ work: @escaping () async throws -> Void) async -> Bool {
