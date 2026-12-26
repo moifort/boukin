@@ -71,6 +71,7 @@ beforeEach(() => {
     since: yesterday,
   })
   fake.seed('users', friend, { userId: friend, firstName: 'Camille' })
+  fake.seed('chosen-covers', 'current', { entries: '{}', updatedAt: yesterday })
   shelve(reader, 'Hypérion')
   shelve(reader, 'La Chute d’Hypérion')
   shelve(friend, 'Endymion', true)
@@ -447,6 +448,7 @@ describe('the friends’ page', () => {
   beforeEach(() => {
     signed.length = 0
     fake.seed('users', friend, { userId: friend, firstName: 'Camille' })
+    fake.seed('chosen-covers', 'current', { entries: '{}', updatedAt: yesterday })
     fake.seed('series-opinions', `${friend}~${saga}`, {
       userId: friend,
       seriesId: saga,
@@ -486,9 +488,9 @@ describe('the friends’ page', () => {
     // `book-3` is the friend's hearted book outside the saga, seeded above.
     expect(shelf.liked.map(({ book }) => String(book.id))).toEqual(['book-3', 'v5', 'v1'])
     expect(shelf.favorites.map(({ book }) => String(book.id))).toEqual(['book-3'])
-    // The friend's name, the two libraries' versions, and the shared cover of
-    // each of the six books the rails keep; four scans, whatever the rails.
-    expect([fake.docReads - docs, fake.queryReads - queries]).toEqual([9, 4])
+    // The friend's name, the two libraries' versions, and the single shared
+    // chosen-covers index (down from one release read per book); four scans.
+    expect([fake.docReads - docs, fake.queryReads - queries]).toEqual([4, 4])
   })
 
   // Several friends: `liked` takes turns across them so the rail fills without
@@ -558,8 +560,8 @@ describe('the friends’ page', () => {
     ])
     // 1 friendships scan + 1 reader shelf scan + 2×(shared books + series opinions).
     expect(fake.queryReads - queries).toBe(6)
-    // 2 friend names + 3 library versions + shared covers of the kept books (v1, v3, v4, v5, book-3, leo-1, leo-2).
-    expect(fake.docReads - docs).toBe(12)
+    // 2 friend names + 3 library versions + 1 chosen-covers index (down from 7 release reads).
+    expect(fake.docReads - docs).toBe(6)
   })
 
   test('reads nothing of a friend when none is chosen', async () => {

@@ -161,8 +161,8 @@ const withReleaseCover = async (book: NewBook, format: BookFormat): Promise<NewB
     releaseFormatOf(format),
     book.language ?? DEFAULT_BOOK_LANGUAGE,
   )
-  const chosen = (await ReleaseQuery.byKeys([key])).get(key)?.chosenCover
-  return chosen ? { ...book, chosenCover: { source: 'url', url: chosen.url } } : book
+  const chosen = (await ReleaseQuery.chosenCoversOf([key])).get(key)
+  return chosen ? { ...book, chosenCover: { source: 'url', url: chosen } } : book
 }
 
 /** A book added from the app with what the free catalogues say of it, when
@@ -403,22 +403,20 @@ export namespace BookUseCase {
         draft.language ?? DEFAULT_BOOK_LANGUAGE,
       ),
     )
-    const [catalogued, held, ratings, releases] = await Promise.all([
+    const [catalogued, held, ratings, chosenCovers] = await Promise.all([
       SeriesUseCase.filedAfterCatalogues(drafts),
       BookQuery.all(userId),
       Promise.all(drafts.map((draft) => ratingKeptFor(draft))),
-      ReleaseQuery.byKeys(releaseKeys),
+      ReleaseQuery.chosenCoversOf(releaseKeys),
     ])
 
     const prepared = catalogued.map((entry, index) => {
-      const chosen = releases.get(releaseKeys[index])?.chosenCover
+      const chosen = chosenCovers.get(releaseKeys[index])
       const publicRating = entry.publicRating ?? ratings[index]
       const draft: NewBook = {
         ...entry,
         ...(publicRating ? { publicRating } : {}),
-        ...(chosen && !entry.chosenCover
-          ? { chosenCover: { source: 'url', url: chosen.url } }
-          : {}),
+        ...(chosen && !entry.chosenCover ? { chosenCover: { source: 'url', url: chosen } } : {}),
       }
       const format = draft.format ?? 'book'
       const joined =

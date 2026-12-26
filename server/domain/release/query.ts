@@ -15,15 +15,16 @@ export namespace ReleaseQuery {
     new Map((await repository.findReleases(keys)).map((release) => [release.key, release]))
 
   /** The cover a reader picked for each edition, by its release key, for the
-   *  editions that have one. One getAll, shared with the request. */
+   *  editions that have one. One compact index document read per request. */
   export const chosenCoversOf = async (keys: readonly string[]): Promise<Map<string, CoverUrl>> => {
     if (keys.length === 0) return new Map()
-    const releases = await byKeys([...new Set(keys)])
-    return new Map(
-      [...releases].flatMap(([key, release]) =>
-        release.chosenCover ? [[key, release.chosenCover.url] as const] : [],
-      ),
-    )
+    const all = await repository.findChosenCovers()
+    const picked = new Map<string, CoverUrl>()
+    for (const key of keys) {
+      const url = all.get(key)
+      if (url) picked.set(key, url)
+    }
+    return picked
   }
 
   /** The cover a reader picked for each book's edition, by book id, for the

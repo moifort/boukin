@@ -65,6 +65,7 @@ const shared = new Set([
   'author-watches',
   'authors',
   'award-winners',
+  'chosen-covers',
   'cover-copies',
   'discovery-pass',
   'edition-pass',
