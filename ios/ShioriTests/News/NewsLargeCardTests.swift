@@ -48,7 +48,7 @@ struct NewsLargeCardTests {
     @Test func aFriendsMoveSaysWhatTheyDidAndOnWhichDay() {
         let move = NewsFeedLayout.friendSections(events: FeedEvent.previews).flatMap(\.moves)
             .first { $0.lead.kind == .loved }!
-        let card = item(.friend(move))
+        let card = NewsShelves.friendItem(move)
 
         #expect(card.word == NewsShelves.action(move.lead))
         #expect(card.day == NewsShelfItem.isoDay(move.lead.at))
