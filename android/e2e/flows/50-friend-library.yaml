@@ -41,7 +41,7 @@ name: Bibliothèque de l'ami B vue par A
     file: common/shot.yaml
     env:
       SCREEN: ami-series
-      LOADED: "Toutes les séries|.* sur [0-9]+ (lus|écoutés)|Séries indisponibles"
+      LOADED: ".* sur [0-9]+ (lus|écoutés)|Séries indisponibles"
 - back
 - back
 # Check the pages themselves after returning from a friend, without any recovery or relaunch.

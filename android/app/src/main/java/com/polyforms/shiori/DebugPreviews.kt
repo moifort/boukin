@@ -521,7 +521,6 @@ fun DebugPreviews(name: String) {
                     com.polyforms.shiori.features.authors.AuthorListOrder.RECENT,
                     isLoading = false, errorMessage = null, hasMore = false, loadMoreFailed = false,
                     releases = DebugFixtures.upcoming.take(4),
-                    allTitle = "Tous les auteurs",
                 ) {}
             }
             else -> ShioriRoot()

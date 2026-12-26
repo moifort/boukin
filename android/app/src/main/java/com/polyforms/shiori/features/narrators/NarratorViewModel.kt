@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.authors.PersonCorrection
 import com.polyforms.shiori.features.authors.PortraitChoice
 import com.polyforms.shiori.shared.ApiError
+import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.SnapshotCache
 import com.polyforms.shiori.shared.isCancellation
@@ -21,6 +22,8 @@ class NarratorViewModel(
     private val client: NarratorsClient,
     private val scope: CoroutineScope,
     caching: Boolean = true,
+    /** Where a face the first lookup found is announced. */
+    private val announcePortrait: (String?) -> Unit = DataChanges::portraitFound,
 ) {
     private val cache = if (caching) SnapshotCache("narrator-$key", 2, NarratorPage.serializer()) else null
 
@@ -63,7 +66,9 @@ class NarratorViewModel(
         isCataloguing = true
         try {
             // The server read the heart before the search: one given or taken back since is the page's.
-            client.catalogue(key, name)?.let { keep(it.copy(favorite = isFavorite)) }
+            val built = client.catalogue(key, name) ?: return
+            keep(built.copy(favorite = isFavorite))
+            announcePortrait(built.portraitURL)
         } catch (error: Exception) {
             if (!isCancellation(error)) reportError(error)
         } finally {

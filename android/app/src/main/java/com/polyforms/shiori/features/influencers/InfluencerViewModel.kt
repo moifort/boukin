@@ -3,14 +3,24 @@ package com.polyforms.shiori.features.influencers
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.polyforms.shiori.features.authors.AuthorListOrder
+import com.polyforms.shiori.features.authors.PersonListViewModel
 import com.polyforms.shiori.features.authors.PortraitChoice
 import com.polyforms.shiori.shared.ApiError
+import com.polyforms.shiori.shared.CursorPage
+import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
+import kotlinx.coroutines.CoroutineScope
 
 /** An influencer's page: the reader's books they recommended, loaded by the name a recommendation gives them. */
-class InfluencerViewModel(val name: String, private val client: InfluencersClient) {
+class InfluencerViewModel(
+    val name: String,
+    private val client: InfluencersClient,
+    /** Where a face the first lookup found is announced. */
+    private val announcePortrait: (String?) -> Unit = DataChanges::portraitFound,
+) {
     var page by mutableStateOf<InfluencerPage?>(null)
         private set
     var isLoading by mutableStateOf(true)
@@ -49,7 +59,9 @@ class InfluencerViewModel(val name: String, private val client: InfluencersClien
         isCataloguing = true
         try {
             // The server read the heart before the search: one given or taken back since is the page's.
-            client.catalogue(name)?.let { page = it.copy(favorite = isFavorite) }
+            val built = client.catalogue(name) ?: return
+            page = built.copy(favorite = isFavorite)
+            announcePortrait(built.avatarURL)
         } catch (error: Exception) {
             if (!isCancellation(error)) reportError(error)
         } finally {
@@ -98,37 +110,18 @@ class InfluencerViewModel(val name: String, private val client: InfluencersClien
     }
 }
 
-/** The Library's list of influencers, in the order the pills chose. */
-class InfluencerListViewModel(private val client: InfluencersClient, order: InfluencerListOrder = InfluencerListOrder.RECENT) {
-    var influencers by mutableStateOf<List<FollowedInfluencer>>(emptyList())
-        private set
-    var order by mutableStateOf(order)
-        private set
-    var isLoading by mutableStateOf(true)
-        private set
-    var errorMessage by mutableStateOf<String?>(null)
-        private set
-
-    suspend fun load() {
-        isLoading = true
-        val asked = order
-        try {
-            val fresh = client.list(asked)
-            // A pill tapped meanwhile wins: its own load draws its rows.
-            if (asked != order) return
-            influencers = fresh
-            errorMessage = null
-        } catch (error: Exception) {
-            if (isCancellation(error)) return
-            if (influencers.isEmpty()) errorMessage = reportError(error) else reportError(error)
-        } finally {
-            if (asked == order) isLoading = false
-        }
-    }
-
-    suspend fun show(order: InfluencerListOrder) {
-        if (order == this.order) return
-        this.order = order
-        load()
-    }
+/**
+ * The Library's list of influencers, on the view model the authors and the narrators share. The
+ * server answers every account at once, each with its heart: "Préférés" keeps the hearted ones, the
+ * one met last first.
+ */
+fun influencerListViewModel(
+    client: InfluencersClient,
+    scope: CoroutineScope,
+    order: AuthorListOrder = AuthorListOrder.RECENT,
+    caching: Boolean = true,
+) = PersonListViewModel("influencers", FollowedInfluencer.serializer(), scope, caching, order) { _, _, asked ->
+    val everyone = client.list(asked)
+    val kept = if (asked == AuthorListOrder.LOVED) everyone.filter { it.favorite } else everyone
+    CursorPage(kept, hasMore = false, endCursor = kept.lastOrNull()?.id)
 }

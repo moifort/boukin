@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.news.NewsApi
 import com.polyforms.shiori.features.news.UpcomingReleaseScreen
 import com.polyforms.shiori.features.news.UpcomingRelease
+import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.SnapshotCache
+import com.polyforms.shiori.shared.platform.ReloadsOnNotice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
@@ -64,6 +66,7 @@ fun AuthorShelfScreen(
     }
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
+    ReloadsOnNotice(DataChanges.portraitsFound) { viewModel.load(keepingDepth = true) }
     LaunchedEffect(Unit) { loadReleases() }
     ReloadsOnDataChange {
         scope.launch { viewModel.load(keepingDepth = true) }
@@ -87,7 +90,6 @@ fun AuthorShelfScreen(
             // Opens what the release opens in Actualités: the announced volume, the awaited
             // edition, the author's page.
             onOpenRelease = { release -> navigator.push { UpcomingReleaseScreen(release) } },
-            allTitle = L("Tous les auteurs"),
         ) { action ->
             when (action) {
                 is PersonShelfAction.OpenPerson -> open(LibraryDestination.Author(AuthorDestination(action.person)))

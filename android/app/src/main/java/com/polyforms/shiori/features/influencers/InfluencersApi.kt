@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.influencers
 
 import com.apollographql.apollo.api.Optional
+import com.polyforms.shiori.features.authors.AuthorListOrder
 import com.polyforms.shiori.features.authors.PortraitChoice
 import com.polyforms.shiori.features.authors.optional
 import com.polyforms.shiori.features.discover.asDomain
@@ -54,10 +55,10 @@ object InfluencersApi {
             .map { PortraitChoice(PortraitChoice.Source.WEB, it.url, it.isCurrent, network = it.platform?.asDomain) }
     }
 
-    /** The Library's list of the accounts the reader scanned a post of. */
-    suspend fun list(order: InfluencerListOrder): List<FollowedInfluencer> {
+    /** The Library's list of the accounts the reader scanned a post of: A to Z by name, the one met last first otherwise. */
+    suspend fun list(order: AuthorListOrder): List<FollowedInfluencer> {
         if (Showcase.isOn) return InfluencerFixtures.influencers(order)
-        val asked = if (order == InfluencerListOrder.NAME) InfluencerOrder.NAME else InfluencerOrder.RECENT
+        val asked = if (order == AuthorListOrder.NAME) InfluencerOrder.NAME else InfluencerOrder.RECENT
         return GraphQLClient.fetch(InfluencerListQuery(asked)).influencers.map { row ->
             FollowedInfluencer(
                 handle = row.handle,
@@ -66,6 +67,7 @@ object InfluencersApi {
                 recommendedCount = row.recommendedCount,
                 books = row.books.map { it.bookSummary.asBook },
                 wishlist = Wishlist(row.wishes.map { it.wishFields.asDomain }, row.awaited.map { it.awaitedEditionFields.asDomain }),
+                favorite = row.favorite,
             )
         }
     }
