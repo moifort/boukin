@@ -4,6 +4,7 @@ import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
@@ -62,6 +63,26 @@ class PosterLabelTest {
         assertEquals(L("Depuis %lld mois", 5), since(daysAgo(175)))
         assertEquals(L("Depuis 1 an"), since(daysAgo(400)))
         assertEquals(L("Depuis %lld ans", 2), since(daysAgo(800)))
+    }
+
+    private fun read(rating: Double?, favorite: Boolean) =
+        reading(shelved = 3).copy(status = ReadingStatus.READ, rating = rating, favorite = favorite)
+
+    @Test
+    fun aFavouriteWearsAHeartWhateverItsStars() {
+        for (rating in listOf(null, 3.0, 5.0)) {
+            val label = PosterLabel.of(read(rating, favorite = true), PosterLabel.Context.READ, now)
+            assertTrue(label.isFavorite)
+            assertEquals(L("Coup de cœur"), label.caption)
+        }
+    }
+
+    @Test
+    fun fiveStarsWithoutAHeartStayFiveStars() {
+        val label = PosterLabel.of(read(5.0, favorite = false), PosterLabel.Context.READ, now)
+        assertFalse(label.isFavorite)
+        assertEquals(5.0, label.rating!!, 0.0)
+        assertEquals("★★★★★", label.caption)
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.polyforms.shiori.shared.book
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.components.styles.heroInk
 import androidx.compose.ui.text.style.TextAlign
 import com.polyforms.shiori.shared.components.styles.saturation
@@ -253,6 +255,8 @@ fun PosterCover(
     dimming: Double = 0.12,
     marksReading: Boolean = false,
     rating: Double? = null,
+    /** A heart drawn in place of the stars: a favourite. */
+    isFavorite: Boolean = false,
     isGreyed: Boolean = false,
     /** An outlined word drawn in the corner in place of "Audio": a release's date. */
     cornerTag: String? = null,
@@ -325,10 +329,10 @@ fun PosterCover(
         ) {
             val shadow = Shadow(Color.Black.copy(alpha = 0.5f), Offset.Zero, 8f)
             if (rating != null) {
-                if (rating >= 5) {
+                if (isFavorite) {
                     Icon(Symbol("heart.fill"), caption, Modifier.size(14.dp), tint = captionColor)
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Row(Modifier.semantics { contentDescription = caption }, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                         for (star in 1..5) {
                             val symbol = StarSymbol.of(star, rating)
                             Icon(
@@ -376,6 +380,7 @@ fun PosterCover(
         dimming = label.dimming,
         marksReading = label.marksReading,
         rating = label.rating,
+        isFavorite = label.isFavorite,
         isGreyed = label.isGreyed,
         cornerTag = label.cornerTag,
         corner = corner,
