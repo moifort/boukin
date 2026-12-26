@@ -723,27 +723,45 @@ export namespace DiscoveryUseCase {
     const states = await DiscoveryQuery.projectionStates()
     const changes = await DiscoveryQuery.libraryChanges(states.map((state) => state.userId))
     const due = projectionsToRefreshOf(states, changes, now)
+    const byReader = Map.groupBy(due, (state) => state.userId)
     let refreshed = 0
     let failed = 0
-    for (const [index, state] of due.entries()) {
+    let visited = 0
+    for (const [userId, readerStates] of byReader) {
       if (Date.now() - startedAt > budgetMs)
-        return { refreshed, failed, deferred: due.length - index }
-      try {
-        await withRequestCacheScope(() =>
-          // The pass's own rewrite is no opening: the reader's last one stands.
-          projectDiscovery(
-            state.userId,
-            state.language,
-            state.format,
-            now,
-            projectionOpenedAt(state),
-          ),
-        )
-        refreshed += 1
-      } catch (error) {
-        failed += 1
-        logger.warn('discovery projection not refreshed', { error, userId: state.userId })
-      }
+        return { refreshed, failed, deferred: due.length - visited }
+      let deferred: number | undefined
+      await withRequestCacheScope(async () => {
+        const contexts = new Map<Language, Promise<ReaderContext>>()
+        for (const state of readerStates) {
+          if (Date.now() - startedAt > budgetMs) {
+            deferred = due.length - visited
+            return
+          }
+          visited += 1
+          try {
+            let shared = contexts.get(state.language)
+            if (!shared) {
+              shared = readerContextOf(userId, state.language, now)
+              contexts.set(state.language, shared)
+            }
+            // The pass's own rewrite is no opening: the reader's last one stands.
+            await projectDiscovery(
+              userId,
+              state.language,
+              state.format,
+              now,
+              projectionOpenedAt(state),
+              await shared,
+            )
+            refreshed += 1
+          } catch (error) {
+            failed += 1
+            logger.warn('discovery projection not refreshed', { error, userId })
+          }
+        }
+      })
+      if (deferred !== undefined) return { refreshed, failed, deferred }
     }
     return { refreshed, failed, deferred: 0 }
   }
@@ -764,8 +782,22 @@ export namespace DiscoveryUseCase {
     if (change && change.changedAt.getTime() >= quietSince.getTime()) return 'superseded'
     const changes = new Map(change ? [[userId, change]] : [])
     const due = projectionsToRefreshOf(states, changes, now)
-    for (const state of due)
-      await projectDiscovery(userId, state.language, state.format, now, projectionOpenedAt(state))
+    const contexts = new Map<Language, ReaderContext>()
+    for (const state of due) {
+      let shared = contexts.get(state.language)
+      if (!shared) {
+        shared = await readerContextOf(userId, state.language, now)
+        contexts.set(state.language, shared)
+      }
+      await projectDiscovery(
+        userId,
+        state.language,
+        state.format,
+        now,
+        projectionOpenedAt(state),
+        shared,
+      )
+    }
     return { refreshed: due.length }
   }
 
@@ -973,6 +1005,20 @@ type Library = {
   known: DiscoveryReader | undefined
 }
 
+type ReaderContext = { library: Library; awaited: AwaitedEditionView[] }
+
+/** The reader's library, awaited editions and remembered watch list, loaded
+ *  once across all stale formats refreshed for that reader in a pass. */
+const readerContextOf = async (
+  userId: UserId,
+  language: Language,
+  now: Date,
+): Promise<ReaderContext> => {
+  const [library, awaited] = await Promise.all([libraryOf(userId), awaitedOf(userId, now)])
+  const remembered = await rememberReader(userId, library, language, now)
+  return { library: { ...library, known: remembered }, awaited }
+}
+
 /** The tab in one format worked out from the library and the watches, and
  *  kept as the reader's projection for the next openings, with when the reader
  *  last opened the tab. */
@@ -982,11 +1028,11 @@ const projectDiscovery = async (
   format: ReleaseFormat,
   now: Date,
   openedAt: Date,
+  shared?: ReaderContext,
 ): Promise<Discovery> => {
   // `now` is taken before the first read: a change made while the tab is
   // worked out leaves the projection stale.
-  const [library, awaited] = await Promise.all([libraryOf(userId), awaitedOf(userId, now)])
-  await rememberReader(userId, library, language, now)
+  const { library, awaited } = shared ?? (await readerContextOf(userId, language, now))
   const { watches, authorWatches } = await watchesOf(library, format)
   const discovery = await discoveryOf(library, watches, authorWatches, awaited, format, now)
   await keepProjection({
