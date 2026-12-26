@@ -31,7 +31,13 @@ export namespace Fcm {
           // replace its channel without the server following.
           ...(message.threadId ? { notification: { tag: message.threadId } } : {}),
         },
-        ...(message.link ? { data: { link: message.link } } : {}),
+        // With the app closed, Android draws the alert itself and hands the app `data`
+        // alone: its kind and text are repeated there, for the app to open on what it said.
+        data: {
+          body: message.body,
+          ...(message.threadId ? { kind: message.threadId } : {}),
+          ...(message.link ? { link: message.link } : {}),
+        },
       })
       return 'sent'
     } catch (error) {
