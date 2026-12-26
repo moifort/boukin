@@ -173,7 +173,7 @@ final class ShowcaseOfflineMemory: LaunchMemoryStore {
     func read() -> LaunchMemory? {
         LaunchMemory(
             uid: Showcase.accountID, firstName: Showcase.firstName, avatar: .initials,
-            onboardingCompleted: true, isAdmin: false, isPremium: true
+            onboardingCompleted: true, isPremium: true
         )
     }
 

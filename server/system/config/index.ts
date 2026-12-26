@@ -8,11 +8,8 @@ import {
   AscIssuerId,
   AscKeyId,
   AscPrivateKey,
-  AscVendorNumber,
   AttachmentsBucket,
   AudibleKey,
-  Ga4PropertyId,
-  GcpBillingTable,
   GoogleApiKey,
   KindleKey,
   PremiumUserEmails,
@@ -44,16 +41,6 @@ export const config = () => {
     ascKeyId: runtimeConfig.ascKeyId ? AscKeyId(runtimeConfig.ascKeyId) : undefined,
     ascPrivateKey: runtimeConfig.ascPrivateKey
       ? AscPrivateKey(runtimeConfig.ascPrivateKey)
-      : undefined,
-    ascVendorNumber: runtimeConfig.ascVendorNumber
-      ? AscVendorNumber(runtimeConfig.ascVendorNumber)
-      : undefined,
-    gcpBillingTable: runtimeConfig.gcpBillingTable
-      ? GcpBillingTable(runtimeConfig.gcpBillingTable)
-      : undefined,
-    gcpProjectId: runtimeConfig.firebaseProjectId || undefined,
-    ga4PropertyId: runtimeConfig.ga4PropertyId
-      ? Ga4PropertyId(runtimeConfig.ga4PropertyId)
       : undefined,
     attachmentsBucket: runtimeConfig.attachmentsBucket
       ? AttachmentsBucket(runtimeConfig.attachmentsBucket)

@@ -29,10 +29,6 @@ final class OnboardingGate {
     }
 
     private(set) var state: State = .loading
-    /// Whether the signed-in account may see the admin surfaces. Rides the same
-    /// launch `me` query, so non-admins cost no extra call: the banner and the
-    /// settings row are simply absent for them.
-    private(set) var isAdmin = false
     /// The reader's first name, riding the same launch request: the profile
     /// settings draw it from here rather than asking the server again.
     private(set) var firstName: String?
@@ -83,7 +79,6 @@ final class OnboardingGate {
         if expectsNewReader {
             state = .required
         } else if let remembered {
-            isAdmin = remembered.isAdmin
             firstName = remembered.firstName
             avatar = remembered.avatar
             if let isPremium = remembered.isPremium { subscriptions.remember(isPremium: isPremium) }
@@ -93,7 +88,6 @@ final class OnboardingGate {
         }
         do {
             let launch = try await launch()
-            isAdmin = launch.isAdmin
             if !completedByWizard {
                 // Over a remembered launch, whatever moved since changes in place.
                 withAnimation(remembered == nil ? nil : .smooth) {
@@ -138,12 +132,11 @@ final class OnboardingGate {
     /// Clear the resolved state on sign-out so a different account signing in next
     /// never sees the previous user's state for a frame before `refresh()` runs.
     /// The account's launch memory goes with it: whoever signs in next never has the
-    /// last reader's name, plan or admin flag on the phone, even unread. (The sign-out
+    /// last reader's name or plan on the phone, even unread. (The sign-out
     /// also deletes every snapshot; this does not rely on it.)
     func reset() {
         memory.forget()
         state = .loading
-        isAdmin = false
         firstName = nil
         avatar = .initials
         uid = nil
@@ -155,7 +148,7 @@ final class OnboardingGate {
         guard let uid else { return }
         memory.write(LaunchMemory(
             uid: uid, firstName: firstName, avatar: avatar,
-            onboardingCompleted: onboardingCompleted, isAdmin: isAdmin, isPremium: isPremium
+            onboardingCompleted: onboardingCompleted, isPremium: isPremium
         ))
     }
 }

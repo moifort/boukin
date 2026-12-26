@@ -13,7 +13,6 @@ struct LaunchMemory: Codable, Equatable, Sendable {
     let avatarColor: AvatarColor?
     let avatarURL: URL?
     let onboardingCompleted: Bool
-    let isAdmin: Bool
     /// The plan as the server last said it. Offline it only routes: every paid call is
     /// still the server's to refuse.
     let isPremium: Bool?
@@ -23,13 +22,11 @@ struct LaunchMemory: Codable, Equatable, Sendable {
         firstName: String?,
         avatar: AccountAvatar,
         onboardingCompleted: Bool,
-        isAdmin: Bool,
         isPremium: Bool?
     ) {
         self.uid = uid
         self.firstName = firstName
         self.onboardingCompleted = onboardingCompleted
-        self.isAdmin = isAdmin
         self.isPremium = isPremium
         switch avatar {
         case let .hero(hero): (avatarHero, avatarColor, avatarURL) = (hero, nil, nil)

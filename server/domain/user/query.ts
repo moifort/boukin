@@ -1,6 +1,5 @@
 import type { Language } from '~/domain/shared/language'
-import { Count } from '~/domain/shared/primitives'
-import type { Count as CountType, UserId } from '~/domain/shared/types'
+import type { UserId } from '~/domain/shared/types'
 import * as repository from '~/domain/user/infrastructure/repository'
 import type { Avatar, MeView } from '~/domain/user/types'
 
@@ -13,7 +12,6 @@ export namespace UserQuery {
       userId,
       firstName: profile?.firstName,
       onboardingCompletedAt: profile?.onboardingCompletedAt,
-      admin: profile?.admin === true,
       avatar: profile?.avatar,
       dismissedPrompts: profile?.dismissedPrompts ?? [],
     }
@@ -67,34 +65,4 @@ export namespace UserQuery {
     new Map(
       (await repository.findAllProfiles()).map((profile) => [profile.userId, profile.language]),
     )
-
-  /** The accounts signed in with these emails, those that exist right now. */
-  export const idsOfEmails = async (emails: readonly string[]): Promise<UserId[]> =>
-    repository.findIdsByEmail(emails)
-
-  // How many accounts completed onboarding — the admin metrics' user count. The
-  // excluded accounts (the end-to-end test readers) are taken off when they
-  // exist: a getAll of a handful of ids beside the count() aggregate.
-  export const total = async (excluding: readonly UserId[] = []): Promise<CountType> => {
-    const [count, excluded] = await Promise.all([
-      repository.countProfiles(),
-      repository.findProfiles(excluding),
-    ])
-    return Count(count - excluded.length)
-  }
-
-  // How many accounts completed onboarding since a moment — the admin metrics'
-  // newcomers of the month, without the excluded accounts that joined in it.
-  export const joinedSince = async (
-    since: Date,
-    excluding: readonly UserId[] = [],
-  ): Promise<CountType> => {
-    const [count, excluded] = await Promise.all([
-      repository.countProfilesSince(since),
-      repository.findProfiles(excluding),
-    ])
-    return Count(
-      count - excluded.filter((profile) => profile.onboardingCompletedAt >= since).length,
-    )
-  }
 }

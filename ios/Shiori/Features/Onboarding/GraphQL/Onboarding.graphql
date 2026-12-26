@@ -1,12 +1,14 @@
 # Everything a signed-in launch needs, in one request: the wizard or the app,
-# the admin surfaces, the first name and avatar the toolbar and the profile
-# settings show, and the plan and
-# allowance the subscription store starts from. The first name sits on the
+# the first name and avatar the toolbar and the profile settings show, and the
+# plan and allowance the subscription store starts from. The first name sits on the
 # account document the routing flags are read from, so it costs no extra read.
 query Launch {
   me {
     firstName
     onboardingCompleted
+    # Deprecated and unread by the iOS app: still selected because the Android
+    # app generates from these documents and reads it until its catch-up ports
+    # the removal of the admin screen.
     isAdmin
     avatarHero
     avatarColor
@@ -25,6 +27,10 @@ mutation CompleteOnboarding($input: CompleteOnboardingInput!) {
     userId
     firstName
     onboardingCompleted
+    # Deprecated and unread by the iOS app: still selected because the Android
+    # app generates from these documents and reads it until its catch-up ports
+    # the removal of the admin screen.
+    isAdmin
     avatarHero
     avatarColor
     avatarUrl

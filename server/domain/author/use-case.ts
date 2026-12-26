@@ -1,5 +1,4 @@
 import { match } from 'ts-pattern'
-import { AdminCommand } from '~/domain/admin/command'
 import {
   bibliographyIn,
   heartedOnly,
@@ -37,10 +36,6 @@ import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import type { Language } from '~/domain/shared/language'
 import { pageAfter } from '~/domain/shared/page'
 import type { AuthorName, UserId } from '~/domain/shared/types'
-import type { AiStepUsage } from '~/system/gemini/usage'
-import { createLogger } from '~/system/logger'
-
-const logger = createLogger('author')
 
 /** How the Authors tab lists its rows: the hearted ones alone, by name, or
  *  the ones read most recently first. */
@@ -310,27 +305,12 @@ export namespace AuthorUseCase {
     shelved: ShelvedAuthor<Book>,
     language: Language,
   ): Promise<Author | undefined> => {
-    const { author, usage } = await AuthorCommand.catalogueFromWeb(
-      shelved.key,
-      shelved.name,
-      language,
-    )
-    await recorded(usage)
+    const { author } = await AuthorCommand.catalogueFromWeb(shelved.key, shelved.name, language)
     return author
   }
 
   const askForBibliography = async (known: Author, language: Language): Promise<Author> => {
-    const { author, usage } = await AuthorCommand.bibliographyFromWeb(known, language)
-    await recorded(usage)
+    const { author } = await AuthorCommand.bibliographyFromWeb(known, language)
     return author
-  }
-
-  // Telemetry: the catalogue is already built, so a failed counter write is
-  // logged rather than turned into an error the reader has to read.
-  const recorded = async (usage: AiStepUsage | undefined): Promise<void> => {
-    if (usage)
-      await AdminCommand.recordCatalogueUsage(usage).catch((error) =>
-        logger.warn('AI usage not recorded', { error }),
-      )
   }
 }

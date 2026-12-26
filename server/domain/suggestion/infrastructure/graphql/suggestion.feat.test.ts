@@ -9,7 +9,6 @@ mock.module('~/system/object-store', () => ({
 }))
 mock.module('~/system/identity', () => ({
   deleteAuthUser: async () => undefined,
-  uidsOfEmails: async () => [],
 }))
 mock.module('~/domain/suggestion/infrastructure/claude', () => ({
   isConfigured: () => true,

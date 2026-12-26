@@ -1,4 +1,3 @@
-import { AdminCommand } from '~/domain/admin/command'
 import { keepsStory } from '~/domain/book/business-rules'
 import { BookQuery } from '~/domain/book/query'
 import type { BookLanguage, CoverUrl } from '~/domain/book/types'
@@ -139,17 +138,11 @@ export namespace ScanUseCase {
       : { named: seen, hints: undefined }
     try {
       if (lookup.mode === 'catalogue-only') {
-        const { result, usage } = await ScanCommand.describedWithoutSearch(named, language, hints)
-        await AdminCommand.recordAiUsage({ cacheHit: false, usage: { enrichment: usage } }).catch(
-          (error) => logger.warn('AI usage not recorded', { error }),
-        )
+        const { result } = await ScanCommand.describedWithoutSearch(named, language, hints)
         return result ?? 'waiting'
       }
-      const { result, usage } = await ScanCommand.lookUpEdition(named, language, hints)
+      const { result } = await ScanCommand.lookUpEdition(named, language, hints)
       if (lookup.mode === 'metered') await QuotaCommand.record(userId, lookup.plan)
-      await AdminCommand.recordAiUsage({ cacheHit: false, usage }).catch((error) =>
-        logger.warn('AI usage not recorded', { error }),
-      )
       return result
     } catch (error) {
       reportFailure('shelf book description failed', error, userId)
@@ -218,10 +211,7 @@ export namespace ScanUseCase {
   ): Promise<ScanOutcome> => {
     if (await isExhausted(userId)) return 'quota-exhausted'
     try {
-      const { result, usage } = await ScanCommand.lookUpEdition(seen, language, hints)
-      await AdminCommand.recordAiUsage({ cacheHit: false, usage }).catch((error) =>
-        logger.warn('AI usage not recorded', { error }),
-      )
+      const { result } = await ScanCommand.lookUpEdition(seen, language, hints)
       return result
     } catch (error) {
       reportFailure('shown book description failed', error, userId)
@@ -248,11 +238,7 @@ export namespace ScanUseCase {
   ): Promise<TitleCandidate[] | 'quota-exhausted' | ModelFailure> => {
     if (await isExhausted(userId)) return 'quota-exhausted'
     try {
-      const { candidates, usage } = await ScanCommand.findCandidates(title, language)
-      if (usage)
-        await AdminCommand.recordEnrichmentUsage(usage).catch((error) =>
-          logger.warn('AI usage not recorded', { error }),
-        )
+      const { candidates } = await ScanCommand.findCandidates(title, language)
       return candidates
     } catch (error) {
       reportFailure('title search failed', error, userId)
@@ -273,15 +259,11 @@ export namespace ScanUseCase {
     const lookup = await lookupFor(userId)
     if (lookup.mode === 'refused') return 'premium-required'
     try {
-      const [{ books, usage }, owned] = await Promise.all([
+      const [{ books }, owned] = await Promise.all([
         ScanCommand.detectShelfTiles(tiles, language),
         // Owned or not is a title and an author: read without the synopses.
         BookQuery.shelf(userId),
       ])
-      if (usage)
-        await AdminCommand.recordShelfUsage(usage).catch((error) =>
-          logger.warn('AI usage not recorded', { error }),
-        )
       // A spine that named no language is presumed in the photo's, else the library's.
       const presumed = presumedShelfLanguage(
         books.map((book) => book.language),
@@ -406,14 +388,9 @@ const metered = async (
   if (mode === 'refused') return 'quota-exhausted'
   if (mode === 'catalogue-only' && !withoutSearch) return 'quota-exhausted'
   try {
-    const { result, cacheHit, usage } =
+    const { result, cacheHit } =
       mode === 'catalogue-only' && withoutSearch ? await withoutSearch() : await scan()
     if (mode === 'metered' && !cacheHit) await QuotaCommand.record(userId, plan)
-    // Pure telemetry: the scan already succeeded, so a failed counter write is
-    // logged rather than turned into an error the reader has to read.
-    await AdminCommand.recordAiUsage({ cacheHit, usage }).catch((error) =>
-      logger.warn('AI usage not recorded', { error }),
-    )
     return result
   } catch (error) {
     // The reader is told the scan failed; we are told why.

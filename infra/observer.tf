@@ -5,7 +5,7 @@
 # (~/.config/shiori-observer), since a key made here would sit in plain text in the state.
 #
 # The bill lives in vinarium-prod (dataset billing_export), which this deploy account cannot
-# grant on: reading it was granted by hand, as for the runtime account (see function.tf).
+# grant on: reading it was granted by hand.
 resource "google_service_account" "observer" {
   project      = google_project.this.project_id
   account_id   = "shiori-observer"

@@ -11,7 +11,6 @@ mock.module('~/system/object-store', () => ({
 }))
 mock.module('~/system/identity', () => ({
   deleteAuthUser: async () => undefined,
-  uidsOfEmails: async () => [],
 }))
 
 const { UserUseCase } = await import('~/domain/user/use-case')
@@ -61,9 +60,7 @@ const perReader: Record<string, (userId: UserId) => string> = {
 // Shared by every reader and naming none: an account deletion leaves them.
 const shared = new Set([
   'acclaimed-charts',
-  'admin-metrics',
   'ai-daily-calls',
-  'ai-usage',
   'author-misses',
   'author-watches',
   'authors',
@@ -145,13 +142,12 @@ describe('deleting an account', () => {
 })
 
 describe('completing onboarding again', () => {
-  test('changes the first name alone, keeping the avatar, the admin flag and the date', async () => {
+  test('changes the first name alone, keeping the avatar and the date', async () => {
     const completedAt = new Date('2026-10-01T08:00:00.000Z')
     fake.seed('users', reader, {
       userId: reader,
       firstName: 'Alice',
       onboardingCompletedAt: completedAt,
-      admin: true,
       avatar: { kind: 'hero', hero: 'merlin' },
     })
 
@@ -162,7 +158,6 @@ describe('completing onboarding again', () => {
 
     const stored = fake.data('users', reader)
     expect(stored?.firstName).toBe('Alix')
-    expect(stored?.admin).toBe(true)
     expect(stored?.avatar).toEqual({ kind: 'hero', hero: 'merlin' })
     expect(stored?.onboardingCompletedAt).toEqual(completedAt)
     expect(profile.avatar).toEqual({ kind: 'hero', hero: 'merlin' })
@@ -277,7 +272,6 @@ describe('changing the avatar', () => {
 describe('home prompts', () => {
   const meWith = (dismissedPrompts: HomePrompt[]): MeView => ({
     userId: reader,
-    admin: false,
     dismissedPrompts,
   })
 

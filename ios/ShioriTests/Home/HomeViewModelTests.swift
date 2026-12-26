@@ -464,16 +464,3 @@ struct HomeViewModelTests {
         #expect(viewModel.actionError != nil)
     }
 }
-
-@MainActor
-struct AdminViewModelTests {
-    @Test func failureIsSaid() async {
-        let viewModel = AdminViewModel(client: AdminClient(metrics: { throw Boom() }))
-
-        await viewModel.load()
-
-        #expect(viewModel.metrics == nil)
-        #expect(viewModel.errorMessage != nil)
-        #expect(viewModel.isLoading == false)
-    }
-}

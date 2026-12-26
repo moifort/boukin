@@ -52,13 +52,6 @@ export default defineNitroConfig({
     ascIssuerId: '',
     ascKeyId: '',
     ascPrivateKey: '',
-    ascVendorNumber: '',
-    gcpBillingTable: '',
-    // The project the function runs in, set by Terraform: what the billing
-    // export's rows are filtered on, and where the BigQuery job runs.
-    firebaseProjectId: '',
-    // The GA4 property the app reports to, for the admin screen's sessions.
-    ga4PropertyId: '',
     attachmentsBucket: '',
     // The SHA-256 fingerprints the Android app is signed with, comma-separated, for App Links.
     androidCertSha256: '',

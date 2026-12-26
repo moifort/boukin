@@ -4040,9 +4040,9 @@ type Me {
   homePrompts: [HomePrompt!]!
 
   """
-  Whether this account may open the in-app admin screen (`adminMetrics`). Set by hand on the profile document, false for everyone else.
+  Whether this account may open the in-app admin screen, which is gone: always false.
   """
-  isAdmin: Boolean!
+  isAdmin: Boolean! @deprecated(reason: "The admin screen is gone: nothing replaces it.")
 
   """Convenience flag the app routes on: true once onboarding is done."""
   onboardingCompleted: Boolean!
@@ -5365,11 +5365,9 @@ type Query {
   acclaimedBooks: [AcclaimedBook!]!
 
   """
-  The app's monthly economics: costs, revenue, users and subscribers.
-  
-  Reserved for administrator accounts (see `me.isAdmin`); anyone else is refused with `FORBIDDEN`.
+  The app's monthly economics, for the in-app admin screen, which is gone. Refuses every caller with `FORBIDDEN`.
   """
-  adminMetrics: AdminMetrics!
+  adminMetrics: AdminMetrics! @deprecated(reason: "The admin screen is gone: nothing replaces it.")
 
   """
   The reader's Audible connection, or null when there is none.

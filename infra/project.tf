@@ -32,8 +32,6 @@ resource "google_project_service" "apis" {
     "orgpolicy.googleapis.com",
     "cloudscheduler.googleapis.com",
     "bigquery.googleapis.com",
-    # The admin screen reads the daily sessions GA4 counts for the app.
-    "analyticsdata.googleapis.com",
     # The server verifies and acknowledges the Android app's Google Play subscriptions.
     "androidpublisher.googleapis.com",
     # The server sends Android notifications through Firebase Cloud Messaging.

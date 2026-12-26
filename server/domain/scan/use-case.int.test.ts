@@ -94,7 +94,6 @@ describe('a metered scan', () => {
 
     expect(outcome).toMatchObject({ recognized: true, title: 'Le Nom du vent' })
     expect(spent()).toBe(1)
-    expect(fake.data('ai-usage', monthOf(new Date()))).toMatchObject({ scans: 1 })
   })
 
   test('spends nothing on a cover already scanned', async () => {
@@ -104,7 +103,6 @@ describe('a metered scan', () => {
     await ScanUseCase.scanCover(reader, image, 'fr')
 
     expect(spent()).toBe(1)
-    expect(fake.data('ai-usage', monthOf(new Date()))).toMatchObject({ scans: 1, cacheHits: 1 })
   })
 
   test('spends nothing while the month keeps free searches', async () => {
@@ -188,10 +186,6 @@ describe('a title search', () => {
 
     expect(outcome).toMatchObject([{ title: 'Dune', authors: ['Frank Herbert'] }])
     expect(spent()).toBe(0)
-    expect(fake.data('ai-usage', monthOf(new Date()))).toMatchObject({
-      scans: 0,
-      enrichment: { promptTokens: 10 },
-    })
   })
 
   test('refuses before calling the model once the allowance is used up', async () => {
@@ -265,10 +259,6 @@ describe('a shelf photo', () => {
     expect((outcome as unknown[])[2]).not.toHaveProperty('title')
     expect(calls).toEqual(['shelf'])
     expect(spent()).toBe(0)
-    expect(fake.data('ai-usage', monthOf(new Date()))).toMatchObject({
-      scans: 0,
-      vision: { promptTokens: 10 },
-    })
   })
 
   // Owned or not is a title and an author: the synopses are not decoded for it.

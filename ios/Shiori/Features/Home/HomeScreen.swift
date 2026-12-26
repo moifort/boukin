@@ -54,11 +54,6 @@ struct HomeScreen: View {
     @State private var pendingFinish: Book?
     /// The friends picked under the stars, who get the book once it is read.
     @State private var finishedRecommendTo: [String] = []
-    /// The search over the reader's books, from the loupe in the corner.
-    /// The month's costs and readers, behind a toolbar button only an admin
-    /// account sees.
-    @State private var showAdmin = false
-    @Environment(\.isAdmin) private var isAdmin
     /// The Audible player, in a build that carries it.
     @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
     @Environment(\.accountAvatar) private var accountAvatar
@@ -221,18 +216,6 @@ struct HomeScreen: View {
         } message: {
             Text(viewModel.actionError ?? "")
         }
-        .sheet(isPresented: $showAdmin) {
-            NavigationStack {
-                AdminScreen()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) {
-                                showAdmin = false
-                            }
-                        }
-                    }
-            }
-        }
     }
 
     /// The dashboard, its toolbar and its first load: the root of the stack
@@ -259,17 +242,6 @@ struct HomeScreen: View {
                         }
                     }
                     .sharedBackgroundVisibility(.hidden)
-                    if isAdmin {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ScrollBarItem(bar: bar) {
-                                ScrollBarButton(title: "Admin", systemImage: "shield") {
-                                    showAdmin = true
-                                }
-                                .accessibilityIdentifier("home-admin")
-                            }
-                        }
-                        .sharedBackgroundVisibility(.hidden)
-                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         ScrollBarItem(bar: bar) {
                             HStack(spacing: 10) {
@@ -305,14 +277,6 @@ struct HomeScreen: View {
 
     @ToolbarContentBuilder
     private var trailingButtons: some ToolbarContent {
-        if isAdmin {
-            ToolbarItem(placement: .topBarTrailing) {
-                ToolbarIconButton(title: "Admin", systemImage: "shield") {
-                    showAdmin = true
-                }
-                .accessibilityIdentifier("home-admin")
-            }
-        }
         ToolbarItem(placement: .topBarTrailing) { ShareListsButton() }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) { avatarButton }

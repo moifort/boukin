@@ -10,7 +10,6 @@ import {
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 mock.module('~/system/identity', () => ({
   deleteAuthUser: async () => undefined,
-  uidsOfEmails: async () => [],
 }))
 mock.module('~/system/object-store', () => ({
   objectStore: () => ({

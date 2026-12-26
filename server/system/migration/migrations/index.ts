@@ -96,6 +96,7 @@ import { influencerPhotosFromTheirNetwork } from '~/system/migration/migrations/
 import { awaitedRecommendersSighted } from '~/system/migration/migrations/092-awaited-recommenders-sighted'
 import { booksCaughtUpOnDecember25 } from '~/system/migration/migrations/093-books-caught-up-2026-12-25'
 import { booksCaughtUpOnDecember26 } from '~/system/migration/migrations/094-books-caught-up-2026-12-26'
+import { adminScreenDataRemoved } from '~/system/migration/migrations/095-admin-screen-data-removed'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -189,4 +190,5 @@ export const migrations: Migration[] = [
   awaitedRecommendersSighted,
   booksCaughtUpOnDecember25,
   booksCaughtUpOnDecember26,
+  adminScreenDataRemoved,
 ]
