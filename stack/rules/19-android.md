@@ -36,6 +36,25 @@ where a feature is designed, built and validated; Android follows.
   change notice a `SharedFlow`.
 - Android conventions win only where the platform imposes them: the back gesture, system bars,
   the share sheet, permissions, date pickers.
+- **A port is checked on the final state of both files, never on the diff alone**: the order of the
+  sections, the labels and the conditions of the Swift screen, then of the Kotlin one. A commit that
+  adds a header and swaps two rails otherwise arrives half ported. A difference wanted on Android is
+  written in `docs/android-guide.md`, or a later port "corrects" it.
+- What iOS promises on a slow call and at sign-out holds here
+  ([10-ios.md](10-ios.md#signing-out-leaves-nothing-of-the-account)): a gesture made during the wait
+  stays, and signing out cancels the reminders, the `AlarmManager` alarms and the widgets of the
+  account, which a reboot must not bring back.
+
+## Receivers and alerts
+
+- **A `BroadcastReceiver` tests `intent.action` in `onReceive` itself**, which Android Lint asks
+  for, and its list names the app's own actions beside the system's: a filter written for Lint once
+  dropped the app's alarm without a word. Its unit test sends each system action, each action the
+  app emits and an unknown one.
+- **An alert repeats its kind and its text in `data`**, beside the link. With the app closed,
+  Android draws `notification` itself and hands the activity `data` alone: without them the app
+  cannot open on what the alert announced. Nothing the alert does not already show, under FCM's
+  4 KB. A server test reads `data.kind` and `data.body`.
 
 ## Components
 
@@ -51,6 +70,11 @@ As on iOS ([10-ios.md](10-ios.md)):
   the server. A file holding several composables previews them together.
 - `scripts/check-android-components.ts` enforces both rules; `build-android` runs it before
   Gradle.
+- **A button with an icon alone has a `contentDescription`** on the node, as iOS labels it:
+  `onClickLabel` alone names the action and not the button, for TalkBack and for the tests. One that
+  already shows a text gets none, or it is read twice.
+- **Rows whose labels look alike carry a `testTag`**, on a group with
+  `testTagsAsResourceId = true`: without it the tag stays invisible to the end-to-end tests.
 
 ## One API contract
 
