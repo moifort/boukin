@@ -176,8 +176,12 @@ sealed interface ReleaseItem {
     data class SagaVolume(val seriesId: String, val number: Int) : ReleaseItem
     data class Wish(val id: String) : ReleaseItem
 
-    /** A book an author's page offers to discover, by the author's key and its title in the bibliography of the reader's language. */
-    data class AuthorWork(val authorKey: String, val title: String) : ReleaseItem
+    /**
+     * A book an author's page offers to discover, by the author's key and its title in the
+     * bibliography of the reader's language, or a work their release watch found: the recording
+     * when `format` says so.
+     */
+    data class AuthorWork(val authorKey: String, val title: String, val format: ReleaseFormat = ReleaseFormat.BOOK) : ReleaseItem
 
     /** A recording a narrator's page offers, as its rail lists it. */
     data class NarratorWork(val narratorKey: String, val title: String) : ReleaseItem
@@ -196,7 +200,9 @@ private val ReleaseItem.input: ReleaseItemInput
         is ReleaseItem.SagaVolume -> ReleaseItemInput(sagaVolume = Optional.present(SagaVolumeReleaseInput(number = number, seriesId = seriesId)))
         is ReleaseItem.Wish -> ReleaseItemInput(wishId = Optional.present(id))
         is ReleaseItem.FriendWish -> ReleaseItemInput(friendWish = Optional.present(FriendWishReleaseInput(friendId = friendId, wishId = id)))
-        is ReleaseItem.AuthorWork -> ReleaseItemInput(authorWork = Optional.present(AuthorWorkReleaseInput(authorKey = authorKey, title = title)))
+        is ReleaseItem.AuthorWork -> ReleaseItemInput(authorWork = Optional.present(
+            AuthorWorkReleaseInput(authorKey = authorKey, format = Optional.present(format.graphQL), title = title),
+        ))
         is ReleaseItem.NarratorWork -> ReleaseItemInput(narratorWork = Optional.present(NarratorWorkReleaseInput(narratorKey = narratorKey, title = title)))
     }
 

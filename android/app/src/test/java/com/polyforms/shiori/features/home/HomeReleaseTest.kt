@@ -76,8 +76,26 @@ class HomeReleaseTest {
     }
 
     @Test
-    fun `an author's work is the book, listed once, even found among the recordings`() {
-        val row = AuthorDiscovery(
+    fun `an author's work is told as the recording only when no book is found`() {
+        val row = discovery("Platform Decay")
+        assertEquals(listOf(BookFormat.AUDIOBOOK), favouriteAuthorsNews(emptyList(), listOf(row), emptyList()).map { it.format })
+        assertEquals(listOf(BookFormat.BOOK), favouriteAuthorsNews(listOf(row), listOf(row), emptyList()).map { it.format })
+    }
+
+    /** The web spells a work its own way for the book and for the recording. */
+    @Test
+    fun `a work spelled two ways is listed once, as the book`() {
+        val news = favouriteAuthorsNews(listOf(discovery("L'Éveil d'Endymion")), listOf(discovery("L’éveil d’Endymion")), emptyList())
+        assertEquals(listOf(BookFormat.BOOK), news.map { it.format })
+    }
+
+    @Test
+    fun `a recording told by its author and its narrator is shown once, the author's`() {
+        val byAuthor = work("gwendy", "2026-12-10").copy(title = "La Dernière Mission de Gwendy", format = BookFormat.AUDIOBOOK)
+        assertEquals(listOf("announced-gwendy"), lined(byAuthor, recording("La dernière Mission de Gwendy", "2026-12-10")))
+    }
+
+    private fun discovery(title: String) = AuthorDiscovery(
             author = FollowedAuthor(
                 key = "martha-wells",
                 name = "Martha Wells",
@@ -90,11 +108,8 @@ class HomeReleaseTest {
                 books = emptyList(),
                 favorite = true,
             ),
-            next = DiscoveredWork(title = "Platform Decay", date = "2099-05-05", isbn13 = null, coverURL = null, seriesName = null, volume = null),
+            next = DiscoveredWork(title = title, date = "2099-05-05", isbn13 = null, coverURL = null, seriesName = null, volume = null),
             recent = emptyList(),
             awaited = emptyList(),
         )
-        assertEquals(listOf(BookFormat.BOOK), favouriteAuthorsNews(emptyList(), listOf(row), emptyList()).map { it.format })
-        assertEquals(1, favouriteAuthorsNews(listOf(row), listOf(row), emptyList()).size)
-    }
 }

@@ -15,6 +15,11 @@ data class PosterLabel(
     val caption: String,
     val marksReading: Boolean = false,
     val rating: Double? = null,
+    /**
+     * A white heart drawn in place of the stars: the book is a favourite. Five stars given without
+     * a heart stay five stars.
+     */
+    val isFavorite: Boolean = false,
     val dimming: Double = 0.12,
     val isGreyed: Boolean = false,
     /** An outlined word in the top corner in place of "Audio": a release's date. */
@@ -24,12 +29,8 @@ data class PosterLabel(
     /** How many lines the caption may take: a discovery's reason is a whole title, on two. */
     val captionLines: Int = 1,
 ) {
-    /**
-     * The rail a cover is drawn in. GENRE: a rail whose title already says the heart, as a friend's
-     * "Derniers coups de cœur": the book's genre, short enough for the foot; a book without one keeps
-     * a bare foot.
-     */
-    enum class Context { RECENT, PILE, READ, LOVED_BY_YEAR, GENRE }
+    /** The rail a cover is drawn in. */
+    enum class Context { RECENT, PILE, READ, LOVED_BY_YEAR }
 
     /** How long ago, cut as the labels say it. */
     sealed interface Span {
@@ -73,7 +74,6 @@ data class PosterLabel(
                         PosterLabel(book.authorLine)
                     }
                 Context.READ -> readLabel(book, now)
-                Context.GENRE -> PosterLabel(book.genre?.shortLabel ?: "")
                 Context.RECENT -> movedLabel(book, since, now)
             }
         }
@@ -97,7 +97,7 @@ data class PosterLabel(
         }
 
         private fun readLabel(book: Book, now: Instant): PosterLabel {
-            if (book.favorite) return PosterLabel(stars(5.0), rating = 5.0)
+            if (book.favorite) return PosterLabel(L("Coup de cœur"), rating = 5.0, isFavorite = true)
             book.shownRating?.let { return PosterLabel(stars(it), rating = it) }
             val date = book.shelvedAt ?: return PosterLabel(L("Lu"))
             val day = DateText.local(date)

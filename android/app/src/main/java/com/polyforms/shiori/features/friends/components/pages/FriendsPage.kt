@@ -168,7 +168,7 @@ private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShel
         // The colours under the avatars: the book in view, or the latest reading of the friend active
         // last when every friend is shown; else the first of any rail.
         val reading = if (isOne) shelf.reading.getOrNull(pager.currentPage) else latestReadings.firstOrNull()
-        val backdrop = (reading ?: shelf.finished.firstOrNull() ?: shelf.favorites.firstOrNull() ?: shelf.pile.firstOrNull())?.book?.book?.coverURL
+        val backdrop = (reading ?: shelf.finished.firstOrNull() ?: shelf.liked.firstOrNull() ?: shelf.pile.firstOrNull())?.book?.book?.coverURL
         // iOS's 760 points raised by 300: what is left of it below the bar.
         CoverBackdrop(backdrop, Modifier.backdropFrame(top + 460.dp), fadeHeight = 160.dp, ground = ground)
         Column(Modifier.fillMaxWidth().padding(top = top + 4.dp, bottom = pageEndRoom()), verticalArrangement = Arrangement.spacedBy(30.dp)) {
@@ -205,7 +205,7 @@ private fun Content(friends: List<Friend>, selected: String?, shelf: FriendsShel
             if (sharesNothing) {
                 NothingShared(soleFriend, Modifier.padding(top = 60.dp))
             } else {
-                Rails(shelf, friends, isOne, send, reading = latestReadings, onSeeAll = soleFriend?.let { friend -> { filter -> send(FriendsAction.OpenLibrary(friend, filter)) } })
+                Rails(shelf, friends, soleFriend, send, reading = latestReadings, onSeeAll = soleFriend?.let { friend -> { filter -> send(FriendsAction.OpenLibrary(friend, filter)) } })
             }
         }
     }
@@ -235,10 +235,11 @@ private fun NothingShared(soleFriend: Friend?, modifier: Modifier = Modifier) {
  * shown speaks of them in the singular, several in the plural.
  */
 @Composable
-private fun Rails(shelf: FriendsShelf, friends: List<Friend>, isOne: Boolean, send: (FriendsAction) -> Unit, reading: List<FriendsShelfEntry>, onSeeAll: ((FriendShelfFilter) -> Unit)? = null) {
+private fun Rails(shelf: FriendsShelf, friends: List<Friend>, soleFriend: Friend?, send: (FriendsAction) -> Unit, reading: List<FriendsShelfEntry>, onSeeAll: ((FriendShelfFilter) -> Unit)? = null) {
+    val isOne = soleFriend != null
     Rail(L("En cours de lecture"), reading, PosterLabel.Context.RECENT, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Status(ReadingStatus.READING)) } })
-    // The title says they are hearted: the foot names the genre instead.
-    Rail(L("Derniers coups de cœur"), shelf.favorites, PosterLabel.Context.GENRE, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Loved) } })
+    // Four stars and up, or a heart: the foot says which.
+    Rail(soleFriend?.let { L("%@ a aimé", it.displayName) } ?: L("Ils ont aimé"), shelf.liked, PosterLabel.Context.READ, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Liked) } })
     Rail(if (isOne) L("Sur sa pile") else L("Sur leur pile"), shelf.pile, PosterLabel.Context.PILE, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Status(ReadingStatus.TO_READ)) } })
     Rail(L("Terminés récemment"), shelf.finished, PosterLabel.Context.READ, friends, isOne, send, onSeeAll?.let { { it(FriendShelfFilter.Status(ReadingStatus.READ)) } })
 }

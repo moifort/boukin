@@ -18,13 +18,17 @@ import com.polyforms.shiori.shared.components.molecules.TakenState
  * A book an author's page offers to discover, or a recording a narrator's page does, drawn as every
  * book the reader does not hold is ([UnownedBookPage]): the hero over the cover's colours, the white
  * button that orders it from its store, the "+" that puts it on the pile, among the books read or on
- * the wishlist. Then its summary, its saga and its facts. No "…": nothing of it is the reader's yet.
+ * the wishlist. A recording is ordered from Audible, and a work still to come is preordered, its day
+ * in the hero. Then its summary, its saga and its facts.
  */
 @Composable
 fun AuthorWorkPage(
     /** The work once described, as a book's page draws it. */
     shown: Book,
     storeURL: String?,
+    /** The day of a work announced or just out. Null keeps its year alone. */
+    releaseDate: String? = null,
+    isUpcoming: Boolean = false,
     isDescribing: Boolean,
     taken: TakenState? = null,
     isWished: Boolean = false,
@@ -52,19 +56,18 @@ fun AuthorWorkPage(
     UnownedBookPage(
         book = shown,
         onChooseCover = onChooseCover,
-        releaseDate = null,
+        releaseDate = releaseDate,
         store = storeURL?.let { UnownedBookStore(it, isAudible = shown.format == BookFormat.AUDIOBOOK) },
         isAlerted = false,
-        onToggleBell = {},
         isDescribing = isDescribing,
         state = state,
-        isOut = true,
+        isOut = !isUpcoming,
         isAdded = taken != null,
         sagaName = shown.series?.name,
         sagaVolumes = sagaVolumes,
         isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId,
-        additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
+        additions = if (isUpcoming) listOf(UnownedBookAddition.WISHLIST) else listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
         onAddInFormat = onAdd,
         isWished = isWished,
         onToggleWish = onToggleWish,
@@ -82,4 +85,19 @@ fun AuthorWorkPage(
 private fun AuthorWorkPagePreview() = PreviewSurface {
     val work = DebugFixtures.authorPage.booksNotHeld[0]
     AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), storeURL = "https://www.amazon.fr", isDescribing = false, onAdd = { _, _ -> }, onToggleWish = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AuthorWorkPageUpcomingRecordingPreview() = PreviewSurface {
+    val recording = DebugFixtures.recordingToCome
+    AuthorWorkPage(
+        recording.release("Dan Simmons").book("work"),
+        storeURL = "https://www.audible.fr/pd/B0HNPC2DBH",
+        releaseDate = recording.date,
+        isUpcoming = true,
+        isDescribing = false,
+        onAdd = { _, _ -> },
+        onToggleWish = {},
+    )
 }

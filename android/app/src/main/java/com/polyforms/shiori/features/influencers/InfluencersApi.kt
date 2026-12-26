@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.influencers
 
 import com.apollographql.apollo.api.Optional
+import com.polyforms.shiori.features.authors.AuthorListOrder
 import com.polyforms.shiori.features.authors.PortraitChoice
 import com.polyforms.shiori.features.authors.optional
 import com.polyforms.shiori.features.discover.asDomain
@@ -10,6 +11,7 @@ import com.polyforms.shiori.graphql.CorrectInfluencerMutation
 import com.polyforms.shiori.graphql.InfluencerListQuery
 import com.polyforms.shiori.graphql.InfluencerPageQuery
 import com.polyforms.shiori.graphql.InfluencerPortraitChoicesQuery
+import com.polyforms.shiori.graphql.InfluencerPortraitQuery
 import com.polyforms.shiori.graphql.SetInfluencerFavoriteMutation
 import com.polyforms.shiori.graphql.fragment.InfluencerPageFields
 import com.polyforms.shiori.graphql.type.InfluencerAccountInput
@@ -28,6 +30,12 @@ object InfluencersApi {
     suspend fun page(name: String, waitForCatalogue: Boolean): InfluencerPage? {
         if (Showcase.isOn) return InfluencerFixtures.page
         return GraphQLClient.fetch(InfluencerPageQuery(name, Optional.present(waitForCatalogue))).influencer?.influencerPageFields?.asDomain
+    }
+
+    /** The picture of whoever a recommendation names, as their page keeps it. Asks the web nothing. */
+    suspend fun portrait(name: String): String? {
+        if (Showcase.isOn) return InfluencerFixtures.page.avatarURL
+        return GraphQLClient.fetch(InfluencerPortraitQuery(name)).influencer?.avatarUrl
     }
 
     /** Hearts the account, or takes the heart back. Answers what is now true. */
@@ -54,10 +62,10 @@ object InfluencersApi {
             .map { PortraitChoice(PortraitChoice.Source.WEB, it.url, it.isCurrent, network = it.platform?.asDomain) }
     }
 
-    /** The Library's list of the accounts the reader scanned a post of. */
-    suspend fun list(order: InfluencerListOrder): List<FollowedInfluencer> {
+    /** The Library's list of the accounts the reader scanned a post of: A to Z by name, the one met last first otherwise. */
+    suspend fun list(order: AuthorListOrder): List<FollowedInfluencer> {
         if (Showcase.isOn) return InfluencerFixtures.influencers(order)
-        val asked = if (order == InfluencerListOrder.NAME) InfluencerOrder.NAME else InfluencerOrder.RECENT
+        val asked = if (order == AuthorListOrder.NAME) InfluencerOrder.NAME else InfluencerOrder.RECENT
         return GraphQLClient.fetch(InfluencerListQuery(asked)).influencers.map { row ->
             FollowedInfluencer(
                 handle = row.handle,
@@ -66,6 +74,7 @@ object InfluencersApi {
                 recommendedCount = row.recommendedCount,
                 books = row.books.map { it.bookSummary.asBook },
                 wishlist = Wishlist(row.wishes.map { it.wishFields.asDomain }, row.awaited.map { it.awaitedEditionFields.asDomain }),
+                favorite = row.favorite,
             )
         }
     }

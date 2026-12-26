@@ -5,7 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.news.NewsApi
 import com.polyforms.shiori.features.news.UpcomingRelease
+import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.SnapshotCache
+import com.polyforms.shiori.shared.platform.ReloadsOnNotice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -68,6 +70,7 @@ fun NarratorShelfScreen(
     }
 
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
+    ReloadsOnNotice(DataChanges.portraitsFound) { viewModel.load(keepingDepth = true) }
     LaunchedEffect(Unit) { loadReleases() }
     ReloadsOnDataChange {
         scope.launch { viewModel.load(keepingDepth = true) }
@@ -99,7 +102,6 @@ fun NarratorShelfScreen(
                     else -> Unit
                 }
             },
-            allTitle = L("Tous les narrateurs"),
         ) { action ->
             when (action) {
                 is PersonShelfAction.OpenPerson -> open(LibraryDestination.Narrator(NarratorDestination(action.person.key, action.person.name)))

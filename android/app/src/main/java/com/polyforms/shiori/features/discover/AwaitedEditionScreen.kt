@@ -9,6 +9,11 @@ import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.discover.components.pages.AwaitedEditionAction
 import com.polyforms.shiori.features.discover.components.pages.AwaitedEditionPage
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
+import com.polyforms.shiori.features.influencers.Recommender
+import com.polyforms.shiori.features.influencers.RecommenderPortrait
+import com.polyforms.shiori.features.influencers.recommender
+import com.polyforms.shiori.features.influencers.rememberRecommenderOpener
+import com.polyforms.shiori.features.people.LocalKnownPeople
 import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.L
@@ -148,6 +153,11 @@ fun AwaitedEditionScreen(
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    val known = LocalKnownPeople.current
+    val portrait = remember(edition.id) { RecommenderPortrait() }
+    val openRecommender = rememberRecommenderOpener(portrait)
+    LaunchedEffect(edition.id) { portrait.load(edition.recommender?.accountName) }
+    LaunchedEffect(edition.id) { known?.recognize(listOf(edition.recommendedBy)) }
     AwaitedEditionPage(
         edition = viewModel.edition,
         shown = viewModel.shown,
@@ -158,6 +168,8 @@ fun AwaitedEditionScreen(
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
+        recommenderAvatar = known?.avatar(edition.recommendedBy),
+        recommenderPortrait = portrait.url,
     ) { action ->
         when (action) {
             AwaitedEditionAction.Close -> navigator.pop()
@@ -173,6 +185,7 @@ fun AwaitedEditionScreen(
             is AwaitedEditionAction.OpenLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
             AwaitedEditionAction.OpenSaga -> viewModel.saga.open(viewModel.saga.destination, navigator)
             AwaitedEditionAction.ChooseCover -> choosesCover = true
+            is AwaitedEditionAction.OpenRecommender -> openRecommender(action.recommender.resolved(Recommender.friendsKept))
         }
     }
     if (choosesCover) {

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.influencers
 
+import com.polyforms.shiori.features.authors.AuthorListOrder
 import com.polyforms.shiori.features.wishlist.WishlistFixtures
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookRecommendation
@@ -51,12 +52,12 @@ object InfluencerFixtures {
     )
 
     /** Three accounts, met last first or A to Z. */
-    fun influencers(order: InfluencerListOrder): List<FollowedInfluencer> {
+    fun influencers(order: AuthorListOrder): List<FollowedInfluencer> {
         val recent = listOf(
-            FollowedInfluencer(page.handle, page.platforms, page.avatarURL, page.recommendedCount, page.toRead + page.read + page.dropped, page.wishlist),
+            FollowedInfluencer(page.handle, page.platforms, page.avatarURL, page.recommendedCount, page.toRead + page.read + page.dropped, page.wishlist, favorite = true),
             FollowedInfluencer("@pagesdemarie", listOf(SocialPlatform.INSTAGRAM), null, 2, page.read),
             FollowedInfluencer("Booktube Hugo", listOf(SocialPlatform.YOUTUBE), null, 1, emptyList(), page.wishlist),
         )
-        return if (order == InfluencerListOrder.RECENT) recent else recent.sortedBy { it.handle.trimStart('@').lowercase() }
+        return if (order != AuthorListOrder.NAME) recent else recent.sortedBy { it.handle.trimStart('@').lowercase() }
     }
 }

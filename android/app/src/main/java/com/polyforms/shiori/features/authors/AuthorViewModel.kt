@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.book.BookAddition
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.shared.ApiError
+import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SeriesMembership
@@ -25,6 +26,8 @@ class AuthorViewModel(
     private val client: AuthorsClient,
     private val scope: CoroutineScope,
     caching: Boolean = true,
+    /** Where a face the first lookup found is announced. */
+    private val announcePortrait: (String?) -> Unit = DataChanges::portraitFound,
 ) {
     private val cache = if (caching) SnapshotCache("author-$key", 1, AuthorPage.serializer()) else null
 
@@ -79,7 +82,9 @@ class AuthorViewModel(
         if (page?.isAwaitingCatalogue != true || isCataloguing) return
         isCataloguing = true
         try {
-            client.catalogue(key, offered)?.let { keep(it) }
+            val built = client.catalogue(key, offered) ?: return
+            keep(built)
+            announcePortrait(built.author.portraitURL)
         } catch (error: Exception) {
             if (!isCancellation(error)) reportError(error)
         } finally {

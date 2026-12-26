@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.components.molecules
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,12 +28,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.polyforms.shiori.shared.CoverImage
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
@@ -73,10 +78,12 @@ fun MessageBubble(
     /** Drawn over the bubble in place of the bare name, with its symbol: what the sender did, « Offert par Camille ». The name still gives the initial. */
     caption: String? = null,
     captionSymbol: String? = null,
-    /** Opens the sender's page from their name, a chevron after it: an account whose posts recommended the book. Null leaves the name plain. */
+    /** Opens the sender's page from their name and their face, as Messages opens a contact: a friend, or an account whose posts recommended the book. Null leaves both plain. */
     onOpenSender: (() -> Unit)? = null,
     /** What the sender wears beside their bubble; their initial on grey without one. */
     avatar: AccountAvatar? = null,
+    /** An influencer's picture, worn as a friend wears their avatar. Their initial while it loads and without one. */
+    portraitURL: String? = null,
     /**
      * Whether this line carries the sender's name and face: Messages names a run of lines once, over
      * its first, and signs it once, beside its last, keeping the face's room on the lines between.
@@ -95,24 +102,22 @@ fun MessageBubble(
             Spacer(Modifier.width(48.dp))
         } else if (!showsAvatar) {
             Spacer(Modifier.width(28.dp))
-        } else if (avatar != null) {
-            AccountAvatarView(avatar, sender, 28.dp)
         } else {
-            Box(Modifier.size(28.dp).background(colors.gray, CircleShape), contentAlignment = Alignment.Center) {
-                Text((sender?.take(1) ?: "?").uppercase(), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+            // The name says it to TalkBack, and opens the same page.
+            Box(Modifier.clearAndSetSemantics {}) {
+                Box(if (onOpenSender != null) Modifier.plainClickable(onClick = onOpenSender) else Modifier) { SenderFace(sender, avatar, portraitURL) }
             }
         }
         Column(horizontalAlignment = if (isMine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f, fill = false)) {
             val said = caption ?: sender
             if (!isMine && showsSender && said != null) {
                 Row(
-                    Modifier.padding(start = 12.dp).then(if (onOpenSender != null) Modifier.plainClickable(onClick = onOpenSender) else Modifier),
+                    Modifier.padding(start = 12.dp).then(if (onOpenSender != null) Modifier.testTag("message-sender").plainClickable(onClick = onOpenSender) else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (captionSymbol != null) Icon(Symbol(captionSymbol), null, Modifier.size(13.dp), tint = colors.secondaryLabel)
                     Text(said, style = Shiori.type.caption, color = colors.secondaryLabel)
-                    if (onOpenSender != null) Icon(Symbol("chevron.right"), null, Modifier.size(11.dp), tint = colors.secondaryLabel)
                 }
             }
             Text(
@@ -126,6 +131,32 @@ fun MessageBubble(
             )
         }
         if (!isMine) Spacer(Modifier.width(48.dp))
+    }
+}
+
+/** A picture known after the words, or another sender named: the face fades in. */
+@Composable
+private fun SenderFace(sender: String?, avatar: AccountAvatar?, portraitURL: String?) {
+    // Bare initials give way to a picture.
+    val worn = avatar?.takeIf { it != AccountAvatar.Initials || portraitURL == null }
+    Crossfade(worn to portraitURL.takeIf { worn == null }, label = "face") { (face, picture) ->
+        when {
+            face != null -> AccountAvatarView(face, sender, 28.dp)
+            picture != null -> CoverImage(picture, Modifier.size(28.dp).clip(CircleShape), loading = { SenderInitial(sender) }, fallback = { SenderInitial(sender) })
+            else -> SenderInitial(sender)
+        }
+    }
+}
+
+/** The sender's initial on a grey disc, as Messages draws a contact without a photo; a handle's first letter, its "@" set aside. */
+@Composable
+private fun SenderInitial(sender: String?) {
+    Box(Modifier.size(28.dp).background(Shiori.colors.gray, CircleShape), contentAlignment = Alignment.Center) {
+        Text(
+            (sender?.firstOrNull { it != '@' } ?: '?').uppercase(),
+            style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White,
+        )
     }
 }
 

@@ -190,7 +190,7 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
     private fun shelfCache(pick: String?): SnapshotCache<FriendsShelf>? {
         if (!caching) return null
         val key = pick ?: "all"
-        return SnapshotCache("friends-tab-shelf-$key", 2, FriendsShelf.serializer())
+        return SnapshotCache("friends-tab-shelf-$key", 3, FriendsShelf.serializer())
     }
 
     private fun write(friends: List<Friend>, shelf: FriendsShelf, pick: String?) {

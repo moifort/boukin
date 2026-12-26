@@ -95,6 +95,12 @@ sealed interface FriendBookAction {
     data class OpenAuthor(val author: PersonDestination) : FriendBookAction
     data class OpenNarrator(val narrator: PersonDestination) : FriendBookAction
     data class OpenAwaited(val edition: AwaitedEdition) : FriendBookAction
+
+    /** The page of the friend whose book it is, from their recommendation. */
+    data object OpenFriend : FriendBookAction
+
+    /** The page of whichever friend speaks among the comments. */
+    data class OpenCommenter(val opinion: FriendOpinion) : FriendBookAction
     data class StopAwaiting(val edition: AwaitedEdition) : FriendBookAction
     data class Add(val status: CopiedStatus, val format: BookFormat) : FriendBookAction
     data class AwaitEdition(val format: ReleaseFormat) : FriendBookAction
@@ -233,8 +239,11 @@ fun FriendBookPage(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RowHeader(L("Commentaires"))
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (isRecommended) MessageBubble(L("Je te le conseille."), sender = friendName)
-                        lines.forEach { line -> key(line.id) { CommentLine(line) } }
+                        if (isRecommended) {
+                            val openFriend = { act(FriendBookAction.OpenFriend) }
+                            MessageBubble(L("Je te le conseille."), sender = friendName, avatar = entry.ownerAvatar, action = openFriend, onOpenSender = openFriend)
+                        }
+                        lines.forEach { line -> key(line.id) { CommentLine(line, onOpenFriend = { act(FriendBookAction.OpenCommenter(it)) }) } }
                     }
                 }
             }

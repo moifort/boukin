@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.authors.components.pages.AuthorWorkPage
 import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.DiscoverClient
 import com.polyforms.shiori.features.discover.ReleaseDescriber
 import com.polyforms.shiori.features.discover.ReleaseFormat
@@ -23,6 +24,7 @@ import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookOrigin
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.shared.ReleaseDateText
 import com.polyforms.shiori.shared.components.molecules.TakenState
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.platform.ShioriAlert
@@ -43,6 +45,16 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
     fun drawCover(url: String) = describer.drawCover(url)
     val shown: Book get() = describer.release.book("work-${work.id}")
     val storeURL: String? get() = describer.release.storeURL
+
+    /** The day of a work announced or just out; null for one out for long. */
+    val releaseDate: String? get() = describer.release.date
+
+    /** Whether it is still to come: its store takes a preorder. */
+    val isUpcoming: Boolean
+        get() {
+            val release = describer.release
+            return release.state == AwaitedState.ANNOUNCED && release.date?.let { ReleaseDateText.isUpcoming(it) } ?: true
+        }
     val isDescribing: Boolean get() = describer.isDescribing
 
     suspend fun describe() = describer.describe()
@@ -160,6 +172,8 @@ fun AuthorWorkScreen(
         onChooseCover = { pickingCover = true },
         shown = viewModel.shown,
         storeURL = viewModel.storeURL,
+        releaseDate = viewModel.releaseDate,
+        isUpcoming = viewModel.isUpcoming,
         isDescribing = viewModel.isDescribing,
         taken = viewModel.taken,
         isWished = viewModel.isWished,

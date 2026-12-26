@@ -5,6 +5,7 @@ import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
 import com.polyforms.shiori.features.news.ReleaseSource
 import com.polyforms.shiori.features.news.UpcomingRelease
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.L
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -62,6 +63,14 @@ class HomeHeroItemTest {
         val items = HomeHeroItem.items(listOf(work("coming", "2026-10-16"), work("out", "2026-10-14")), emptyList(), today = today)
         assertEquals(listOf("release-announced-out"), items.map { it.id })
         assertEquals("release-announced-out", HomeHeroItem.newestReleaseOut(items, today))
+    }
+
+    /** Kept in the line by its alert past the turn of the month. */
+    @Test
+    fun `the badge names the month once it is over`() {
+        assertEquals(L("Sortie ce mois-ci"), HomeHeroItem.releaseBadge("2026-10-01", today))
+        val september = today.minusMonths(1).month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+        assertEquals(L("Sortie en %@", september), HomeHeroItem.releaseBadge("2026-09-30", today))
     }
 
     @Test

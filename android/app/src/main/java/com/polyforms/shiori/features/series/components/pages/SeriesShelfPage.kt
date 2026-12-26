@@ -100,8 +100,8 @@ fun SeriesShelfAction.Companion.open(target: UpNextTarget): SeriesShelfAction = 
 /**
  * The Library's sagas: "Séries à continuer", the coming releases, then every saga under a filter.
  *
- * A friend's "Séries" is this same page with the cards of "Toutes les séries" alone, untitled,
- * over their sagas, under the filters of "Livres": the format pills, and the status menu in the
+ * No heading sits over the filters: the page's title says it already. A friend's "Séries" is this
+ * same page with the cards of every saga alone, over their sagas, under the filters of "Livres": the format pills, and the status menu in the
  * corner ([SeriesStatusMenu]). [statuses] is empty on the reader's own.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,10 +147,6 @@ fun SeriesShelfPage(
             }
             if (series.isNotEmpty() || filter != SeriesShelfFilter.ALL || selectedStatus != SeriesStatusFilter.ALL || selectedFormat != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    // A friend's page is this list alone: no title over it.
-                    if (statuses.isEmpty()) {
-                        RowHeader(L("Toutes les séries"), Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE)
-                    }
                     if (statuses.isNotEmpty()) {
                         if (formats.size > 1) {
                             FilterPills(formats.map { FilterPill(it.name, it.shelfLabel) }, selectedFormat?.name, { id ->

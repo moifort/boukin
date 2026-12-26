@@ -29,10 +29,19 @@ class ScanViewModel(
     private val client: ScanClient,
     /** How a book saved here reached the library: a scan, a typed title, a share. */
     private val origin: BookOrigin.Kind = BookOrigin.Kind.SCAN,
+    /**
+     * False for a page or a photo shared, a photo picked and a title typed: there is already
+     * something to analyse, so the first frame is the analysis. A viewfinder drawn before it, even
+     * for an instant, starts the camera nobody asked for.
+     */
+    opensCamera: Boolean = true,
 ) {
     enum class Step { CAMERA, ANALYZING, REVIEW, NO_RESULT, FAILED }
 
-    var step by mutableStateOf(Step.CAMERA)
+    /** Where the pass begins, and what stays drawn behind the paywall. */
+    private var firstStep = if (opensCamera) Step.CAMERA else Step.ANALYZING
+
+    var step by mutableStateOf(firstStep)
         private set
     var capturedCover by mutableStateOf<ByteArray?>(null)
         private set
@@ -83,12 +92,14 @@ class ScanViewModel(
         } catch (failed: ApiError) {
             if (failed.opensSubscription) {
                 track(AnalyticsEvent.ScanBlockedByQuota)
-                step = Step.CAMERA
+                step = firstStep
                 paywallShown = true
             } else {
                 fail(failed)
             }
         } catch (failed: Exception) {
+            // Closed meanwhile: nothing failed.
+            if (isCancellation(failed)) throw failed
             fail(failed)
         }
     }
@@ -102,6 +113,14 @@ class ScanViewModel(
     suspend fun capture(jpeg: ByteArray) {
         capturedCover = jpeg
         read { client.scan(jpeg) }
+    }
+
+    /**
+     * The photo handed over is no image the phone can read: said as a cover nobody recognized,
+     * rather than left on an analysis that never ends.
+     */
+    fun photoIsUnreadable() {
+        step = Step.NO_RESULT
     }
 
     suspend fun lookUp(link: String) {
@@ -282,6 +301,7 @@ class ScanViewModel(
         wanted = emptyList()
         ownedCopy = null
         sagaVolumes = emptyList()
+        firstStep = Step.CAMERA
         step = Step.CAMERA
     }
 }

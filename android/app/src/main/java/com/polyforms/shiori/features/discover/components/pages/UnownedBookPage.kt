@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import androidx.compose.foundation.Image
@@ -111,7 +112,8 @@ fun UnownedBookPage(
     store: UnownedBookStore?,
     /** Whether the bell alerts on the day. */
     isAlerted: Boolean,
-    onToggleBell: () -> Unit,
+    /** Null where the page alerts on nothing: no bell. */
+    onToggleBell: (() -> Unit)? = null,
     isDescribing: Boolean = false,
     /** Said on the detail line: once added, once out. */
     state: BookState? = null,
@@ -162,8 +164,11 @@ fun UnownedBookPage(
     onChooseCover: (() -> Unit)? = null,
     /** The friend the book was wished for or awaited at: their first name over their word on it. */
     recommendedBy: String? = null,
-    /** The page of whoever recommended it, when it is an account whose post was scanned: a chevron after their name. */
+    /** The page of whoever recommended it, from their words, their name or their face. */
     onOpenRecommender: (() -> Unit)? = null,
+    /** What they wear beside their words, when they are known here; else their account's picture. */
+    recommenderAvatar: AccountAvatar? = null,
+    recommenderPortrait: String? = null,
     /** What the bar says beside its buttons: whose list a friend's wish is on. */
     barTag: (@Composable () -> Unit)? = null,
 ) {
@@ -179,12 +184,14 @@ fun UnownedBookPage(
     var rings by remember { mutableIntStateOf(0) }
     // To come, unless its store says it is out: an edition out may carry no date, or only its year.
     val isUpcoming = isOut?.let { !it } ?: (releaseDate?.let { ReleaseDateText.isUpcoming(it) } ?: true)
-    // The "+", once the book is out: whether it is on the pile already.
-    val offeredAddition = if (isUpcoming) null else (shownAdded ?: isAdded)
+    // The "+", once the book is out, or while it is to come where the page asks for the wish list
+    // alone (its menu still takes every format when `onAddInFormat` is given): whether it is on the
+    // pile already.
+    val offeredAddition = if (isUpcoming && additions != listOf(UnownedBookAddition.WISHLIST)) null else (shownAdded ?: isAdded)
 
     // The row's first button, white with its label and icon: the store, else the "+", else the bell; none when the row is empty.
     // Nothing left to alert on once it is out, and no bell on a wish: it is taken off the list from the "…".
-    val showsBell = isUpcoming && onRemoveFromList == null
+    val showsBell = isUpcoming && onRemoveFromList == null && onToggleBell != null
     val lead = when {
         store != null -> Lead.STORE
         offeredAddition != null -> Lead.ADD
@@ -224,7 +231,7 @@ fun UnownedBookPage(
 
     fun ring() {
         rings += 1
-        onToggleBell()
+        onToggleBell?.invoke()
     }
 
     // The sections of the "+", as every "+ Ajouter" draws them: the book's own format to take or wish
@@ -319,7 +326,14 @@ fun UnownedBookPage(
                 if (recommendedBy != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RowHeader(L("Commentaires"))
-                        MessageBubble(L("Je te le conseille."), sender = recommendedBy, onOpenSender = onOpenRecommender)
+                        MessageBubble(
+                            L("Je te le conseille."),
+                            sender = recommendedBy,
+                            avatar = recommenderAvatar,
+                            portraitURL = recommenderPortrait,
+                            action = onOpenRecommender,
+                            onOpenSender = onOpenRecommender,
+                        )
                     }
                 }
             }

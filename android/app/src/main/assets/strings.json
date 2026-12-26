@@ -32,6 +32,9 @@
  "%@ a adoré": {
   "en": "%@ loved it"
  },
+ "%@ a aimé": {
+  "en": "%@ liked"
+ },
  "%@ a commencé": {
   "en": "%@ started it"
  },
@@ -677,6 +680,9 @@
  "Aucun influenceur": {
   "en": "No influencers"
  },
+ "Aucun influenceur préféré": {
+  "en": "No favorite influencers"
+ },
  "Aucun jour facturé": {
   "en": "No billed day"
  },
@@ -688,6 +694,9 @@
  },
  "Aucun livre Kindle sur ce compte. Vérifiez la boutique : une bibliothèque française ne s'ouvre pas depuis amazon.com.": {
   "en": "No Kindle books on this account. Check the store: a library from one Amazon store doesn’t open from another."
+ },
+ "Aucun livre aimé": {
+  "en": "No Liked Books"
  },
  "Aucun livre audio de ce narrateur dans votre bibliothèque.": {
   "en": "No audiobook by this narrator in your library."
@@ -703,6 +712,9 @@
  },
  "Aucun livre de cet auteur dans votre bibliothèque.": {
   "en": "No books by this author in your library."
+ },
+ "Aucun livre de cette bibliothèque n'a encore quatre étoiles ou un cœur.": {
+  "en": "No book in this library has four stars or a heart yet."
  },
  "Aucun livre de cette bibliothèque n'est encore un coup de cœur.": {
   "en": "No book in this library is a favourite yet."
@@ -1441,9 +1453,6 @@
  "Dernier livre terminé": {
   "en": "Last book finished"
  },
- "Derniers coups de cœur": {
-  "en": "Latest favorites"
- },
  "Dernière synchronisation": {
   "en": "Last sync"
  },
@@ -1892,6 +1901,9 @@
  },
  "Ils apparaissent dans votre bibliothèque au fil de l'import.": {
   "en": "They appear in your library as the import goes."
+ },
+ "Ils ont aimé": {
+  "en": "They liked"
  },
  "Ils prennent la note et la date de Goodreads quand ils n'en ont pas. Un livre papier et sa version Kindle restent un seul livre.": {
   "en": "They take the Goodreads rating and date when they have none. A paper book and its Kindle edition stay one book."
@@ -2503,9 +2515,6 @@
  },
  "Marvin": {
   "en": "Marvin"
- },
- "Masquée": {
-  "en": "Hidden"
  },
  "Matilda": {
   "en": "Matilda"
@@ -3253,6 +3262,15 @@
  "Remarques": {
   "en": "Notes"
  },
+ "Renvoie l’invitation à partager vos bibliothèques": {
+  "en": "Sends the invitation to share your libraries again"
+ },
+ "Renvoyer": {
+  "en": "Resend"
+ },
+ "Renvoyer l’invitation à %@ ?": {
+  "en": "Resend the invitation to %@?"
+ },
  "Replier la file": {
   "en": "Fold the queue"
  },
@@ -3553,6 +3571,9 @@
  "Sortie cette semaine": {
   "en": "Out this week"
  },
+ "Sortie en %@": {
+  "en": "Out in %@"
+ },
  "Sortie hier": {
   "en": "Out yesterday"
  },
@@ -3806,6 +3827,9 @@
  "Touchez le cœur sur la page d’un auteur pour le retrouver ici.": {
   "en": "Tap the heart on an author’s page to find them here."
  },
+ "Touchez le cœur sur la page d’un influenceur pour le retrouver ici.": {
+  "en": "Tap the heart on an influencer’s page to find them here."
+ },
  "Touchez le cœur sur la page d’un narrateur pour le retrouver ici.": {
   "en": "Tap the heart on a narrator’s page to find them here."
  },
@@ -3820,15 +3844,6 @@
  },
  "Tous": {
   "en": "All"
- },
- "Tous les auteurs": {
-  "en": "All authors"
- },
- "Tous les influenceurs": {
-  "en": "All influencers"
- },
- "Tous les narrateurs": {
-  "en": "All narrators"
  },
  "Tous les titres de votre bibliothèque Audible.": {
   "en": "Every title in your Audible library."
@@ -3862,9 +3877,6 @@
  },
  "Toutes les photos": {
   "en": "All photos"
- },
- "Toutes les séries": {
-  "en": "All Series"
  },
  "Toutes vos séries sont suivies.": {
   "en": "All your series are followed."

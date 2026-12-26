@@ -89,7 +89,7 @@ object FriendsApi {
         val shelf = GraphQLClient.fetch(FriendsShelfQuery(if (friendIds.isEmpty()) Optional.Absent else Optional.present(friendIds))).friendsShelf
         return FriendsShelf(
             reading = shelf.reading.map { it.friendsShelfEntryRow.asDomain },
-            favorites = shelf.favorites.map { it.friendsShelfEntryRow.asDomain },
+            liked = shelf.liked.map { it.friendsShelfEntryRow.asDomain },
             finished = shelf.finished.map { it.friendsShelfEntryRow.asDomain },
             pile = shelf.pile.map { it.friendsShelfEntryRow.asDomain },
         )
@@ -123,12 +123,13 @@ object FriendsApi {
         }
     }
 
-    suspend fun libraryPage(friendId: String, status: ReadingStatus?, format: BookFormat?, after: String?, loved: Boolean = false): Pair<List<FriendBook>, Boolean> {
+    suspend fun libraryPage(friendId: String, filter: FriendShelfFilter, format: BookFormat?, after: String?): Pair<List<FriendBook>, Boolean> {
         val page = GraphQLClient.fetch(
             FriendLibraryPageQuery(
                 userId = friendId,
-                status = Optional.presentIfNotNull(status?.graphQL),
-                loved = if (loved) Optional.present(true) else Optional.Absent,
+                status = Optional.presentIfNotNull(filter.onlyStatus?.graphQL),
+                loved = if (filter == FriendShelfFilter.Loved) Optional.present(true) else Optional.Absent,
+                liked = if (filter == FriendShelfFilter.Liked) Optional.present(true) else Optional.Absent,
                 after = Optional.presentIfNotNull(after),
                 format = Optional.presentIfNotNull(format?.graphQL),
             ),

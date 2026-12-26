@@ -78,6 +78,8 @@ data class PosterRowItem(
     val dropWished: (() -> Unit)? = null,
     /** Who recommended it, in a pill across the top: a friend's first name, an account's handle. */
     val tag: String? = null,
+    /** What they wear in that pill. */
+    val tagAvatar: AccountAvatar = AccountAvatar.Initials,
     val open: (() -> Unit)? = null,
 ) {
     constructor(book: Book, caption: String, dropWished: (() -> Unit)? = null, open: (() -> Unit)? = null) : this(book, PosterLabel(caption), dropWished, open = open)
@@ -112,7 +114,7 @@ fun PosterRow(
         fun Cover() {
             Box {
                 PosterCover(item.book, item.label, width = coverWidth, clearsTopPill = item.tag != null)
-                if (item.tag != null) FriendCoverTag(item.tag, AccountAvatar.Initials, Modifier.padding(6.dp).widthIn(max = coverWidth - 12.dp))
+                if (item.tag != null) FriendCoverTag(item.tag, item.tagAvatar, Modifier.padding(6.dp).widthIn(max = coverWidth - 12.dp))
             }
         }
         if (drop != null) {

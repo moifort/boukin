@@ -114,12 +114,13 @@ fun ShioriButton(
 }
 
 /** A tappable row with no ripple, as a SwiftUI `.plain` button. */
-fun Modifier.plainClickable(enabled: Boolean = true, onClick: () -> Unit): Modifier =
+fun Modifier.plainClickable(enabled: Boolean = true, onClickLabel: String? = null, onClick: () -> Unit): Modifier =
     this.then(
         Modifier.clickable(
             interactionSource = null,
             indication = null,
             enabled = enabled,
+            onClickLabel = onClickLabel,
             onClick = onClick,
         ),
     )

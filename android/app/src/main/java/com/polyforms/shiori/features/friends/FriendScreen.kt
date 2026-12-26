@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -14,6 +15,7 @@ import com.polyforms.shiori.features.friends.components.pages.FriendDetailPage
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.account.AccountAvatar
+import com.polyforms.shiori.shared.components.styles.SuccessTap
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.currentNavigator
@@ -44,6 +46,8 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
     var isLoading by remember(friendId) { mutableStateOf(true) }
     var errorMessage by remember(friendId) { mutableStateOf<String?>(null) }
     var invitationError by remember(friendId) { mutableStateOf<String?>(null) }
+    var resent by remember(friendId) { mutableIntStateOf(0) }
+    SuccessTap(resent)
     var friendsOfFriend by remember(friendId) { mutableStateOf(initial?.people.orEmpty()) }
     val writes = remember(friendId) { Mutex() }
 
@@ -106,8 +110,17 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
                 is FriendAction.OpenBook -> navigator.push { FriendBookScreen(friendId, action.book.id, shown?.displayName ?: name, seed = action.book) }
                 FriendAction.Refresh -> load()
                 is FriendAction.Invite -> {
-                    val person = friendsOfFriend.firstOrNull { it.id == action.person.id && it.canInvite }
-                    if (person != null) {
+                    val person = friendsOfFriend.firstOrNull { it.id == action.person.id && (it.canInvite || it.canResend) }
+                    if (person != null && person.canResend) {
+                        // Nothing to draw: a success haptic says it left, and a refusal leaves them invited.
+                        resent += 1
+                        try {
+                            client.inviteFriendOfFriend(friendId, requireNotNull(person.userId))
+                        } catch (failure: Exception) {
+                            if (isCancellation(failure)) throw failure
+                            invitationError = reportError(failure)
+                        }
+                    } else if (person != null) {
                         fun update(next: FriendOfFriend) {
                             friendsOfFriend = friendsOfFriend.map { if (it.id == next.id) next else it }
                         }

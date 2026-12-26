@@ -52,4 +52,16 @@ class NarratorHeartDuringLookupTest {
         assertEquals("Comédien français.", viewModel.page?.biography)
         assertTrue(viewModel.isFavorite)
     }
+
+    @Test
+    fun `a narrator's face is announced once found, and only then`() = runBlocking {
+        for (face in listOf("https://example.com/face.jpg", null)) {
+            val announced = mutableListOf<String>()
+            val answer = CompletableDeferred(described.copy(portraitURL = face))
+            val viewModel = NarratorViewModel("bernard-gabay", "Bernard Gabay", client(answer), this, caching = false) { url -> url?.let(announced::add) }
+            viewModel.load()
+            viewModel.buildCatalogueIfAwaiting()
+            assertEquals(listOfNotNull(face), announced)
+        }
+    }
 }

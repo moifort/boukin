@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
+import com.polyforms.shiori.features.people.LocalKnownPeople
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistAction
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistPage
 import com.polyforms.shiori.shared.L
@@ -48,6 +49,10 @@ fun WishlistScreen(client: WishlistClient = WishlistClient.live) {
     val viewModel = remember { WishlistViewModel(client, scope) }
     val navigator = currentNavigator
     val bar = rememberScrollAwayState()
+    // The faces "Conseillés" draws.
+    val known = LocalKnownPeople.current
+    val recommenders = viewModel.wishlist.recommended.mapNotNull { it.recommendedBy }.distinct()
+    LaunchedEffect(recommenders) { known?.recognize(recommenders) }
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
     LaunchedEffect(Unit) { WishlistApi.didChange.collect { viewModel.load() } }
     // An edition given up on its own page leaves at once; the reload then confirms the list.
@@ -65,6 +70,7 @@ fun WishlistScreen(client: WishlistClient = WishlistClient.live) {
             viewModel.isLoading,
             viewModel.errorMessage,
             hasSeries = viewModel.wishlist.series.isNotEmpty(),
+            avatarOf = { known?.avatar(it) },
         ) { action ->
             when (action) {
                 is WishlistAction.OpenEdition -> navigator.push { AwaitedEditionScreen(action.edition) }

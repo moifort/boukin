@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.news
 
 import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.features.home.titleKey
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookLanguage
@@ -109,11 +110,11 @@ object NewsFeedLayout {
         val items = releases.filter { format == null || it.format == format }.mapNotNull { release ->
             day(release.date)?.takeIf(::inWindow)?.let { ReleasedItem.Release(release, it) }
         }.toMutableList<ReleasedItem>()
-        val held = items.mapNotNull { (it as? ReleasedItem.Release)?.release?.let { r -> r.title?.let { t -> "${t.lowercase()}~${r.format.name}" } } }.toSet()
+        val held = items.mapNotNull { (it as? ReleasedItem.Release)?.release?.let { r -> r.title?.let { t -> "${t.titleKey}~${r.format.name}" } } }.toSet()
         if (format == null || format == BookFormat.AUDIOBOOK) {
             items += narrator.mapNotNull { news ->
                 val day = day(news.date)?.takeIf(::inWindow) ?: return@mapNotNull null
-                if ("${news.title.lowercase()}~${BookFormat.AUDIOBOOK.name}" in held) null else ReleasedItem.Narrator(news, day)
+                if ("${news.title.titleKey}~${BookFormat.AUDIOBOOK.name}" in held) null else ReleasedItem.Narrator(news, day)
             }
         }
         return items.sortedByDescending { it.day }

@@ -23,9 +23,13 @@ import androidx.compose.foundation.layout.padding
 import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 
-/** A release date as a calendar leaf: day over month, month over year, or the year alone. */
+/**
+ * A release date as a calendar leaf: day over month, month over year, or the year alone. Over a
+ * card's own colours it stands on glass, in white; over a page's hero it takes the ink of the text
+ * beside it, black in light mode.
+ */
 @Composable
-fun ReleaseDateBadge(date: String, onGlass: Boolean = false) {
+fun ReleaseDateBadge(date: String, onGlass: Boolean = false, ink: Color = Color.White) {
     val parts = date.split("-").mapNotNull { it.toIntOrNull() }
     fun month(n: Int) = if (onGlass) ReleaseDateText.clippedMonths.getOrElse(n - 1) { "" } else ReleaseDateText.shortMonth(n)
     val top = when (parts.size) {
@@ -45,7 +49,7 @@ fun ReleaseDateBadge(date: String, onGlass: Boolean = false) {
             .size(48.dp)
             .semantics { contentDescription = ReleaseDateText.phrase(date) }
             .then(
-                if (onGlass) Modifier.background(Color.White.copy(alpha = 0.15f), shape).border(1.dp, Color.White, shape)
+                if (onGlass) Modifier.background(Color.White.copy(alpha = 0.15f), shape).border(1.dp, ink, shape)
                 else Modifier.border(1.dp, colors.quaternaryLabel, shape),
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -54,14 +58,14 @@ fun ReleaseDateBadge(date: String, onGlass: Boolean = false) {
         Text(
             top,
             style = if (onGlass) Shiori.type.headline.copy(fontWeight = FontWeight.Bold) else Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold),
-            color = if (onGlass) Color.White else colors.label,
+            color = if (onGlass) ink else colors.label,
             maxLines = 1,
         )
         if (bottom != null) {
             Text(
                 bottom,
                 style = if (onGlass) Shiori.type.caption2.copy(fontWeight = FontWeight.SemiBold) else Shiori.type.caption2,
-                color = if (onGlass) Color.White.copy(alpha = 0.75f) else colors.secondaryLabel,
+                color = if (onGlass) ink.copy(alpha = 0.75f) else colors.secondaryLabel,
                 maxLines = 1,
             )
         }

@@ -16,6 +16,7 @@ import com.polyforms.shiori.features.wishlist.isUnavailable
 import com.polyforms.shiori.features.wishlist.recommendedBy
 import com.polyforms.shiori.features.wishlist.recommenderLabel
 import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.book.PosterLabel
 import java.time.Instant
 
@@ -37,6 +38,8 @@ fun wishlistPosterItem(
     entry: WishlistEntry,
     rail: WishlistRail,
     now: Instant = Instant.now(),
+    /** What whoever recommended it wears, when they are known here; their initials without one. */
+    recommenderAvatar: AccountAvatar? = null,
     onAction: (WishlistEntryAction) -> Unit,
 ): PosterRowItem {
     val foot = entry.foot(rail, now)
@@ -47,6 +50,7 @@ fun wishlistPosterItem(
             PosterLabel(foot.text),
             dropWished = { onAction(WishlistEntryAction.DropWish(entry.wish)) },
             tag = tag,
+            tagAvatar = recommenderAvatar ?: AccountAvatar.Initials,
             open = { onAction(WishlistEntryAction.OpenWish(entry.wish)) },
         )
         is WishlistEntry.OfEdition -> PosterRowItem(
@@ -58,6 +62,7 @@ fun wishlistPosterItem(
             },
             dropWished = { onAction(WishlistEntryAction.DropEdition(entry.edition)) },
             tag = tag,
+            tagAvatar = recommenderAvatar ?: AccountAvatar.Initials,
             open = { onAction(WishlistEntryAction.OpenEdition(entry.edition)) },
         )
     }

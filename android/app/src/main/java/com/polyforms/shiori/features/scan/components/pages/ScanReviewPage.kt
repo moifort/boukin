@@ -426,7 +426,7 @@ fun ScanReviewPage(
         null -> Unit
     }
     if (editsRecommendation) {
-        RecommendationSheet(draft.recommendation, onDismiss = { editsRecommendation = false }) { recommendation ->
+        RecommendationSheet(draft.recommendation, onDismiss = { editsRecommendation = false }, isDraft = true) { recommendation ->
             draft = draft.copy(recommendation = recommendation)
             null
         }

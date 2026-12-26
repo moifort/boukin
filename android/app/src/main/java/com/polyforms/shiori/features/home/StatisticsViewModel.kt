@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
+import com.polyforms.shiori.features.home.components.organisms.CoverWallRender
 import com.polyforms.shiori.features.home.components.organisms.ReadingYearsLayout
 import com.polyforms.shiori.shared.AppContext
 import com.polyforms.shiori.shared.CoverImages
@@ -14,6 +15,7 @@ import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -40,6 +42,20 @@ class StatisticsViewModel(private val client: HomeClient, private val scope: Cor
     /** Why the genres could not be read, over a page that has none to show. */
     var genresError by mutableStateOf<String?>(null)
         private set
+
+    companion object {
+        /**
+         * Reads the cover wall the page opens on from disk into memory, off the main thread, a moment
+         * after the home is up: the first tap on the figures then draws the page whole at once. The
+         * wait keeps the read out of the app's launch.
+         */
+        fun warm(scope: CoroutineScope) {
+            scope.launch(Dispatchers.IO) {
+                delay(3_000)
+                CoverWallRender.warm()
+            }
+        }
+    }
 
     suspend fun loadYears() {
         try {

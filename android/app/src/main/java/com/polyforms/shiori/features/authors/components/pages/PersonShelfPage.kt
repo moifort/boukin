@@ -1,10 +1,9 @@
 package com.polyforms.shiori.features.authors.components.pages
 
+import com.polyforms.shiori.shared.components.atoms.FavoriteHeart
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import com.polyforms.shiori.features.authors.components.organisms.FavoriteAuthorReleasesRail
 import com.polyforms.shiori.features.news.UpcomingRelease
-import com.polyforms.shiori.shared.components.molecules.RowHeader
-import com.polyforms.shiori.shared.components.molecules.RowHeaderStyle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +76,7 @@ sealed interface PersonShelfAction<out Person> {
 
 private val orders = listOf(AuthorListOrder.LOVED, AuthorListOrder.RECENT, AuthorListOrder.NAME)
 
-/** Authors or narrators: a row of posters each by recency or love, or an A–Z list. */
+/** Authors, narrators or influencers: a row of posters each by recency or love, or an A–Z list. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun <Person : ShelvedPerson> PersonShelfPage(
@@ -94,11 +93,11 @@ fun <Person : ShelvedPerson> PersonShelfPage(
     /** "Prochaines sorties" over the pills: what the hearted people announced. Empty, the section is left out. */
     releases: List<UpcomingRelease> = emptyList(),
     onOpenRelease: (UpcomingRelease) -> Unit = {},
-    /** The heading over the pills, as "Toutes les séries" heads the series'; null leaves the pills alone. */
-    allTitle: String? = null,
     emptySymbol: String = "person",
     emptyTitle: String = L("Aucun auteur"),
     emptyMessage: String = L("Les auteurs de vos livres apparaîtront ici."),
+    /** The posters of a person's rail: their books, unless the shelf has more to draw — an influencer's stand among the wishlist's. */
+    posters: (Person) -> List<PosterRowItem> = { person -> person.books.map(::shelvedPoster) },
     onAction: suspend (PersonShelfAction<Person>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -122,13 +121,11 @@ fun <Person : ShelvedPerson> PersonShelfPage(
             item(key = "title", contentType = "title") { LargeTitle(title) }
             if (releases.isNotEmpty()) {
                 item(key = "releases", contentType = "releases") {
-                    Box(Modifier.padding(top = 8.dp, bottom = if (allTitle == null) 0.dp else 18.dp)) { FavoriteAuthorReleasesRail(releases, onOpenRelease) }
+                    Box(Modifier.padding(top = 8.dp)) { FavoriteAuthorReleasesRail(releases, onOpenRelease) }
                 }
             }
             item(key = "pills", contentType = "pills") {
-                // The heading sits over the pills, 12 apart, as "Toutes les séries" heads the series'.
-                Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (allTitle != null) RowHeader(allTitle, Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE)
+                Column(Modifier.padding(vertical = 8.dp)) {
                     FilterPills(orders.map { FilterPill(it.name, it.pillLabel) }, order.name, { id ->
                         AuthorListOrder.entries.firstOrNull { it.name == id }?.let { send(PersonShelfAction.Order(it)) }
                     }, allLabel = null)
@@ -144,15 +141,15 @@ fun <Person : ShelvedPerson> PersonShelfPage(
                             modifier = Modifier.fillMaxWidth().background(Shiori.colors.groupedBackground).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 2.dp),
                         )
                     }
-                    items(section, key = { it.id }, contentType = { "personRow" }) { person ->
+                    items(section, key = { "person-${it.id}" }, contentType = { "personRow" }) { person ->
                         LaunchedEffect(person.id) { onAction(PersonShelfAction.Reached(person.id)) }
                         AlphabeticalRow(person) { send(PersonShelfAction.OpenPerson(person)) }
                     }
                 }
             } else {
-                items(people, key = { it.id }, contentType = { "shelfRow" }) { person ->
+                items(people, key = { "person-${it.id}" }, contentType = { "shelfRow" }) { person ->
                     LaunchedEffect(person.id) { onAction(PersonShelfAction.Reached(person.id)) }
-                    ShelfRow(person, showsHeart = order != AuthorListOrder.LOVED, ::send)
+                    ShelfRow(person, posters(person), showsHeart = order != AuthorListOrder.LOVED, ::send)
                 }
             }
             if (hasMore) item(key = "more", contentType = "more") { LoadMoreRow(loadMoreFailed, L("Chargement de la suite")) { onAction(PersonShelfAction.LoadMore) } }
@@ -169,6 +166,9 @@ fun <Person : ShelvedPerson> PersonShelfPage(
         }
     }
 }
+
+/** A book of a person's rail, with the line every shelf writes in a cover. */
+fun shelvedPoster(book: Book): PosterRowItem = PosterRowItem(book, PosterLabel.of(book, PosterLabel.Context.RECENT))
 
 /** People under their index letter, "#" last. */
 fun <Person : ShelvedPerson> letterSections(people: List<Person>): List<Pair<String, List<Person>>> {
@@ -201,14 +201,14 @@ private fun AlphabeticalRow(person: ShelvedPerson, onOpen: () -> Unit) {
         AuthorAvatar(person.initials, person.portraitURL, size = 48.dp)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(personName(person), style = Shiori.type.body, color = colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (person.favorite) Icon(Symbol("heart.fill"), L("Préféré"), Modifier.size(13.dp), tint = colors.label)
+            if (person.favorite) FavoriteHeart()
         }
         Icon(Symbol("chevron.right"), null, Modifier.size(14.dp), tint = colors.tertiaryLabel)
     }
 }
 
 @Composable
-private fun <Person : ShelvedPerson> ShelfRow(person: Person, showsHeart: Boolean, send: (PersonShelfAction<Person>) -> Unit) {
+private fun <Person : ShelvedPerson> ShelfRow(person: Person, posters: List<PosterRowItem>, showsHeart: Boolean, send: (PersonShelfAction<Person>) -> Unit) {
     val colors = Shiori.colors
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
@@ -225,12 +225,12 @@ private fun <Person : ShelvedPerson> ShelfRow(person: Person, showsHeart: Boolea
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (person.favorite && showsHeart) Icon(Symbol("heart.fill"), L("Préféré"), Modifier.size(13.dp), tint = colors.label)
+            if (person.favorite && showsHeart) FavoriteHeart()
             Icon(Symbol("chevron.right"), null, Modifier.size(16.dp), tint = colors.secondaryLabel)
             Spacer(Modifier.size(0.dp))
         }
         PosterRow(
-            person.books.map { PosterRowItem(it, PosterLabel.of(it, PosterLabel.Context.RECENT)) },
+            posters,
             onMenu = { book, action -> send(PersonShelfAction.Menu(book, action)) },
         ) { send(PersonShelfAction.OpenBook(it)) }
     }

@@ -8,12 +8,15 @@ import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.ReleaseFormat
+import com.polyforms.shiori.features.influencers.Recommender
+import com.polyforms.shiori.features.influencers.recommender
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReleaseDateText
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.SystemTint
+import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.book.BookState
 import com.polyforms.shiori.shared.book.FactTile
 import com.polyforms.shiori.shared.components.molecules.TakenState
@@ -41,6 +44,9 @@ sealed interface AwaitedEditionAction {
 
     /** Another cover picked for it, for every reader. */
     data object ChooseCover : AwaitedEditionAction
+
+    /** The page of whoever recommended it. */
+    data class OpenRecommender(val recommender: Recommender) : AwaitedEditionAction
 }
 
 /**
@@ -64,6 +70,9 @@ fun AwaitedEditionPage(
     isCataloguingSaga: Boolean = false,
     /** The cover ringed in the saga's row: the reader's copy, or this edition. */
     sagaCurrentId: String? = null,
+    /** What whoever recommended it wears beside their words, when they are known here; else their account's picture. */
+    recommenderAvatar: AccountAvatar? = null,
+    recommenderPortrait: String? = null,
     onAction: suspend (AwaitedEditionAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -105,6 +114,9 @@ fun AwaitedEditionPage(
         onRemoveFromList = { onAction(AwaitedEditionAction.StopAwaiting) },
         onChooseCover = { act(AwaitedEditionAction.ChooseCover) },
         recommendedBy = edition.recommendedBy,
+        onOpenRecommender = edition.recommender?.let { recommender -> { act(AwaitedEditionAction.OpenRecommender(recommender)) } },
+        recommenderAvatar = recommenderAvatar,
+        recommenderPortrait = recommenderPortrait,
     )
 }
 

@@ -13,6 +13,7 @@ import com.polyforms.shiori.features.authors.AuthorScreen
 import com.polyforms.shiori.features.authors.AuthorWorkScreen
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
+import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.ReleaseItem
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.news.components.pages.PendingReleasePage
@@ -48,7 +49,7 @@ fun UpcomingReleaseScreen(release: UpcomingRelease, lookup: UpcomingReleaseDesti
         is UpcomingReleaseDestination.Author -> AuthorScreen(destination.author.key, destination.author.name)
         is UpcomingReleaseDestination.Work -> AuthorWorkScreen(
             destination.work,
-            ReleaseItem.AuthorWork(destination.author.key, destination.work.title),
+            ReleaseItem.AuthorWork(destination.author.key, destination.work.title, destination.work.format ?: ReleaseFormat.BOOK),
             destination.author.name,
         )
         is UpcomingReleaseDestination.Narrator -> NarratorScreen(destination.narrator.key, destination.narrator.name)

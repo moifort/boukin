@@ -7,6 +7,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookPage
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
 import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.news.NarratorNews
 import com.polyforms.shiori.features.news.NewsCard
@@ -38,9 +39,8 @@ fun NarratedRecordingPage(
         book = book.copy(coverURL = selectedCover ?: book.coverURL),
         onEditionCover = { selectedCover = it },
         releaseDate = news.date,
-        store = null,
+        store = news.storeURL?.let { UnownedBookStore(it, isAudible = true) },
         isAlerted = false,
-        onToggleBell = {},
         isOut = true,
         isAdded = false,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),

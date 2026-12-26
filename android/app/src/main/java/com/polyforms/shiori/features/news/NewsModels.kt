@@ -63,6 +63,8 @@ data class NarratorNews(
     val coverURL: String?,
     val format: BookFormat,
     val language: BookLanguage? = null,
+    /** Its page on Audible, once Audible confirmed it. */
+    val storeURL: String? = null,
 ) {
     fun day(): LocalDate? {
         val parts = date.split("-").mapNotNull { it.toIntOrNull() }

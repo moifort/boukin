@@ -53,13 +53,16 @@ sealed interface UpcomingReleaseDestination {
             ReleaseSource.SAGA, ReleaseSource.AWAITED -> null
             ReleaseSource.AUTHOR -> author(release)?.let { author ->
                 val title = release.title ?: return@let Author(author)
+                val isHeard = release.format == BookFormat.AUDIOBOOK
                 Work(
                     AuthorWork(
                         title = title,
-                        publishedIn = release.date?.take(4)?.toIntOrNull(),
+                        // A recording's year is not its book's, which its page brings.
+                        publishedIn = if (isHeard) null else release.date?.take(4)?.toIntOrNull(),
                         coverURL = release.coverURL,
                         language = release.language,
-                        format = if (release.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else null,
+                        format = if (isHeard) ReleaseFormat.AUDIOBOOK else null,
+                        date = release.date,
                     ),
                     author,
                 )

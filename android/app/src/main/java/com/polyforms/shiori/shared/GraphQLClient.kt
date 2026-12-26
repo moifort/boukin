@@ -67,6 +67,19 @@ object DataChanges {
     fun post(change: DataChange?) {
         flow.tryEmit(change)
     }
+
+    private val portraits = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+
+    /**
+     * The first lookup of an author, a narrator or an influencer found their face: no mutation says
+     * so, and the list their page was opened from still draws their initials.
+     */
+    val portraitsFound: SharedFlow<Unit> get() = portraits
+
+    /** Says a first lookup found a face, when it found one. */
+    fun portraitFound(url: String?) {
+        if (url != null) portraits.tryEmit(Unit)
+    }
 }
 
 /** Sends the Firebase ID token; a refused one signs the reader out when the account is gone. */

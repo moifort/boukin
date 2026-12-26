@@ -109,6 +109,16 @@ class WishlistShelvesTest {
     }
 
     @Test
+    fun `the home's rail says where a book came from, never its genre, or an edition's day`() {
+        assertEquals("Camille", wish(Wish.Origin.FRIEND, "Camille").homeFoot)
+        assertEquals(WishlistSource.DISCOVERY.caption(), wish(Wish.Origin.DISCOVERY, genre = BookGenre.SCIENCE_FICTION).homeFoot)
+        assertEquals(WishlistSource.LIBRARY.caption(), WishlistEntry.OfEdition(edition("mine", AwaitedState.UNANNOUNCED)).homeFoot)
+        assertEquals("Camille", WishlistEntry.OfEdition(edition("friend", AwaitedState.UNANNOUNCED, recommendedBy = "Camille")).homeFoot)
+        val dated = WishlistEntry.OfEdition(edition("dated", AwaitedState.ANNOUNCED, date = "2099-02-12", recommendedBy = "Camille"))
+        assertEquals(ReleaseDateText.short("2099-02-12"), dated.homeFoot)
+    }
+
+    @Test
     fun `the mosaic never leaves a foot empty`() {
         assertEquals(day, wish(Wish.Origin.DISCOVERY).mosaicFoot.text)
         assertEquals(day, wish(Wish.Origin.FRIEND).mosaicFoot.text)

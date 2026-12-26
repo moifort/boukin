@@ -1,6 +1,9 @@
 package com.polyforms.shiori.features.library
 
+import android.net.Uri
+import androidx.compose.runtime.snapshotFlow
 import com.polyforms.shiori.features.discover.AwaitedApi
+import com.polyforms.shiori.shared.BookOrigin
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -29,13 +32,24 @@ import com.polyforms.shiori.shared.platform.NavigationStack
 import com.polyforms.shiori.shared.platform.pickedPhoto
 import com.polyforms.shiori.shared.platform.scaledJpeg
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private sealed interface AddFlow {
-    data class Scan(val start: ScanStart) : AddFlow
-    data object Shelf : AddFlow
+    /** One scan, itself alone: another opened the same way is not this one. */
+    class Scan(val start: ScanStart, val origin: BookOrigin.Kind? = null) : AddFlow
+    class Shelf : AddFlow
     data object ShelfPaywall : AddFlow
+}
+
+/** Where a scan leads once closed. */
+private sealed interface AfterScan {
+    /** Nothing was recognized: the add sheet, on its title field. */
+    data object TypeTitle : AfterScan
+
+    /** The Library, on what was just added to it or to the wishlist. */
+    data class OpenLibrary(val request: LibraryRequest) : AfterScan
 }
 
 /** The add sheet and what it opens: the scan, the shelf import, a photo, a typed title. */
@@ -47,39 +61,50 @@ fun AddBookFlow(router: AppRouter) {
     var flow by remember { mutableStateOf<AddFlow?>(null) }
     // The add sheet opens on its title field: a scan that recognized nothing hands the reader to the typed title.
     var focusesTitle by remember { mutableStateOf(false) }
-    fun typeTitle() {
+    // What a scan was closed for, carried out once its cover has gone: two presentations never cross.
+    var afterScan by remember { mutableStateOf<AfterScan?>(null) }
+    // Closes one scan, and that one alone: an answer that comes back after the reader closed it
+    // neither closes the scan opened since nor leads anywhere.
+    fun close(opened: AddFlow, next: AfterScan? = null) {
+        if (flow !== opened) return
+        afterScan = next
         flow = null
-        focusesTitle = true
-        router.showAddSheet = true
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
-            val jpeg = withContext(Dispatchers.IO) {
-                pickedPhoto(context, uri, maxDimension = 1000)?.scaledJpeg()
-            } ?: return@launch
-            flow = AddFlow.Scan(ScanStart.Photo(jpeg))
+    LaunchedEffect(flow, afterScan) {
+        val next = afterScan
+        if (flow != null || next == null) return@LaunchedEffect
+        when (next) {
+            AfterScan.TypeTitle -> {
+                focusesTitle = true
+                router.showAddSheet = true
+            }
+            is AfterScan.OpenLibrary -> router.openLibrary(next.request)
         }
+        afterScan = null
+    }
+    fun photo(uri: Uri) = ScanStart.Photo { withContext(Dispatchers.IO) { pickedPhoto(context, uri, maxDimension = 1000)?.scaledJpeg() } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) flow = AddFlow.Scan(photo(uri))
     }
     // A page shared from a browser or a bookshop app opens on its book; a shared photo is scanned.
     LaunchedEffect(Unit) {
         com.polyforms.shiori.MainActivity.shared.collect { intake ->
             @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
             com.polyforms.shiori.MainActivity.shared.resetReplayCache()
-            when (intake) {
-                is com.polyforms.shiori.SharedIntake.Link -> flow = AddFlow.Scan(ScanStart.Link(intake.url))
-                is com.polyforms.shiori.SharedIntake.Image -> {
-                    val jpeg = withContext(Dispatchers.IO) {
-                        pickedPhoto(context, intake.uri, maxDimension = 1000)?.scaledJpeg()
-                    }
-                    if (jpeg != null) flow = AddFlow.Scan(ScanStart.Photo(jpeg))
-                }
-            }
+            // What is shared while a scan is open, or leads to the typed title, waits for its turn.
+            snapshotFlow { flow is AddFlow.Scan || flow is AddFlow.Shelf || afterScan != null || (focusesTitle && router.showAddSheet) }.first { !it }
+            flow = AddFlow.Scan(
+                when (intake) {
+                    is com.polyforms.shiori.SharedIntake.Link -> ScanStart.Link(intake.url)
+                    is com.polyforms.shiori.SharedIntake.Image -> photo(intake.uri)
+                },
+                origin = BookOrigin.Kind.SHARE,
+            )
         }
     }
     // A shelf in one photo, from the add sheet or the empty home. A free reader meets the offer that explains it rather than the camera.
     fun openShelf() {
-        flow = if (store.isPremium == false) AddFlow.ShelfPaywall else AddFlow.Shelf
+        flow = if (store.isPremium == false) AddFlow.ShelfPaywall else AddFlow.Shelf()
     }
     LaunchedEffect(router.opensShelf) {
         if (router.opensShelf) {
@@ -107,16 +132,16 @@ fun AddBookFlow(router: AppRouter) {
         }
     }
     when (val shown = flow) {
-        is AddFlow.Scan -> FullScreenCover({ flow = null }) {
+        is AddFlow.Scan -> FullScreenCover({ close(shown) }) {
             NavigationStack {
                 ScanScreen(
                     shown.start,
-                    onDismiss = { flow = null },
-                    onTypeTitle = ::typeTitle,
+                    onDismiss = { close(shown) },
+                    onTypeTitle = { close(shown, AfterScan.TypeTitle) },
+                    origin = shown.origin,
                     // Awaited: the edition is watched and the wishlist opens over the Library.
                     onAwait = { draft, format ->
-                        flow = null
-                        router.openLibrary(LibraryRequest(opensWishlist = true))
+                        close(shown, AfterScan.OpenLibrary(LibraryRequest(opensWishlist = true)))
                         scope.launch {
                             try {
                                 AwaitedApi.awaitScanned(draft, format, com.polyforms.shiori.features.wishlist.Wish.Origin.SCAN)
@@ -125,24 +150,17 @@ fun AddBookFlow(router: AppRouter) {
                             }
                         }
                     },
-                    onAdded = { book ->
-                        flow = null
-                        router.openLibrary(LibraryRequest(focus = book.id))
-                    },
+                    onAdded = { book -> close(shown, AfterScan.OpenLibrary(LibraryRequest(focus = book.id))) },
                     // A saga added whole: its page in the Library.
-                    onAddedSeries = { seriesId ->
-                        flow = null
-                        router.openLibrary(LibraryRequest(opensSeries = seriesId))
-                    },
+                    onAddedSeries = { seriesId -> close(shown, AfterScan.OpenLibrary(LibraryRequest(opensSeries = seriesId))) },
                     // Wished: the Library's wishlist, opened over its shelves.
-                    onWished = {
-                        flow = null
-                        router.openLibrary(LibraryRequest(opensWishlist = true))
-                    },
+                    onWished = { close(shown, AfterScan.OpenLibrary(LibraryRequest(opensWishlist = true))) },
                 )
             }
         }
-        AddFlow.Shelf -> FullScreenCover({ flow = null }) { ShelfImportScreen(onDismiss = { flow = null }, onTypeTitle = ::typeTitle) }
+        is AddFlow.Shelf -> FullScreenCover({ close(shown) }) {
+            ShelfImportScreen(onDismiss = { close(shown) }, onTypeTitle = { close(shown, AfterScan.TypeTitle) })
+        }
         AddFlow.ShelfPaywall -> PremiumSheet(PremiumTrigger.SHELF_IMPORT) { flow = null }
         null -> Unit
     }

@@ -2,6 +2,7 @@
 
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.library.components.pages.BookVerdict
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookGenre
@@ -90,11 +91,12 @@ internal fun avatarOf(hero: String?, color: String?): AccountAvatar {
 @Serializable
 data class FriendsShelf(
     val reading: List<FriendsShelfEntry> = emptyList(),
-    val favorites: List<FriendsShelfEntry> = emptyList(),
+    /** The books read and liked: four stars and up, or a heart. */
+    val liked: List<FriendsShelfEntry> = emptyList(),
     val finished: List<FriendsShelfEntry> = emptyList(),
     val pile: List<FriendsShelfEntry> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = reading.isEmpty() && favorites.isEmpty() && finished.isEmpty() && pile.isEmpty()
+    val isEmpty: Boolean get() = reading.isEmpty() && liked.isEmpty() && finished.isEmpty() && pile.isEmpty()
 
     /** A removed final friend must never leave a cached shelf visible. */
     fun visibleTo(ids: List<String>) = if (ids.isEmpty()) FriendsShelf() else narrowed(ids)
@@ -102,7 +104,7 @@ data class FriendsShelf(
     fun narrowed(to: List<String>): FriendsShelf {
         if (to.isEmpty()) return this
         fun keep(entries: List<FriendsShelfEntry>) = entries.filter { it.friendId in to }
-        return FriendsShelf(keep(reading), keep(favorites), keep(finished), keep(pile))
+        return FriendsShelf(keep(reading), keep(liked), keep(finished), keep(pile))
     }
 
     /**
@@ -290,16 +292,41 @@ data class FriendOfFriend(
     @kotlinx.serialization.Transient val confirming: Boolean = false,
 ) {
     val canInvite get() = !mutual && !invited && !sending && userId != null
+
+    /** Already invited: the invitation may leave again. */
+    val canResend get() = !mutual && invited && !sending && userId != null
     val avatar: AccountAvatar get() = avatarOf(avatarHero, avatarColor)
     val displayName: String get() = firstName ?: L("Un lecteur")
 }
 
-/** Which of a friend's books their "Livres" opens on: every one, one status, or the ones they love — what a rail of the Amis tab shows. */
+/** Which of a friend's books their "Livres" opens on: every one, one status, the ones they liked or the ones they love — what a rail of the Amis tab shows. */
 sealed interface FriendShelfFilter {
     data object All : FriendShelfFilter
     data class Status(val status: ReadingStatus) : FriendShelfFilter
+
+    /** Read, and given four stars and up or a heart. */
+    data object Liked : FriendShelfFilter
     data object Loved : FriendShelfFilter
+
+    companion object {
+        /** One status, or every book when none is chosen. */
+        fun keeping(status: ReadingStatus?): FriendShelfFilter = if (status == null) All else Status(status)
+    }
 }
+
+/** The one status kept, when the filter is one. */
+val FriendShelfFilter.onlyStatus: ReadingStatus? get() = (this as? FriendShelfFilter.Status)?.status
+
+/** What the friend thought of the books kept, when the filter is that. */
+val FriendShelfFilter.verdict: BookVerdict?
+    get() = when (this) {
+        FriendShelfFilter.Liked -> BookVerdict.LIKED
+        FriendShelfFilter.Loved -> BookVerdict.LOVED
+        FriendShelfFilter.All, is FriendShelfFilter.Status -> null
+    }
+
+/** The books a friend liked or loved are few: nothing to narrow. */
+val FriendShelfFilter.showsStatusMenu: Boolean get() = verdict == null
 
 /** The last visible page, including its independently refreshed people. */
 @Serializable

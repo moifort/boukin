@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.friends.ReceivedRecommendation
 import com.polyforms.shiori.features.home.components.organisms.RecommendationTake
 import androidx.compose.runtime.getValue
@@ -70,6 +71,10 @@ class HomeViewModel(
     private val recommendationTakes = mutableMapOf<String, Pair<RecommendationTake, String>>()
     /** The wishlist's latest books, the rail under the pile. */
     var wishes by mutableStateOf(LatestWishes())
+        private set
+
+    /** The editions the reader awaits, out or not: the releases draw them, and the wishlist's rail sets them among the wishes. */
+    var awaited by mutableStateOf(emptyList<AwaitedEdition>())
         private set
     var isLookingUpDiscoveries by mutableStateOf(false)
         private set
@@ -168,7 +173,7 @@ class HomeViewModel(
 
     private suspend fun refresh() = coroutineScope {
         errorMessage = null
-        val fetchedReleases = async { fetchReleases() }
+        val fetchedReleases = async { fetchReleaseSources() }
         val recommended = async { runCatching { client.recommendations() }.getOrNull() }
         val wished = async { runCatching { client.latestWishes() }.getOrNull() }
         try {
@@ -230,6 +235,44 @@ class HomeViewModel(
         false
     }
 
+    /** What the hero's "+ Ajouter" made of each release, with the id of what it made, which its capsule takes back. */
+    private val releaseTakes = mutableMapOf<String, Pair<RecommendationTake, String>>()
+
+    /**
+     * A choice from a release's "+ Ajouter", or null when its capsule takes the last one back: what
+     * was made here, or the edition awaited before. Answers whether the server took it.
+     */
+    suspend fun take(release: HomeRelease, choice: RecommendationTake?): Boolean {
+        try {
+            if (choice != null) {
+                val draft = release.draft ?: return false
+                releaseTakes[release.id] = choice to when (choice) {
+                    is RecommendationTake.Add ->
+                        client.addBook(draft.taken(choice.format, if (choice.status == CopiedStatus.READ) ReadingStatus.READ else ReadingStatus.TO_READ))
+                    is RecommendationTake.Wish -> client.wish(draft.wished(choice.format))
+                    is RecommendationTake.AwaitEdition -> client.awaitEdition(draft, choice.format)
+                }
+                return true
+            }
+            val made = releaseTakes[release.id]
+            if (made != null) {
+                when (made.first) {
+                    is RecommendationTake.Add -> client.deleteBook(made.second)
+                    is RecommendationTake.Wish -> client.removeWish(made.second)
+                    is RecommendationTake.AwaitEdition -> client.stopAwaiting(made.second)
+                }
+                releaseTakes.remove(release.id)
+            } else if (release is HomeRelease.Awaited) {
+                client.stopAwaiting(release.edition.id)
+            }
+            return true
+        } catch (error: Exception) {
+            if (isCancellation(error)) throw error
+            actionError = reportError(error)
+            return false
+        }
+    }
+
     /** The hero's eye on a friend's recommendation: it stays on the page, black and white, until the reader leaves it. */
     fun dismiss(recommendation: ReceivedRecommendation, dismissed: Boolean) {
         scope.launch {
@@ -264,8 +307,11 @@ class HomeViewModel(
         client.dashboard()
     }
 
-    private fun keep(fetched: List<HomeRelease>?, publish: Boolean = true) {
-        fetched ?: return
+    /** Release sources that came back redraw the releases and the editions awaited of the wishlist's rail; a failure keeps both on screen. */
+    private fun keep(sources: HomeReleaseSources?, publish: Boolean = true) {
+        sources ?: return
+        awaited = sources.awaited
+        val fetched = releasesOf(sources)
         releases = fetched
         if (publish) publishWidgets()
         releasesCache?.let { cache -> scope.launch(Dispatchers.IO) { cache.write(fetched) } }
@@ -370,7 +416,7 @@ class HomeViewModel(
         return found.copy(suggestions = suggestions)
     }
 
-    suspend fun reloadReleases() = keep(fetchReleases())
+    suspend fun reloadReleases() = keep(fetchReleaseSources())
 
     /**
      * The sections in one request, which reads the library once for them. Should it fail, they are
@@ -397,8 +443,7 @@ class HomeViewModel(
     }
 
     /** The month's last releases and the coming ones, of the sagas followed and the editions awaited. */
-    private suspend fun fetchReleases(): List<HomeRelease>? {
-        val sources = fetchReleaseSources() ?: return null
+    private fun releasesOf(sources: HomeReleaseSources): List<HomeRelease> {
         val rows = sources.books.rows + sources.audiobooks.rows
         val awaited = sources.awaited
         val collator = Collator.getInstance()
@@ -516,6 +561,10 @@ class HomeViewModel(
      * snapshots are read then, and kept in memory for the next opening.
      */
     val statistics: StatisticsViewModel by lazy { StatisticsViewModel(client, scope, caching) }
+
+    init {
+        if (caching) StatisticsViewModel.warm(scope)
+    }
 
     companion object {
         private const val SEARCH_POLL_MILLIS = 5_000L
