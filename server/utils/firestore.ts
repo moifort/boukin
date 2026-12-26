@@ -206,14 +206,80 @@ const endOfTurn = () =>
     void Promise.resolve().then(() => process.nextTick(resolve))
   })
 
+type RecordedBatchOp =
+  | { kind: 'set'; args: unknown[] }
+  | { kind: 'update'; args: unknown[] }
+  | { kind: 'delete'; args: unknown[] }
+
+export type BatchCommitGuard = {
+  /** Read and verify preconditions inside the commit transaction. Runs before
+   *  any recorded batch write is applied. */
+  verify: (tx: Transaction) => Promise<boolean>
+  /** Called once the transaction has committed, with the result of `verify`. */
+  afterCommit: (verified: boolean) => void
+}
+
+const batchGuards = new WeakMap<WriteBatch, BatchCommitGuard[]>()
+
+/** Attach a transactional verification guard to a `WriteBatch` created by
+ *  `atomically`. Returns `false` when `batch` was not created by `atomically`. */
+export const enlistBatchCommitGuard = (batch: WriteBatch, guard: BatchCommitGuard): boolean => {
+  const guards = batchGuards.get(batch)
+  if (!guards) return false
+  guards.push(guard)
+  return true
+}
+
 // Runs `enlist` against a fresh WriteBatch and commits it once: either every
 // enlisted write lands or none does. Reads inside `enlist` see pre-batch state —
-// batched writes are invisible until commit. Firestore caps a batch at 500
-// writes; callers enlist a handful of documents, far below the cap.
+// batched writes are invisible until commit. When a caller attached a
+// transactional commit guard (e.g. verifying `libraryVersion` to keep a warm
+// library cache in place), the recorded writes commit inside one Firestore
+// transaction instead of a blind batch; otherwise a plain WriteBatch commits
+// with zero extra reads.
 export const atomically = async <T>(enlist: (batch: WriteBatch) => Promise<T>): Promise<T> => {
-  const batch = db().batch()
-  const result = await enlist(batch)
-  await batch.commit()
+  const ops: RecordedBatchOp[] = []
+  const guards: BatchCommitGuard[] = []
+  const proxy = {
+    set: (...args: unknown[]) => {
+      ops.push({ kind: 'set', args })
+      return proxy
+    },
+    update: (...args: unknown[]) => {
+      ops.push({ kind: 'update', args })
+      return proxy
+    },
+    delete: (...args: unknown[]) => {
+      ops.push({ kind: 'delete', args })
+      return proxy
+    },
+  } as unknown as WriteBatch
+  batchGuards.set(proxy, guards)
+
+  const result = await enlist(proxy)
+  if (guards.length === 0) {
+    const batch = db().batch()
+    for (const op of ops) {
+      if (op.kind === 'set') (batch.set as (...args: unknown[]) => unknown)(...op.args)
+      else if (op.kind === 'update') (batch.update as (...args: unknown[]) => unknown)(...op.args)
+      else (batch.delete as (...args: unknown[]) => unknown)(...op.args)
+    }
+    await batch.commit()
+    return result
+  }
+
+  const verified = await transactionally(async (tx) => {
+    const outcomes = await Promise.all(guards.map((guard) => guard.verify(tx)))
+    for (const op of ops) {
+      if (op.kind === 'set') (tx.set as (...args: unknown[]) => unknown)(...op.args)
+      else if (op.kind === 'update') (tx.update as (...args: unknown[]) => unknown)(...op.args)
+      else (tx.delete as (...args: unknown[]) => unknown)(...op.args)
+    }
+    return outcomes
+  })
+  for (let i = 0; i < guards.length; i += 1) {
+    guards[i]?.afterCommit(verified[i] === true)
+  }
   return result
 }
 

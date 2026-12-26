@@ -43,6 +43,7 @@ mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({ coverOf: as
 
 const { schema } = await import('~/domain/shared/graphql/schema')
 const { BookUseCase } = await import('~/domain/book/use-case')
+const { clearLibraryCache } = await import('~/domain/book/infrastructure/library-cache')
 const { SeriesName, VolumeNumber, seriesKeyOf } = await import('~/domain/series/primitives')
 const { AuthorName, BookTitle, StarRating } = await import('~/domain/shared/primitives')
 
@@ -273,6 +274,9 @@ describe("Découvrir's opening", () => {
   })
 
   test('reads the library once for its side strips, its rows apart as before', async () => {
+    // Compare cold openings like-for-like (beforeEach writes now keep the
+    // warm library cache alive in place instead of forcing a full scan).
+    clearLibraryCache()
     const separate = [
       await request('FriendRecommendations'),
       await request('AwaitedEditions', { format: 'BOOK' }),

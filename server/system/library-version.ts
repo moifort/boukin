@@ -30,6 +30,9 @@ export type StoredUserDoc = Record<string, unknown> & {
 
 const userDocs = () => db().collection('users').withConverter(genericDataConverter<StoredUserDoc>())
 
+/** Reference to `users/{userId}` for transactional `libraryVersion` checks. */
+export const userDocRef = (userId: UserId) => userDocs().doc(userId)
+
 const userDocCacheKey = (userId: UserId) => `user:doc:${userId}`
 
 /** Read `users/{userId}` once per request, shared in flight across concurrent

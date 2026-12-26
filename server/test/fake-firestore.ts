@@ -70,6 +70,7 @@ type FakeBatch = {
 type FakeTransaction = {
   get: (ref: FakeRef) => Promise<FakeSnapshot>
   set: (ref: FakeRef, data: Doc, options?: { merge?: boolean }) => FakeTransaction
+  update: (ref: FakeRef, data: Doc) => FakeTransaction
   delete: (ref: FakeRef) => FakeTransaction
 }
 
@@ -424,6 +425,10 @@ export const createFakeFirestore = () => {
           writes.push(options?.merge ? { type: 'merge', ref, data } : { type: 'set', ref, data })
           return tx
         },
+        update: (ref, data) => {
+          writes.push({ type: 'update', ref, data })
+          return tx
+        },
         delete: (ref) => {
           writes.push({ type: 'delete', ref })
           return tx
@@ -436,6 +441,14 @@ export const createFakeFirestore = () => {
         else if (op.type === 'merge') {
           const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
           docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, true))
+        } else if (op.type === 'update') {
+          const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
+          if (existing === undefined) {
+            throw new Error(
+              `NOT_FOUND: no document to update at ${op.ref.collectionPath}/${op.ref.id}`,
+            )
+          }
+          docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, 'update'))
         } else docsOf(op.ref.collectionPath).delete(op.ref.id)
       }
       transactions.push(writes)
