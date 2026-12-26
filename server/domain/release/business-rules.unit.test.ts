@@ -316,6 +316,22 @@ describe('the ISBN a release is sold under', () => {
     expect(soldAs({ title }, '9780452273337')).toBeUndefined()
   })
 
+  test('is stated only when its group does not name another language', () => {
+    const volume = printed('fr', {
+      language: 'fr',
+      state: 'announced',
+      watched: true,
+      found: { title: 'The Fountainhead' } as never,
+    })
+    const stated = (isbn13: string) =>
+      releaseViewOf(volume, described(isbn13, volume.seed.title, 'fr'), 'fr', now).isbn13
+    expect(stated('9780452273337')).toBeUndefined()
+    expect(stated('9782221252055')).toBe('9782221252055' as Isbn13)
+    // Published alone on Amazon, and a group the app knows no language of.
+    expect(stated('9798452273330')).toBe('9798452273330' as Isbn13)
+    expect(stated('9789151252055')).toBe('9789151252055' as Isbn13)
+  })
+
   test('is the one it was found by before its description’s', () => {
     const found = { title: 'The Fountainhead', isbn13: '9780451191151' } as never
     expect(sold(printed('en', { found }))).toBe('9780451191151' as Isbn13)
