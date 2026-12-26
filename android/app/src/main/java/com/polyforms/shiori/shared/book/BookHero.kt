@@ -159,7 +159,7 @@ fun BookHero(
                     }
                     // In the corner over the text, level with the cover's top: the day a book to come is out.
                     if (releaseDate != null) {
-                        Box(Modifier.align(Alignment.TopEnd)) { ReleaseDateBadge(releaseDate, onGlass = true) }
+                        Box(Modifier.align(Alignment.TopEnd)) { ReleaseDateBadge(releaseDate, onGlass = true, ink = heroInk()) }
                     }
                 }
                 actions()
