@@ -300,9 +300,12 @@ A refresh that fails over a snapshot on screen is reported, never shown.
 `KnownPeople` lives in `AuthRoot` and reaches the sheets that ask for a name through the
 environment, and to every place that draws a name with a face (a book's « Commentaires », the
 wishlist's « Conseillés »): `avatar(of:)` answers the face the shortcut wears, so the two never
-differ. One file per account; the server is asked behind it each time a sheet shows them, and once
-a session by a page that draws one (`recognize`). The portrait of a contact picked for a name is
-kept in that file and never sent: the server knows a name, not a photo.
+differ. A cover's pill asks `pillFace(of:)` instead, which gives an account its picture too: a
+bubble reads that one from the account's page, a pill has nowhere else to look, and the page hands
+back the picture it finds or the reader picks (`keepPicture`). One file per account; the server is
+asked behind it each time a sheet shows them, and once a session by a page that draws one
+(`recognize`), again once an account's picture link is old enough to have expired. The portrait of a
+contact picked for a name is kept in that file and never sent: the server knows a name, not a photo.
 
 ## Home Screen widgets
 

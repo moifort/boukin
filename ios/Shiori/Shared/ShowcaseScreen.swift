@@ -371,7 +371,7 @@ struct ShowcaseScreen: View {
                 wish("leviathan", local("L'Éveil du Léviathan", "Leviathan Wakes"), "James S. A. Corey", .award, "Hugo 2012", days: 6),
                 wish("main-gauche-nuit", local("La Main gauche de la nuit", "The Left Hand of Darkness"), "Ursula K. Le Guin", .award, "Nebula 1970", days: 7),
                 wish("depossedes", local("Les Dépossédés", "The Dispossessed"), "Ursula K. Le Guin", .author, days: 8),
-                wish("fondation", local("Fondation", "Foundation"), "Isaac Asimov", .scan, "@lecturesdelea", days: 9),
+                wish("fondation", local("Fondation", "Foundation"), "Isaac Asimov", .scan, "@lecturesdelea", days: 1.5),
                 wish("rama", local("Rendez-vous avec Rama", "Rendezvous with Rama"), "Arthur C. Clarke", .scan, "@lecturesdelea", days: 10),
                 wish("ender", local("La Stratégie Ender", "Ender's Game"), "Orson Scott Card", .scan, days: 11),
                 wish("silo", "Silo", "Hugh Howey", .goodreads, days: 12),

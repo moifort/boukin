@@ -118,7 +118,7 @@ struct WishlistPage: View {
     private func item(_ entry: WishlistEntry, in rail: WishlistRail) -> PosterRow.Item {
         PosterRow.Item(
             entry, in: rail, now: now,
-            recommenderAvatar: rail == .recommended ? known?.avatar(of: entry.recommendedBy) : nil
+            recommenderAvatar: rail == .recommended ? known?.pillFace(of: entry.recommendedBy) : nil
         ) { action in
             switch action {
             case let .openWish(wish): onAction(.openWish(wish))
