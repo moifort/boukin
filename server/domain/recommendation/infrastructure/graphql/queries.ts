@@ -9,7 +9,7 @@ builder.queryFields((t) => ({
     type: [ReceivedRecommendationType],
     description:
       'The books friends recommended to the reader that the home screen leads with, the ' +
-      'latest first: sent within thirty days, neither added, wished for nor turned down. ' +
+      'latest first: sent within thirty days, neither added, wished for, awaited nor turned down. ' +
       'Every one, whatever became of it, is also in `newsFeed` as a `RECOMMENDED` event.',
     resolve: async (_root, _args, context) => {
       const [items, language] = await Promise.all([

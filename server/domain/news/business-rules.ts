@@ -154,7 +154,7 @@ export const recommendedEventsOf = (
     book: item.book,
     alsoStartedBy: 0,
     inLibrary: item.inLibrary,
-    putForward: isPutForward(item, item.inLibrary || item.wished, now),
+    putForward: isPutForward(item, now),
   }))
 
 /** Two lists of events, each newest first, as one. */

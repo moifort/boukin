@@ -58,8 +58,8 @@ export const FeedEventType = builder.objectRef<FeedEvent>('FeedEvent').implement
     }),
     putForward: t.boolean({
       description:
-        'On a recommendation: whether it still leads the headlines — not added, wished for or ' +
-        'turned down, and sent within thirty days. False on every other event.',
+        'On a recommendation: whether it still leads the headlines — not added, wished for, ' +
+        'awaited or turned down, and sent within thirty days. False on every other event.',
       resolve: (event) => event.putForward ?? false,
     }),
     coverUrl: t.string({

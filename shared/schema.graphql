@@ -2117,7 +2117,7 @@ type FeedEvent {
   language: BookLanguage
 
   """
-  On a recommendation: whether it still leads the headlines — not added, wished for or turned down, and sent within thirty days. False on every other event.
+  On a recommendation: whether it still leads the headlines — not added, wished for, awaited or turned down, and sent within thirty days. False on every other event.
   """
   putForward: Boolean!
 
@@ -5988,7 +5988,7 @@ type Query {
   readingYears(timeZone: TimeZone!): [ReadingYear!]!
 
   """
-  The books friends recommended to the reader that the home screen leads with, the latest first: sent within thirty days, neither added, wished for nor turned down. Every one, whatever became of it, is also in `newsFeed` as a `RECOMMENDED` event.
+  The books friends recommended to the reader that the home screen leads with, the latest first: sent within thirty days, neither added, wished for, awaited nor turned down. Every one, whatever became of it, is also in `newsFeed` as a `RECOMMENDED` event.
   """
   receivedRecommendations: [ReceivedRecommendation!]!
 
