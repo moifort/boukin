@@ -243,3 +243,16 @@ extension AcclaimedBook {
         ),
     ]
 }
+
+extension MissingFavorites {
+    static let preview = MissingFavorites(
+        authors: PeopleToHeart(people: people(.author, [
+            "Andy Weir", "Pierce Brown", "Patrick Rothfuss", "Matt Dinniman", "Alain Damasio",
+        ])),
+        narrators: PeopleToHeart(people: people(.narrator, ["Bernard Gabay", "Frédéric Kneip", "Kelly Marot"]))
+    )
+
+    private static func people(_ kind: PersonToHeart.Kind, _ names: [String]) -> [PersonToHeart] {
+        names.map { PersonToHeart(kind: kind, key: $0.lowercased(), name: $0) }
+    }
+}

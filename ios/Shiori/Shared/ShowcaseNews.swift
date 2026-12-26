@@ -56,6 +56,31 @@ extension Showcase {
     private static let hugo = local("Hugo", "Jack")
     private static let camille = local("Camille", "Chloe")
 
+    /// Whom Découvrir offers to heart: the board's authors, a narrator among
+    /// three already hearted.
+    static var missingFavorites: MissingFavorites {
+        func people(_ kind: PersonToHeart.Kind, _ names: [String]) -> [PersonToHeart] {
+            names.map { name in
+                PersonToHeart(
+                    kind: kind, key: name.lowercased(), name: name,
+                    portraitURL: cover("portrait-" + name.lowercased().replacingOccurrences(of: " ", with: "-"))
+                )
+            }
+        }
+        return MissingFavorites(
+            authors: PeopleToHeart(
+                people: people(.author, ["Andy Weir", "Pierce Brown", "Patrick Rothfuss", "Matt Dinniman", "Alain Damasio"]),
+                coverURL: cover("projet-derniere-chance")
+            ),
+            narrators: PeopleToHeart(
+                people: people(.narrator, ["Bernard Gabay", "Frédéric Kneip", "Kelly Marot"]),
+                coverURL: cover("red-rising")
+            )
+        )
+    }
+
+    static var heartedFromCard: Set<String> { Set(missingFavorites.narrators.people.prefix(1).map(\.id)) }
+
     /// What the friends liked, hearts and stars, older than the headlines
     /// reach, so no cover shows twice on the page's first screens.
     static var newsLiked: [FeedEvent] {

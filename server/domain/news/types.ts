@@ -1,9 +1,17 @@
 import type { SharedFavorite } from '~/domain/analytics/types'
 import type { AudibleAsin } from '~/domain/audible/types'
 import type { AuthorKey, PortraitUrl } from '~/domain/author/types'
-import type { BookFormat, BookLanguage, CoverUrl, NarratorName } from '~/domain/book/types'
+import type { FollowedAuthor } from '~/domain/author/use-case'
+import type {
+  BookFormat,
+  BookLanguage,
+  BookView,
+  CoverUrl,
+  NarratorName,
+} from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import type { NarratorKey } from '~/domain/narrator/types'
+import type { FollowedNarrator } from '~/domain/narrator/use-case'
 import type { ReleaseShown, ReleaseView } from '~/domain/release/types'
 import type { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { AuthorName, BookTitle, StarRating, UserId } from '~/domain/shared/types'
@@ -84,6 +92,19 @@ export type UpcomingRelease = {
   /** That release as its page shows it, read once per request: the list draws
    *  the cover its page draws. */
   release?: ReleaseView
+}
+
+/** People of the library offered to heart, those it holds the most books of
+ *  first, and the cover their card is coloured by: the first book of
+ *  theirs that has one, in that order. */
+export type PeopleToHeart<Person> = { people: Person[]; coverUrl?: BookView['coverUrl'] }
+
+/** Whom Découvrir offers to heart: the authors while none has a heart, the
+ *  narrators likewise, nobody once one has. The favourites' news stay empty
+ *  until then. Derived per request, never stored. */
+export type MissingFavorites = {
+  authors: PeopleToHeart<FollowedAuthor>
+  narrators: PeopleToHeart<FollowedNarrator>
 }
 
 /** A narrator the reader follows lending their voice to a recording out

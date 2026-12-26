@@ -136,3 +136,51 @@ describe('upcomingReleases', () => {
     expect(data).toEqual({ upcomingReleases: [] })
   })
 })
+
+describe('missingFavorites', () => {
+  const query = `{ missingFavorites {
+    authors { key name portraitUrl favorite } authorsCoverUrl
+    narrators { key name portraitUrl favorite } narratorsCoverUrl
+  } }`
+
+  test('offers nobody to a reader whose library is empty', async () => {
+    const { data, errors } = await ask(query)
+    expect(errors).toBeUndefined()
+    expect(data).toEqual({
+      missingFavorites: {
+        authors: [],
+        authorsCoverUrl: null,
+        narrators: [],
+        narratorsCoverUrl: null,
+      },
+    })
+  })
+
+  test('offers the authors held, and no narrator without a recording', async () => {
+    fake.seed('books', 'mine', {
+      id: 'mine',
+      userId: reader,
+      title: 'Silo',
+      authors: ['Auteur'],
+      format: 'book',
+      media: ['print'],
+      subgenres: [],
+      narrators: [],
+      language: 'fr',
+      status: 'read',
+      hidden: false,
+      publishedCoverUrl: 'https://covers.example/silo.jpg',
+      addedAt: when,
+    })
+    const { data, errors } = await ask(query)
+    expect(errors).toBeUndefined()
+    expect(data).toEqual({
+      missingFavorites: {
+        authors: [{ key: 'auteur', name: 'Auteur', portraitUrl: null, favorite: false }],
+        authorsCoverUrl: 'https://covers.example/silo.jpg',
+        narrators: [],
+        narratorsCoverUrl: null,
+      },
+    })
+  })
+})

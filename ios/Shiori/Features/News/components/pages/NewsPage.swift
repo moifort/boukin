@@ -28,6 +28,9 @@ enum NewsAction {
     /// A large card's pill: the friend on the Amis tab, alone, or the
     /// author's or the narrator's page.
     case openPerson(NewsPersonTarget)
+    /// A heart given, or taken back, on a portrait of "Auteurs préférés" or
+    /// "Narrateurs préférés" while they have none.
+    case heart(PersonToHeart, Bool)
     case openAlerts
     case refresh
 }
@@ -36,15 +39,23 @@ enum NewsAction {
 /// the follows announce, "Sorties à venir", each day in a leaf on its cover;
 /// the year's prizes, one winner a page; what the friends liked; the new
 /// books of the favourite authors and narrators. Every rail is left out when
-/// empty.
+/// empty, but the authors' and the narrators' while none has a heart: a card
+/// there offers whom to heart.
 struct NewsPage: View {
     let agenda: NewsAgenda
     /// The cards' books just wished for, by `NewsCard.key`.
     var wished: NewsWishes = []
+    /// Whom to heart, and who was from here on this visit, by id.
+    var missingFavorites = MissingFavorites.none
+    var hearted: Set<String> = []
     let isLoading: Bool
     let errorMessage: String?
     let alertsSilenced: Bool
     let onAction: (NewsAction) async -> Void
+
+    private func heart(_ person: PersonToHeart, _ isHearted: Bool) async {
+        await onAction(.heart(person, isHearted))
+    }
 
     private func act(_ action: NewsAction) {
         Task { await onAction(action) }
@@ -106,7 +117,7 @@ struct NewsPage: View {
     private var isBlank: Bool {
         let shelves = agenda.shelves
         return agenda.prizes.isEmpty && agenda.acclaimed.isEmpty && shelves.upcoming.isEmpty && shelves.liked.isEmpty
-            && shelves.authors.isEmpty && shelves.narrators.isEmpty
+            && shelves.authors.isEmpty && shelves.narrators.isEmpty && missingFavorites.isEmpty
     }
 
     /// The cover whose colours run under the title: the first of the first
@@ -144,10 +155,18 @@ struct NewsPage: View {
                 onAction: onAction
             )
         }
-        if !shelves.authors.isEmpty {
+        // A card just hearted from stays over the news it brought until the
+        // next visit.
+        if !missingFavorites.authors.people.isEmpty {
+            MissingFavoriteShelf(title: "Auteurs préférés", offered: missingFavorites.authors, hearted: hearted, onHeart: heart)
+                .accessibilityIdentifier("discover-no-favorite-author")
+        } else if !shelves.authors.isEmpty {
             NewsShelf(title: "Auteurs préférés", items: shelves.authors, onMore: { act(.openLibrary(.authors(.loved))) }, wished: wished, onAction: onAction)
         }
-        if !shelves.narrators.isEmpty {
+        if !missingFavorites.narrators.people.isEmpty {
+            MissingFavoriteShelf(title: "Narrateurs préférés", offered: missingFavorites.narrators, hearted: hearted, onHeart: heart)
+                .accessibilityIdentifier("discover-no-favorite-narrator")
+        } else if !shelves.narrators.isEmpty {
             NewsShelf(title: "Narrateurs préférés", items: shelves.narrators, onMore: { act(.openLibrary(.narrators(.loved))) }, wished: wished, onAction: onAction)
         }
     }
@@ -535,6 +554,7 @@ private struct NewsPagePreview: View {
     var isLoading = false
     var errorMessage: String?
     var empty = false
+    var missingFavorites = MissingFavorites.none
 
     private var agenda: NewsAgenda {
         guard !empty else { return .empty() }
@@ -558,6 +578,7 @@ private struct NewsPagePreview: View {
         NavigationStack {
             NewsPage(
                 agenda: agenda,
+                missingFavorites: missingFavorites,
                 isLoading: isLoading,
                 errorMessage: errorMessage,
                 alertsSilenced: false,
@@ -570,5 +591,8 @@ private struct NewsPagePreview: View {
 #Preview("Découvrir") { NewsPagePreview() }
 #Preview("Sans amis") { NewsPagePreview(events: []) }
 #Preview("Vide") { NewsPagePreview(empty: true) }
+#Preview("Aucun préféré") {
+    NewsPagePreview(empty: true, missingFavorites: .preview)
+}
 #Preview("Loading") { NewsPagePreview(isLoading: true, empty: true) }
 #Preview("Failed") { NewsPagePreview(errorMessage: "Le réseau est indisponible.", empty: true) }

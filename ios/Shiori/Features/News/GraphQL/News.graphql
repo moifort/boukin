@@ -22,6 +22,9 @@ query NewsOpening($limit: Int!) {
   narratorNews {
     ...NarratorNewsFields
   }
+  missingFavorites {
+    ...MissingFavoritesFields
+  }
   awardSections(format: BOOK) {
     ...AwardSectionFields
   }
@@ -135,4 +138,26 @@ fragment NarratorNewsFields on NarratorNews {
   coverUrl
   storeUrl
   language
+}
+
+# Whom the reader could heart, while no author, or no narrator, has one.
+query MissingFavorites {
+  missingFavorites {
+    ...MissingFavoritesFields
+  }
+}
+
+fragment MissingFavoritesFields on MissingFavorites {
+  authors {
+    key
+    name
+    portraitUrl
+  }
+  authorsCoverUrl
+  narrators {
+    key
+    name
+    portraitUrl
+  }
+  narratorsCoverUrl
 }

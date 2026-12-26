@@ -8,8 +8,14 @@ import {
 } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
+const signed: string[] = []
 mock.module('~/system/object-store', () => ({
-  objectStore: () => ({ downloadUrl: async () => 'https://fake.store/cover' }),
+  objectStore: () => ({
+    downloadUrl: async (path: string) => {
+      signed.push(path)
+      return 'https://fake.store/cover'
+    },
+  }),
 }))
 
 const { NewsUseCase } = await import('~/domain/news/use-case')
@@ -182,5 +188,105 @@ describe('the news feed', () => {
     // 2 projections + 1 libraryChange + 6 release views (no 6 series + 6 saga-watches).
     expect(fake.docReads - before.docs).toBe(9)
     expect(fake.queriedDocs - before.queriedDocs).toBe(0)
+  })
+})
+
+describe('missingFavorites', () => {
+  const heart = (collection: string, field: string, key: string) =>
+    fake.seed(collection, `reader~${key}`, {
+      userId: reader,
+      [field]: key,
+      favoritedAt: yesterday,
+    })
+  const offered = async () => {
+    const { authors, narrators } = await NewsUseCase.missingFavorites(reader)
+    return {
+      authors: authors.people.map((author) => String(author.name)),
+      narrators: narrators.people.map((narrator) => String(narrator.name)),
+    }
+  }
+
+  test('offers the authors and the narrators held, the most held first', async () => {
+    shelve('r-1', reader, 'Silo', { authors: ['Hugh Howey'], favorite: true, rating: 5 })
+    shelve('r-2', reader, 'Red Rising', { authors: ['Pierce Brown'] })
+    shelve('r-3', reader, 'Golden Son', {
+      authors: ['Pierce Brown'],
+      format: 'audiobook',
+      narrators: ['Voix'],
+    })
+
+    expect(await offered()).toEqual({
+      authors: ['Pierce Brown', 'Hugh Howey', 'Auteur'],
+      narrators: ['Voix'],
+    })
+  })
+
+  test('offers a dozen people at most', async () => {
+    for (let index = 0; index < 15; index += 1)
+      shelve(`r-${index}`, reader, `Livre ${index}`, { authors: [`Auteur ${index}`] })
+
+    expect((await offered()).authors).toHaveLength(12)
+  })
+
+  test('brings their portraits and one cover, of the first who has one', async () => {
+    shelve('r-1', reader, 'Red Rising', { authors: ['Pierce Brown'] })
+    shelve('r-2', reader, 'Golden Son', { authors: ['Pierce Brown'] })
+    shelve('r-3', reader, 'Silo', {
+      authors: ['Hugh Howey'],
+      publishedCoverUrl: 'https://covers.example/silo.jpg',
+    })
+    fake.seed('authors', 'pierce-brown', {
+      key: 'pierce-brown',
+      name: 'Pierce Brown',
+      portraitUrl: 'https://upload.wikimedia.org/pierce.jpg',
+    })
+
+    const { authors } = await NewsUseCase.missingFavorites(reader)
+
+    expect(authors.people.map((author) => String(author.portraitUrl))).toEqual([
+      'https://upload.wikimedia.org/pierce.jpg',
+      'undefined',
+      'undefined',
+    ])
+    expect(String(authors.coverUrl)).toBe('https://covers.example/silo.jpg')
+  })
+
+  test('signs one cover, however many books the people offered have', async () => {
+    for (const title of ['Red Rising', 'Golden Son', 'Morning Star'])
+      shelve(`r-${title}`, reader, title, {
+        authors: ['Pierce Brown'],
+        coverPath: `covers/${title}.jpg`,
+      })
+    signed.length = 0
+
+    const { authors } = await NewsUseCase.missingFavorites(reader)
+
+    expect(String(authors.coverUrl)).toBe('https://fake.store/cover')
+    expect(signed).toHaveLength(1)
+  })
+
+  test('offers no narrator without a recording that names one', async () => {
+    shelve('r-book', reader, 'Silo', { narrators: ['Voix'] })
+    shelve('r-audio', reader, 'Vortex', { format: 'audiobook' })
+
+    expect(await offered()).toEqual({ authors: ['Auteur'], narrators: [] })
+  })
+
+  test('offers no one of a kind that has a heart, the other still offered', async () => {
+    shelve('r-audio', reader, 'Silo', { format: 'audiobook', narrators: ['Voix'] })
+    heart('author-favorites', 'authorKey', 'auteur')
+
+    expect(await offered()).toEqual({ authors: [], narrators: ['Voix'] })
+  })
+
+  test('leaves the library unread once both have a heart', async () => {
+    shelve('r-audio', reader, 'Silo', { format: 'audiobook', narrators: ['Voix'] })
+    heart('author-favorites', 'authorKey', 'auteur')
+    heart('narrator-favorites', 'narratorKey', 'voix')
+    const before = { queries: fake.queryReads, docs: fake.docReads }
+
+    expect(await offered()).toEqual({ authors: [], narrators: [] })
+    expect(fake.queryReads - before.queries).toBe(2)
+    expect(fake.docReads - before.docs).toBe(0)
   })
 })

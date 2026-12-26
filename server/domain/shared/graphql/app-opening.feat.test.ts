@@ -209,8 +209,10 @@ describe("the Actu tab's opening", () => {
     // The composed openings read both tabs back from their projections —
     // including the year's saga volumes projected inside them — so the Actu
     // tab adds only the reader's discovery record and the month's discoveries
-    // queue over the two projections, the library change and the profile.
-    expect(byReference(opening)).toBe(6)
+    // queue over the two projections, the library change and the profile. No
+    // author has a heart yet: the portraits of the twelve offered to heart are
+    // read too, and no longer once one has.
+    expect(byReference(opening)).toBe(18)
     expect(byReference(releases)).toBe(5)
   })
 })

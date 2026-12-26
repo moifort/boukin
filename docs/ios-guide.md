@@ -547,7 +547,11 @@ Previews check how a view looks; unit tests check what the app decides. They do 
 - **Sections stay simple** (base rules, for now): a section's header is its title alone, with
   no subtitle under it; a rail of covers shows the covers alone, with no title or author under
   them (what a cover must say, a date for instance, sits in its foot); and a section with
-  nothing to show is not drawn at all — no empty card in its place.
+  nothing to show is not drawn at all — no empty card in its place. One exception: a section
+  that stays empty until the reader does something keeps its title over a card where they do it,
+  in place (Découvrir's favourite authors and narrators while none has a heart: portraits to
+  heart, `MissingFavoriteShelf`). The server says when and whom, never the emptiness alone, and
+  the card stays until the next visit once used.
 - **Icons beside a title and description sit at the top** (`HStack(alignment: .top)`), never
   centred.
 - **No hint text under sections** — no `footer:` caption explaining a picker. A message that

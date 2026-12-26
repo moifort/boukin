@@ -35,15 +35,6 @@ struct FollowedAuthor: Identifiable, Codable, Sendable {
     /// Their surname as the name writes it — Le Guin, Balzac — set in bold in
     /// the A to Z list. Nil where the server was not asked for it.
     var surname: String?
-
-    /// The author's initials, drawn in the avatar until the author has a
-    /// portrait of their own: the first letter of the first and last words, so
-    /// a middle initial is skipped — "Ursula K. Le Guin" is UG, not UK.
-    var initials: String {
-        let words = name.split(separator: " ")
-        let ends = words.count > 1 ? [words.first, words.last] : [words.first]
-        return ends.compactMap { $0?.first }.map(String.init).joined().uppercased()
-    }
 }
 
 /// Everything an author's page draws: who they are, what the reader holds and

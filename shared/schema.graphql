@@ -3893,6 +3893,29 @@ type Me {
 }
 
 """
+Whom the reader could heart while they have no favourite, for Découvrir to offer the hearts in the place of the news they would bring.
+"""
+type MissingFavorites {
+  """
+  The authors the library holds the most books of, first the most held. Empty once one author has a heart, or when the library names none.
+  """
+  authors: [FollowedAuthor!]!
+
+  """
+  The cover the authors’ card is coloured by, a book of the first of them. Null when none of their books has a cover.
+  """
+  authorsCoverUrl: CoverUrl
+
+  """
+  The narrators the library holds the most recordings of, first the most held. Empty once one narrator has a heart, or when no recording names one.
+  """
+  narrators: [FollowedNarrator!]!
+
+  """The cover the narrators’ card is coloured by, as `authorsCoverUrl`."""
+  narratorsCoverUrl: CoverUrl
+}
+
+"""
 Hours listened in one month of the current year, rounded to the hour. Each finished audiobook spreads its running time evenly over the days it was open, the way pages are spread; a book with no running time counts for nothing, which leaves printed books out on their own.
 """
 type MonthHours {
@@ -5727,6 +5750,11 @@ type Query {
   Asked at each launch: an account older than its language field takes the language the app is shown in (`Accept-Language`), once. An account that holds one keeps it.
   """
   me: Me!
+
+  """
+  Whom the reader could heart among the authors and the narrators their library holds, while no author, or no narrator, has a heart: the favourites’ news stay empty until then.
+  """
+  missingFavorites: MissingFavorites!
 
   """
   The discoveries of the month: the books chosen for the reader from their hearts, stars, drops and dismissals, each with why, in one format and the app’s language.

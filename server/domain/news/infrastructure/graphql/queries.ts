@@ -2,6 +2,7 @@ import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { BookFormatEnum } from '~/domain/book/infrastructure/graphql/enums'
 import {
   FeedPageType,
+  MissingFavoritesType,
   NarratorNewsType,
   UpcomingReleaseType,
 } from '~/domain/news/infrastructure/graphql/types'
@@ -73,6 +74,14 @@ builder.queryFields((t) => ({
       'year, the newest first, the ones the reader holds left out. Read off the shared ' +
       'narrator watches a quarterly pass keeps: no web lookup.',
     resolve: (_root, _args, context) => NewsUseCase.narratorNews(context.userId),
+  }),
+
+  missingFavorites: t.field({
+    type: MissingFavoritesType,
+    description:
+      'Whom the reader could heart among the authors and the narrators their library holds, ' +
+      'while no author, or no narrator, has a heart: the favourites’ news stay empty until then.',
+    resolve: (_root, _args, context) => NewsUseCase.missingFavorites(context.userId),
   }),
 
   yearReleases: t.field({

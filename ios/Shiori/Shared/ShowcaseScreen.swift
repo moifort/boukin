@@ -25,7 +25,7 @@ struct ShowcaseScreen: View {
         "recommendation-sheet", "recommendation-sheet-filled",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "library-share", "share-lists", "share-lists-message", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -276,6 +276,12 @@ struct ShowcaseScreen: View {
                 })
             }
         )
+    }
+
+    /// Découvrir for a reader who hearted no author and no narrator yet: the
+    /// friends' favourites alone over the two cards that offer whom to.
+    private static var newsAgendaWithoutFavorites: NewsAgenda {
+        NewsAgenda(released: [], events: [], liked: Showcase.newsLiked, upcoming: [], suggestions: [], awards: [])
     }
 
     /// "Sorties à venir" holding one card, a followed saga's next volume as a
@@ -1423,6 +1429,15 @@ struct ShowcaseScreen: View {
             inTab(.news) { NavigationStack {
                 NewsPage(
                     agenda: Self.newsAgenda,
+                    isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
+                )
+            } }
+        case "news-no-favorites":
+            inTab(.news) { NavigationStack {
+                NewsPage(
+                    agenda: Self.newsAgendaWithoutFavorites,
+                    missingFavorites: Showcase.missingFavorites,
+                    hearted: Showcase.heartedFromCard,
                     isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
                 )
             } }

@@ -5,6 +5,7 @@ import {
   inAuthorOrder,
   inNameOrder,
   inPageOrder,
+  inPresenceOrder,
   isPortraitWorthSeeking,
   standaloneBooksOf,
 } from '~/domain/author/business-rules'
@@ -104,6 +105,17 @@ export namespace NarratorUseCase {
       0,
       limit,
     )
+    return withFaces(narrators, await NarratorQuery.favoriteKeys(userId))
+  }
+
+  /** The narrators the library holds the most recordings of, as many as
+   *  `limit`, with their faces: whom Découvrir offers to heart. */
+  export const mostHeld = async (userId: UserId, limit: number): Promise<FollowedNarrator[]> => {
+    const [books, opinions] = await Promise.all([
+      BookQuery.shelf(userId),
+      SeriesOpinionQuery.all(userId),
+    ])
+    const narrators = inPresenceOrder(shelvedNarratorsOf(books, opinions)).slice(0, limit)
     return withFaces(narrators, await NarratorQuery.favoriteKeys(userId))
   }
 

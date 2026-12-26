@@ -48,7 +48,8 @@ enum NewsAPI {
             discoveries: MonthlyDiscoveries(fields: data.monthlyDiscoveries.fragments.monthlyDiscoveriesFields)
                 .suggestions,
             wishlistReleases: data.wishlistReleases.compactMap { release(from: $0.fragments.upcomingReleaseFields) },
-            acclaimed: data.acclaimedBooks.map { AcclaimedBook(fields: $0.fragments.acclaimedBookFields) }
+            acclaimed: data.acclaimedBooks.map { AcclaimedBook(fields: $0.fragments.acclaimedBookFields) },
+            missingFavorites: missing(from: data.missingFavorites.fragments.missingFavoritesFields)
         )
     }
 
@@ -97,6 +98,41 @@ enum NewsAPI {
             query: ShioriGraphQL.NarratorNewsQuery()
         )
         return data.narratorNews.map { news(from: $0.fragments.narratorNewsFields) }
+    }
+
+    /// Whom to heart while no author, or no narrator, has one.
+    static func missingFavorites() async throws -> MissingFavorites {
+        #if DEBUG
+        if Showcase.isOn { return .none }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.MissingFavoritesQuery()
+        )
+        return missing(from: data.missingFavorites.fragments.missingFavoritesFields)
+    }
+
+    private static func missing(from fields: ShioriGraphQL.MissingFavoritesFields) -> MissingFavorites {
+        MissingFavorites(
+            authors: PeopleToHeart(
+                people: fields.authors.map {
+                    PersonToHeart(
+                        kind: .author, key: $0.key, name: $0.name,
+                        portraitURL: $0.portraitUrl.flatMap(URL.init(string:))
+                    )
+                },
+                coverURL: fields.authorsCoverUrl.flatMap(URL.init(string:))
+            ),
+            narrators: PeopleToHeart(
+                people: fields.narrators.map {
+                    PersonToHeart(
+                        kind: .narrator, key: $0.key, name: $0.name,
+                        portraitURL: $0.portraitUrl.flatMap(URL.init(string:))
+                    )
+                },
+                coverURL: fields.narratorsCoverUrl.flatMap(URL.init(string:))
+            )
+        )
     }
 
     static func news(from row: ShioriGraphQL.NarratorNewsFields) -> NarratorNews {

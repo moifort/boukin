@@ -22,6 +22,8 @@ struct NewsScreen: View {
             NewsPage(
                 agenda: viewModel.agenda(),
                 wished: viewModel.wished,
+                missingFavorites: viewModel.missingFavorites,
+                hearted: viewModel.hearted,
                 isLoading: viewModel.isLoading,
                 errorMessage: viewModel.errorMessage,
                 alertsSilenced: viewModel.alertsSilenced,
@@ -93,6 +95,7 @@ struct NewsScreen: View {
         case let .openPerson(.friend(friendId)): onShowFriend(friendId)
         case let .openPerson(.author(author)): open(.author(author))
         case let .openPerson(.narrator(narrator)): open(.narrator(narrator))
+        case let .heart(person, isHearted): await viewModel.heart(person, isHearted)
         case .openAlerts: showsAlerts = true
         case .refresh: await viewModel.load()
         }

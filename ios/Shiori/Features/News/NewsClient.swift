@@ -54,6 +54,10 @@ struct NewsClient: Sendable {
     var reconsiderWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
     /// « Populaires », asked alone when the opening fails.
     var acclaimed: @Sendable () async throws -> [AcclaimedBook] = { [] }
+    /// Whom to heart, asked alone when the opening fails.
+    var missingFavorites: @Sendable () async throws -> MissingFavorites = { .none }
+    /// The heart of an author or a narrator, given or taken back.
+    var heart: @Sendable (PersonToHeart, _ isHearted: Bool) async throws -> Void = { _, _ in }
     /// "Pas intéressé" on an acclaimed book, and its eye pressed again.
     var dismissAcclaimed: @Sendable (_ key: String) async throws -> Void = { _ in }
     var reconsiderAcclaimed: @Sendable (_ key: String) async throws -> Void = { _ in }
@@ -93,6 +97,13 @@ extension NewsClient {
         reconsiderSuggestion: { try await SuggestionsAPI.reconsider(id: $0) },
         reconsiderWinner: { try await AwardsAPI.reconsider(key: $0) },
         acclaimed: { try await AcclaimedAPI.books() },
+        missingFavorites: { try await NewsAPI.missingFavorites() },
+        heart: { person, isHearted in
+            switch person.kind {
+            case .author: _ = try await AuthorsAPI.setFavorite(key: person.key, favorite: isHearted)
+            case .narrator: _ = try await NarratorsAPI.setFavorite(key: person.key, favorite: isHearted)
+            }
+        },
         dismissAcclaimed: { try await AcclaimedAPI.dismiss(key: $0) },
         reconsiderAcclaimed: { try await AcclaimedAPI.reconsider(key: $0) },
         deleteBook: { try await BookAPI.delete(id: $0) }

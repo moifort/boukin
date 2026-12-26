@@ -201,6 +201,50 @@ extension BookFormat {
     }
 }
 
+/// An author or a narrator of the library, offered to heart.
+struct PersonToHeart: Identifiable, Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable {
+        case author, narrator
+    }
+
+    let kind: Kind
+    let key: String
+    let name: String
+    /// Nil draws their initials.
+    var portraitURL: URL?
+
+    /// Somebody may both write and narrate: their two hearts are apart.
+    var id: String { "\(kind.rawValue)-\(key)" }
+}
+
+/// The people one card offers to heart, those the library holds the most
+/// books of first, and the cover the card is coloured by.
+struct PeopleToHeart: Codable, Hashable, Sendable {
+    var people: [PersonToHeart] = []
+    var coverURL: URL?
+}
+
+/// Whom Découvrir offers to heart in the place of the news a heart brings:
+/// the authors while none has one, the narrators likewise. Nobody otherwise.
+struct MissingFavorites: Codable, Hashable, Sendable {
+    var authors = PeopleToHeart()
+    var narrators = PeopleToHeart()
+
+    static let none = MissingFavorites()
+
+    var isEmpty: Bool { authors.people.isEmpty && narrators.people.isEmpty }
+
+    subscript(kind: PersonToHeart.Kind) -> PeopleToHeart {
+        get { kind == .author ? authors : narrators }
+        set {
+            switch kind {
+            case .author: authors = newValue
+            case .narrator: narrators = newValue
+            }
+        }
+    }
+}
+
 /// The Actu tab's opening, asked in one request so the server reads the
 /// library once for every section rather than once each.
 struct NewsOpening: Sendable {
@@ -217,4 +261,5 @@ struct NewsOpening: Sendable {
     var wishlistReleases: [UpcomingRelease] = []
     /// « Populaires », in the server's order.
     var acclaimed: [AcclaimedBook] = []
+    var missingFavorites: MissingFavorites = .none
 }

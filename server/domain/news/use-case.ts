@@ -1,15 +1,17 @@
 import { AuthorQuery } from '~/domain/author/query'
+import { AuthorUseCase } from '~/domain/author/use-case'
 import { isHeld } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
-import { shelfKeysOf } from '~/domain/book/business-rules'
+import { coverSourcesOf, shelfKeysOf } from '~/domain/book/business-rules'
 import { BookQuery } from '~/domain/book/query'
-import { type BookFormat, DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
+import { type Book, type BookFormat, DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
 import { narratorWatchKeyOf, todayOf } from '~/domain/discovery/business-rules'
 import { DiscoveryQuery } from '~/domain/discovery/query'
 import { RELEASE_FORMATS } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { FriendshipUseCase } from '~/domain/friendship/use-case'
 import { NarratorQuery } from '~/domain/narrator/query'
+import { NarratorUseCase } from '~/domain/narrator/use-case'
 import {
   feedEventsOf,
   feedPageOf,
@@ -24,7 +26,14 @@ import {
   withReleaseViewsOf,
   yearReleasesOf,
 } from '~/domain/news/business-rules'
-import type { FeedEvent, FeedPage, NarratorNews, UpcomingRelease } from '~/domain/news/types'
+import type {
+  FeedEvent,
+  FeedPage,
+  MissingFavorites,
+  NarratorNews,
+  PeopleToHeart,
+  UpcomingRelease,
+} from '~/domain/news/types'
 import { RecommendationUseCase } from '~/domain/recommendation/use-case'
 import { releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
@@ -34,6 +43,10 @@ import { memoizedPerRequest } from '~/system/request-cache'
 
 /** How many covers « Ils ont aimé » shows. */
 const LIKED_SHOWN = 10
+
+/** How many authors, or narrators, a card offers to heart: a rail to scroll
+ *  through, not the whole list, which the Library holds. */
+const PEOPLE_TO_HEART = 12
 
 export namespace NewsUseCase {
   /** One page of what the reader's friends did lately, newest first: the
@@ -138,6 +151,40 @@ export namespace NewsUseCase {
       return coverUrl ? { ...news, coverUrl } : news
     })
   }
+
+  /** Whom to offer a heart, among the authors and the narrators the library
+   *  holds: nobody of a kind that has one already, and the library is read only
+   *  while a heart is missing. */
+  export const missingFavorites = async (userId: UserId): Promise<MissingFavorites> => {
+    const [authors, narrators] = await Promise.all([
+      AuthorQuery.favoriteKeys(userId),
+      NarratorQuery.favoriteKeys(userId),
+    ])
+    const [authorsToHeart, narratorsToHeart] = await Promise.all([
+      authors.size > 0 ? [] : AuthorUseCase.mostHeld(userId, PEOPLE_TO_HEART),
+      narrators.size > 0 ? [] : NarratorUseCase.mostHeld(userId, PEOPLE_TO_HEART),
+    ])
+    const [ofAuthors, ofNarrators] = await Promise.all([
+      withCardCover(authorsToHeart),
+      withCardCover(narratorsToHeart),
+    ])
+    return { authors: ofAuthors, narrators: ofNarrators }
+  }
+}
+
+/** These people with the cover their card is coloured by, the only one signed:
+ *  selecting everybody's books would sign the covers of half a library. */
+const withCardCover = async <Person extends { books: readonly Book[] }>(
+  people: Person[],
+): Promise<PeopleToHeart<Person>> => {
+  const books = people.flatMap((person) => person.books)
+  const covered = books.find((book) => {
+    const { coverPath, publishedCoverUrl } = coverSourcesOf(book)
+    return coverPath !== undefined || publishedCoverUrl !== undefined
+  })
+  if (!covered) return { people }
+  const [signed] = await BookQuery.withSignedCovers([covered])
+  return { people, coverUrl: signed?.coverUrl }
 }
 
 /** The reader's friends and their shared shelves, read once a request: the

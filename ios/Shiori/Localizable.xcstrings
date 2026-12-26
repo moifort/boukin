@@ -12037,6 +12037,22 @@
         }
       }
     },
+    "Liker pour voir leurs sorties" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Like to see their releases"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liker pour voir leurs sorties"
+          }
+        }
+      }
+    },
     "Lilas" : {
       "localizations" : {
         "en" : {

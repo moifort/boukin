@@ -7,6 +7,7 @@ import {
   inAuthorOrder,
   inNameOrder,
   inPageOrder,
+  inPresenceOrder,
   isPortraitWorthSeeking,
   matchingAuthorFilter,
   mayRecatalogue,
@@ -115,6 +116,11 @@ export namespace AuthorUseCase {
     const authors = inActivityOrder(shelvedAuthorsOf(books.filter(keep), opinions))
     return withPortraits(authors.slice(0, limit), userId)
   }
+
+  /** The authors the library holds the most books of, as many as `limit`, with
+   *  their portraits: whom Découvrir offers to heart. */
+  export const mostHeld = async (userId: UserId, limit: number): Promise<FollowedAuthor[]> =>
+    withPortraits(inPresenceOrder(await shelvedAuthors(userId)).slice(0, limit), userId)
 
   /** An author's page, their catalogue built the first time anybody opens it:
    *  one grounded call and a Wikipedia lookup, paid once for everyone, from the
