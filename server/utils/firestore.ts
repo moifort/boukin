@@ -160,14 +160,19 @@ export const findDocumentsPerRequest = async <T extends DocumentData>(
   collection: CollectionReference<T>,
   ids: readonly string[],
   cacheKeyOf: (id: string) => string,
+  filterMissing?: (ids: readonly string[]) => Promise<readonly string[]>,
 ): Promise<T[]> =>
   (
     await memoizedManyPerRequest(ids, cacheKeyOf, (missing) =>
-      readTogether(collection, missing, cacheKeyOf),
+      readTogether(collection, missing, cacheKeyOf, filterMissing),
     )
   ).filter(isPresent)
 
-type Gathering = { ids: Set<string>; read: Promise<Map<string, unknown>> }
+type Gathering = {
+  ids: Set<string>
+  filter?: (ids: readonly string[]) => Promise<readonly string[]>
+  read: Promise<Map<string, unknown>>
+}
 
 /** `readDocuments`, joined with what the same request asks of the same
  *  documents' collection before the current turn ends. */
@@ -175,6 +180,7 @@ const readTogether = async <T extends DocumentData>(
   collection: CollectionReference<T>,
   ids: readonly string[],
   cacheKeyOf: (id: string) => string,
+  filterMissing?: (ids: readonly string[]) => Promise<readonly string[]>,
 ): Promise<(T | undefined)[]> => {
   if (ids.length === 0) return []
   // One holder a request, and a holder of its own for each call outside one.
@@ -184,15 +190,21 @@ const readTogether = async <T extends DocumentData>(
   )
   if (!holder.gathering) {
     const asked = new Set<string>()
-    holder.gathering = {
+    const gathering: Gathering = {
       ids: asked,
+      filter: filterMissing,
       read: endOfTurn().then(async () => {
         delete holder.gathering
         const wanted = [...asked]
-        const documents = await readDocuments(collection, wanted)
-        return new Map(wanted.map((id, index) => [id, documents[index]]))
+        const toRead = gathering.filter ? await gathering.filter(wanted) : wanted
+        const documents = await readDocuments(collection, toRead)
+        return new Map(toRead.map((id, index) => [id, documents[index]]))
       }),
     }
+    holder.gathering = gathering
+  } else if (!filterMissing) {
+    // Any caller expecting direct reads disables sparse filtering for the batch.
+    holder.gathering.filter = undefined
   }
   const { ids: asked, read } = holder.gathering
   for (const id of ids) asked.add(id)

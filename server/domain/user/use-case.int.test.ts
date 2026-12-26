@@ -78,6 +78,7 @@ const shared = new Set([
   'narrators',
   'public-ratings',
   'release-descriptions',
+  'release-keys',
   'releases',
   'saga-watches',
   'scan-cache',

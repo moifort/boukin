@@ -14,6 +14,11 @@ export namespace ReleaseQuery {
   export const byKeys = async (keys: readonly string[]): Promise<Map<string, Release>> =>
     new Map((await repository.findReleases(keys)).map((release) => [release.key, release]))
 
+  /** Same as `byKeys`, skipping keys absent from `release-keys/current` when
+   *  multiple keys are looked up together (sparse list screens). */
+  export const sparseByKeys = async (keys: readonly string[]): Promise<Map<string, Release>> =>
+    new Map((await repository.findSparseReleases(keys)).map((release) => [release.key, release]))
+
   /** The cover a reader picked for each edition, by its release key, for the
    *  editions that have one. One compact index document read per request. */
   export const chosenCoversOf = async (keys: readonly string[]): Promise<Map<string, CoverUrl>> => {

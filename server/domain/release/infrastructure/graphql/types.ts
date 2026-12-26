@@ -168,7 +168,7 @@ export const releaseViewFor = async (
   context: Pick<GraphQLContext, 'event' | 'userId'>,
 ): Promise<ReleaseView> => {
   const [releases, language] = await Promise.all([
-    ReleaseQuery.byKeys([shown.key]),
+    ReleaseQuery.sparseByKeys([shown.key]),
     languageOfReader(context),
   ])
   return releaseViewOf(shown, releases.get(shown.key), language, new Date())

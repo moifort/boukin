@@ -459,7 +459,7 @@ const viewsOf = async (
   const keys = suggestions.flatMap((suggestion) =>
     RELEASE_FORMATS.map((candidate) => watchKeyOf(suggestion, candidate, appLanguage)),
   )
-  const releases = await ReleaseQuery.byKeys(keys)
+  const releases = await ReleaseQuery.sparseByKeys(keys)
   const watchAt = (key: string) => watchOf(releases.get(key))
   const awaitedByKey = new Map(context.awaited.map((edition) => [edition.watchKey, edition.id]))
   const today = todayOf(now)

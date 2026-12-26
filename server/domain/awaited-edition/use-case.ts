@@ -124,7 +124,7 @@ export namespace AwaitedEditionUseCase {
     appLanguage: Language,
   ): Promise<ReleaseFormat[][]> => {
     const keys = books.map((book) => editionWatchKeyOf(book, 'audiobook', appLanguage))
-    const releases = keys.length ? await ReleaseQuery.byKeys([...new Set(keys)]) : new Map()
+    const releases = keys.length ? await ReleaseQuery.sparseByKeys([...new Set(keys)]) : new Map()
     return books.map((book, index) =>
       wishableFormatsOfBook(book, appLanguage, watchOf(releases.get(keys[index]))?.found),
     )

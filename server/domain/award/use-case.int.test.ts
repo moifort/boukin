@@ -85,6 +85,7 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 
 const { AwardUseCase } = await import('~/domain/award/use-case')
 const { AwaitedEditionUseCase } = await import('~/domain/awaited-edition/use-case')
+const { ReleaseQuery } = await import('~/domain/release/query')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 const { releaseShownOf, watchKeyOf } = await import('~/domain/award/business-rules')
 const { releaseViewOf } = await import('~/domain/release/business-rules')
@@ -416,6 +417,8 @@ describe('Découvrir opening', () => {
       now,
     )
     if (typeof awaited === 'string') throw new Error(awaited)
+    // Warm `release-keys/current` once so the measurements below reflect steady state.
+    await ReleaseQuery.sparseByKeys(['warm-1', 'warm-2'])
   }
 
   test('one after the other, the cross-request cache scans the library once', async () => {

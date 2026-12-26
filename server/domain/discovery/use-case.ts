@@ -1371,7 +1371,7 @@ const withListedCovers = async <
     ),
   )
   const [kept, catalogues] = await Promise.all([
-    ReleaseQuery.byKeys([...new Set(keys)]),
+    ReleaseQuery.sparseByKeys([...new Set(keys)]),
     AuthorQuery.byKeys(worked.map((row) => row.author.key)),
   ])
   const authors = new Map(catalogues.map((author) => [author.key, author]))

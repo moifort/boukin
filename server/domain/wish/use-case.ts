@@ -92,7 +92,7 @@ export namespace WishUseCase {
     const shown = first === undefined ? wished : wished.slice(0, first)
     // A cover picked for its release is drawn on the wish too, as on its page.
     const keyOf = (wish: Wish) => releaseIdentityOf(wish, appLanguage).key
-    const releases = await ReleaseQuery.byKeys(shown.map(keyOf))
+    const releases = await ReleaseQuery.sparseByKeys(shown.map(keyOf))
     return {
       count: wished.length,
       wishes: shown.map((wish) => {

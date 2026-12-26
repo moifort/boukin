@@ -294,9 +294,10 @@ describe('re-opening the most frequent screens', () => {
     const firstHome = await measure('HomeReleases')
     const warmHome = await measure('HomeReleases')
     expect(warmHome.data).toEqual(firstHome.data)
-    // Before: 24+ unbatched series-opinions doc.get() calls on top of 12 release
-    // reads + 5 metadata reads. After: 1 series-opinions queryRead, 0 opinion docReads.
-    expect(warmHome.docReads).toBeLessThanOrEqual(17)
+    // Before: 24+ unbatched series-opinions doc.get() calls + 12 absent release
+    // reads + 5 metadata reads. After: 1 series-opinions queryRead, 0 opinion
+    // docReads, and 1 release-keys index read instead of 12 absent releases.
+    expect(warmHome.docReads).toBeLessThanOrEqual(6)
     expect(warmHome.queryReads).toBeLessThanOrEqual(4)
 
     // Ask enough read books to reach the 24 read saga volumes behind the 40
