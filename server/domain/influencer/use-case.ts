@@ -32,6 +32,7 @@ import { WishUseCase } from '~/domain/wish/use-case'
 import { createLogger } from '~/system/logger'
 import type { ObjectPath } from '~/system/object-store/types'
 import { USER_AGENT } from '~/utils/fetch'
+import { fetchPublic } from '~/utils/public-url'
 import { foldedText } from '~/utils/slug'
 
 const logger = createLogger('influencer')
@@ -40,14 +41,15 @@ const logger = createLogger('influencer')
 const textOf = (value: unknown): string | null =>
   value === undefined ? null : typeof value === 'string' ? value : JSON.stringify(value)
 
-/** Whether an address answers with an image, within a few seconds. */
+/** Whether an address answers with an image, within a few seconds. Every hop is
+ *  public: unavatar.io redirects to the network's own picture. */
 const servesImage = async (url: string): Promise<boolean> => {
   try {
-    const response = await fetch(url, {
+    const response = await fetchPublic(url, {
       headers: { 'user-agent': USER_AGENT },
       signal: AbortSignal.timeout(6_000),
-      redirect: 'follow',
     })
+    if (!response) return false
     await response.body?.cancel()
     return response.ok && (response.headers.get('content-type') ?? '').startsWith('image/')
   } catch (error) {

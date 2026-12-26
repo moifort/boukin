@@ -36,6 +36,9 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bun run stack:check
+      # Not direct-fetch: the domains still call their public APIs themselves, each call with
+      # its deadline.
+      - run: bun scripts/check-rules.ts flat-collections warm-instance derived-data outbound-deadline
       - run: bunx nitro prepare
       - run: bun check --no-script
       - run: bun lint --no-script

@@ -1,8 +1,15 @@
 /** Whether a fetch failed because its `AbortSignal.timeout` ran out, rather than
  *  because the host could not be reached or answered badly. The platform throws a
- *  `DOMException` named `TimeoutError` for it, with no subclass to test against. */
-export const isTimeout = (error: unknown): boolean =>
-  error instanceof DOMException && error.name === 'TimeoutError'
+ *  `DOMException` named `TimeoutError`; `$fetch` wraps it in a `FetchError` whose
+ *  own name says nothing, so the causes are read too. */
+export const isTimeout = (error: unknown): boolean => {
+  let current = error
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    if (current.name === 'TimeoutError') return true
+    current = current.cause
+  }
+  return false
+}
 
 /** Who the server says it is to the free APIs it calls — Open Library,
  *  Wikimedia, the BnF — which ask every client to name itself, and throttle or

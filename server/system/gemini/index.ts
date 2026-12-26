@@ -112,12 +112,13 @@ export const generate = async <T>(
       logger.warn('Claude search failed, Gemini asked instead', { error, step: options.step })
     }
   }
+  const signal = AbortSignal.timeout(DEADLINE_MS)
   try {
-    return await answeredOnce<T>(options)
+    return await answeredOnce<T>(options, signal)
   } catch (error) {
     if (!(error instanceof UnreadableAnswer)) throw error
     logger.warn('unreadable Gemini answer, asked again', { error, step: options.step })
-    const { value, usage } = await answeredOnce<T>(options)
+    const { value, usage } = await answeredOnce<T>(options, signal)
     return { value, usage: summedUsage(error.usage, usage) }
   }
 }
@@ -162,8 +163,9 @@ class UnreadableAnswer extends Error {
 
 const answeredOnce = async <T>(
   options: GenerateOptions,
+  signal: AbortSignal,
 ): Promise<{ value: T; usage?: AiStepUsage }> => {
-  const response = await requested(options)
+  const response = await requested(options, signal)
   const usage = capturedUsage(options.step, response, options.grounded === true)
 
   const text = response.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('')
@@ -183,6 +185,12 @@ const answeredOnce = async <T>(
  *  Google's to fix, and the caller's error. A 4xx is ours and is never retried. */
 const TRANSIENT_STATUSES = new Set([500, 503, 504])
 const RETRY_PAUSE_MS = 1000
+
+/** How long one step may wait on Gemini, its retries and their pause included:
+ *  under the 180 s Cloud Run gives a request (infra/function.tf), so a call left
+ *  hanging fails with a name and a stack instead of taking the request with it.
+ *  A step that ran out is never asked again: Google may have billed it. */
+const DEADLINE_MS = 150_000
 
 /** What Google answers once the project's monthly spending cap is spent: a 429
  *  RESOURCE_EXHAUSTED naming the cap, to every call until someone raises it in
@@ -213,7 +221,10 @@ const spendCapOf = (error: unknown): SpendCapReached['spent'] | undefined => {
 /** The key travels in a header, never in the URL: the URL is what a failed
  *  `$fetch` names in its error message, and that message is what Sentry shows
  *  as the issue's title — which is where a query-string key was leaked. */
-const requested = async (options: GenerateOptions): Promise<GeminiResponse> => {
+const requested = async (
+  options: GenerateOptions,
+  signal: AbortSignal,
+): Promise<GeminiResponse> => {
   if (Date.now() < pausedUntil) throw new SpendCapReached(pausedOn)
   const { googleApiKey } = config()
   const url = apiUrlOf(options.model ?? GEMINI_MODEL)
@@ -222,6 +233,7 @@ const requested = async (options: GenerateOptions): Promise<GeminiResponse> => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': googleApiKey },
       body: requestBodyOf(options),
+      signal,
     })
   try {
     const response = await call()

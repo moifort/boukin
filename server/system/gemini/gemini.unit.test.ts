@@ -284,6 +284,26 @@ describe('a call Google could not serve', () => {
     delete globals.$fetch
   })
 
+  test('one deadline bounds the call and its retry', async () => {
+    const calls = failing(503)
+    await generate(asked)
+    const signals = (calls.mock.calls as unknown as [string, RequestInit][]).map(
+      ([, init]) => init.signal,
+    )
+    expect(signals[0]).toBeInstanceOf(AbortSignal)
+    expect(signals[1]).toBe(signals[0])
+  })
+
+  test('a call that ran out of time is not asked again', async () => {
+    failing()
+    const calls = mock(async () => {
+      throw new Error('fetch failed', { cause: new DOMException('Too long', 'TimeoutError') })
+    })
+    globals.$fetch = calls
+    await expect(generate(asked)).rejects.toThrow('fetch failed')
+    expect(calls).toHaveBeenCalledTimes(1)
+  })
+
   test('an overloaded model is asked once more, and its second answer kept', async () => {
     const calls = failing(503)
     expect((await generate(asked)).value).toEqual({ works: [] })
