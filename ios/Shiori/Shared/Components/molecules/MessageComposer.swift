@@ -85,6 +85,7 @@ struct MessageComposer: View {
             let words = step.text ?? ""
             let pace = (step.duration ?? 2) / Double(max(words.count, 1))
             Task {
+                // never cancelled: nothing holds this task, the words end it
                 for character in words {
                     text.append(character)
                     try? await Task.sleep(for: .seconds(pace))
