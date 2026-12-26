@@ -118,14 +118,15 @@ builder.mutationFields((t) => ({
       'a saga the reader does not hold and the book has no author to key it with, or ' +
       'when a reading date is in the future, is one the status does not carry, or two ' +
       'typed together are out of order. A typed date that contradicts a stored one ' +
-      'is kept, and the stored ones follow it: added, started, finished stay in order.',
+      'is kept, and the stored ones follow it: added, started, finished stay in order. ' +
+      'COVER_NOT_AN_IMAGE, with nothing written, when `coverUrl` does not serve an image.',
     args: {
       id: t.arg({ type: 'BookId', required: true }),
       input: t.arg({ type: BookEditInput, required: true }),
     },
     resolve: async (_root, args, context) => {
       const { input } = args
-      const result = await BookUseCase.edit(context.userId, args.id, {
+      const result = await BookUseCase.correct(context.userId, args.id, {
         // Title and format have no absent state, so a null for them is ignored.
         ...(input.title != null ? { title: input.title } : {}),
         // Nor do the reading dates, which follow from the status: moving the
@@ -187,6 +188,9 @@ builder.mutationFields((t) => ({
         .with('not-found', () => notFound('Book not found'))
         .with('no-author', () => badUserInput('A book needs an author to start a new saga'))
         .with('bad-dates', () => badUserInput('These reading dates cannot be true'))
+        .with('not-an-image', () =>
+          domainError('COVER_NOT_AN_IMAGE', 'This address does not lead to an image'),
+        )
         .otherwise((book) => readBack(context.userId, book.id))
     },
   }),

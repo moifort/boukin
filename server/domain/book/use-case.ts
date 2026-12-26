@@ -335,6 +335,15 @@ export namespace BookUseCase {
   export const addFromApp = async (userId: UserId, input: NewBook) =>
     add(userId, await withCatalogueFacts(userId, input))
 
+  /** Correct a record from the edit form. A cover typed there is held to the
+   *  rule of `chooseCover`: an address that serves no image is refused, and
+   *  nothing of the edit is written. */
+  export const correct = async (userId: UserId, bookId: BookId, correction: BookEdit) => {
+    const cover = correction.chosenCover
+    if (cover?.source === 'url' && !(await isImageAt(cover.url))) return 'not-an-image' as const
+    return edit(userId, bookId, correction)
+  }
+
   export const edit = (userId: UserId, bookId: BookId, edit: BookEdit) =>
     withAnalytics(userId, (batch) => BookCommand.edit(userId, bookId, edit, undefined, batch))
 

@@ -85,7 +85,7 @@ export namespace ReleaseUseCase {
     if (release && kept && isDescriptionFresh(kept, now, seed.releasedOn))
       return { release, described: false }
     const edition = seed.language
-    const [described, heard] = await Promise.all([
+    const [described, heard, coverServed] = await Promise.all([
       ScanUseCase.describeShown(userId, releaseEditionOf(seed), appLanguage, {
         watchedIsbn13: seed.isbn13,
         releasedOn: seed.releasedOn,
@@ -94,10 +94,13 @@ export namespace ReleaseUseCase {
       seed.format === 'audiobook' && edition
         ? DiscoveryUseCase.audioEditionOf(seed.title, seed.authors[0], edition)
         : undefined,
+      // `describeRelease` takes the cover as its caller sends it, and what is
+      // kept here is drawn for every reader: only an image is.
+      seed.coverUrl ? isImageAt(seed.coverUrl) : false,
     ])
     if (typeof described === 'string' || 'failed' in described) return described
     const description = releaseDescriptionOf(
-      seed,
+      { ...seed, coverUrl: coverServed ? seed.coverUrl : undefined },
       described,
       typeof heard === 'object' ? heard : undefined,
       kept?.description.book,

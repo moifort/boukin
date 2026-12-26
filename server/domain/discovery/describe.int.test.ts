@@ -50,7 +50,7 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
   publishedCoverOf: async () => undefined,
   isbnCoversOf: async () => ({}),
   otherEditionCoversOf: async () => [],
-  isImageAt: async () => true,
+  isImageAt: async (url: string) => !url.includes('amazon.fr/dp/'),
   isCoverGone: async () => false,
 }))
 // Open Library is a network call: without this mock the test reaches it, or not, depending
@@ -138,6 +138,15 @@ describe('a shown book’s page', () => {
     // Any title can be sent, so the call it pays is the caller's scan.
     expect(spent(reader)).toBe(1)
     expect(searchedAudible).toEqual([])
+  })
+
+  test("keeps no shop's page sent as its cover, for any reader", async () => {
+    const page = { ...(volume as object), coverUrl: 'https://www.amazon.fr/dp/B07NHRJ1QH' } as never
+
+    const description = await DiscoveryUseCase.describeRelease(reader, page, 'fr')
+
+    expect(description).toMatchObject({ book: { title: 'Carl 4' } })
+    expect((description as { book: { coverUrl?: string } }).book.coverUrl).toBeUndefined()
   })
 
   test('is described once for every reader: the next one reads it kept', async () => {
