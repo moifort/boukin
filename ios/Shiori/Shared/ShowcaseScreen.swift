@@ -1317,6 +1317,7 @@ struct ShowcaseScreen: View {
                 AwaitedEditionPage(
                     edition: edition,
                     shown: shown,
+                    storeURL: edition.storeURL,
                     isDescribing: false,
                     sagaVolumes: row.volumes,
                     sagaCurrentId: row.currentId,
@@ -1378,7 +1379,8 @@ struct ShowcaseScreen: View {
             if let suggestion = Showcase.monthlyDiscoveries.suggestions.first {
                 inTab(.home) { NavigationStack {
                     SuggestionPage(
-                        suggestion: suggestion, shown: suggestion.cover, isDescribing: false,
+                        suggestion: suggestion, shown: suggestion.cover, storeURL: suggestion.storeURL,
+                        isDescribing: false,
                         choices: DiscoveryChoices(),
                         // A slow server: the choice is drawn before it answers.
                         onChoice: { _, _ in

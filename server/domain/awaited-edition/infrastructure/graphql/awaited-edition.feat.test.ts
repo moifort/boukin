@@ -50,7 +50,7 @@ mock.module('~/system/identity', () => ({
 const { schema } = await import('~/domain/shared/graphql/schema')
 const { BookUseCase } = await import('~/domain/book/use-case')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
-const { describedFromOf } = await import('~/domain/release/business-rules')
+const { describedFromOf, releaseKeyOf } = await import('~/domain/release/business-rules')
 
 const alice = 'alice' as UserId
 const bob = 'bob' as UserId
@@ -438,6 +438,42 @@ describe('an awaited edition’s release', () => {
     })
     expect(opened.errors).toBeUndefined()
     expect(opened.data?.describeReleaseOf).toEqual(awaited?.release)
+  })
+
+  test('sells an author’s book by the ISBN its description brought, its list knowing none', async () => {
+    const title = 'The Fountainhead'
+    fake.seed('authors', 'ayn-rand', {
+      key: 'ayn-rand',
+      name: 'Ayn Rand',
+      cataloguedAt: new Date(),
+      bibliographies: {
+        fr: { series: [], books: [{ title, language: 'en' }], cataloguedAt: new Date() },
+      },
+    })
+    const key = releaseKeyOf(title, 'Ayn Rand', 'book', 'en')
+    fake.seed('releases', key, {
+      key,
+      descriptions: {
+        fr: {
+          description: {
+            book: { title, synopsis: 'Un architecte.', isbn13: '9780452273337' },
+            narrators: [],
+          },
+          describedAt: new Date(),
+          describedFrom: describedFromOf({ title, language: 'en' } as never),
+        },
+      },
+    })
+
+    const opened = await as(bob)(
+      `mutation { describeReleaseOf(item: { authorWork: { authorKey: "ayn-rand", title: "${title}" } }) { isbn13 storeUrl } }`,
+    )
+
+    expect(opened.errors).toBeUndefined()
+    expect(opened.data?.describeReleaseOf).toEqual({
+      isbn13: '9780452273337',
+      storeUrl: 'https://www.amazon.com/dp/0452273331',
+    })
   })
 
   test('refuses an item named twice, or not at all', async () => {

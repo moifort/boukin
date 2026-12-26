@@ -118,6 +118,9 @@ export type ReleaseView = {
   watched: boolean
   date?: ReleaseDate
   isbn13?: Isbn13
+  /** The ISBN its store sells it under, when it may be ordered: never the
+   *  original's for a translation still awaited, which `isbn13` may be. */
+  storeIsbn13?: Isbn13
   asin?: AudibleAsin
   /** The cover a reader picked for it, drawn before any other. */
   chosenCoverUrl?: CoverUrl
@@ -141,7 +144,7 @@ export type ReleaseView = {
   /** Whether a description that serves as it is was kept: when false, opening
    *  its page describes it. */
   described: boolean
-  /** The edition as the web found it: what its store link is made of. */
+  /** The edition as the web found it. */
   found?: FoundEdition
 }
 

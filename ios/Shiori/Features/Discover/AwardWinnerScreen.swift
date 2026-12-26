@@ -37,6 +37,7 @@ struct AwardWinnerScreen: View {
         AwardWinnerPage(
             winner: viewModel.winner,
             shown: viewModel.shown,
+            storeURL: viewModel.storeURL,
             others: others.filter { $0.id != viewModel.winner.id },
             isDescribing: viewModel.isDescribing,
             sagaVolumes: viewModel.saga.volumes,

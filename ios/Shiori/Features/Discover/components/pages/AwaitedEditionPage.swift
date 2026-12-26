@@ -36,6 +36,8 @@ struct AwaitedEditionPage: View {
     let edition: AwaitedEdition
     /// The edition once described, as a book's page draws it.
     let shown: Book
+    /// Where it is ordered, as its description left it; nil draws no store.
+    let storeURL: URL?
     let isDescribing: Bool
     var added = false
     /// What the "+" made of it, "Envies" and the refusals that shake them.
@@ -59,7 +61,7 @@ struct AwaitedEditionPage: View {
             book: shown,
             releaseDate: edition.date,
             isDescribing: isDescribing,
-            store: edition.storeURL.map { UnownedBookStore(url: $0, isAudible: edition.format == .audiobook) },
+            store: storeURL.map { UnownedBookStore(url: $0, isAudible: edition.format == .audiobook) },
             isAlerted: true,
             state: state,
             stateTag: edition.state == .unannounced && !added ? String(localized: "Pas annoncé") : nil,
@@ -113,7 +115,7 @@ struct AwaitedEditionPage: View {
 
 #Preview("Describing") {
     NavigationStack {
-        AwaitedEditionPage(edition: .preview, shown: AwaitedEdition.preview.cover, isDescribing: true) { _ in }
+        AwaitedEditionPage(edition: .preview, shown: AwaitedEdition.preview.cover, storeURL: nil, isDescribing: true) { _ in }
     }
 }
 
@@ -122,6 +124,7 @@ struct AwaitedEditionPage: View {
         AwaitedEditionPage(
             edition: .previewFromFriend,
             shown: AwaitedEdition.previewFromFriend.cover,
+            storeURL: AwaitedEdition.previewFromFriend.storeURL,
             isDescribing: false
         ) { _ in }
     }
@@ -132,6 +135,7 @@ struct AwaitedEditionPage: View {
         AwaitedEditionPage(
             edition: .preview,
             shown: AwaitedEdition.preview.release.describedForPreview.book(id: "awaited-preview"),
+            storeURL: AwaitedEdition.preview.storeURL,
             isDescribing: false
         ) { _ in }
     }

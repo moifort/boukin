@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { releaseShownOf as winnerShownOf } from '~/domain/award/business-rules'
 import { CoverUrl as CoverUrlOf } from '~/domain/book/primitives'
 import type { CoverUrl, Isbn13 } from '~/domain/book/types'
 import type { ReleaseDescription } from '~/domain/discovery/types'
@@ -250,6 +251,93 @@ describe('releaseViewOf', () => {
       narrators: [],
       subgenres: [],
     })
+  })
+})
+
+describe('the ISBN a release is sold under', () => {
+  const described = (isbn13: string, title: string, language?: string) => ({
+    descriptions: {
+      fr: {
+        ...kept(now, describedFromOf({ title, language } as never)),
+        description: { ...description, book: { ...description.book, isbn13 } } as never,
+      },
+    },
+  })
+  const printed = (language: string, overrides: Partial<ReleaseShown> = {}) =>
+    shown({
+      seed: { title: 'The Fountainhead', authors: ['Ayn Rand'], format: 'book', language } as never,
+      language: 'en',
+      releaseFormat: 'book',
+      state: 'available',
+      watched: false,
+      ...overrides,
+    })
+  const sold = (view: ReleaseShown, isbn13 = '9780452273337') =>
+    releaseViewOf(view, described(isbn13, view.seed.title, view.seed.language), 'fr', now)
+      .storeIsbn13
+
+  test('is its description’s when its list knew none', () => {
+    const found = { title: 'The Fountainhead' } as never
+    expect(sold(printed('en', { found }))).toBe('9780452273337' as Isbn13)
+    // A chart's book, and a winner or a suggestion nobody looked up.
+    expect(sold(printed('en'))).toBe('9780452273337' as Isbn13)
+    expect(sold(printed('en', { state: 'unannounced' }))).toBe('9780452273337' as Isbn13)
+  })
+
+  test('is its description’s for a winner out in the language it was written in', () => {
+    const winner = winnerShownOf({
+      watchKey: 'fountainhead',
+      work: { title: 'The Fountainhead', authors: ['Ayn Rand'], language: 'en' },
+      format: 'book',
+      language: 'en',
+      state: 'available',
+    } as never)
+    expect(winner.seed.language).toBeUndefined()
+    expect(sold(winner)).toBe('9780452273337' as Isbn13)
+  })
+
+  test('is the catalogue’s for a translation, else its description’s in that language', () => {
+    const view = printed('fr', { language: 'fr' })
+    const soldAs = (edition: object, isbn13: string) =>
+      releaseViewOf(
+        view,
+        {
+          ...described(isbn13, view.seed.title, 'fr'),
+          translation: { lookedUpAt: now, edition } as never,
+        },
+        'fr',
+        now,
+      ).storeIsbn13
+    const title = 'La Source vive'
+    expect(soldAs({ title, isbn13: '9782259000000' }, '9782221252055')).toBe(
+      '9782259000000' as Isbn13,
+    )
+    expect(soldAs({ title }, '9782221252055')).toBe('9782221252055' as Isbn13)
+    expect(soldAs({ title }, '9780452273337')).toBeUndefined()
+  })
+
+  test('is the one it was found by before its description’s', () => {
+    const found = { title: 'The Fountainhead', isbn13: '9780451191151' } as never
+    expect(sold(printed('en', { found }))).toBe('9780451191151' as Isbn13)
+    expect(sold(printed('en', { found, state: 'announced' }))).toBe('9780451191151' as Isbn13)
+  })
+
+  test('is never the original’s for a translation', () => {
+    expect(sold(printed('en', { language: 'fr' }))).toBeUndefined()
+    // Found under a title it shares with the original, described by the latter's ISBN.
+    const seed = { title: 'Dune', authors: ['Frank Herbert'], format: 'book' } as never
+    const found = { title: 'Dune' } as never
+    expect(sold(printed('en', { seed, found, language: 'fr' }))).toBeUndefined()
+    expect(sold(printed('en', { seed, found, language: 'fr' }), '9782221252055')).toBe(
+      '9782221252055' as Isbn13,
+    )
+  })
+
+  test('is unknown while the edition is announced or awaited, and for a recording', () => {
+    expect(sold(printed('en', { state: 'announced' }))).toBeUndefined()
+    expect(sold(printed('en', { state: 'unannounced', watched: true }))).toBeUndefined()
+    expect(sold(printed('en', { state: 'unannounced', drawnLanguage: 'en' }))).toBeUndefined()
+    expect(sold(printed('en', { releaseFormat: 'audiobook' }))).toBeUndefined()
   })
 })
 

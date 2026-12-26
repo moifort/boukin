@@ -6269,7 +6269,7 @@ type Release {
   state: AwaitedState!
 
   """
-  Where to get it: the recording’s page on the reader’s Audible store, which the Audible app opens on the title, once the store of its language confirmed it, nothing before; the printed edition’s page on Amazon once its ISBN is known, nothing before. Null until the edition is found.
+  Where to get it: the recording’s page on the reader’s Audible store, which the Audible app opens on the title, once the store of its language confirmed it, nothing before; the printed edition’s page on Amazon once its ISBN is known, from its watch or, once it is out, from its page’s description.
   """
   storeUrl: String
   subgenres: [Subgenre!]!

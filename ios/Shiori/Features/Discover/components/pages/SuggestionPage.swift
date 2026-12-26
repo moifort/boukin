@@ -26,6 +26,8 @@ struct SuggestionPage: View {
     let suggestion: Suggestion
     /// The suggestion once described, as a book's page draws it.
     let shown: Book
+    /// Where it is ordered, as its description left it; nil draws no store.
+    let storeURL: URL?
     let isDescribing: Bool
     /// Its saga's volumes, this book in its place; empty draws no row.
     var sagaVolumes: [SeriesStripItem] = []
@@ -152,7 +154,7 @@ struct SuggestionPage: View {
     }
 
     private var storeLinks: [FactLink] {
-        guard let url = suggestion.storeURL else { return [] }
+        guard let url = storeURL else { return [] }
         return switch suggestion.format {
         case .audiobook: [FactLink(id: "audible", title: "Écouter sur Audible", logo: "audible-logo", url: url)]
         case .book: [FactLink(id: "amazon", title: "Voir sur Amazon", logo: "amazon-logo", url: url)]
@@ -165,6 +167,7 @@ struct SuggestionPage: View {
         SuggestionPage(
             suggestion: .preview,
             shown: Suggestion.preview.cover,
+            storeURL: Suggestion.preview.storeURL,
             isDescribing: true,
             choices: DiscoveryChoices(),
             onChoice: { _, _ in true }
@@ -177,6 +180,7 @@ struct SuggestionPage: View {
         SuggestionPage(
             suggestion: .preview,
             shown: Suggestion.preview.release.describedForPreview.book(id: "suggestion-preview"),
+            storeURL: Suggestion.preview.storeURL,
             isDescribing: false,
             choices: DiscoveryChoices(),
             onChoice: { _, _ in true }

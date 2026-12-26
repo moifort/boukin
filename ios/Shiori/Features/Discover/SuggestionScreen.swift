@@ -38,6 +38,7 @@ struct SuggestionScreen: View {
         SuggestionPage(
             suggestion: viewModel.suggestion,
             shown: viewModel.shown,
+            storeURL: viewModel.storeURL,
             isDescribing: viewModel.isDescribing,
             sagaVolumes: viewModel.saga.volumes,
             isCataloguingSaga: viewModel.saga.isCataloguing,

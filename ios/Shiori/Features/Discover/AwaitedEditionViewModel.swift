@@ -33,6 +33,8 @@ final class AwaitedEditionViewModel {
     /// The saga the server names on the edition, which its description may
     /// only bring: its row is read again when it changes.
     var namedSeriesId: String? { describer.release.series?.id }
+    /// Where it is ordered, which its description may only bring.
+    var storeURL: URL? { describer.release.storeURL }
     var isDescribing: Bool { describer.isDescribing }
     /// The release the page shows: its cover is picked for every reader.
     var releaseKey: String { describer.release.key }

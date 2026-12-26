@@ -25,6 +25,8 @@ struct AwardWinnerPage: View {
     let winner: AwardWinner
     /// The winner once described, as a book's page draws it.
     let shown: Book
+    /// Where it is ordered, as its description left it; nil draws no store.
+    let storeURL: URL?
     /// The winners listed beside it.
     var others: [AwardWinner] = []
     let isDescribing: Bool
@@ -177,7 +179,7 @@ struct AwardWinnerPage: View {
     }
 
     private var storeLinks: [FactLink] {
-        guard let url = winner.storeURL else { return [] }
+        guard let url = storeURL else { return [] }
         return switch winner.format {
         case .audiobook: [FactLink(id: "audible", title: "Écouter sur Audible", logo: "audible-logo", url: url)]
         case .book: [FactLink(id: "amazon", title: "Voir sur Amazon", logo: "amazon-logo", url: url)]
@@ -204,6 +206,7 @@ struct AwardWinnerPage: View {
         AwardWinnerPage(
             winner: .preview,
             shown: AwardWinner.preview.release.describedForPreview.book(id: "award-preview"),
+            storeURL: AwardWinner.preview.storeURL,
             others: [.goncourtPreview],
             isDescribing: false,
             choices: DiscoveryChoices(),
@@ -217,6 +220,7 @@ struct AwardWinnerPage: View {
         AwardWinnerPage(
             winner: .goncourtPreview,
             shown: AwardWinner.goncourtPreview.cover,
+            storeURL: AwardWinner.goncourtPreview.storeURL,
             isDescribing: false,
             choices: DiscoveryChoices(),
             onChoice: { _, _ in true }
@@ -229,6 +233,7 @@ struct AwardWinnerPage: View {
         AwardWinnerPage(
             winner: .preview,
             shown: AwardWinner.preview.cover,
+            storeURL: AwardWinner.preview.storeURL,
             isDescribing: true,
             choices: DiscoveryChoices(),
             onChoice: { _, _ in true }
