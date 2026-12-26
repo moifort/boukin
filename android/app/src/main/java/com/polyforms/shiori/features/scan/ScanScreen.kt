@@ -48,7 +48,9 @@ import kotlinx.coroutines.launch
 /** How a scan starts: on the camera, or on a photo, a title or a link already given. */
 sealed interface ScanStart {
     data object Camera : ScanStart
-    data class Photo(val jpeg: ByteArray) : ScanStart
+
+    /** Read once the scan is open, behind its analysis; null when the phone cannot read the photo. */
+    class Photo(val jpeg: suspend () -> ByteArray?) : ScanStart
     data class Title(val title: String) : ScanStart
     data class Link(val link: String) : ScanStart
 
@@ -59,6 +61,9 @@ sealed interface ScanStart {
             is Title -> BookOrigin.Kind.SEARCH
             is Link -> BookOrigin.Kind.SHARE
         }
+
+    /** Whether the pass begins on the viewfinder: the other starts bring what to analyse with them. */
+    val opensCamera: Boolean get() = this is Camera
 }
 
 /** A cover scan, from the camera to the book added. */
@@ -81,7 +86,7 @@ fun ScanScreen(
     // In the phone's scheme; the camera and the analysis stay on black (below).
     com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
-        val viewModel = remember { ScanViewModel(client, origin ?: start.origin) }
+        val viewModel = remember { ScanViewModel(client, origin ?: start.origin, start.opensCamera) }
         // What was just done, said over the screen whose button did it.
         var confirmation by remember { mutableStateOf<Confirmation?>(null) }
         // Says what was done over the review, where its button was, and moves on only once the word
@@ -117,7 +122,8 @@ fun ScanScreen(
         LaunchedEffect(Unit) {
             when (start) {
                 ScanStart.Camera -> Unit
-                is ScanStart.Photo -> viewModel.capture(start.jpeg)
+                // Closed while the photo is read, the scan is cancelled: no analysis is paid for.
+                is ScanStart.Photo -> start.jpeg()?.let { viewModel.capture(it) } ?: viewModel.photoIsUnreadable()
                 is ScanStart.Title -> viewModel.lookUpTitle(start.title)
                 is ScanStart.Link -> viewModel.lookUp(start.link)
             }
