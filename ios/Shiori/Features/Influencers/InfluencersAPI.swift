@@ -134,7 +134,7 @@ private extension InfluencerPage {
     }
 }
 
-private extension SocialPlatform {
+extension SocialPlatform {
     init(_ platform: ShioriGraphQL.SocialPlatform) {
         switch platform {
         case .tiktok: self = .tiktok

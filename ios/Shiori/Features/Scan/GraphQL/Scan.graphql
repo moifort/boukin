@@ -83,8 +83,9 @@ fragment ScannedBookRecord on ScanResult {
   language
   coverUrl
   # Who posted a shared screenshot (a TikTok handle, a channel), offered as
-  # the book's recommender.
+  # the book's recommender, and the network it was posted on.
   postedBy
+  postedOn
   series {
     id
     name

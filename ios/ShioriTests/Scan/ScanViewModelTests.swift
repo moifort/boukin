@@ -131,6 +131,29 @@ struct ScanViewModelTests {
         #expect(calls.all == ["add series=none", "file", "rate 5", "heart"])
     }
 
+    @Test func theNetworkOfAScreenshotFollowsItsAccountAlone() {
+        var scanned = ScannedBook.preview
+        scanned.postedBy = "@lecturesdelea"
+        scanned.postedOn = .tiktok
+        var draft = scanned.asDraft
+        #expect(draft.recommendation?.recommenderName == "@lecturesdelea")
+        #expect(draft.recommendedOn == .tiktok)
+
+        // Words added keep the account, and so its network.
+        draft.correct(recommendation: BookRecommendation(recommenderName: "@lecturesdelea", comment: "À lire."))
+        #expect(draft.recommendedOn == .tiktok)
+
+        // Somebody else named was not on the screenshot.
+        draft.correct(recommendation: BookRecommendation(recommenderName: "Camille"))
+        #expect(draft.recommendation?.recommenderName == "Camille")
+        #expect(draft.recommendedOn == nil)
+
+        // Nor does it outlive the recommendation taken away.
+        draft = scanned.asDraft
+        draft.correct(recommendation: nil)
+        #expect(draft.recommendedOn == nil)
+    }
+
     @Test func refusedAddSaysSo() async {
         var client = ScanClient.preview
         client.add = { _ in throw Boom() }

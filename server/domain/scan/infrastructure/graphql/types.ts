@@ -7,6 +7,7 @@ import {
 import { BookType } from '~/domain/book/infrastructure/graphql/types'
 import { BookQuery } from '~/domain/book/query'
 import { DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
+import { SocialPlatformEnum } from '~/domain/influencer/infrastructure/graphql/enums'
 import { PublicRatingType } from '~/domain/public-rating/infrastructure/graphql/types'
 import { PublicRatingUseCase } from '~/domain/public-rating/use-case'
 import type {
@@ -126,6 +127,14 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
         'platform: the handle as shown (`@lecturesdelea`) or the channel. Null on a plain ' +
         'cover photo and when it was not legible. The app offers it as the recommender.',
       resolve: (result) => result.postedBy ?? null,
+    }),
+    postedOn: t.field({
+      type: SocialPlatformEnum,
+      nullable: true,
+      description:
+        'The network the screenshot was posted on, which the app draws beside `postedBy`. ' +
+        'Null without `postedBy` and when the interface did not tell.',
+      resolve: (result) => result.postedOn ?? null,
     }),
     publicRating: t.field({
       type: PublicRatingType,

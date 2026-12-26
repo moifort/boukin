@@ -6489,6 +6489,11 @@ type ScanResult {
   postedBy: PersonName
 
   """
+  The network the screenshot was posted on, which the app draws beside `postedBy`. Null without `postedBy` and when the interface did not tell.
+  """
+  postedOn: SocialPlatform
+
+  """
   What readers make of the book, as Amazon rates its most rated edition — a recording as Audible’s listeners rate it. Capped at 1.5 s so a slow store never stalls a scan; new clients ask `publicRating` after opening the review.
   """
   publicRating: PublicRating @deprecated(reason: "Load the community rating asynchronously via `publicRating` once the review opens so scans never wait on store searches.")

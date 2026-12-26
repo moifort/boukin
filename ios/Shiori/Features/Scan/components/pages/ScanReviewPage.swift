@@ -390,7 +390,7 @@ struct ScanReviewPage: View {
         }
         .sheet(isPresented: $editsRecommendation) {
             RecommendationSheet(current: draft.recommendation, isDraft: true) { recommendation in
-                withAnimation { draft.recommendation = recommendation }
+                withAnimation { draft.correct(recommendation: recommendation) }
                 return nil
             }
         }
@@ -540,12 +540,20 @@ struct ScanReviewPage: View {
                 id: "recommendation",
                 title: "Conseillé par",
                 value: recommendation.recommenderName ?? recommendation.comment,
+                logo: network,
                 isWide: true,
                 showsChevron: true,
                 action: { editsRecommendation = true }
             ))
         }
         return tiles
+    }
+
+    /// The network the shared screenshot was posted on. Nil for one the scan
+    /// did not recognize.
+    private var network: FactLogo? {
+        guard let platform = draft.recommendedOn, let logo = platform.logo, let name = platform.name else { return nil }
+        return FactLogo(asset: logo, name: name)
     }
 
     /// What the book is and how the reader holds it, as the book's page says
@@ -785,7 +793,8 @@ private extension BookCorrection.Change {
                 title: "Le Nom du vent",
                 authors: ["Patrick Rothfuss"],
                 genre: .fantasy,
-                recommendation: BookRecommendation(recommenderName: "@lecturesdelea")
+                recommendation: BookRecommendation(recommenderName: "@lecturesdelea"),
+                recommendedOn: .tiktok
             ),
             isSaving: false
         ) { _ in }

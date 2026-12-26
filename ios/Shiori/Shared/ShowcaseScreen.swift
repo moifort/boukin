@@ -1538,10 +1538,11 @@ private enum ReviewShowcase {
     }()
 
     /// A TikTok screenshot shared, after `-showcase-review shared`: who
-    /// posted it is offered as the recommender.
+    /// posted it is offered as the recommender, under the network's logo.
     static let shared: BookDraft = {
         var draft = scanned
         draft.recommendation = BookRecommendation(recommenderName: "@lecturesdelea")
+        draft.recommendedOn = .tiktok
         return draft
     }()
 
