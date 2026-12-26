@@ -161,6 +161,33 @@ describe('what a reader makes of a saga', () => {
     expect(fake.docReads - before.docs).toBe(1)
     expect(fake.queryReads - before.queries).toBe(0)
   })
+
+  test('deduplicates repeated single-saga lookups within one request and evicts on write', async () => {
+    const foundation = SagaKey('foundation--asimov')
+    await SeriesOpinionCommand.rate(reader, dune, StarRating(3))
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+
+    const [a, b, c] = await Promise.all([
+      SeriesOpinionQuery.of(reader, dune),
+      SeriesOpinionQuery.of(reader, dune),
+      SeriesOpinionQuery.of(reader, foundation),
+    ])
+
+    expect(a).toMatchObject({ rating: StarRating(3) })
+    expect(b).toMatchObject({ rating: StarRating(3) })
+    expect(c).toBeUndefined()
+    // Two distinct keys read once each, not three reads.
+    expect(fake.docReads - before.docs).toBe(2)
+    expect(fake.queryReads - before.queries).toBe(0)
+
+    // Writing a new rating evicts the per-key memo in the same request.
+    await SeriesOpinionCommand.rate(reader, dune, StarRating(5))
+    expect(await SeriesOpinionQuery.of(reader, dune)).toMatchObject({ rating: StarRating(5) })
+
+    await SeriesOpinionCommand.deleteAllForUser(reader)
+    expect(await SeriesOpinionQuery.of(reader, dune)).toBeUndefined()
+  })
 })
 
 describe('deleting an account', () => {

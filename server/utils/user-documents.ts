@@ -8,6 +8,7 @@ import {
 import {
   compositeId,
   deleteAllOwnedBy,
+  findDocumentsPerRequest,
   transactionally,
   withoutAbsentFields,
 } from '~/utils/firestore'
@@ -93,8 +94,20 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
 }) => {
   const idOf = (userId: T['userId'], key: string) => compositeId(userId, key)
   const allCacheKey = (userId: T['userId']) => `${cacheTag}:all:${userId}`
-  const forget = (userId: T['userId']) => {
-    if (cacheTag) evictFromRequestCache(allCacheKey(userId))
+  const oneCacheKeyOf = (id: string) => `${cacheTag}:one:${id}`
+  const oneKeysCacheKey = (userId: T['userId']) => `${cacheTag}:one-keys:${userId}`
+  const forget = (userId: T['userId'], key?: string) => {
+    if (!cacheTag) return
+    evictFromRequestCache(allCacheKey(userId))
+    if (key !== undefined) {
+      evictFromRequestCache(oneCacheKeyOf(idOf(userId, key)))
+      return
+    }
+    if (isInRequestCache(oneKeysCacheKey(userId))) {
+      for (const id of memoizedPerRequest(oneKeysCacheKey(userId), () => new Set<string>()))
+        evictFromRequestCache(oneCacheKeyOf(id))
+      evictFromRequestCache(oneKeysCacheKey(userId))
+    }
   }
   const readAll = async (userId: T['userId']): Promise<T[]> =>
     (await collection().where('userId', '==', userId).get()).docs.map((doc) => doc.data())
@@ -108,18 +121,25 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
     findAllByUser,
 
     findOne: async (userId: T['userId'], key: string): Promise<T | undefined> => {
-      if (cacheTag && isInRequestCache(allCacheKey(userId)))
-        return (await findAllByUser(userId)).find((document) => keyOf(document) === key)
+      if (cacheTag) {
+        if (isInRequestCache(allCacheKey(userId)))
+          return (await findAllByUser(userId)).find((document) => keyOf(document) === key)
+        const id = idOf(userId, key)
+        memoizedPerRequest(oneKeysCacheKey(userId), () => new Set<string>()).add(id)
+        const [found] = await findDocumentsPerRequest(collection(), [id], oneCacheKeyOf)
+        return found
+      }
       return (await collection().doc(idOf(userId, key)).get()).data()
     },
 
     /** Enlisted in the caller's batch when it gives one. */
     save: async (document: T, batch?: WriteBatch): Promise<T> => {
-      const ref = collection().doc(idOf(document.userId, keyOf(document)))
+      const key = keyOf(document)
+      const ref = collection().doc(idOf(document.userId, key))
       const data = withoutAbsentFields(document)
       if (batch) batch.set(ref, data)
       else await ref.set(data)
-      forget(document.userId)
+      forget(document.userId, key)
       return document
     },
 
@@ -127,7 +147,7 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
       const ref = collection().doc(idOf(userId, key))
       if (batch) batch.delete(ref)
       else await ref.delete()
-      forget(userId)
+      forget(userId, key)
     },
 
     removeAllByUser: async (userId: T['userId']): Promise<void> => {
