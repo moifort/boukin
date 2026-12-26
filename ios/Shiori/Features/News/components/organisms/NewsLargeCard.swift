@@ -336,13 +336,14 @@ struct NewsPersonPill: View {
     let shelves = NewsShelves(
         released: NewsFeedLayout.released(releases: UpcomingRelease.releasedPreviews, narrator: [.preview], format: nil),
         moves: NewsFeedLayout.friendSections(events: FeedEvent.previews).flatMap(\.moves),
+        liked: Array(FeedEvent.likedPreviews.prefix(2)),
         upcoming: UpcomingRelease.previews,
         today: .now,
         calendar: .current
     )
     ScrollView {
         VStack(spacing: 16) {
-            ForEach((shelves.loves + shelves.series).prefix(3)) { item in
+            ForEach((shelves.liked + shelves.series).prefix(3)) { item in
                 NewsLargeCard(item: item) { _ in }
             }
         }

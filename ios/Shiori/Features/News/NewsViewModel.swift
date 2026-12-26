@@ -17,6 +17,8 @@ final class NewsViewModel {
     private var generation = 0
 
     private(set) var events: [FeedEvent] = []
+    /// « Préférés des amis », in the server's order.
+    private(set) var liked: [FeedEvent] = []
     /// Another page of moves exists on the server.
     private var moreOnServer = false
     private var cursor: String?
@@ -68,6 +70,7 @@ final class NewsViewModel {
     /// What the tab opens on: the feed's first page and everything around it.
     private struct Snapshot: Codable {
         let events: [FeedEvent]
+        var liked: [FeedEvent] = []
         let releases: [UpcomingRelease]
         let yearReleases: [UpcomingRelease]
         let narratorNews: [NarratorNews]
@@ -86,11 +89,12 @@ final class NewsViewModel {
     init(client: NewsClient, caching: Bool = true) {
         self.client = client
         defaults = caching ? .standard : nil
-        cache = caching ? SnapshotCache<Snapshot>("news", version: 6) : nil
+        cache = caching ? SnapshotCache<Snapshot>("news", version: 7) : nil
         friendsSeenAt = defaults?.object(forKey: Self.friendsSeenKey) as? Date
         ringsSeenAt = friendsSeenAt
         if let snapshot = cache?.read() {
             events = snapshot.events
+            liked = snapshot.liked
             releases = snapshot.releases
             yearReleases = snapshot.yearReleases
             narratorNews = snapshot.narratorNews
@@ -107,6 +111,7 @@ final class NewsViewModel {
         NewsAgenda(
             released: NewsFeedLayout.released(releases: yearReleases, narrator: narratorNews, format: nil, now: now),
             events: shownEvents,
+            liked: liked,
             upcoming: calendar(now: now).dated,
             announced: releases,
             wishlist: wishlistReleases,
@@ -191,7 +196,7 @@ final class NewsViewModel {
         defer { if token == generation { isLoading = false } }
         let client = client
         async let silenced = client.alertsSilenced()
-        let (first, dated, voices, year, winners, discoveries, wishlist, charts) = await fetchOpening()
+        let (first, favourites, dated, voices, year, winners, discoveries, wishlist, charts) = await fetchOpening()
         guard token == generation else { return }
         // Over news already on screen, what changed slides into place rather
         // than the whole page redrawing at once.
@@ -203,6 +208,7 @@ final class NewsViewModel {
                 moreOnServer = first.hasMore
                 errorMessage = nil
             }
+            if case let .success(favourites) = favourites { liked = favourites }
             if case let .success(dated) = dated { releases = dated }
             if case let .success(voices) = voices { narratorNews = voices }
             if case let .success(year) = year { yearReleases = year }
@@ -217,6 +223,7 @@ final class NewsViewModel {
             let message = reportError(error)
             if events.isEmpty { errorMessage = message }
         }
+        if case let .failure(error) = favourites, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = dated, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = year, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = wishlist, !isCancellation(error) { reportError(error) }
@@ -533,6 +540,7 @@ final class NewsViewModel {
         guard let cache else { return }
         let snapshot = Snapshot(
             events: Array(events.prefix(Self.pageSize)),
+            liked: liked,
             releases: releases,
             yearReleases: yearReleases,
             narratorNews: narratorNews,
@@ -547,6 +555,7 @@ final class NewsViewModel {
     /// Every section of the opening, each told apart as answered or failed.
     private typealias Opening = (
         feed: Result<CursorPage<FeedEvent>, Error>,
+        liked: Result<[FeedEvent], Error>,
         upcoming: Result<[UpcomingRelease], Error>,
         narratorNews: Result<[NarratorNews], Error>,
         yearReleases: Result<[UpcomingRelease], Error>,
@@ -565,20 +574,21 @@ final class NewsViewModel {
             switch await capture({ try await opening(Self.pageSize) }) {
             case let .success(found):
                 return (
-                    .success(found.feed), .success(found.upcoming), .success(found.narratorNews),
+                    .success(found.feed), .success(found.liked), .success(found.upcoming), .success(found.narratorNews),
                     .success(found.yearReleases), .success(found.awards), .success(found.discoveries),
                     .success(found.wishlistReleases), .success(found.acclaimed)
                 )
             case let .failure(error) where !GraphQLHelpers.answeredWithErrors(error):
                 return (
                     .failure(error), .failure(error), .failure(error), .failure(error), .failure(error), .failure(error),
-                    .failure(error), .failure(error)
+                    .failure(error), .failure(error), .failure(error)
                 )
             case .failure:
                 break
             }
         }
         async let page = capture { try await client.feed(nil, Self.pageSize) }
+        async let favourites = capture { try await client.friendsLiked() }
         async let upcoming = capture { try await client.upcoming() }
         async let narrated = capture { try await client.narratorNews() }
         async let released = capture { try await client.yearReleases() }
@@ -586,7 +596,7 @@ final class NewsViewModel {
         async let picks = capture { try await client.discoveries() }
         async let wishlist = capture { try await client.wishlistReleases() }
         async let charts = capture { try await client.acclaimed() }
-        return await (page, upcoming, narrated, released, prizes, picks, wishlist, charts)
+        return await (page, favourites, upcoming, narrated, released, prizes, picks, wishlist, charts)
     }
 
     private func capture<T: Sendable>(_ work: @Sendable () async throws -> T) async -> Result<T, Error> {

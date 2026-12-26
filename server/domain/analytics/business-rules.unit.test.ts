@@ -1016,6 +1016,35 @@ describe('the reading challenge', () => {
     expect(shelf.readPerYear).toEqual([{ year: 2026, count: 1 }])
   })
 
+  test('keeps the books liked, hearts and four stars or more, the latest verdict first', () => {
+    const on = (date: string) => new Date(`${date}T10:00:00.000Z`)
+    const shelf = sharedShelfOf(
+      [
+        book('four', {
+          finishedAt: on('2026-03-01'),
+          rating: StarRating(4),
+          ratedAt: on('2026-03-02'),
+        }),
+        book('loved', {
+          finishedAt: on('2026-04-01'),
+          favorite: true,
+          favoritedAt: on('2026-04-02'),
+        }),
+        book('three', { finishedAt: on('2026-05-01'), rating: StarRating(3.5) }),
+        book('secret', { finishedAt: on('2026-06-01'), rating: StarRating(5), hidden: true }),
+      ],
+      paris,
+    )
+
+    expect(
+      shelf.liked.map(({ at, hearted, rating, book: { id } }) => ({ at, hearted, rating, id })),
+    ).toEqual([
+      { at: on('2026-04-01'), hearted: true, rating: undefined, id: BookId('loved') },
+      { at: on('2026-03-01'), hearted: false, rating: StarRating(4), id: BookId('four') },
+    ])
+    expect(shelf.favoriteCount).toBe(1)
+  })
+
   test('reads this year off the shelf, and nothing on a year with no book', () => {
     const shelf = sharedShelfOf(
       [book('a', { finishedAt: new Date('2025-03-01T10:00:00.000Z') })],

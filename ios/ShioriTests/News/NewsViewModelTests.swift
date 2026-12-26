@@ -114,6 +114,7 @@ struct NewsViewModelTests {
         client.opening = { limit in
             NewsOpening(
                 feed: CursorPage(FeedEvent.previews, limit: limit, after: nil, cursor: \.id),
+                liked: FeedEvent.likedPreviews,
                 upcoming: UpcomingRelease.previews,
                 yearReleases: UpcomingRelease.previews,
                 narratorNews: [.preview],
@@ -126,6 +127,7 @@ struct NewsViewModelTests {
         await viewModel.load()
 
         #expect(viewModel.events.count == FeedEvent.previews.count)
+        #expect(viewModel.liked == FeedEvent.likedPreviews)
         #expect(viewModel.narratorNews.count == 1)
         #expect(viewModel.errorMessage == nil)
     }
@@ -142,6 +144,7 @@ struct NewsViewModelTests {
 
         #expect(viewModel.narratorNews.isEmpty)
         #expect(viewModel.events.count == FeedEvent.previews.count)
+        #expect(viewModel.liked == FeedEvent.likedPreviews)
         #expect(viewModel.releases.count == UpcomingRelease.previews.count)
     }
 

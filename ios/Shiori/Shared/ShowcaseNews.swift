@@ -9,6 +9,7 @@ extension Showcase {
     static var newsOpening: NewsOpening {
         NewsOpening(
             feed: CursorPage(items: recommendedEvents + newsEvents, hasMore: false, endCursor: nil),
+            liked: newsLiked,
             upcoming: newsUpcoming,
             yearReleases: newsReleased,
             narratorNews: [newsNarrator],
@@ -39,34 +40,46 @@ extension Showcase {
         ]
     }
 
+    private static func event(
+        _ friendId: String, _ name: String, _ hero: AvatarHero, _ kind: FeedEventKind, _ slug: String,
+        _ title: String, _ author: String, _ format: BookFormat = .book, days: Double, rating: Double? = nil
+    ) -> FeedEvent {
+        FeedEvent(
+            id: "\(friendId)~\(kind.rawValue)~\(slug)", kind: kind, at: daysAgo(days),
+            friendId: friendId, friendName: name, avatarHero: hero, bookId: "\(friendId)-\(slug)",
+            title: title, authors: [author], format: format, language: language, coverURL: cover(slug),
+            rating: rating, alsoStartedBy: 0, inLibrary: false
+        )
+    }
+
+    private static let lea = local("Léa", "Emma")
+    private static let hugo = local("Hugo", "Jack")
+    private static let camille = local("Camille", "Chloe")
+
+    /// What the friends liked, hearts and stars, older than the headlines
+    /// reach, so no cover shows twice on the page's first screens.
+    static var newsLiked: [FeedEvent] {
+        [
+            event("lea", lea, .katniss, .loved, "sorceleur-01", local("Le Dernier Vœu", "The Last Wish"),
+                  "Andrzej Sapkowski", days: 22, rating: 5),
+            event("camille", camille, .alice, .finished, "station-eleven", "Station Eleven",
+                  "Emily St. John Mandel", days: 24, rating: 4.5),
+            event("hugo", hugo, .kvothe, .loved, "dune", "Dune", "Frank Herbert", days: 26, rating: 5),
+            event("lea", lea, .katniss, .finished, "leviathan", local("L'Éveil du Léviathan", "Leviathan Wakes"),
+                  "James S. A. Corey", days: 28, rating: 4),
+        ]
+    }
+
     /// What the friends did lately: each friend's latest move a book of its
-    /// own, their coups de cœur older than the headlines reach, so no cover
-    /// shows twice on the page's first screens.
+    /// own.
     private static var newsEvents: [FeedEvent] {
-        func event(
-            _ friendId: String, _ name: String, _ hero: AvatarHero, _ kind: FeedEventKind, _ slug: String,
-            _ title: String, _ author: String, _ format: BookFormat = .book, days: Double, rating: Double? = nil
-        ) -> FeedEvent {
-            FeedEvent(
-                id: "\(friendId)~\(kind.rawValue)~\(slug)", kind: kind, at: daysAgo(days),
-                friendId: friendId, friendName: name, avatarHero: hero, bookId: "\(friendId)-\(slug)",
-                title: title, authors: [author], format: format, language: language, coverURL: cover(slug),
-                rating: rating, alsoStartedBy: 0, inLibrary: false
-            )
-        }
-        let lea = local("Léa", "Emma"), hugo = local("Hugo", "Jack"), camille = local("Camille", "Chloe")
-        return [
+        [
             event("lea", lea, .katniss, .finished, "horde-du-contrevent",
                   local("La Horde du Contrevent", "The Wind Chasers"), "Alain Damasio", days: 1.3, rating: 5),
             event("hugo", hugo, .kvothe, .started, "neuromancien", local("Neuromancien", "Neuromancer"),
                   "William Gibson", days: 1.6),
             event("camille", camille, .alice, .started, "rama", local("Rendez-vous avec Rama", "Rendezvous with Rama"),
                   "Arthur C. Clarke", days: 2.2),
-            event("lea", lea, .katniss, .loved, "sorceleur-01", local("Le Dernier Vœu", "The Last Wish"),
-                  "Andrzej Sapkowski", days: 22, rating: 5),
-            event("camille", camille, .alice, .loved, "station-eleven", "Station Eleven",
-                  "Emily St. John Mandel", days: 24, rating: 5),
-            event("hugo", hugo, .kvothe, .loved, "dune", "Dune", "Frank Herbert", days: 26, rating: 5),
         ]
     }
 

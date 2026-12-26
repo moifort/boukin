@@ -32,7 +32,7 @@ enum NewsAction {
 
 /// The Découvrir tab, pure: only books the reader does not hold yet. What
 /// the follows announce, "Sorties à venir", each day in a leaf on its cover;
-/// the year's prizes, one winner a page; the friends' coups de cœur; the new
+/// the year's prizes, one winner a page; what the friends liked; the new
 /// books of the favourite authors and narrators. Every rail is left out when
 /// empty.
 struct NewsPage: View {
@@ -103,7 +103,7 @@ struct NewsPage: View {
     /// days, the friends' other moves — does not fill it.
     private var isBlank: Bool {
         let shelves = agenda.shelves
-        return agenda.prizes.isEmpty && agenda.acclaimed.isEmpty && shelves.upcoming.isEmpty && shelves.loves.isEmpty
+        return agenda.prizes.isEmpty && agenda.acclaimed.isEmpty && shelves.upcoming.isEmpty && shelves.liked.isEmpty
             && shelves.authors.isEmpty && shelves.narrators.isEmpty
     }
 
@@ -111,7 +111,7 @@ struct NewsPage: View {
     /// rail shown.
     private var backdropCard: NewsCard? {
         let shelves = agenda.shelves
-        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? agenda.acclaimed.first ?? shelves.loves.first?.card
+        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? agenda.acclaimed.first ?? shelves.liked.first?.card
             ?? shelves.authors.first?.card ?? shelves.narrators.first?.card
     }
 
@@ -136,8 +136,8 @@ struct NewsPage: View {
             )
                 .accessibilityIdentifier("discover-acclaimed")
         }
-        if !shelves.loves.isEmpty {
-            NewsShelf(title: "Coups de cœur des amis", items: shelves.loves, wished: wished, onAction: onAction)
+        if !shelves.liked.isEmpty {
+            NewsShelf(title: "Préférés des amis", items: shelves.liked, wished: wished, onAction: onAction)
         }
         if !shelves.authors.isEmpty {
             NewsShelf(title: "Auteurs préférés", items: shelves.authors, onMore: { act(.openLibrary(.authors(.loved))) }, wished: wished, onAction: onAction)
@@ -540,6 +540,7 @@ private struct NewsPagePreview: View {
                 format: nil
             ),
             events: events,
+            liked: events.isEmpty ? [] : FeedEvent.likedPreviews,
             upcoming: ReleaseCalendar(releases: UpcomingRelease.previews, now: .now).dated,
             announced: UpcomingRelease.previews,
             suggestions: MonthlyDiscoveries.preview.suggestions,

@@ -13,6 +13,7 @@ import { NarratorQuery } from '~/domain/narrator/query'
 import {
   feedEventsOf,
   feedPageOf,
+  likedEventsOf,
   mergedFeed,
   narratedWorksOf,
   recommendedEventsOf,
@@ -23,13 +24,16 @@ import {
   withReleaseViewsOf,
   yearReleasesOf,
 } from '~/domain/news/business-rules'
-import type { FeedPage, NarratorNews, UpcomingRelease } from '~/domain/news/types'
+import type { FeedEvent, FeedPage, NarratorNews, UpcomingRelease } from '~/domain/news/types'
 import { RecommendationUseCase } from '~/domain/recommendation/use-case'
 import { releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import { memoizedPerRequest } from '~/system/request-cache'
+
+/** How many covers « Préférés des amis » shows. */
+const LIKED_SHOWN = 10
 
 export namespace NewsUseCase {
   /** One page of what the reader's friends did lately, newest first: the
@@ -42,7 +46,7 @@ export namespace NewsUseCase {
     now = new Date(),
   ): Promise<FeedPage> => {
     const [friends, library, received] = await Promise.all([
-      FriendshipUseCase.friends(userId),
+      friendsOf(userId),
       BookQuery.shelf(userId),
       RecommendationUseCase.received(userId, {}, now),
     ])
@@ -51,6 +55,13 @@ export namespace NewsUseCase {
       limit,
       after,
     )
+  }
+
+  /** The books the reader's friends liked that the reader does not hold. The
+   *  same reads as the feed, shared with it within one request. */
+  export const friendsLiked = async (userId: UserId): Promise<FeedEvent[]> => {
+    const [friends, library] = await Promise.all([friendsOf(userId), BookQuery.shelf(userId)])
+    return likedEventsOf(friends, shelfKeysOf(library), LIKED_SHOWN)
   }
 
   /** Everything announced across the sagas the reader follows, the authors they
@@ -126,6 +137,12 @@ export namespace NewsUseCase {
     })
   }
 }
+
+/** The reader's friends and their shared shelves, read once a request: the
+ *  feed and the books they liked are both drawn from them, in the one opening
+ *  request, and a shelf out of date is rebuilt once for the two. */
+const friendsOf = (userId: UserId) =>
+  memoizedPerRequest(`news-friends:${userId}`, () => FriendshipUseCase.friends(userId))
 
 /** The shared releases the entries are kept under, in one getAll — the ones
  *  the awaited editions already read this request come from its cache — and

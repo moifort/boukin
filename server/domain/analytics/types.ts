@@ -160,9 +160,9 @@ export type SharedShelf = {
   toReadCount: number
   /** The book most recently started, for the friends list to name. */
   readingTitle?: BookTitle
-  /** The hearted books, most recently touched first — what the Découvrir tab
-   *  offers to the reader's friends. */
-  favorites: SharedFavorite[]
+  /** The books they liked, hearted or given four stars or more, the latest
+   *  verdict first: what Découvrir offers to the reader's friends. */
+  liked: SharedLiked[]
   /** The books finished each year, in the reader's time zone, the years with
    *  none left out: what the friends' reading challenge ranks them by. Absent
    *  on a view stored before the challenge existed. */
@@ -192,6 +192,15 @@ export type SharedActivity = {
   rating?: StarRating
 }
 
+/** One book a friend liked, on the day their verdict counts from. */
+export type SharedLiked = {
+  at: Date
+  book: SharedFavorite
+  /** Whether they hearted it: else its stars alone say they liked it. */
+  hearted: boolean
+  rating?: StarRating
+}
+
 /** The shared shelf read against today: the challenge's figure is derived at
  *  read time, as every figure that depends on the calendar. */
 export type SharedShelfToday = SharedShelf & {
@@ -199,7 +208,7 @@ export type SharedShelfToday = SharedShelf & {
   readThisYear: number
 }
 
-/** A book as a friend's screen draws it from the stored view: a hearted one on
+/** A book as a friend's screen draws it from the stored view: one they liked on
  *  the Découvrir tab, one that moved lately on the friends list. */
 export type SharedFavorite = {
   id: BookId

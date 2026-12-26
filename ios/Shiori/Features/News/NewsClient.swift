@@ -35,6 +35,8 @@ struct NewsClient: Sendable {
     /// server reads the library once for all of them. Nil, or a field in
     /// error, and each section is asked alone through the closures above.
     var opening: (@Sendable (_ limit: Int) async throws -> NewsOpening)? = nil
+    /// What the friends liked, asked alone when the opening fails.
+    var friendsLiked: @Sendable () async throws -> [FeedEvent] = { [] }
     /// What the wish list rail shows, asked alone when the opening fails.
     var wishlistReleases: @Sendable () async throws -> [UpcomingRelease] = { [] }
     /// A discovery or a prize onto the wish list.
@@ -81,6 +83,7 @@ extension NewsClient {
         awards: { try await AwardsAPI.sections(format: .book) },
         discoveries: { try await SuggestionsAPI.monthly(format: .book, lookUp: false).suggestions },
         opening: { try await NewsAPI.opening(limit: $0) },
+        friendsLiked: { try await NewsAPI.friendsLiked() },
         wishlistReleases: { try await NewsAPI.wishlistReleases() },
         wishDiscovery: { draft, origin in try await WishlistAPI.wish(draft, origin: origin).id },
         removeWish: { try await WishlistAPI.remove(id: $0) },
@@ -111,6 +114,7 @@ extension NewsClient {
         alertsSilenced: { false },
         awards: { AwardSection.previews },
         discoveries: { MonthlyDiscoveries.preview.suggestions },
+        friendsLiked: { FeedEvent.likedPreviews },
         wishlistReleases: { UpcomingRelease.wishlistPreviews },
         acclaimed: { AcclaimedBook.previews }
     )

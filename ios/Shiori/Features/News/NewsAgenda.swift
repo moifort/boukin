@@ -194,11 +194,13 @@ struct NewsAgenda: Hashable, Sendable {
     ///   - upcoming: what is announced for a day, the strip's days to come.
     ///   - announced: everything announced, dated or not, for the shelves;
     ///     `upcoming` when nil.
+    ///   - liked: what the friends liked, in the server's order.
     ///   - wishlist: the wish list rail, in the server's order.
     ///   - dismissed: cards turned down this session, gone at once.
     init(
         released: [ReleasedItem],
         events: [FeedEvent],
+        liked: [FeedEvent] = [],
         upcoming: [UpcomingRelease],
         announced: [UpcomingRelease]? = nil,
         wishlist: [UpcomingRelease] = [],
@@ -248,10 +250,10 @@ struct NewsAgenda: Hashable, Sendable {
             .filter { !dismissed.contains($0.key) }
         self.acclaimed = acclaimed.map(NewsCard.acclaimed).filter { !dismissed.contains($0.key) }
         shelves = NewsShelves(
-            released: released, moves: moves, upcoming: announced ?? upcoming, wishlist: wishlist,
+            released: released, moves: moves, liked: liked, upcoming: announced ?? upcoming, wishlist: wishlist,
             today: today, calendar: calendar
         )
-        hasFriends = !moves.isEmpty
+        hasFriends = !moves.isEmpty || !liked.isEmpty
     }
 
     /// The friends' coups de cœur and the releases out lately, newest first,

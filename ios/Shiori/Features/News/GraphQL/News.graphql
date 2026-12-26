@@ -1,10 +1,13 @@
 # The Actu tab's opening in one request, so the reader's library is read once
-# for all of it rather than once a section: the friends' first page, what is
-# announced, what came out this year, the narrators', the prizes' winners in
+# for all of it rather than once a section: the friends' first page, the books
+# they liked, what is announced, what came out this year, the narrators', the prizes' winners in
 # print, the books the store charts acclaim and the month's discoveries as they
 # stand — read, never made here.
 query NewsOpening($limit: Int!) {
   newsFeed(limit: $limit) {
+    ...NewsFeedPage
+  }
+  friendsLiked {
     ...NewsFeedPage
   }
   upcomingReleases {
@@ -33,6 +36,13 @@ query NewsOpening($limit: Int!) {
 # What the reader's friends did lately, newest first, one page at a time.
 query NewsFeed($limit: Int!, $after: String) {
   newsFeed(limit: $limit, after: $after) {
+    ...NewsFeedPage
+  }
+}
+
+# What the friends hearted or gave four stars or more, and the reader lacks.
+query FriendsLiked {
+  friendsLiked {
     ...NewsFeedPage
   }
 }

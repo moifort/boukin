@@ -264,6 +264,7 @@ struct ShowcaseScreen: View {
                 releases: UpcomingRelease.releasedPreviews.map(siteRelease), narrator: [.preview], format: nil
             ),
             events: FeedEvent.previews + FeedEvent.sameStartPreviews,
+            liked: Showcase.newsLiked,
             upcoming: ReleaseCalendar(releases: UpcomingRelease.previews.map(siteRelease), now: .now).dated,
             suggestions: MonthlyDiscoveries.preview.suggestions,
             awards: AwardSection.previews.map { section in
@@ -293,7 +294,7 @@ struct ShowcaseScreen: View {
             days: [], today: .now, headlines: [], prizes: [],
             shelves: NewsShelves(
                 upcoming: [NewsShelfItem(card: .upcoming(release), caption: String(localized: "Tome 6"))],
-                activity: [], loves: [], series: [], authors: [], narrators: [], wishes: []
+                activity: [], liked: [], series: [], authors: [], narrators: [], wishes: []
             ),
             hasFriends: true
         )

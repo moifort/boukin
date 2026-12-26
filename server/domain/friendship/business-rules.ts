@@ -3,6 +3,7 @@ import type { AuthorKey } from '~/domain/author/types'
 import {
   heartDateOf,
   lastActivityOf,
+  likedDateOf,
   outsideHeartedSagas,
   shelfDateOf,
   shelfKeyOf,
@@ -33,35 +34,6 @@ export const newestFavoritesFirst = <
   const heartedAt = (book: Favorite) => (heartDateOf(book) ?? lastActivityOf(book)).getTime()
   return [...favorites].sort((left, right) => heartedAt(right) - heartedAt(left))
 }
-
-/** The fewest stars that say a friend liked a book: four. Below the floor of
- *  their "Coups de cœur", which keeps only what they loved. */
-const LIKED_FLOOR = 4
-
-/** Whether a friend liked a book: hearted, or given four stars or more — on
- *  their own verdict alone, never the stars of its saga, as their covers draw
- *  it. */
-export const isLikedBook = (book: Pick<Book, 'favorite' | 'rating'>): boolean =>
-  book.favorite === true || (book.rating ?? 0) >= LIKED_FLOOR
-
-/** When a friend's liking counts: the day of the heart, else of the stars, or
- *  the day the book was finished when that is earlier, for the reason
- *  `heartDateOf` gives. A verdict given before its day was kept falls back on
- *  the book's shelf day. */
-export const likedDateOf = (
-  book: Pick<
-    Book,
-    | 'favoritedAt'
-    | 'ratedAt'
-    | 'addedAt'
-    | 'startedAt'
-    | 'finishedAt'
-    | 'listenedAt'
-    | 'currentPageAt'
-  >,
-): Date =>
-  heartDateOf({ favoritedAt: book.favoritedAt ?? book.ratedAt, finishedAt: book.finishedAt }) ??
-  shelfDateOf(book)
 
 /** The subgenre a saga is described by: the leading subgenre of the first
  *  volume that carries the saga's genre, so the pair reads as one description

@@ -28,7 +28,9 @@ import {
   coverSourcesOf,
   heartDateOf,
   inSagaOrder,
+  isLikedBook,
   lastActivityOf,
+  likedDateOf,
   listeningOrderOf,
   listeningProgressOf,
   readVolumeNumbersOf,
@@ -67,7 +69,7 @@ export const YEAR_COVERS_SHOWN = 63
 /** Bumped whenever the view gains a figure or a rule changes, so a view stored
  *  by an older bundle is rebuilt on its next read instead of answering with a
  *  field it never computed. */
-export const VIEW_VERSION = 26
+export const VIEW_VERSION = 27
 
 // MARK: - Calendar
 
@@ -207,8 +209,9 @@ export const analyticsViewOf = (input: {
   }
 }
 
-/** How many hearted books a friend's Découvrir tab can draw from one shelf. */
-const SHARED_FAVORITES_KEPT = 30
+/** How many liked books a friend's Découvrir rail can draw from one shelf:
+ *  more than it shows, as the ones the reader already holds are left out. */
+const SHARED_LIKED_KEPT = 30
 
 const sharedBookOf = (book: Book): SharedFavorite => ({
   id: book.id,
@@ -225,16 +228,12 @@ const sharedBookOf = (book: Book): SharedFavorite => ({
 export const sharedShelfOf = (books: readonly Book[], timeZone: TimeZone): SharedShelf => {
   const shown = books.filter((book) => !book.hidden)
   const reading = shelvedOf(shown.filter((book) => book.status === 'reading'))
-  const favorites = shown
-    .filter((book) => book.favorite === true)
-    .sort((left, right) => heartedAtOf(right) - heartedAtOf(left))
   return {
     bookCount: shown.filter((book) => book.status !== 'dropped').length,
-    favoriteCount: favorites.length,
+    favoriteCount: shown.filter((book) => book.favorite === true).length,
     readingCount: reading.length,
     toReadCount: shown.filter((book) => book.status === 'to-read').length,
     readingTitle: reading[0]?.title,
-    favorites: favorites.slice(0, SHARED_FAVORITES_KEPT).map(sharedBookOf),
     readPerYear: readPerYearOf(shown, timeZone),
     recentActivity: recentActivityOf(shown).map(({ kind, at, book }) => ({
       kind,
@@ -243,6 +242,17 @@ export const sharedShelfOf = (books: readonly Book[], timeZone: TimeZone): Share
       book: sharedBookOf(book),
       ...(book.rating ? { rating: book.rating } : {}),
     })),
+    liked: shown
+      .filter(isLikedBook)
+      .map((book) => ({ book, at: likedDateOf(book) }))
+      .sort((left, right) => right.at.getTime() - left.at.getTime())
+      .slice(0, SHARED_LIKED_KEPT)
+      .map(({ book, at }) => ({
+        at,
+        book: sharedBookOf(book),
+        hearted: book.favorite === true,
+        ...(book.rating ? { rating: book.rating } : {}),
+      })),
   }
 }
 

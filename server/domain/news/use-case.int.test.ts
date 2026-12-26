@@ -98,6 +98,36 @@ describe('the news feed', () => {
     expect(second.events[0]?.id).not.toBe(first.events[0]?.id)
   })
 
+  test('offers what the friends liked, never what they hide nor what the reader holds', async () => {
+    const rated = new Date('2026-10-29T09:00:00Z')
+    shelve('s2', sophie, 'Bruit', { rating: 4, ratedAt: rated, finishedAt: rated })
+    shelve('s3', sophie, 'Tiède', { rating: 3.5, ratedAt: rated, finishedAt: rated })
+    shelve('s4', sophie, 'Caché', { rating: 5, ratedAt: rated, finishedAt: rated, hidden: true })
+    shelve('s5', sophie, 'Tenu', { rating: 5, ratedAt: rated, finishedAt: rated })
+    shelve('r2', reader, 'Tenu', {})
+
+    const events = await NewsUseCase.friendsLiked(reader)
+
+    expect(events.map((event) => event.id)).toEqual(['marc~loved~m2', 'sophie~finished~s2'])
+    expect(events[1]?.rating).toBe(4 as never)
+    expect(events[1]?.at).toEqual(rated)
+  })
+
+  test('reads the friends once for the feed and what they liked, asked together', async () => {
+    const measure = async (work: () => Promise<unknown>) => {
+      const before = { queries: fake.queryReads, docs: fake.docReads }
+      await inConcurrentFakeRequests([work])
+      return { queries: fake.queryReads - before.queries, docs: fake.docReads - before.docs }
+    }
+    // The first read builds the friends' stored views.
+    await measure(() => NewsUseCase.feed(reader, 20))
+    const feed = await measure(() => NewsUseCase.feed(reader, 20))
+    const both = await measure(() =>
+      Promise.all([NewsUseCase.feed(reader, 20), NewsUseCase.friendsLiked(reader)]),
+    )
+    expect(both).toEqual(feed)
+  })
+
   test('narratorNews skips reading the library when no narrator is hearted', async () => {
     const before = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { SharedActivity, SharedShelfToday } from '~/domain/analytics/types'
+import type { SharedActivity, SharedLiked, SharedShelfToday } from '~/domain/analytics/types'
 import { AuthorKey } from '~/domain/author/primitives'
 import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
 import type { AuthorDiscovery, Discovery, ShownVolume } from '~/domain/discovery/types'
@@ -7,6 +7,7 @@ import type { Friend } from '~/domain/friendship/types'
 import {
   feedEventsOf,
   feedPageOf,
+  likedEventsOf,
   upcomingOf,
   wishlistReleasesOf,
   withFavoriteAuthorsOf,
@@ -96,6 +97,72 @@ describe('feedEventsOf', () => {
     const events = feedEventsOf(friends, new Set(['arabe--auteur']))
     expect(events[0]?.inLibrary).toBe(true)
     expect(events[1]?.inLibrary).toBe(false)
+  })
+})
+
+describe('likedEventsOf', () => {
+  const liked = (title: string, at: string, rating?: number): SharedLiked =>
+    ({
+      at: new Date(at),
+      book: { id: `id-${title}`, title, authors: ['Auteur'], format: 'book' },
+      hearted: rating === undefined,
+      ...(rating ? { rating } : {}),
+    }) as unknown as SharedLiked
+  const reader = (id: string, books: SharedLiked[]): Friend => ({
+    ...friend(id, []),
+    shelf: { liked: books } as unknown as SharedShelfToday,
+  })
+  const told = (friends: Friend[], held: string[] = [], limit = 10) =>
+    likedEventsOf(friends, new Set(held), limit).map((event) => event.id)
+
+  test('tells the hearts as loved and the stars as finished, newest first', () => {
+    const events = likedEventsOf(
+      [
+        reader('marc', [liked('Arabe', '2026-10-30T09:00:00Z')]),
+        reader('lea', [liked('Bruit', '2026-10-31T09:00:00Z', 4.5)]),
+      ],
+      new Set(),
+      10,
+    )
+    expect(events.map(({ id, kind, rating }) => ({ id, kind, rating }))).toEqual([
+      { id: 'lea~finished~id-Bruit', kind: 'finished', rating: 4.5 as never },
+      { id: 'marc~loved~id-Arabe', kind: 'loved', rating: undefined },
+    ])
+    expect(events[0]?.at).toEqual(new Date('2026-10-31T09:00:00Z'))
+  })
+
+  test('leaves out what the reader holds', () => {
+    const marc = reader('marc', [
+      liked('Arabe', '2026-10-30T09:00:00Z'),
+      liked('Bruit', '2026-10-29T09:00:00Z', 4),
+    ])
+    expect(told([marc], ['arabe--auteur'])).toEqual(['marc~finished~id-Bruit'])
+  })
+
+  test('tells a story several friends liked once, by the latest of them', () => {
+    const friends = [
+      reader('marc', [liked('Arabe', '2026-10-30T09:00:00Z')]),
+      reader('lea', [liked('Arabe', '2026-10-31T09:00:00Z', 4)]),
+    ]
+    expect(told(friends)).toEqual(['lea~finished~id-Arabe'])
+  })
+
+  test('never lets a friend who rated a shelf in one evening push the others out', () => {
+    const evening = Array.from({ length: 12 }, (_, index) =>
+      liked(`Tome ${index}`, `2026-10-31T20:${10 + index}:00Z`, 5),
+    )
+    const friends = [
+      reader('marc', evening),
+      reader('lea', [liked('Arabe', '2026-01-02T09:00:00Z')]),
+    ]
+    const ids = told(friends)
+    expect(ids).toHaveLength(10)
+    expect(ids.at(-1)).toBe('lea~loved~id-Arabe')
+    expect(ids[0]).toBe('marc~finished~id-Tome 11')
+  })
+
+  test('answers nothing for friends whose shelf holds no verdict', () => {
+    expect(told([friend('marc', []), { ...friend('lea', []), shelf: undefined }])).toEqual([])
   })
 })
 

@@ -6,11 +6,13 @@ import type { EditionOffer } from '~/domain/awaited-edition/types'
 import { AwaitedEditionUseCase, type AwaitOutcome } from '~/domain/awaited-edition/use-case'
 import {
   coverSourcesOf,
+  isLikedBook,
   isLovedBook,
   isOnShelf,
   lastAddedOf,
   lastDroppedOf,
   lastFinishedOf,
+  likedDateOf,
   outsideHeartedSagas,
   seriesRatingsOf,
   SHELF_STATUSES,
@@ -44,8 +46,6 @@ import {
   friendSagaStateOf,
   inReadingOrder,
   invitationAlertOf,
-  isLikedBook,
-  likedDateOf,
   mergedRail,
   mostRecentOf,
   newestFavoritesFirst,

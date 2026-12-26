@@ -59,7 +59,7 @@ name: Tour des écrans principaux
     file: common/shot.yaml
     env:
       SCREEN: actu
-      LOADED: "Sorties à venir|Prix de l'année|Coups de cœur des amis|Auteurs préférés|Narrateurs préférés|Rien de neuf pour l'instant|Découvrir indisponible"
+      LOADED: "Sorties à venir|Prix de l'année|Préférés des amis|Auteurs préférés|Narrateurs préférés|Rien de neuf pour l'instant|Découvrir indisponible"
 - tapOn: "Amis"
 - runFlow:
     file: common/shot.yaml

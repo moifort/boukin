@@ -1,4 +1,4 @@
-import type { SharedActivity, SharedActivityKind } from '~/domain/analytics/types'
+import type { SharedActivityKind, SharedFavorite } from '~/domain/analytics/types'
 import { authorKeyOf } from '~/domain/author/primitives'
 import type { AuthorKey } from '~/domain/author/types'
 import { releaseShownOf } from '~/domain/awaited-edition/business-rules'
@@ -31,8 +31,15 @@ const KINDS: Partial<Record<SharedActivityKind, FeedEventKind>> = {
   hearted: 'loved',
 }
 
-const storyOf = (activity: SharedActivity): string =>
-  shelfKeyOf(activity.book.title, activity.book.authors[0])
+const storyOf = ({ book }: { book: SharedFavorite }): string =>
+  shelfKeyOf(book.title, book.authors[0])
+
+/** A friend as an event names them. */
+const namedIn = (friend: Friend): FeedEvent['friend'] => ({
+  userId: friend.userId,
+  firstName: friend.firstName,
+  ...(friend.avatar ? { avatar: friend.avatar } : {}),
+})
 
 /** Every friend's recent moves worth telling, newest first, a book in progress
  *  on the day it was started, not the last day it was read. The books a friend
@@ -62,11 +69,7 @@ export const feedEventsOf = (
             id: `${friend.userId}~${kind}~${activity.book.id}`,
             kind,
             at: activity.startedAt ?? activity.at,
-            friend: {
-              userId: friend.userId,
-              firstName: friend.firstName,
-              ...(friend.avatar ? { avatar: friend.avatar } : {}),
-            },
+            friend: namedIn(friend),
             book: activity.book,
             ...(activity.rating ? { rating: activity.rating } : {}),
             alsoStartedBy:
@@ -84,6 +87,55 @@ export const feedEventsOf = (
         event.kind !== 'finished' ||
         !events.some((other) => other.kind === 'loved' && other.id === loved(event)),
     )
+    .sort(newestFirst)
+}
+
+/** What the friends liked that the reader does not hold, hearted or given four
+ *  stars or more, the latest verdict first, `limit` at most. A heart is told as
+ *  `loved`, stars alone as the finish that carries them.
+ *
+ *  A story several friends liked is told once, by the latest of them. No
+ *  friend fills the rail: each one's latest comes in before anyone's second,
+ *  so a shelf rated in one evening does not push the others out of sight. */
+export const likedEventsOf = (
+  friends: readonly Friend[],
+  held: ReadonlySet<string>,
+  limit: number,
+): FeedEvent[] => {
+  const told = new Set(held)
+  const drawn = new Map<string, number>()
+  return friends
+    .flatMap((friend) =>
+      (friend.shelf?.liked ?? []).map((liked) => {
+        const kind: FeedEventKind = liked.hearted ? 'loved' : 'finished'
+        const event: FeedEvent = {
+          id: `${friend.userId}~${kind}~${liked.book.id}`,
+          kind,
+          at: liked.at,
+          friend: namedIn(friend),
+          book: liked.book,
+          ...(liked.rating ? { rating: liked.rating } : {}),
+          alsoStartedBy: 0,
+          inLibrary: false,
+        }
+        return event
+      }),
+    )
+    .sort(newestFirst)
+    .filter((event) => {
+      const story = storyOf(event)
+      if (told.has(story)) return false
+      told.add(story)
+      return true
+    })
+    .map((event) => {
+      const turn = drawn.get(event.friend.userId) ?? 0
+      drawn.set(event.friend.userId, turn + 1)
+      return { event, turn }
+    })
+    .sort((left, right) => left.turn - right.turn || newestFirst(left.event, right.event))
+    .slice(0, limit)
+    .map(({ event }) => event)
     .sort(newestFirst)
 }
 

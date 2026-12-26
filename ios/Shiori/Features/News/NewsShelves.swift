@@ -5,7 +5,7 @@ import Foundation
 /// on its top corner.
 struct NewsShelfItem: Identifiable, Hashable, Sendable {
     let card: NewsCard
-    /// "Tome 9 · 14 nov.", "12 oct.", "mars", "Annoncé", "Il y a 3 jours".
+    /// "Tome 9 · 14 nov.", "12 oct.", "mars", "Annoncé", "♥ Adoré".
     let caption: String
     /// The friend, the author or the narrator the pill names.
     var person: String?
@@ -70,9 +70,9 @@ struct NewsShelves: Hashable, Sendable {
     let upcoming: [NewsShelfItem]
     /// Each friend's latest move, however old, the most recent friend first.
     let activity: [NewsShelfItem]
-    /// The friends' coups de cœur the reader does not hold, newest first, each
-    /// book once, how long ago in the foot.
-    let loves: [NewsShelfItem]
+    /// What the friends hearted or gave four stars or more and the reader does
+    /// not hold, in the server's order: "♥ Adoré" or their stars in the foot.
+    let liked: [NewsShelfItem]
     /// One card per followed series: its volume out lately, else its next.
     let series: [NewsShelfItem]
     /// The new books of the authors the reader hearted, out or announced,
@@ -87,15 +87,15 @@ struct NewsShelves: Hashable, Sendable {
     /// How many covers a shelf shows at most.
     static let limit = 10
 
-    static let empty = NewsShelves(upcoming: [], activity: [], loves: [], series: [], authors: [], narrators: [], wishes: [])
+    static let empty = NewsShelves(upcoming: [], activity: [], liked: [], series: [], authors: [], narrators: [], wishes: [])
 
     init(
-        upcoming: [NewsShelfItem] = [], activity: [NewsShelfItem], loves: [NewsShelfItem], series: [NewsShelfItem],
+        upcoming: [NewsShelfItem] = [], activity: [NewsShelfItem], liked: [NewsShelfItem], series: [NewsShelfItem],
         authors: [NewsShelfItem], narrators: [NewsShelfItem], wishes: [NewsShelfItem]
     ) {
         self.upcoming = upcoming
         self.activity = activity
-        self.loves = loves
+        self.liked = liked
         self.series = series
         self.authors = authors
         self.narrators = narrators
@@ -105,11 +105,12 @@ struct NewsShelves: Hashable, Sendable {
     /// - Parameters:
     ///   - released: what came out lately, newest first.
     ///   - moves: the friends' moves, newest first.
+    ///   - liked: what the friends liked, in the server's order.
     ///   - upcoming: everything announced, dated or not.
     ///   - wishlist: the editions awaited the wish list rail shows, in the
     ///     server's order: to come, out lately, out already when asked for.
     init(
-        released: [ReleasedItem], moves: [FriendMove], upcoming: [UpcomingRelease],
+        released: [ReleasedItem], moves: [FriendMove], liked: [FeedEvent] = [], upcoming: [UpcomingRelease],
         wishlist: [UpcomingRelease] = [], today: Date, calendar: Calendar
     ) {
         // A recommendation is told to the reader alone, at the head of the
@@ -119,12 +120,10 @@ struct NewsShelves: Hashable, Sendable {
         activity = moves
             .filter { seenFriends.insert($0.lead.friendId).inserted }
             .prefix(Self.limit)
-            .map { Self.friendItem($0, caption: Self.action($0.lead)) }
-        var seenBooks = Set<String>()
-        loves = moves
-            .filter { $0.lead.kind == .loved && !$0.lead.inLibrary && seenBooks.insert($0.lead.bookId).inserted }
+            .map { Self.friendItem($0) }
+        self.liked = liked
             .prefix(Self.limit)
-            .map { Self.friendItem($0, caption: Self.relative($0.lead.at, today: today, calendar: calendar), showsStars: false) }
+            .map { Self.friendItem(FriendMove(lead: $0, others: [])) }
         let out = released.sorted { $0.day > $1.day }
         // What is still to come, soonest first: a month or a year alone may
         // still be ahead, an exact day must be.
@@ -264,13 +263,14 @@ struct NewsShelves: Hashable, Sendable {
     }
 
     /// A friend's move as a cover: their face and first name in the pill.
-    /// A finished book's stars are drawn in place of the line, unless
-    /// `showsStars` is off: the favourites say how long ago instead.
-    static func friendItem(_ move: FriendMove, caption: String, showsStars: Bool = true) -> NewsShelfItem {
+    /// A finished book's stars are drawn in place of the line, which then only
+    /// names them for VoiceOver.
+    static func friendItem(_ move: FriendMove) -> NewsShelfItem {
         let event = move.lead
-        let stars = showsStars && event.kind == .finished ? event.rating.flatMap { $0 > 0 ? $0 : nil } : nil
+        let stars = event.kind == .finished ? event.rating.flatMap { $0 > 0 ? $0 : nil } : nil
         return NewsShelfItem(
-            card: .friend(move), caption: caption, person: event.friendName, friend: event, rating: stars
+            card: .friend(move), caption: stars.map(PosterLabel.stars) ?? action(event), person: event.friendName,
+            friend: event, rating: stars
         )
     }
 
@@ -285,32 +285,12 @@ struct NewsShelves: Hashable, Sendable {
         }
     }
 
-    /// How long ago, in words a glance reads: "Aujourd'hui", "Hier", "Il y a
-    /// 3 jours", "Il y a 2 semaines", "Il y a 1 mois", "Il y a 1 an".
-    static func relative(_ date: Date, today: Date, calendar: Calendar) -> String {
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: today).day ?? 0
-        guard days > 0 else { return String(localized: "Aujourd'hui") }
-        let ago: DateComponents = switch days {
-        case ..<7: DateComponents(day: -days)
-        case ..<30: DateComponents(weekOfMonth: -(days / 7))
-        case ..<365: DateComponents(month: -(days / 30))
-        default: DateComponents(year: -(days / 365))
-        }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.calendar = calendar
-        formatter.locale = calendar.locale ?? .current
-        // "Hier" by name; past it, a count: "Il y a 1 an", not "L'année dernière".
-        formatter.dateTimeStyle = days == 1 ? .named : .numeric
-        formatter.unitsStyle = .full
-        return formatter.localizedString(from: ago).capitalizedFirst
-    }
-
     /// Any card of the page as a cover of a rail: the agenda's day and the
     /// headlines draw their books as the shelves do.
     static func item(_ card: NewsCard, calendar: Calendar) -> NewsShelfItem {
         switch card {
         case let .friend(move):
-            return friendItem(move, caption: action(move.lead))
+            return friendItem(move)
         case let .released(.release(release, day)):
             switch release.source {
             case .saga:
@@ -374,8 +354,6 @@ extension NewsShelfItem {
     var word: String {
         if let standing { return standing }
         switch card {
-        case let .friend(move):
-            return NewsShelves.action(move.lead)
         case let .released(.release(release, _)):
             if release.source == .saga, let volume = release.volume { return String(localized: "Tome \(volume)") }
             return String(localized: "Disponible")
@@ -387,7 +365,7 @@ extension NewsShelfItem {
             case .awaited: return release.date == nil ? String(localized: "En vue") : String(localized: "À paraître")
             case .author, .narrator: return String(localized: "Annoncé")
             }
-        case .suggestion, .award, .acclaimed:
+        case .friend, .suggestion, .award, .acclaimed:
             return caption
         }
     }

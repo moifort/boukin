@@ -77,6 +77,56 @@ describe('newsFeed', () => {
   })
 })
 
+describe('friendsLiked', () => {
+  test('answers the hearts and the four stars in one page, wishable as the feed is', async () => {
+    fake.seed('books', 'Bruit', {
+      id: 'Bruit',
+      userId: marc,
+      title: 'Bruit',
+      authors: ['Auteur'],
+      format: 'book',
+      media: ['print'],
+      subgenres: [],
+      narrators: [],
+      language: 'fr',
+      status: 'read',
+      hidden: false,
+      addedAt: when,
+      finishedAt: new Date('2026-10-29T09:00:00Z'),
+      rating: 4,
+    })
+    const { data, errors } = await ask(`{
+      friendsLiked {
+        nextCursor
+        events { kind at friendFirstName title rating inLibrary wishableFormats }
+      }
+    }`)
+    expect(errors).toBeUndefined()
+    const { nextCursor, events } = (
+      data as { friendsLiked: { nextCursor: string | null; events: Record<string, unknown>[] } }
+    ).friendsLiked
+    expect(nextCursor).toBeNull()
+    expect(events.map(({ at: _at, ...event }) => event)).toEqual([
+      {
+        kind: 'LOVED',
+        friendFirstName: 'Marc',
+        title: 'Arabe',
+        rating: 5,
+        inLibrary: false,
+        wishableFormats: ['BOOK'],
+      },
+      {
+        kind: 'FINISHED',
+        friendFirstName: 'Marc',
+        title: 'Bruit',
+        rating: 4,
+        inLibrary: false,
+        wishableFormats: ['BOOK'],
+      },
+    ])
+  })
+})
+
 describe('upcomingReleases', () => {
   test('answers an empty calendar for a reader who follows nothing', async () => {
     const { data, errors } = await ask(

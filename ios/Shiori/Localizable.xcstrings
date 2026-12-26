@@ -6745,22 +6745,6 @@
         }
       }
     },
-    "Coups de cœur des amis" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Friends' favorites"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coups de cœur des amis"
-          }
-        }
-      }
-    },
     "Couverture" : {
       "localizations" : {
         "en" : {
@@ -16133,6 +16117,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Préférés"
+          }
+        }
+      }
+    },
+    "Préférés des amis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Friends' favorites"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préférés des amis"
           }
         }
       }

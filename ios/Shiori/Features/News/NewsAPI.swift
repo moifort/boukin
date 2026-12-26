@@ -13,6 +13,19 @@ enum NewsAPI {
         return page(from: data.newsFeed.fragments.newsFeedPage)
     }
 
+    /// What the friends hearted or gave four stars or more, and the reader
+    /// does not hold, the latest verdict first.
+    static func friendsLiked() async throws -> [FeedEvent] {
+        #if DEBUG
+        if Showcase.isOn { return [] }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.FriendsLikedQuery()
+        )
+        return page(from: data.friendsLiked.fragments.newsFeedPage).items
+    }
+
     /// The tab's opening in one request: the friends' first page and every
     /// section beside it, so the server reads the library once for all.
     static func opening(limit: Int) async throws -> NewsOpening {
@@ -27,6 +40,7 @@ enum NewsAPI {
         )
         return NewsOpening(
             feed: page(from: data.newsFeed.fragments.newsFeedPage),
+            liked: page(from: data.friendsLiked.fragments.newsFeedPage).items,
             upcoming: data.upcomingReleases.compactMap { release(from: $0.fragments.upcomingReleaseFields) },
             yearReleases: data.yearReleases.compactMap { release(from: $0.fragments.upcomingReleaseFields) },
             narratorNews: data.narratorNews.map { news(from: $0.fragments.narratorNewsFields) },

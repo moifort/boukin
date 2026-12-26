@@ -35,11 +35,13 @@ struct NewsAgendaTests {
     private func agenda(
         released: [UpcomingRelease] = [],
         events: [FeedEvent] = [],
+        liked: [FeedEvent] = [],
         upcoming: [UpcomingRelease] = []
     ) -> NewsAgenda {
         NewsAgenda(
             released: NewsFeedLayout.released(releases: released, narrator: [], format: nil, now: now, calendar: calendar),
             events: events,
+            liked: liked,
             upcoming: upcoming,
             suggestions: [],
             awards: [],
@@ -170,14 +172,18 @@ struct NewsAgendaTests {
         #expect(activity[1].rating == 5)
     }
 
-    @Test func theFavouritesSayHowLongAgo() {
-        let agenda = agenda(events: [
-            move("yesterday", .loved, friend: "marc", at: day("2026-11-09")),
-            move("lastYear", .loved, friend: "lea", at: day("2025-10-01")),
-        ])
+    @Test func whatTheFriendsLikedTellsAHeartFromTheirStars() {
+        let liked = agenda(liked: [
+            move("hearted", .loved, friend: "marc", at: day("2026-11-09")),
+            move("rated", .finished, friend: "lea", at: day("2025-10-01"), rating: 5),
+        ]).shelves.liked
 
-        #expect(agenda.shelves.loves.map(\.caption) == ["Hier", "Il y a 1 an"])
-        #expect(agenda.shelves.loves.allSatisfy { $0.rating == nil })
+        #expect(liked.map(\.id) == ["friend-hearted", "friend-rated"])
+        #expect(liked[0].caption.hasSuffix(String(localized: "Adoré")))
+        #expect(liked[0].rating == nil)
+        #expect(liked[1].rating == 5)
+        #expect(liked[1].caption == "★★★★★")
+        #expect(liked[1].word == "★★★★★")
     }
 
     private func followed(
@@ -266,24 +272,18 @@ struct NewsAgendaTests {
         #expect(shelves.wishes.isEmpty)
     }
 
-    @Test func theFriendsShelfHoldsTheirRecentFavouritesOnly() {
-        var finished = event("finished", at: day("2026-11-09"))
-        finished = FeedEvent(
-            id: finished.id, kind: .finished, at: finished.at, friendId: "sophie", friendName: "Sophie",
-            bookId: "finished", title: "finished", authors: [], format: .book, coverURL: nil, rating: 4,
-            alsoStartedBy: 0, inLibrary: false
+    /// The feed tells one book of a kind a friend: the rail is the server's
+    /// list, never drawn from it.
+    @Test func whatTheFriendsLikedIsTheServersListAlone() {
+        let agenda = agenda(
+            events: [event("feedOnly", at: day("2026-11-09"))], liked: [event("liked", at: day("2026-11-08"))]
         )
-        let agenda = agenda(events: [event("loved", at: day("2026-11-08")), finished])
 
-        #expect(agenda.shelves.loves.map(\.id) == ["friend-loved"])
+        #expect(agenda.shelves.liked.map(\.id) == ["friend-liked"])
     }
 
-    @Test func theFavouritesLeaveOutWhatTheReaderHolds() {
-        var held = event("held", at: day("2026-11-09"))
-        held.inLibrary = true
-        let agenda = agenda(events: [event("loved", at: day("2026-11-08")), held])
-
-        #expect(agenda.shelves.loves.map(\.id) == ["friend-loved"])
+    @Test func aFriendWhoLikedABookLongAgoIsStillAFriend() {
+        #expect(agenda(liked: [event("liked", at: day("2025-01-02"))]).hasFriends)
     }
 
     @Test func whatIsToComeRunsSoonestFirstOneVolumeASeries() {

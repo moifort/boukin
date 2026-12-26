@@ -32,7 +32,7 @@ struct NewsShelfHeader: View {
     }
 }
 
-/// A rail of covers under its title, "Coups de cœur des amis ›": each cover
+/// A rail of covers under its title, "Préférés des amis ›": each cover
 /// names its friend, author or narrator in a pill on its top corner and says
 /// its news in its foot. The agenda's day, "À la une" and the follows' shelves
 /// all draw their books with it.
@@ -195,6 +195,7 @@ struct NewsWishesRail: View {
     let shelves = NewsShelves(
         released: NewsFeedLayout.released(releases: UpcomingRelease.releasedPreviews, narrator: [.preview], format: nil),
         moves: NewsFeedLayout.friendSections(events: FeedEvent.previews).flatMap(\.moves),
+        liked: FeedEvent.likedPreviews,
         upcoming: UpcomingRelease.previews,
         wishlist: UpcomingRelease.wishlistPreviews,
         today: .now,
@@ -203,7 +204,7 @@ struct NewsWishesRail: View {
     ScrollView {
         VStack(alignment: .leading, spacing: 30) {
             NewsTileRail(title: "Activité des amis", items: shelves.activity) { _ in }
-            NewsTileRail(title: "Coups de cœur des amis", items: shelves.loves) { _ in }
+            NewsTileRail(title: "Préférés des amis", items: shelves.liked) { _ in }
             NewsSeriesRail(items: shelves.series) { _ in }
             NewsTileRail(title: "Auteurs préférés", items: shelves.authors) { _ in }
             NewsTileRail(title: "Narrateurs préférés", items: shelves.narrators) { _ in }
