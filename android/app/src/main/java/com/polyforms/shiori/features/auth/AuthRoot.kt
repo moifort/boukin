@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import com.polyforms.shiori.features.people.KnownPeople
+import com.polyforms.shiori.features.people.LocalKnownPeople
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +52,7 @@ fun AuthRoot() {
     val support = remember { AppSupportGate() }
     val subscriptions = remember { SubscriptionStore(context) }
     val showcase = Showcase.isOn
+    val people = rememberCoroutineScope().let { scope -> remember { KnownPeople(scope) } }
 
     LaunchedEffect(Unit) {
         AuthEvents.onAccountMayBeGone = { AuthSession.dropSessionIfAccountIsGone() }
@@ -64,6 +67,8 @@ fun AuthRoot() {
     var curtainLifted by remember { mutableStateOf(false) }
     // The account the launch is remembered for: the signed-in reader, or the showcase's.
     val accountID = if (showcase) "showcase" else session.user?.uid
+    // Whom a book's sheets offer to name: what this phone kept for the account, before anything draws them.
+    LaunchedEffect(accountID) { people.open(accountID) }
     LaunchedEffect(session.user?.uid) {
         librariesPending = !showcase && OnboardingLibrariesPending.isPending(session.user?.uid)
         if (session.user != null || showcase) gate.refresh(accountID, subscriptions) else gate.reset()
@@ -81,6 +86,7 @@ fun AuthRoot() {
     CompositionLocalProvider(
         LocalAuthSession provides session,
         LocalSubscriptionStore provides subscriptions,
+        LocalKnownPeople provides people,
         LocalAccount provides AccountEnvironment(gate.isAdmin, gate.firstName, gate.avatar, gate::showAvatar),
     ) {
         LaunchCurtainHost(ready = session.user == null || gate.state != OnboardingGate.State.Loading, onLifted = { curtainLifted = true }) {

@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import com.polyforms.shiori.features.book.FriendOpinion
+import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.shared.components.styles.refusalShake
 import androidx.compose.foundation.layout.offset
@@ -187,6 +189,13 @@ fun BookPage(
     onOpenProgress: () -> Unit = {},
     /** The page of whoever recommended the book, from their name over it. */
     onOpenRecommender: (String) -> Unit = {},
+    /** What whoever recommended the book wears beside their words, when they are known here; else their account's picture. */
+    recommenderAvatar: AccountAvatar? = null,
+    recommenderPortrait: String? = null,
+    /** What whoever gave it wears. */
+    giverAvatar: AccountAvatar? = null,
+    /** The page of a friend who speaks among the comments. */
+    onOpenFriend: ((FriendOpinion) -> Unit)? = null,
     seriesVolumes: List<SeriesStripItem> = emptyList(),
     /** The saga's catalogue is being built: covers wait in the row. */
     isCataloguingSaga: Boolean = false,
@@ -396,6 +405,8 @@ fun BookPage(
                             MessageBubble(
                                 recommendation.comment ?: L("Je te le conseille."),
                                 sender = recommendation.recommenderName ?: L("Conseillé"),
+                                avatar = recommenderAvatar,
+                                portraitURL = recommenderPortrait,
                                 action = onEditRecommendation,
                                 onOpenSender = recommendation.recommenderName?.let { name -> { onOpenRecommender(name) } },
                             )
@@ -406,6 +417,7 @@ fun BookPage(
                                 sender = gift.giverName,
                                 caption = gift.giverName?.let { L("Offert par %@", it) } ?: L("Offert"),
                                 captionSymbol = "gift",
+                                avatar = giverAvatar,
                                 action = onEditGift,
                             )
                         }
@@ -414,7 +426,7 @@ fun BookPage(
                                 if (line is CommentThread.Line.Mine) {
                                     Box(Modifier.graphicsLayer { alpha = if (isComposingNote) 0.4f else 1f }) { CommentLine(line, onEditNote) }
                                 } else {
-                                    CommentLine(line)
+                                    CommentLine(line, onOpenFriend = onOpenFriend)
                                 }
                             }
                         }

@@ -325,6 +325,10 @@ fun FriendBookScreen(
                     is FriendBookAction.OpenAwaited -> navigator.push {
                         AwaitedEditionScreen(action.edition) { scope.launch { viewModel.stopAwaiting(action.edition) } }
                     }
+                    FriendBookAction.OpenFriend -> navigator.push { FriendScreen(friendId, friendName, entry.ownerAvatar) }
+                    is FriendBookAction.OpenCommenter -> navigator.push {
+                        FriendScreen(action.opinion.friendId, action.opinion.friendName, action.opinion.avatar)
+                    }
                     is FriendBookAction.StopAwaiting -> viewModel.stopAwaiting(action.edition)
                     is FriendBookAction.Add -> if (viewModel.add(action.status, action.format)) onAdded()
                     is FriendBookAction.AwaitEdition -> viewModel.awaitEdition(action.format)

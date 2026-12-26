@@ -14,6 +14,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.book.CommentThread
+import com.polyforms.shiori.features.book.FriendOpinion
 import com.polyforms.shiori.features.book.FriendOpinions
 import com.polyforms.shiori.shared.components.molecules.MessageBubble
 import com.polyforms.shiori.shared.components.styles.Shiori
@@ -25,7 +26,12 @@ import com.polyforms.shiori.shared.components.styles.Shiori
  * friend's book page draw the same lines.
  */
 @Composable
-fun CommentLine(line: CommentThread.Line, onEditNote: (() -> Unit)? = null) {
+fun CommentLine(
+    line: CommentThread.Line,
+    onEditNote: (() -> Unit)? = null,
+    /** The page of the friend who speaks, from their words, their name or their face. */
+    onOpenFriend: ((FriendOpinion) -> Unit)? = null,
+) {
     when (line) {
         is CommentThread.Line.Month -> Text(
             CommentThread.monthTitle(line.month),
@@ -36,9 +42,12 @@ fun CommentLine(line: CommentThread.Line, onEditNote: (() -> Unit)? = null) {
         )
         // Two lines of one friend sit close, as Messages runs them.
         is CommentThread.Line.Friend -> Column(Modifier.offset(y = if (line.showsName) 0.dp else (-6).dp)) {
+            val open = onOpenFriend?.let { open -> { open(line.opinion) } }
             MessageBubble(
                 line.text,
                 sender = line.opinion.friendName,
+                action = open,
+                onOpenSender = open,
                 avatar = line.opinion.avatar,
                 showsSender = line.showsName,
                 showsAvatar = line.showsAvatar,

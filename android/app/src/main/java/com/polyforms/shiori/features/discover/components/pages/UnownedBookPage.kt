@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import androidx.compose.foundation.Image
@@ -163,8 +164,11 @@ fun UnownedBookPage(
     onChooseCover: (() -> Unit)? = null,
     /** The friend the book was wished for or awaited at: their first name over their word on it. */
     recommendedBy: String? = null,
-    /** The page of whoever recommended it, when it is an account whose post was scanned: a chevron after their name. */
+    /** The page of whoever recommended it, from their words, their name or their face. */
     onOpenRecommender: (() -> Unit)? = null,
+    /** What they wear beside their words, when they are known here; else their account's picture. */
+    recommenderAvatar: AccountAvatar? = null,
+    recommenderPortrait: String? = null,
     /** What the bar says beside its buttons: whose list a friend's wish is on. */
     barTag: (@Composable () -> Unit)? = null,
 ) {
@@ -322,7 +326,14 @@ fun UnownedBookPage(
                 if (recommendedBy != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RowHeader(L("Commentaires"))
-                        MessageBubble(L("Je te le conseille."), sender = recommendedBy, onOpenSender = onOpenRecommender)
+                        MessageBubble(
+                            L("Je te le conseille."),
+                            sender = recommendedBy,
+                            avatar = recommenderAvatar,
+                            portraitURL = recommenderPortrait,
+                            action = onOpenRecommender,
+                            onOpenSender = onOpenRecommender,
+                        )
                     }
                 }
             }

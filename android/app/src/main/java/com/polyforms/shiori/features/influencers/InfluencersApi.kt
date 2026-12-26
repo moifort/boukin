@@ -11,6 +11,7 @@ import com.polyforms.shiori.graphql.CorrectInfluencerMutation
 import com.polyforms.shiori.graphql.InfluencerListQuery
 import com.polyforms.shiori.graphql.InfluencerPageQuery
 import com.polyforms.shiori.graphql.InfluencerPortraitChoicesQuery
+import com.polyforms.shiori.graphql.InfluencerPortraitQuery
 import com.polyforms.shiori.graphql.SetInfluencerFavoriteMutation
 import com.polyforms.shiori.graphql.fragment.InfluencerPageFields
 import com.polyforms.shiori.graphql.type.InfluencerAccountInput
@@ -29,6 +30,12 @@ object InfluencersApi {
     suspend fun page(name: String, waitForCatalogue: Boolean): InfluencerPage? {
         if (Showcase.isOn) return InfluencerFixtures.page
         return GraphQLClient.fetch(InfluencerPageQuery(name, Optional.present(waitForCatalogue))).influencer?.influencerPageFields?.asDomain
+    }
+
+    /** The picture of whoever a recommendation names, as their page keeps it. Asks the web nothing. */
+    suspend fun portrait(name: String): String? {
+        if (Showcase.isOn) return InfluencerFixtures.page.avatarURL
+        return GraphQLClient.fetch(InfluencerPortraitQuery(name)).influencer?.avatarUrl
     }
 
     /** Hearts the account, or takes the heart back. Answers what is now true. */

@@ -21,6 +21,9 @@ interface InfluencersClient {
     suspend fun correct(name: String, correction: InfluencerCorrection): InfluencerPage?
     suspend fun portraitChoices(name: String): List<PortraitChoice>
 
+    /** The account's picture alone, free: null until its page found one. */
+    suspend fun portrait(name: String): String? = null
+
     companion object {
         val live: InfluencersClient = object : InfluencersClient {
             override suspend fun page(name: String) = InfluencersApi.page(name, waitForCatalogue = false)
@@ -29,6 +32,7 @@ interface InfluencersClient {
             override suspend fun setFavorite(name: String, favorite: Boolean) = InfluencersApi.setFavorite(name, favorite)
             override suspend fun correct(name: String, correction: InfluencerCorrection) = InfluencersApi.correct(name, correction)
             override suspend fun portraitChoices(name: String) = InfluencersApi.portraitChoices(name)
+            override suspend fun portrait(name: String) = InfluencersApi.portrait(name)
         }
     }
 }

@@ -6,6 +6,8 @@ import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookPage
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.influencers.Recommender
+import com.polyforms.shiori.features.influencers.recommender
 import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.features.wishlist.WishlistFixtures
 import com.polyforms.shiori.features.wishlist.originLine
@@ -16,6 +18,7 @@ import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SystemTint
+import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.book.BookState
 
 /**
@@ -44,8 +47,11 @@ fun WishPage(
     onOpenSaga: () -> Unit = {},
     onOpenSagaVolume: (Book) -> Unit = {},
     onOpenSagaLacking: (DiscoveredVolume) -> Unit = {},
-    /** The page of the account whose screenshot it was scanned from. */
-    onOpenRecommender: ((String) -> Unit)? = null,
+    /** What whoever recommended it wears beside their words, when they are known here; else their account's picture. */
+    recommenderAvatar: AccountAvatar? = null,
+    recommenderPortrait: String? = null,
+    /** The page of whoever recommended it: a friend, or the account whose screenshot it was scanned from. */
+    onOpenRecommender: (Recommender) -> Unit = {},
 ) {
     UnownedBookPage(
         book = shown,
@@ -71,8 +77,9 @@ fun WishPage(
         onOpenLacking = onOpenSagaLacking,
         onChooseCover = onChooseCover,
         recommendedBy = wish.recommendedBy,
-        // A scanned screenshot's account has a page; a friend's word, not here.
-        onOpenRecommender = if (wish.origin == Wish.Origin.SCAN) wish.recommendedBy?.let { name -> onOpenRecommender?.let { open -> { open(name) } } } else null,
+        onOpenRecommender = wish.recommender?.let { recommender -> { onOpenRecommender(recommender) } },
+        recommenderAvatar = recommenderAvatar,
+        recommenderPortrait = recommenderPortrait,
     )
 }
 

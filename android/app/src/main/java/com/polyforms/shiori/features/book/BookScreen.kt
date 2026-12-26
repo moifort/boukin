@@ -1,5 +1,10 @@
 package com.polyforms.shiori.features.book
 
+import com.polyforms.shiori.features.friends.FriendScreen
+import com.polyforms.shiori.features.influencers.Recommender
+import com.polyforms.shiori.features.influencers.RecommenderPortrait
+import com.polyforms.shiori.features.influencers.rememberRecommenderOpener
+import com.polyforms.shiori.features.people.LocalKnownPeople
 import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -60,7 +65,6 @@ import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
 import com.polyforms.shiori.features.discover.SagaDiscovery
 import com.polyforms.shiori.features.discover.SagaReleases
-import com.polyforms.shiori.features.influencers.InfluencerScreen
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.search.RecentlyViewed
 import com.polyforms.shiori.features.series.SeriesScreen
@@ -115,6 +119,14 @@ fun BookScreen(
         if (favorite == true && wasFavorite == false) heartBursts++
         wasFavorite = favorite
     }
+    // Whose face goes beside the words of whoever recommended or gave the book.
+    val known = LocalKnownPeople.current
+    val portrait = remember(bookId) { RecommenderPortrait() }
+    val openRecommender = rememberRecommenderOpener(portrait)
+    val recommendedBy = viewModel.book?.recommendation?.recommenderName
+    val givenBy = viewModel.book?.gift?.giverName
+    LaunchedEffect(recommendedBy) { portrait.load(recommendedBy) }
+    LaunchedEffect(recommendedBy, givenBy) { known?.recognize(listOf(recommendedBy, givenBy)) }
     // The Audible player, in a build that carries it.
     val player = LocalAudiblePlayer.current
 
@@ -179,7 +191,11 @@ fun BookScreen(
                         onEditGenre = { sheet = Sheet.Genre },
                         onEditRecommendation = { sheet = Sheet.Recommendation },
                         onEditGift = { sheet = Sheet.Gift },
-                        onOpenRecommender = { name -> navigator.push { InfluencerScreen(name) } },
+                        onOpenRecommender = { name -> openRecommender(Recommender.named(name, friends.ifEmpty { Recommender.friendsKept })) },
+                        recommenderAvatar = known?.avatar(recommendedBy),
+                        recommenderPortrait = portrait.url,
+                        giverAvatar = known?.avatar(givenBy),
+                        onOpenFriend = { opinion -> navigator.push { FriendScreen(opinion.friendId, opinion.friendName, opinion.avatar) } },
                         onEditNote = { composingNote = true },
                         onEditField = { sheet = Sheet.Field(it) },
                         onOpenProgress = { sheet = Sheet.Progress },

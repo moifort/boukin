@@ -10,7 +10,11 @@ import com.polyforms.shiori.features.discover.DiscoverClient
 import com.polyforms.shiori.features.discover.ReleaseCoverClient
 import com.polyforms.shiori.features.discover.ReleaseCoverPicker
 import com.polyforms.shiori.features.discover.ReleaseSaga
-import com.polyforms.shiori.features.influencers.InfluencerScreen
+import com.polyforms.shiori.features.influencers.Recommender
+import com.polyforms.shiori.features.influencers.RecommenderPortrait
+import com.polyforms.shiori.features.influencers.recommender
+import com.polyforms.shiori.features.influencers.rememberRecommenderOpener
+import com.polyforms.shiori.features.people.LocalKnownPeople
 import com.polyforms.shiori.features.wishlist.components.pages.WishPage
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.platform.ShioriAlert
@@ -32,6 +36,11 @@ fun WishScreen(
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    val known = LocalKnownPeople.current
+    val portrait = remember(wish.id) { RecommenderPortrait() }
+    val openRecommender = rememberRecommenderOpener(portrait)
+    LaunchedEffect(wish.id) { portrait.load(wish.recommender?.accountName) }
+    LaunchedEffect(wish.id) { known?.recognize(listOf(wish.recommendedBy)) }
     WishPage(
         wish = viewModel.wish,
         shown = viewModel.shown,
@@ -46,7 +55,9 @@ fun WishScreen(
         onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },
         onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },
         onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
-        onOpenRecommender = { name -> navigator.push { InfluencerScreen(name) } },
+        recommenderAvatar = known?.avatar(wish.recommendedBy),
+        recommenderPortrait = portrait.url,
+        onOpenRecommender = { openRecommender(it.resolved(Recommender.friendsKept)) },
     )
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)

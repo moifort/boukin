@@ -38,9 +38,11 @@ import com.polyforms.shiori.features.wishlist.components.organisms.WishlistEntry
 import com.polyforms.shiori.features.wishlist.components.organisms.wishlistPosterItem
 import com.polyforms.shiori.features.wishlist.narrowed
 import com.polyforms.shiori.features.wishlist.recommended
+import com.polyforms.shiori.features.wishlist.recommendedBy
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.molecules.FilterPill
@@ -98,6 +100,8 @@ fun WishlistPage(
     now: Instant = Instant.now(),
     /** Whether the list holds a saga: the "Séries" row only then. */
     hasSeries: Boolean = true,
+    /** What a recommender wears on "Conseillés", when they are known here. */
+    avatarOf: (String?) -> AccountAvatar? = { null },
     onAction: suspend (WishlistAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -106,7 +110,7 @@ fun WishlistPage(
     }
     var refreshing by remember { mutableStateOf(false) }
 
-    fun item(entry: WishlistEntry, rail: WishlistRail): PosterRowItem = wishlistPosterItem(entry, rail, now) { action ->
+    fun item(entry: WishlistEntry, rail: WishlistRail): PosterRowItem = wishlistPosterItem(entry, rail, now, avatarOf(entry.recommendedBy)) { action ->
         send(
             when (action) {
                 is WishlistEntryAction.OpenWish -> WishlistAction.OpenWish(action.wish)
