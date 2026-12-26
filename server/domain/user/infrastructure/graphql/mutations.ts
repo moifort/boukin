@@ -108,3 +108,25 @@ builder.mutationField('dismissHomePrompt', (t) =>
     },
   }),
 )
+
+builder.mutationField('setAudibleOnly', (t) =>
+  t.field({
+    type: MeType,
+    description:
+      'Say a recording out only once Audible sells it, or, with `enabled: false`, once ' +
+      'any store does.\n\n' +
+      'A recording out elsewhere alone then reads as announced with no date, and leaves ' +
+      'the lists of what just came out. Returns the updated `Me`. Needs a finished ' +
+      'onboarding (`NOT_FOUND` before it).',
+    args: {
+      enabled: t.arg.boolean({ required: true, description: 'True for Audible alone.' }),
+    },
+    resolve: async (_root, { enabled }, { userId }) => {
+      const outcome = await UserCommand.chooseAudibleOnly(userId, enabled)
+      return match(outcome)
+        .with('no-profile', () => notFound('No profile: finish onboarding first'))
+        .with(P.not(P.string), () => UserQuery.me(userId))
+        .exhaustive()
+    },
+  }),
+)

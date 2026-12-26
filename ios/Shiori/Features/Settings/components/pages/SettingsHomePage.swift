@@ -9,6 +9,7 @@ enum SettingsDestination: Hashable {
 
 /// Everything the settings page can ask for, besides the rows it pushes.
 enum SettingsHomeAction {
+    case setAudibleOnly(Bool)
     case showFeedback
     case openSource(ImportSource)
     case openGoodreads
@@ -29,6 +30,10 @@ struct SettingsHomePage: View {
     let isPremium: Bool?
     /// Whether iOS lets notifications through: refused, or never asked.
     let notifications: NotificationPermission
+    /// Whether a recording is said out only once Audible sells it.
+    let audibleOnly: Bool
+    /// Shakes the Audible row each time the server turned its choice down.
+    var audibleOnlyRefusals = 0
     let export: LibraryExportState
     let appVersion: String
     let buildNumber: String
@@ -58,6 +63,16 @@ struct SettingsHomePage: View {
                     )
                 }
                 .accessibilityIdentifier("settings-notifications")
+
+                Toggle(isOn: Binding { audibleOnly } set: { onAction(.setAudibleOnly($0)) }) {
+                    SettingsRow(
+                        icon: "headphones",
+                        title: "Audible uniquement",
+                        subtitle: String(localized: "Pour les livres audio disponibles")
+                    )
+                }
+                .refusalShake(trigger: audibleOnlyRefusals)
+                .accessibilityIdentifier("settings-audible-only")
             }
 
             Section("Sources") {
@@ -210,17 +225,17 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: "lecteur@example.com", isPremium: false, notifications: .allowed, export: .ready,
+            profileSubtitle: "lecteur@example.com", isPremium: false, notifications: .allowed, audibleOnly: false, export: .ready,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
 }
 
-#Preview("Premium, notifications blocked") {
+#Preview("Premium, notifications blocked, Audible alone") {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: true, notifications: .blocked, export: .ready,
+            profileSubtitle: nil, isPremium: true, notifications: .blocked, audibleOnly: true, export: .ready,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
@@ -230,7 +245,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: false, notifications: .allowed, export: .preparing,
+            profileSubtitle: nil, isPremium: false, notifications: .allowed, audibleOnly: false, export: .preparing,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
@@ -240,7 +255,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: false, notifications: .allowed, export: .failed,
+            profileSubtitle: nil, isPremium: false, notifications: .allowed, audibleOnly: false, export: .failed,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
@@ -250,7 +265,7 @@ struct SettingsHomePage: View {
     NavigationStack {
         SettingsHomePage(
             firstName: "Thibaut", avatar: .hero(.carl),
-            profileSubtitle: nil, isPremium: false, notifications: .allowed, export: .empty,
+            profileSubtitle: nil, isPremium: false, notifications: .allowed, audibleOnly: false, export: .empty,
             appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }

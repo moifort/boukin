@@ -547,6 +547,69 @@ describe('a saga heard', () => {
   })
 })
 
+// Carl 2 is out, and Audible's catalogue never answered for it.
+describe('a recording out elsewhere than on Audible', () => {
+  const watchKey = `${carlHeard}--fr`
+  const audibleOnly = () =>
+    fake.seed('users', reader, { userId: reader, firstName: 'Bob', audibleOnly: true })
+  /** Carl 2 out today, and on Audible or not. */
+  const justOut = (asin?: string) => {
+    const watch = fake.data('saga-watches', watchKey) as { volumes: { number: number }[] }
+    fake.seed('saga-watches', watchKey, {
+      ...watch,
+      releaseDays: ['2026-09-26'],
+      volumes: watch.volumes.map((volume) => {
+        if (volume.number !== 2) return volume
+        const { asin: _asin, ...rest } = volume as { number: number; asin?: string }
+        return { ...rest, date: '2026-09-26', ...(asin ? { asin } : {}) }
+      }),
+    })
+    startFakeRequest()
+  }
+  const shelf = async () => {
+    startFakeRequest()
+    const { sagas } = await DiscoveryUseCase.discover(reader, 'fr', 'audiobook', now)
+    return {
+      recent: sagas[0]?.recent.map((volume) => Number(volume.number)) ?? [],
+      missing: sagas[0]?.missing.map(Number) ?? [],
+    }
+  }
+
+  test('is news of its saga, unless the reader wants Audible alone', async () => {
+    await stock(reader, 'audiobook')
+    await DiscoveryUseCase.watchDueSagas(now)
+    justOut()
+    expect(await shelf()).toEqual({ recent: [2], missing: [2] })
+
+    audibleOnly()
+    await DiscoveryCommand.recordLibraryChange([reader], new Date())
+    expect(await shelf()).toEqual({ recent: [], missing: [] })
+    const { volumes } = await DiscoveryUseCase.yearReleases(reader, now)
+    expect(volumes).toEqual([])
+
+    justOut('B0CARLTWO2')
+    await DiscoveryCommand.recordLibraryChange([reader], new Date())
+    expect(await shelf()).toEqual({ recent: [2], missing: [2] })
+  })
+
+  test('is told to them the morning Audible sells it, not the day it came out', async () => {
+    await stock(reader, 'audiobook')
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    await DiscoveryUseCase.watchDueSagas(now)
+    audibleOnly()
+    justOut()
+
+    await DiscoveryUseCase.sendAlertsToEveryReader(now)
+    expect(pushed).toEqual([])
+
+    justOut('B0CARLTWO2')
+    await DiscoveryUseCase.sendAlertsToEveryReader(now)
+    expect(pushed).toEqual([
+      '« Carl 2 », tome 2 de Dungeon Crawler Carl, est sorti en livre audio.',
+    ])
+  })
+})
+
 describe('a saga listed on an Audible sync', () => {
   const heard = {
     seriesId: carlHeard,

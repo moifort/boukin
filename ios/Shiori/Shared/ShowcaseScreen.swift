@@ -16,7 +16,7 @@ struct ShowcaseScreen: View {
         "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
         "scan-analyzing", "shelf-detecting", "title-searching",
-        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "settings-not-asked", "notifications", "notifications-blocked", "notifications-not-asked", "settings-free", "settings-exporting", "settings-export-failed", "settings-export-empty", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
+        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "settings-not-asked", "notifications", "notifications-blocked", "notifications-not-asked", "settings-free", "settings-audible-only", "settings-exporting", "settings-export-failed", "settings-export-empty", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
         "premium-member", "premium-member-store",
         "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "author-work-recording", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
         "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
@@ -668,7 +668,7 @@ struct ShowcaseScreen: View {
             PlayerPage(item: .preview.withSleep(20)) { _ in }
                 // Dark in both schemes: the showcase draws what the app draws dark.
                 .environment(\.colorScheme, .dark)
-        case "settings", "settings-blocked", "settings-not-asked", "settings-free", "settings-exporting", "settings-export-failed",
+        case "settings", "settings-blocked", "settings-not-asked", "settings-free", "settings-audible-only", "settings-exporting", "settings-export-failed",
             "settings-export-empty":
             // A subscriber's settings: behind the wall, every reader is one
             // (`settings-free` draws a lapsed one, the Premium mark gone).
@@ -678,6 +678,7 @@ struct ShowcaseScreen: View {
                     profileSubtitle: "lecteur@example.com", isPremium: name != "settings-free",
                     notifications: name == "settings-blocked" ? .blocked
                         : name == "settings-not-asked" ? .notAsked : .allowed,
+                    audibleOnly: name == "settings-audible-only",
                     export: exportState,
                     appVersion: "1.4", buildNumber: "212"
                 ) { _ in }

@@ -21,6 +21,7 @@ import {
   passEntryOf,
   passStateUnchanged,
   reawaitedOf,
+  recordingToWishFor,
   releaseIdentityOf,
   releaseShownOf,
   viewOf,
@@ -109,25 +110,34 @@ export namespace AwaitedEditionUseCase {
   /** The formats a book not added yet — the one a scan proposes — may be
    *  wished for in: see `wishableFormatsForBooks`. */
   export const wishableFormatsForDraft = async (
+    userId: UserId,
     draft: Pick<ScannedBook, 'title' | 'authors' | 'language' | 'format'>,
     appLanguage: Language,
   ): Promise<ReleaseFormat[]> =>
-    (await wishableFormatsForBooks([draft], appLanguage))[0] ?? ['book']
+    (await wishableFormatsForBooks(userId, [draft], appLanguage))[0] ?? ['book']
 
   /** The formats books the reader does not hold — a scan's, a friend's
    *  recommendations — may be wished for in, in order: the book, and its
    *  recording in the app's language once the release watch found it, or when
    *  the book is that recording. One read of what the watch stored for them
-   *  all; never looks anything up. */
+   *  all; never looks anything up. A recording out elsewhere than on Audible
+   *  is no wish for a reader who wants Audible alone: it is awaited. */
   export const wishableFormatsForBooks = async (
+    userId: UserId,
     books: Pick<ScannedBook, 'title' | 'authors' | 'language' | 'format'>[],
     appLanguage: Language,
+    now = new Date(),
   ): Promise<ReleaseFormat[][]> => {
     const keys = books.map((book) => editionWatchKeyOf(book, 'audiobook', appLanguage))
-    const releases = keys.length ? await ReleaseQuery.sparseByKeys([...new Set(keys)]) : new Map()
-    return books.map((book, index) =>
-      wishableFormatsOfBook(book, appLanguage, watchOf(releases.get(keys[index]))?.found),
-    )
+    const [releases, audibleOnly] = await Promise.all([
+      keys.length ? ReleaseQuery.sparseByKeys([...new Set(keys)]) : new Map<string, Release>(),
+      UserQuery.isAudibleOnly(userId),
+    ])
+    return books.map((book, index) => {
+      const watch = watchOf(releases.get(keys[index]))
+      const recording = recordingToWishFor(watch, audibleOnly, todayOf(now))
+      return wishableFormatsOfBook(book, appLanguage, recording)
+    })
   }
 
   /** The formats a book not added yet — the one a scan proposes — is wanted
@@ -176,11 +186,12 @@ export namespace AwaitedEditionUseCase {
       ? await ReleaseQuery.byKeys(mine.map((awaited) => awaited.watchKey))
       : new Map()
     const today = todayOf(now)
+    const audibleOnly = await UserQuery.isAudibleOnly(userId)
     return {
       formats: awaitableFormatsOf(draft, appLanguage),
       awaited: await named(
         userId,
-        mine.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today)),
+        mine.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today, audibleOnly)),
       ),
     }
   }
@@ -290,11 +301,14 @@ export namespace AwaitedEditionUseCase {
     const id = awaitedIdOf(userId, watchKey)
     const already = await AwaitedEditionQuery.byUser(userId)
     const today = todayOf(now)
-    const watches = await AwaitedEditionQuery.watches([watchKey])
+    const [watches, audibleOnly] = await Promise.all([
+      AwaitedEditionQuery.watches([watchKey]),
+      UserQuery.isAudibleOnly(userId),
+    ])
     const known = already.find((awaited) => awaited.id === id)
     if (known) {
       const again = await AwaitedEditionCommand.save(reawaitedOf(known, source, now, origin))
-      return (await named(userId, [viewOf(again, watches.get(watchKey), today)]))[0]
+      return (await named(userId, [viewOf(again, watches.get(watchKey), today, audibleOnly)]))[0]
     }
     if (already.length >= MAX_AWAITED) return 'too-many'
     // The first web search of an edition nobody looked up is the reader's to
@@ -330,7 +344,7 @@ export namespace AwaitedEditionUseCase {
       } catch (error) {
         logger.warn('edition lookup failed', { error, watchKey })
       }
-    const [view] = await named(userId, [viewOf(awaited, watch, today)])
+    const [view] = await named(userId, [viewOf(awaited, watch, today, audibleOnly)])
     if (view.state !== 'available') return view
     return { ...view, ...(await AwaitedEditionCommand.markNotified(awaited, now)) }
   }
@@ -363,7 +377,8 @@ export namespace AwaitedEditionUseCase {
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
     const edition = await AwaitedEditionQuery.byId(userId, id)
     if (!edition) return 'not-found'
-    const [view] = await viewsFor(userId, [edition], now)
+    // Described as it was found: its day says whether a description still serves.
+    const [view] = await viewsFor(userId, [edition], now, false)
     if (!view) return 'not-found'
     return ReleaseUseCase.describeShown(
       userId,
@@ -598,13 +613,18 @@ const viewsFor = async (
   userId: UserId,
   editions: readonly AwaitedEdition[],
   now: Date,
+  /** False for the editions as they were found, whatever the reader chose. */
+  asChosen = true,
 ): Promise<AwaitedEditionView[]> => {
   if (editions.length === 0) return []
-  const releases = await ReleaseQuery.byKeys(editions.map((awaited) => awaited.watchKey))
+  const [releases, audibleOnly] = await Promise.all([
+    ReleaseQuery.byKeys(editions.map((awaited) => awaited.watchKey)),
+    asChosen && UserQuery.isAudibleOnly(userId),
+  ])
   const today = todayOf(now)
   const views = await named(
     userId,
-    editions.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today)),
+    editions.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today, audibleOnly)),
   )
   if (!views.some((view) => view.found)) return views
   const books = await BookQuery.shelf(userId)

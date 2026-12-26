@@ -24,6 +24,26 @@ enum SettingsAPI {
         }
     }
 
+    /// Whether a recording is said out only once Audible sells it.
+    static func audibleOnly() async throws -> Bool {
+        try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.AudibleOnlyQuery()
+        ).me.audibleOnly
+    }
+
+    /// Every list that says a recording is out is told to load again: the ones
+    /// drawing the editions awaited listen to a notice of their own.
+    static func setAudibleOnly(_ enabled: Bool) async throws {
+        _ = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.SetAudibleOnlyMutation(enabled: enabled)
+        )
+        await MainActor.run {
+            NotificationCenter.default.post(name: .shioriAwaitedEditionsDidChange, object: nil)
+        }
+    }
+
     /// Whether the reader has neither book nor wish to export.
     static func libraryIsEmpty() async throws -> Bool {
         try await GraphQLHelpers.fetch(

@@ -21,6 +21,7 @@ import type {
   Release,
   ReleaseIdentity,
   ReleaseShown,
+  ReleaseView,
   TranslatedEdition,
 } from '~/domain/release/types'
 import { AMAZON_FR_ASSOCIATE_TAG, AMAZON_STORES } from '~/domain/shared/amazon-stores'
@@ -158,6 +159,45 @@ export const isOutUnconfirmed = (
   stateOf(watch.found, watch.format, today) === 'available' &&
   !isConfirmed(watch.found, watch.format)
 
+/** An edition found, as a reader who wants Audible alone is shown it: a
+ *  recording out that Audible never confirmed loses its day, and so reads as
+ *  announced with none until Audible sells it. Anything else is as found. */
+export const foundOnAudible = <Found extends Pick<FoundEdition, 'asin' | 'date' | 'title'>>(
+  found: Found | undefined,
+  format: ReleaseFormat,
+  today: string,
+): Found | undefined => {
+  if (!found || !isOutUnconfirmed({ found, format }, today)) return found
+  const { date: _elsewhere, ...undated } = found
+  return undated as Found
+}
+
+/** A watch as a reader who wants Audible alone is shown it: see
+ *  `foundOnAudible`. */
+export const watchedOnAudible = (watch: EditionWatch, today: string): EditionWatch => ({
+  ...watch,
+  found: foundOnAudible(watch.found, watch.format, today),
+})
+
+/** A release as a reader who wants Audible alone is shown it: see
+ *  `foundOnAudible`. Applied to the view, once its description was judged by
+ *  the day the recording came out. */
+export const releaseOnAudible = (view: ReleaseView, today: string): ReleaseView => {
+  const found = foundOnAudible(view.found, view.releaseFormat, today)
+  if (found === view.found) return view
+  const { date: _elsewhere, ...undated } = view
+  return { ...undated, found, state: 'announced' }
+}
+
+/** The recording a reader may wish for: none out elsewhere alone for the one
+ *  who wants Audible alone, who awaits it instead. */
+export const recordingToWishFor = (
+  watch: EditionWatch | undefined,
+  audibleOnly: boolean,
+  today: string,
+): FoundEdition | undefined =>
+  watch && !(audibleOnly && isOutUnconfirmed(watch, today)) ? watch.found : undefined
+
 /** The titles a recording is sought under in Audible's catalogue when the web
  *  brought no ASIN for it: the edition the web found, the translation the
  *  free catalogue lists, the book's own title when it is in the language
@@ -191,8 +231,10 @@ export const viewOf = (
   awaited: AwaitedEdition,
   release: Release | undefined,
   today: string,
+  audibleOnly = false,
 ): AwaitedEditionView => {
-  const found = release?.checkedAt ? release.found : undefined
+  const searched = release?.checkedAt ? release.found : undefined
+  const found = audibleOnly ? foundOnAudible(searched, awaited.format, today) : searched
   const state = stateOf(found, awaited.format, today)
   const seenAt = seenAtOf(found, release?.checkedAt ? release.foundAt : undefined, state)
   const availableSince = availableSinceOf(state, awaited, seenAt)

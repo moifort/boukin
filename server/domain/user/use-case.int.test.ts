@@ -275,6 +275,7 @@ describe('home prompts', () => {
   const meWith = (dismissedPrompts: HomePrompt[]): MeView => ({
     userId: reader,
     dismissedPrompts,
+    audibleOnly: false,
   })
 
   test('runs no reads when the reader dismissed all three prompts', async () => {

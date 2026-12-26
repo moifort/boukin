@@ -888,6 +888,35 @@ const isAvailable = (
   format: ReleaseFormat,
 ): boolean => (format === 'audiobook' ? volume.asin !== undefined : volume.isbn13 !== undefined)
 
+/** Whether a recording found is out but Audible never confirmed it: sold
+ *  elsewhere alone, and so nothing for a reader who wants Audible alone. */
+export const isRecordingSoldElsewhere = (
+  recording: Pick<FoundVolume, 'asin' | 'date'>,
+  today: string,
+): boolean => recording.asin === undefined && !isUpcoming(recording.date, today)
+
+/** The author watches without their recordings sold elsewhere than on Audible. */
+export const authorWatchOnAudible = (watch: AuthorWatch, today: string): AuthorWatch =>
+  watch.format === 'audiobook'
+    ? { ...watch, works: watch.works.filter((work) => !isRecordingSoldElsewhere(work, today)) }
+    : watch
+
+/** A narrator's watch without the recordings sold elsewhere than on Audible. */
+export const narratorWatchOnAudible = (watch: NarratorWatch, today: string): NarratorWatch => ({
+  ...watch,
+  works: watch.works.filter((work) => !isRecordingSoldElsewhere(work, today)),
+})
+
+/** A saga's watch without the volumes sold elsewhere than on Audible, when it
+ *  is a saga heard. */
+export const sagaWatchOnAudible = (watch: SagaWatch, today: string): SagaWatch =>
+  formatOf(watch.seriesId) === 'audiobook'
+    ? {
+        ...watch,
+        volumes: watch.volumes.filter((volume) => !isRecordingSoldElsewhere(volume, today)),
+      }
+    : watch
+
 /** The volumes the saga brought out in the last month that the reader does not
  *  hold and can have now, the newest first: out on a known day — a month
  *  alone does not say it was this fortnight — as the same shared watch the next

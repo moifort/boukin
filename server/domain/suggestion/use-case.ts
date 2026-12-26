@@ -2,7 +2,9 @@ import { AcclaimedQuery } from '~/domain/acclaimed/query'
 import {
   awaitableFormatsOf,
   editionWatchKeyOf,
+  recordingToWishFor,
   stateOf,
+  watchedOnAudible,
   wishableFormatsOf,
 } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
@@ -91,7 +93,7 @@ export namespace SuggestionUseCase {
     appLanguage: Language,
     lookUp: boolean,
     now = new Date(),
-    { testReader = false }: { testReader?: boolean } = {},
+    { testReader = false, asFound = false }: { testReader?: boolean; asFound?: boolean } = {},
   ): Promise<MonthlyDiscoveries> => {
     const month = monthOf(now)
     if (!isConfigured())
@@ -141,6 +143,7 @@ export namespace SuggestionUseCase {
         books,
         opinions,
         awaited,
+        asFound,
       }),
       needsRatings,
       booksNeeded,
@@ -157,7 +160,10 @@ export namespace SuggestionUseCase {
     appLanguage: Language,
     now = new Date(),
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
-    const { suggestions } = await monthly(userId, format, appLanguage, false, now)
+    // Described as it was found: its day says whether a description still serves.
+    const { suggestions } = await monthly(userId, format, appLanguage, false, now, {
+      asFound: true,
+    })
     const view = suggestions.find((candidate) => candidate.suggestion.key === key)
     if (!view) return 'not-found'
     return ReleaseUseCase.describeShown(
@@ -446,6 +452,8 @@ type Context = {
   books: readonly Book[]
   opinions: readonly SeriesOpinion[]
   awaited: readonly { watchKey: string; id: AwaitedEditionId }[]
+  /** Whether the editions are given as found, whatever stores the reader chose. */
+  asFound: boolean
 }
 
 /** The rows as the reader sees them: where each edition stands, the formats
@@ -459,10 +467,16 @@ const viewsOf = async (
   const keys = suggestions.flatMap((suggestion) =>
     RELEASE_FORMATS.map((candidate) => watchKeyOf(suggestion, candidate, appLanguage)),
   )
-  const releases = await ReleaseQuery.sparseByKeys(keys)
-  const watchAt = (key: string) => watchOf(releases.get(key))
-  const awaitedByKey = new Map(context.awaited.map((edition) => [edition.watchKey, edition.id]))
+  const [releases, audibleOnly] = await Promise.all([
+    ReleaseQuery.sparseByKeys(keys),
+    !context.asFound && UserQuery.isAudibleOnly(context.userId),
+  ])
   const today = todayOf(now)
+  const watchAt = (key: string) => {
+    const watch = watchOf(releases.get(key))
+    return watch && audibleOnly ? watchedOnAudible(watch, today) : watch
+  }
+  const awaitedByKey = new Map(context.awaited.map((edition) => [edition.watchKey, edition.id]))
   // The covers of the books cited, signed once for every row: a photo's URL
   // is signed per request.
   const referencesBySuggestion = new Map(
@@ -500,7 +514,11 @@ const viewsOf = async (
         )
       }),
       wishableFormats: wishableFormatsOf(
-        watchAt(watchKeyOf(suggestion, 'audiobook', appLanguage))?.found,
+        recordingToWishFor(
+          watchOf(releases.get(watchKeyOf(suggestion, 'audiobook', appLanguage))),
+          audibleOnly,
+          today,
+        ),
       ),
       ...(awaitedId ? { awaitedId } : {}),
       references: (referencesBySuggestion.get(suggestion.key) ?? []).map((reference) => {

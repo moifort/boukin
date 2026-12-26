@@ -11,6 +11,9 @@ struct SettingsClient: Sendable {
     var accountIsGone: @Sendable () async -> Bool
     var notificationSettings: @Sendable () async throws -> NotificationSettings
     var setAlert: @Sendable (AlertKind, _ enabled: Bool) async throws -> NotificationSettings
+    /// Whether a recording is said out only once Audible sells it.
+    var audibleOnly: @Sendable () async throws -> Bool
+    var setAudibleOnly: @Sendable (_ enabled: Bool) async throws -> Void
     var notificationAuthorization: @Sendable () async -> UNAuthorizationStatus
     var requestNotificationPermission: @Sendable () async -> Void
     /// Stops the server pushing to this phone, before the session ends.
@@ -30,6 +33,8 @@ extension SettingsClient {
         accountIsGone: { await AuthSession.dropSessionIfAccountIsGone() },
         notificationSettings: { try await NotificationsAPI.settings() },
         setAlert: { try await NotificationsAPI.setAlert($0, enabled: $1) },
+        audibleOnly: { try await SettingsAPI.audibleOnly() },
+        setAudibleOnly: { try await SettingsAPI.setAudibleOnly($0) },
         notificationAuthorization: { await PushRegistrar.shared.authorizationStatus() },
         requestNotificationPermission: { _ = await PushRegistrar.shared.requestPermission() },
         forgetDevice: { await PushRegistrar.shared.forgetDevice() },
@@ -48,6 +53,8 @@ extension SettingsClient {
             if enabled { settings.enabled.insert(kind) } else { settings.enabled.remove(kind) }
             return settings
         },
+        audibleOnly: { false },
+        setAudibleOnly: { _ in },
         notificationAuthorization: { .authorized },
         requestNotificationPermission: {},
         forgetDevice: {},

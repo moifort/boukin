@@ -10,6 +10,20 @@ mutation DeleteAccount {
   deleteAccount
 }
 
+# Asked when the settings open: whether a recording is said out only once
+# Audible sells it.
+query AudibleOnly {
+  me {
+    audibleOnly
+  }
+}
+
+mutation SetAudibleOnly($enabled: Boolean!) {
+  setAudibleOnly(enabled: $enabled) {
+    audibleOnly
+  }
+}
+
 # Asked when the settings open: whether the export row has anything to export.
 query LibraryExportIsEmpty {
   libraryExport {

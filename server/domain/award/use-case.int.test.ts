@@ -297,6 +297,34 @@ describe('the award sections', () => {
     expect(bare?.describedCoverUrl).toBeUndefined()
   })
 
+  test('shows a recording out elsewhere than on Audible as announced to a reader who wants Audible alone', async () => {
+    sfReader()
+    const key = watchKeyOf(deathOfTheAuthor, 'audiobook', 'fr')
+    fake.seed('releases', key, {
+      key,
+      title: 'Death of the Author',
+      author: 'Nnedi Okorafor',
+      originalLanguage: 'en',
+      format: 'audiobook',
+      language: 'fr',
+      checkedAt: now,
+      found: { title: 'La Mort de l’auteur', date: '2026-03-01' },
+    })
+    const winner = async () => {
+      startFakeRequest()
+      const [section] = await AwardUseCase.sections(reader, 'audiobook', 'fr', now)
+      return section?.winners.find((view) => view.work.title === 'Death of the Author')
+    }
+    expect(await winner()).toMatchObject({ state: 'available' })
+
+    fake.seed('users', reader, { userId: reader, audibleOnly: true })
+    const waiting = await winner()
+
+    expect(waiting?.state).toBe('announced')
+    expect(waiting?.awaitableFormats).toContain('audiobook')
+    expect(waiting?.wishableFormats).not.toContain('audiobook')
+  })
+
   test('offers to await what is not out, and not what is awaited already', async () => {
     sfReader()
     const awaited = await AwaitedEditionUseCase.awaitScannedBook(

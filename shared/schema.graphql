@@ -3869,6 +3869,11 @@ query {
 """
 type Me {
   """
+  Whether a recording is said out only once Audible sells it, in every list and alert. False, the default: one out in any store is. Set by `setAudibleOnly`.
+  """
+  audibleOnly: Boolean!
+
+  """
   The colour the reader’s initials are drawn on. Null with a hero or a photo, and with no avatar at all, which the app draws on slate.
   """
   avatarColor: AvatarColor
@@ -4681,6 +4686,16 @@ type Mutation {
   Fails with `AUDIBLE_NOT_CONNECTED` when no account is linked: there is no library to sync, so there is no setting to keep.
   """
   setAudibleAutoSync(enabled: Boolean!): AudibleAccount!
+
+  """
+  Say a recording out only once Audible sells it, or, with `enabled: false`, once any store does.
+  
+  A recording out elsewhere alone then reads as announced with no date, and leaves the lists of what just came out. Returns the updated `Me`. Needs a finished onboarding (`NOT_FOUND` before it).
+  """
+  setAudibleOnly(
+    """True for Audible alone."""
+    enabled: Boolean!
+  ): Me!
 
   """
   Heart an author, or take the heart back: the reader own, apart from the hearts their books carry, never shared. Answers what is now true. One write.

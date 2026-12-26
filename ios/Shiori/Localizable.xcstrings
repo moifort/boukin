@@ -4181,6 +4181,22 @@
         }
       }
     },
+    "Audible uniquement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audible only"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audible uniquement"
+          }
+        }
+      }
+    },
     "Audio" : {
       "localizations" : {
         "en" : {
@@ -16001,6 +16017,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pour le mettre à jour, importez un nouvel export depuis les réglages."
+          }
+        }
+      }
+    },
+    "Pour les livres audio disponibles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For available audiobooks"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour les livres audio disponibles"
           }
         }
       }

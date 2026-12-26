@@ -9,6 +9,7 @@ import {
   dueWatchesOf,
   editionWatchKeyOf,
   foundAtOf,
+  foundOnAudible,
   inShelfOrder,
   isConfirmed,
   isHeld,
@@ -604,6 +605,30 @@ describe('a recording out that Audible never confirmed', () => {
       ),
     ).toBe(false)
     expect(isOutUnconfirmed({ format: 'book', found }, today)).toBe(false)
+  })
+
+  test('loses its day for a reader who wants Audible alone, and nothing else', () => {
+    const found = {
+      title: 'La Panthère' as BookTitle,
+      date: '2019-11-08' as ReleaseDate,
+      coverUrl: 'https://covers.example/panthere.jpg' as never,
+    }
+    const shown = foundOnAudible(found, 'audiobook', today)
+    const { date: _date, ...undated } = found
+
+    expect(shown as object).toEqual(undated)
+    expect(stateOf(shown, 'audiobook', today)).toBe('announced')
+  })
+
+  test('is as found once Audible sells it, still to come, or printed', () => {
+    const found = { title: 'La Panthère' as BookTitle, date: '2019-11-08' as ReleaseDate }
+    const sold = { ...found, asin: 'B0FRSTORE1' as never }
+    const ahead = { ...found, date: '2027-01-02' as ReleaseDate }
+
+    expect(foundOnAudible(sold, 'audiobook', today)).toBe(sold)
+    expect(foundOnAudible(ahead, 'audiobook', today)).toBe(ahead)
+    expect(foundOnAudible(found, 'book', today)).toBe(found)
+    expect(foundOnAudible(undefined, 'audiobook', today)).toBeUndefined()
   })
 })
 

@@ -17,6 +17,7 @@ builder.queryFields((t) => ({
         languageOfReader(context),
       ])
       const wishable = await AwaitedEditionUseCase.wishableFormatsForBooks(
+        context.userId,
         items.map((item) => item.book),
         language,
       )

@@ -76,6 +76,89 @@ struct NotificationSettingsViewModelTests {
 }
 
 @MainActor
+struct AudibleOnlyViewModelTests {
+    @Test func opensOnWhatTheAccountHolds() async {
+        var client = SettingsClient.preview
+        client.audibleOnly = { true }
+        let viewModel = AudibleOnlyViewModel(client: client)
+        #expect(viewModel.isOn == false)
+
+        await viewModel.load()
+
+        #expect(viewModel.isOn)
+    }
+
+    @Test func choiceIsSentAndKept() async {
+        let calls = Calls()
+        var client = SettingsClient.preview
+        client.setAudibleOnly = { calls.record("\($0)") }
+        let viewModel = AudibleOnlyViewModel(client: client)
+        await viewModel.load()
+
+        await viewModel.set(true)
+        // An answer read before the choice does not take it back.
+        await viewModel.load()
+
+        #expect(calls.all == ["true"])
+        #expect(viewModel.isOn)
+        #expect(viewModel.refusals == 0)
+    }
+
+    @Test func refusedChoiceGoesBack() async {
+        var client = SettingsClient.preview
+        client.audibleOnly = { true }
+        client.setAudibleOnly = { _ in throw Boom() }
+        let viewModel = AudibleOnlyViewModel(client: client)
+        await viewModel.load()
+
+        await viewModel.set(false)
+
+        #expect(viewModel.isOn)
+        #expect(viewModel.refusals == 1)
+    }
+
+    @Test func choiceRefusedWhileLoadingFallsBackOnTheAccount() async {
+        let (answers, answer) = AsyncStream<Void>.makeStream()
+        var client = SettingsClient.preview
+        client.audibleOnly = { true }
+        client.setAudibleOnly = { _ in
+            for await _ in answers { break }
+            throw Boom()
+        }
+        let viewModel = AudibleOnlyViewModel(client: client)
+
+        async let choice: Void = viewModel.set(false)
+        await Task.yield()
+        await viewModel.load()
+        answer.yield()
+        await choice
+
+        #expect(viewModel.isOn)
+    }
+
+    @Test func switchFlickedBackSendsTheLastChoice() async {
+        let calls = Calls()
+        let (answers, answer) = AsyncStream<Void>.makeStream()
+        var client = SettingsClient.preview
+        client.setAudibleOnly = { enabled in
+            calls.record("\(enabled)")
+            if enabled { for await _ in answers { break } }
+        }
+        let viewModel = AudibleOnlyViewModel(client: client)
+        await viewModel.load()
+
+        let first = Task { await viewModel.set(true) }
+        while calls.all.isEmpty { await Task.yield() }
+        await viewModel.set(false)
+        answer.yield()
+        await first.value
+
+        #expect(calls.all == ["true", "false"])
+        #expect(viewModel.isOn == false)
+    }
+}
+
+@MainActor
 struct ProfileSettingsViewModelTests {
     @Test func signOutForgetsTheDeviceFirst() async {
         let calls = Calls()

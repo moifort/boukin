@@ -1,6 +1,6 @@
 import { AudibleQuery } from '~/domain/audible/query'
 import { authorKeyOf } from '~/domain/author/primitives'
-import { storeUrlOf } from '~/domain/awaited-edition/business-rules'
+import { releaseOnAudible, storeUrlOf } from '~/domain/awaited-edition/business-rules'
 import { AwaitedStateEnum } from '~/domain/awaited-edition/infrastructure/graphql/types'
 import {
   BookFormatEnum,
@@ -13,6 +13,8 @@ import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseShown, ReleaseView } from '~/domain/release/types'
 import { builder, type GraphQLContext } from '~/domain/shared/graphql/builder'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
+import { todayOf } from '~/domain/shared/release-date'
+import { UserQuery } from '~/domain/user/query'
 
 const ReleaseSeriesType = builder
   .objectRef<NonNullable<ReleaseView['series']>>('ReleaseSeries')
@@ -167,9 +169,12 @@ export const releaseViewFor = async (
   shown: ReleaseShown,
   context: Pick<GraphQLContext, 'event' | 'userId'>,
 ): Promise<ReleaseView> => {
-  const [releases, language] = await Promise.all([
+  const [releases, language, audibleOnly] = await Promise.all([
     ReleaseQuery.sparseByKeys([shown.key]),
     languageOfReader(context),
+    UserQuery.isAudibleOnly(context.userId),
   ])
-  return releaseViewOf(shown, releases.get(shown.key), language, new Date())
+  const now = new Date()
+  const view = releaseViewOf(shown, releases.get(shown.key), language, now)
+  return audibleOnly ? releaseOnAudible(view, todayOf(now)) : view
 }

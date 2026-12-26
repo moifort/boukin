@@ -17,6 +17,7 @@ import {
   type Announcement,
   authorReleasesOf,
   authorWatchKeyOf,
+  authorWatchOnAudible,
   catalogueVolumeOf,
   catalogueVolumesOf,
   digestOf,
@@ -33,11 +34,13 @@ import {
   isDiscoverable,
   isFollowedAuthor,
   isProjectionFresh,
+  isRecordingSoldElsewhere,
   likelyLanguageOf,
   looksLeftToday,
   mayBeBehindOf,
   missingVolumesOf,
   narratorWatchKeyOf,
+  narratorWatchOnAudible,
   newAnnouncementsOf,
   newWorkAnnouncementsOf,
   nextPassStateOf,
@@ -53,6 +56,7 @@ import {
   releasesOf,
   sagasByAuthorOf,
   sagasToListOnAudible,
+  sagaWatchOnAudible,
   shownVolumeOf,
   staleKeysOf,
   todayOf,
@@ -287,20 +291,22 @@ export namespace DiscoveryUseCase {
         today,
       }
     }
-    const [followed, awaited] = await Promise.all([
+    const [followed, awaited, audibleOnly] = await Promise.all([
       SeriesUseCase.followed(userId),
       awaitedOf(userId, now),
+      UserQuery.isAudibleOnly(userId),
     ])
     const watches = await DiscoveryQuery.watches(watchedSagasOf(followed).map(watchKeyOf))
     const volumes = followed.filter(isDiscoverable).flatMap((series) => {
       const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
       if (!watch) return []
       const format = formatOf(series.saga)
-      return yearVolumesOf(watch, series.catalogue, today).map((volume) => ({
-        series,
-        volume: shownVolumeOf(watch, volume),
-        format,
-      }))
+      return yearVolumesOf(watch, series.catalogue, today)
+        .filter(
+          (volume) =>
+            !audibleOnly || format !== 'audiobook' || !isRecordingSoldElsewhere(volume, today),
+        )
+        .map((volume) => ({ series, volume: shownVolumeOf(watch, volume), format }))
     })
     return { volumes, awaited, today }
   }
@@ -501,10 +507,13 @@ export namespace DiscoveryUseCase {
     const watched = watchedAuthorsOf([shelved]).find((author) => author.format === format)
     if (!watched) return { recent: [], awaited }
     const key = authorWatchKeyOf(watched)
-    const [watches, sagas] = await Promise.all([
+    const [watches, sagas, audibleOnly] = await Promise.all([
       DiscoveryQuery.authorWatches([key]),
       SeriesUseCase.followedAmong(userId, new Set(shelved.seriesIds)),
+      UserQuery.isAudibleOnly(userId),
     ])
+    const watch = watches.get(key)
+    const today = todayOf(now)
     const sagaNames = new Set([
       ...sagas.map((series) => slugify(series.name)),
       ...shelved.books.flatMap((book) => (book.series ? [slugify(book.series.name)] : [])),
@@ -512,8 +521,8 @@ export namespace DiscoveryUseCase {
     const releases = authorReleasesOf(
       shelved.books,
       sagaNames,
-      watches.get(key),
-      todayOf(now),
+      watch && audibleOnly ? authorWatchOnAudible(watch, today) : watch,
+      today,
       titlesOf(awaited),
     )
     const [row] = await withListedCovers(
@@ -868,17 +877,20 @@ export namespace DiscoveryUseCase {
     )
     if (watches.size + authorWatches.size + narratorWatches.size === 0) return { readers: 0 }
     const readers = await subscribingReaders(now)
+    // For the readers who want Audible alone: a recording sold elsewhere is
+    // left unsettled, so the look that finds it on Audible brings its alert.
+    const every = { sagas: watches, authors: authorWatches, narrators: narratorWatches }
+    const onAudible = {
+      sagas: eachWatch(watches, (watch) => sagaWatchOnAudible(watch, today)),
+      authors: eachWatch(authorWatches, (watch) => authorWatchOnAudible(watch, today)),
+      narrators: eachWatch(narratorWatches, (watch) => narratorWatchOnAudible(watch, today)),
+    }
     let reached = 0
     for (const reader of readers) {
+      const sold = reader.audibleOnly ? onAudible : every
       try {
-        const volumes = dueAlertsOf(reader, watches, today)
-        const unread = dueWorkAlertsOf(
-          reader,
-          authorWatches,
-          narratorWatches,
-          NO_WORK_CONTEXT,
-          today,
-        )
+        const volumes = dueAlertsOf(reader, sold.sagas, today)
+        const unread = dueWorkAlertsOf(reader, sold.authors, sold.narrators, NO_WORK_CONTEXT, today)
         const works =
           unread.length === 0
             ? []
@@ -891,8 +903,8 @@ export namespace DiscoveryUseCase {
                 ])
                 return dueWorkAlertsOf(
                   withHeartedAuthorsOf(reader, hearted),
-                  authorWatches,
-                  narratorWatches,
+                  sold.authors,
+                  sold.narrators,
                   context,
                   today,
                 )
@@ -1055,6 +1067,8 @@ type Library = {
   authors: WatchedAuthor[]
   narrators: WatchedNarrator[]
   known: DiscoveryReader | undefined
+  /** Whether the reader wants a recording said out only once Audible sells it. */
+  audibleOnly: boolean
 }
 
 type ReaderContext = { library: Library; awaited: AwaitedEditionView[] }
@@ -1158,8 +1172,8 @@ const withHeartsOf = (discovery: Discovery, hearted: ReadonlySet<AuthorKey>): Di
 /** The reader's sagas and authors, and what the passes know of them. The
  *  library is read once, shared by the sagas and the authors. */
 const libraryOf = async (userId: UserId, known?: DiscoveryReader): Promise<Library> => {
-  const [followed, shelved, reader, books, opinions, hearted, heartedNarrators] = await Promise.all(
-    [
+  const [followed, shelved, reader, books, opinions, hearted, heartedNarrators, audibleOnly] =
+    await Promise.all([
       SeriesUseCase.followed(userId),
       AuthorUseCase.shelvedAuthors(userId),
       known ? Promise.resolve(known) : DiscoveryQuery.reader(userId),
@@ -1167,9 +1181,10 @@ const libraryOf = async (userId: UserId, known?: DiscoveryReader): Promise<Libra
       SeriesOpinionQuery.all(userId),
       AuthorQuery.favoriteKeys(userId),
       NarratorQuery.favoriteKeys(userId),
-    ],
-  )
+      UserQuery.isAudibleOnly(userId),
+    ])
   return {
+    audibleOnly,
     followed,
     shelved,
     sagas: watchedSagasOf(followed),
@@ -1201,9 +1216,14 @@ const watchesOf = async (library: Library, format: ReleaseFormat) => {
  *  found. */
 const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[]> => {
   const awaited = await AwaitedEditionQuery.byUser(userId)
-  const releases = await ReleaseQuery.byKeys(awaited.map((edition) => edition.watchKey))
+  const [releases, audibleOnly] = await Promise.all([
+    ReleaseQuery.byKeys(awaited.map((edition) => edition.watchKey)),
+    UserQuery.isAudibleOnly(userId),
+  ])
   const today = todayOf(now)
-  return awaited.map((edition) => viewOf(edition, releases.get(edition.watchKey), today))
+  return awaited.map((edition) =>
+    viewOf(edition, releases.get(edition.watchKey), today, audibleOnly),
+  )
 }
 
 /** The folded titles of editions awaited: a work the author's watch found
@@ -1221,6 +1241,9 @@ const discoveryOf = async (
   now: Date,
 ): Promise<{ discovery: Discovery; yearVolumes: YearSagaVolume[] }> => {
   const today = todayOf(now)
+  // A recording sold elsewhere alone is left out for a reader who wants Audible alone.
+  const isSold = (volume: Pick<FoundVolume, 'asin' | 'date'>) =>
+    !library.audibleOnly || format !== 'audiobook' || !isRecordingSoldElsewhere(volume, today)
   let unwatched = 0
   let followedCount = 0
   const yearVolumes: YearSagaVolume[] = []
@@ -1230,7 +1253,7 @@ const discoveryOf = async (
     followedCount += 1
     const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
     if (watch) {
-      const outThisYear = yearVolumesOf(watch, series.catalogue, today)
+      const outThisYear = yearVolumesOf(watch, series.catalogue, today).filter(isSold)
       if (outThisYear.length > 0) {
         const summary: YearVolumeSeries = {
           saga: series.saga,
@@ -1246,9 +1269,16 @@ const discoveryOf = async (
     }
     const releases = releasesOf(series.books, watch, series.catalogue, today)
     if (!releases.watched) unwatched += 1
-    const recent = recentReleasesOf(series.books, watch, series.catalogue, today)
+    const recent = recentReleasesOf(series.books, watch, series.catalogue, today).filter(isSold)
     if (!releases.next && recent.length === 0) return []
-    const missing = missingVolumesOf(series.books, watch, series.catalogue, today)
+    // The catalogue keeps volumes Audible's own listing dropped from the watch:
+    // on Audible alone, only the ones the watch has there are missing.
+    const onAudible = new Set(
+      watch?.volumes.filter((volume) => volume.asin).map((volume) => volume.number),
+    )
+    const missing = missingVolumesOf(series.books, watch, series.catalogue, today).filter(
+      (number) => !library.audibleOnly || format !== 'audiobook' || onAudible.has(number),
+    )
     return [{ ...releases, series, missing, recent }]
   })
   const sagas = inDiscoveryOrder(rows)
@@ -1306,7 +1336,8 @@ const authorRowsOf = async (
   const watched = library.authors.filter((author) => author.format === format)
   let unwatched = 0
   const rows = watched.flatMap((watchedAuthor): AuthorDiscovery[] => {
-    const watch = watches.get(authorWatchKeyOf(watchedAuthor))
+    const known = watches.get(authorWatchKeyOf(watchedAuthor))
+    const watch = known && library.audibleOnly ? authorWatchOnAudible(known, today) : known
     const author = shelved.get(watchedAuthor.authorKey)
     const awaited = awaitedBy.get(watchedAuthor.authorKey) ?? []
     const sagas = sagasBy.get(watchedAuthor.authorKey) ?? []
@@ -1488,7 +1519,9 @@ const withTheRestRead = async <W extends { key: string }>(
 }
 
 /** The readers the alerts go to: subscribers only, there being no free plan. */
-const subscribingReaders = async (now: Date): Promise<DiscoveryReader[]> => {
+const subscribingReaders = async (
+  now: Date,
+): Promise<(DiscoveryReader & { audibleOnly: boolean })[]> => {
   const [readers, subscribers] = await Promise.all([
     DiscoveryQuery.allReaders(),
     EntitlementQuery.subscribers(now),
@@ -1497,12 +1530,20 @@ const subscribingReaders = async (now: Date): Promise<DiscoveryReader[]> => {
   // Written to in the language their account holds today, one getAll for the
   // pass: the one their last look at the tab left stands in for an account
   // that holds none yet.
-  const languages = await UserQuery.languagesOf(subscribing.map((reader) => reader.userId))
-  return subscribing.map((reader) => ({
-    ...reader,
-    language: languages.get(reader.userId) ?? reader.language,
-  }))
+  const choices = await UserQuery.alertChoicesOf(subscribing.map((reader) => reader.userId))
+  return subscribing.map((reader) => {
+    const choice = choices.get(reader.userId)
+    return {
+      ...reader,
+      language: choice?.language ?? reader.language,
+      audibleOnly: choice?.audibleOnly ?? false,
+    }
+  })
 }
+
+/** The watches as one kind of reader is told them, under the same keys. */
+const eachWatch = <Watch>(watches: ReadonlyMap<string, Watch>, told: (watch: Watch) => Watch) =>
+  new Map([...watches].map(([key, watch]) => [key, told(watch)]))
 
 /** The readers whose account still exists, by id; the others are forgotten. A
  *  pass that read an account just before it was deleted writes its reader back

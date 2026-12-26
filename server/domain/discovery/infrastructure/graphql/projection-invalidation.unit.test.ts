@@ -80,6 +80,7 @@ const REDRAW_DISCOVERY = [
   'removeSeriesRating',
   'removeWish',
   'seekGoodreadsCovers',
+  'setAudibleOnly',
   'setAuthorFavorite',
   'setBookFavorite',
   'setBookHidden',
