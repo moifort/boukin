@@ -562,6 +562,10 @@ class HomeViewModel(
      */
     val statistics: StatisticsViewModel by lazy { StatisticsViewModel(client, scope, caching) }
 
+    init {
+        if (caching) StatisticsViewModel.warm(scope)
+    }
+
     companion object {
         private const val SEARCH_POLL_MILLIS = 5_000L
         private const val SEARCH_POLLS = 40

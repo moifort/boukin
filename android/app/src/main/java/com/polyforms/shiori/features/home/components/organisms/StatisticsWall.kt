@@ -92,13 +92,19 @@ fun StatisticsWall(
         val width = maxWidth.value
         val height = STATISTICS_WALL_HEIGHT.toFloat()
         val key = CoverWallRender.key(covers, width, height, density)
-        // The wall drawn last time, in memory or on disk, stands from the first frame: the shapes
-        // show only when there is none to show.
-        val cached = remember(key) { if (covers.isEmpty()) null else CoverWallRender.cached(key) }
+        // The wall drawn last time stands from the first frame when it is in memory: the home reads
+        // it from disk ahead of the first opening. The disk is never read here, on the main thread:
+        // two full-screen images decoded before the push held the tap back.
+        val cached = remember(key) { if (covers.isEmpty()) null else CoverWallRender.remembered(key) }
         var drawn by remember { mutableStateOf<CoverWallRender.Images?>(null) }
         LaunchedEffect(key) {
             if (covers.isEmpty() || cached != null) {
                 drawn = null
+                return@LaunchedEffect
+            }
+            // The one kept on disk, read off the main thread, fades in.
+            withContext(Dispatchers.IO) { CoverWallRender.cached(key) }?.let {
+                drawn = it
                 return@LaunchedEffect
             }
             // A wall already on screen gives way to the new one smoothly.
@@ -108,7 +114,7 @@ fun StatisticsWall(
         Box(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics {}) {
             if (shown == null) CoverWallShapes(width, height)
             // A wall drawn now fades in over the shapes or the wall before it; one already drawn,
-            // found in memory or on disk, stands at once.
+            // found in memory, stands at once.
             Crossfade(shown, animationSpec = if (drawn == null) snap() else tween(400), label = "wall") { images ->
                 if (images != null) {
                     Box(Modifier.fillMaxSize()) {
@@ -187,7 +193,8 @@ object CoverWallLayout {
  * The wall drawn into two bitmaps: the covers sharp, and the same wall blurred, transparent above
  * its foot. Kept in memory by the covers and the size, so coming back to the page draws it again
  * on the first frame, and the last one on disk beside the snapshots, so a cold launch does too
- * instead of decoding two dozen covers and blurring them again.
+ * instead of decoding two dozen covers and blurring them again. The disk is read off the main thread
+ * only: [warm] ahead of the first opening, or the wall's own task.
  */
 object CoverWallRender {
     class Images(val sharp: ImageBitmap, val blurred: ImageBitmap, internal val sharpBitmap: Bitmap, internal val blurredBitmap: Bitmap)
@@ -198,9 +205,21 @@ object CoverWallRender {
         covers.take(CoverWallLayout.TILE_COUNT).joinToString("|") { CoverImages.key(it) } +
             "@${width.roundToInt()}x${height.roundToInt()}x${(density * 100).roundToInt()}"
 
+    /** The wall already drawn for `key`, if it is in memory: cheap enough for the page's first frame. */
+    fun remembered(key: String): Images? = cache.get(key)
+
+    /**
+     * The last wall kept on disk, whatever covers it was drawn for, put in memory under its own key:
+     * the first opening then finds it there. Decodes two full-screen images: never on the main thread.
+     */
+    fun warm() {
+        val (key, images) = WallFile.readLast() ?: return
+        if (cache.get(key) == null) cache.put(key, images)
+    }
+
     /**
      * The wall already drawn for `key`: from memory, else the one kept on disk when it was drawn
-     * for the same covers at the same size. Synchronous, so the page's first frame carries it.
+     * for the same covers at the same size. Reads the disk: never on the main thread.
      */
     fun cached(key: String): Images? {
         cache.get(key)?.let { return it }
@@ -248,13 +267,18 @@ object CoverWallRender {
         private val sharpFile get() = File(folder, "statistics-wall.jpg")
         private val blurredFile get() = File(folder, "statistics-wall-blur.png")
 
-        fun read(key: String): Images? {
+        fun read(key: String): Images? = readLast(key)?.second
+
+        /** The wall on disk and the key it was drawn for; null without decoding anything when it was drawn for another key than `matching`. */
+        fun readLast(matching: String? = null): Pair<String, Images>? {
             if (Showcase.isOn) return null
             return runCatching {
-                if (!keyFile.exists() || keyFile.readText() != key) return null
+                if (!keyFile.exists()) return null
+                val stored = keyFile.readText()
+                if (matching != null && stored != matching) return null
                 val sharp = BitmapFactory.decodeFile(sharpFile.path) ?: return null
                 val blurred = BitmapFactory.decodeFile(blurredFile.path) ?: return null
-                Images(sharp.asImageBitmap(), blurred.asImageBitmap(), sharp, blurred)
+                stored to Images(sharp.asImageBitmap(), blurred.asImageBitmap(), sharp, blurred)
             }.getOrNull()
         }
 
