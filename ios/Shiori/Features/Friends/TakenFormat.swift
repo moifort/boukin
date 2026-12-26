@@ -1,10 +1,20 @@
 import Foundation
 
 extension BookFormat {
-    /// The two ways a friend's book can be taken: in print — this format, or a
-    /// plain book when this one is a recording — and as a recording.
+    /// The ways a book can be taken: in print — this format, or a plain book
+    /// when this one is a recording — and as a recording, save for a drawn
+    /// story, which has none.
     var takenAs: [BookFormat] {
-        [self == .audiobook ? .book : self, .audiobook]
+        if isDrawn { return [self] }
+        return [self == .audiobook ? .book : self, .audiobook]
+    }
+
+    /// The same once Audible was asked: no recording when it sells none, and
+    /// the rare drawn story it does sell taken heard too.
+    func takenAs(audio: AudioAvailability?) -> [BookFormat] {
+        let print = takenAs.filter { $0 != .audiobook }
+        let offersAudio = isDrawn ? audio == .available : audio != .unavailable
+        return offersAudio ? print + [.audiobook] : print
     }
 }
 

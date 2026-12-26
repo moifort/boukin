@@ -167,6 +167,14 @@ describe('the month’s discoveries', () => {
     ).toBe(6)
   })
 
+  test('a drawn story may be awaited translated, never recorded', async () => {
+    answering({ ...suggested('Saga', 'Brian K. Vaughan'), kind: 'comic' })
+
+    const [comic] = (await look()).suggestions
+
+    expect(comic?.awaitableFormats).toEqual(['book'])
+  })
+
   test('a book Open Library misses is kept, without a cover', async () => {
     uncovered = new Set(['Le Cercle'])
     answering(suggested('Le Cercle', 'Bernard Minier'), suggested('Silo', 'Hugh Howey'))

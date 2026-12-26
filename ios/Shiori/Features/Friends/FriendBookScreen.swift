@@ -59,7 +59,7 @@ struct FriendBookScreen: View {
                     friendName: friendName,
                     added: viewModel.added,
                     awaited: viewModel.offer.awaited,
-                    formats: entry.book.format.takenAs.filter { $0 != .audiobook || viewModel.audio != .unavailable },
+                    formats: entry.book.format.takenAs(audio: viewModel.audio),
                     awaitable: viewModel.offer.awaitable,
                     awaitFormats: viewModel.offer.formats,
                     wished: viewModel.wished,

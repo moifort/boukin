@@ -41,4 +41,30 @@ struct LackingVolumeTests {
         #expect(opened.volume.release.authors == ["Vasily Mahanenko"])
         #expect(opened.volume.release.format == .audiobook)
     }
+
+    @Test func aVolumeOfADrawnSagaStaysDrawnOnceDescribed() throws {
+        var album = copy
+        album.format = .bandeDessinee
+        let saga = SagaDiscovery(holding: album, in: try #require(copy.series), ownedCount: 3)
+        let lacking = DiscoveredVolume(number: 4, title: "Amarillo", date: nil, isbn13: nil, coverURL: nil)
+        let opened = DiscoveryVolume(saga: saga, volume: lacking)
+
+        // The watch and the description only know a book from a recording.
+        let shown = opened.book(of: lacking.release)
+
+        #expect(shown.format == .bandeDessinee)
+        #expect(opened.draft(from: shown).format == .bandeDessinee)
+    }
+
+    @Test func oneVolumeKnownAsDrawnTellsForItsSaga() throws {
+        var saga = SagaDiscovery(holding: copy, in: try #require(copy.series), ownedCount: 2).series
+        saga.isAudio = false
+        #expect(saga.format == .book)
+
+        var imported = copy, manga = copy
+        imported.format = .book
+        manga.format = .manga
+        saga.volumes = [imported, manga]
+        #expect(saga.format == .manga)
+    }
 }

@@ -104,7 +104,8 @@ extension SagaDiscovery {
                 language: book.language,
                 state: nil,
                 genre: book.genre,
-                ownedCount: ownedCount
+                ownedCount: ownedCount,
+                openedFormat: book.format
             ),
             releases: SagaReleases(watched: true, next: nil)
         )

@@ -132,6 +132,9 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
     var author: String? = nil
     /// Heard rather than read: a recording. Nil is a book.
     var format: ReleaseFormat? = nil
+    /// The drawn format the server names, for an album, a comic or a manga
+    /// announced. Nil on a rail, whose works say no format.
+    var drawnFormat: BookFormat? = nil
     /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`: the day of a work announced or just
     /// out. Nil on an author's or a narrator's rail, whose works are out.
     var date: String? = nil

@@ -124,9 +124,10 @@ final class SeriesViewModel {
     private var followCallsInFlight = 0
 
     /// What the saga is read as: the format of the volumes held — a manga
-    /// stays a manga — else a recording for a saga heard, a book otherwise.
+    /// stays a manga, whatever an import took its other volumes for — else a
+    /// recording for a saga heard, a book otherwise.
     var takenFormat: BookFormat {
-        owned.first?.format ?? (series?.isAudio == true ? .audiobook : .book)
+        (owned.first(where: \.format.isDrawn) ?? owned.first)?.format ?? (series?.isAudio == true ? .audiobook : .book)
     }
 
     /// The highest number among the volumes the reader holds: where the count
@@ -511,7 +512,8 @@ final class SeriesViewModel {
             language: language,
             state: nil,
             genre: owned.first?.genre,
-            ownedCount: owned.count
+            ownedCount: owned.count,
+            openedFormat: takenFormat
         )
         return SagaDiscovery(series: followed, releases: releases ?? SagaReleases(watched: true, next: nil))
     }

@@ -6,6 +6,8 @@ protocol Discovery: Identifiable, Sendable where ID == String {
     var format: ReleaseFormat { get }
     /// The formats its edition may be awaited in.
     var awaitableFormats: [ReleaseFormat] { get }
+    /// The formats it may be taken in.
+    var takenFormats: [BookFormat] { get }
     /// The formats it may be wished for in: the book, and its recording once
     /// the server knows it exists.
     var wishableFormats: [ReleaseFormat] { get }
@@ -25,6 +27,10 @@ extension Discovery {
 extension Suggestion {
     /// The book, and its recording once the server found it.
     var wishableFormats: [ReleaseFormat] { wishable ?? [.book] }
+
+    /// A drawn story is taken as what it is, a manga as a manga, and has no
+    /// recording to take.
+    var takenFormats: [BookFormat] { (drawnFormat ?? .book).takenAs }
 }
 
 extension AwardWinner {

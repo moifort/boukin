@@ -84,6 +84,14 @@ describe('awaitableFormatsOf', () => {
     expect(awaitableFormatsOf({ language: 'fr', format: 'audiobook' }, 'fr')).toEqual([])
   })
 
+  test('never offers a drawn story recorded, only translated', () => {
+    for (const format of ['bande-dessinee', 'comic', 'manga'] as const) {
+      expect(awaitableFormatsOf({ language: 'fr', format }, 'fr')).toEqual([])
+      expect(awaitableFormatsOf({ format }, 'fr')).toEqual([])
+      expect(awaitableFormatsOf({ language: 'en', format }, 'fr')).toEqual(['book'])
+    }
+  })
+
   test('takes a book that names no language to be in the app’s', () => {
     expect(awaitableFormatsOf({ format: 'book' }, 'fr')).toEqual(['audiobook'])
   })

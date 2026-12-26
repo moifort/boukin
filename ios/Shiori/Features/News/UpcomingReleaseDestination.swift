@@ -43,6 +43,7 @@ enum UpcomingReleaseDestination {
                 coverURL: release.coverURL,
                 language: release.language,
                 format: isHeard ? .audiobook : nil,
+                drawnFormat: release.format.isDrawn ? release.format : nil,
                 date: release.date
             )
             return .work(work, authorKey: author.key, author: author.name)

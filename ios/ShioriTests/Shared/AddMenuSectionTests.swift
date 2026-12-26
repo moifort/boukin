@@ -42,6 +42,24 @@ struct AddMenuSectionTests {
         #expect(sections.last == AddMenuSection(format: .audiobook, taken: .audiobook))
     }
 
+    @Test(arguments: [BookFormat.bandeDessinee, .comic, .manga])
+    func aDrawnStoryIsTakenHeardOnlyOnceARecordingIsKnown(format: BookFormat) {
+        #expect(format.takenAs == [format])
+        #expect(format.takenAs(audio: nil) == [format])
+        #expect(format.takenAs(audio: .unknown) == [format])
+        #expect(format.takenAs(audio: .unavailable) == [format])
+        #expect(format.takenAs(audio: .available) == [format, .audiobook])
+        #expect(
+            AddMenuSection.of(taken: format.takenAs, wishable: [.book], awaitable: [], takesEveryFormat: true)
+                == [AddMenuSection(format: .book, taken: format, wishes: true)]
+        )
+    }
+
+    @Test func aPrintedBookIsTakenHeardUnlessAudibleSellsNone() {
+        #expect(BookFormat.book.takenAs(audio: nil) == [.book, .audiobook])
+        #expect(BookFormat.book.takenAs(audio: .unavailable) == [.book])
+    }
+
     @Test func aFormatWithNothingToOfferHasNoSection() {
         #expect(AddMenuSection.of(taken: [], wishable: [], awaitable: []).isEmpty)
     }

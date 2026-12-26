@@ -31,7 +31,11 @@ final class AuthorWorkViewModel {
     private let describer: ReleaseDescriber
 
     /// The work as the rail drew it, then as the server described it.
-    var shown: Book { describer.release.book(id: "work-\(work.id)") }
+    var shown: Book {
+        var book = describer.release.book(id: "work-\(work.id)")
+        if book.format == .book, let drawn = work.drawnFormat { book.format = drawn }
+        return book
+    }
     var storeURL: URL? { describer.release.storeURL }
     /// The day of a work announced or just out; nil for one out for long.
     var releaseDate: String? { describer.release.date }

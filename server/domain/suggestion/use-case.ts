@@ -28,6 +28,7 @@ import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import {
+  bookFormatOf,
   booksNeededOf,
   discoveriesAlertOf,
   monthOf,
@@ -505,7 +506,7 @@ const viewsOf = async (
       ...(watch ? { watch } : {}),
       state: stateOf(watch?.found, format, today),
       awaitableFormats: awaitableFormatsOf(
-        { language: suggestion.language, format: 'book' },
+        { language: suggestion.language, format: bookFormatOf(suggestion) },
         appLanguage,
       ).filter((candidate) => {
         const key = watchKeyOf(suggestion, candidate, appLanguage)

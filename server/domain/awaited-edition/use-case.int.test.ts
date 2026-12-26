@@ -340,6 +340,18 @@ describe('awaiting once the month’s free searches are spent', () => {
     expect(scansSpent(other)).toBe(1)
   })
 
+  test('are refused recorded for a drawn story, and nothing is searched', async () => {
+    const manga = { ...scanned, format: 'manga' as const }
+
+    expect(
+      await AwaitedEditionUseCase.awaitScannedBook(reader, manga, 'audiobook', 'fr', now),
+    ).toBe('not-awaitable')
+    expect(asked).toEqual([])
+    expect((await AwaitedEditionUseCase.offerForDraft(reader, manga, 'fr', now)).formats).toEqual([
+      'book',
+    ])
+  })
+
   test('are never searched for a reader without Premium', async () => {
     const stranger = 'stranger' as UserId
 

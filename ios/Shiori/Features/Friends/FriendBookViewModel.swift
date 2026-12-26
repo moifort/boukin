@@ -26,7 +26,8 @@ final class FriendBookViewModel {
     /// The wish made here, which "Envies" tapped again takes back.
     private var wishId: String?
     /// Whether Audible sells the book, for a printed one: until it answers,
-    /// and when it cannot, the reader may still take it heard.
+    /// and when it cannot, the reader may still take it heard — save a drawn
+    /// story, taken heard only once Audible is known to sell it.
     private(set) var audio: AudioAvailability?
     /// What the page offers to await in the app's language, and what the
     /// reader awaits already.

@@ -11,7 +11,7 @@ import type {
   EditionWatch,
   FoundEdition,
 } from '~/domain/awaited-edition/types'
-import { isbn10Of, shelfKeyOf } from '~/domain/book/business-rules'
+import { drawnFormatOf, isbn10Of, shelfKeyOf } from '~/domain/book/business-rules'
 import type { Book, BookFormat, BookLanguage } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat } from '~/domain/discovery/types'
@@ -95,12 +95,16 @@ export const reawaitedOf = (
  *  book in another language may be awaited translated, and recorded; a printed
  *  book in the app's language only recorded — a book that names no language is
  *  taken to be in it, as everywhere else. Whether a store sells it already does
- *  not matter: one out when it is awaited is shown out, with its link. */
+ *  not matter: one out when it is awaited is shown out, with its link. A drawn
+ *  story — an album, a comic, a manga — is never awaited recorded: next to none
+ *  ever is, and each await pays a web search every two weeks. */
 export const awaitableFormatsOf = (
   book: { language?: BookLanguage; format: BookFormat },
   appLanguage: Language,
 ): ReleaseFormat[] => {
-  if ((book.language ?? appLanguage) !== appLanguage) return ['book', 'audiobook']
+  const foreign = (book.language ?? appLanguage) !== appLanguage
+  if (drawnFormatOf(book.format)) return foreign ? ['book'] : []
+  if (foreign) return ['book', 'audiobook']
   return book.format === 'audiobook' ? [] : ['audiobook']
 }
 

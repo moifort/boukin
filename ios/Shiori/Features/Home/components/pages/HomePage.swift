@@ -675,7 +675,7 @@ struct HomePage: View {
             id: "release-\(series.id)-\(volume.number)",
             title: volume.title,
             authors: series.author.map { [$0] } ?? [],
-            format: series.isAudio ? .audiobook : .book,
+            format: series.format,
             genre: series.genre,
             language: series.language,
             series: SeriesMembership(id: series.seriesId, name: series.name, volume: volume.number, kind: .main),

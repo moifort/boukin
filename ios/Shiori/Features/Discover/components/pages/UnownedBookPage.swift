@@ -379,11 +379,11 @@ struct UnownedBookPage: View {
         let everyFormat = onAddInFormat != nil
         return AddMenuSections(
             sections: AddMenuSection.of(
-                // Both formats where the menu takes every format: a section
-                // needs something to offer to be drawn.
-                taken: additions.contains(.pile) ? (everyFormat ? [book.format, book.format == .audiobook ? .book : .audiobook] : [book.format]) : [],
+                // Every format the book exists in where the menu takes them
+                // all: a drawn story has no recording.
+                taken: additions.contains(.pile) ? (everyFormat ? book.format.takenAs : [book.format]) : [],
                 // A format still to come is awaited, not wished for.
-                wishable: wishes ? (everyFormat ? ReleaseFormat.allCases.filter { $0 == format || !awaitable.contains($0) } : [format]) : [],
+                wishable: wishes ? (everyFormat ? ReleaseFormat.allCases.filter { $0 == format || (!awaitable.contains($0) && !book.format.isDrawn) } : [format]) : [],
                 awaitable: awaitable,
                 takesEveryFormat: everyFormat
             ),

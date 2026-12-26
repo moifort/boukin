@@ -480,7 +480,7 @@ enum AwaitedAPI {
         // The showcase's books are printed: their recording, as the
         // server's rule offers it.
         if Showcase.isOn {
-            return EditionOffer(formats: draft.format == .audiobook ? [] : [.audiobook])
+            return EditionOffer(formats: draft.format == .audiobook || draft.format.isDrawn ? [] : [.audiobook])
         }
         #endif
         let data = try await GraphQLHelpers.fetch(
