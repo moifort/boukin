@@ -8,6 +8,7 @@ import SwiftUI
 struct ShowcaseTips: View {
     static let names: Set<String> = [
         "tip-author", "tip-narrator", "tip-series", "tip-series-allowed", "tip-listen", "tip-long-press",
+        "tip-statistics",
         "tip-await-audio-add", "tip-await-audio", "tip-await-translation",
     ]
 
@@ -17,7 +18,10 @@ struct ShowcaseTips: View {
 
     var body: some View {
         Group {
-            if name == "tip-await-audio-add" {
+            if name == "tip-statistics" {
+                // A tab's root, with its own stack.
+                HomeScreen(onShowSeries: { _ in }, onShowLibrary: { _ in }, onScan: {}, onScanShelf: {})
+            } else if name == "tip-await-audio-add" {
                 // A sheet in the app: closed, not gone back from.
                 NavigationStack { page }
             } else {

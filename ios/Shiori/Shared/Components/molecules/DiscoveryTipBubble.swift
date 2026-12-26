@@ -22,7 +22,12 @@ struct DiscoveryTipPlacement: Equatable {
     /// - Parameters:
     ///   - target: the button, in the container's coordinates.
     ///   - height: the bubble's own, its arrow included.
-    init(target: CGRect, height: CGFloat, container: CGSize, insets: EdgeInsets, isInBar: Bool) {
+    ///   - clearBar: how much of the bar at the top is clear, the button in
+    ///     sight through it.
+    init(
+        target: CGRect, height: CGFloat, container: CGSize, insets: EdgeInsets, isInBar: Bool,
+        clearBar: CGFloat = 0
+    ) {
         width = max(0, min(Self.maxWidth, container.width - 2 * Self.margin))
         let x = max(Self.margin, min(container.width - width - Self.margin, target.midX - width / 2))
         arrowX = max(DiscoveryTipShape.radius + 8, min(width - DiscoveryTipShape.radius - 8, target.midX - x))
@@ -33,7 +38,8 @@ struct DiscoveryTipPlacement: Equatable {
         isAbove = !fitsBelow && above >= insets.top
         isAdrift = !fitsBelow && !isAbove
         origin = CGPoint(x: x, y: isAdrift ? max(insets.top, floor - height) : isAbove ? above : below)
-        isTargetVisible = isInBar || (target.midY > insets.top && target.midY < container.height - insets.bottom)
+        isTargetVisible = isInBar
+            || (target.midY > insets.top - clearBar && target.midY < container.height - insets.bottom)
     }
 }
 

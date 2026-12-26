@@ -58,6 +58,7 @@ struct HomeScreen: View {
     @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
     @Environment(\.accountAvatar) private var accountAvatar
     @Environment(\.accountFirstName) private var accountFirstName
+    @Environment(\.discoveryTips) private var discoveryTips
     /// The Audible and Kindle passes started at onboarding, still bringing the
     /// library in.
     @State private var audibleSync = AudibleBackgroundSync.shared
@@ -256,6 +257,9 @@ struct HomeScreen: View {
             // buttons on their own glass. Called back over the rails, the page
             // blurs under it so its name sits on no rail's title.
             .scrollBarGround(bar, always: !opensOnHero, leavesWhole: opensOnHero)
+            // Over the hero, the page opens with its figures tucked where its
+            // empty bar stands.
+            .discoveryTips([.statistics], clearBar: opensOnHero ? HomePage.openingOffset : 0)
             // The first time only: after that, writes made anywhere
             // arrive through the change notice below.
             .task {
@@ -433,7 +437,11 @@ struct HomeScreen: View {
                     case let .openBook(book): detail = .book(book)
                     case let .openWish(wish): detail = .wish(wish)
                     case .openGenres: detail = .genres
-                    case .showStatistics: detail = .statistics
+                    case .showStatistics:
+                        // Found: its bubble has nothing left to show.
+                        let tips = discoveryTips ?? .shared
+                        if tips.isWanted(.statistics) { tips.understand(.statistics) }
+                        detail = .statistics
                     case let .finishBook(book):
                         finishedRating = nil
                         pendingFinish = nil

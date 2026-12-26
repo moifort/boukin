@@ -106,6 +106,18 @@ struct DiscoveryTipPlacementTests {
         #expect(place(CGRect(x: 20, y: 140, width: 120, height: 50)).isTargetVisible)
     }
 
+    @Test func aButtonUnderAClearBarIsInSightUntilItLeavesIt() {
+        func place(_ y: CGFloat) -> DiscoveryTipPlacement {
+            DiscoveryTipPlacement(
+                target: CGRect(x: 24, y: y, width: 345, height: 44), height: 150,
+                container: screen, insets: insets, isInBar: false, clearBar: 50
+            )
+        }
+        #expect(place(60).isTargetVisible)
+        #expect(!place(60).isAbove)
+        #expect(!place(20).isTargetVisible)
+    }
+
     @Test func aBubbleThatFitsOnNeitherSideKeepsItsButtonsInReach() {
         let place = DiscoveryTipPlacement(
             target: CGRect(x: 20, y: 300, width: 120, height: 50), height: 420,

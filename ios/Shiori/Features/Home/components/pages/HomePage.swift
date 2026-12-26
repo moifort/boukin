@@ -378,6 +378,8 @@ struct HomePage: View {
         ) {
             onAction(.showStatistics)
         }
+        // Before the first book read, the statistics have nothing to show.
+        .discoveryTipTarget(dashboard.readCount > 0 ? [.statistics] : [])
     }
 
     // MARK: - Rows

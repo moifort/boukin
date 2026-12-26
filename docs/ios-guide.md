@@ -573,7 +573,8 @@ Previews check how a view looks; unit tests check what the app decides. They do 
 - **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): glass, an arrow on
   the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
   page, the reader who uses the feature already included, until « Compris » is pressed; one an
-  opening, one on the screen. The button says it is there with `.discoveryTipTarget([.tip])`,
+  opening, one on the screen. Where the button opens a page of its own (the home's figures), using
+  it is worth « Compris ». The button says it is there with `.discoveryTipTarget([.tip])`,
   empty when what the bubble says would not be true of it; the Screen shows it with
   `.discoveryTips([.tip])`, outside its `.toolbar`. A bubble whose feature ends in a
   notification adds « Activer les alertes » while iOS was never asked. Off in the showcase, but

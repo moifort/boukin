@@ -815,7 +815,7 @@ struct ShowcaseScreen: View {
             }
         // The first-time bubbles, on their pages.
         case let tip where ShowcaseTips.names.contains(tip):
-            inTab(.library) { ShowcaseTips(name: tip) }
+            inTab(tip == "tip-statistics" ? .home : .library) { ShowcaseTips(name: tip) }
         // Dungeon Crawler Carl, a cover that carries the page.
         // The App Store preview's scenes: the real screens, on the showcase.
         case "demo-book":

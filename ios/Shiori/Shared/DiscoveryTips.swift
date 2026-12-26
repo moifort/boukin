@@ -15,6 +15,8 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     case listen
     /// The menu under a cover of "Livres".
     case longPress
+    /// The line of figures at the head of the home screen.
+    case statistics
     /// The recording not out yet of a book the reader does not hold: "+ Ajouter".
     case awaitAudioToAdd
     /// The recording not out yet of a book they hold: the page's menu.
@@ -37,6 +39,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .series: "bell"
         case .listen: "headphones"
         case .longPress: "hand.tap"
+        case .statistics: "chart.bar"
         case .awaitAudioToAdd, .awaitAudio, .awaitTranslation: "binoculars"
         }
     }
@@ -48,6 +51,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .series: "Série suivie"
         case .listen: "À écouter ici"
         case .longPress: "Un appui long"
+        case .statistics: "Toutes les statistiques"
         case .awaitAudioToAdd, .awaitAudio: "Pas encore en audio ?"
         // The app's own language: the English catalogue says English.
         case .awaitTranslation: "Pas encore en français ?"
@@ -61,6 +65,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .series: "Une alerte annonce la sortie du prochain tome. La cloche l'arrête."
         case .listen: "Ce livre s'écoute directement dans Boukin, et reprend là où il s'était arrêté sur Audible."
         case .longPress: "Sur une couverture, il permet de noter, d'aimer ou d'ouvrir la série."
+        case .statistics: "Toucher ces chiffres ouvre les années de lecture et les genres."
         case .awaitAudioToAdd: "Ajouté aux envies en livre audio, il prévient le jour de sa sortie."
         case .awaitAudio: "Le menu guette l'édition audio et prévient le jour de sa sortie."
         case .awaitTranslation: "Le menu guette la traduction et prévient le jour de sa sortie."
@@ -72,7 +77,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     var endsInAnAlert: Bool {
         switch self {
         case .series, .awaitAudioToAdd, .awaitAudio, .awaitTranslation: true
-        case .author, .narrator, .listen, .longPress: false
+        case .author, .narrator, .listen, .longPress, .statistics: false
         }
     }
 
@@ -80,7 +85,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     var isInBar: Bool {
         switch self {
         case .author, .narrator, .awaitAudio, .awaitTranslation: true
-        case .series, .listen, .longPress, .awaitAudioToAdd: false
+        case .series, .listen, .longPress, .statistics, .awaitAudioToAdd: false
         }
     }
 }
@@ -255,7 +260,11 @@ private struct DiscoveryTipTarget: ViewModifier {
                 for tip in old where !new.contains(tip) { anchor?.withdraw(tip) }
                 for tip in new { anchor?.place(tip, at: frame) }
             }
-            .onDisappear { for tip in tips { anchor?.place(tip, at: nil) } }
+            // Unless another button already took the place: a page that changes
+            // its layout draws the new one before it lets the old one go.
+            .onDisappear {
+                for tip in tips where anchor?.frames[tip] == frame { anchor?.place(tip, at: nil) }
+            }
             .onChange(of: anchor?.answered) { _, _ in
                 if isWatched, !reduceMotion { bounce() }
             }

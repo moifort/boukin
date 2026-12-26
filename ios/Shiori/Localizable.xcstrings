@@ -20021,6 +20021,22 @@
         }
       }
     },
+    "Toucher ces chiffres ouvre les années de lecture et les genres." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapping these figures opens the years of reading and the genres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toucher ces chiffres ouvre les années de lecture et les genres."
+          }
+        }
+      }
+    },
     "Touchez l'étoile sélectionnée pour retirer la note." : {
       "localizations" : {
         "en" : {
@@ -20321,6 +20337,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toutes les photos"
+          }
+        }
+      }
+    },
+    "Toutes les statistiques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All the statistics"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les statistiques"
           }
         }
       }

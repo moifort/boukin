@@ -6,14 +6,16 @@ extension View {
     /// (`discoveryTipTarget`) is on the page. One an opening, and one on the
     /// whole screen. Applied by a Screen outside its `.toolbar`, so the
     /// buttons in the bar hear of it too. Only the bubble takes a touch: the
-    /// page under it stays usable.
-    func discoveryTips(_ tips: [DiscoveryTip]) -> some View {
-        modifier(DiscoveryTipHost(order: tips))
+    /// page under it stays usable. `clearBar` is how much of the page's bar
+    /// shows nothing, its button in sight under it.
+    func discoveryTips(_ tips: [DiscoveryTip], clearBar: CGFloat = 0) -> some View {
+        modifier(DiscoveryTipHost(order: tips, clearBar: clearBar))
     }
 }
 
 private struct DiscoveryTipHost: ViewModifier {
     let order: [DiscoveryTip]
+    let clearBar: CGFloat
 
     @Environment(\.discoveryTips) private var given
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -55,6 +57,7 @@ private struct DiscoveryTipHost: ViewModifier {
                     DiscoveryTipLayer(
                         tip: shown,
                         anchor: anchor,
+                        clearBar: clearBar,
                         offersAlerts: offersAlerts,
                         stage: stage,
                         chosen: chosen,
@@ -82,6 +85,10 @@ private struct DiscoveryTipHost: ViewModifier {
             .onChange(of: anchor.withdrawn) { _, tip in
                 if let tip, tip == shown, chosen == nil { Task { await leave() } }
             }
+            // Understood without its "Compris": the reader did what it shows.
+            .onChange(of: shown.map(tips.isWanted)) { _, isWanted in
+                if isWanted == false, chosen == nil { Task { await leave() } }
+            }
             // Back on the page while the one that covered it still held the screen.
             .onChange(of: tips.holder) { _, holder in
                 if holder == nil, isOnScreen, shown != nil { _ = tips.take(for: page) }
@@ -98,6 +105,8 @@ private struct DiscoveryTipHost: ViewModifier {
         guard let tip = turn.tip, turn.isFree else { return }
         try? await Task.sleep(for: tips.delay)
         guard !Task.isCancelled else { return }
+        // The reader did what it shows before it came: its button is let go.
+        guard tips.isWanted(tip) else { return watch() }
         let offers = tip.endsInAnAlert ? await tips.mayAskForAlerts() : false
         // Understood from another page meanwhile, or this one left: a page gone
         // would hold the screen for good.
@@ -176,6 +185,7 @@ private struct DiscoveryTipLayer: View {
 
     let tip: DiscoveryTip
     let anchor: DiscoveryTipAnchor
+    let clearBar: CGFloat
     let offersAlerts: Bool
     let stage: Stage
     let chosen: DiscoveryTipBubble.Choice?
@@ -204,7 +214,8 @@ private struct DiscoveryTipLayer: View {
                     height: height,
                     container: container,
                     insets: insets,
-                    isInBar: tip.isInBar
+                    isInBar: tip.isInBar,
+                    clearBar: clearBar
                 )
                 ZStack(alignment: .topLeading) {
                     if halos > 0 {
