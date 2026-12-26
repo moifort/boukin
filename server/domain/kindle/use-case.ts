@@ -82,11 +82,15 @@ export namespace KindleUseCase {
    *  identifiers, every stored field comes from Amazon through the mapping the
    *  preview used. A title already on the shelf is skipped however it was
    *  ticked, so a retry creates no duplicate. The dashboard is marked stale
-   *  before the first book lands; its next read rebuilds it. */
+   *  before the first book lands; its next read rebuilds it.
+   *
+   *  A title among `hiddenAsins` is catalogued not shared from its first write,
+   *  so no friend sees it between the import and a change of mind. */
   export const importBooks = async (
     userId: UserId,
     asins: readonly KindleAsin[],
     now = new Date(),
+    hiddenAsins: readonly KindleAsin[] = [],
   ): Promise<Book[] | 'not-connected'> => {
     const library = await fetchLibrary(userId)
     if (library === 'not-connected') return library
@@ -110,7 +114,7 @@ export namespace KindleUseCase {
     const runWrites = async () => {
       if (links.length > 0)
         await AnalyticsUseCase.whileStale(userId, () => linkAll(userId, links, now))
-      return catalogue(userId, chosen, now)
+      return catalogue(userId, chosen, now, new Set(hiddenAsins))
     }
     const imported =
       links.length + chosen.length > 0 ? await BookCommand.withLibraryWrites(userId, runWrites) : []
@@ -296,10 +300,16 @@ const catalogue = async (
   userId: UserId,
   chosen: readonly ImportableKindleBook[],
   now: Date,
+  hidden: ReadonlySet<KindleAsin> = new Set(),
 ): Promise<Book[]> => {
   const imported: Book[] = []
   if (chosen.length === 0) return imported
-  const named = await SeriesUseCase.filedAfterCatalogues(chosen.map(bookFrom))
+  const named = await SeriesUseCase.filedAfterCatalogues(
+    chosen.map((importable) => ({
+      ...bookFrom(importable),
+      hidden: hidden.has(importable.asin),
+    })),
+  )
   await AnalyticsUseCase.whileStale(userId, () =>
     BookCommand.withLibraryWrites(userId, () =>
       bulkSave(named, async (book) => {

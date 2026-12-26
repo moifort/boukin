@@ -17,13 +17,29 @@ struct GoodreadsBooksPage: View {
     var body: some View {
         List {
             ForEach(rows) { row in
-                Button {
-                    toggle(row)
-                } label: {
-                    line(row)
+                // Two buttons side by side: each plain, or a tap anywhere on
+                // the list's row would press both.
+                HStack(spacing: 8) {
+                    Button {
+                        withAnimation(.snappy) { toggle(row) }
+                    } label: {
+                        line(row)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(row.verdict == .held)
+                    if choices.addsBook(row) {
+                        ShareLockButton(
+                            isHidden: choices.hidden.contains(row.key), identifier: "goodreads-lock-\(row.key)"
+                        ) {
+                            if choices.hidden.contains(row.key) {
+                                choices.hidden.remove(row.key)
+                            } else {
+                                choices.hidden.insert(row.key)
+                            }
+                        }
+                    }
                 }
-                .tint(.primary)
-                .disabled(row.verdict == .held)
             }
         }
         .listStyle(.plain)
@@ -42,12 +58,14 @@ struct GoodreadsBooksPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Tout sélectionner") { selectAll(true) }
-                    Button("Tout désélectionner") { selectAll(false) }
-                } label: {
-                    Label("Options", systemImage: "ellipsis")
-                }
+                ImportOptionsMenu(
+                    sharesNothing: choices.sharesNothing(of: preview),
+                    canShareNothing: choices.canShareNothing(of: preview),
+                    identifier: "goodreads-options",
+                    onSelectAll: { selectAll(true) },
+                    onDeselectAll: { selectAll(false) },
+                    onShareNothing: { choices.shareNothing($0, of: preview) }
+                )
             }
         }
     }

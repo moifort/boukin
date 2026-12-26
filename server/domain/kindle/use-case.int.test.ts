@@ -222,6 +222,17 @@ describe('importing the ticked titles', () => {
     expect(libraryCalls).toHaveLength(1)
   })
 
+  test('hides from friends only the titles ticked as not shared, from their first write', async () => {
+    await connect()
+    titles = [aTitle(), aTitle({ asin: 'B0TESTBBB2', title: 'Autre' })]
+    const ticked = [KindleAsin('B0TESTAAA1'), KindleAsin('B0TESTBBB2')]
+
+    await KindleUseCase.importBooks(reader, ticked, NOW, [KindleAsin('B0TESTAAA1')])
+
+    expect(await BookQuery.all(reader)).toHaveLength(2)
+    expect((await BookQuery.shared(reader)).map((book) => String(book.title))).toEqual(['Autre'])
+  })
+
   // A store names the language of an edition foreign to it only.
   test('files an edition that names no language in the language of its store', async () => {
     await connect(reader, 'com')

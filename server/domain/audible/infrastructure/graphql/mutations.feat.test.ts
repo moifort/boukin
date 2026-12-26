@@ -252,6 +252,23 @@ describe('importing through the API', () => {
     ])
   })
 
+  test('hides from friends the titles listed in hiddenAsins, and shares the others', async () => {
+    await connect()
+    items = [anItem(), anItem({ asin: 'B00X57B4KE', title: 'La Peur du sage' })]
+
+    const result = await execute(
+      'mutation { importAudibleBooks(asins: ["B002V1OF70", "B00X57B4KE"], hiddenAsins: ["B00X57B4KE"]) { title hidden } }',
+    )
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.importAudibleBooks).toEqual(
+      expect.arrayContaining([
+        { title: 'Le Nom du vent', hidden: false },
+        { title: 'La Peur du sage', hidden: true },
+      ]),
+    )
+  })
+
   // Audible is the only source that ever names a narrator: a cover does not say
   // who reads the recording, so an import that dropped them lost them for good.
   test('keeps the narrators of an imported recording on the book', async () => {

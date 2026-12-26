@@ -1892,6 +1892,11 @@ input DetectedBookInput {
   """
   coverUrl: CoverUrl
   format: BookFormat
+
+  """
+  Whether the reader keeps this book from their friends, from the moment it is catalogued. Absent, it is shared.
+  """
+  hidden: Boolean
   language: BookLanguage
   media: [BookMedium!]
   publisher: Publisher
@@ -3134,6 +3139,10 @@ scalar GiftMessage
 
 """What the reader decided on the preview."""
 input GoodreadsChoicesInput {
+  """
+  The keys of the rows whose book the reader does not share: catalogued hidden from friends from the start. Ignored for a row that becomes a wish or completes a book already held. Absent, every book is shared.
+  """
+  hidden: [String!]
   keepDates: Boolean!
   keepRatings: Boolean!
 
@@ -4376,6 +4385,11 @@ type Mutation {
   importAudibleBooks(
     """The ASINs to catalogue, from `audibleLibrary`."""
     asins: [AudibleAsin!]!
+
+    """
+    Those among `asins` the reader does not share: catalogued hidden from friends from the start. Absent, every book is shared.
+    """
+    hiddenAsins: [AudibleAsin!]
   ): [Book!]!
 
   """
@@ -4400,6 +4414,11 @@ type Mutation {
   importKindleLibrary(
     """The ASINs to catalogue, from `kindleLibrary`."""
     asins: [KindleAsin!]!
+
+    """
+    Those among `asins` the reader does not share: catalogued hidden from friends from the start. Absent, every book is shared.
+    """
+    hiddenAsins: [KindleAsin!]
   ): [Book!]!
 
   """

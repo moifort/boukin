@@ -278,6 +278,19 @@ describe('importing the ticked titles', () => {
     expect((await BookQuery.all(reader))[0].origin).toEqual({ kind: 'audible' })
   })
 
+  test('hides from friends only the titles ticked as not shared, from their first write', async () => {
+    await connect()
+    items = [anItem(), anItem({ asin: 'B00X57B4KE', title: 'La Peur du sage' })]
+    const ticked = [asin('B002V1OF70'), asin('B00X57B4KE')]
+
+    await AudibleUseCase.importBooks(reader, ticked, [asin('B00X57B4KE')])
+
+    expect(await BookQuery.all(reader)).toHaveLength(2)
+    expect((await BookQuery.shared(reader)).map((book) => String(book.title))).toEqual([
+      'Le Nom du vent',
+    ])
+  })
+
   test('catalogues them as audiobooks, with what Audible knows', async () => {
     await connect()
     items = [

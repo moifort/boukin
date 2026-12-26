@@ -334,6 +334,29 @@ describe('detectShelf, shelfCovers and addDetectedBooks', () => {
       },
     ])
   })
+
+  test('addDetectedBooks hides from friends the books sent as hidden, and shares the others', async () => {
+    premiumUserIds = [userId]
+    const result = await graphql({
+      schema,
+      source: `mutation($books: [DetectedBookInput!]!) {
+        addDetectedBooks(books: $books) { title hidden }
+      }`,
+      variableValues: {
+        books: [
+          { title: 'Dune', authors: ['Frank Herbert'], format: 'BOOK', hidden: true },
+          { title: 'Fondation', authors: ['Isaac Asimov'], format: 'BOOK' },
+        ],
+      },
+      contextValue: { event: undefined, userId },
+    })
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.addDetectedBooks).toEqual([
+      { title: 'Dune', hidden: true },
+      { title: 'Fondation', hidden: false },
+    ])
+  })
 })
 
 describe('describeDetectedBook', () => {

@@ -13941,6 +13941,22 @@
         }
       }
     },
+    "Ne rien partager" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share nothing"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne rien partager"
+          }
+        }
+      }
+    },
     "Nemo" : {
       "localizations" : {
         "en" : {

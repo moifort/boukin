@@ -81,10 +81,14 @@ export namespace AudibleUseCase {
    *  Books are written one by one rather than in a batch — a library can run past
    *  the 500-write cap — and the dashboard is marked stale before the first one
    *  lands, so it can never look fresh over books it does not count. Its next
-   *  read rebuilds it. */
+   *  read rebuilds it.
+   *
+   *  A title among `hiddenAsins` is catalogued not shared from its first write,
+   *  so no friend sees it between the import and a change of mind. */
   export const importBooks = async (
     userId: UserId,
     asins: readonly AudibleAsin[],
+    hiddenAsins: readonly AudibleAsin[] = [],
   ): Promise<Book[] | 'not-connected'> => {
     const fetched = await fetchLibrary(userId)
     if (fetched === 'not-connected') return fetched
@@ -100,7 +104,13 @@ export namespace AudibleUseCase {
     const imported: Book[] = []
     if (chosen.length > 0) {
       // Each saga named as its catalogue names it, not as Audible titles it.
-      const named = await SeriesUseCase.filedAfterCatalogues(chosen.map(bookFrom))
+      const hidden = new Set(hiddenAsins)
+      const named = await SeriesUseCase.filedAfterCatalogues(
+        chosen.map((importable) => ({
+          ...bookFrom(importable),
+          hidden: hidden.has(importable.asin),
+        })),
+      )
       await AnalyticsUseCase.whileStale(userId, () =>
         BookCommand.withLibraryWrites(userId, () =>
           bulkSave(named, async (book) => {

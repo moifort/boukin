@@ -42,6 +42,12 @@ final class ShelfImportViewModel {
 
     var tickedCount: Int { ticked.count }
 
+    /// What a new photo ticks, and what "Tout sélectionner" ticks again: the
+    /// books read, but those the reader has already.
+    private var tickable: Set<Int> {
+        Set(books.filter { !$0.owned && $0.isNamed }.map(\.id))
+    }
+
     func detect(_ jpeg: Data) async {
         coverTask?.cancel()
         coverTask = nil
@@ -53,7 +59,7 @@ final class ShelfImportViewModel {
         do {
             books = try await client.detectShelf(jpeg)
             track(.shelfDetected(books: books.count))
-            ticked = Set(books.filter { !$0.owned && $0.isNamed }.map(\.id))
+            ticked = tickable
             crops = await Self.cut(books, from: photo)
             step = books.isEmpty ? .noResult : .checklist
             if !books.isEmpty { startLoadingCovers() }
@@ -88,7 +94,39 @@ final class ShelfImportViewModel {
     /// An unreadable book cannot be ticked until the reader names it.
     func toggle(_ id: Int) {
         guard books.first(where: { $0.id == id })?.isNamed == true else { return }
-        if ticked.contains(id) { ticked.remove(id) } else { ticked.insert(id) }
+        if ticked.contains(id) { ticked.remove(id) } else { tick(id) }
+    }
+
+    /// Ticks a book the photo did not propose. While nothing is shared, it is
+    /// not shared either: its lock was not there to close.
+    private func tick(_ id: Int) {
+        if sharesNothing, let index = books.firstIndex(where: { $0.id == id }) { books[index].hidden = true }
+        ticked.insert(id)
+    }
+
+    func tickAll() { ticked = tickable }
+
+    func untickAll() { ticked = [] }
+
+    /// Keeps a book from friends, or shares it again.
+    func toggleHidden(_ id: Int) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].hidden.toggle()
+    }
+
+    /// Whether every book to add is kept from friends: a spine not read yet or
+    /// a book already owned only counts once ticked. A photo with nothing else
+    /// is judged whole.
+    var sharesNothing: Bool {
+        let toAdd = tickable.union(ticked)
+        let judged = toAdd.isEmpty ? books : books.filter { toAdd.contains($0.id) }
+        return !judged.isEmpty && judged.allSatisfy(\.hidden)
+    }
+
+    /// Locks the whole photo, the unticked included: one ticked afterwards is
+    /// not shared either.
+    func shareNothing(_ hidden: Bool) {
+        for index in books.indices { books[index].hidden = hidden }
     }
 
     /// The reader's reading of the spine replaces the model's, and ticks it.
@@ -96,10 +134,11 @@ final class ShelfImportViewModel {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // Before the title: named, the book would count in `sharesNothing`.
+        tick(id)
         books[index].title = trimmed
         books[index].authors = authors
         books[index].coverURL = nil
-        ticked.insert(id)
         let edited = books[index]
         guard !authors.isEmpty else { return }
         Task { [client] in

@@ -746,7 +746,9 @@ struct ShowcaseScreen: View {
                 KindleLibraryPage(
                     books: ImportableKindleBook.previews, isLoading: false, isImporting: false,
                     selectedCount: 2, canImport: true, isSelected: { !$0.alreadyInLibrary },
-                    onToggle: { _ in }, onSelectAll: {}, onDeselectAll: {}, onImport: {}
+                    isHidden: { $0.status == .read }, sharesNothing: false,
+                    onToggle: { _ in }, onToggleHidden: { _ in }, onShareNothing: { _ in },
+                    onSelectAll: {}, onDeselectAll: {}, onImport: {}
                 )
             }
         case "audible-library":
@@ -754,7 +756,9 @@ struct ShowcaseScreen: View {
                 AudibleLibraryPage(
                     books: Self.audibleBooks, isLoading: false, isImporting: false,
                     selectedCount: 1, canImport: true, isSelected: { !$0.alreadyInLibrary },
-                    onToggle: { _ in }, onSelectAll: {}, onDeselectAll: {}, onImport: {}
+                    isHidden: { $0.status == .read }, sharesNothing: false,
+                    onToggle: { _ in }, onToggleHidden: { _ in }, onShareNothing: { _ in },
+                    onSelectAll: {}, onDeselectAll: {}, onImport: {}
                 )
             }
         case "kindle-source":
@@ -1011,14 +1015,14 @@ struct ShowcaseScreen: View {
             NavigationStack {
                 ShelfChecklistPage(
                     photo: ShelfImportFixtures.photo, books: ShowcasePlaceholderCovers.shelfBooks,
-                    ticked: ShelfImportFixtures.ticked, crop: ShelfImportFixtures.crop(of:)
+                    ticked: ShelfImportFixtures.ticked, sharesNothing: false, crop: ShelfImportFixtures.crop(of:)
                 ) { _ in }
             }
         case "shelf-checklist":
             NavigationStack {
                 ShelfChecklistPage(
                     photo: ShelfImportFixtures.photo, books: ShelfImportFixtures.books,
-                    ticked: ShelfImportFixtures.ticked, crop: ShelfImportFixtures.crop(of:)
+                    ticked: ShelfImportFixtures.ticked, sharesNothing: false, crop: ShelfImportFixtures.crop(of:)
                 ) { _ in }
             }
         // A shelf book the AI import has not described yet.
@@ -1102,7 +1106,7 @@ struct ShowcaseScreen: View {
             NavigationStack {
                 ShelfChecklistPage(
                     photo: Self.shelfPhoto, books: Self.shelfBooks,
-                    ticked: [0, 1, 4], crop: { _ in nil }
+                    ticked: [0, 1, 4], sharesNothing: false, crop: { _ in nil }
                 ) { _ in }
             }
         case "scan-review":

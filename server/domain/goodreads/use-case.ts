@@ -95,6 +95,7 @@ export namespace GoodreadsUseCase {
     const library = await BookQuery.all(userId)
     const wanted = new Set(choices.keys)
     const same = new Set(choices.sameBooks)
+    const hidden = new Set(choices.hidden)
     const rows = verdictsOf(parsed, library, BookQuery.languageOfIsbn).filter((row) =>
       wanted.has(row.key),
     )
@@ -162,7 +163,11 @@ export namespace GoodreadsUseCase {
               }
 
               // A full wishlist sends the rest to the pile rather than losing them.
-              const input = { ...(namedOf.get(row.key) ?? bookFrom(row, status, choices)), status }
+              const input = {
+                ...(namedOf.get(row.key) ?? bookFrom(row, status, choices)),
+                status,
+                hidden: hidden.has(row.key),
+              }
               const joined = recordJoinedBy(library, {
                 title: input.title,
                 authors: input.authors ?? [],

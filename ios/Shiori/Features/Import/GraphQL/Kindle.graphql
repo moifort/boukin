@@ -53,8 +53,8 @@ fragment ImportableKindleBookFields on ImportableKindleBook {
   removedByReader
 }
 
-mutation ImportKindleLibrary($asins: [KindleAsin!]!) {
-  importKindleLibrary(asins: $asins) {
+mutation ImportKindleLibrary($asins: [KindleAsin!]!, $hiddenAsins: [KindleAsin!]) {
+  importKindleLibrary(asins: $asins, hiddenAsins: $hiddenAsins) {
     ...BookSummary
   }
 }

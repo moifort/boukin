@@ -275,6 +275,63 @@ struct ShelfImportViewModelTests {
         #expect(viewModel.ticked == [0, 1, 3])
     }
 
+    @Test func theMenuTicksAllThatCanBeAddedOrNothing() async {
+        let viewModel = ShelfImportViewModel(client: .preview)
+        await viewModel.detect(Data([1]))
+
+        viewModel.untickAll()
+        #expect(viewModel.ticked.isEmpty)
+        viewModel.tickAll()
+        #expect(viewModel.ticked == [0, 1, 3])
+    }
+
+    // The owned book and the unread spines show no lock: they do not keep the
+    // menu from saying that nothing is shared.
+    @Test func everyLockClosedByHandSharesNothing() async {
+        let viewModel = ShelfImportViewModel(client: .preview)
+        await viewModel.detect(Data([1]))
+
+        for id in [0, 1] { viewModel.toggleHidden(id) }
+        #expect(!viewModel.sharesNothing)
+        viewModel.toggleHidden(3)
+
+        #expect(viewModel.sharesNothing)
+    }
+
+    // Neither a spine named afterwards nor an owned book ticked slips through shared.
+    @Test func aBookTickedAfterwardsIsNotSharedEither() async {
+        let viewModel = ShelfImportViewModel(client: .preview)
+        await viewModel.detect(Data([1]))
+        for id in [0, 1, 3] { viewModel.toggleHidden(id) }
+
+        viewModel.correct(4, title: "Ubik", authors: [])
+        viewModel.toggle(2)
+
+        #expect(viewModel.ticked == [0, 1, 2, 3, 4])
+        #expect(viewModel.books.filter { !$0.hidden }.map(\.id) == [5])
+        #expect(viewModel.sharesNothing)
+        viewModel.shareNothing(false)
+        #expect(viewModel.books.filter { $0.hidden }.isEmpty)
+    }
+
+    @Test func addingSendsTheLocksOfTheTickedBooks() async {
+        let asked = Calls()
+        var client = ScanClient.preview
+        client.addDetectedBatch = { books in
+            for book in books { asked.record("\(book.id) \(book.hidden)") }
+            return []
+        }
+        let viewModel = ShelfImportViewModel(client: client)
+        await viewModel.detect(Data([1]))
+        viewModel.toggleHidden(1)
+        viewModel.toggle(3)
+
+        viewModel.addTicked()
+
+        await eventually { asked.all.count == 2 }
+        #expect(asked.all == ["0 false", "1 true"])
+    }
+
     @Test func nothingFoundSaysNoResult() async {
         var client = ScanClient.preview
         client.detectShelf = { _ in [] }

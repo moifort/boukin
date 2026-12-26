@@ -3,6 +3,11 @@ import SwiftUI
 /// Everything the shelf checklist can ask for.
 enum ShelfChecklistAction {
     case toggle(Int)
+    case tickAll
+    case untickAll
+    /// The lock of a row: kept from friends, or shared again.
+    case toggleHidden(Int)
+    case shareNothing(Bool)
     /// A spine read wrong, or not at all, typed by the reader.
     case correct(Int, title: String, authors: [String])
     case addTicked
@@ -15,11 +20,14 @@ enum ShelfChecklistAction {
 /// button only counts the books.
 ///
 /// The tick of a row ticks; the rest of a row opens the correction sheet, so a
-/// tap meant to tick never opens a sheet.
+/// tap meant to tick never opens a sheet. A ticked row carries a lock beside its
+/// tick: closed, the book is added without being shared with friends.
 struct ShelfChecklistPage: View {
     let photo: UIImage?
     let books: [DetectedBook]
     let ticked: Set<Int>
+    /// Every book to add is locked: the menu's entry is ticked.
+    let sharesNothing: Bool
     /// The book's spine cut out of the photo, when it could be: what an
     /// unreadable spine's row and the correction sheet show.
     let crop: (DetectedBook) -> UIImage?
@@ -40,6 +48,17 @@ struct ShelfChecklistPage: View {
             bookList
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ImportOptionsMenu(
+                    sharesNothing: sharesNothing,
+                    identifier: "shelf-options",
+                    onSelectAll: { onAction(.tickAll) },
+                    onDeselectAll: { onAction(.untickAll) },
+                    onShareNothing: { onAction(.shareNothing($0)) }
+                )
+            }
+        }
         .sheet(item: $correcting) { book in
             DetectedBookSheet(book: book, crop: crop(book)) { title, authors in
                 onAction(.correct(book.id, title: title, authors: authors))
@@ -122,6 +141,11 @@ struct ShelfChecklistPage: View {
                     .padding(.vertical, 3)
                     .background(Color(.tertiarySystemFill), in: .capsule)
             }
+            if isTicked {
+                ShareLockButton(isHidden: book.hidden, identifier: "shelf-lock-\(book.id)") {
+                    onAction(.toggleHidden(book.id))
+                }
+            }
             Button {
                 withAnimation(.snappy) { onAction(.toggle(book.id)) }
             } label: {
@@ -179,6 +203,7 @@ struct ShelfChecklistPage: View {
             photo: ShelfImportFixtures.photo,
             books: ShelfImportFixtures.books,
             ticked: ShelfImportFixtures.ticked,
+            sharesNothing: false,
             crop: ShelfImportFixtures.crop(of:)
         ) { _ in }
     }
@@ -191,6 +216,7 @@ struct ShelfChecklistPage: View {
             photo: ShelfImportFixtures.photo,
             books: ShelfImportFixtures.books,
             ticked: ShelfImportFixtures.ticked,
+            sharesNothing: false,
             crop: ShelfImportFixtures.crop(of:)
         ) { _ in }
     }

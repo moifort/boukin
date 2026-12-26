@@ -68,10 +68,15 @@ struct ShelfImportScreen: View {
                 photo: viewModel.photo,
                 books: viewModel.books,
                 ticked: viewModel.ticked,
+                sharesNothing: viewModel.sharesNothing,
                 crop: viewModel.crop(of:)
             ) { action in
                 switch action {
                 case let .toggle(id): viewModel.toggle(id)
+                case .tickAll: viewModel.tickAll()
+                case .untickAll: viewModel.untickAll()
+                case let .toggleHidden(id): viewModel.toggleHidden(id)
+                case let .shareNothing(hidden): viewModel.shareNothing(hidden)
                 case let .correct(id, title, authors): viewModel.correct(id, title: title, authors: authors)
                 case .addTicked:
                     viewModel.addTicked()

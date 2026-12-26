@@ -83,6 +83,8 @@ type ShelfPick = {
   seriesName?: SeriesName
   volume?: VolumeNumber
   coverUrl?: CoverUrl
+  /** Ticked as not shared with friends. */
+  hidden?: boolean
 }
 
 /** How many shelf books are written to Firestore side by side in one batch. */
@@ -115,6 +117,7 @@ const shelfDraftOf = (pick: ShelfPick, publishedCoverUrl?: CoverUrl): NewBook =>
     language: pick.language,
     series,
     ...(cover ? { publishedCoverUrl: cover } : {}),
+    hidden: pick.hidden,
     awaitingDescription: true,
     origin: { kind: 'shelf' },
   }

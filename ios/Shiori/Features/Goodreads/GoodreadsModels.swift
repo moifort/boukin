@@ -115,10 +115,44 @@ struct GoodreadsChoices: Sendable, Hashable {
     var keepReviews = true
     /// Uncertain rows the reader said are the book they already hold.
     var sameBooks: Set<String> = []
+    /// Rows whose book is kept from friends, ticked or not: one ticked after
+    /// "Ne rien partager" is not shared either.
+    var hidden: Set<String> = []
 
     /// Every new and held row, the uncertain left for the reader.
     init(preview: GoodreadsPreview) {
         keys = Set(preview.rows.filter { $0.verdict != .uncertain }.map(\.key))
+    }
+
+    /// Whether a ticked row makes a new book, which may be kept from friends: a
+    /// wish cannot, and a book already held keeps its own setting.
+    func addsBook(_ row: GoodreadsRow) -> Bool {
+        keys.contains(row.key) && canAddBook(row)
+    }
+
+    private func canAddBook(_ row: GoodreadsRow) -> Bool {
+        row.verdict != .held && !sameBooks.contains(row.key) && row.status(toRead: toRead) != nil
+    }
+
+    /// Whether the export can bring a book at all: one of wishes alone has
+    /// nothing to keep from friends.
+    func canShareNothing(of preview: GoodreadsPreview) -> Bool {
+        preview.rows.contains(where: canAddBook)
+    }
+
+    /// The rows sent as not shared, a wish's included: once the wishlist is
+    /// full, the server puts the rest on the pile.
+    var hiddenKeys: Set<String> { keys.intersection(hidden) }
+
+    /// Whether every row still to import is kept from friends. The wishes count
+    /// too: once the wishlist is full, the rest lands on the pile.
+    func sharesNothing(of preview: GoodreadsPreview) -> Bool {
+        let rows = preview.rows.filter { $0.verdict != .held && !sameBooks.contains($0.key) }
+        return canShareNothing(of: preview) && rows.allSatisfy { hidden.contains($0.key) }
+    }
+
+    mutating func shareNothing(_ hides: Bool, of preview: GoodreadsPreview) {
+        hidden = hides ? Set(preview.rows.filter { $0.verdict != .held }.map(\.key)) : []
     }
 
     /// How many rows an import would write.
