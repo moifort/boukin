@@ -26,6 +26,7 @@ import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import {
+  booksNeededOf,
   discoveriesAlertOf,
   monthOf,
   readerProfileOf,
@@ -76,6 +77,9 @@ export namespace SuggestionUseCase {
    *  Anthropic key. `needsRatings` when the library gives the model nothing to
    *  go on: no selection is made until the reader rates a book. Never for an
    *  empty library, which has nothing to rate: its home greets it instead.
+   *  `booksNeeded` counts the books missing for one to be made. A look at a
+   *  library not ready for either reason does not spend the day's try: the
+   *  tenth book, or the first rating, is answered the day it comes.
    *
    *  A test reader's look never asks the model: the nightly end-to-end runs
    *  sign a new reader up every night against production, and each first look
@@ -90,26 +94,28 @@ export namespace SuggestionUseCase {
     { testReader = false }: { testReader?: boolean } = {},
   ): Promise<MonthlyDiscoveries> => {
     const month = monthOf(now)
-    if (!isConfigured()) return { month, status: 'none', suggestions: [], needsRatings: false }
+    if (!isConfigured())
+      return { month, status: 'none', suggestions: [], needsRatings: false, booksNeeded: 0 }
     const queue = await SuggestionQuery.queue(userId)
     const mayGenerate = (current: typeof queue) => shouldGenerate(current, now, appLanguage)
-    const willGenerate = lookUp && !testReader && mayGenerate(queue)
+    const isDue = lookUp && !testReader && mayGenerate(queue)
     const status = statusOf(queue, now, appLanguage)
-    if (queue?.month !== month && !willGenerate) {
-      const books = await BookQuery.shelf(userId)
-      return {
-        month,
-        status,
-        suggestions: [],
-        needsRatings: books.length > 0 && !(await hasTasteDigest(userId, books)),
-      }
+    if (queue?.month !== month) {
+      const shelf = await BookQuery.shelf(userId)
+      const booksNeeded = booksNeededOf(shelf)
+      const needsRatings = shelf.length > 0 && !(await hasTasteDigest(userId, shelf))
+      if (!isDue || booksNeeded > 0 || needsRatings)
+        return { month, status, suggestions: [], needsRatings, booksNeeded }
     }
     const library = await libraryOf(userId)
     const { books, opinions, dismissals, awaited } = library
+    const booksNeeded = booksNeededOf(books)
+    const needsRatings = books.length > 0 && !tasteDigestOf(books, opinions, dismissals)
     let suggestions = queue?.month === month ? keptOf(queue.suggestions, library, appLanguage) : []
     let nextStatus = status
+    const mayCall = isDue && booksNeeded === 0 && !needsRatings
     if (
-      willGenerate &&
+      mayCall &&
       (await SuggestionCommand.claimGeneration(userId, mayGenerate, now, appLanguage))
     ) {
       const selection = await newSelection(userId, library, appLanguage, now)
@@ -119,6 +125,10 @@ export namespace SuggestionUseCase {
       } else {
         nextStatus = queue?.month === month ? 'ready' : 'none'
       }
+    } else if (mayCall && queue?.month !== month) {
+      // Another look took the day's try since this one read the queue: the
+      // selection is on its way, and the app asks again.
+      nextStatus = 'searching'
     }
     return {
       month,
@@ -132,7 +142,8 @@ export namespace SuggestionUseCase {
         opinions,
         awaited,
       }),
-      needsRatings: books.length > 0 && !tasteDigestOf(books, opinions, dismissals),
+      needsRatings,
+      booksNeeded,
     }
   }
 
@@ -221,8 +232,15 @@ export namespace SuggestionUseCase {
     }))
     const due = await hearing(queues.filter((queue) => mayGenerate(queue, queue.language)))
     const made = await hearing(queues.filter(mayTell))
+    // A library not ready keeps its day's try for the reader's next look, and
+    // takes no place in the run: the readers behind it would never be served.
+    const served: typeof due = []
+    for (const queue of due) {
+      if (served.length === READERS_PER_PASS) break
+      if (await withRequestCacheScope(() => isReadyForSelection(queue.userId))) served.push(queue)
+    }
     const generated = await Promise.all(
-      due.slice(0, READERS_PER_PASS).map(async ({ userId, language }) => {
+      served.map(async ({ userId, language }) => {
         try {
           const claimed = await SuggestionCommand.claimGeneration(
             userId,
@@ -285,6 +303,13 @@ const hasTasteDigest = async (userId: UserId, books: readonly ShelfBook[]): Prom
     SuggestionQuery.dismissals(userId),
   ])
   return Boolean(tasteDigestOf(books, opinions, dismissals))
+}
+
+/** Whether the library holds enough books, and says enough of the reader, for
+ *  a selection to be made from it. */
+const isReadyForSelection = async (userId: UserId): Promise<boolean> => {
+  const books = await BookQuery.shelf(userId)
+  return booksNeededOf(books) === 0 && (await hasTasteDigest(userId, books))
 }
 
 /** What the selection is made from and checked against. */
@@ -372,9 +397,9 @@ export const translationIdentitiesOf = (
 /** The model's suggestions for this library, each given the cover Open
  *  Library has. None is left out for a catalogue not knowing it: the 2026-10-12
  *  test found no invented book, and Open Library misses real ones. Undefined
- *  when the model failed, or was not asked: a library with nothing ranked,
- *  dropped or dismissed gives it nothing to go on, and it answers asking for
- *  the list instead of suggesting. */
+ *  when the model failed, or was not asked: a library too small, or with
+ *  nothing ranked, dropped or dismissed, gives it nothing to go on, and it answers
+ *  asking for the list instead of suggesting. */
 const generated = async (
   books: readonly Book[],
   opinions: readonly SeriesOpinion[],
@@ -382,7 +407,7 @@ const generated = async (
   appLanguage: Language,
 ): Promise<Suggestion[] | undefined> => {
   const digest = tasteDigestOf(books, opinions, dismissals)
-  if (!digest) return undefined
+  if (!digest || booksNeededOf(books) > 0) return undefined
   try {
     const prompt = suggestionsPrompt(digest, readerProfileOf(books), appLanguage)
     const answered = suggestionsOf(await ask(prompt))

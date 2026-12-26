@@ -68,6 +68,22 @@ beforeEach(() => {
     hidden: false,
     addedAt: new Date(),
   })
+  // A selection is made from ten books at least: nine more, to read.
+  for (let index = 1; index <= 9; index += 1)
+    fake.seed('books', `pile-${index}`, {
+      id: `pile-${index}`,
+      userId: reader,
+      title: `Pile ${index}`,
+      authors: ['Auteur Divers'],
+      format: 'book',
+      media: ['print'],
+      subgenres: [],
+      narrators: [],
+      language: 'fr',
+      status: 'to-read',
+      hidden: false,
+      addedAt: new Date(),
+    })
 })
 
 const DISCOVERIES = `query {
@@ -117,6 +133,22 @@ describe('monthlyDiscoveries', () => {
         ],
       },
     ])
+  })
+})
+
+describe('monthlyDiscoveries on a small shelf', () => {
+  test('answers how many books are missing, and no selection', async () => {
+    fake = resetFakeFirestore()
+    const { data, errors } = await ask(
+      'query { monthlyDiscoveries(format: BOOK, lookUp: true) { status booksNeeded needsRatings suggestions { id } } }',
+    )
+    expect(errors).toBeUndefined()
+    expect(data?.monthlyDiscoveries).toEqual({
+      status: 'NONE',
+      booksNeeded: 10,
+      needsRatings: false,
+      suggestions: [],
+    })
   })
 })
 

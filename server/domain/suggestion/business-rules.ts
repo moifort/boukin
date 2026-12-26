@@ -64,6 +64,14 @@ export const shouldGenerate = (
   return queue.month !== monthOf(now) || queue.language !== language
 }
 
+/** How many books, read or not, a library holds before a selection is made
+ *  from it: under that, the model knows too little of the reader. */
+const BOOKS_FOR_A_SELECTION = 10
+
+/** How many books the library still lacks for a selection to be made. */
+export const booksNeededOf = (books: readonly unknown[]): number =>
+  Math.max(0, BOOKS_FOR_A_SELECTION - books.length)
+
 /** The alert the monthly pass sends once the month's discoveries are made. */
 export const discoveriesAlertOf = (language: Language): { title: string; body: string } =>
   language === 'fr'

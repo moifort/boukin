@@ -249,5 +249,11 @@ export const MonthlyDiscoveriesType = builder
           'the reader rates a book, so the app asks for one instead of waiting.',
         resolve: (discoveries) => discoveries.needsRatings,
       }),
+      booksNeeded: t.int({
+        description:
+          'How many books the library still lacks for a selection to be made, read or not: ten ' +
+          'for an empty one, 0 once it holds ten. The app counts them down on the home page.',
+        resolve: (discoveries) => discoveries.booksNeeded,
+      }),
     }),
   })
