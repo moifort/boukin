@@ -145,7 +145,7 @@ class OnboardingGateTest {
             AccountAvatar.Photo("https://example.com/me.jpg"),
             AccountAvatar.Initials,
         ).forEach { avatar ->
-            assertEquals(avatar, LaunchMemory.of("reader-1", null, avatar, true, false, null).avatar)
+            assertEquals(avatar, LaunchMemory.of("reader-1", null, avatar, true, null).avatar)
         }
     }
 
