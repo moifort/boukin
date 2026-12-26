@@ -100,6 +100,14 @@ enum BookMedium: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+extension [BookGenre] {
+    /// The genres offered as pills: one alone narrows nothing and is not
+    /// offered, unless a genre is picked, which must stay possible to take off.
+    func pills(picked: BookGenre?) -> [BookGenre] {
+        count > 1 || picked != nil ? self : []
+    }
+}
+
 /// What a book is about, from the closed list the server holds. Nuance lives in
 /// the free subgenres beside it; the object (manga, BD) is the format.
 enum BookGenre: String, Codable, CaseIterable, Identifiable, Sendable {

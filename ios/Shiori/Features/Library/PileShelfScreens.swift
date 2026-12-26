@@ -30,9 +30,7 @@ struct PileBooksScreen: View {
 
     /// The pills: the genres left once the reason is picked; none on a genre page.
     private var genres: [BookGenre] {
-        guard view.genre == nil else { return [] }
-        let genres = entries.narrowed(kind: reason, genre: nil).genres
-        return genres.count > 1 ? genres : []
+        view.genre == nil ? entries.narrowed(kind: reason, genre: nil).genres.pills(picked: genre) : []
     }
 
     var body: some View {
@@ -115,7 +113,7 @@ struct PileSeriesScreen: View {
             series: toContinue.filter {
                 (format == nil || $0.heldFormat == format) && (genre == nil || $0.genre == genre)
             },
-            genres: genres(in: toContinue, format: format),
+            genres: genres(in: toContinue, format: format).pills(picked: genre),
             selectedGenre: genre,
             formats: formats(in: toContinue),
             selectedFormat: format,

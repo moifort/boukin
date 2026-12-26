@@ -29,11 +29,8 @@ final class WishlistViewModel {
     private var generation = 0
 
     /// The genre pills: the genres the list holds, books wished for and
-    /// editions awaited alike. One alone offers none.
-    var genres: [BookGenre] {
-        let genres = wishlist.genres
-        return genres.count > 1 ? genres : []
-    }
+    /// editions awaited alike. One alone offers none, unless picked.
+    var genres: [BookGenre] { wishlist.genres.pills(picked: genre) }
 
     /// The list narrowed to the genre picked.
     var shown: Wishlist { wishlist.narrowed(format: nil, genre: genre) }

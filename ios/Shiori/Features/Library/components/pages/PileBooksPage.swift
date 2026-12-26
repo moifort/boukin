@@ -31,7 +31,7 @@ struct PileBooksPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if genres.count > 1 {
+                if !genres.isEmpty {
                     FilterPills(
                         pills: genres.map { FilterPills.Pill(id: $0.rawValue, label: $0.label) },
                         selected: selectedGenre?.rawValue

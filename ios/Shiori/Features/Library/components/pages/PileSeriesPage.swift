@@ -25,7 +25,7 @@ struct PileSeriesPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if genres.count > 1 {
+                if !genres.isEmpty {
                     FilterPills(
                         pills: genres.map { FilterPills.Pill(id: $0.rawValue, label: $0.label) },
                         selected: selectedGenre?.rawValue
@@ -64,7 +64,7 @@ struct PileSeriesPage: View {
 
     /// The formats, as the wish list's "Séries" offers them: only with two to choose from.
     @ToolbarContentBuilder private var formatMenu: some ToolbarContent {
-        if formats.count > 1 {
+        if formats.count > 1 || selectedFormat != nil {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     choice(String(localized: "Tout"), isOn: selectedFormat == nil) { onAction(.selectFormat(nil)) }
