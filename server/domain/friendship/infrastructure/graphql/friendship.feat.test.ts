@@ -1319,17 +1319,22 @@ describe("the friends' page", () => {
     })
   })
 
-  // "Ils ont aimé" full of one friend, "Terminés récemment" of
-  // another: with every friend shown, each rail is one book per friend.
-  test('gives every rail one book per friend, the most recent first', async () => {
+  // With every friend shown, "Terminés récemment", "Sur leur pile" and the
+  // deprecated "favorites" stay one book per friend; "Ils ont aimé" takes turns
+  // across friends so the rail fills even with few friends without crowding
+  // anyone out up front.
+  test('gives one book per friend on finished and pile, and takes turns on liked', async () => {
     const railsOf = (ids?: string[]) =>
       as(bob)(
         'query Shelf($ids: [UserId!]) { friendsShelf(friendIds: $ids) { liked { friendId book { title } } favorites { friendId book { title } } finished { friendId book { title } } pile { friendId book { title } } } }',
         { ids },
       )
-    const at = (day: number) => setSystemTime(new Date(`2026-09-${day}T10:00:00Z`))
+    const at = (day: number) =>
+      setSystemTime(new Date(`2026-09-${String(day).padStart(2, '0')}T10:00:00Z`))
     const heart = (owner: UserId, id: string) =>
       as(owner)(`mutation { setBookFavorite(id: "${id}", favorite: true) { id } }`)
+    at(9)
+    await heart(carol, await addBook(carol, 'title: "Jonathan Strange", status: READ'))
     at(10)
     await heart(alice, await addBook(alice, 'title: "Dune", status: READ'))
     await addBook(alice, 'title: "Silo"')
@@ -1354,6 +1359,9 @@ describe("the friends' page", () => {
       liked: [
         { friendId: 'alice', book: { title: 'Le Nom du vent' } },
         { friendId: 'carol', book: { title: 'Piranesi' } },
+        { friendId: 'alice', book: { title: 'Hypérion' } },
+        { friendId: 'carol', book: { title: 'Jonathan Strange' } },
+        { friendId: 'alice', book: { title: 'Dune' } },
       ],
       favorites: [
         { friendId: 'alice', book: { title: 'Le Nom du vent' } },
@@ -1377,7 +1385,8 @@ describe("the friends' page", () => {
 
   // "Ils ont aimé", and the page its title opens: one rule for both.
   test('gives the books liked, four stars to hearts, on the rail and on its page', async () => {
-    const at = (day: number) => setSystemTime(new Date(`2026-09-${day}T10:00:00Z`))
+    const at = (day: number) =>
+      setSystemTime(new Date(`2026-09-${String(day).padStart(2, '0')}T10:00:00Z`))
     const rate = async (title: string, rating: number) => {
       const id = await addBook(alice, `title: "${title}", status: READ`)
       await as(alice)(`mutation { rateBook(id: "${id}", rating: ${rating}) { id } }`)

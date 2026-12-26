@@ -491,6 +491,77 @@ describe('the friends’ page', () => {
     expect([fake.docReads - docs, fake.queryReads - queries]).toEqual([9, 4])
   })
 
+  // Several friends: `liked` takes turns across them so the rail fills without
+  // adding a single Firestore scan beyond reading each friend's shelf once.
+  test('fills liked by turns across friends within the same scan budget', async () => {
+    const second = 'second-friend' as UserId
+    const twoDaysAgo = new Date(yesterday.getTime() - 86_400_000)
+    const threeDaysAgo = new Date(yesterday.getTime() - 2 * 86_400_000)
+    fake.seed('friendships', `${reader}--${second}`, {
+      id: `${reader}--${second}`,
+      userIds: [reader, second],
+      since: yesterday,
+    })
+    fake.seed('users', second, { userId: second, firstName: 'Léo' })
+    volume('v1', 1, { rating: 4, ratedAt: now, finishedAt: now })
+    volume('v5', 5, { favorite: true, favoritedAt: twoDaysAgo, finishedAt: twoDaysAgo })
+    fake.seed('books', 'leo-1', {
+      id: 'leo-1',
+      userId: second,
+      title: 'Silo',
+      authors: ['Hugh Howey'],
+      format: 'book',
+      media: ['print'],
+      genre: 'science-fiction',
+      subgenres: [],
+      narrators: [],
+      language: 'fr',
+      status: 'read',
+      rating: 4.5,
+      ratedAt: yesterday,
+      finishedAt: yesterday,
+      hidden: false,
+      addedAt: yesterday,
+      coverPath: 'covers/leo-1.jpg',
+    })
+    fake.seed('books', 'leo-2', {
+      id: 'leo-2',
+      userId: second,
+      title: 'Piranesi',
+      authors: ['Susanna Clarke'],
+      format: 'book',
+      media: ['print'],
+      genre: 'fantasy',
+      subgenres: [],
+      narrators: [],
+      language: 'fr',
+      status: 'read',
+      rating: 4,
+      ratedAt: threeDaysAgo,
+      finishedAt: threeDaysAgo,
+      hidden: false,
+      addedAt: threeDaysAgo,
+      coverPath: 'covers/leo-2.jpg',
+    })
+    const [docs, queries] = [fake.docReads, fake.queryReads]
+    const shelf = await FriendshipUseCase.friendsShelf(reader)
+
+    // Turn 0: friend's v1 (now), second's leo-1 (yesterday).
+    // Turn 1: friend's book-3 (yesterday), second's leo-2 (threeDaysAgo).
+    // Turn 2: friend's v5 (twoDaysAgo).
+    expect(shelf.liked.map(({ friendId, book }) => `${friendId}:${book.id}`)).toEqual([
+      `${friend}:v1`,
+      `${second}:leo-1`,
+      `${friend}:book-3`,
+      `${second}:leo-2`,
+      `${friend}:v5`,
+    ])
+    // 1 friendships scan + 1 reader shelf scan + 2×(shared books + series opinions).
+    expect(fake.queryReads - queries).toBe(6)
+    // 2 friend names + 3 library versions + shared covers of the kept books (v1, v3, v4, v5, book-3, leo-1, leo-2).
+    expect(fake.docReads - docs).toBe(12)
+  })
+
   test('reads nothing of a friend when none is chosen', async () => {
     const before = fake.queryReads
     const shelf = await FriendshipUseCase.friendsShelf(reader, ['stranger' as UserId])

@@ -9,6 +9,7 @@ import {
   mostRecentOf,
   newestFavoritesFirst,
   picksPerFriend,
+  railByTurns,
   railDates,
   recentHeartsOf,
   subgenreOf,
@@ -466,6 +467,78 @@ describe('mergedRail', () => {
     )
 
     expect(rail.map(({ book }) => book.title)).toEqual(['New'])
+  })
+})
+
+describe('railByTurns', () => {
+  const liked = (title: string, ratedAt: Date) => ({
+    title,
+    status: 'read' as const,
+    addedAt: day(0),
+    ratedAt,
+  })
+
+  test('puts every friend’s latest book up front, then takes turns to fill the rail', () => {
+    const rail = railByTurns(
+      [
+        {
+          friendId: 'alice' as UserId,
+          books: [liked('A-old', day(20)), liked('A-new', day(25)), liked('A-mid', day(22))],
+        },
+        {
+          friendId: 'bob' as UserId,
+          books: [liked('B-new', day(18)), liked('B-old', day(10))],
+        },
+        {
+          friendId: 'carol' as UserId,
+          books: [liked('C-only', day(5))],
+        },
+      ],
+      railDates.liked,
+      10,
+    )
+
+    expect(rail.map(({ friendId, book }) => `${friendId}:${book.title}`)).toEqual([
+      'alice:A-new',
+      'bob:B-new',
+      'carol:C-only',
+      'alice:A-mid',
+      'bob:B-old',
+      'alice:A-old',
+    ])
+  })
+
+  test('stops at the limit, keeping the most recent friends first', () => {
+    const rail = railByTurns(
+      [
+        { friendId: 'alice' as UserId, books: [liked('A1', day(10)), liked('A2', day(9))] },
+        { friendId: 'bob' as UserId, books: [liked('B1', day(20)), liked('B2', day(19))] },
+        { friendId: 'carol' as UserId, books: [liked('C1', day(15))] },
+      ],
+      railDates.liked,
+      2,
+    )
+
+    expect(rail.map(({ friendId, book }) => `${friendId}:${book.title}`)).toEqual([
+      'bob:B1',
+      'carol:C1',
+    ])
+  })
+
+  test('ignores empty shelves and orders a lone friend newest first', () => {
+    const rail = railByTurns(
+      [
+        { friendId: 'empty' as UserId, books: [] },
+        { friendId: 'alice' as UserId, books: [liked('Old', day(1)), liked('New', day(9))] },
+      ],
+      railDates.liked,
+      5,
+    )
+
+    expect(rail.map(({ friendId, book }) => `${friendId}:${book.title}`)).toEqual([
+      'alice:New',
+      'alice:Old',
+    ])
   })
 })
 

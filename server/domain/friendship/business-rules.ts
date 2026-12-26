@@ -307,8 +307,31 @@ export const mergedRail = <Item extends DatedBook>(
     )
     .slice(0, shown)
 
-/** A friend's one book of a list by `dateOf`, the most recent: what each rail
- *  of the friends' page shows of a friend when several are shown, so no
+/** Several friends' lists of one kind as one rail, taking turns: each friend's
+ *  most recent book first (newest first among them), then each one's second,
+ *  and so on up to `shown`. The rail fills even with few friends, while no
+ *  active shelf crowds the others out of sight. */
+export const railByTurns = <Item extends DatedBook>(
+  lists: readonly { friendId: UserId; books: readonly Item[] }[],
+  dateOf: (book: Item) => Date | undefined,
+  shown: number,
+): ShelfEntry<Item>[] =>
+  lists
+    .flatMap(({ friendId, books }) =>
+      [...books]
+        .sort((left, right) => (dateOf(right)?.getTime() ?? 0) - (dateOf(left)?.getTime() ?? 0))
+        .map((book, turn) => ({ friendId, book, turn })),
+    )
+    .sort(
+      (left, right) =>
+        left.turn - right.turn ||
+        (dateOf(right.book)?.getTime() ?? 0) - (dateOf(left.book)?.getTime() ?? 0),
+    )
+    .slice(0, shown)
+    .map(({ friendId, book }) => ({ friendId, book }))
+
+/** A friend's one book of a list by `dateOf`, the most recent: what the
+ *  one-per-friend rails of the friends' page show when several are shown, so no
  *  friend fills a rail. Ties keep the list's own order. */
 export const mostRecentOf = <Item>(
   books: readonly Item[],
