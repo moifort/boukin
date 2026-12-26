@@ -1,9 +1,14 @@
 package com.polyforms.shiori.shared.platform
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -30,7 +35,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.EmptyStateAction
@@ -55,20 +63,36 @@ private fun ImageProxy.uprightBitmap(): Bitmap {
     return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
 }
 
+/** Whether the camera was refused once and Android will still ask. */
+private fun Activity.canShowCameraQuestion(): Boolean =
+    ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA)
+
+private fun Activity.openAppSettings() =
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
 /**
  * The back camera's preview filling its frame; each new `captureRequest` takes a photo, handed
- * over as a JPEG. Asks for the camera permission first, and says so when it is refused.
+ * over as a JPEG. Asks for the camera permission first, and says so when it is refused. Android
+ * stops showing its question after two refusals: asking again then opens the app's settings.
  */
 @Composable
 fun CameraView(captureRequest: Int, modifier: Modifier = Modifier, maxDimension: Int = 1000, onCapture: (ByteArray) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    val activity = LocalActivity.current
+    fun isAllowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    var granted by remember { mutableStateOf(isAllowed()) }
     var refused by remember { mutableStateOf(false) }
+    // The reader asked again from the page, and whether Android could still show its question then.
+    var couldAskAgain by remember { mutableStateOf<Boolean?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         granted = it
         refused = !it
+        if (!it && couldAskAgain == false && activity?.canShowCameraQuestion() == false) activity.openAppSettings()
+        couldAskAgain = null
     }
+    // Back from the settings, where the camera may have been allowed.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!granted) granted = isAllowed() }
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
     if (!granted) {
         Box(modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
@@ -77,7 +101,10 @@ fun CameraView(captureRequest: Int, modifier: Modifier = Modifier, maxDimension:
                     "camera",
                     L("Caméra indisponible"),
                     L("Autorisez l'accès à la caméra dans les réglages pour scanner une couverture."),
-                    primary = EmptyStateAction(L("Autoriser"), "camera") { ask.launch(Manifest.permission.CAMERA) },
+                    primary = EmptyStateAction(L("Autoriser"), "camera") {
+                        couldAskAgain = activity?.canShowCameraQuestion()
+                        ask.launch(Manifest.permission.CAMERA)
+                    },
                 )
             }
         }
