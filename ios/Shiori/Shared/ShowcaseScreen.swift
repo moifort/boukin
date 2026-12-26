@@ -25,7 +25,7 @@ struct ShowcaseScreen: View {
         "recommendation-sheet", "recommendation-sheet-filled",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "library-share", "share-lists", "share-lists-message", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first", "genre", "genre-popular", "genre-pile",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -1206,11 +1206,12 @@ struct ShowcaseScreen: View {
                         .modifier(ShowcaseGenreEnd())
                 }
             } }
-        case "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend":
+        case "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year":
             // Pushed over the Amis tab, as the avatar's "Voir la fiche" opens it;
             // `friend-page-invite` asks to invite Margaux, `friend-page-invited`
             // shows her invited, `friend-page-resend` asks to send it to her
-            // again (all with -showcase-anchor bottom).
+            // again, `friend-page-year` enlarges their last year (all with
+            // -showcase-anchor bottom).
             inTab(.friends) { NavigationStack(path: .constant([0])) {
                 Color.clear.navigationDestination(for: Int.self) { _ in
                     let people = FriendOfFriend.previews.map { person in
@@ -1226,7 +1227,8 @@ struct ShowcaseScreen: View {
                         statistics: FriendStatistics(dashboard: Showcase.dashboard, years: Showcase.readingYears),
                         isLoading: false, errorMessage: nil, friendsOfFriend: people,
                         shownInviting: name == "friend-page-invite" || name == "friend-page-resend"
-                            ? people.first { $0.id == "margaux" } : nil
+                            ? people.first { $0.id == "margaux" } : nil,
+                        shownEnlargedYear: name == "friend-page-year" ? Showcase.readingYears.first?.year : nil
                     ) { _ in }
                 }
             } }

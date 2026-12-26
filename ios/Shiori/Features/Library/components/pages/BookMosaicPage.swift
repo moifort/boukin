@@ -202,6 +202,7 @@ struct BookMosaicPage: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(book.title))
+                            .accessibilityValue(LibraryMosaicFoot(book)?.spoken ?? Text(verbatim: ""))
                             .modifier(MosaicMenu(book: book, ownedByReader: ownedByReader) { onAction(.menu(book, $0)) })
                             .onAppear { onAction(.reached(book.id)) }
                             .transition(.homeCard)
@@ -288,50 +289,6 @@ private struct MosaicMenu: ViewModifier {
             content.friendBookContextMenu(book, owned: ownedByReader(book), onAction: onAction)
         } else {
             content.bookContextMenu(book, onAction: onAction)
-        }
-    }
-}
-
-/// What a cover's foot says in the mosaic: how far a book under way has got,
-/// "60%", even one read before and rated; else a white heart for a favourite,
-/// else its stars. Nothing on a book not rated yet, nor on one under way whose
-/// progress nobody knows: never a "0%" that is not true.
-enum LibraryMosaicFoot: Equatable {
-    case progress(String)
-    case favorite
-    case stars(Double)
-
-    init?(_ book: Book) {
-        if let progress = book.progressUnderWayLabel { self = .progress(progress) }
-        else if book.status == .reading { return nil }
-        else if book.favorite { self = .favorite }
-        else if let rating = book.shownRating { self = .stars(rating) }
-        else { return nil }
-    }
-}
-
-/// A cover's foot: its progress, heart or stars, in white on a blur of the cover.
-private struct MosaicRating: View {
-    let book: Book
-
-    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 10
-
-    var body: some View {
-        if let foot = LibraryMosaicFoot(book) {
-            CoverFoot {
-                switch foot {
-                case let .progress(label):
-                    Text(label)
-                        .font(.system(size: size, weight: .semibold))
-                        .monospacedDigit()
-                case .favorite:
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: size))
-                        .accessibilityLabel(Text("Coup de cœur"))
-                case let .stars(rating):
-                    RatingStars(rating: rating, font: .system(size: size * 0.8), monochrome: true)
-                }
-            }
         }
     }
 }

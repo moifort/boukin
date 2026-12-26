@@ -1520,6 +1520,24 @@ describe('the years of reading the statistics page draws', () => {
     expect(year?.books[0]?.id).toBe(BookId(`b${YEAR_COVERS_SHOWN + 4}`))
   })
 
+  test('carries the verdict an enlarged year draws, no rating for a book without one', () => {
+    const finishedAt = new Date('2026-02-01T10:00:00.000Z')
+    const [year] = readingYearsOf(
+      [
+        book('loved', { finishedAt, rating: StarRating(4.5), favorite: true }),
+        book('rated', { finishedAt, rating: StarRating(3), favorite: false }),
+        book('bare', { finishedAt }),
+      ],
+      paris,
+    )
+
+    expect(year?.books.map(({ id, rating, favorite }) => ({ id, rating, favorite }))).toEqual([
+      { id: BookId('loved'), rating: StarRating(4.5), favorite: true },
+      { id: BookId('rated'), rating: StarRating(3), favorite: false },
+      { id: BookId('bare'), rating: undefined, favorite: false },
+    ])
+  })
+
   test('draws the cover the book shows, the publisher one served as it is', () => {
     const cover = CoverUrl('https://covers.example/dune.jpg')
     const [year] = readingYearsOf(
@@ -1533,6 +1551,7 @@ describe('the years of reading the statistics page draws', () => {
     )
 
     expect(year?.books[0]).toEqual({
+      favorite: false,
       id: BookId('dune'),
       title: BookTitle('dune'),
       authors: [],

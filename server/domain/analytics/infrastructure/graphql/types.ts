@@ -54,6 +54,13 @@ const DashboardBookType = builder.objectRef<DashboardBook>('DashboardBook').impl
       nullable: true,
       resolve: (book) => book.rating ?? null,
     }),
+    favorite: t.boolean({
+      nullable: true,
+      description:
+        'Whether the book is one of the favourites. Only on the books of `readingYears` ' +
+        'and `friendStatistics`, whose enlarged year draws a heart. Null elsewhere.',
+      resolve: (book) => book.favorite ?? null,
+    }),
     listeningProgress: t.field({
       type: 'Percentage',
       nullable: true,

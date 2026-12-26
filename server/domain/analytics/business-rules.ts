@@ -302,6 +302,8 @@ export const readingYearsOf = (
         authors: book.authors,
         format: book.format,
         ...(book.genre ? { genre: book.genre } : {}),
+        ...(book.rating === undefined ? {} : { rating: book.rating }),
+        favorite: book.favorite ?? false,
         ...coverSourcesOf(book),
       })),
     }))

@@ -2357,6 +2357,22 @@
         }
       }
     },
+    "Agrandit les couvertures de l’année" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlarges the year’s covers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrandit les couvertures de l’année"
+          }
+        }
+      }
+    },
     "Ajout impossible" : {
       "localizations" : {
         "en" : {
@@ -17617,6 +17633,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réduire"
+          }
+        }
+      }
+    },
+    "Réduit les couvertures de l’année" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shrinks the year’s covers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réduit les couvertures de l’année"
           }
         }
       }

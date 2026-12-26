@@ -330,6 +330,32 @@ describe('the years of reading through the API', () => {
     expect(years[0]?.books.map((book) => book.title).sort()).toEqual(['Dune', 'Hypérion'])
   })
 
+  test('serves the rating and the heart an enlarged year draws', async () => {
+    await addBook('title: "Dune", status: READ')
+    await addBook('title: "Silo", status: READ')
+    const listed = await execute(
+      '{ readingYears(timeZone: "Europe/Paris") { books { id title } } }',
+    )
+    const [{ books }] = (
+      listed.data as { readingYears: [{ books: { id: string; title: string }[] }] }
+    ).readingYears
+    const dune = books.find((book) => book.title === 'Dune')
+    await execute(`mutation { rateBook(id: "${dune?.id}", rating: 4.5) { id } }`)
+    await execute(`mutation { setBookFavorite(id: "${dune?.id}", favorite: true) { id } }`)
+
+    const result = await execute(
+      '{ readingYears(timeZone: "Europe/Paris") { books { title rating favorite } } }',
+    )
+
+    expect(result.errors).toBeUndefined()
+    type Verdict = { title: string; rating: number | null; favorite: boolean | null }
+    const [year] = (result.data as { readingYears: { books: Verdict[] }[] }).readingYears
+    expect(year?.books.toSorted((a, b) => a.title.localeCompare(b.title))).toEqual([
+      { title: 'Dune', rating: 4.5, favorite: true },
+      { title: 'Silo', rating: null, favorite: false },
+    ])
+  })
+
   test('answers no year to a reader who finished nothing', async () => {
     await addBook('title: "Silo", status: TO_READ')
 

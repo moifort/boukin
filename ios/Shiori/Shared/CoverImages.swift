@@ -360,6 +360,8 @@ struct CoverImage<Loading: View, Fallback: View>: View {
     }
 
     @State private var phase: Phase?
+    /// The picture `phase` draws, whatever size it was decoded at.
+    @State private var loadedKey: String?
     @State private var attempt = 0
     @Environment(\.coverMaxPixelSize) private var maxPixelSize
 
@@ -383,16 +385,30 @@ struct CoverImage<Loading: View, Fallback: View>: View {
         // photo does not start over, unless the link before had expired.
         .onChange(of: failedOnAnotherLink) { if failedOnAnotherLink { attempt += 1 } }
         .task(id: "\(CoverImages.key(for: url))@\(maxPixelSize ?? 0)#\(attempt)") {
+            let key = CoverImages.key(for: url)
             if let image = CoverImages.cached(url, maxPixelSize: maxPixelSize) {
                 phase = .loaded(image)
+                loadedKey = key
                 return
             }
-            phase = nil
+            // The same picture asked larger, a cover growing in place: the one
+            // on screen stays until the sharper one is there.
+            let keepsShown = loadedKey == key
+            if !keepsShown {
+                phase = nil
+                loadedKey = nil
+            }
             do {
-                phase = .loaded(try await CoverImages.load(url, maxPixelSize: maxPixelSize))
-            } catch {
+                let image = try await CoverImages.load(url, maxPixelSize: maxPixelSize)
+                // A load given up on still ends: it never covers the one that
+                // replaced it, another picture or another size.
                 guard !Task.isCancelled else { return }
+                phase = .loaded(image)
+                loadedKey = key
+            } catch {
+                guard !Task.isCancelled, !keepsShown else { return }
                 phase = .failed(url)
+                loadedKey = nil
             }
         }
     }

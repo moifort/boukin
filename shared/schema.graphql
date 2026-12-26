@@ -1775,6 +1775,11 @@ type DashboardBook {
 
   """A recording's length in minutes. Null on anything but an audiobook."""
   durationMinutes: Int
+
+  """
+  Whether the book is one of the favourites. Only on the books of `readingYears` and `friendStatistics`, whose enlarged year draws a heart. Null elsewhere.
+  """
+  favorite: Boolean
   finishedAt: DateTime
   format: BookFormat!
 

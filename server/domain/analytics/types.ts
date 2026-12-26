@@ -59,6 +59,9 @@ export type BookCard = {
   /** Only on the statistics page's books: what picks the cover each genre
    *  is drawn with. The dashboard's cards leave it out. */
   genre?: Genre
+  /** Only on the statistics page's books: an enlarged year draws a heart at
+   *  the foot of a favourite, its stars otherwise. */
+  favorite?: boolean
 }
 
 /** One finished book, reduced to what the statistics read. Dates are local days
@@ -259,11 +262,19 @@ export type SharedHeartsState = {
 
 export type YearCount = { year: number; count: number }
 
-/** A finished book as the statistics page draws it in its year: a cover, and
- *  the title it is read out by. */
+/** A finished book as the statistics page draws it in its year: a cover, the
+ *  title it is read out by, and the verdict an enlarged year draws at its foot. */
 export type YearBook = Pick<
   BookCard,
-  'id' | 'title' | 'authors' | 'format' | 'genre' | 'coverPath' | 'publishedCoverUrl'
+  | 'id'
+  | 'title'
+  | 'authors'
+  | 'format'
+  | 'genre'
+  | 'rating'
+  | 'favorite'
+  | 'coverPath'
+  | 'publishedCoverUrl'
 >
 
 /** A year of reading as the statistics page draws it: one cover per book

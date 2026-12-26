@@ -30,4 +30,15 @@ struct ReadingYearsGridTests {
         #expect(ReadingYearsGrid.shownCount(of: years([50, 50, 50, 50, 50]), pages: 2) == 4)
         #expect(ReadingYearsGrid.shownCount(of: [], pages: 1) == 0)
     }
+
+    @Test func thePageFollowsAYearOnlyWhenItWouldLeaveTheScreen() {
+        // Nothing above moves: the page stays.
+        #expect(!ReadingYearsGrid.needsReveal(toggling: 2025, enlarged: nil, headerOnScreen: true))
+        #expect(!ReadingYearsGrid.needsReveal(toggling: 2025, enlarged: 2025, headerOnScreen: true))
+        #expect(!ReadingYearsGrid.needsReveal(toggling: 2026, enlarged: 2025, headerOnScreen: true))
+        // The year above folds, pulling this one up.
+        #expect(ReadingYearsGrid.needsReveal(toggling: 2025, enlarged: 2026, headerOnScreen: true))
+        // Folded by a pinch from far down its covers.
+        #expect(ReadingYearsGrid.needsReveal(toggling: 2026, enlarged: 2026, headerOnScreen: false))
+    }
 }

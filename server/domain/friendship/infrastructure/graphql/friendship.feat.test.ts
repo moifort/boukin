@@ -1535,7 +1535,7 @@ describe("a friend's statistics page", () => {
     return (result.data as { addBook: { id: string } }).addBook.id
   }
   const query =
-    '{ friendStatistics(userId: "alice", timeZone: "Europe/Paris") { dashboard { readCount toReadCount genres { genre count } } years { year count books { title } } } }'
+    '{ friendStatistics(userId: "alice", timeZone: "Europe/Paris") { dashboard { readCount toReadCount genres { genre count } } years { year count books { title rating favorite } } } }'
 
   test('is null for a stranger', async () => {
     await addBook(alice, 'title: "Dune", status: READ, finishedAt: "2026-03-02T10:00:00Z"')
@@ -1548,7 +1548,7 @@ describe("a friend's statistics page", () => {
 
   // A book kept to oneself must not show through a count, a genre or a cover.
   test('counts the shared books only', async () => {
-    await addBook(
+    const dune = await addBook(
       alice,
       'title: "Dune", status: READ, genre: SCIENCE_FICTION, finishedAt: "2026-03-02T10:00:00Z"',
     )
@@ -1556,6 +1556,7 @@ describe("a friend's statistics page", () => {
       alice,
       'title: "Un secret", status: READ, genre: ROMANCE, finishedAt: "2026-04-02T10:00:00Z"',
     )
+    await as(alice)(`mutation { rateBook(id: "${dune}", rating: 4) { id } }`)
     await as(alice)(`mutation { setBookHidden(id: "${secret}", hidden: true) { id } }`)
     await addBook(alice, 'title: "Silo", status: TO_READ')
     await befriend()
@@ -1565,7 +1566,7 @@ describe("a friend's statistics page", () => {
     expect(result.errors).toBeUndefined()
     expect(result.data?.friendStatistics).toEqual({
       dashboard: { readCount: 1, toReadCount: 1, genres: [{ genre: 'SCIENCE_FICTION', count: 1 }] },
-      years: [{ year: 2026, count: 1, books: [{ title: 'Dune' }] }],
+      years: [{ year: 2026, count: 1, books: [{ title: 'Dune', rating: 4, favorite: false }] }],
     })
   })
 })

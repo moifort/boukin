@@ -313,6 +313,7 @@ query FriendStatistics($userId: UserId!, $timeZone: TimeZone!) {
       books {
         ...DashboardBookCard
         genre
+        favorite
       }
     }
   }

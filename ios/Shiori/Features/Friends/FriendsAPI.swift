@@ -528,6 +528,7 @@ enum FriendsAPI {
                     books: year.books.map { book in
                         var read = book.fragments.dashboardBookCard.asBook(status: .read)
                         read.genre = book.genre?.asDomain
+                        read.favorite = book.favorite ?? false
                         return read
                     }
                 )
