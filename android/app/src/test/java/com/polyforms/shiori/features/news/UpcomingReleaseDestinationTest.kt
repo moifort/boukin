@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.news
 
 import com.polyforms.shiori.features.authors.AuthorDestination
+import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.BookFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,6 +35,15 @@ class UpcomingReleaseDestinationTest {
         assertEquals("Platform Decay", opened.work.title)
         assertEquals(2027, opened.work.publishedIn)
         assertNull(opened.work.format)
+    }
+
+    @Test
+    fun `a recording keeps its day, and leaves its year to its page`() {
+        val opened = UpcomingReleaseDestination.immediate(release(ReleaseSource.AUTHOR, "Platform Decay").copy(format = BookFormat.AUDIOBOOK))
+        opened as UpcomingReleaseDestination.Work
+        assertEquals(ReleaseFormat.AUDIOBOOK, opened.work.format)
+        assertEquals("2027-05-05", opened.work.date)
+        assertNull(opened.work.publishedIn)
     }
 
     @Test

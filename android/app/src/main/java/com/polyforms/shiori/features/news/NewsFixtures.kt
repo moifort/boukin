@@ -58,7 +58,7 @@ object NewsFixtures {
 
     val narrator = NarratorNews(
         "gabay~fondation", "bernard-gabay", "Bernard Gabay", "Fondation", listOf("Isaac Asimov"), LocalDate.now().toString(),
-        amazon("2070360539"), BookFormat.AUDIOBOOK,
+        amazon("2070360539"), BookFormat.AUDIOBOOK, storeURL = "https://www.audible.fr/pd/B0HNPC2DBH",
     )
 
     private val pierce = UpcomingRelease.AuthorRef("pierce-brown", "Pierce Brown", true, null)

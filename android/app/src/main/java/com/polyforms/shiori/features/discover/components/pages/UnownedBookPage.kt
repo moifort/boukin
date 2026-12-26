@@ -111,7 +111,8 @@ fun UnownedBookPage(
     store: UnownedBookStore?,
     /** Whether the bell alerts on the day. */
     isAlerted: Boolean,
-    onToggleBell: () -> Unit,
+    /** Null where the page alerts on nothing: no bell. */
+    onToggleBell: (() -> Unit)? = null,
     isDescribing: Boolean = false,
     /** Said on the detail line: once added, once out. */
     state: BookState? = null,
@@ -179,12 +180,14 @@ fun UnownedBookPage(
     var rings by remember { mutableIntStateOf(0) }
     // To come, unless its store says it is out: an edition out may carry no date, or only its year.
     val isUpcoming = isOut?.let { !it } ?: (releaseDate?.let { ReleaseDateText.isUpcoming(it) } ?: true)
-    // The "+", once the book is out: whether it is on the pile already.
-    val offeredAddition = if (isUpcoming) null else (shownAdded ?: isAdded)
+    // The "+", once the book is out, or while it is to come where the page asks for the wish list
+    // alone (its menu still takes every format when `onAddInFormat` is given): whether it is on the
+    // pile already.
+    val offeredAddition = if (isUpcoming && additions != listOf(UnownedBookAddition.WISHLIST)) null else (shownAdded ?: isAdded)
 
     // The row's first button, white with its label and icon: the store, else the "+", else the bell; none when the row is empty.
     // Nothing left to alert on once it is out, and no bell on a wish: it is taken off the list from the "…".
-    val showsBell = isUpcoming && onRemoveFromList == null
+    val showsBell = isUpcoming && onRemoveFromList == null && onToggleBell != null
     val lead = when {
         store != null -> Lead.STORE
         offeredAddition != null -> Lead.ADD
@@ -224,7 +227,7 @@ fun UnownedBookPage(
 
     fun ring() {
         rings += 1
-        onToggleBell()
+        onToggleBell?.invoke()
     }
 
     // The sections of the "+", as every "+ Ajouter" draws them: the book's own format to take or wish

@@ -5,6 +5,7 @@ package com.polyforms.shiori.features.authors
 import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.Release
+import com.polyforms.shiori.shared.ReleaseDateText
 import com.polyforms.shiori.shared.VolumeKind
 import com.polyforms.shiori.shared.SeriesMembership
 import com.polyforms.shiori.shared.BookLanguage
@@ -81,8 +82,13 @@ data class AuthorWork(
     val series: SeriesMembership? = null,
     /** Who wrote it, on a narrator's page, where the works are not one author's. Null on an author's page. */
     val author: String? = null,
-    /** Heard rather than read: a narrator's recording. Null is a book. */
+    /** Heard rather than read: a recording. Null is a book. */
     val format: ReleaseFormat? = null,
+    /**
+     * `YYYY`, `YYYY-MM` or `YYYY-MM-DD`: the day of a work announced or just out. Null on an
+     * author's or a narrator's rail, whose works are out.
+     */
+    val date: String? = null,
 ) {
     val id: String get() = title
 
@@ -94,8 +100,9 @@ data class AuthorWork(
         format = if (format == ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else BookFormat.BOOK,
         releaseFormat = format ?: ReleaseFormat.BOOK,
         language = language,
-        state = AwaitedState.AVAILABLE,
+        state = if (date != null && ReleaseDateText.isUpcoming(date)) AwaitedState.ANNOUNCED else AwaitedState.AVAILABLE,
         watched = false,
+        date = date,
         coverURL = coverURL,
         series = series,
         firstPublishedIn = publishedIn,

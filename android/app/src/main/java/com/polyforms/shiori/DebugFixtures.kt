@@ -288,6 +288,12 @@ object DebugFixtures {
         booksNotHeld = listOf(com.polyforms.shiori.features.authors.AuthorWork("The Slow Regard of Silent Things", 2014, null)),
     )
 
+    /** A recording a hearted author's watch announced, sold by Audible. */
+    val recordingToCome = com.polyforms.shiori.features.authors.AuthorWork(
+        "L'Éveil d'Endymion", null, null, format = com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK,
+        date = java.time.LocalDate.now().plusDays(12).toString(),
+    )
+
     val narratorPage = com.polyforms.shiori.features.narrators.NarratorPage(
         key = "jean-pierre-michael", name = "Jean-Pierre Michaël", portraitURL = null, favorite = false, bookCount = 3,
         readCount = 1, seriesCount = 1, averageRating = 4.0, sagas = emptyList(), books = listOf(reading[1]),

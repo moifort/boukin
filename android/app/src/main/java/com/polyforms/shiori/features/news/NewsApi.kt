@@ -23,6 +23,7 @@ import com.polyforms.shiori.shared.account.AvatarColor
 import com.polyforms.shiori.shared.account.AvatarHero
 import com.polyforms.shiori.shared.asDomain
 import com.polyforms.shiori.shared.parseISO8601
+import com.polyforms.shiori.shared.storeProductPage
 
 object NewsApi {
     /** One page of what the friends did, newest first. */
@@ -103,7 +104,7 @@ object NewsApi {
 }
 
 internal val NarratorNewsFields.asNews: NarratorNews
-    get() = NarratorNews(id, narratorKey, narrator, title, authors, date, coverUrl, BookFormat.AUDIOBOOK, language?.asDomain)
+    get() = NarratorNews(id, narratorKey, narrator, title, authors, date, coverUrl, BookFormat.AUDIOBOOK, language?.asDomain, storeUrl?.storeProductPage)
 
 val UpcomingReleaseFields.asDomain: UpcomingRelease?
     get() {
