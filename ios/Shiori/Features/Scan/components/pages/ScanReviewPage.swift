@@ -448,6 +448,7 @@ struct ScanReviewPage: View {
             .buttonStyle(.actionPrimary)
             .disabled(!canSave)
             .accessibilityIdentifier("review-hero-add")
+            .discoveryTipTarget(canSave ? [.hideScanned] : [])
         }
         .font(.subheadline.weight(.semibold))
         .controlSize(.regular)

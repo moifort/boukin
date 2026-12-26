@@ -190,6 +190,7 @@ struct ScanScreen: View {
                         await perform(action, on: volumeModel, open: open)
                     }
                 }
+                .discoveryTips([.hideScanned])
             }
         case .noResult:
             ScanNoResultPage(onRetake: viewModel.retake, onTypeTitle: onTypeTitle)

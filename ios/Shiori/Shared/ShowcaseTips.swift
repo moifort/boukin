@@ -10,21 +10,27 @@ struct ShowcaseTips: View {
         "tip-author", "tip-narrator", "tip-series", "tip-series-allowed", "tip-listen", "tip-long-press",
         "tip-statistics",
         "tip-await-audio-add", "tip-await-audio", "tip-await-translation",
+        "tip-hide-scan", "tip-hide-shelf", "tip-hide-kindle", "tip-hide-audible", "tip-hide-goodreads",
     ]
 
     let name: String
     /// The pages play nothing, but « Écouter » asks for a player.
     @State private var player = AudiblePlayer()
+    @State private var goodreads = GoodreadsChoices(preview: .preview)
 
     var body: some View {
         Group {
-            if name == "tip-statistics" {
+            switch name {
+            case "tip-statistics":
                 // A tab's root, with its own stack.
                 HomeScreen(onShowSeries: { _ in }, onShowLibrary: { _ in }, onScan: {}, onScanShelf: {})
-            } else if name == "tip-await-audio-add" {
+            case "tip-await-audio-add", "tip-hide-goodreads":
                 // A sheet in the app: closed, not gone back from.
                 NavigationStack { page }
-            } else {
+            // Each brings its own bar.
+            case "tip-hide-scan", "tip-hide-shelf", "tip-hide-kindle", "tip-hide-audible":
+                page
+            default:
                 // Pushed, as the app opens these pages: a back button in the bar.
                 NavigationStack(path: .constant([0])) {
                     Color.clear.navigationDestination(for: Int.self) { _ in
@@ -58,6 +64,24 @@ struct ShowcaseTips: View {
                 ) { _ in }
                 .discoveryTips([.awaitAudioToAdd])
             }
+        case "tip-hide-scan":
+            ScanScreen(
+                start: .title("Dune"), onDismiss: {}, onAwait: { _, _ in }, onAdded: { _ in }, onWished: {},
+                client: .preview
+            )
+        case "tip-hide-shelf":
+            ShelfImportScreen(
+                start: .photo(ShelfImportFixtures.photo.jpegData(compressionQuality: 0.8) ?? Data()), onDismiss: {},
+                client: .preview
+            )
+        // They open on the source: "Choisir des livres" leads to the bubble.
+        case "tip-hide-kindle":
+            KindleImportScreen(onImported: { _ in }, client: .showcase)
+        case "tip-hide-audible":
+            AudibleImportScreen(onImported: { _ in }, client: .showcase)
+        case "tip-hide-goodreads":
+            GoodreadsBooksPage(preview: .preview, choices: $goodreads, filter: .all, onDecide: { _ in })
+                .discoveryTips([.hideImported])
         case "tip-await-translation":
             BookScreen(bookId: "dungeon-crawler-carl-5", client: Self.client(offering: [.book, .audiobook]))
         default:
@@ -70,5 +94,34 @@ struct ShowcaseTips: View {
         client.offer = { _ in EditionOffer(formats: formats) }
         return client
     }
+}
+
+private extension KindleClient {
+    /// A library read, every write refused.
+    static let showcase = KindleClient(
+        connection: { (.preview, ImportableKindleBook.previews) },
+        startSignIn: { _ in throw CancellationError() },
+        completeSignIn: { _ in .preview },
+        importBooks: { _, _ in [] },
+        setAutoSync: { _ in .preview },
+        syncNow: { (SyncOutcome(imported: 0, updated: 0), .preview, ImportableKindleBook.previews) },
+        disconnect: {}
+    )
+}
+
+private extension AudibleClient {
+    static let showcase = AudibleClient(
+        connection: { (account, ShowcaseScreen.audibleBooks) },
+        startSignIn: { _ in throw CancellationError() },
+        completeSignIn: { _ in account },
+        importBooks: { _, _ in [] },
+        setAutoSync: { _ in account },
+        syncNow: { (SyncOutcome(imported: 0, updated: 0), account, ShowcaseScreen.audibleBooks) },
+        disconnect: {}
+    )
+
+    private static let account = AudibleAccount(
+        marketplace: .fr, connectedAt: .now, lastImportedAt: .now, autoSync: true
+    )
 }
 #endif

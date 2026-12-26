@@ -5861,6 +5861,22 @@
         }
       }
     },
+    "Coché en tête du menu, il cache aux amis le livre ajouté." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticked at the top of the menu, it hides the added book from friends."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coché en tête du menu, il cache aux amis le livre ajouté."
+          }
+        }
+      }
+    },
     "Coller l'adresse d'une image" : {
       "localizations" : {
         "en" : {
@@ -20609,6 +20625,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un appui long"
+          }
+        }
+      }
+    },
+    "Un cadenas fermé cache le livre aux amis. Le menu les ferme tous." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A closed lock hides the book from friends. The menu closes them all."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cadenas fermé cache le livre aux amis. Le menu les ferme tous."
           }
         }
       }

@@ -35,6 +35,9 @@ struct ShelfChecklistPage: View {
 
     @State private var highlighted: Int?
     @State private var correcting: DetectedBook?
+    /// The row whose lock the bubble shows: the first ticked, kept once known,
+    /// so the bubble never jumps from one row to the next.
+    @State private var tipRow: Int?
 
     var body: some View {
         // On an unfolded iPhone Duo the photo keeps a page to itself, whole,
@@ -48,6 +51,9 @@ struct ShelfChecklistPage: View {
             bookList
         }
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: books.first { ticked.contains($0.id) }?.id, initial: true) { _, first in
+            if tipRow == nil { tipRow = first }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 ImportOptionsMenu(
@@ -142,7 +148,7 @@ struct ShelfChecklistPage: View {
                     .background(Color(.tertiarySystemFill), in: .capsule)
             }
             if isTicked {
-                ShareLockButton(isHidden: book.hidden, identifier: "shelf-lock-\(book.id)") {
+                ShareLockButton(isHidden: book.hidden, identifier: "shelf-lock-\(book.id)", showsTip: book.id == tipRow) {
                     onAction(.toggleHidden(book.id))
                 }
             }

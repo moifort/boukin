@@ -29,7 +29,7 @@ struct KindleImportScreen: View {
             content
                 .navigationDestination(for: Step.self) { step in
                     switch step {
-                    case .pickBooks: picker
+                    case .pickBooks: picker.discoveryTips([.hideImported])
                     }
                 }
                 .toolbar {

@@ -22,6 +22,10 @@ struct KindleLibraryPage: View {
     let onDeselectAll: () -> Void
     let onImport: () -> Void
 
+    /// The row whose lock the bubble shows: the first ticked, kept once known,
+    /// so the bubble never jumps from one row to the next.
+    @State private var tipRow: String?
+
     var body: some View {
         Group {
             if isLoading && books.isEmpty {
@@ -69,7 +73,7 @@ struct KindleLibraryPage: View {
                     .buttonStyle(.plain)
                     .disabled(book.alreadyInLibrary)
                     if isSelected(book), !book.alreadyInLibrary {
-                        ShareLockButton(isHidden: isHidden(book), identifier: "kindle-lock-\(book.asin)") {
+                        ShareLockButton(isHidden: isHidden(book), identifier: "kindle-lock-\(book.asin)", showsTip: book.asin == tipRow) {
                             onToggleHidden(book)
                         }
                         .padding(.top, -4)
@@ -78,6 +82,9 @@ struct KindleLibraryPage: View {
             }
         }
         .listStyle(.plain)
+        .onChange(of: books.first { isSelected($0) && !$0.alreadyInLibrary }?.asin, initial: true) { _, first in
+            if tipRow == nil { tipRow = first }
+        }
     }
 
     private func row(_ book: ImportableKindleBook) -> some View {

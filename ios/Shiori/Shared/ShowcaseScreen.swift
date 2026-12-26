@@ -512,7 +512,7 @@ struct ShowcaseScreen: View {
     }
 
     /// Two Audible titles, one already on the shelf, as the page's preview has them.
-    private static let audibleBooks = [
+    nonisolated static let audibleBooks = [
         ImportableBook(
             asin: "B002V1OF70", title: "Le Nom du vent", authors: ["Patrick Rothfuss"],
             narrators: ["Bernard Gabay"], durationMinutes: 1770, coverURL: nil,

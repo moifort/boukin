@@ -44,7 +44,8 @@
 #              a book given: book-gift (with -- -showcase-anchor bottom), gift-sheet, gift-sheet-filled
 #              who recommended a book: recommendation-sheet, recommendation-sheet-filled
 #              first-time bubbles: tip-author, tip-narrator, tip-series, tip-series-allowed, tip-listen,
-#              tip-long-press, tip-statistics, tip-await-audio-add, tip-await-audio, tip-await-translation
+#              tip-long-press, tip-statistics, tip-await-audio-add, tip-await-audio, tip-await-translation,
+#              tip-hide-scan, tip-hide-shelf, tip-hide-kindle, tip-hide-audible, tip-hide-goodreads
 #              covers with no photo, hard titles at every size: placeholder-covers, shelf-checklist-hard
 #   -- -showcase-anchor center|bottom  opens a long page scrolled, for a stitched capture
 #   [light|dark]  the appearance, whatever the phone is set to (default: the phone's)
@@ -68,7 +69,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '8,42p' "$0" >&2
+  sed -n '8,43p' "$0" >&2
   exit 2
 }
 
@@ -92,7 +93,8 @@ screen_flag() {
       | friend-book-recommended | book-friend-comments | friend-book-comments | book-gift | gift-sheet | gift-sheet-filled | recommendation-sheet | recommendation-sheet-filled | library-share | share-lists | share-lists-message | share-lists-loved | share-lists-year | share-lists-empty | books | books-loved | books-pile | books-genre | books-genre-empty \
       | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard \
       | tip-author | tip-narrator | tip-series | tip-series-allowed | tip-listen | tip-long-press | tip-statistics \
-      | tip-await-audio-add | tip-await-audio | tip-await-translation)
+      | tip-await-audio-add | tip-await-audio | tip-await-translation \
+      | tip-hide-scan | tip-hide-shelf | tip-hide-kindle | tip-hide-audible | tip-hide-goodreads)
       echo -showcase-screen ;;
     *) echo "error: unknown screen '$1' (home, library, news, friends, goodreads…)" >&2; exit 2 ;;
   esac

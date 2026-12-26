@@ -23,6 +23,10 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     case awaitAudio
     /// The edition in the app's language not out yet of a book they hold.
     case awaitTranslation
+    /// "+ Ajouter" of a scanned book: its menu keeps it from friends.
+    case hideScanned
+    /// The lock of a book about to be imported.
+    case hideImported
 
     /// What "Compris" is remembered under: the two audio bubbles say one
     /// thing from two buttons, and one "Compris" settles both.
@@ -41,6 +45,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .longPress: "hand.tap"
         case .statistics: "chart.bar"
         case .awaitAudioToAdd, .awaitAudio, .awaitTranslation: "binoculars"
+        case .hideScanned, .hideImported: "lock"
         }
     }
 
@@ -55,6 +60,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .awaitAudioToAdd, .awaitAudio: "Pas encore en audio ?"
         // The app's own language: the English catalogue says English.
         case .awaitTranslation: "Pas encore en français ?"
+        case .hideScanned, .hideImported: "Ne pas partager"
         }
     }
 
@@ -69,6 +75,8 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .awaitAudioToAdd: "Ajouté aux envies en livre audio, il prévient le jour de sa sortie."
         case .awaitAudio: "Le menu guette l'édition audio et prévient le jour de sa sortie."
         case .awaitTranslation: "Le menu guette la traduction et prévient le jour de sa sortie."
+        case .hideScanned: "Coché en tête du menu, il cache aux amis le livre ajouté."
+        case .hideImported: "Un cadenas fermé cache le livre aux amis. Le menu les ferme tous."
         }
     }
 
@@ -77,7 +85,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     var endsInAnAlert: Bool {
         switch self {
         case .series, .awaitAudioToAdd, .awaitAudio, .awaitTranslation: true
-        case .author, .narrator, .listen, .longPress, .statistics: false
+        case .author, .narrator, .listen, .longPress, .statistics, .hideScanned, .hideImported: false
         }
     }
 
@@ -85,7 +93,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     var isInBar: Bool {
         switch self {
         case .author, .narrator, .awaitAudio, .awaitTranslation: true
-        case .series, .listen, .longPress, .statistics, .awaitAudioToAdd: false
+        case .series, .listen, .longPress, .statistics, .awaitAudioToAdd, .hideScanned, .hideImported: false
         }
     }
 }

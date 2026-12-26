@@ -31,6 +31,15 @@ struct DiscoveryTipsTests {
         #expect(tips.isWanted(.awaitTranslation))
     }
 
+    // One is in a menu, the other a lock: two gestures to learn.
+    @Test func theTwoWaysNotToShareAreUnderstoodApart() {
+        let tips = DiscoveryTips(defaults: defaults)
+        tips.understand(.hideScanned)
+
+        #expect(!tips.isWanted(.hideScanned))
+        #expect(tips.isWanted(.hideImported))
+    }
+
     @Test func aPageBesideAnotherWaitsForTheScreen() {
         let tips = DiscoveryTips(defaults: nil), page = UUID(), other = UUID()
 

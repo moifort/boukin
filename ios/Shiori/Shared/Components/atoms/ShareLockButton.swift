@@ -6,12 +6,22 @@ import SwiftUI
 struct ShareLockButton: View {
     let isHidden: Bool
     let identifier: String
+    /// The one lock of the list the "Ne pas partager" bubble points at.
+    var showsTip = false
     let action: () -> Void
 
     /// The drawn square, growing with the reader's text size as its symbol does.
     @ScaledMetric(relativeTo: .body) private var side = 28.0
 
     var body: some View {
+        Group {
+            // The others measure nothing.
+            if showsTip { button.discoveryTipTarget([.hideImported]) } else { button }
+        }
+        .transition(.scale.combined(with: .opacity))
+    }
+
+    private var button: some View {
         Button {
             withAnimation(.snappy) { action() }
         } label: {
@@ -27,7 +37,6 @@ struct ShareLockButton: View {
         .accessibilityLabel(Text("Ne pas partager"))
         .accessibilityAddTraits(isHidden ? .isSelected : [])
         .accessibilityIdentifier(identifier)
-        .transition(.scale.combined(with: .opacity))
     }
 }
 

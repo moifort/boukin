@@ -14,6 +14,10 @@ struct GoodreadsBooksPage: View {
     @State var filter: Filter
     var onDecide: (GoodreadsRow) -> Void
 
+    /// The row whose lock the bubble shows: the first ticked, kept once known,
+    /// so the bubble never jumps from one row to the next.
+    @State private var tipRow: String?
+
     var body: some View {
         List {
             ForEach(rows) { row in
@@ -30,7 +34,8 @@ struct GoodreadsBooksPage: View {
                     .disabled(row.verdict == .held)
                     if choices.addsBook(row) {
                         ShareLockButton(
-                            isHidden: choices.hidden.contains(row.key), identifier: "goodreads-lock-\(row.key)"
+                            isHidden: choices.hidden.contains(row.key), identifier: "goodreads-lock-\(row.key)",
+                            showsTip: row.key == tipRow
                         ) {
                             if choices.hidden.contains(row.key) {
                                 choices.hidden.remove(row.key)
@@ -43,6 +48,9 @@ struct GoodreadsBooksPage: View {
             }
         }
         .listStyle(.plain)
+        .onChange(of: rows.first(where: choices.addsBook)?.key, initial: true) { _, first in
+            if tipRow == nil { tipRow = first }
+        }
         .safeAreaInset(edge: .top) {
             Picker("Filtre", selection: $filter) {
                 Text("Tous").tag(Filter.all)

@@ -83,6 +83,7 @@ struct ShelfImportScreen: View {
                     onDismiss()
                 }
             }
+            .discoveryTips([.hideImported])
         case .noResult:
             ScanNoResultPage(
                 hint: "Photographiez les tranches de face, bien éclairées, ou posez les couvertures à plat sans qu'elles se chevauchent.",
