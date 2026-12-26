@@ -15,3 +15,7 @@ export const AMAZON_STORES: Partial<Record<BookLanguage, string>> = {
   tr: 'amazon.com.tr',
   ja: 'amazon.co.jp',
 }
+
+/** The Amazon Associates tag every link to amazon.fr carries. It belongs to
+ *  that store alone: a tag is bound to one store and pays nothing on another. */
+export const AMAZON_FR_ASSOCIATE_TAG = 'polyforms09-21'

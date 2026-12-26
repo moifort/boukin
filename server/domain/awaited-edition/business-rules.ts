@@ -23,7 +23,7 @@ import type {
   ReleaseShown,
   TranslatedEdition,
 } from '~/domain/release/types'
-import { AMAZON_STORES } from '~/domain/shared/amazon-stores'
+import { AMAZON_FR_ASSOCIATE_TAG, AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import type { Language } from '~/domain/shared/language'
 import { dayMinus, lastDayOf } from '~/domain/shared/release-date'
 import type { BookTitle, PersonName, UserId } from '~/domain/shared/types'
@@ -596,8 +596,9 @@ const AUDIBLE_DOMAINS: Partial<Record<BookLanguage, string>> = {
  *  confirmed its ASIN — a recording another store sells alone (audible.com,
  *  which turns a French visitor back to audible.fr) has no page there; a
  *  printed edition's page on Amazon, reached by the ISBN-10 Amazon files it
- *  under or else searched by its ISBN, which lands on it. Nothing while no
- *  ISBN is known: a search on a title and an author may list anything. */
+ *  under or else searched by its ISBN, which lands on it, tagged on amazon.fr,
+ *  the one store our Associates tag pays on. Nothing while no ISBN is known: a
+ *  search on a title and an author may list anything. */
 export const storeUrlOf = (
   format: ReleaseFormat,
   language: BookLanguage,
@@ -611,5 +612,9 @@ export const storeUrlOf = (
   const store = AMAZON_STORES[language]
   if (!store || !found.isbn13) return undefined
   const isbn10 = isbn10Of(found.isbn13)
-  return isbn10 ? `https://www.${store}/dp/${isbn10}` : `https://www.${store}/s?k=${found.isbn13}`
+  const url = new URL(
+    isbn10 ? `https://www.${store}/dp/${isbn10}` : `https://www.${store}/s?k=${found.isbn13}`,
+  )
+  if (store === AMAZON_STORES.fr) url.searchParams.set('tag', AMAZON_FR_ASSOCIATE_TAG)
+  return url.href
 }
