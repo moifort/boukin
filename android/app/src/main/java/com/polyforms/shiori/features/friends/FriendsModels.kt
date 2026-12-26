@@ -290,6 +290,9 @@ data class FriendOfFriend(
     @kotlinx.serialization.Transient val confirming: Boolean = false,
 ) {
     val canInvite get() = !mutual && !invited && !sending && userId != null
+
+    /** Already invited: the invitation may leave again. */
+    val canResend get() = !mutual && invited && !sending && userId != null
     val avatar: AccountAvatar get() = avatarOf(avatarHero, avatarColor)
     val displayName: String get() = firstName ?: L("Un lecteur")
 }
