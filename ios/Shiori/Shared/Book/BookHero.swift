@@ -18,6 +18,12 @@ struct BookHero<Actions: View>: View {
     /// Where the edition stands, as a word in an outlined tag before the
     /// format's: "Pas annoncé" while nothing is.
     var stateTag: String? = nil
+    /// Why nothing sells a recording that is out, in an outlined tag after the
+    /// format's: "Pas sur Audible".
+    var storeTag: String? = nil
+    /// On the reader's wish list: a bookmark and "Liste d'envies" under the
+    /// detail line.
+    var isOnWishlist = false
     /// The reader awaits an edition of it: "Guetté" joins the tags. Off where
     /// the page's own "Guetter" already says what is awaited.
     var isAwaited = false
@@ -31,7 +37,7 @@ struct BookHero<Actions: View>: View {
     /// opens an author's. Nil draws the line alone.
     var onOpenNarrator: ((NarratorDestination) -> Void)? = nil
     var coverWidth: CGFloat = 108
-    /// The day a book to come is out, as a calendar leaf on glass in the
+    /// The day a book to come is out, or one just out came out, as a calendar leaf on glass in the
     /// corner level with the cover's top, as the saga's release card pins it.
     var releaseDate: String? = nil
     /// How long is left until then — "2 mois", "20 jours" — tagged on the
@@ -275,9 +281,17 @@ struct BookHero<Actions: View>: View {
     /// the words.
     @ViewBuilder private var tags: some View {
         let cover = CoverTags(book: book, isFrosted: false)
-        if !cover.isEmpty || isDownloaded || book.hidden || isAwaited {
+        if !cover.isEmpty || storeTag != nil || isDownloaded || book.hidden || isAwaited {
             HStack(spacing: 6) {
-                if !cover.isEmpty { cover }
+                if let storeTag {
+                    // One under the other where the leaf leaves no room.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { cover; storeTagView(storeTag) }
+                        VStack(alignment: .leading, spacing: 4) { cover; storeTagView(storeTag) }
+                    }
+                } else if !cover.isEmpty {
+                    cover
+                }
                 if isDownloaded {
                     OutlinedTag(text: String(localized: "Téléchargé"), isFrosted: false, trailingSystemImage: "arrow.down")
                         .accessibilityIdentifier("book-downloaded-tag")
@@ -294,6 +308,11 @@ struct BookHero<Actions: View>: View {
             .padding(.trailing, besideLeaf)
             .padding(.bottom, 3)
         }
+    }
+
+    private func storeTagView(_ text: String) -> some View {
+        OutlinedTag(text: text, isFrosted: false)
+            .accessibilityIdentifier("book-store-tag")
     }
 
     /// Where the reader stands and how long the book runs, as the home's card
@@ -319,6 +338,12 @@ struct BookHero<Actions: View>: View {
                         .accessibilityLabel(Text("Dans \(countdown)"))
                         .accessibilityIdentifier("book-countdown")
                 }
+            }
+            if isOnWishlist {
+                WishlistLine(font: .caption)
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                    // As close under the date as the lines above it.
+                    .padding(.top, details.isEmpty && stateTag == nil && countdown == nil ? -8 : -4)
             }
             // Only while the book is under way, or where it was given up: a
             // finished one has nothing left.

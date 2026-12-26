@@ -25,7 +25,7 @@ struct ShowcaseScreen: View {
         "recommendation-sheet", "recommendation-sheet-filled",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "library-share", "share-lists", "share-lists-message", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first", "genre", "genre-popular", "genre-pile",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -1430,6 +1430,18 @@ struct ShowcaseScreen: View {
                     recommenderPortrait: isRecommended ? InfluencerPage.preview.avatarURL : nil
                 ) { _ in }
             } }
+        case "awaited-unsold", "awaited-on-sale", "awaited-preorder":
+            // A recording awaited: out but not on Audible, sold there, or to
+            // be ordered ahead.
+            let edition = Self.awaitedRecording(
+                daysAway: name == "awaited-preorder" ? 80 : -17, isSold: name != "awaited-unsold"
+            )
+            inTab(.library) { NavigationStack {
+                AwaitedEditionPage(
+                    edition: edition, shown: edition.cover, storeURL: edition.storeURL, isDescribing: false,
+                    showsClose: false
+                ) { _ in }
+            } }
         case "author", "author-empty":
             inTab(.library) { NavigationStack {
                 AuthorDetailPage(
@@ -1551,6 +1563,20 @@ extension ShowcaseScreen {
             volume: 6, kind: .main
         )
         return edition
+    }
+
+    /// A recording awaited, so many days from its release.
+    static func awaitedRecording(daysAway: Double, isSold: Bool) -> AwaitedEdition {
+        AwaitedEdition(
+            id: "awaited-recording", format: .audiobook, state: daysAway > 0 ? .announced : .available,
+            title: Showcase.local("Dernier meurtre au bout du monde", "The Last Murder at the End of the World"),
+            originalTitle: Showcase.local("Dernier meurtre au bout du monde", "The Last Murder at the End of the World"),
+            originalLanguage: nil, authors: ["Stuart Turton"],
+            date: Showcase.daysAgo(-daysAway).formatted(.iso8601.year().month().day()),
+            coverURL: Showcase.cover("dernier-meurtre"),
+            storeURL: isSold ? URL(string: "https://www.audible.fr") : nil,
+            awaitedAt: Showcase.daysAgo(40), bookId: nil, ownerId: "me"
+        )
     }
 
     /// The edition as its page draws it once described.

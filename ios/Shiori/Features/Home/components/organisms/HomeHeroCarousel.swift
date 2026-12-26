@@ -533,7 +533,11 @@ struct HomeHeroCarousel: View {
             // ("Frieren, tome 15") says nothing.
             reason: tile.series.flatMap { tile.title.localizedCaseInsensitiveContains($0.name) ? nil : $0.name },
             countdown: Self.countdown(release),
-            leafDate: release.date.flatMap { $0.count == 10 && ReleaseDateText.isUpcoming($0) ? $0 : nil },
+            // To come or just out: the badge says "ce mois-ci", the leaf the day.
+            leafDate: release.date.flatMap {
+                $0.count == 10 && (ReleaseDateText.isUpcoming($0) || ReleaseDateText.isRecentDay($0)) ? $0 : nil
+            },
+            isOnWishlist: release.awaitedState != nil,
             isTurnedDown: isSeen,
             onOpen: { onOpenRelease(release) }
         ) {
@@ -1081,6 +1085,8 @@ struct HomeHeroCarousel: View {
         whyChosen: Suggestion? = nil,
         countdown: String? = nil,
         leafDate: String? = nil,
+        /// Put forward because the reader awaits it: said under the author.
+        isOnWishlist: Bool = false,
         isTurnedDown: Bool = false,
         onOpen: @escaping () -> Void,
         @ViewBuilder buttons: () -> some View
@@ -1134,6 +1140,11 @@ struct HomeHeroCarousel: View {
                             .foregroundStyle(Color.primary.opacity(0.85))
                             .lineLimit(2)
                             .padding(.top, author == nil ? 5 : 2)
+                    }
+                    if isOnWishlist {
+                        WishlistLine(font: .subheadline)
+                            .foregroundStyle(Color.primary.opacity(0.85))
+                            .padding(.top, 5)
                     }
                     if let rating {
                         CommunityRatingLine(rating: rating)
@@ -1215,7 +1226,7 @@ struct HomeHeroCarousel: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // The day a release is out, in the corner level with the cover's
+            // The day a release is out or came out, in the corner level with the cover's
             // top, as the book page pins it.
             .overlay(alignment: .topTrailing) {
                 if let leafDate {

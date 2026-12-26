@@ -244,6 +244,16 @@ struct AwaitedEditionViewModelTests {
         #expect(viewModel.shown.title == Release.preview.title)
     }
 
+    /// "Pas sur Audible" waits for it: a page just opened knows of no store yet.
+    @Test func theStoreIsKnownOnceTheServerAnswered() async {
+        let viewModel = AwaitedEditionViewModel(edition: .preview, client: .preview)
+        #expect(viewModel.storeAnswer == .waiting)
+
+        await viewModel.describe()
+
+        #expect(viewModel.storeAnswer == .answered)
+    }
+
     @Test func aSpentAllowanceLeavesThePagePlain() async {
         var client = DiscoverClient.preview
         client.describe = { _ in throw APIError.domain(code: "QUOTA_EXHAUSTED", messages: []) }
@@ -253,6 +263,7 @@ struct AwaitedEditionViewModelTests {
 
         #expect(viewModel.shown.synopsis == AwaitedEdition.preview.cover.synopsis)
         #expect(viewModel.isDescribing == false)
+        #expect(viewModel.storeAnswer == .failed)
     }
 }
 
@@ -304,6 +315,7 @@ struct AwaitedEditionAdditionTests {
         let stopped = await viewModel.stopAwaiting()
 
         #expect(stopped == false)
+        #expect(viewModel.refusals == 1)
         #expect(viewModel.actionError != nil)
     }
 }

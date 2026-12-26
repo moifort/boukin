@@ -14821,6 +14821,22 @@
         }
       }
     },
+    "Ouvre une recherche sur le web" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens a web search"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre une recherche sur le web"
+          }
+        }
+      }
+    },
     "Ouvrez Boukin pour retrouver vos livres." : {
       "localizations" : {
         "en" : {
@@ -15441,6 +15457,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas mal, %@/5"
+          }
+        }
+      }
+    },
+    "Pas sur Audible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not on Audible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas sur Audible"
           }
         }
       }
@@ -22669,6 +22701,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "livre"
+          }
+        }
+      }
+    },
+    "livre audio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "audiobook"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "livre audio"
           }
         }
       }

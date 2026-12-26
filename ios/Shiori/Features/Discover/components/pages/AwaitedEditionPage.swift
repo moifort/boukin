@@ -5,9 +5,9 @@ enum AwaitedEditionAction {
     case close
     /// On the pile, filed in the saga of the reader's copy, or read already.
     case add(UnownedBookAddition)
-    /// The "+"'s capsule pressed again: off the shelf.
+    /// The capsule pressed again: off the shelf.
     case undoAdd
-    /// Taken off the wish list from the "…", once confirmed: the page closes
+    /// Taken off the wish list from the "…" or the capsule, once confirmed: the page closes
     /// behind it.
     case stopAwaiting
     /// The reader's copy, or another of their volumes, in the saga's row.
@@ -28,19 +28,22 @@ enum AwaitedEditionAction {
 /// pinned in the hero's corner, the saga of their copy under it, their copy
 /// ringed — or, with no copy on their shelf, the saga named on the edition,
 /// the edition ringed in its place. Only what is known is drawn. No bell and
-/// no "Envies": an edition awaited is on the wish list already, and "Retirer
-/// de la liste", last in the "…" and asked first as a book's "Supprimer" is,
-/// takes it off, ending the wait with it. The Audible sync brings a recording
-/// bought into the library by itself, which ends the wait too.
+/// no "+ Ajouter": an edition awaited is on the wish list already, as its
+/// capsule and "Liste d'envies" say. The "…" puts it on the shelf once out,
+/// and "Retirer de la liste", last in it and asked first as a book's
+/// "Supprimer" is, takes it off, ending the wait with it. The Audible sync
+/// brings a recording bought into the library by itself, which ends the wait
+/// too.
 struct AwaitedEditionPage: View {
     let edition: AwaitedEdition
     /// The edition once described, as a book's page draws it.
     let shown: Book
     /// Where it is ordered, as its description left it; nil draws no store.
     let storeURL: URL?
+    var storeAnswer: StoreAnswer = .answered
     let isDescribing: Bool
     var added = false
-    /// What the "+" made of it, "Envies" and the refusals that shake them.
+    /// What the "…" made of it, and the refusals that shake the capsule.
     var taken: TakenState? = nil
     var refusals = 0
     var sagaVolumes: [SeriesStripItem] = []
@@ -79,7 +82,8 @@ struct AwaitedEditionPage: View {
             taken: taken,
             onUndo: { await onAction(.undoAdd) },
             refusals: refusals,
-            onToggleBell: {},
+            awaited: edition.format,
+            storeAnswer: storeAnswer,
             onOpenSaga: { act(.openSaga) },
             onOpenVolume: { act(.openVolume($0)) },
             onOpenLacking: { act(.openLacking($0)) },
@@ -99,7 +103,11 @@ struct AwaitedEditionPage: View {
     /// Said on the detail line only when the calendar leaf does not say it:
     /// once out, or announced with no date. Nothing announced is a tag.
     private var state: BookState? {
-        if added { return .addedToPile }
+        switch taken {
+        case .toRead: return .addedToPile
+        case .read: return .addedAsRead
+        default: break
+        }
         if edition.state == .unannounced { return nil }
         if edition.state == .announced, let date = edition.date, ReleaseDateText.isUpcoming(date) { return nil }
         return BookState(text: edition.stateLine, tint: edition.stateTint ?? .gray)
@@ -118,6 +126,22 @@ struct AwaitedEditionPage: View {
         AwaitedEditionPage(edition: .preview, shown: AwaitedEdition.preview.cover, storeURL: nil, isDescribing: true) { _ in }
     }
 }
+
+#if DEBUG
+#Preview("Recording out, not on Audible") {
+    let edition = ShowcaseScreen.awaitedRecording(daysAway: -17, isSold: false)
+    NavigationStack {
+        AwaitedEditionPage(edition: edition, shown: edition.cover, storeURL: nil, isDescribing: false) { _ in }
+    }
+}
+
+#Preview("Recording to preorder") {
+    let edition = ShowcaseScreen.awaitedRecording(daysAway: 80, isSold: true)
+    NavigationStack {
+        AwaitedEditionPage(edition: edition, shown: edition.cover, storeURL: edition.storeURL, isDescribing: false) { _ in }
+    }
+}
+#endif
 
 #Preview("Awaited at a friend's") {
     NavigationStack {
