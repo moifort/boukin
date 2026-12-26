@@ -249,7 +249,10 @@ sealed interface HomeHeroItem {
                 days == -1L -> L("Sortie hier")
                 days == -2L -> L("Sortie avant-hier")
                 days in -RECENT_WINDOW.toLong()..-3L -> L("Sortie cette semaine")
-                days < 0 -> L("Sortie ce mois-ci")
+                days < 0 && date.startsWith(month) -> L("Sortie ce mois-ci")
+                // An alert tapped keeps its release in the line past the turn of the month: the
+                // badge then names the month it came out in.
+                days < 0 -> L("Sortie en %@", today.plusDays(days).month.getDisplayName(TextStyle.FULL, Locale.getDefault()))
                 days == 1L -> L("Sort demain")
                 else -> {
                     val day = today.plusDays(days)
