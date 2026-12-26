@@ -96,6 +96,8 @@ import type {
   WatchedAuthor,
   WatchedNarrator,
   WatchedSaga,
+  YearSagaVolume,
+  YearVolumeSeries,
 } from '~/domain/discovery/types'
 import {
   CALLS_AT_ONCE,
@@ -228,7 +230,17 @@ export namespace DiscoveryUseCase {
     language: Language,
     format: ReleaseFormat,
     now = new Date(),
-  ): Promise<Discovery> => {
+  ): Promise<Discovery> => (await discoverProjected(userId, language, format, now)).discovery
+
+  /** Same as `discover`, also returning the projection's `yearVolumes` when
+   *  stored, so Actualités' year counts reuse the fresh projection instead of
+   *  re-reading every followed catalogue and watch. */
+  export const discoverProjected = async (
+    userId: UserId,
+    language: Language,
+    format: ReleaseFormat,
+    now = new Date(),
+  ): Promise<{ discovery: Discovery; yearVolumes?: YearSagaVolume[] }> => {
     const [projection, change, hearted] = await Promise.all([
       DiscoveryQuery.projection(userId, format),
       DiscoveryQuery.libraryChange(userId),
@@ -236,22 +248,51 @@ export namespace DiscoveryUseCase {
     ])
     if (projection && isProjectionFresh(projection, change, language, todayOf(now))) {
       await recordOpening(projection, now)
-      return withHeartsOf(projection.discovery, hearted)
+      return {
+        discovery: withHeartsOf(projection.discovery, hearted),
+        ...(projection.yearVolumes !== undefined ? { yearVolumes: projection.yearVolumes } : {}),
+      }
     }
-    return withHeartsOf(
-      await projectDiscovery(userId, language, format, now, now, undefined, change?.changedAt),
-      hearted,
+    const built = await projectDiscovery(
+      userId,
+      language,
+      format,
+      now,
+      now,
+      undefined,
+      change?.changedAt,
     )
+    return { discovery: withHeartsOf(built.discovery, hearted), yearVolumes: built.yearVolumes }
   }
 
   /** What came out since the start of the year for the reader: the volumes of
    *  the sagas they follow, and the editions they await that are out. Read off
-   *  the shared watches: no web lookup. */
-  export const yearReleases = async (userId: UserId, now = new Date()) => {
-    const [library, awaited] = await Promise.all([libraryOf(userId), awaitedOf(userId, now)])
-    const watches = await DiscoveryQuery.watches(library.sagas.map(watchKeyOf))
+   *  the fresh Découvrir projections when they carry `yearVolumes` (no extra
+   *  catalogue or watch reads), falling back to reading the sagas and watches
+   *  only for projections written before `yearVolumes` existed. */
+  export const yearReleases = async (
+    userId: UserId,
+    now = new Date(),
+    projected?: readonly { yearVolumes?: YearSagaVolume[] }[],
+  ): Promise<{ volumes: YearSagaVolume[]; awaited: AwaitedEditionView[]; today: string }> => {
     const today = todayOf(now)
-    const volumes = library.followed.filter(isDiscoverable).flatMap((series) => {
+    if (
+      projected &&
+      projected.length > 0 &&
+      projected.every(({ yearVolumes }) => yearVolumes !== undefined)
+    ) {
+      return {
+        volumes: projected.flatMap(({ yearVolumes }) => yearVolumes ?? []),
+        awaited: await awaitedOf(userId, now),
+        today,
+      }
+    }
+    const [followed, awaited] = await Promise.all([
+      SeriesUseCase.followed(userId),
+      awaitedOf(userId, now),
+    ])
+    const watches = await DiscoveryQuery.watches(watchedSagasOf(followed).map(watchKeyOf))
+    const volumes = followed.filter(isDiscoverable).flatMap((series) => {
       const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
       if (!watch) return []
       const format = formatOf(series.saga)
@@ -289,7 +330,14 @@ export namespace DiscoveryUseCase {
       (author) => author.format === format && !authorWatches.has(authorWatchKeyOf(author)),
     )
     await lookUpAllAuthors(unwatchedAuthors, authorWatches, now, overBudget)
-    const discovery = await discoveryOf(library, watches, authorWatches, awaited, format, now)
+    const { discovery, yearVolumes } = await discoveryOf(
+      library,
+      watches,
+      authorWatches,
+      awaited,
+      format,
+      now,
+    )
     await keepProjection({
       userId,
       format,
@@ -298,6 +346,7 @@ export namespace DiscoveryUseCase {
       builtAt: now,
       openedAt: now,
       discovery,
+      yearVolumes,
     })
     return discovery
   }
@@ -1033,7 +1082,7 @@ const projectDiscovery = async (
   openedAt: Date,
   shared?: ReaderContext,
   changedAt?: Date,
-): Promise<Discovery> => {
+): Promise<{ discovery: Discovery; yearVolumes: YearSagaVolume[] }> => {
   // `now` is taken before the first read: a change made while the tab is
   // worked out leaves the projection stale.
   const { library, awaited } =
@@ -1043,7 +1092,14 @@ const projectDiscovery = async (
       () => readerContextOf(userId, language, now),
     ))
   const { watches, authorWatches } = await watchesOf(library, format)
-  const discovery = await discoveryOf(library, watches, authorWatches, awaited, format, now)
+  const { discovery, yearVolumes } = await discoveryOf(
+    library,
+    watches,
+    authorWatches,
+    awaited,
+    format,
+    now,
+  )
   await keepProjection({
     userId,
     format,
@@ -1052,8 +1108,9 @@ const projectDiscovery = async (
     builtAt: now,
     openedAt,
     discovery,
+    yearVolumes,
   })
-  return discovery
+  return { discovery, yearVolumes }
 }
 
 /** The reader opened the tab off a fresh projection: noted once a day, so the
@@ -1159,15 +1216,31 @@ const discoveryOf = async (
   awaited: readonly AwaitedEditionView[],
   format: ReleaseFormat,
   now: Date,
-): Promise<Discovery> => {
+): Promise<{ discovery: Discovery; yearVolumes: YearSagaVolume[] }> => {
   const today = todayOf(now)
   let unwatched = 0
   let followedCount = 0
+  const yearVolumes: YearSagaVolume[] = []
   const rows = library.followed.flatMap((series): SagaDiscovery[] => {
     if (!isDiscoverable(series)) return []
     if (formatOf(series.saga) !== format) return []
     followedCount += 1
     const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
+    if (watch) {
+      const outThisYear = yearVolumesOf(watch, series.catalogue, today)
+      if (outThisYear.length > 0) {
+        const summary: YearVolumeSeries = {
+          saga: series.saga,
+          name: series.name,
+          ...(series.author ? { author: series.author } : {}),
+          ...(series.language ? { language: series.language } : {}),
+          opinion: series.opinion,
+          books: series.books.map(({ format: bookFormat }) => ({ format: bookFormat })),
+        }
+        for (const volume of outThisYear)
+          yearVolumes.push({ series: summary, volume: shownVolumeOf(watch, volume), format })
+      }
+    }
     const releases = releasesOf(series.books, watch, series.catalogue, today)
     if (!releases.watched) unwatched += 1
     const recent = recentReleasesOf(series.books, watch, series.catalogue, today)
@@ -1191,10 +1264,13 @@ const discoveryOf = async (
     today,
   )
   return {
-    sagas,
-    authors: authors.rows,
-    unwatched: unwatched + authors.unwatched,
-    followed: followedCount + authors.followed,
+    discovery: {
+      sagas,
+      authors: authors.rows,
+      unwatched: unwatched + authors.unwatched,
+      followed: followedCount + authors.followed,
+    },
+    yearVolumes,
   }
 }
 

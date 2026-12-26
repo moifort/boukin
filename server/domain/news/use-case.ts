@@ -73,7 +73,7 @@ export namespace NewsUseCase {
     format?: BookFormat,
     now = new Date(),
   ): Promise<UpcomingRelease[]> => {
-    const discoveries = await discoveriesOf(userId, language)
+    const discoveries = await discoveriesOf(userId, language, now)
     const [{ upcoming: narrated }, awaited, library] = await Promise.all([
       narratedOf(userId, now),
       AwaitedEditionUseCase.everyAwaited(userId, now),
@@ -93,10 +93,12 @@ export namespace NewsUseCase {
     language: Language,
     now = new Date(),
   ): Promise<UpcomingRelease[]> => {
-    const [{ volumes, awaited, today }, discoveries] = await Promise.all([
-      DiscoveryUseCase.yearReleases(userId, now),
-      discoveriesOf(userId, language),
-    ])
+    const discoveries = await discoveriesOf(userId, language, now)
+    const { volumes, awaited, today } = await DiscoveryUseCase.yearReleases(
+      userId,
+      now,
+      discoveries,
+    )
     const authors = discoveries.map(({ format, discovery }) => ({
       format,
       rows: discovery.authors,
@@ -150,12 +152,12 @@ const friendsOf = (userId: UserId) =>
  *  is a favourite author's. */
 /** The Découvrir tab in both formats, read once a request: what is announced
  *  and what came out are both drawn from it, in the one opening request. */
-const discoveriesOf = (userId: UserId, language: Language) =>
-  memoizedPerRequest(`news-discoveries:${userId}:${language}`, () =>
+const discoveriesOf = (userId: UserId, language: Language, now: Date) =>
+  memoizedPerRequest(`news-discoveries:${userId}:${language}:${todayOf(now)}`, () =>
     Promise.all(
       RELEASE_FORMATS.map(async (format) => ({
         format,
-        discovery: await DiscoveryUseCase.discover(userId, language, format),
+        ...(await DiscoveryUseCase.discoverProjected(userId, language, format, now)),
       })),
     ),
   )

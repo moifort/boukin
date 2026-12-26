@@ -158,9 +158,10 @@ describe('re-opening the most frequent screens', () => {
     expect(again.queriedDocs).toBe(0)
     // Includes the reader's hearted authors, once a request, for the releases'
     // `favoriteAuthor`; skips the popular/dismissal/opinion scans when no chart
-    // or monthly queue applies.
-    expect(again.queryReads).toBe(7)
-    expect(again.docReads).toBe(30)
+    // or monthly queue applies, and reads the year's saga volumes off the
+    // Découvrir projections instead of re-reading every catalogue and watch.
+    expect(again.queryReads).toBe(6)
+    expect(again.docReads).toBe(6)
   })
 
   test('LibraryShelves skips the library scan on a second request and answers identically', async () => {
@@ -227,7 +228,7 @@ describe('re-opening the most frequent screens', () => {
       billedAgain += again.billed
     }
     // Baseline was 608 (130 + 125 + 124 + 124 + 105); target is <= 304.
-    expect(billedAgain).toBeLessThanOrEqual(91)
+    expect(billedAgain).toBeLessThanOrEqual(67)
     expect(billedAgain).toBeLessThanOrEqual(304)
   })
 
