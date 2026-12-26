@@ -12,10 +12,12 @@ mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
 const { BookCommand } = await import('~/domain/book/command')
 const { BookQuery } = await import('~/domain/book/query')
+const { BookUseCase } = await import('~/domain/book/use-case')
 const { clearLibraryCache } = await import('~/domain/book/infrastructure/library-cache')
 const { SNAPSHOT_FROM_BOOKS } = await import('~/domain/book/infrastructure/library-snapshot')
 const { readUserDoc } = await import('~/system/library-version')
 const bookRepository = await import('~/domain/book/infrastructure/repository')
+const { BookTitle, AuthorName } = await import('~/domain/shared/primitives')
 
 const reader = 'reader-1' as UserId
 const NOTED_INSTANT = '2026-01-02T03:04:05.000Z'
@@ -138,5 +140,43 @@ describe('the library snapshot', () => {
 
     await bookRepository.removeAllByUser(reader)
     expect(fake.data('library-snapshots', reader)).toBeNull()
+  })
+
+  test('serves searchIndex, libraryPage filters and addBook without scanning the collection', async () => {
+    seedLibrary(SNAPSHOT_FROM_BOOKS)
+    await onColdInstance(() => BookQuery.shelf(reader))
+
+    const index = await onColdInstance(() => BookQuery.searchIndex(reader))
+    expect(index).toMatchObject({ docs: 1, books: 0 })
+    expect(index.answer).toHaveLength(SNAPSHOT_FROM_BOOKS)
+
+    const favoritePage = await onColdInstance(() =>
+      BookQuery.libraryPage(reader, { limit: 10 }, { favorite: true }),
+    )
+    expect(favoritePage.books).toBe(0)
+
+    const genrePage = await onColdInstance(() =>
+      BookQuery.libraryPage(reader, { limit: 10 }, { genre: 'science-fiction' }),
+    )
+    expect(genrePage.books).toBe(0)
+
+    const lovedPage = await onColdInstance(() =>
+      BookQuery.libraryPage(reader, { limit: 10 }, { loved: true }),
+    )
+    expect(lovedPage.books).toBe(0)
+
+    const added = await onColdInstance(() =>
+      BookUseCase.add(reader, {
+        title: BookTitle('Book 0'),
+        authors: [AuthorName('Frank Herbert')],
+        media: ['digital'],
+        language: 'fr',
+      }),
+    )
+    // Joins the existing paperback without scanning the collection, and keeps its synopsis.
+    expect(added.books).toBe(0)
+    expect(added.answer.id).toBe('b0' as BookId)
+    expect(added.answer.media).toEqual(['print', 'digital'])
+    expect(String(added.answer.synopsis)).toBe('Long.')
   })
 })
