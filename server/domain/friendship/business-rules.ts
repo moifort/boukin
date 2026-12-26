@@ -307,28 +307,25 @@ export const mergedRail = <Item extends DatedBook>(
     )
     .slice(0, shown)
 
-/** Several friends' lists of one kind as one rail, taking turns: each friend's
- *  most recent book first (newest first among them), then each one's second,
- *  and so on up to `shown`. The rail fills even with few friends, while no
- *  active shelf crowds the others out of sight. */
+/** Several friends' lists of one kind as one rail: takes turns across friends
+ *  up to `shown` so one active shelf never crowds the others out, then orders
+ *  the chosen books newest first by `dateOf`. */
 export const railByTurns = <Item extends DatedBook>(
   lists: readonly { friendId: UserId; books: readonly Item[] }[],
   dateOf: (book: Item) => Date | undefined,
   shown: number,
-): ShelfEntry<Item>[] =>
-  lists
+): ShelfEntry<Item>[] => {
+  const newestFirst = (left: Item, right: Item) =>
+    (dateOf(right)?.getTime() ?? 0) - (dateOf(left)?.getTime() ?? 0)
+  return lists
     .flatMap(({ friendId, books }) =>
-      [...books]
-        .sort((left, right) => (dateOf(right)?.getTime() ?? 0) - (dateOf(left)?.getTime() ?? 0))
-        .map((book, turn) => ({ friendId, book, turn })),
+      [...books].sort(newestFirst).map((book, turn) => ({ friendId, book, turn })),
     )
-    .sort(
-      (left, right) =>
-        left.turn - right.turn ||
-        (dateOf(right.book)?.getTime() ?? 0) - (dateOf(left.book)?.getTime() ?? 0),
-    )
+    .sort((left, right) => left.turn - right.turn || newestFirst(left.book, right.book))
     .slice(0, shown)
+    .sort((left, right) => newestFirst(left.book, right.book))
     .map(({ friendId, book }) => ({ friendId, book }))
+}
 
 /** A friend's one book of a list by `dateOf`, the most recent: what the
  *  one-per-friend rails of the friends' page show when several are shown, so no

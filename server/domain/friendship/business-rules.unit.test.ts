@@ -478,7 +478,7 @@ describe('railByTurns', () => {
     ratedAt,
   })
 
-  test('puts every friend’s latest book up front, then takes turns to fill the rail', () => {
+  test('orders the kept books newest first while keeping every friend in the cut', () => {
     const rail = railByTurns(
       [
         {
@@ -500,12 +500,28 @@ describe('railByTurns', () => {
 
     expect(rail.map(({ friendId, book }) => `${friendId}:${book.title}`)).toEqual([
       'alice:A-new',
-      'bob:B-new',
-      'carol:C-only',
       'alice:A-mid',
-      'bob:B-old',
       'alice:A-old',
+      'bob:B-new',
+      'bob:B-old',
+      'carol:C-only',
     ])
+  })
+
+  test('never lets a friend who rated a shelf in one evening crowd the others out', () => {
+    const spree = Array.from({ length: 12 }, (_, index) => liked(`A${index + 1}`, day(10 + index)))
+    const rail = railByTurns(
+      [
+        { friendId: 'alice' as UserId, books: spree },
+        { friendId: 'carol' as UserId, books: [liked('C-older', day(2))] },
+      ],
+      railDates.liked,
+      10,
+    )
+
+    expect(rail).toHaveLength(10)
+    expect(rail[0]).toMatchObject({ friendId: 'alice', book: { title: 'A12' } })
+    expect(rail.at(-1)).toMatchObject({ friendId: 'carol', book: { title: 'C-older' } })
   })
 
   test('stops at the limit, keeping the most recent friends first', () => {

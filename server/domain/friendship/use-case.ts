@@ -90,6 +90,8 @@ const logger = createLogger('friendship')
 const SHELF_SHOWN = 30
 /** How many books a preview rail carries, every friend together. */
 const FRIENDS_RAIL_SHOWN = 20
+/** How many books « Ils ont aimé » carries, matching Découvrir's rail. */
+const FRIENDS_LIKED_SHOWN = 10
 
 /** One saga a friend is reading, as their own books describe it.
  *
@@ -384,9 +386,10 @@ export namespace FriendshipUseCase {
   /** The friends' page: what the chosen friends are reading, have liked, have
    *  finished and mean to read, each rail their books together, the most
    *  recent first. The reading carousel asks for all books in progress. With
-   *  several friends shown, `liked` fills by turns across friends up to the
-   *  rail limit so every friend appears up front and the rail stays full even
-   *  with few friends; the other preview rails show one book per friend.
+   *  several friends shown, `liked` fills by turns across friends up to ten
+   *  books (ordered newest first) so the rail fills even with few friends
+   *  without crowding anyone out; the other preview rails show one book per
+   *  friend.
    *  No friend chosen means every friend. An id that is not a
    *  friend is left out, so a stranger's shelf never comes through.
    *
@@ -423,8 +426,8 @@ export namespace FriendshipUseCase {
         limit,
       )
     // Several friends shown: one book each on reading, finished and pile so no
-    // friend fills them; `liked` takes turns across friends up to the rail
-    // limit so it fills even with few friends without crowding anyone out.
+    // friend fills them; `liked` takes turns across friends up to ten books,
+    // ordered newest first, matching Découvrir's rail.
     const oneEach = shelves.length > 1
     const railOf = (
       list: (shelf: SharedRails) => ShelfBook[],
@@ -438,7 +441,7 @@ export namespace FriendshipUseCase {
       liked: railByTurns(
         shelves.map((shelf) => ({ friendId: shelf.userId, books: shelf.liked })),
         railDates.liked,
-        FRIENDS_RAIL_SHOWN,
+        FRIENDS_LIKED_SHOWN,
       ),
       finished: railOf((shelf) => shelf.finished, railDates.finished),
       pile: railOf((shelf) => shelf.pile, railDates.pile),

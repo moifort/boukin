@@ -1360,8 +1360,8 @@ describe("the friends' page", () => {
         { friendId: 'alice', book: { title: 'Le Nom du vent' } },
         { friendId: 'carol', book: { title: 'Piranesi' } },
         { friendId: 'alice', book: { title: 'Hypérion' } },
-        { friendId: 'carol', book: { title: 'Jonathan Strange' } },
         { friendId: 'alice', book: { title: 'Dune' } },
+        { friendId: 'carol', book: { title: 'Jonathan Strange' } },
       ],
       favorites: [
         { friendId: 'alice', book: { title: 'Le Nom du vent' } },
@@ -1381,6 +1381,30 @@ describe("the friends' page", () => {
     const everyBook = ['Le Nom du vent', 'Hypérion', 'Dune']
     expect(alone?.liked.map((entry) => entry.book.title)).toEqual(everyBook)
     expect(alone?.favorites.map((entry) => entry.book.title)).toEqual(everyBook)
+  })
+
+  test('caps liked at ten books, newest first, without letting one friend erase the others', async () => {
+    const heart = (owner: UserId, id: string) =>
+      as(owner)(`mutation { setBookFavorite(id: "${id}", favorite: true) { id } }`)
+    setSystemTime(new Date('2026-08-01T10:00:00Z'))
+    await heart(carol, await addBook(carol, 'title: "Piranesi", status: READ'))
+    for (let n = 1; n <= 12; n++) {
+      setSystemTime(new Date(Date.UTC(2026, 8, n, 10)))
+      await heart(alice, await addBook(alice, `title: "Tome ${n}", status: READ`))
+    }
+    setSystemTime()
+    await befriend()
+    await befriendCarol()
+
+    const result = await as(bob)('{ friendsShelf { liked { friendId book { title } } } }')
+
+    expect(result.errors).toBeUndefined()
+    const liked = (
+      result.data?.friendsShelf as { liked: { friendId: string; book: { title: string } }[] }
+    ).liked
+    expect(liked).toHaveLength(10)
+    expect(liked[0]).toEqual({ friendId: 'alice', book: { title: 'Tome 12' } })
+    expect(liked.at(-1)).toEqual({ friendId: 'carol', book: { title: 'Piranesi' } })
   })
 
   // "Ils ont aimé", and the page its title opens: one rule for both.

@@ -495,6 +495,7 @@ describe('the friends’ page', () => {
   // adding a single Firestore scan beyond reading each friend's shelf once.
   test('fills liked by turns across friends within the same scan budget', async () => {
     const second = 'second-friend' as UserId
+    const yesterdayLater = new Date(yesterday.getTime() + 3_600_000)
     const twoDaysAgo = new Date(yesterday.getTime() - 86_400_000)
     const threeDaysAgo = new Date(yesterday.getTime() - 2 * 86_400_000)
     fake.seed('friendships', `${reader}--${second}`, {
@@ -518,10 +519,10 @@ describe('the friends’ page', () => {
       language: 'fr',
       status: 'read',
       rating: 4.5,
-      ratedAt: yesterday,
-      finishedAt: yesterday,
+      ratedAt: yesterdayLater,
+      finishedAt: yesterdayLater,
       hidden: false,
-      addedAt: yesterday,
+      addedAt: yesterdayLater,
       coverPath: 'covers/leo-1.jpg',
     })
     fake.seed('books', 'leo-2', {
@@ -546,15 +547,14 @@ describe('the friends’ page', () => {
     const [docs, queries] = [fake.docReads, fake.queryReads]
     const shelf = await FriendshipUseCase.friendsShelf(reader)
 
-    // Turn 0: friend's v1 (now), second's leo-1 (yesterday).
-    // Turn 1: friend's book-3 (yesterday), second's leo-2 (threeDaysAgo).
-    // Turn 2: friend's v5 (twoDaysAgo).
+    // All five fit under the ten-book cap, ordered newest first:
+    // v1 (now), leo-1 (yesterday + 1h), book-3 (yesterday), v5 (twoDaysAgo), leo-2 (threeDaysAgo).
     expect(shelf.liked.map(({ friendId, book }) => `${friendId}:${book.id}`)).toEqual([
       `${friend}:v1`,
       `${second}:leo-1`,
       `${friend}:book-3`,
-      `${second}:leo-2`,
       `${friend}:v5`,
+      `${second}:leo-2`,
     ])
     // 1 friendships scan + 1 reader shelf scan + 2×(shared books + series opinions).
     expect(fake.queryReads - queries).toBe(6)
