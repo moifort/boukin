@@ -43,6 +43,8 @@ struct ActionButtonStyle: ButtonStyle {
     /// White lifted off a book page's hero by a soft shadow, as its store
     /// button is.
     var isRaised = false
+    /// How far past its trailing edge a capsule still answers a touch.
+    var trailingRoom: CGFloat = 0
 
     func makeBody(configuration: Configuration) -> some View {
         ActionButtonBody(
@@ -75,7 +77,7 @@ private struct ActionButtonBody<Label: View>: View {
                     .padding(.horizontal, style.isBare || contracts ? 0 : horizontalPadding)
                     .frame(width: contracts ? side : nil)
                     .frame(minHeight: style.isBare ? nil : side)
-                    .contentShape(.capsule)
+                    .contentShape(TouchCapsule(trailingRoom: style.trailingRoom))
                     .modifier(ActionFill(fill: style.fill, isRaised: style.isRaised, shape: Capsule()))
             case .circle:
                 label
@@ -113,6 +115,15 @@ private struct ActionButtonBody<Label: View>: View {
         case ..<46: 12
         default: 20
         }
+    }
+}
+
+/// The capsule a touch lands in, longer than the one drawn by `trailingRoom`.
+private struct TouchCapsule: Shape {
+    let trailingRoom: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Capsule().path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width + trailingRoom, height: rect.height))
     }
 }
 

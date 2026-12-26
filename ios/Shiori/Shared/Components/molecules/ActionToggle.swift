@@ -96,9 +96,13 @@ struct ActionToggle: View {
     /// Where it hides, the label draws both fills itself: the white drains
     /// over the glass, and white held inside a glass comes out grey.
     private var style: ActionButtonStyle {
-        hiding == nil
-            ? ActionButtonStyle(fill: isShownOn ? .white : .glass, shape: .circle, height: size)
-            : ActionButtonStyle(fill: .own, height: size, isBare: true)
+        guard let hiding else {
+            return ActionButtonStyle(fill: isShownOn ? .white : .glass, shape: .circle, height: size)
+        }
+        // "+ Ajouter" gone, the button stands further left than the eye
+        // pressed: a second tap on the same spot still takes it back.
+        let room = isShownOn && hiding.showsWord ? size * 1.2 : 0
+        return ActionButtonStyle(fill: .own, height: size, isBare: true, trailingRoom: room)
     }
 
     private func turnOver() {
@@ -153,9 +157,6 @@ private struct HidingLabel<Icon: View>: View {
                     .clipShape(.capsule)
                     .accessibilityHidden(true)
             }
-            // "+ Ajouter" gone, the button stands further left than the eye
-            // pressed: a second tap on the same spot still takes it back.
-            .contentShape(TrailingRoom(width: isOn && hiding.showsWord ? size * 1.2 : 0))
             .onScrollVisibilityChange(threshold: 0.5) { isInSight = $0 }
             .task(id: drains) { await drain() }
     }
@@ -194,15 +195,6 @@ private struct HidingLabel<Icon: View>: View {
             try await Task.sleep(for: .seconds(Self.delay - Self.widening))
         } catch { return }
         hiding.onHidden()
-    }
-}
-
-/// The button's bounds, wider on the trailing side.
-private struct TrailingRoom: Shape {
-    let width: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width + width, height: rect.height))
     }
 }
 
