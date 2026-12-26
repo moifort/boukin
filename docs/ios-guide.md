@@ -570,8 +570,8 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   let them through (`scrollBarGround(leavesWhole:)`, `NavigationBarTouches`), because every item
   of their bar leaves with it. A bar that keeps a button (Back, a filter, the sidebar's) keeps
   its touches: `leavesWhole` stays off there.
-- **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): glass, an arrow on
-  the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
+- **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): a flat blur without a
+  rim or a shadow, never glass, an arrow on the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
   page, the reader who uses the feature already included, until « Compris » is pressed; one an
   opening, one on the screen. Where the button opens a page of its own (the home's figures), using
   it is worth « Compris ». The button says it is there with `.discoveryTipTarget([.tip])`,

@@ -44,8 +44,8 @@ struct DiscoveryTipPlacement: Equatable {
 }
 
 /// The bubble's outline: a rounded rectangle and its arrow, one shape, so the
-/// glass runs through both. The arrow takes the first or last 11 pt of the
-/// bounds: glass is drawn inside them.
+/// blur runs through both. The arrow takes the first or last 11 pt of the
+/// bounds: the blur is drawn inside them.
 struct DiscoveryTipShape: Shape {
     static let radius: CGFloat = 24
     static let arrowHeight: CGFloat = 11
@@ -83,7 +83,7 @@ struct DiscoveryTipShape: Shape {
     }
 }
 
-/// The glass bubble that shows a feature the first time its button is seen:
+/// The blurred bubble that shows a feature the first time its button is seen:
 /// what it does in a line, and "Compris", which contracts into a circle and
 /// ticks itself. Where the feature ends in a notification, "Activer les
 /// alertes" leads and "Compris" stands beside it, under it in large text.
@@ -122,7 +122,8 @@ struct DiscoveryTipBubble: View {
         .padding([.horizontal, .bottom], 12)
         .foregroundStyle(.primary)
         .padding(isAbove ? .bottom : .top, DiscoveryTipShape.arrowHeight)
-        .glassEffect(.regular, in: DiscoveryTipShape(arrowX: arrowX, isAbove: isAbove))
+        // A plain blur, flat on the page: glass would draw a rim and a shadow.
+        .background { DiscoveryTipShape(arrowX: arrowX, isAbove: isAbove).fill(.regularMaterial) }
         // A tap beside the buttons stays on the bubble, off the cover under it.
         .contentShape(DiscoveryTipShape(arrowX: arrowX, isAbove: isAbove))
         .onTapGesture {}
@@ -165,12 +166,12 @@ struct DiscoveryTipBubble: View {
     }
 }
 
-/// A button lying on the bubble's glass: its own fill, no glass over glass.
+/// A button lying on the bubble's blur: its own fill, no glass.
 /// Pressed, it contracts into a circle in its place and draws its tick.
 private struct TipButtonStyle: ButtonStyle {
     enum Stage { case idle, ticked, gone }
 
-    /// The solid one; the other is a veil on the glass.
+    /// The solid one; the other is a veil on the blur.
     let leads: Bool
     let spans: Bool
     let stage: Stage
