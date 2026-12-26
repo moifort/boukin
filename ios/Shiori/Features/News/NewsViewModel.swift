@@ -17,7 +17,7 @@ final class NewsViewModel {
     private var generation = 0
 
     private(set) var events: [FeedEvent] = []
-    /// « Préférés des amis », in the server's order.
+    /// « Ils ont aimé », in the server's order.
     private(set) var liked: [FeedEvent] = []
     /// Another page of moves exists on the server.
     private var moreOnServer = false

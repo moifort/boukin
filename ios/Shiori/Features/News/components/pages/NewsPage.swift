@@ -137,7 +137,10 @@ struct NewsPage: View {
                 .accessibilityIdentifier("discover-acclaimed")
         }
         if !shelves.liked.isEmpty {
-            NewsShelf(title: "Préférés des amis", items: shelves.liked, wished: wished, onAction: onAction)
+            NewsShelf(
+                title: shelves.soleLiker.map { "\($0) a aimé" } ?? "Ils ont aimé", items: shelves.liked, wished: wished,
+                onAction: onAction
+            )
         }
         if !shelves.authors.isEmpty {
             NewsShelf(title: "Auteurs préférés", items: shelves.authors, onMore: { act(.openLibrary(.authors(.loved))) }, wished: wished, onAction: onAction)

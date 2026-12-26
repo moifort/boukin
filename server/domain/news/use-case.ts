@@ -32,7 +32,7 @@ import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import { memoizedPerRequest } from '~/system/request-cache'
 
-/** How many covers « Préférés des amis » shows. */
+/** How many covers « Ils ont aimé » shows. */
 const LIKED_SHOWN = 10
 
 export namespace NewsUseCase {

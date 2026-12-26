@@ -55,7 +55,7 @@ name: Tour des écrans principaux (showcase)
     file: ../common/shot.yaml
     env:
       SCREEN: actu
-      LOADED: "Sorties à venir|Prix de l'année|Préférés des amis|Auteurs préférés|Narrateurs préférés|Rien de neuf pour l'instant"
+      LOADED: "Sorties à venir|Prix de l'année|Ils ont aimé|.* a aimé|Auteurs préférés|Narrateurs préférés|Rien de neuf pour l'instant"
 - tapOn: "Amis"
 - runFlow:
     file: ../common/shot.yaml

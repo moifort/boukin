@@ -282,6 +282,19 @@ struct NewsAgendaTests {
         #expect(agenda.shelves.liked.map(\.id) == ["friend-liked"])
     }
 
+    @Test func whatOneFriendAloneLikedIsToldInTheirName() {
+        let lea = [
+            move("one", .loved, friend: "Léa", at: day("2026-11-09")),
+            move("two", .finished, friend: "Léa", at: day("2026-11-08"), rating: 4),
+        ]
+        let marc = move("three", .loved, friend: "Marc", at: day("2026-11-07"))
+
+        #expect(agenda(liked: lea).shelves.soleLiker == "Léa")
+        #expect(agenda(liked: lea + [marc]).shelves.soleLiker == nil)
+        #expect(agenda().shelves.soleLiker == nil)
+        #expect(agenda(liked: [move("unnamed", .loved, friend: "", at: day("2026-11-09"))]).shelves.soleLiker == nil)
+    }
+
     @Test func aFriendWhoLikedABookLongAgoIsStillAFriend() {
         #expect(agenda(liked: [event("liked", at: day("2025-01-02"))]).hasFriends)
     }

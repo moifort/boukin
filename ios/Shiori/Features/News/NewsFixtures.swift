@@ -39,7 +39,7 @@ extension FeedEvent {
         ),
     ]
 
-    /// « Préférés des amis »: a heart, then stars from four to five.
+    /// « Ils ont aimé »: a heart, then stars from four to five.
     static let likedPreviews: [FeedEvent] = [
         FeedEvent(
             id: "marc~loved~trois-corps", kind: .loved, at: .now.addingTimeInterval(-3 * 86400),

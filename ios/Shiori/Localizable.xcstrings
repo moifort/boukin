@@ -16121,22 +16121,6 @@
         }
       }
     },
-    "Préférés des amis" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Friends' favorites"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Préférés des amis"
-          }
-        }
-      }
-    },
     "Prénom" : {
       "localizations" : {
         "en" : {

@@ -206,7 +206,7 @@ extension BookFormat {
 struct NewsOpening: Sendable {
     let feed: CursorPage<FeedEvent>
     /// What the friends liked and the reader does not hold, in the server's
-    /// order: « Préférés des amis ».
+    /// order: « Ils ont aimé ».
     var liked: [FeedEvent] = []
     let upcoming: [UpcomingRelease]
     let yearReleases: [UpcomingRelease]

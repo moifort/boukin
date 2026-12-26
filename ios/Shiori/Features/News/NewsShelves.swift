@@ -84,6 +84,14 @@ struct NewsShelves: Hashable, Sendable {
     /// first, then the ones announced without a day.
     let wishes: [NewsShelfItem]
 
+    /// The friend everything in `liked` comes from, when it is one alone: the
+    /// rail's title then speaks of them in the singular, as the Amis tab's.
+    var soleLiker: String? {
+        guard let friend = liked.first?.friend, !friend.friendName.isEmpty,
+              liked.allSatisfy({ $0.friend?.friendId == friend.friendId }) else { return nil }
+        return friend.friendName
+    }
+
     /// How many covers a shelf shows at most.
     static let limit = 10
 
