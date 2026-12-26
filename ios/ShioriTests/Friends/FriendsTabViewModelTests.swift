@@ -21,21 +21,20 @@ struct FriendsTabViewModelTests {
             Friend(userId: name, firstName: name, since: .now, recentActivity: activity)
         }
         let now = Date.now
-        var client = FriendsClient.preview
         // By first name, as the server answers them.
-        client.friends = {
-            [
-                friend("Anna"),
-                friend("Bruno", [.reading(.preview, at: now.addingTimeInterval(-7200))]),
-                // Their latest move counts, whichever kind it is.
-                friend("Chloé", [
-                    .reading(.preview, at: now.addingTimeInterval(-86400 * 9)),
-                    .added(.preview, at: now.addingTimeInterval(-60)),
-                ]),
-                friend("Élodie"),
-                friend("Zoé", [.hearted(.preview, at: now.addingTimeInterval(-86400))]),
-            ]
-        }
+        let friends = [
+            friend("Anna"),
+            friend("Bruno", [.reading(.preview, at: now.addingTimeInterval(-7200))]),
+            // Their latest move counts, whichever kind it is.
+            friend("Chloé", [
+                .reading(.preview, at: now.addingTimeInterval(-86400 * 9)),
+                .added(.preview, at: now.addingTimeInterval(-60)),
+            ]),
+            friend("Élodie"),
+            friend("Zoé", [.hearted(.preview, at: now.addingTimeInterval(-86400))]),
+        ]
+        var client = FriendsClient.preview
+        client.friends = { friends }
         let viewModel = FriendsViewModel(client: client, caching: false)
 
         await viewModel.load()
