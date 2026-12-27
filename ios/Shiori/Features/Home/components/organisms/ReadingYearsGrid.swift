@@ -13,8 +13,7 @@ import SwiftUI
 /// A tap anywhere on a year enlarges its covers in place, five to a row across
 /// the width with their heart or stars: too small to aim at before, they open
 /// their book only then. Its figure folds them back, and so does a tap outside
-/// the year (`foldsEnlargedYearOnTap`); two fingers spread or pinched do both.
-/// One year at a time.
+/// the year (`foldsEnlargedYearOnTap`). One year at a time.
 ///
 /// Plain thumbnails, decoded at the size they are drawn: a few dozen of them
 /// cost no more to scroll than a library row.
@@ -45,10 +44,7 @@ struct ReadingYearsGrid: View {
     /// The year whose covers are enlarged, one at a time.
     @State private var enlarged: Int?
     @State private var headersOnScreen: Set<Int> = []
-    /// Whether the pinch under way has already enlarged or folded its year.
-    @State private var pinchAnswered = false
-    @GestureState private var isPinching = false
-    /// When a year last changed size, or a pinch ended.
+    /// When a year last changed size.
     @State private var lastChange = Date.distantPast
     /// Where the years stand on the page, whatever its scroll.
     @State private var frame: CGRect = .null
@@ -106,12 +102,6 @@ struct ReadingYearsGrid: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onAppear { if let shownEnlarged { enlarged = shownEnlarged } }
-        .onChange(of: isPinching) {
-            if !isPinching {
-                pinchAnswered = false
-                lastChange = .now
-            }
-        }
         // Between two years, or beside « Voir plus ».
         .background { Color.clear.contentShape(.rect).onTapGesture { foldEnlarged() } }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(EnlargedYearPageTap.space)) } action: { frame = $0 }
@@ -150,27 +140,11 @@ struct ReadingYearsGrid: View {
         if let enlarged, isTap { toggle(enlarged, follows: follows) }
     }
 
-    /// A finger left on a cover or a figure as a pinch ends lifts as a tap, and
-    /// a double tap lands its second on the year just enlarged: either would
-    /// open a book nobody aimed at, or fold the year back.
-    private var isTap: Bool { !isPinching && Date.now.timeIntervalSince(lastChange) > 0.35 }
+    /// A double tap lands its second on the year just enlarged, which would open
+    /// a book nobody aimed at, or fold the year back.
+    private var isTap: Bool { Date.now.timeIntervalSince(lastChange) > 0.35 }
 
     static func headerID(_ year: Int) -> String { "reading-year-\(year)" }
-
-    /// Two fingers spread on a year enlarge it, pinched they fold it, once a
-    /// gesture. Beside the scroll and the covers' taps, never in their place.
-    private func pinch(_ year: Int) -> some Gesture {
-        MagnifyGesture(minimumScaleDelta: 0.05)
-            .updating($isPinching) { _, pinching, _ in pinching = true }
-            .onChanged { value in
-                guard !pinchAnswered else { return }
-                let isEnlarged = enlarged == year
-                guard isEnlarged ? value.magnification < 0.85 : value.magnification > 1.15 else { return }
-                pinchAnswered = true
-                toggle(year)
-            }
-            .onEnded { _ in pinchAnswered = false }
-    }
 
     // MARK: - A year
 
@@ -193,7 +167,6 @@ struct ReadingYearsGrid: View {
         .contentShape(.rect)
         // The figure is the year's button; this widens it to the covers.
         .onTapGesture { if !isEnlarged, isTap { toggle(year.year) } }
-        .simultaneousGesture(pinch(year.year))
         .padding(.bottom, isEnlarged ? 10 : 0)
     }
 

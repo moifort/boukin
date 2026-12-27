@@ -38,7 +38,7 @@ struct ReadingYearsGridTests {
         #expect(!ReadingYearsGrid.needsReveal(toggling: 2026, enlarged: 2025, headerOnScreen: true))
         // The year above folds, pulling this one up.
         #expect(ReadingYearsGrid.needsReveal(toggling: 2025, enlarged: 2026, headerOnScreen: true))
-        // Folded by a pinch from far down its covers.
+        // Folded from far down, its header scrolled away.
         #expect(ReadingYearsGrid.needsReveal(toggling: 2026, enlarged: 2026, headerOnScreen: false))
     }
 }
