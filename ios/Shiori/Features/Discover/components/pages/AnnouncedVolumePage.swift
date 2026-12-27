@@ -65,6 +65,7 @@ struct AnnouncedVolumePage: View {
             store: store,
             isAlerted: isFollowed,
             state: state,
+            isOut: isOutUndated ? true : nil,
             isAdded: added,
             sagaName: opened.saga.series.name,
             sagaVolumes: sagaVolumes,
@@ -99,10 +100,16 @@ struct AnnouncedVolumePage: View {
             .store(isAudio: series.isAudio, author: series.author ?? "")
     }
 
+    /// Out by the saga's word, on a day nobody knows: never drawn as announced.
+    var isOutUndated: Bool {
+        opened.volume.date == nil && opened.volume.release.state == .available
+    }
+
     /// Said on the detail line only when the calendar leaf in the corner does
-    /// not say it already: once added, once out, or with no date yet.
+    /// not say it already: once added, once out, or announced with no date yet.
     private var state: BookState? {
         if added { return .addedToPile }
+        if isOutUndated { return nil }
         if let date = opened.volume.date, ReleaseDateText.isUpcoming(date) { return nil }
         return .release(opened.volume.date)
     }

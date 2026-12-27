@@ -118,7 +118,9 @@ extension FollowedSeries {
             guard let number else { return .series(self) }
             return .volume(DiscoveryVolume(
                 saga: SagaDiscovery(series: self, releases: SagaReleases(watched: true, next: nil)),
-                volume: DiscoveredVolume(number: number, title: title, date: date, isbn13: nil, coverURL: coverURL)
+                volume: DiscoveredVolume(
+                    number: number, title: title, date: date, isbn13: nil, coverURL: coverURL, isOut: true
+                )
             ))
         }
     }
