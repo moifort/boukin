@@ -121,4 +121,23 @@ describe('the alert of an awaited edition', () => {
 
     expect(fake.data('awaited-editions', awaited.id)).toBeNull()
   })
+
+  test('stays when a catalogue corrects the language of its book afterwards', async () => {
+    fake.seed('awaited-editions', awaited.id, { ...awaited, notifiedAt: now })
+
+    await AwaitedEditionCommand.correctSourceLanguage(awaited as never, 'en' as never)
+
+    expect(fake.data('awaited-editions', awaited.id)).toMatchObject({
+      source: { title: 'Le Nom du vent', language: 'en' },
+    })
+    expect(fake.data('awaited-editions', awaited.id)?.notifiedAt).toEqual(now)
+  })
+
+  test('is not brought back by that correction either, once no longer awaited', async () => {
+    expect(
+      await AwaitedEditionCommand.correctSourceLanguage(awaited as never, 'en' as never),
+    ).toBeUndefined()
+
+    expect(fake.data('awaited-editions', awaited.id)).toBeNull()
+  })
 })

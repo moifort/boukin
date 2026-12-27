@@ -23,6 +23,13 @@ export namespace AwaitedEditionCommand {
     now: Date,
   ): Promise<AwaitedEdition | undefined> => repository.markNotified(awaited.id, now)
 
+  /** The language its book was written in, as a catalogue corrects it. That
+   *  alone moves. Undefined when the reader stopped awaiting it meanwhile. */
+  export const correctSourceLanguage = (
+    awaited: AwaitedEdition,
+    language: AwaitedEdition['source']['language'],
+  ): Promise<AwaitedEdition | undefined> => repository.correctSourceLanguage(awaited.id, language)
+
   /** What the web says of an edition, beside the descriptions its release
    *  keeps. */
   export const saveWatch = ({ descriptions: _, ...watch }: EditionWatch): Promise<void> =>

@@ -96,27 +96,38 @@ export const save = async (awaited: AwaitedEdition): Promise<AwaitedEdition> => 
   return awaited
 }
 
-/** Stamp the edition's alert on what is stored when the transaction runs, not
- *  on the pass's copy: an edition the reader stopped awaiting meanwhile stays
- *  gone. Undefined when it is. */
-export const markNotified = async (
+/** Change what is stored when the transaction runs, not the caller's copy: an
+ *  edition the reader stopped awaiting meanwhile stays gone. Undefined when it
+ *  is. */
+const revise = async (
   id: AwaitedEditionId,
-  notifiedAt: Date,
+  change: (stored: AwaitedEdition) => AwaitedEdition,
 ): Promise<AwaitedEdition | undefined> => {
-  const marked = await transactionally(async (tx) => {
+  const revised = await transactionally(async (tx) => {
     const ref = awaitedEditions().doc(id)
     const stored = (await tx.get(ref)).data()
     if (!stored) return undefined
-    const next = { ...stored, notifiedAt }
+    const next = change(stored)
     tx.set(ref, withoutAbsentFields(next))
     return next
   })
-  if (marked) {
-    evictFromRequestCache(allCacheKey(marked.userId))
+  if (revised) {
+    evictFromRequestCache(allCacheKey(revised.userId))
     evictFromRequestCache(oneCacheKey(id))
   }
-  return marked
+  return revised
 }
+
+export const markNotified = (
+  id: AwaitedEditionId,
+  notifiedAt: Date,
+): Promise<AwaitedEdition | undefined> => revise(id, (stored) => ({ ...stored, notifiedAt }))
+
+export const correctSourceLanguage = (
+  id: AwaitedEditionId,
+  language: AwaitedEdition['source']['language'],
+): Promise<AwaitedEdition | undefined> =>
+  revise(id, (stored) => ({ ...stored, source: { ...stored.source, language } }))
 
 export const remove = async (userId: UserId, ids: readonly AwaitedEditionId[]): Promise<void> => {
   await deleteInBatches(ids.map((id) => awaitedEditions().doc(id)))

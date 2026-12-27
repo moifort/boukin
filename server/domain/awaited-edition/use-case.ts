@@ -780,6 +780,7 @@ const correctedLanguages = (
         from: awaited.source.language,
         to: language,
       })
-      return AwaitedEditionCommand.save({ ...awaited, source: { ...awaited.source, language } })
+      const corrected = await AwaitedEditionCommand.correctSourceLanguage(awaited, language)
+      return corrected ?? { ...awaited, source: { ...awaited.source, language } }
     }),
   )
