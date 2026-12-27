@@ -125,6 +125,7 @@ struct FriendDetailPage: View {
                 .padding(.bottom, 32)
                 .animation(.smooth, value: statistics == nil)
                 .animation(.smooth, value: friendsOfFriend.isEmpty)
+                .foldsEnlargedYearOnTap()
             }
             // The bar's buttons float over the portrait as it scrolls.
             .scrollEdgeEffectHidden(true, for: .top)
