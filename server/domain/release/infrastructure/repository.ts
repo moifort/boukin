@@ -1,4 +1,5 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
+import type { Transaction } from 'firebase-admin/firestore'
 import type { BookLanguage, CoverUrl } from '~/domain/book/types'
 import type {
   KeptDescription,
@@ -93,24 +94,76 @@ const findKnownReleaseKeys = (): Promise<ReadonlySet<string> | 'unindexed'> =>
     { shareInFlight: true },
   )
 
-/** Keep `release-keys/current` in step when a release document is created. */
-const registerReleaseKeyInTx = (
-  tx: Parameters<Parameters<typeof transactionally>[0]>[0],
-  keysRef: ReturnType<typeof releaseKeysDoc>,
-  keysIndex: ReleaseKeysIndex | undefined,
-  key: string,
-): boolean => {
-  if (!keysIndex || keysIndex.overflow) return false
-  const known = decodeReleaseKeys(keysIndex.keys)
-  if (known.has(key)) return false
-  known.add(key)
-  const encoded = encodeReleaseKeys(known)
-  if (encoded.length > MAX_STORED_RELEASE_KEYS) {
-    tx.set(keysRef, { overflow: true, updatedAt: new Date() })
-  } else {
-    tx.set(keysRef, { keys: encoded, updatedAt: new Date() })
+/** Add keys to `release-keys/current`, in one transaction. Nothing to do on a
+ *  database that has not built the index, or one past its ceiling. */
+const registerReleaseKeys = (keys: ReadonlySet<string>): Promise<void> =>
+  transactionally(async (tx) => {
+    const ref = releaseKeysDoc()
+    const index = (await tx.get(ref)).data()
+    if (!index || index.overflow) return
+    const known = decodeReleaseKeys(index.keys)
+    const missing = [...keys].filter((key) => !known.has(key))
+    if (missing.length === 0) return
+    const encoded = encodeReleaseKeys(new Set([...known, ...missing]))
+    tx.set(
+      ref,
+      encoded.length > MAX_STORED_RELEASE_KEYS
+        ? { overflow: true, updatedAt: new Date() }
+        : { keys: encoded, updatedAt: new Date() },
+    )
+  })
+
+let lastRegistration: Promise<void> = Promise.resolve()
+let gathering: { keys: Set<string>; registered: Promise<void> } | undefined
+
+/** Register one key, together with those asked while the registration before is
+ *  under way: every new release writes the same document, and a selection keeps
+ *  some forty of them, eight at a time. Each in a transaction of its own, they
+ *  would wait on one another's lock. */
+const registerReleaseKey = (key: string): Promise<void> => {
+  if (!gathering) {
+    const keys = new Set<string>()
+    const registered = lastRegistration.then(() => {
+      gathering = undefined
+      return registerReleaseKeys(keys)
+    })
+    gathering = { keys, registered }
+    // A registration that fails is its callers' error, not the next one's.
+    lastRegistration = registered.catch(() => undefined)
   }
-  return true
+  gathering.keys.add(key)
+  return gathering.registered
+}
+
+/** Write a release over what is kept of it, or nothing when `written` answers
+ *  undefined.
+ *
+ *  A release nobody kept yet is registered in `release-keys/current` first: a
+ *  key without a release costs one read for nothing, while a release without
+ *  its key would never show in a list. */
+const saveRelease = async <T extends Release | undefined>(
+  key: string,
+  written: (existing: Release | undefined) => T,
+): Promise<T> => {
+  const ref = releases().doc(key)
+  const write = (tx: Transaction, existing: Release | undefined): T => {
+    const release = written(existing)
+    if (release) tx.set(ref, withoutAbsentFields(release))
+    return release
+  }
+  const kept = await transactionally(async (tx) => {
+    const existing = (await tx.get(ref)).data()
+    return existing ? { release: write(tx, existing) } : undefined
+  })
+  if (kept) {
+    evictFromRequestCache(cacheKeyOf(key))
+    return kept.release
+  }
+  await registerReleaseKey(key)
+  evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
+  const release = await transactionally(async (tx) => write(tx, (await tx.get(ref)).data()))
+  evictFromRequestCache(cacheKeyOf(key))
+  return release
 }
 
 const parseChosenCovers = (raw: string | undefined): Record<string, CoverUrl> => {
@@ -200,26 +253,15 @@ export const findOutBetween = async (since: string, until: string): Promise<Rele
 export const saveWatch = async (
   watch: Omit<Release, 'descriptions' | 'chosenCover' | 'translation'>,
 ): Promise<void> => {
-  const ref = releases().doc(watch.key)
-  const keysRef = releaseKeysDoc()
-  let registered = false
-  await transactionally(async (tx) => {
-    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
-    const existing = existingSnap.data()
+  await saveRelease(watch.key, (existing) => {
     const { descriptions, chosenCover, translation } = existing ?? {}
-    tx.set(
-      ref,
-      withoutAbsentFields({
-        ...watch,
-        ...(descriptions ? { descriptions } : {}),
-        ...(chosenCover ? { chosenCover } : {}),
-        ...(translation ? { translation } : {}),
-      }),
-    )
-    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), watch.key)
+    return {
+      ...watch,
+      ...(descriptions ? { descriptions } : {}),
+      ...(chosenCover ? { chosenCover } : {}),
+      ...(translation ? { translation } : {}),
+    }
   })
-  evictFromRequestCache(cacheKeyOf(watch.key))
-  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
 }
 
 /** A description in one language of the app, kept beside whatever the
@@ -229,41 +271,17 @@ export const saveDescription = async (
   identity: ReleaseIdentity,
   language: Language,
   kept: KeptDescription,
-): Promise<Release> => {
-  const ref = releases().doc(identity.key)
-  const keysRef = releaseKeysDoc()
-  let registered = false
-  const saved = await transactionally(async (tx) => {
-    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
-    const existing = existingSnap.data()
-    const release: Release = {
-      ...identity,
-      ...existing,
-      descriptions: { ...existing?.descriptions, [language]: kept },
-    }
-    tx.set(ref, withoutAbsentFields(release))
-    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
-    return release
-  })
-  evictFromRequestCache(cacheKeyOf(identity.key))
-  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
-  return saved
-}
+): Promise<Release> =>
+  saveRelease(identity.key, (existing) => ({
+    ...identity,
+    ...existing,
+    descriptions: { ...existing?.descriptions, [language]: kept },
+  }))
 
 /** A release kept under its identity, created with the book it is of when
  *  nobody kept it yet; one already kept is left as it is. */
 export const saveIdentity = async (identity: ReleaseIdentity): Promise<void> => {
-  const ref = releases().doc(identity.key)
-  const keysRef = releaseKeysDoc()
-  let registered = false
-  await transactionally(async (tx) => {
-    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
-    if (existingSnap.data()) return
-    tx.set(ref, withoutAbsentFields({ ...identity }))
-    registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
-  })
-  evictFromRequestCache(cacheKeyOf(identity.key))
-  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
+  await saveRelease(identity.key, (existing) => (existing ? undefined : { ...identity }))
 }
 
 /** The cover a reader picked for a release, written over the one picked
@@ -303,23 +321,10 @@ export const saveTranslation = async (
   translation: TranslationLookup,
   originalLanguage?: BookLanguage,
 ): Promise<void> => {
-  const ref = releases().doc(identity.key)
-  const keysRef = releaseKeysDoc()
-  let registered = false
-  await transactionally(async (tx) => {
-    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
-    const existing = existingSnap.data()
-    tx.set(
-      ref,
-      withoutAbsentFields({
-        ...identity,
-        ...existing,
-        ...(originalLanguage ? { originalLanguage } : {}),
-        translation,
-      }),
-    )
-    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
-  })
-  evictFromRequestCache(cacheKeyOf(identity.key))
-  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
+  await saveRelease(identity.key, (existing) => ({
+    ...identity,
+    ...existing,
+    ...(originalLanguage ? { originalLanguage } : {}),
+    translation,
+  }))
 }
