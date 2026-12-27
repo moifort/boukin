@@ -1167,9 +1167,22 @@ export class FlowRunner {
         if (!there) return;
         if (Date.now() >= deadline) break;
       }
+      // Shows whether the page was still there or only said to be.
+      await this.keepScreen(`step-${String(this.seq).padStart(3, "0")}-lost-tap-${again + 1}`).catch(() => {});
       console.log(`Tapped again, the first tap was lost: "${tapped.text || tapped.contentDesc}"`);
       await this.driver.tap(x, y);
     }
+  }
+
+  /** Keeps the screen, and what the app shows on it as text (its own nodes only: a system sheet lists the phone's contacts and accounts). */
+  async keepScreen(name: string): Promise<void> {
+    const file = path.join(this.flowArtifactDir, "screenshots", name);
+    this.pendingWrites.push((await this.driver.screenshotTo(`${file}.png`)).saved);
+    const shown = (await this.driver.viewHierarchy())
+      .filter((n) => n.packageName === this.driver.appId && (n.text || n.contentDesc || n.resourceId))
+      .map((n) => `${n.bounds.x1},${n.bounds.y1} ${n.bounds.w}x${n.bounds.h} ${n.text || n.contentDesc || n.resourceId}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(`${file}.txt`, `${shown.join("\n")}\n`);
   }
 
   /** Waits for a text field to hold the focus: text sent before it is lost, or lands in the previous one. */
@@ -1744,13 +1757,7 @@ async function main() {
         // The failed screen, outside takeScreenshot/, and what the app shows on it as text (the
         // app's own nodes only: a system sheet lists the phone's contacts and accounts).
         try {
-          const failed = path.join(flowDir, "screenshots", `step-${String(runner.seq).padStart(3, "0")}-failure`);
-          runner.pendingWrites.push((await driver.screenshotTo(`${failed}.png`)).saved);
-          const shown = (await driver.viewHierarchy())
-            .filter((n) => n.packageName === env.APP_ID && (n.text || n.contentDesc || n.resourceId))
-            .map((n) => `${n.bounds.x1},${n.bounds.y1} ${n.bounds.w}x${n.bounds.h} ${n.text || n.contentDesc || n.resourceId}`);
-          fs.mkdirSync(path.dirname(failed), { recursive: true });
-          fs.writeFileSync(`${failed}.txt`, `${shown.join("\n")}\n`);
+          await runner.keepScreen(`step-${String(runner.seq).padStart(3, "0")}-failure`);
         } catch {}
       } finally {
         if (Array.isArray(header.onFlowComplete)) {
