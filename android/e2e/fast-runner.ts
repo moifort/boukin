@@ -1136,6 +1136,22 @@ export class FlowRunner {
   }
 
   /**
+   * What to tap, once it takes a tap: a page draws a name before its record is there, and the link
+   * under it only comes with the record. What never says it can be tapped is tapped all the same.
+   */
+  private async elementToTap(sel: string | SelectorObj, optional: boolean): Promise<UiNode | null> {
+    const deadline = Date.now() + (optional ? 0 : this.lostTapMs);
+    let target = await this.restingElement(sel, optional ? 1000 : 17000);
+    while (target && !hasEffectiveClickable(target) && Date.now() < deadline) {
+      target = (await this.restingElement(sel, 1000)) ?? target;
+    }
+    if (target && !optional && !hasEffectiveClickable(target)) {
+      console.log(`Tapped though not said to be clickable: ${this.formatSelectorForLog(sel)}`);
+    }
+    return target;
+  }
+
+  /**
    * A list that reloads as it is tapped can lose the tap: a cover still at its place seconds after
    * the tap that opens it is tapped again. Asked for by the flow (Maestro's `retryTapIfNoChange`),
    * only where a second tap can do no harm: what opens a page, never a switch nor a button that sends.
@@ -1277,7 +1293,7 @@ export class FlowRunner {
           if (hasOnlyPoint) {
             [x, y] = parsePercentPoint(sel.point!, this.driver.width, this.driver.height);
           } else {
-            let target = await this.restingElement(sel, sel.optional ? 1000 : 17000);
+            let target = await this.elementToTap(sel, Boolean(sel.optional));
             if (!target) {
               if (sel.optional) {
                 this.record(this.toVideoMaskCommand(name, arg), "SKIPPED", ts, depth);

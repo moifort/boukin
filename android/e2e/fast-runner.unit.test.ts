@@ -142,6 +142,28 @@ describe('fast-runner waits for the screen instead of a fixed delay', () => {
     expect(taps).toEqual([[200, 350]])
   })
 
+  test('a name drawn before its link is tapped once it is a link', async () => {
+    const name = (isLink: boolean) =>
+      parseHierarchy(
+        `<hierarchy><node text="Beth Brower" package="app" bounds="[0,0][200,50]" clickable="${isLink}"/></hierarchy>`,
+      )
+    let looks = 0
+    let looksAtTap = 0
+    const driver = {
+      width: 1080,
+      height: 2400,
+      screen: async () => ({ nodes: name(++looks > 3), rest: true }),
+      state: async () => '1 app/Main',
+      waitForChange: async () => {},
+      tap: async () => {
+        looksAtTap = looks
+      },
+    }
+    const runner = new FlowRunner(driver as never, '/tmp/fast-runner-test')
+    await runner.runCommands([{ tapOn: 'Beth Brower' }], '/tmp', {})
+    expect(looksAtTap).toBe(4)
+  })
+
   const opening = async (lostTaps: number, tapOn: unknown) => {
     let taps = 0
     const driver = {
