@@ -100,14 +100,10 @@ onFlowComplete:
     visible: "Envie"
     timeout: 15000
 - takeScreenshot: screens/conseil-recu-envie
-# Taken back: asked first, then "+ Ajouter" again.
+# Taken back: for five seconds the capsule fills before the book leaves the hero, and a tap undoes
+# the choice at once, nothing asked (c1c5f359, ported by d177a90a). "+ Ajouter" is back. The
+# question asked elsewhere is checked by the wishlist flow.
 - tapOn: "Envie"
-- extendedWaitUntil:
-    visible: "Retirer de la liste d'envies ?"
-    timeout: 10000
-- tapOn:
-    text: "Retirer"
-    below: "Retirer de la liste d'envies ?"
 - extendedWaitUntil:
     visible:
       text: "Ajouter"
