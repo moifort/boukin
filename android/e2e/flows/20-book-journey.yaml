@@ -21,7 +21,9 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
     element: "Bel-Ami, .*"
     direction: DOWN
     centerElement: true
-- tapOn: "Bel-Ami, .*"
+- tapOn:
+    text: "Bel-Ami, .*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Commencer"
     timeout: 15000
@@ -84,7 +86,9 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
     text: "[A-Z][a-zéû]+\\.? 20\\d\\d"
     below: "Coups de cœur"
 - takeScreenshot: screens/bibliotheque
-- tapOn: "Bel-Ami E2E.*"
+- tapOn:
+    text: "Bel-Ami E2E.*"
+    retryTapIfNoChange: true
 - tapOn: "Plus d'actions"
 - tapOn: "Supprimer"
 - runFlow:

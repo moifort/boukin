@@ -1040,6 +1040,8 @@ export class FlowRunner {
   pendingWrites: Promise<void>[] = [];
   /** When a share sheet's Copy was last tapped: Android then floats a card over the screen's bottom. */
   copiedAt = 0;
+  /** How long what was tapped may stay before the tap is held to be lost. */
+  lostTapMs = 3000;
 
   constructor(driver: AndroidFastDriver, flowArtifactDir: string) {
     this.driver = driver;
@@ -1130,6 +1132,27 @@ export class FlowRunner {
         const again = pickNode(await this.driver.viewHierarchy(), sel, width, height);
         if (again && (sameBounds(node, again) || Date.now() >= deadline)) return again;
       } else if (Date.now() >= deadline) return null;
+    }
+  }
+
+  /**
+   * A list that reloads as it is tapped can lose the tap: a cover still at its place seconds after
+   * the tap that opens it is tapped again. Asked for by the flow (Maestro's `retryTapIfNoChange`),
+   * only where a second tap can do no harm: what opens a page, never a switch nor a button that sends.
+   */
+  private async tapAgainWhileThere(tapped: UiNode, x: number, y: number): Promise<void> {
+    for (let again = 0; again < 2; again++) {
+      const deadline = Date.now() + this.lostTapMs;
+      while (true) {
+        const { nodes } = await this.driver.screen();
+        const there = nodes.some(
+          (n) => n.text === tapped.text && n.contentDesc === tapped.contentDesc && sameBounds(n, tapped),
+        );
+        if (!there) return;
+        if (Date.now() >= deadline) break;
+      }
+      console.log(`Tapped again, the first tap was lost: "${tapped.text || tapped.contentDesc}"`);
+      await this.driver.tap(x, y);
     }
   }
 
@@ -1250,6 +1273,7 @@ export class FlowRunner {
 
           let x: number;
           let y: number;
+          let tapped: UiNode | null = null;
           if (hasOnlyPoint) {
             [x, y] = parsePercentPoint(sel.point!, this.driver.width, this.driver.height);
           } else {
@@ -1274,6 +1298,7 @@ export class FlowRunner {
                 target = (await this.restingElement(sel, 3000)) ?? target;
               }
             }
+            tapped = target;
             x = target.bounds.cx;
             y = target.bounds.cy;
             if (sel.point) {
@@ -1285,6 +1310,7 @@ export class FlowRunner {
           // The next step must not read the screen this tap is about to replace. An optional tap (a
           // tab tapped again) often changes nothing.
           await this.driver.waitForChange(state, sel.optional ? 250 : 1000);
+          if (tapped && arg?.retryTapIfNoChange) await this.tapAgainWhileThere(tapped, x, y);
           // Android's share sheet writes the clipboard on its own time before it closes.
           if (sel.id?.includes("intentresolver:id/copy")) {
             await Bun.sleep(450);

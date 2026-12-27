@@ -9,7 +9,9 @@ name: Couverture d'un livre changée
 - scrollUntilVisible:
     element: "Tome 2"
     direction: DOWN
-- tapOn: "Tome 2"
+- tapOn:
+    text: "Tome 2"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "A Court of Thorns and Roses · Tome 2"
     timeout: 15000

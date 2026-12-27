@@ -23,7 +23,9 @@ name: Série notée, favorite, fusionnée, supprimée
     element: "Zodiac Academy.*"
     direction: DOWN
     timeout: 30000
-- tapOn: "Zodiac Academy.*"
+- tapOn:
+    text: "Zodiac Academy.*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "TOMES"
     timeout: 20000

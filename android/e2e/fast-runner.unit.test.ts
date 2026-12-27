@@ -142,6 +142,33 @@ describe('fast-runner waits for the screen instead of a fixed delay', () => {
     expect(taps).toEqual([[200, 350]])
   })
 
+  const opening = async (lostTaps: number, tapOn: unknown) => {
+    let taps = 0
+    const driver = {
+      width: 1080,
+      height: 2400,
+      viewHierarchy: async () => screen(300),
+      screen: async () => ({ nodes: taps > lostTaps ? [] : screen(300), rest: true }),
+      state: async () => '1 app/Main',
+      waitForChange: async () => {},
+      tap: async () => {
+        taps++
+      },
+    }
+    const runner = new FlowRunner(driver as never, '/tmp/fast-runner-test')
+    runner.lostTapMs = 5
+    await runner.runCommands([{ tapOn }], '/tmp', {})
+    return taps
+  }
+
+  test('a lost tap is made again, twice at most, only where the flow allows it', async () => {
+    const allowed = { text: 'Compte A', retryTapIfNoChange: true }
+    expect(await opening(0, allowed)).toBe(1)
+    expect(await opening(1, allowed)).toBe(2)
+    expect(await opening(9, allowed)).toBe(3)
+    expect(await opening(1, 'Compte A')).toBe(1)
+  })
+
   test('a raw capture becomes a valid PNG', async () => {
     const raw = Buffer.alloc(16 + 2 * 1 * 4, 0xff)
     raw.writeUInt32LE(2, 0)

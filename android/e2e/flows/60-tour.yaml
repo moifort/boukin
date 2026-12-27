@@ -35,14 +35,18 @@ name: Tour des écrans principaux
             SCREEN: bibliotheque-series
             LOADED: "Séries à continuer|.* sur [0-9]+ (lus|écoutés)|Aucune série|Séries indisponibles"
       - back
-      - tapOn: "Auteurs"
+      - tapOn:
+          text: "Auteurs"
+          retryTapIfNoChange: true
       - runFlow:
           file: common/shot.yaml
           env:
             SCREEN: bibliotheque-auteurs
             LOADED: "Récents"
       - back
-      - tapOn: "Liste d'envies"
+      - tapOn:
+          text: "Liste d'envies"
+          retryTapIfNoChange: true
       - runFlow:
           file: common/shot.yaml
           env:

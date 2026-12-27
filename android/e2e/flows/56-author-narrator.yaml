@@ -13,7 +13,9 @@ name: Pages auteur et narrateur depuis une fiche
 - scrollUntilVisible:
     element: "The Unselected Journals of Emma M. Lion, Vol. 5.*"
     direction: DOWN
-- tapOn: "The Unselected Journals of Emma M. Lion, Vol. 5.*"
+- tapOn:
+    text: "The Unselected Journals of Emma M. Lion, Vol. 5.*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Informations"
     timeout: 15000
