@@ -653,7 +653,9 @@ Previews check how a view looks; unit tests check what the app decides. They do 
 - **No icon on a cover.** A recording is said by its outlined « AUDIO » tag (`OutlinedTag`,
   `CoverTags`), never by headphones: in the cover's top right corner (`BookCover.showsAudioTag`,
   `PosterCover`), or, in a hero whose details stand beside the cover, among those details
-  (`showsAudioTag: false` on the cover). No status disc (tick, plus, clock) is pinned to a cover
+  (`showsAudioTag: false` on the cover). Where something else holds the top of a poster (a friend's
+  pill, a release's calendar leaf), « AUDIO » gives way: it is not drawn at all, neither under it nor
+  in the foot, whose line stays. No status disc (tick, plus, clock) is pinned to a cover
   either. What stays on one is the reader's rating, stars or heart, and what an outlined tag holds,
   as « downloaded ». A tag or a poster's line keeps its standard size whatever the reader's text
   size (`sizedForCover`), and a cover without a photo starts its title under the tag. Android draws the

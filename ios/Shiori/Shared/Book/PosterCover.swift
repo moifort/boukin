@@ -42,6 +42,7 @@ struct PosterCover: View {
     /// A pill sits across the top: a friend's face and name, an author's
     /// portrait. A cover without a photo then prints its title and author
     /// in the band between that pill and the foot, where they stay readable.
+    /// "Audio" is not said there: the pill takes its corner.
     var clearsTopPill = false
 
     /// The band the pill and the foot leave free, for the typeset stand-in.
@@ -75,8 +76,14 @@ struct PosterCover: View {
         return wearsTags ? OutlinedTag.coverHeight : nil
     }
 
+    /// Under a pill the corner is taken, and "Audio" gives way to it: set
+    /// below, it hid the title. A foreign edition's language stays.
+    private var editionTags: CoverTags {
+        CoverTags(language: book.language, isAudio: book.format == .audiobook && !clearsTopPill)
+    }
+
     private var wearsTags: Bool {
-        cornerTag != nil || (showsEditionTags && !CoverTags(book: book).isEmpty)
+        cornerTag != nil || (showsEditionTags && !editionTags.isEmpty)
     }
 
     var body: some View {
@@ -102,7 +109,7 @@ struct PosterCover: View {
                         .padding(6)
                         .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
                 } else if showsEditionTags {
-                    CoverTags(book: book)
+                    editionTags
                         .sizedForCover()
                         .padding(6)
                         .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
