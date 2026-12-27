@@ -242,7 +242,7 @@ export const audibleTitlesOf = (
  *  looked for: not watched. */
 export const viewOf = (
   awaited: AwaitedEdition,
-  release: Release | undefined,
+  release: Pick<Release, 'checkedAt' | 'found' | 'foundAt'> | undefined,
   today: string,
   audibleOnly = false,
 ): AwaitedEditionView => {

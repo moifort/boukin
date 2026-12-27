@@ -6,6 +6,7 @@ import type {
   Release,
   ReleaseIdentity,
   TranslationLookup,
+  WatchSummary,
 } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { db } from '~/system/firebase'
@@ -48,10 +49,125 @@ const releaseKeysDoc = () =>
     .withConverter(genericDataConverter<ReleaseKeysIndex>())
     .doc('current')
 
+// Every watched release's compact summary (`checkedAt`, `found`, `foundAt`) in
+// one gzipped document so awaited-edition list screens (`HomeReleases`,
+// `LibraryShelves`, `NewsOpening`, `Wishlist`, `UpcomingReleases`,
+// `AwaitedEditions`) pay 1 document read instead of ~100 individual `releases`
+// `getAll` reads. Mirrors `release-keys/current`'s 850 KiB cap + overflow fallback.
+type WatchSummariesIndex = { entries?: string; overflow?: boolean; updatedAt: Date }
+const editionWatchesDoc = () =>
+  db()
+    .collection('edition-watches')
+    .withConverter(genericDataConverter<WatchSummariesIndex>())
+    .doc('current')
+
 const MAX_STORED_RELEASE_KEYS = 850_000
+const MAX_STORED_WATCH_SUMMARIES = 850_000
 const cacheKeyOf = (key: string) => `releases:${key}`
 const CHOSEN_COVERS_CACHE_KEY = 'releases:chosen-covers'
 const RELEASE_KEYS_CACHE_KEY = 'releases:keys'
+const WATCH_SUMMARIES_CACHE_KEY = 'releases:watch-summaries'
+const DATE_MARK = '$date'
+
+const encodeWatchSummaries = (entries: ReadonlyMap<string, WatchSummary>): string =>
+  gzipSync(
+    JSON.stringify(
+      Object.fromEntries(entries),
+      function (this: Record<string, unknown>, key, value) {
+        const raw = this[key]
+        return raw instanceof Date ? { [DATE_MARK]: raw.getTime() } : value
+      },
+    ),
+  ).toString('base64')
+
+const decodeWatchSummaries = (raw: string | undefined): Map<string, WatchSummary> => {
+  if (!raw) return new Map()
+  const parsed = JSON.parse(
+    gunzipSync(Buffer.from(raw, 'base64')).toString('utf8'),
+    (_key, value) =>
+      value !== null && typeof value === 'object' && typeof value[DATE_MARK] === 'number'
+        ? new Date(value[DATE_MARK])
+        : value,
+  ) as unknown
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return new Map()
+  return new Map(Object.entries(parsed as Record<string, WatchSummary>))
+}
+
+/** All watched release summaries in one compact document, or `'unindexed'` past
+ *  Firestore's document ceiling. Lazily backfilled once from releases carrying
+ *  `checkedAt` (filtered query, never a full collection scan). */
+const findAllWatchSummaries = (): Promise<ReadonlyMap<string, WatchSummary> | 'unindexed'> =>
+  memoizedPerRequest(
+    WATCH_SUMMARIES_CACHE_KEY,
+    async () => {
+      const ref = editionWatchesDoc()
+      const kept = (await ref.get()).data()
+      if (kept) return kept.overflow ? 'unindexed' : decodeWatchSummaries(kept.entries)
+      const snapshot = await releases()
+        .where('checkedAt', '>', new Date(0))
+        .select('checkedAt', 'found', 'foundAt')
+        .get()
+      const backfilled = new Map<string, WatchSummary>()
+      for (const doc of snapshot.docs) {
+        const data = doc.data() as Partial<Release>
+        if (!data.checkedAt) continue
+        backfilled.set(doc.id, {
+          checkedAt: data.checkedAt,
+          ...(data.found ? { found: data.found } : {}),
+          ...(data.foundAt ? { foundAt: data.foundAt } : {}),
+        })
+      }
+      const encoded = encodeWatchSummaries(backfilled)
+      const overflow = encoded.length > MAX_STORED_WATCH_SUMMARIES
+      return transactionally(async (tx) => {
+        const current = (await tx.get(ref)).data()
+        if (current) return current.overflow ? 'unindexed' : decodeWatchSummaries(current.entries)
+        tx.set(
+          ref,
+          overflow
+            ? { overflow: true, updatedAt: new Date() }
+            : { entries: encoded, updatedAt: new Date() },
+        )
+        return overflow ? 'unindexed' : backfilled
+      })
+    },
+    { shareInFlight: true },
+  )
+
+const registerWatchSummaries = (updates: ReadonlyMap<string, WatchSummary>): Promise<void> =>
+  transactionally(async (tx) => {
+    const ref = editionWatchesDoc()
+    const index = (await tx.get(ref)).data()
+    if (!index || index.overflow) return
+    const known = decodeWatchSummaries(index.entries)
+    for (const [key, summary] of updates) known.set(key, summary)
+    const encoded = encodeWatchSummaries(known)
+    tx.set(
+      ref,
+      encoded.length > MAX_STORED_WATCH_SUMMARIES
+        ? { overflow: true, updatedAt: new Date() }
+        : { entries: encoded, updatedAt: new Date() },
+    )
+  })
+
+let lastWatchRegistration: Promise<void> = Promise.resolve()
+let gatheringWatches: { entries: Map<string, WatchSummary>; registered: Promise<void> } | undefined
+
+/** Register a watch summary, coalescing concurrent `saveWatch` calls (e.g. the
+ *  hourly pass's parallel batch) into one transaction on `edition-watches/current`. */
+const registerWatchSummary = (key: string, summary: WatchSummary): Promise<void> => {
+  if (!gatheringWatches) {
+    const entries = new Map<string, WatchSummary>()
+    const registered = lastWatchRegistration.then(() => {
+      gatheringWatches = undefined
+      return registerWatchSummaries(entries)
+    })
+    gatheringWatches = { entries, registered }
+    lastWatchRegistration = registered.catch(() => undefined)
+  }
+  gatheringWatches.entries.set(key, summary)
+  return gatheringWatches.registered
+}
 
 const encodeReleaseKeys = (keys: ReadonlySet<string>): string =>
   gzipSync(JSON.stringify([...keys])).toString('base64')
@@ -192,6 +308,62 @@ export const findSparseReleases = (keys: readonly string[]): Promise<Release[]> 
     return wanted.filter((key) => known.has(key))
   })
 
+/** Watch summaries (`checkedAt`, `found`, `foundAt`) for the requested keys.
+ *  Single-key lookups bypass the index when not already cached in this request
+ *  so they never pay more than one read; multi-key lookups serve every watched
+ *  key from `edition-watches/current` in one document read. */
+export const findWatchSummaries = async (
+  keys: readonly string[],
+): Promise<Map<string, WatchSummary>> => {
+  const unique = [...new Set(keys)]
+  if (unique.length === 0) return new Map()
+  if (unique.length === 1 && !isInRequestCache(WATCH_SUMMARIES_CACHE_KEY)) {
+    const found = await findReleases(unique)
+    return new Map(
+      found.flatMap((release) =>
+        release.checkedAt
+          ? [
+              [
+                release.key,
+                {
+                  checkedAt: release.checkedAt,
+                  ...(release.found ? { found: release.found } : {}),
+                  ...(release.foundAt ? { foundAt: release.foundAt } : {}),
+                },
+              ] as const,
+            ]
+          : [],
+      ),
+    )
+  }
+  const all = await findAllWatchSummaries()
+  if (all === 'unindexed') {
+    const found = await findReleases(unique)
+    return new Map(
+      found.flatMap((release) =>
+        release.checkedAt
+          ? [
+              [
+                release.key,
+                {
+                  checkedAt: release.checkedAt,
+                  ...(release.found ? { found: release.found } : {}),
+                  ...(release.foundAt ? { foundAt: release.foundAt } : {}),
+                },
+              ] as const,
+            ]
+          : [],
+      ),
+    )
+  }
+  const picked = new Map<string, WatchSummary>()
+  for (const key of unique) {
+    const summary = all.get(key)
+    if (summary) picked.set(key, summary)
+  }
+  return picked
+}
+
 /** Every hand-picked release cover, keyed by release key: one document read
  *  per request, shared across concurrent requests in flight. On a database
  *  that has not built the index yet, backfills it once from the releases that
@@ -262,6 +434,14 @@ export const saveWatch = async (
       ...(translation ? { translation } : {}),
     }
   })
+  if (watch.checkedAt) {
+    await registerWatchSummary(watch.key, {
+      checkedAt: watch.checkedAt,
+      ...(watch.found ? { found: watch.found } : {}),
+      ...(watch.foundAt ? { foundAt: watch.foundAt } : {}),
+    })
+    evictFromRequestCache(WATCH_SUMMARIES_CACHE_KEY)
+  }
 }
 
 /** A description in one language of the app, kept beside whatever the
