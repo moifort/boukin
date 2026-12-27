@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.shared.pills
+import com.polyforms.shiori.features.library.ShareList
+import com.polyforms.shiori.features.library.ShareListButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,45 +33,38 @@ import com.polyforms.shiori.shared.platform.rememberScrollAwayState
 import kotlinx.coroutines.launch
 
 /**
- * The wishlist's "Livres", connected: the list the wishlist screen loaded, narrowed here by what can
- * be had now, genre and way in; a cover opens its page. Given a saga, it shows that saga's books alone,
+ * The wishlist's "Livres", connected: the list the wishlist screen loaded, narrowed here by whether a
+ * book can be had, genre and way in; a cover opens its page. Given a saga, it shows that saga's books alone,
  * without filters.
  */
 @Composable
 fun WishlistBooksScreen(
     viewModel: WishlistViewModel,
     series: String? = null,
-    /**
-     * A rail's header opens it narrowed to that rail's way in — or to what can be had, for "Récemment
-     * disponibles" —, and to the genre the list's pills hold.
-     */
-    initialSource: WishlistSource? = null,
+    /** A section's header opens it narrowed to what that section holds, and to the genre the list's pills hold. */
     initialGenre: BookGenre? = null,
-    initialAvailable: Boolean = false,
+    initialAvailability: WishlistAvailability? = null,
     initialOrder: WishlistOrder = WishlistOrder.ADDED,
 ) {
     val scope = rememberCoroutineScope()
     val navigator = currentNavigator
     val bar = rememberScrollAwayState()
     var genre by remember { mutableStateOf(if (series == null) initialGenre else null) }
-    var source by remember { mutableStateOf(initialSource) }
-    var available by remember { mutableStateOf(series == null && initialAvailable) }
+    var source by remember { mutableStateOf<WishlistSource?>(null) }
+    var availability by remember { mutableStateOf(if (series == null) initialAvailability else null) }
     var order by remember { mutableStateOf(if (series == null) initialOrder else WishlistOrder.ADDED) }
     val base = series?.let { viewModel.wishlist.narrowed(series = it) } ?: viewModel.wishlist
     // What the menu and "Disponibles" leave, before the genre.
-    fun filtered(): Wishlist = base.narrowed(source).narrowed(available = available)
+    fun filtered(): Wishlist = base.narrowed(source).narrowed(availability)
     // The pills: the genres left once the other filters are picked.
-    fun genres(): List<BookGenre> {
-        if (series != null) return emptyList()
-        val genres = filtered().genres
-        return if (genres.size > 1) genres else emptyList()
-    }
+    fun genres(): List<BookGenre> = if (series == null) filtered().genres.pills(genre) else emptyList()
     // A genre the new filters leave no book in lets go, as the list's does.
     fun dropGenreLeftOut() {
-        genre?.let { if (it !in genres()) genre = null }
+        genre?.let { if (it !in filtered().genres) genre = null }
     }
-    // Opened on "Disponibles", the list's genre may hold nothing to be had.
-    LaunchedEffect(Unit) { dropGenreLeftOut() }
+    // Opened from a section, the list's genre may hold nothing of it; or its last book was taken off,
+    // here or on the page it opened.
+    LaunchedEffect(viewModel.wishlist) { dropGenreLeftOut() }
     val onAction: suspend (WishlistBooksAction) -> Unit = { action ->
         when (action) {
             is WishlistBooksAction.Open -> when (val entry = action.entry) {
@@ -84,8 +80,8 @@ fun WishlistBooksScreen(
                 source = action.source
                 dropGenreLeftOut()
             }
-            is WishlistBooksAction.SelectAvailable -> {
-                available = action.on
+            is WishlistBooksAction.SelectAvailability -> {
+                availability = action.availability
                 dropGenreLeftOut()
             }
             is WishlistBooksAction.SelectOrder -> order = action.order
@@ -94,13 +90,14 @@ fun WishlistBooksScreen(
         }
     }
     // Offered while something cannot be had yet, or it is on.
-    val availableSwitch = if (series == null && (available || base.entries.any { !it.isAvailable })) available else null
+    val offersAvailable = series == null && (availability == WishlistAvailability.AVAILABLE || base.awaited.any { it.availability != WishlistAvailability.AVAILABLE })
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         WishlistBooksPage(
             filtered().narrowed(null, genre).sections(order),
             genres(),
             genre,
-            availableSwitch,
+            availability,
+            offersAvailable,
             emptyMessage = if (base.entries.isEmpty() && !viewModel.isLoading) L("Les livres que vous voulez lire apparaîtront ici.") else null,
             isLoading = viewModel.isLoading,
             errorMessage = viewModel.errorMessage,
@@ -115,8 +112,9 @@ fun WishlistBooksScreen(
             subtitle = L("Liste d'envies"),
             pinned = {
                 if (series == null) {
-                    // "Partager" beside the filter; a saga's page offers none.
-                    com.polyforms.shiori.features.library.ShareListsButton()
+                    // "Idées cadeaux" sent from beside the filter: only the reader's whole list offers
+                    // it, once it holds a book a friend can buy.
+                    if (base.hasGiftIdeas) ShareListButton(ShareList.WISHLIST)
                     WishlistBooksFilterMenu(
                         base.sources,
                         source,
@@ -141,10 +139,7 @@ fun WishlistSeriesScreen(
     val bar = rememberScrollAwayState()
     var genre by remember { mutableStateOf(initialGenre) }
     var format by remember { mutableStateOf<BookFormat?>(null) }
-    fun genres(): List<BookGenre> {
-        val genres = viewModel.wishlist.narrowed(format, null).genres
-        return if (genres.size > 1) genres else emptyList()
-    }
+    fun genres(): List<BookGenre> = viewModel.wishlist.narrowed(format, null).genres.pills(genre)
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         WishlistSeriesPage(viewModel.wishlist.narrowed(format, genre).series, genres(), genre, isLoading = viewModel.isLoading, selectedFormat = format) { action ->
             when (action) {

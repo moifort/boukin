@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist.components.pages
 
+import com.polyforms.shiori.features.wishlist.WishlistAvailability
 import androidx.compose.material3.CircularProgressIndicator
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.platform.PullToRefreshSurface
@@ -96,8 +97,8 @@ sealed interface WishlistBooksAction {
     /** A section's title under "Conseillé par": the account's page. */
     data class OpenAccount(val name: String) : WishlistBooksAction
 
-    /** "Disponibles", the pill after "Tout": what can be had now alone. */
-    data class SelectAvailable(val on: Boolean) : WishlistBooksAction
+    /** "Disponibles", the pill after "Tout"; null once it, or the chip of another section, is taken off. */
+    data class SelectAvailability(val availability: WishlistAvailability?) : WishlistBooksAction
 
     /** Pulled down: the wishlist asked again, as every other list. */
     data object Refresh : WishlistBooksAction
@@ -107,16 +108,19 @@ sealed interface WishlistBooksAction {
  * The wishlist's "Livres", as the library's: the covers alone, five by row, edge to edge, under
  * the month each came onto the list. Every cover says where it came from at its foot, an edition
  * announced its day instead; one not to be had yet is greyed. The pills narrow it to what can be had
- * now and to a genre; the bar's menu ([WishlistBooksFilterMenu]) sorts it — by month added, or under
- * whoever recommended each book — and narrows it to a way in. A saga's own page draws it bare, without either. The screen's bar draws the title. [available] is the "Disponibles"
- * pill; null offers none, as on a saga's page or a list with nothing to wait for.
+ * now and to a genre, behind the chip of "À paraître" or "Pas encore sortis" when opened from it; the
+ * bar's menu ([WishlistBooksFilterMenu]) sorts it — by month added, or under
+ * whoever recommended each book — and narrows it to a way in. A saga's own page draws it bare, without either. The screen's bar draws the title.
  */
 @Composable
 fun WishlistBooksPage(
     months: List<WishlistMonth>,
     genres: List<BookGenre>,
     selectedGenre: BookGenre?,
-    available: Boolean? = null,
+    /** What the list is narrowed to: "Disponibles" lights its pill, the other two wear a chip that takes them off. */
+    availability: WishlistAvailability? = null,
+    /** Whether the "Disponibles" pill is offered: not on a saga's page, nor on a list with nothing to wait for. */
+    offersAvailable: Boolean = false,
     /** "Retirer" on a cover's long press; a friend's list offers none. */
     dropsWishes: Boolean = true,
     /** What the page says with nothing to show; null says no filter matches. */
@@ -131,6 +135,8 @@ fun WishlistBooksPage(
     fun send(action: WishlistBooksAction) {
         scope.launch { onAction(action) }
     }
+    // The chip leading the pills, for what the "Disponibles" pill does not say.
+    val chip = availability?.takeIf { it != WishlistAvailability.AVAILABLE }?.label
     PullToRefreshSurface({ onAction(WishlistBooksAction.Refresh) }) {
         LazyVerticalGrid(
             GridCells.Fixed(5),
@@ -139,15 +145,19 @@ fun WishlistBooksPage(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            if (genres.size > 1 || available != null) {
+            if (genres.isNotEmpty() || offersAvailable || chip != null) {
                 fullWidth("pills") {
                     Box(Modifier.padding(bottom = 8.dp)) {
                         FilterPills(
-                            if (genres.size > 1) genres.map { FilterPill(it.name, it.label) } else emptyList(),
+                            genres.map { FilterPill(it.name, it.label) },
                             selectedGenre?.name,
                             { id -> send(WishlistBooksAction.SelectGenre(id?.let { BookGenre.valueOf(it) })) },
-                            toggle = available?.let { FilterSwitch(L("Disponibles"), it) },
-                            onToggle = { send(WishlistBooksAction.SelectAvailable(it)) },
+                            // A chip alone: "Tout" would have nothing to choose from.
+                            allLabel = if (genres.isNotEmpty() || chip == null) L("Tout") else null,
+                            toggle = if (offersAvailable && chip == null) FilterSwitch(WishlistAvailability.AVAILABLE.label, availability == WishlistAvailability.AVAILABLE) else null,
+                            onToggle = { send(WishlistBooksAction.SelectAvailability(if (it) WishlistAvailability.AVAILABLE else null)) },
+                            chip = chip,
+                            onClearChip = { send(WishlistBooksAction.SelectAvailability(null)) },
                         )
                     }
                 }
@@ -223,7 +233,7 @@ private fun MosaicCell(entry: WishlistEntry, foot: WishlistFoot) {
 
 /**
  * The order and the way in: the pills hold what can be had and the genres. Only what the list holds
- * is offered; a single order and a single way in offer no menu. Its button says the way in picked,
+ * is offered; a single order and a single way in offer no menu, unless one is picked. Its button says the way in picked,
  * "Tout" when none is.
  */
 @Composable
@@ -235,7 +245,8 @@ fun WishlistBooksFilterMenu(
     selectedOrder: WishlistOrder = WishlistOrder.ADDED,
     onAction: (WishlistBooksAction) -> Unit,
 ) {
-    if (sources.size <= 1 && orders.size <= 1) return
+    val offersSources = sources.size > 1 || selectedSource != null
+    if (!offersSources && orders.size <= 1) return
     val entries = buildList {
         if (orders.size > 1) {
             add(MenuEntry.Header(L("Trier par")))
@@ -243,7 +254,7 @@ fun WishlistBooksFilterMenu(
                 add(MenuEntry.Item(order.label, checked = selectedOrder == order) { onAction(WishlistBooksAction.SelectOrder(order)) })
             }
         }
-        if (sources.size > 1) {
+        if (offersSources) {
             add(MenuEntry.Header(L("Provenance")))
             add(MenuEntry.Item(L("Toutes"), checked = selectedSource == null) { onAction(WishlistBooksAction.SelectSource(null)) })
             sources.forEach { source ->
@@ -263,7 +274,7 @@ private fun WishlistBooksPagePreview() = PreviewSurface {
 @Preview(showBackground = true)
 @Composable
 private fun WishlistBooksPageRecommendersPreview() = PreviewSurface {
-    WishlistBooksPage(WishlistFixtures.wishlist.recommenders(), WishlistFixtures.wishlist.genres, null, available = false) {}
+    WishlistBooksPage(WishlistFixtures.wishlist.recommenders(), WishlistFixtures.wishlist.genres, null, offersAvailable = true) {}
 }
 
 @Preview(showBackground = true)

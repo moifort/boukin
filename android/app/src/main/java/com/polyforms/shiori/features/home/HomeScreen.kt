@@ -20,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.polyforms.shiori.TabSelection
@@ -241,10 +240,7 @@ fun HomeScreen(
                 header = {
                     // The settings come up as a sheet, as from every other tab's avatar.
                     HomeHeader(avatar = {
-                        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            com.polyforms.shiori.features.library.ShareListsButton()
-                            AccountSettingsButton()
-                        }
+                        AccountSettingsButton()
                     })
                 },
             ) { action -> handle(action) }

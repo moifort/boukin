@@ -1,12 +1,13 @@
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.features.discover.ReleaseItem
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.shared.components.styles.IconGesture
 import com.polyforms.shiori.shared.components.styles.iconGesture
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +60,7 @@ fun AuthorScreen(
     }
     ReloadsOnDataChange { viewModel.load() }
 
-    Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
+    DiscoveryTipHost(listOf(DiscoveryTip.AUTHOR), Modifier.background(Shiori.colors.groupedBackground)) {
         AuthorDetailPage(viewModel.page, viewModel.isLoading, viewModel.errorMessage, name = name) { action ->
             when (action) {
                 is AuthorAction.OpenBook -> navigator.push {
@@ -87,7 +88,7 @@ fun AuthorScreen(
                 AsyncToolbarButton(
                     if (viewModel.isFavorite) L("Retirer des préférés") else L("Préféré"),
                     if (viewModel.isFavorite) "heart.fill" else "heart",
-                    Modifier.iconGesture(IconGesture.BEAT, viewModel.isFavorite),
+                    Modifier.discoveryTipTarget(if (page.keepsABook) listOf(DiscoveryTip.AUTHOR) else emptyList()).iconGesture(IconGesture.BEAT, viewModel.isFavorite),
                     showsRing = false,
                 ) { viewModel.toggleFavorite() }
                 if (page.author.bookCount > 0) {

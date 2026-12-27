@@ -1,6 +1,8 @@
 package com.polyforms.shiori.features.library.components.pages
 
-import com.polyforms.shiori.shared.components.molecules.CoverFoot
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.discoveryTipTarget
+import com.polyforms.shiori.features.library.components.organisms.MosaicRating
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +20,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -31,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.polyforms.shiori.features.library.BookShelf
 import com.polyforms.shiori.features.library.shelfLabel
 import com.polyforms.shiori.shared.Book
@@ -49,14 +48,11 @@ import com.polyforms.shiori.shared.ListSection
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.book.BookContextMenuBox
 import com.polyforms.shiori.shared.book.FriendBookContextMenuBox
-import com.polyforms.shiori.shared.CoverEffect
-import com.polyforms.shiori.shared.CoverEffectImage
 import com.polyforms.shiori.shared.components.styles.saturation
 import com.polyforms.shiori.shared.platform.MenuEntry
 import com.polyforms.shiori.shared.platform.ToolbarFilterMenu
 import com.polyforms.shiori.shared.book.BookQuickAction
 import com.polyforms.shiori.shared.book.PosterLabel
-import com.polyforms.shiori.shared.components.atoms.RatingStars
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.molecules.FilterPill
@@ -64,7 +60,6 @@ import com.polyforms.shiori.shared.components.molecules.FilterPills
 import com.polyforms.shiori.shared.components.molecules.LoadMoreRow
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import com.polyforms.shiori.shared.components.styles.Shiori
-import com.polyforms.shiori.shared.components.styles.Symbol
 import com.polyforms.shiori.shared.platform.LargeTitle
 import kotlinx.coroutines.launch
 import androidx.compose.ui.tooling.preview.Preview
@@ -126,7 +121,7 @@ enum class BookVerdict { LIKED, LOVED }
 /**
  * "Livres": every book, five covers to a row, month by month, narrowed from the bar
  * ([MosaicStatusMenu]) to one reading status and to the favourites — then titled "Coups de cœur",
- * under their year, with the share at the menu's foot. Every shelf of the reader's books opens
+ * under their year. Every shelf of the reader's books opens
  * here: the rails' headers, the pile's, the statistics. Its pills narrow it to a genre, as the
  * pile's do: a genre tile of the Library opens it on its own. A friend's "Livres" is this same page over
  * their books, with the friend's long press, which leaves their record alone.
@@ -212,6 +207,9 @@ fun BookMosaicPage(
                 }
             }
         }
+        // The cover the "Un appui long" bubble points at: the second, whose bubble leaves the first row
+        // readable, else the first. None on a friend's shelf, whose menu is another.
+        val tipCover = if (ownedByReader != null) null else sections.firstOrNull()?.rows?.let { it.getOrNull(1) ?: it.firstOrNull() }?.id
         sections.forEach { section ->
             fullWidth("header-${section.id}", contentType = "monthHeader") {
                 Text(
@@ -223,7 +221,7 @@ fun BookMosaicPage(
             }
             items(section.rows, key = { "${section.id}-${it.id}" }, contentType = { "cover" }) { book ->
                 LaunchedEffect(book.id) { onAction(BookShelfAction.Reached(book.id)) }
-                MosaicCover(book, isShowingDropped, ownedByReader, { send(BookShelfAction.OpenBook(book)) }) { send(BookShelfAction.Menu(book, it)) }
+                MosaicCover(book, isShowingDropped, ownedByReader, { send(BookShelfAction.OpenBook(book)) }, isTipped = book.id == tipCover && section === sections.first()) { send(BookShelfAction.Menu(book, it)) }
             }
         }
         if (hasMore) {
@@ -247,7 +245,7 @@ private fun formatEntries(formats: List<BookFormat>, selected: BookFormat?, onFo
 /**
  * The status menu over "Livres", in the bar's corner: every book, or one reading status, in the
  * order a book lives through them, then the "Coups de cœur" toggle. A friend's "Livres" carries the
- * statuses alone ([favorite] null). "Partager" is a button of its own beside it.
+ * statuses alone ([favorite] null).
  */
 @Composable
 fun MosaicStatusMenu(
@@ -281,10 +279,10 @@ fun MosaicStatusMenu(
  * draws one; its stars stay white.
  */
 @Composable
-private fun MosaicCover(book: Book, isDimmed: Boolean, ownedByReader: ((Book) -> Boolean)?, onOpen: () -> Unit, onMenu: (BookQuickAction) -> Unit) {
+private fun MosaicCover(book: Book, isDimmed: Boolean, ownedByReader: ((Book) -> Boolean)?, onOpen: () -> Unit, isTipped: Boolean = false, onMenu: (BookQuickAction) -> Unit) {
     var width by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
-    val modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clipToBounds().onSizeChanged { width = with(density) { it.width.toDp() } }
+    val modifier = (if (isTipped) Modifier.discoveryTipTarget(listOf(DiscoveryTip.LONG_PRESS)) else Modifier).fillMaxWidth().aspectRatio(2f / 3f).clipToBounds().onSizeChanged { width = with(density) { it.width.toDp() } }
     val content: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().saturation(if (isDimmed) 0f else 1f)) {
@@ -298,49 +296,6 @@ private fun MosaicCover(book: Book, isDimmed: Boolean, ownedByReader: ((Book) ->
         FriendBookContextMenuBox(book, ownedByReader(book), onOpen, onMenu, modifier, content)
     } else {
         BookContextMenuBox(book, onOpen, onMenu, modifier, content)
-    }
-}
-
-/**
- * What a cover's foot says in the mosaic: how far a book under way has got, "60%", even one read
- * before and rated; else a white heart for a favourite, else its stars. Nothing on a book not rated
- * yet, nor on one under way whose progress nobody knows: never a "0%" that is not true.
- */
-sealed interface LibraryMosaicFoot {
-    data class Progress(val label: String) : LibraryMosaicFoot
-    data object Favorite : LibraryMosaicFoot
-    data class Stars(val rating: Double) : LibraryMosaicFoot
-
-    companion object {
-        fun of(book: Book): LibraryMosaicFoot? {
-            book.progressUnderWayLabel?.let { return Progress(it) }
-            if (book.status == com.polyforms.shiori.shared.ReadingStatus.READING) return null
-            if (book.favorite) return Favorite
-            return book.shownRating?.let { Stars(it) }
-        }
-    }
-}
-
-/** A cover's foot: its progress, heart or stars, in white on a blur of the cover. */
-@Composable
-private fun MosaicRating(book: Book, modifier: Modifier = Modifier) {
-    val foot = LibraryMosaicFoot.of(book) ?: return
-    // Grown with the reader's text size, as the line of the pile and the wishlist.
-    val size = with(LocalDensity.current) { 10.sp.toDp() }
-    CoverFoot(book.coverURL, modifier) {
-        when (foot) {
-            is LibraryMosaicFoot.Progress -> Text(
-                foot.label,
-                color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-            )
-            LibraryMosaicFoot.Favorite ->
-                Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(size), tint = Color.White)
-            is LibraryMosaicFoot.Stars ->
-                RatingStars(foot.rating, size = size * 0.8f, monochrome = true, tint = Color.White)
-        }
     }
 }
 

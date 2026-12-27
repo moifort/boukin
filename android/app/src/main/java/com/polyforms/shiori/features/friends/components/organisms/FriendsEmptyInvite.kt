@@ -69,18 +69,20 @@ fun FriendsEmptyInvite(myShelf: FriendProfile?, isInviting: Boolean, onInvite: s
             CoverBackdrop(shown.firstOrNull()?.book?.coverURL, Modifier.backdropFrame(top + 460.dp), fadeHeight = 160.dp, ground = ground)
             ShioriTheme(dark = Shiori.colors.isDark) {
                 Column(Modifier.fillMaxWidth().padding(top = top).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val scope = rememberCoroutineScope()
+                    val invite: () -> Unit = { if (!isInviting) scope.launch { onInvite() } }
                     Row(
                         Modifier.padding(top = 24.dp).clearAndSetSemantics {},
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Place(54.dp, faded = true)
-                        Place(66.dp, faded = false)
+                        Place(54.dp, faded = true, invite)
+                        Place(66.dp, faded = false, invite)
                         Box(Modifier.border(3.dp, Color.White, CircleShape).padding(3.dp)) {
                             AccountAvatarView(account.avatar, account.firstName, 84.dp)
                         }
-                        Place(66.dp, faded = false)
-                        Place(54.dp, faded = true)
+                        Place(66.dp, faded = false, invite)
+                        Place(54.dp, faded = true, invite)
                     }
                     Text(
                         L("Lire, c’est mieux à plusieurs"),
@@ -97,9 +99,8 @@ fun FriendsEmptyInvite(myShelf: FriendProfile?, isInviting: Boolean, onInvite: s
                         modifier = Modifier.padding(top = 10.dp).padding(horizontal = 16.dp),
                     )
                     // The app's white action: its press, and while the link is made the shared ring, never greyed.
-                    val scope = rememberCoroutineScope()
                     ActionButton(
-                        { if (!isInviting) scope.launch { onInvite() } },
+                        invite,
                         Modifier.padding(top = 24.dp),
                         height = 44.dp,
                         working = isInviting,
@@ -128,13 +129,18 @@ private fun shownOf(myShelf: FriendProfile?): List<FriendBook> {
     return (myShelf.reading + myShelf.favorites + myShelf.pile).distinctBy { it.id }.take(12)
 }
 
-/** An empty place beside the reader: a dashed circle around a plus. */
+/**
+ * An empty place beside the reader: a dashed circle around a plus. It reads as a button, so it is
+ * one: it sends the same invitation, whose wait shows on the button below. TalkBack keeps to that
+ * button, the places saying nothing more.
+ */
 @Composable
-private fun Place(size: Dp, faded: Boolean) {
+private fun Place(size: Dp, faded: Boolean, onInvite: () -> Unit) {
     Box(
         Modifier
             .size(size)
             .graphicsLayer { alpha = if (faded) 0.6f else 1f }
+            .plainClickable(onClick = onInvite)
             .background(Color.Black.copy(alpha = 0.25f), CircleShape)
             .drawBehind {
                 val stroke = 1.5.dp.toPx()

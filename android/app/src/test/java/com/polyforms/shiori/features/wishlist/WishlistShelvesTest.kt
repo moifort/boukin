@@ -74,8 +74,8 @@ class WishlistShelvesTest {
     @Test
     fun `recently added says how long ago`() {
         val now = Instant.ofEpochSecond(1_000_000)
-        assertEquals(L("Il y a %lldj", 6), wish(Wish.Origin.DISCOVERY, wishedAt = now.minusSeconds(6 * 86_400)).foot(WishlistRail.Recent, now).text)
-        assertEquals(L("Aujourd'hui"), wish(Wish.Origin.DISCOVERY, wishedAt = now).foot(WishlistRail.Recent, now).text)
+        assertEquals(L("Il y a %lldj", 6), wish(Wish.Origin.DISCOVERY, wishedAt = now.minusSeconds(6 * 86_400)).foot(WishlistRail.Availability(WishlistAvailability.UNDATED), now).text)
+        assertEquals(L("Aujourd'hui"), wish(Wish.Origin.DISCOVERY, wishedAt = now).foot(WishlistRail.Availability(WishlistAvailability.UNDATED), now).text)
     }
 
     @Test
@@ -96,7 +96,7 @@ class WishlistShelvesTest {
     fun `an announced edition says its release day in every rail`() {
         val dated = WishlistEntry.OfEdition(edition("dated", AwaitedState.ANNOUNCED, date = "2099-02-12", recommendedBy = "Léa"))
         val release = WishlistFoot(ReleaseDateText.short("2099-02-12"))
-        assertEquals(release, dated.foot(WishlistRail.Recent))
+        assertEquals(release, dated.foot(WishlistRail.Availability(WishlistAvailability.DATED)))
         assertEquals(release, dated.foot(WishlistRail.Source(WishlistSource.FRIEND)))
         assertEquals(release, dated.mosaicFoot)
     }
@@ -190,9 +190,9 @@ class WishlistShelvesTest {
             edition("dated", AwaitedState.ANNOUNCED, date = "2099-02-12"),
             edition("out", AwaitedState.AVAILABLE),
         ))
-        assertEquals(listOf("out"), list.narrowed(available = true).awaited.map { it.id })
-        assertTrue(list.narrowed(available = true).entries.all { it.isAvailable })
-        assertEquals(list, list.narrowed(available = false))
+        assertEquals(listOf("out"), list.narrowed(WishlistAvailability.AVAILABLE).awaited.map { it.id })
+        assertTrue(list.narrowed(WishlistAvailability.AVAILABLE).entries.all { it.availability == WishlistAvailability.AVAILABLE })
+        assertEquals(list, list.narrowed(availability = null))
     }
 
     @Test
@@ -228,7 +228,6 @@ class WishlistShelvesTest {
             edition("out", AwaitedState.AVAILABLE, awaitedAt = now, availableSince = now),
         ))
         assertEquals(listOf("edition-out", "edition-waiting"), list.recentlyAdded.map { it.id })
-        assertEquals(listOf("out"), list.recentlyAvailable.map { it.id })
     }
 
     @Test
@@ -250,19 +249,39 @@ class WishlistShelvesTest {
     }
 
     @Test
-    fun `recently available lists the last had first and keeps ten`() {
-        val editions = (0 until 12).map { edition("out-$it", AwaitedState.AVAILABLE, availableSince = Instant.ofEpochSecond(it * 1_000L)) }
-        val list = Wishlist(awaited = editions + edition("coming", AwaitedState.ANNOUNCED, date = "2099-01-01"))
-        assertEquals((2 until 12).reversed().map { "out-$it" }, list.recentlyAvailable.map { it.id })
+    fun `what can be had lists the last had first, wishes among them, and keeps twenty`() {
+        val editions = (0 until 24).map { edition("out-$it", AwaitedState.AVAILABLE, availableSince = Instant.ofEpochSecond(it * 1_000L)) }
+        val list = Wishlist(wishes = listOf(wished("w", Instant.ofEpochSecond(22_500))), awaited = editions + edition("coming", AwaitedState.ANNOUNCED, date = "2099-01-01"))
+        val rail = list.rail(WishlistAvailability.AVAILABLE).map { it.id }
+        assertEquals(20, rail.size)
+        assertEquals(listOf("edition-out-23", "wish-w", "edition-out-22"), rail.take(3))
     }
 
     @Test
-    fun `recently available says how long ago`() {
+    fun `what is announced comes soonest first, a month alone after its days, the rest apart`() {
+        val list = Wishlist(awaited = listOf(
+            edition("late", AwaitedState.ANNOUNCED, date = "2099-03-02"),
+            edition("soon", AwaitedState.ANNOUNCED, date = "2099-01-15"),
+            edition("none", AwaitedState.UNANNOUNCED),
+        ))
+        assertEquals(listOf("edition-soon", "edition-late"), list.rail(WishlistAvailability.DATED).map { it.id })
+        assertEquals(listOf("edition-none"), list.rail(WishlistAvailability.UNDATED).map { it.id })
+    }
+
+    @Test
+    fun `only what a friend can buy makes gift ideas`() {
+        assertFalse(Wishlist(awaited = listOf(edition("none", AwaitedState.UNANNOUNCED))).hasGiftIdeas)
+        assertTrue(Wishlist(awaited = listOf(edition("out", AwaitedState.AVAILABLE))).hasGiftIdeas)
+        assertTrue(Wishlist(wishes = listOf(wished("w", Instant.EPOCH))).hasGiftIdeas)
+    }
+
+    @Test
+    fun `what can be had says how long ago`() {
         val now = Instant.ofEpochSecond(1_000_000)
         val today = WishlistEntry.OfEdition(edition("today", AwaitedState.AVAILABLE, availableSince = now))
         val days = WishlistEntry.OfEdition(edition("days", AwaitedState.AVAILABLE, availableSince = now.minusSeconds(4 * 86_400)))
-        assertEquals(L("Aujourd'hui"), today.foot(WishlistRail.Available, now).text)
-        assertEquals(L("Il y a %lldj", 4), days.foot(WishlistRail.Available, now).text)
+        assertEquals(L("Aujourd'hui"), today.foot(WishlistRail.Availability(WishlistAvailability.AVAILABLE), now).text)
+        assertEquals(L("Il y a %lldj", 4), days.foot(WishlistRail.Availability(WishlistAvailability.AVAILABLE), now).text)
     }
 
     @Test

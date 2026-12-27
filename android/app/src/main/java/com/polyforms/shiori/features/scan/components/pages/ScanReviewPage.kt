@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.discoveryTipTarget
+import com.polyforms.shiori.shared.book.FactLogo
 import com.polyforms.shiori.shared.components.styles.ActionFill
 import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
@@ -305,9 +308,14 @@ fun ScanReviewPage(
     // Every way in, under "Ajouter" and under the bar's "+", as every "+ Ajouter" draws them:
     // « Livre », with "En cours" since the book is in hand, then « Livre audio » once its recording
     // exists or is awaited — a reader may hold both — each with its "Ajouter aux envies", which
-    // awaits an edition still to come.
+    // awaits an edition still to come. « Ne pas partager » heads them: ticked, the status touched next
+    // adds the book hidden from friends, who never see it in between. The menu stays open for that
+    // second tap.
     val scanned = if (draft.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
-    val addChoices = addMenuEntries(
+    val addChoices = listOf(
+        MenuEntry.Item(L("Ne pas partager"), "lock", checked = draft.hidden, enabled = canSave, dismisses = false) { draft = draft.copy(hidden = !draft.hidden) },
+        MenuEntry.Divider,
+    ) + addMenuEntries(
         AddMenuSection.of(
             taken = listOf(draft.format),
             wishable = (wishable + scanned).distinct(),
@@ -316,6 +324,7 @@ fun ScanReviewPage(
         ),
         offersReading = draft.format != BookFormat.AUDIOBOOK,
         wanted = wanted.toSet(),
+        allowsWishes = !draft.hidden,
     ) { row, section ->
         val taken = if (section.taken == draft.format) null else section.taken
         when (row) {
@@ -332,14 +341,16 @@ fun ScanReviewPage(
             BookHero(book) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // "Ajouter" white, as the book's page sets its next step, every way in under its menu.
-                    HeroButton(
-                        null,
-                        null,
-                        prominent = true,
-                        menu = if (canSave) addChoices else emptyList(),
-                        menuOnTap = true,
-                        content = { AddLabel(isWorking = working == HeroWork.BOOK) },
-                    ) {}
+                    Box(Modifier.discoveryTipTarget(if (canSave) listOf(DiscoveryTip.HIDE_SCANNED) else emptyList())) {
+                        HeroButton(
+                            null,
+                            null,
+                            prominent = true,
+                            menu = if (canSave) addChoices else emptyList(),
+                            menuOnTap = true,
+                            content = { AddLabel(isWorking = working == HeroWork.BOOK) },
+                        ) {}
+                    }
                     if (wanted.isNotEmpty()) {
                         Row(
                             Modifier.testTag("review-wanted"),
@@ -427,7 +438,7 @@ fun ScanReviewPage(
     }
     if (editsRecommendation) {
         RecommendationSheet(draft.recommendation, onDismiss = { editsRecommendation = false }, isDraft = true) { recommendation ->
-            draft = draft.copy(recommendation = recommendation)
+            draft = draft.correct(recommendation)
             null
         }
     }
@@ -468,9 +479,16 @@ private fun factTiles(
     add(FactTile("language", L("Langue"), draft.language?.label, placeholder = L("Non renseignée"), showsChevron = true, chevronSymbol = "chevron.up.chevron.down", action = onLanguage))
     // Whoever posted a shared screenshot, read off it: corrected or taken away here, recorded on the book once added.
     draft.recommendation?.let { recommendation ->
-        add(FactTile("recommendation", L("Conseillé par"), recommendation.recommenderName ?: recommendation.comment, isWide = true, showsChevron = true, action = onRecommendation))
+        add(FactTile("recommendation", L("Conseillé par"), recommendation.recommenderName ?: recommendation.comment, isWide = true, showsChevron = true, action = onRecommendation, logo = draft.networkLogo))
     }
 }
+
+/** The network the shared screenshot was posted on. Null for one the scan did not recognize. */
+private val BookDraft.networkLogo: FactLogo?
+    get() {
+        val platform = recommendedOn ?: return null
+        return FactLogo(platform.logo ?: return null, platform.label ?: return null)
+    }
 
 /** What the book is and how the reader holds it, as the book's page says it: "Livre · papier". */
 private fun formatValue(book: Book): String =

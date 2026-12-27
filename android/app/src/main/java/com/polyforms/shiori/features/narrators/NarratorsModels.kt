@@ -7,6 +7,7 @@ import com.polyforms.shiori.features.authors.ShelvedPerson
 import com.polyforms.shiori.features.authors.personInitials
 import com.polyforms.shiori.features.series.cardCoverURL
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.FollowedSeries
 import com.polyforms.shiori.shared.InstantSerializer
 import kotlinx.serialization.Serializable
@@ -58,5 +59,8 @@ data class NarratorPage(
 ) {
     val initials: String get() = personInitials(name)
     val facts: PersonFacts get() = PersonFacts(nationality, birthYear, deathYear, biography)
+
+    /** Whether the reader kept a book of theirs: the heart's bubble waits for one. */
+    val keepsABook: Boolean get() = (books + sagas.flatMap { it.volumes }).any { it.status != ReadingStatus.DROPPED }
     val backdropURL: String? get() = (sagas.map { it.cardCoverURL } + books.map { it.coverURL }).firstOrNull { it != null } ?: portraitURL
 }

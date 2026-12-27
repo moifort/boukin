@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.shared.pills
 import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -71,11 +72,7 @@ fun PileBooksScreen(view: ShelvesView, initialGenre: BookGenre? = null, initialR
     ReloadsOnDataChange { load() }
 
     // The pills: the genres left once the reason is picked; none on a genre page.
-    fun genres(): List<BookGenre> {
-        if (view.genre != null) return emptyList()
-        val genres = entries.narrowed(reason, null).genres
-        return if (genres.size > 1) genres else emptyList()
-    }
+    fun genres(): List<BookGenre> = if (view.genre == null) entries.narrowed(reason, null).genres.pills(genre) else emptyList()
     fun selectReason(picked: PileSectionKind?) {
         reason = picked
         // A genre the reason leaves no book in lets go.
@@ -100,8 +97,6 @@ fun PileBooksScreen(view: ShelvesView, initialGenre: BookGenre? = null, initialR
             // Three pages are titled « Livres »: the list they belong to, under it.
             subtitle = L("Pile à lire"),
             pinned = {
-                // "Partager" beside the filter, as the library's "Livres".
-                ShareListsButton()
                 PileReasonMenu(entries.narrowed(null, genre).reasons, reason, ::selectReason)
             },
         )
@@ -134,7 +129,7 @@ fun PileSeriesScreen(view: ShelvesView = ShelvesView(), initialGenre: BookGenre?
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         PileSeriesPage(
             toContinue.filter { (format == null || it.heldFormat == format) && (genre == null || it.genre == genre) },
-            genres(),
+            genres().pills(genre),
             genre,
             viewModel.isLoading,
         ) { action ->

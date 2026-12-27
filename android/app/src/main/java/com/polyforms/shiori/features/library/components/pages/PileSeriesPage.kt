@@ -62,7 +62,7 @@ fun PileSeriesPage(
             horizontalArrangement = Arrangement.spacedBy(13.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp),
         ) {
-            if (genres.size > 1) {
+            if (genres.isNotEmpty()) {
                 fullWidth("pills", inset = 20.dp, contentType = "pills") {
                     Box(Modifier.padding(bottom = 3.dp)) {
                         FilterPills(genres.map { FilterPill(it.name, it.label) }, selectedGenre?.name, { id ->

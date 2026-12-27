@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.wishlist
 
-import com.polyforms.shiori.features.library.ShareListsButton
+import com.polyforms.shiori.features.library.ShareList
+import com.polyforms.shiori.features.library.ShareListButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -70,7 +71,7 @@ fun WishlistScreen(client: WishlistClient = WishlistClient.live) {
             viewModel.isLoading,
             viewModel.errorMessage,
             hasSeries = viewModel.wishlist.series.isNotEmpty(),
-            avatarOf = { known?.avatar(it) },
+            avatarOf = { known?.pillFace(it) },
         ) { action ->
             when (action) {
                 is WishlistAction.OpenEdition -> navigator.push { AwaitedEditionScreen(action.edition) }
@@ -80,15 +81,15 @@ fun WishlistScreen(client: WishlistClient = WishlistClient.live) {
                 is WishlistAction.DropEdition -> scope.launch { viewModel.stopAwaiting(action.edition) }
                 is WishlistAction.SelectGenre -> viewModel.genre = action.genre
                 // The genre picked on the list follows into its pages.
-                is WishlistAction.OpenBooks -> navigator.push { WishlistBooksScreen(viewModel, initialSource = action.source, initialGenre = viewModel.genre) }
-                WishlistAction.OpenAvailableBooks -> navigator.push { WishlistBooksScreen(viewModel, initialGenre = viewModel.genre, initialAvailable = true) }
+                is WishlistAction.OpenBooks -> navigator.push { WishlistBooksScreen(viewModel, initialGenre = viewModel.genre, initialAvailability = action.availability) }
                 WishlistAction.OpenRecommended -> navigator.push { WishlistBooksScreen(viewModel, initialGenre = viewModel.genre, initialOrder = WishlistOrder.RECOMMENDER) }
                 WishlistAction.OpenSeries -> navigator.push { WishlistSeriesScreen(viewModel, initialGenre = viewModel.genre) }
                 WishlistAction.Refresh -> viewModel.load()
             }
         }
-        // The same "Partager" as the library's: its lists, the wish list's "Idées cadeaux" among them.
-        PushedScrollAwayBar(L("Liste d'envies"), bar, onBack = { navigator.pop() }, trailing = { ShareListsButton() })
+        // "Idées cadeaux" sent from the bar, once the whole list, whatever its pill, holds a book a
+        // friend can buy.
+        PushedScrollAwayBar(L("Liste d'envies"), bar, onBack = { navigator.pop() }, trailing = { if (viewModel.wishlist.hasGiftIdeas) ShareListButton(ShareList.WISHLIST) })
     }
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }

@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
+import com.polyforms.shiori.shared.DiscoveryTip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,22 +89,25 @@ fun ScanVolumeScreen(
         Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
             // Drawn again once described: the draft is the page's own state.
             key(describer.release.described) {
-                ScanReviewPage(
-                    lacking.reviewDraft(describer.release, scanned),
-                    ownedCopy = null,
-                    isSaving = viewModel.isSaving,
-                    awaitable = viewModel.awaitable,
-                    loadSubgenres = viewModel::subgenres,
-                    loadVocabulary = viewModel::vocabulary,
-                    sagaVolumes = viewModel.sagaVolumes,
-                    isCataloguingSaga = viewModel.isCataloguingSaga,
-                    wishable = viewModel.wishable,
-                    wanted = viewModel.wanted,
-                    loadRating = com.polyforms.shiori.features.book.CommunityRatingSources.named,
-                    onBack = { navigator.pop() },
-                ) { action ->
-                    perform(action, viewModel, ::confirm) { next ->
-                        navigator.push { ScanVolumeScreen(next, scanned, client, discover, perform) }
+                // Once described: the page drawn again would take the bubble away.
+                DiscoveryTipHost(if (describer.release.described) listOf(DiscoveryTip.HIDE_SCANNED) else emptyList()) {
+                    ScanReviewPage(
+                        lacking.reviewDraft(describer.release, scanned),
+                        ownedCopy = null,
+                        isSaving = viewModel.isSaving,
+                        awaitable = viewModel.awaitable,
+                        loadSubgenres = viewModel::subgenres,
+                        loadVocabulary = viewModel::vocabulary,
+                        sagaVolumes = viewModel.sagaVolumes,
+                        isCataloguingSaga = viewModel.isCataloguingSaga,
+                        wishable = viewModel.wishable,
+                        wanted = viewModel.wanted,
+                        loadRating = com.polyforms.shiori.features.book.CommunityRatingSources.named,
+                        onBack = { navigator.pop() },
+                    ) { action ->
+                        perform(action, viewModel, ::confirm) { next ->
+                            navigator.push { ScanVolumeScreen(next, scanned, client, discover, perform) }
+                        }
                     }
                 }
             }

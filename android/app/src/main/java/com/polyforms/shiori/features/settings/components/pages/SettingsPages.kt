@@ -109,7 +109,9 @@ fun SettingsRow(
     val ink = if (isUnavailable) colors.tertiaryLabel else colors.label
     FormRow(divider = divider, onClick = onClick) {
         val badge = if (isGold) Modifier.background(PremiumGold.gradient, RoundedCornerShape(6.dp)) else Modifier.background(colors.tertiaryFill, RoundedCornerShape(6.dp))
-        Box(Modifier.size(28.dp).then(badge), contentAlignment = Alignment.Center) {
+        // The badge stays level with the top of a subtitle that wraps, not with the middle of the row.
+        val level = if (subtitle != null) Modifier.align(Alignment.Top).padding(top = 12.dp) else Modifier
+        Box(level.size(28.dp).then(badge), contentAlignment = Alignment.Center) {
             // Monochrome like every icon, the glyph in the text's colour, but for the subscription's gold.
             if (logo != null) {
                 Icon(painterResource(logo), null, Modifier.size(17.dp), tint = ink)
@@ -218,7 +220,17 @@ fun SettingsHomePage(
         }
         FormSection(L("Application")) {
             SettingsRow("doc.text.fill", L("Version et nouveautés"), "v$appVersion ($buildNumber)") { onAction(SettingsHomeAction.Open(SettingsDestination.CHANGELOG)) }
-            SettingsRow("envelope.fill", L("Nous écrire"), L("Signaler un problème ou proposer une idée"), divider = false) { onAction(SettingsHomeAction.ShowFeedback) }
+            SettingsRow("envelope.fill", L("Nous écrire"), L("Signaler un problème ou proposer une idée")) { onAction(SettingsHomeAction.ShowFeedback) }
+            // Amazon's own wording, which its Associates programme requires wherever tagged links
+            // are shown: never reworded.
+            SettingsRow(
+                "cart.fill",
+                L("Partenaire Amazon"),
+                L("En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises."),
+                divider = false,
+                trailing = {},
+                onClick = null,
+            )
         }
     }
 }

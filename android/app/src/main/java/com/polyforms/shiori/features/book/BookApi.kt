@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book
 
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.graphql.AddBookMutation
 import com.polyforms.shiori.graphql.BookCoverChoicesQuery
@@ -87,6 +88,11 @@ data class BookDraft(
      * input: it is recorded once the book exists, as the book page records it.
      */
     val recommendation: BookRecommendation? = null,
+    /**
+     * The network the shared screenshot was posted on, drawn beside whoever posted it. Never sent:
+     * the server read it and kept it with the account.
+     */
+    val recommendedOn: SocialPlatform? = null,
     val status: ReadingStatus = ReadingStatus.TO_READ,
     val startedAt: Instant? = null,
     val finishedAt: Instant? = null,
@@ -97,6 +103,15 @@ data class BookDraft(
     /** The screen the book is added from, recorded once on the new record. */
     val origin: BookOrigin? = null,
 ) {
+    /**
+     * Lands the recommendation as the reader corrected it. Somebody else named is not the account
+     * of the screenshot: its network goes with it.
+     */
+    fun correct(corrected: BookRecommendation?): BookDraft = copy(
+        recommendation = corrected,
+        recommendedOn = recommendedOn.takeIf { corrected?.recommenderName == recommendation?.recommenderName },
+    )
+
     val asInput: NewBookInput
         get() = NewBookInput(
             authors = authors.ifEmpty { null }.present(),

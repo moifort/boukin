@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.people
 
+import com.polyforms.shiori.shared.CoverImages
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,8 +33,13 @@ class KnownPeople(private val scope: CoroutineScope, private val client: KnownPe
     private var refreshing: Job? = null
     private var writing: Job? = null
 
-    /** The server answered since the account opened. */
-    private var hasAnswered = false
+    /** When the server last answered since the account opened, in milliseconds. */
+    private var answeredAt: Long? = null
+
+    /** The pictures the accounts' pages showed, and when. */
+    private val shownPictures = mutableMapOf<String, ShownPicture>()
+
+    private class ShownPicture(val url: String?, val at: Long)
 
     /**
      * The names a page looks for, and those among them the server answered without: a former
@@ -49,7 +55,8 @@ class KnownPeople(private val scope: CoroutineScope, private val client: KnownPe
         refreshing = null
         this.accountID = accountID
         heldPortraits.clear()
-        hasAnswered = false
+        answeredAt = null
+        shownPictures.clear()
         sought.clear()
         strangers.clear()
         people = accountID?.let(client::read).orEmpty()
@@ -81,11 +88,44 @@ class KnownPeople(private val scope: CoroutineScope, private val client: KnownPe
         return people.firstOrNull { it.id == key && !it.isAccount }?.avatar
     }
 
-    /** For a page that draws the faces of these names: asks the server once a session, and again for somebody it was not asked about yet. */
-    fun recognize(names: List<String?>): Job? {
+    /**
+     * The face on a cover's pill, which has only this list to draw it from: an account wears its
+     * picture there, where a book's « Commentaires » reads the one its page last found.
+     */
+    fun pillFace(name: String?): AccountAvatar? {
+        val key = name?.let(KnownPerson::key)
+        val account = people.firstOrNull { it.id == key && it.isAccount } ?: return avatar(name)
+        return account.pictureURL?.let(AccountAvatar::Photo)
+    }
+
+    /**
+     * The picture an account's page just showed, found by its first lookup or picked by the reader:
+     * its pills wear it at once, without asking the server again.
+     */
+    fun keepPicture(url: String?, name: String) {
+        val key = KnownPerson.key(name)
+        shownPictures[key] = ShownPicture(url, System.currentTimeMillis())
+        val account = people.firstOrNull { it.id == key && it.isAccount } ?: return
+        if (account.pictureURL == url) return
+        people = people.map { if (it === account) it.copy(pictureURL = url) else it }
+        // The same picture under a new signature is not worth a write.
+        if (account.pictureURL?.let(CoverImages::key) != url?.let(CoverImages::key)) keep()
+    }
+
+    /** Whether one of these names wears a picture whose link may have expired. */
+    private fun holdsOldLink(keys: Set<String>, now: Long): Boolean {
+        val answered = answeredAt ?: return false
+        return now - answered > LINK_LIFETIME && people.any { it.pictureURL != null && it.id in keys }
+    }
+
+    /**
+     * For a page that draws the faces of these names: asks the server once a session, again for
+     * somebody it was not asked about yet, and for an account's picture once its link is old.
+     */
+    fun recognize(names: List<String?>, now: Long = System.currentTimeMillis()): Job? {
         val keys = names.mapNotNull { it?.let(KnownPerson::key)?.ifEmpty { null } }.toSet()
         val unknown = keys - people.map { it.id }.toSet()
-        if (keys.isEmpty() || (hasAnswered && strangers.containsAll(unknown))) return null
+        if (keys.isEmpty() || (answeredAt != null && strangers.containsAll(unknown) && !holdsOldLink(keys, now))) return null
         sought += unknown
         return refresh()
     }
@@ -111,7 +151,7 @@ class KnownPeople(private val scope: CoroutineScope, private val client: KnownPe
      * request left is not in its answer yet, and stays.
      */
     private fun adopt(fetched: List<KnownPerson>, start: Long) {
-        hasAnswered = true
+        answeredAt = System.currentTimeMillis()
         val known = people.associateBy { it.id }
         val answered = fetched.map { it.id }.toSet()
         strangers += sought - answered
@@ -120,7 +160,9 @@ class KnownPeople(private val scope: CoroutineScope, private val client: KnownPe
         people = fetched.map { person ->
             val kept = known[person.id]
             val isRecent = kept != null && isNew(kept)
+            val shown = shownPictures[person.id]?.takeIf { person.isAccount && it.at >= start }
             person.copy(
+                pictureURL = if (shown != null) shown.url else person.pictureURL,
                 lastChosen = kept?.lastChosen,
                 portrait = heldPortraits.remove(person.id) ?: kept?.portrait,
                 recommended = if (isRecent) maxOf(person.recommended, kept!!.recommended) else person.recommended,
@@ -139,5 +181,10 @@ class KnownPeople(private val scope: CoroutineScope, private val client: KnownPe
             previous?.join()
             client.write(kept, account)
         }
+    }
+
+    private companion object {
+        /** How long a picture's link is sure to open it: the server never hands out one with less left. */
+        const val LINK_LIFETIME = 15 * 60 * 1000L
     }
 }

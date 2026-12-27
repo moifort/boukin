@@ -87,13 +87,15 @@ val ReleaseFormat.bookFormat: BookFormat get() = if (this == ReleaseFormat.AUDIO
  * book, a book's page, a scan — so they all read the same. A row says nothing of the format: its
  * section's title does. [offersReading] adds "En cours" to the book's section (the scan, whose
  * book is in hand); [wished] are the formats already on the wish list, their row ticked and idle.
- * The iOS `AddMenuSections`.
+ * [allowsWishes] is false while the book is being added without being shared: friends see the wishes,
+ * so a wish cannot keep that promise and its row is idle. The iOS `AddMenuSections`.
  */
 fun addMenuEntries(
     sections: List<AddMenuSection>,
     offersReading: Boolean = false,
     wished: Set<ReleaseFormat> = emptySet(),
     wanted: Set<ReleaseFormat> = emptySet(),
+    allowsWishes: Boolean = true,
     onChoose: (AddMenuRow, AddMenuSection) -> Unit,
 ): List<MenuEntry> = buildList {
     sections.forEachIndexed { index, section ->
@@ -120,7 +122,7 @@ fun addMenuEntries(
                         else -> "bookmark"
                     },
                     subtitle = if (alreadyWanted) L("Déjà dans vos envies") else null,
-                    enabled = !isWished,
+                    enabled = !isWished && allowsWishes,
                 ) { onChoose(wishRow, section) },
             )
         }

@@ -2,6 +2,7 @@
 
 package com.polyforms.shiori.features.friends
 
+import java.text.Collator
 import com.polyforms.shiori.features.library.components.pages.BookVerdict
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.Book
@@ -44,6 +45,9 @@ data class Friend(
     val avatar: AccountAvatar get() = avatarOf(avatarHero, avatarColor)
 
     val displayName: String get() = firstName ?: L("Un lecteur")
+    /** The last time anything moved on the shelf they share. Null for a friend who shares no book. */
+    val lastActiveAt: Instant? get() = recentActivity.maxOfOrNull { it.date }
+
     val initials: String get() = displayName.split(" ").take(2).mapNotNull { it.firstOrNull() }.joinToString("").uppercase()
 
     companion object {
@@ -60,6 +64,19 @@ data class Friend(
         )
     }
 }
+
+/**
+ * The friend whose shelf moved last first, as the Amis tab lines them up; those with nothing dated
+ * close the row, by name. The server answers them by first name, which the sheets that pick a
+ * friend keep.
+ */
+val List<Friend>.latestActiveFirst: List<Friend>
+    get() {
+        val names = Collator.getInstance()
+        return sortedWith(
+            compareByDescending<Friend> { it.lastActiveAt ?: Instant.MIN }.thenComparator { left, right -> names.compare(left.displayName, right.displayName) },
+        )
+    }
 
 /** A friend's statistics page: their figures and their years read, counted on the books they share only. */
 @Serializable
