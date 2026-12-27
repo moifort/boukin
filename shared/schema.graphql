@@ -4009,6 +4009,11 @@ type Mutation {
   """
   addAudibleSeriesVolume(
     """
+    Whether the reader keeps the volume from their friends, from the moment it is catalogued. Absent, it is shared.
+    """
+    hidden: Boolean
+
+    """
     Beside a bare saga key: the edition the saga screen was opened on. `BAD_USER_INPUT` when neither names an edition.
     """
     language: BookLanguage @deprecated(reason: "The series id names the edition. Read only beside a bare saga key, which builds older than the edition ids send.")
@@ -4052,6 +4057,11 @@ type Mutation {
     How the reader takes it in. Defaults to the friend's own format. Across the line between a recording and a printed book, the running time, narrators and page count are left behind.
     """
     format: BookFormat
+
+    """
+    Whether the reader keeps the copy from their own friends, from the moment it is catalogued. Absent, it is shared.
+    """
+    hidden: Boolean
     status: CopiedStatus!
 
     """The friend"""

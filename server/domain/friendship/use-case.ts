@@ -876,7 +876,10 @@ export namespace FriendshipUseCase {
    *  running time and narrators say nothing of a printed book, a page count
    *  nothing of a recording — and the volume moves to the saga of its format.
    *  A printed book taken heard takes its narrators, running time and cover
-   *  from the recording Audible sells, when it sells one. */
+   *  from the recording Audible sells, when it sells one.
+   *
+   *  `hidden` catalogues the copy not shared from its first write, so none of
+   *  the reader's own friends sees it in between. */
   export const copyBook = async (
     userId: UserId,
     friendId: UserId,
@@ -884,6 +887,7 @@ export namespace FriendshipUseCase {
     status: CopiedStatus,
     format?: BookFormat,
     media?: BookMedium[],
+    hidden = false,
   ): Promise<Book | 'not-found' | 'already-owned'> => {
     const source = await book(userId, friendId, bookId)
     if (!source) return 'not-found'
@@ -922,6 +926,7 @@ export namespace FriendshipUseCase {
       // included, so the copy shows what the reader saw on their shelf.
       publishedCoverUrl: recording?.coverUrl ?? coverSourcesOf(source).publishedCoverUrl,
       status,
+      hidden,
       recommendation: firstName ? { recommenderName: PersonName(firstName) } : undefined,
       origin: {
         kind: 'friend',

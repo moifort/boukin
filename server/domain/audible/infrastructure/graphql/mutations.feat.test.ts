@@ -15,6 +15,8 @@ mock.module('~/system/object-store', () => ({
 }))
 
 let items: AudibleItem[] = []
+/** What the store sells, which a search answers whole. */
+let catalogue: AudibleItem[] = []
 let libraryFails: Error | undefined
 let licenseDenied = false
 const savedPositions: unknown[] = []
@@ -38,6 +40,11 @@ mock.module('~/domain/audible/infrastructure/audible-api', () => ({
     if (libraryFails) throw libraryFails
     return { items, credentials }
   },
+  product: async (credentials: unknown, asin: string) => ({
+    item: catalogue.find((item) => item.asin === asin),
+    credentials,
+  }),
+  search: async (credentials: unknown) => ({ items: catalogue, credentials }),
   // Nobody has stopped anywhere: the statuses under test come off the library.
   lastPositions: async (credentials: unknown) => ({ positions: [], credentials }),
   landingUrlOf: (marketplace: string) => `https://www.amazon.${marketplace}/ap/maplanding`,
@@ -85,9 +92,12 @@ const anItem = (overrides: Partial<AudibleItem> = {}): AudibleItem =>
     ...overrides,
   }) as AudibleItem
 
+let fake = resetFakeFirestore()
+
 beforeEach(() => {
-  resetFakeFirestore()
+  fake = resetFakeFirestore()
   items = []
+  catalogue = []
   libraryFails = undefined
   licenseDenied = false
   savedPositions.length = 0
@@ -336,6 +346,64 @@ describe('importing through the API', () => {
     const result = await execute('mutation { importAudibleBooks(asins: ["B002V1OF70"]) { id } }')
 
     expect(codeOf(result)).toBe('AUDIBLE_NOT_CONNECTED')
+  })
+})
+
+describe('adding a volume of a saga heard through the API', () => {
+  const saga = 'chronique-du-tueur-de-roi--patrick-rothfuss--audio'
+  const add = (hidden = '') =>
+    execute(
+      `mutation { addAudibleSeriesVolume(seriesId: "${saga}~fr", volume: 2${hidden}) { title status hidden } }`,
+    )
+
+  beforeEach(async () => {
+    await connect()
+    fake.seed('series', `${saga}~fr`, {
+      id: `${saga}~fr`,
+      saga,
+      language: 'fr',
+      name: 'Chronique du tueur de roi',
+      author: 'Patrick Rothfuss',
+      catalogedAt: new Date('2026-09-19T10:00:00.000Z'),
+      volumes: [
+        {
+          number: 2,
+          title: 'The Wise Man’s Fear',
+          kind: 'main',
+          titles: { fr: 'La Peur du sage' },
+        },
+      ],
+    })
+    catalogue = [
+      anItem({
+        asin: 'B00X57B4KE',
+        title: 'La Peur du sage',
+        language: 'french',
+        series: { name: 'Chronique du tueur de roi', position: 2 },
+      }),
+    ]
+  })
+
+  test('catalogues it hidden from its first write when asked', async () => {
+    const result = await add(', hidden: true')
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.addAudibleSeriesVolume).toEqual({
+      title: 'La Peur du sage',
+      status: 'TO_READ',
+      hidden: true,
+    })
+  })
+
+  test('shares it when nothing is said', async () => {
+    const result = await add()
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.addAudibleSeriesVolume).toEqual({
+      title: 'La Peur du sage',
+      status: 'TO_READ',
+      hidden: false,
+    })
   })
 })
 

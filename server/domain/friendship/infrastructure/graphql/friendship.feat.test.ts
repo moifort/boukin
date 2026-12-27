@@ -894,6 +894,24 @@ describe("taking a book off a friend's shelf", () => {
     expect(result.data?.addFriendBook).toMatchObject({ status: 'READ' })
   })
 
+  // "Ne pas partager" ticked in the menu: the copy is never seen in between.
+  test('catalogues it hidden from the first write when asked, shared otherwise', async () => {
+    const dune = idOf(await addBook(alice, 'title: "Dune"'))
+    const hyperion = idOf(await addBook(alice, 'title: "Hyperion"'))
+    await befriend()
+
+    const kept = await as(bob)(
+      `mutation { addFriendBook(userId: "alice", bookId: "${dune}", status: TO_READ, hidden: true) { hidden } }`,
+    )
+    const shared = await as(bob)(
+      `mutation { addFriendBook(userId: "alice", bookId: "${hyperion}", status: TO_READ) { hidden } }`,
+    )
+
+    expect(kept.errors).toBeUndefined()
+    expect(kept.data?.addFriendBook).toEqual({ hidden: true })
+    expect(shared.data?.addFriendBook).toEqual({ hidden: false })
+  })
+
   // A reader who never listens takes a friend's recording as a book.
   test("takes it in the reader's format, leaving the other medium's facts behind", async () => {
     const heard = idOf(
