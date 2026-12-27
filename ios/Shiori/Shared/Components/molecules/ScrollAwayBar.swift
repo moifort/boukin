@@ -18,7 +18,9 @@ extension View {
         modifier(ScrollAwayBar(title: title, subtitle: subtitle, trailing: EmptyView()))
     }
 
-    /// The same bar with the page's buttons on the right, the avatar last.
+    /// The same bar with the page's buttons on the right, the avatar last: a
+    /// tab's own page. Such a page adds no item of its own to the bar, so that
+    /// the bar sent away holds nothing and leaves its touches to the page.
     func scrollAwayBar<Trailing: View>(
         _ title: String,
         subtitle: String? = nil,
@@ -54,7 +56,7 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
             // The bar stays clear over the top of the page, as the TV app's
             // does. Called back further down, its name would sit on a rail's
             // title: the page then blurs under it, never darkened.
-            .scrollBarGround(bar)
+            .scrollBarGround(bar, leavesWhole: Trailing.self != EmptyView.self)
             .toolbar {
                 ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
                 ToolbarItem(placement: .topBarLeading) {
@@ -91,15 +93,18 @@ extension View {
     /// The page blurred under a bar that scrolls away, only while the bar is
     /// called back over the page: at the top the bar stays clear. `always`
     /// keeps the blur wherever the page is, for a page without a hero.
+    /// `leavesWhole` says every item of the bar is a `ScrollBarItem`: sent
+    /// away, the bar then lets the finger reach the page under it.
     /// Read in a modifier of its own, so a call of the bar rebuilds only it.
-    func scrollBarGround(_ bar: ScrollBarState, always: Bool = false) -> some View {
-        modifier(ScrollBarGround(bar: bar, always: always))
+    func scrollBarGround(_ bar: ScrollBarState, always: Bool = false, leavesWhole: Bool = false) -> some View {
+        modifier(ScrollBarGround(bar: bar, always: always, leavesWhole: leavesWhole))
     }
 }
 
 private struct ScrollBarGround: ViewModifier {
     let bar: ScrollBarState
     let always: Bool
+    let leavesWhole: Bool
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
@@ -113,6 +118,7 @@ private struct ScrollBarGround: ViewModifier {
         content
             .scrollEdgeEffectStyle(light ? .hard : .soft, for: .top)
             .scrollEdgeEffectHidden(light ? !bar.isOffTop : !always && !bar.coversPage, for: .top)
+            .background { NavigationBarTouches(passThrough: leavesWhole && !bar.isCalled) }
     }
 }
 

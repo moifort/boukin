@@ -33,12 +33,13 @@ struct RailCardsFitTests {
                 releases: UpcomingRelease.releasedPreviews, narrator: [.preview], format: nil
             ),
             moves: NewsFeedLayout.friendSections(events: FeedEvent.previews).flatMap(\.moves),
+            liked: FeedEvent.likedPreviews,
             upcoming: UpcomingRelease.previews,
             today: .now,
             calendar: .current
         )
         let slot = Self.railSlot(onPhone: phoneWidth)
-        let items = shelves.loves + shelves.series
+        let items = shelves.liked + shelves.series
         #expect(!items.isEmpty)
         for item in items {
             #expect(width(of: NewsLargeCard(item: item) { _ in }, in: slot, size: size) <= slot)

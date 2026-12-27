@@ -5,6 +5,8 @@ import SwiftUI
 struct GenreInsightsScreen: View {
     /// Holds the figures and their snapshot.
     let model: StatisticsViewModel
+    /// The genre to explore whose page is open.
+    @State private var explored: BookGenre?
 
     @Environment(\.dismiss) private var dismissPresentation
     @Environment(\.detailClosing) private var closing
@@ -17,7 +19,9 @@ struct GenreInsightsScreen: View {
         // A ZStack: a Group would run `.task` again for each branch shown.
         ZStack {
             if let insights = model.genres {
-                GenreInsightsPage(insights: insights, books: model.years?.flatMap(\.books) ?? [])
+                GenreInsightsPage(insights: insights, books: model.years?.flatMap(\.books) ?? []) {
+                    explored = $0
+                }
             } else if let errorMessage = model.genresError {
                 EmptyState.failure("Genres indisponibles", message: errorMessage) { await reload() }
                     .navigationTitle("Genres lus")
@@ -35,6 +39,7 @@ struct GenreInsightsScreen: View {
                 }
             }
         }
+        .pushesDetail(item: $explored) { GenreScreen(genre: $0) }
         .refreshable { await reload() }
         .task { await reload() }
         .reloadsOnDataChange { await reload() }

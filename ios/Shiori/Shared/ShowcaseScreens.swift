@@ -43,9 +43,36 @@ extension Showcase {
                 .reduce(into: [String]()) { names, name in if !names.contains(name) { names.append(name) } }
                 .map { NarratorRow(key: narratorKey($0), name: $0) },
             // A reader who scanned accounts: the « Influenceurs » row shows.
-            influencerCount: 12
+            influencerCount: 12,
+            shareLists: view == ShelvesView() ? shareLists : []
         )
     }
+
+    /// The lists to send a friend, each with nine covers as the server picks
+    /// them: the gift ideas from books the reader does not hold.
+    static let shareLists: [ShareListSummary] = {
+        func summary(_ list: ShareList, _ books: [Book], count: Int? = nil) -> ShareListSummary {
+            ShareListSummary(
+                list: list, count: count ?? books.count,
+                books: books.prefix(9).map { SharedBook(coverURL: $0.coverURL) }
+            )
+        }
+        let gifts: [(String, String)] = [
+            ("horde-du-contrevent", "La Horde du Contrevent"), ("murderbot", "Journal d'un AssaSynth"),
+            ("leviathan", "L'Éveil du Léviathan"), ("main-gauche-nuit", "La Main gauche de la nuit"),
+            ("depossedes", "Les Dépossédés"), ("rama", "Rendez-vous avec Rama"), ("ender", "La Stratégie Ender"),
+            ("station-eleven", "Station Eleven"), ("morning-star", "Morning Star"),
+        ]
+        let read = shelved.filter { $0.status == .read && $0.coverURL != nil }
+        return [
+            ShareListSummary(
+                list: .wishlist, count: 12,
+                books: gifts.map { SharedBook(coverURL: cover($0.0)) }
+            ),
+            summary(.loved, shelved.filter { $0.status != .dropped && isLoved($0) && $0.coverURL != nil }),
+            summary(.readLastYear, read.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }, count: 34),
+        ]
+    }()
 
     /// The pile in sections, cut as the server cuts it: the history judges,
     /// the view narrows what is offered. No award winner, the showcase keeping
@@ -421,6 +448,14 @@ extension Showcase {
     /// server counts them.
     static var dashboard: Dashboard {
         let year = calendar.component(.year, from: .now)
+        // A shelf just begun (`-showcase-few-books`): two read, one open, four
+        // on the pile, no saga.
+        let shelf = Self.books
+        func first(_ count: Int, _ status: ReadingStatus) -> [Book] {
+            Array(shelf.filter { $0.status == status && $0.format == .book }.prefix(count))
+        }
+        let books: [Book] = hasFewBooks ? first(2, .read) + first(1, .reading) + first(4, .toRead) : shelf
+        let sagas: [Saga] = hasFewBooks ? [] : Self.sagas
         let read = books.filter { $0.status == .read }
         func finishedYear(_ book: Book) -> Int? { book.finishedAt.map { calendar.component(.year, from: $0) } }
         let thisYear = read.filter { finishedYear($0) == year }

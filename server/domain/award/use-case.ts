@@ -37,6 +37,7 @@ import {
   type AwardWorkKey,
 } from '~/domain/award/types'
 import { BookQuery } from '~/domain/book/query'
+import type { Book, Genre } from '~/domain/book/types'
 import { todayOf } from '~/domain/discovery/business-rules'
 import { RELEASE_FORMATS, type ReleaseFormat } from '~/domain/discovery/types'
 import { watchOf } from '~/domain/release/business-rules'
@@ -62,31 +63,25 @@ export namespace AwardUseCase {
     format: ReleaseFormat,
     appLanguage: Language,
     now = new Date(),
-  ): Promise<AwardSection[]> => {
-    const [books, dismissed] = await Promise.all([
-      BookQuery.shelf(userId),
-      AwardQuery.dismissedKeys(userId),
-    ])
-    const genres = genresOf(books).slice(0, MAX_AWARD_SECTIONS)
-    if (genres.length === 0) return []
-    const works = await latestWorksOf([
-      ...new Set(genres.flatMap((genre) => AWARDS_BY_GENRE[genre] ?? [])),
-    ])
-    const editions = await editionsOf(works, userId, appLanguage)
-    const today = todayOf(now)
-    const shown = works.flatMap((work) => {
-      const base = viewOf(work, format, appLanguage, editions, today)
-      const view = { ...base, inLibrary: isInLibrary(work, base.watch?.found, books) }
-      return dismissed.has(work.key) || isHeld(work, format, view.watch?.found, books) ? [] : [view]
-    })
-    const picked = genres.map((genre) => ({
-      genre,
-      winners: shown
-        .filter((view) => sectionGenreOf(view.work, genres) === genre)
-        .slice(0, RECENT_COUNT),
-    }))
-    return picked.filter((section) => section.winners.length > 0)
-  }
+  ): Promise<AwardSection[]> =>
+    sectionsOf(
+      userId,
+      (books) => genresOf(books).slice(0, MAX_AWARD_SECTIONS),
+      format,
+      appLanguage,
+      now,
+    )
+
+  /** One genre's section, whether or not the reader reads it: none for a genre
+   *  without awards, without a read, or whose latest winners they all hold. */
+  export const sectionOf = async (
+    userId: UserId,
+    genre: Genre,
+    format: ReleaseFormat,
+    appLanguage: Language,
+    now = new Date(),
+  ): Promise<AwardSection[]> =>
+    AWARDS_BY_GENRE[genre] ? sectionsOf(userId, () => [genre], format, appLanguage, now) : []
 
   /** Describe one winner's edition for its page, as its release, in one
    *  format and the app's language: `not-found` for a novel no ceremony
@@ -191,6 +186,41 @@ export namespace AwardUseCase {
   }
 }
 
+/** The sections of the genres picked from the library, in their order: the
+ *  winners of their awards' latest ceremony the reader neither holds nor
+ *  turned down. */
+const sectionsOf = async (
+  userId: UserId,
+  genresIn: (books: readonly Book[]) => Genre[],
+  format: ReleaseFormat,
+  appLanguage: Language,
+  now: Date,
+): Promise<AwardSection[]> => {
+  const [books, dismissed] = await Promise.all([
+    BookQuery.shelf(userId),
+    AwardQuery.dismissedKeys(userId),
+  ])
+  const genres = genresIn(books)
+  if (genres.length === 0) return []
+  const works = await latestWorksOf([
+    ...new Set(genres.flatMap((genre) => AWARDS_BY_GENRE[genre] ?? [])),
+  ])
+  const editions = await editionsOf(works, userId, appLanguage)
+  const today = todayOf(now)
+  const shown = works.flatMap((work) => {
+    const base = viewOf(work, format, appLanguage, editions, today)
+    const view = { ...base, inLibrary: isInLibrary(work, base.watch?.found, books) }
+    return dismissed.has(work.key) || isHeld(work, format, view.watch?.found, books) ? [] : [view]
+  })
+  const picked = genres.map((genre) => ({
+    genre,
+    winners: shown
+      .filter((view) => sectionGenreOf(view.work, genres) === genre)
+      .slice(0, RECENT_COUNT),
+  }))
+  return picked.filter((section) => section.winners.length > 0)
+}
+
 /** The releases of these works in French, in every format, whose translation
  *  is looked up together. */
 const translationIdentitiesOf = (works: readonly AwardedWork[]): ReleaseIdentity[] =>
@@ -224,7 +254,7 @@ const editionsOf = async (
     RELEASE_FORMATS.map((format) => watchKeyOf(work, format, appLanguage)),
   )
   const [releases, awaited] = await Promise.all([
-    ReleaseQuery.byKeys(keys),
+    ReleaseQuery.sparseByKeys(keys),
     AwaitedEditionQuery.byUser(userId),
   ])
   return {

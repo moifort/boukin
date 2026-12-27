@@ -8,7 +8,7 @@ import { BookLanguageEnum, GenreEnum } from '~/domain/book/infrastructure/graphq
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import { ReleaseType, releaseViewFor } from '~/domain/release/infrastructure/graphql/types'
 import { builder } from '~/domain/shared/graphql/builder'
-import { releaseShownOf } from '~/domain/suggestion/business-rules'
+import { BOOKS_FOR_A_SELECTION, releaseShownOf } from '~/domain/suggestion/business-rules'
 import type {
   MonthlyDiscoveries,
   SuggestionReference,
@@ -248,6 +248,16 @@ export const MonthlyDiscoveriesType = builder
           'Nothing in the library rated, loved, dropped or dismissed: no selection is made until ' +
           'the reader rates a book, so the app asks for one instead of waiting.',
         resolve: (discoveries) => discoveries.needsRatings,
+      }),
+      booksNeeded: t.int({
+        description:
+          'How many books the library still lacks for a selection to be made, read or not: ten ' +
+          'for an empty one, 0 once it holds ten. The app counts them down on the home page.',
+        resolve: (discoveries) => discoveries.booksNeeded,
+      }),
+      booksRequired: t.int({
+        description: 'How many books a library holds before a selection is made from it.',
+        resolve: () => BOOKS_FOR_A_SELECTION,
       }),
     }),
   })

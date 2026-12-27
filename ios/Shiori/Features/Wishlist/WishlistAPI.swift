@@ -30,6 +30,10 @@ enum WishlistAPI {
     /// author's works, or scanned and not added.
     @discardableResult
     static func wish(_ draft: BookDraft, origin: Wish.Origin, label: String? = nil) async throws -> Wish {
+        #if DEBUG
+        // The showcase reaches no server: any wish answers.
+        if Showcase.isOn, let wish = Wishlist.preview.wishes.first { return wish }
+        #endif
         let book = ShioriGraphQL.WishedBookInput(
             authors: GraphQLHelpers.graphQLNullable(draft.authors.isEmpty ? nil : draft.authors),
             coverUrl: GraphQLHelpers.graphQLNullable(draft.coverURL?.absoluteString),
@@ -63,6 +67,10 @@ enum WishlistAPI {
     /// Wishes for a book seen on a friend's shelf: the server re-reads it.
     @discardableResult
     static func wish(friendId: String, bookId: String, format: ReleaseFormat? = nil) async throws -> Wish {
+        #if DEBUG
+        // The showcase reaches no server: any wish answers.
+        if Showcase.isOn, let wish = Wishlist.preview.wishes.first { return wish }
+        #endif
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.WishFriendBookMutation(
@@ -77,6 +85,9 @@ enum WishlistAPI {
     }
 
     static func remove(id: String) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.RemoveWishMutation(id: id),

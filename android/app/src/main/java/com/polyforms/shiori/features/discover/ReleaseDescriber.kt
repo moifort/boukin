@@ -10,6 +10,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Whether the server said where a release is sold: not yet, never (the description failed), or yes, a store named or not. */
+enum class StoreAnswer { WAITING, FAILED, ANSWERED }
+
 /**
  * Asks the server to describe a release when its page opens, and keeps the release it answers for
  * the page to draw: the same record its list showed, completed. A release described already is not
@@ -29,6 +32,10 @@ class ReleaseDescriber(release: Release, private val describeRelease: suspend ()
         private set
     private var inFlight = false
 
+    /** What is known of where it is sold, which only the description may say. */
+    var storeAnswer by mutableStateOf(if (release.described) StoreAnswer.ANSWERED else StoreAnswer.WAITING)
+        private set
+
     suspend fun describe() {
         if (release.described || inFlight) return
         inFlight = true
@@ -39,8 +46,12 @@ class ReleaseDescriber(release: Release, private val describeRelease: suspend ()
             }
             try {
                 release = describeRelease()
+                storeAnswer = StoreAnswer.ANSWERED
             } catch (error: Throwable) {
-                if (!isCancellation(error) && (error as? ApiError)?.opensSubscription != true) reportError(error)
+                if (!isCancellation(error)) {
+                    storeAnswer = StoreAnswer.FAILED
+                    if ((error as? ApiError)?.opensSubscription != true) reportError(error)
+                }
             } finally {
                 announce.cancel()
                 inFlight = false

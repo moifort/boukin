@@ -300,9 +300,12 @@ A refresh that fails over a snapshot on screen is reported, never shown.
 `KnownPeople` lives in `AuthRoot` and reaches the sheets that ask for a name through the
 environment, and to every place that draws a name with a face (a book's « Commentaires », the
 wishlist's « Conseillés »): `avatar(of:)` answers the face the shortcut wears, so the two never
-differ. One file per account; the server is asked behind it each time a sheet shows them, and once
-a session by a page that draws one (`recognize`). The portrait of a contact picked for a name is
-kept in that file and never sent: the server knows a name, not a photo.
+differ. A cover's pill asks `pillFace(of:)` instead, which gives an account its picture too: a
+bubble reads that one from the account's page, a pill has nowhere else to look, and the page hands
+back the picture it finds or the reader picks (`keepPicture`). One file per account; the server is
+asked behind it each time a sheet shows them, and once a session by a page that draws one
+(`recognize`), again once an account's picture link is old enough to have expired. The portrait of a
+contact picked for a name is kept in that file and never sent: the server knows a name, not a photo.
 
 ## Home Screen widgets
 
@@ -544,7 +547,11 @@ Previews check how a view looks; unit tests check what the app decides. They do 
 - **Sections stay simple** (base rules, for now): a section's header is its title alone, with
   no subtitle under it; a rail of covers shows the covers alone, with no title or author under
   them (what a cover must say, a date for instance, sits in its foot); and a section with
-  nothing to show is not drawn at all — no empty card in its place.
+  nothing to show is not drawn at all — no empty card in its place. One exception: a section
+  that stays empty until the reader does something keeps its title over a card where they do it,
+  in place (Découvrir's favourite authors and narrators while none has a heart: portraits to
+  heart, `MissingFavoriteShelf`). The server says when and whom, never the emptiness alone, and
+  the card stays until the next visit once used.
 - **Icons beside a title and description sit at the top** (`HStack(alignment: .top)`), never
   centred.
 - **No hint text under sections** — no `footer:` caption explaining a picker. A message that
@@ -558,6 +565,23 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   A text-only item never moves into the iPhone Duo's vertical bar. Close or cancel is
   `.cancellationAction`, confirm is `.confirmingAction` (pinned trailing from iOS 27, so it
   heads the Duo's vertical bar and never overflows).
+- **A bar that scrolls away takes no touch while it shows nothing.** A clear navigation bar still
+  takes every tap on its width, and sends the page to its top. The home and the tabs' own pages
+  let them through (`scrollBarGround(leavesWhole:)`, `NavigationBarTouches`), because every item
+  of their bar leaves with it. A bar that keeps a button (Back, a filter, the sidebar's) keeps
+  its touches: `leavesWhole` stays off there.
+- **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): a flat blur without a
+  rim or a shadow, never glass, an arrow on the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
+  page, the reader who uses the feature already included, until « Compris » is pressed; one an
+  opening, one on the screen. Where the button opens a page of its own (the home's figures), using
+  it is worth « Compris ». The button says it is there with `.discoveryTipTarget([.tip])`,
+  empty when what the bubble says would not be true of it; the Screen shows it with
+  `.discoveryTips([.tip])`, outside its `.toolbar`. A plain button of the bar is found by its
+  titles (`barButton:`), never by its accessibility identifier, which exists only while
+  something drives the app: a bubble in the bar is checked on the iPhone, not only on a driven
+  simulator. A bubble whose feature ends in a
+  notification adds « Activer les alertes » while iOS was never asked. Off in the showcase, but
+  for its `tip-…` screens, and in the end-to-end runs.
 - **Every round or capsule action button uses `ActionButtonStyle`** (`.actionPrimary` white,
   `.actionGlass` glass, `.actionRound()`, `.actionWide` across a sheet, `.heroProminent`), never
   `.glassProminent`, `.glass`, `.borderedProminent` or a hand-made `glassEffect` capsule: one
@@ -571,6 +595,18 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   a bell to follow, a slashed eye for « Pas intéressé » — only its fill says the state: glass
   off, white on. Never a slashed variant for the off state. It turns over at once, and shakes
   back if the server refuses. VoiceOver says the action.
+  Every eye takes away what it belongs to, so "+ Ajouter" leaves and it widens into « Masqué »
+  (`ActionToggle.Hiding`): the white fill drains over the glass for 5 s, a second tap takes it
+  back, and then the hero's page or the large card leaves its line, a book's own page closes. It
+  drains only while in sight, no sheet over it, never under VoiceOver or Switch Control; leaving
+  the tab drops the book at once. Refused by the server, even after it left, the book comes back. A new eye passes `hiding`.
+  A choice made of "+ Ajouter" does the same on the hero and on a large card, the other way:
+  the eye leaves, the capsule says the choice in words and the white fills it from the leading
+  edge (`AddMenuButton(leaving:)`, `LeavingFill`), then the page or the card goes. A second tap
+  undoes it at once, without the dialog. Adding fills, hiding drains, never the reverse. Only a
+  choice made here counts down, never what the server already said of the book; the row stays
+  on screen through the reload its own write sets off (`keeping(_:asIn:)`). A book's own page
+  keeps the dialog and closes on nothing.
 - **A button that needs no answer acts at once**. Adding to a list,
   watching (« Guetter »), marking read, a favourite, a recommendation taken: the done state is
   drawn on the tap (after the menu folds, ≈450 ms), the request leaves behind it, and a refusal

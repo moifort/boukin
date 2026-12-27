@@ -31,7 +31,7 @@ struct PileBooksPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if genres.count > 1 {
+                if !genres.isEmpty {
                     FilterPills(
                         pills: genres.map { FilterPills.Pill(id: $0.rawValue, label: $0.label) },
                         selected: selectedGenre?.rawValue
@@ -67,9 +67,6 @@ struct PileBooksPage: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle(BookShelf.all.title)
         .toolbar {
-            // "Partager" beside the filter, as the library's "Livres".
-            ToolbarItem(placement: .primaryAction) { ShareListsButton() }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
             reasonMenu
         }
         .refreshable(until: isLoading) { onAction(.refresh) }

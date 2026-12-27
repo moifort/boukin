@@ -96,11 +96,19 @@ builder.mutationFields((t) => ({
         required: true,
         description: 'The ASINs to catalogue, from `audibleLibrary`.',
       }),
+      hiddenAsins: t.arg({
+        type: ['AudibleAsin'],
+        description:
+          'Those among `asins` the reader does not share: catalogued hidden from friends ' +
+          'from the start. Absent, every book is shared.',
+      }),
     },
     resolve: async (_root, args, context) => {
-      const result = await AudibleUseCase.importBooks(context.userId, args.asins).catch(
-        audibleUnavailable,
-      )
+      const result = await AudibleUseCase.importBooks(
+        context.userId,
+        args.asins,
+        args.hiddenAsins ?? [],
+      ).catch(audibleUnavailable)
       const books = match(result)
         .with('not-connected', notConnected)
         .otherwise((imported) => imported)

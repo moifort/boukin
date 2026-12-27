@@ -19,7 +19,6 @@ mock.module('~/system/object-store', () => ({
 }))
 mock.module('~/system/identity', () => ({
   deleteAuthUser: async () => undefined,
-  uidsOfEmails: async () => [],
 }))
 
 const { schema } = await import('~/domain/shared/graphql/schema')
@@ -1134,10 +1133,9 @@ describe('what the friends love, for Découvrir', () => {
 
     // Friendships only: bob's library was cached by the first opening and
     // validated by one `users/{bob}` read alongside alice's profile, hearts
-    // projection and two author catalogues, and the releases of the two
-    // books drawn, for a cover a reader picked for their edition.
+    // projection, two author catalogues, and the single chosen-covers index.
     expect(fake.queryReads - before.queries).toBe(1)
-    expect(fake.docReads - before.docs).toBe(1 + 1 + 1 + 2 + 2)
+    expect(fake.docReads - before.docs).toBe(1 + 1 + 1 + 2 + 1)
   })
 })
 
@@ -1320,17 +1318,22 @@ describe("the friends' page", () => {
     })
   })
 
-  // "Ils ont aimé" full of one friend, "Terminés récemment" of
-  // another: with every friend shown, each rail is one book per friend.
-  test('gives every rail one book per friend, the most recent first', async () => {
+  // With every friend shown, "Terminés récemment", "Sur leur pile" and the
+  // deprecated "favorites" stay one book per friend; "Ils ont aimé" takes turns
+  // across friends so the rail fills even with few friends without crowding
+  // anyone out up front.
+  test('gives one book per friend on finished and pile, and takes turns on liked', async () => {
     const railsOf = (ids?: string[]) =>
       as(bob)(
         'query Shelf($ids: [UserId!]) { friendsShelf(friendIds: $ids) { liked { friendId book { title } } favorites { friendId book { title } } finished { friendId book { title } } pile { friendId book { title } } } }',
         { ids },
       )
-    const at = (day: number) => setSystemTime(new Date(`2026-09-${day}T10:00:00Z`))
+    const at = (day: number) =>
+      setSystemTime(new Date(`2026-09-${String(day).padStart(2, '0')}T10:00:00Z`))
     const heart = (owner: UserId, id: string) =>
       as(owner)(`mutation { setBookFavorite(id: "${id}", favorite: true) { id } }`)
+    at(9)
+    await heart(carol, await addBook(carol, 'title: "Jonathan Strange", status: READ'))
     at(10)
     await heart(alice, await addBook(alice, 'title: "Dune", status: READ'))
     await addBook(alice, 'title: "Silo"')
@@ -1355,6 +1358,9 @@ describe("the friends' page", () => {
       liked: [
         { friendId: 'alice', book: { title: 'Le Nom du vent' } },
         { friendId: 'carol', book: { title: 'Piranesi' } },
+        { friendId: 'alice', book: { title: 'Hypérion' } },
+        { friendId: 'alice', book: { title: 'Dune' } },
+        { friendId: 'carol', book: { title: 'Jonathan Strange' } },
       ],
       favorites: [
         { friendId: 'alice', book: { title: 'Le Nom du vent' } },
@@ -1376,9 +1382,34 @@ describe("the friends' page", () => {
     expect(alone?.favorites.map((entry) => entry.book.title)).toEqual(everyBook)
   })
 
+  test('caps liked at ten books, newest first, without letting one friend erase the others', async () => {
+    const heart = (owner: UserId, id: string) =>
+      as(owner)(`mutation { setBookFavorite(id: "${id}", favorite: true) { id } }`)
+    setSystemTime(new Date('2026-08-01T10:00:00Z'))
+    await heart(carol, await addBook(carol, 'title: "Piranesi", status: READ'))
+    for (let n = 1; n <= 12; n++) {
+      setSystemTime(new Date(Date.UTC(2026, 8, n, 10)))
+      await heart(alice, await addBook(alice, `title: "Tome ${n}", status: READ`))
+    }
+    setSystemTime()
+    await befriend()
+    await befriendCarol()
+
+    const result = await as(bob)('{ friendsShelf { liked { friendId book { title } } } }')
+
+    expect(result.errors).toBeUndefined()
+    const liked = (
+      result.data?.friendsShelf as { liked: { friendId: string; book: { title: string } }[] }
+    ).liked
+    expect(liked).toHaveLength(10)
+    expect(liked[0]).toEqual({ friendId: 'alice', book: { title: 'Tome 12' } })
+    expect(liked.at(-1)).toEqual({ friendId: 'carol', book: { title: 'Piranesi' } })
+  })
+
   // "Ils ont aimé", and the page its title opens: one rule for both.
   test('gives the books liked, four stars to hearts, on the rail and on its page', async () => {
-    const at = (day: number) => setSystemTime(new Date(`2026-09-${day}T10:00:00Z`))
+    const at = (day: number) =>
+      setSystemTime(new Date(`2026-09-${String(day).padStart(2, '0')}T10:00:00Z`))
     const rate = async (title: string, rating: number) => {
       const id = await addBook(alice, `title: "${title}", status: READ`)
       await as(alice)(`mutation { rateBook(id: "${id}", rating: ${rating}) { id } }`)
@@ -1503,7 +1534,7 @@ describe("a friend's statistics page", () => {
     return (result.data as { addBook: { id: string } }).addBook.id
   }
   const query =
-    '{ friendStatistics(userId: "alice", timeZone: "Europe/Paris") { dashboard { readCount toReadCount genres { genre count } } years { year count books { title } } } }'
+    '{ friendStatistics(userId: "alice", timeZone: "Europe/Paris") { dashboard { readCount toReadCount genres { genre count } } years { year count books { title rating favorite } } } }'
 
   test('is null for a stranger', async () => {
     await addBook(alice, 'title: "Dune", status: READ, finishedAt: "2026-03-02T10:00:00Z"')
@@ -1516,7 +1547,7 @@ describe("a friend's statistics page", () => {
 
   // A book kept to oneself must not show through a count, a genre or a cover.
   test('counts the shared books only', async () => {
-    await addBook(
+    const dune = await addBook(
       alice,
       'title: "Dune", status: READ, genre: SCIENCE_FICTION, finishedAt: "2026-03-02T10:00:00Z"',
     )
@@ -1524,6 +1555,7 @@ describe("a friend's statistics page", () => {
       alice,
       'title: "Un secret", status: READ, genre: ROMANCE, finishedAt: "2026-04-02T10:00:00Z"',
     )
+    await as(alice)(`mutation { rateBook(id: "${dune}", rating: 4) { id } }`)
     await as(alice)(`mutation { setBookHidden(id: "${secret}", hidden: true) { id } }`)
     await addBook(alice, 'title: "Silo", status: TO_READ')
     await befriend()
@@ -1533,7 +1565,7 @@ describe("a friend's statistics page", () => {
     expect(result.errors).toBeUndefined()
     expect(result.data?.friendStatistics).toEqual({
       dashboard: { readCount: 1, toReadCount: 1, genres: [{ genre: 'SCIENCE_FICTION', count: 1 }] },
-      years: [{ year: 2026, count: 1, books: [{ title: 'Dune' }] }],
+      years: [{ year: 2026, count: 1, books: [{ title: 'Dune', rating: 4, favorite: false }] }],
     })
   })
 })

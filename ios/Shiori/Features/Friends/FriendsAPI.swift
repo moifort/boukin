@@ -64,6 +64,24 @@ struct Friend: Identifiable, Codable, Sendable {
         let letters = displayName.split(separator: " ").prefix(2).compactMap(\.first)
         return String(letters).uppercased()
     }
+
+    /// The last time anything moved on the shelf they share. Nil for a friend
+    /// who shares no book.
+    var lastActiveAt: Date? { recentActivity.map(\.date).max() }
+}
+
+extension [Friend] {
+    /// The friend whose shelf moved last first, as the Amis tab lines them up;
+    /// those with nothing dated close the row, by name. The server answers
+    /// them by first name, which the sheets that pick a friend keep.
+    var latestActiveFirst: [Friend] {
+        sorted { left, right in
+            let leftDate = left.lastActiveAt ?? .distantPast, rightDate = right.lastActiveAt ?? .distantPast
+            return leftDate != rightDate
+                ? leftDate > rightDate
+                : left.displayName.localizedStandardCompare(right.displayName) == .orderedAscending
+        }
+    }
 }
 
 extension Friend {
@@ -510,6 +528,7 @@ enum FriendsAPI {
                     books: year.books.map { book in
                         var read = book.fragments.dashboardBookCard.asBook(status: .read)
                         read.genre = book.genre?.asDomain
+                        read.favorite = book.favorite ?? false
                         return read
                     }
                 )

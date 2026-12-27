@@ -37,6 +37,8 @@ struct FriendDetailPage: View {
     var friendsOfFriend: [FriendOfFriend] = []
     /// The showcase's: the friend of a friend whose invitation is being confirmed.
     var shownInviting: FriendOfFriend?
+    /// The showcase's: the year enlarged on the first frame.
+    var shownEnlargedYear: Int?
     let onAction: (FriendAction) async -> Void
 
     private static let portraitSize: CGFloat = 160
@@ -93,43 +95,47 @@ struct FriendDetailPage: View {
     }
 
     private func content(_ friend: Friend) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 30) {
-                // The bars sit close between the figures and the rows.
-                VStack(alignment: .leading, spacing: 20) {
-                    hero(friend)
-                    if let statistics {
-                        statisticsParts(statistics, .chart)
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 30) {
+                    // The bars sit close between the figures and the rows.
+                    VStack(alignment: .leading, spacing: 20) {
+                        hero(friend)
+                        if let statistics {
+                            statisticsParts(statistics, .chart)
+                        }
+                        links
                     }
-                    links
-                }
-                if !friendsOfFriend.isEmpty {
-                    FriendsOfFriendRail(
-                        name: friend.displayName,
-                        people: friendsOfFriend,
-                        onOpen: { send(.openFriend($0)) },
-                        onInvite: { send(.inviteFriend($0)) },
-                        shownInviting: shownInviting
-                    )
-                    .padding(.top, 10)
-                    .transition(.opacity)
-                }
-                if let statistics {
-                    statisticsParts(statistics, .years)
+                    if !friendsOfFriend.isEmpty {
+                        FriendsOfFriendRail(
+                            name: friend.displayName,
+                            people: friendsOfFriend,
+                            onOpen: { send(.openFriend($0)) },
+                            onInvite: { send(.inviteFriend($0)) },
+                            shownInviting: shownInviting
+                        )
                         .padding(.top, 10)
+                        .transition(.opacity)
+                    }
+                    if let statistics {
+                        statisticsParts(statistics, .years, scroll: scroll)
+                            .padding(.top, 10)
+                    }
                 }
+                .padding(.bottom, 32)
+                .animation(.smooth, value: statistics == nil)
+                .animation(.smooth, value: friendsOfFriend.isEmpty)
             }
-            .padding(.bottom, 32)
-            .animation(.smooth, value: statistics == nil)
-            .animation(.smooth, value: friendsOfFriend.isEmpty)
+            // The bar's buttons float over the portrait as it scrolls.
+            .scrollEdgeEffectHidden(true, for: .top)
+            .ignoresSafeArea(edges: .top)
         }
-        // The bar's buttons float over the portrait as it scrolls.
-        .scrollEdgeEffectHidden(true, for: .top)
-        .ignoresSafeArea(edges: .top)
     }
 
     /// Their bars, counting books alone, or their years as covers.
-    private func statisticsParts(_ statistics: FriendStatistics, _ parts: StatisticsSections.Parts) -> some View {
+    private func statisticsParts(
+        _ statistics: FriendStatistics, _ parts: StatisticsSections.Parts, scroll: ScrollViewProxy? = nil
+    ) -> some View {
         StatisticsSections(
             dashboard: statistics.dashboard,
             years: statistics.years,
@@ -139,7 +145,9 @@ struct FriendDetailPage: View {
             // Their last four years, « Voir plus » unfolds the rest.
             firstYears: 4,
             chartTopPadding: 4,
-            chartBarHeight: 52
+            chartBarHeight: 52,
+            scroll: scroll,
+            shownEnlargedYear: shownEnlargedYear
         )
         .transition(.opacity)
     }

@@ -17,6 +17,8 @@ final class NewsViewModel {
     private var generation = 0
 
     private(set) var events: [FeedEvent] = []
+    /// « Ils ont aimé », in the server's order.
+    private(set) var liked: [FeedEvent] = []
     /// Another page of moves exists on the server.
     private var moreOnServer = false
     private var cursor: String?
@@ -31,7 +33,21 @@ final class NewsViewModel {
     private(set) var suggestions: [Suggestion] = []
     /// « Populaires », in the server's order.
     private(set) var acclaimed: [AcclaimedBook] = []
-    /// Discoveries and winners turned down: gone from the page at once.
+    /// Whom to heart, while no author, or no narrator, has one.
+    private(set) var missingFavorites = MissingFavorites.none
+    /// The people hearted from those cards on this visit, by id.
+    private(set) var hearted: Set<String> = []
+    /// The cards touched on this visit. The first heart given, the server has
+    /// nobody left to offer: the card stays all the same until the next visit,
+    /// so the reader can heart several.
+    private var heldCards: Set<PersonToHeart.Kind> = []
+    /// The last heart sent for each person: the next one waits for it, so two
+    /// quick taps land in their order.
+    private var heartWrites: [String: Task<Void, Never>] = [:]
+    /// The hearts the server took on this visit, by person id.
+    private var heartsKept: Set<String> = []
+    /// The cards whose book was turned down, or taken from the card and not
+    /// taken back in time: gone from the page at once.
     private(set) var dismissed: Set<String> = []
     private(set) var isLoading = false
     private(set) var isLoadingMore = false
@@ -44,12 +60,19 @@ final class NewsViewModel {
     /// Rows whose book the reader just wished for or awaited, by the same
     /// keys, and the awaited editions just taken off the wish list.
     private(set) var wished = NewsWishes()
-    /// The wish each key's book became, so a second tap takes it back.
-    private var wishIds: [String: String] = [:]
-    /// The book a card's "+ Ajouter" put on the shelf, and the edition it
-    /// awaited, by the card's key: its capsule pressed takes them back.
-    private var bookIds: [String: String] = [:]
-    private var editionIds: [String: String] = [:]
+    /// What a card's "+ Ajouter" made of its book on the server.
+    private enum Made {
+        case wish(String)
+        case book(String)
+        case edition(String)
+    }
+    /// By the card's key: its capsule pressed takes it back.
+    private var made: [String: Made] = [:]
+    private let writes = WriteQueue()
+    /// The cards of a friend's book, a release or a prize that left once taken,
+    /// kept on the device: the server goes on telling them, as news, while it
+    /// drops a discovery or a popular book by itself.
+    private let leftStore: SeenReleases?
     private(set) var awaited: Set<String> = []
     private(set) var alertsSilenced = false
 
@@ -68,6 +91,7 @@ final class NewsViewModel {
     /// What the tab opens on: the feed's first page and everything around it.
     private struct Snapshot: Codable {
         let events: [FeedEvent]
+        var liked: [FeedEvent] = []
         let releases: [UpcomingRelease]
         let yearReleases: [UpcomingRelease]
         let narratorNews: [NarratorNews]
@@ -75,6 +99,7 @@ final class NewsViewModel {
         var suggestions: [Suggestion] = []
         var wishlistReleases: [UpcomingRelease] = []
         var acclaimed: [AcclaimedBook] = []
+        var missingFavorites = MissingFavorites.none
     }
 
     /// The last news on disk. Bump the version whenever one of these types
@@ -83,14 +108,17 @@ final class NewsViewModel {
 
     /// - Parameter caching: off in tests, which must neither read nor leave
     ///   a snapshot on disk, nor the day Amis was last opened.
-    init(client: NewsClient, caching: Bool = true) {
+    init(client: NewsClient, caching: Bool = true, leftStore: SeenReleases? = nil) {
         self.client = client
         defaults = caching ? .standard : nil
-        cache = caching ? SnapshotCache<Snapshot>("news", version: 6) : nil
+        cache = caching ? SnapshotCache<Snapshot>("news", version: 8) : nil
+        self.leftStore = leftStore ?? (caching ? SeenReleases.takenCards : nil)
+        dismissed = self.leftStore?.all ?? []
         friendsSeenAt = defaults?.object(forKey: Self.friendsSeenKey) as? Date
         ringsSeenAt = friendsSeenAt
         if let snapshot = cache?.read() {
             events = snapshot.events
+            liked = snapshot.liked
             releases = snapshot.releases
             yearReleases = snapshot.yearReleases
             narratorNews = snapshot.narratorNews
@@ -98,6 +126,7 @@ final class NewsViewModel {
             suggestions = snapshot.suggestions
             wishlistReleases = snapshot.wishlistReleases
             acclaimed = snapshot.acclaimed
+            missingFavorites = snapshot.missingFavorites
         }
     }
 
@@ -107,6 +136,7 @@ final class NewsViewModel {
         NewsAgenda(
             released: NewsFeedLayout.released(releases: yearReleases, narrator: narratorNews, format: nil, now: now),
             events: shownEvents,
+            liked: liked,
             upcoming: calendar(now: now).dated,
             announced: releases,
             wishlist: wishlistReleases,
@@ -170,14 +200,24 @@ final class NewsViewModel {
     // MARK: - Loading
 
     /// Each visit lights the rings of who moved since the last one, and lets
-    /// the cards turned down on the last one go.
+    /// the cards turned down or taken on the last one go.
     func loadOnAppear() async {
         markFriendsSeen()
         if !wished.turnedDown.isEmpty {
             dismissed.formUnion(wished.turnedDown)
             wished.forgetTurnedDown()
         }
-        guard !hasLoaded else { return }
+        leaveTaken()
+        // The cards touched on the last visit go, and the server is asked
+        // whether their news, or they again, take the place.
+        let hadCards = !heldCards.isEmpty
+        if hadCards {
+            missingFavorites = stillMissing
+            heldCards = []
+            hearted = []
+            heartsKept = []
+        }
+        guard !hasLoaded || hadCards else { return }
         await load()
     }
 
@@ -191,11 +231,11 @@ final class NewsViewModel {
         defer { if token == generation { isLoading = false } }
         let client = client
         async let silenced = client.alertsSilenced()
-        let (first, dated, voices, year, winners, discoveries, wishlist, charts) = await fetchOpening()
+        let (first, favourites, dated, voices, year, winners, discoveries, wishlist, charts, missing) = await fetchOpening()
         guard token == generation else { return }
         // Over news already on screen, what changed slides into place rather
         // than the whole page redrawing at once.
-        let isFilled = !events.isEmpty || !releases.isEmpty || !yearReleases.isEmpty
+        let isFilled = !events.isEmpty || !releases.isEmpty || !yearReleases.isEmpty || !missingFavorites.isEmpty
         withAnimation(isFilled ? .smooth : nil) {
             if case let .success(first) = first {
                 events = first.items
@@ -203,13 +243,38 @@ final class NewsViewModel {
                 moreOnServer = first.hasMore
                 errorMessage = nil
             }
-            if case let .success(dated) = dated { releases = dated }
-            if case let .success(voices) = voices { narratorNews = voices }
-            if case let .success(year) = year { yearReleases = year }
-            if case let .success(winners) = winners { awardSections = winners }
-            if case let .success(discoveries) = discoveries { suggestions = discoveries }
+            // A card whose book was just taken or turned down keeps its place
+            // while its button fills or drains, though the server no longer
+            // offers the book.
+            let taken = wished.takenHere.union(wished.turnedDown)
+            if case let .success(favourites) = favourites {
+                liked = favourites.keeping(liked.filter { taken.contains($0.bookId) }, asIn: liked)
+            }
+            if case let .success(dated) = dated {
+                releases = dated.keeping(releases.filter { taken.contains(NewsCard.upcoming($0).key) }, asIn: releases)
+            }
+            if case let .success(voices) = voices {
+                let held = narratorNews.filter { taken.contains(ReleasedItem.narrator($0, day: .now).id) }
+                narratorNews = voices.keeping(held, asIn: narratorNews)
+            }
+            if case let .success(year) = year {
+                let held = yearReleases.filter { taken.contains(ReleasedItem.release($0, day: .now).id) }
+                yearReleases = year.keeping(held, asIn: yearReleases)
+            }
+            if case let .success(winners) = winners { awardSections = keepingTaken(winners, taken) }
+            if case let .success(discoveries) = discoveries {
+                let held = suggestions.filter { taken.contains(NewsCard.suggestion($0).key) }
+                suggestions = discoveries.keeping(held, asIn: suggestions)
+            }
             if case let .success(wishlist) = wishlist { wishlistReleases = wishlist }
-            if case let .success(charts) = charts { acclaimed = charts }
+            if case let .success(charts) = charts {
+                acclaimed = charts.keeping(acclaimed.filter { taken.contains(NewsCard.acclaimed($0).key) }, asIn: acclaimed)
+            }
+            if case let .success(missing) = missing {
+                var shown = missing
+                for kind in heldCards { shown[kind] = missingFavorites[kind] }
+                missingFavorites = shown
+            }
         }
         if case let .failure(error) = winners, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = discoveries, !isCancellation(error) { reportError(error) }
@@ -217,13 +282,23 @@ final class NewsViewModel {
             let message = reportError(error)
             if events.isEmpty { errorMessage = message }
         }
+        if case let .failure(error) = favourites, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = dated, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = year, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = wishlist, !isCancellation(error) { reportError(error) }
         if case let .failure(error) = charts, !isCancellation(error) { reportError(error) }
+        if case let .failure(error) = missing, !isCancellation(error) { reportError(error) }
         hasLoaded = true
         if case .success = first { saveSnapshot() }
         alertsSilenced = await silenced
+    }
+
+    private func keepingTaken(_ found: [AwardSection], _ taken: Set<String>) -> [AwardSection] {
+        found.map { section in
+            guard let shown = awardSections.first(where: { $0.id == section.id })?.winners else { return section }
+            let held = shown.filter { taken.contains(NewsCard.award($0).key) }
+            return AwardSection(genre: section.genre, winners: section.winners.keeping(held, asIn: shown))
+        }
     }
 
     func loadMore() async {
@@ -305,16 +380,52 @@ final class NewsViewModel {
         await wish(key: item.id) { try await $0.wishReleased(draft) }
     }
 
-    /// Shown wished at once, as the button's check answers the tap; back if
-    /// the server refused. The wish's id is kept for a second tap.
     private func wish(key: String, _ write: @escaping (NewsClient) async throws -> String) async {
-        wished.insert(key)
         let client = client
-        var wishId: String?
-        if await perform({ wishId = try await write(client) }) {
-            wishIds[key] = wishId
-        } else {
-            wished.remove(key)
+        await take(key, as: .wished) { .wish(try await write(client)) }
+    }
+
+    /// The choice said at once, once the menu has folded, and sent behind; back
+    /// if the server refused. What it made is kept for a second tap.
+    private func take(_ key: String, as state: TakenState, _ write: @escaping () async throws -> Made) async {
+        let sent = writes.send(key) { [self] in
+            await perform { made[key] = try await write() }
+        }
+        try? await Task.sleep(for: .addMenuFold)
+        withAnimation(.snappy) { wished.did(state, key) }
+        guard await writes.isRefused(sent, key) else { return }
+        withAnimation(.smooth) {
+            wished.takeBack(key)
+            wished.refuse(key)
+            // Refused after the card had left: it comes back.
+            bringBack(key)
+        }
+    }
+
+    /// The choice taken back at once, and undone on the server once it has it;
+    /// said again if the server refused.
+    private func takeBack(_ key: String, _ state: TakenState) async {
+        withAnimation(.snappy) {
+            wished.takeBack(key)
+            bringBack(key)
+        }
+        let client = client
+        let sent = writes.send(key, undoes: true) { [self] in
+            guard let made = made[key] else { return true }
+            let isUndone = await perform {
+                switch made {
+                case let .wish(id): try await client.removeWish(id)
+                case let .book(id): try await client.deleteBook(id)
+                case let .edition(id): try await client.stopAwaiting(id)
+                }
+            }
+            if isUndone { self.made[key] = nil }
+            return isUndone
+        }
+        guard await writes.isRefused(sent, key) else { return }
+        withAnimation(.snappy) {
+            wished.did(state, key)
+            wished.refuse(key)
         }
     }
 
@@ -357,13 +468,8 @@ final class NewsViewModel {
     func unwish(_ card: NewsCard) async {
         let key = card.key
         let client = client
-        if let wishId = wishIds[key] {
-            wished.remove(key)
-            if await perform({ try await client.removeWish(wishId) }) {
-                wishIds[key] = nil
-            } else {
-                wished.insert(key)
-            }
+        if writes.isBusy(key) || made[key] != nil {
+            await takeBack(key, .wished)
         } else if let editionId = card.awaitedEditionId {
             wished.drop(key)
             if !(await perform({ try await client.stopAwaiting(editionId) })) {
@@ -373,8 +479,9 @@ final class NewsViewModel {
     }
 
     /// "Pas intéressé" from a card's eye: black and white at once, back in
-    /// colour if the server refused. It leaves the page once the reader comes
-    /// back to it (`loadOnAppear`).
+    /// colour if the server refused. It leaves once its button has drained
+    /// (`setHidden`), or when the reader comes back to the page before that
+    /// (`loadOnAppear`).
     func dismiss(_ card: NewsCard) async {
         let client = client
         let write: () async throws -> Void
@@ -391,12 +498,52 @@ final class NewsViewModel {
         }
         withAnimation(.smooth) { wished.turnDown(card.key) }
         if !(await perform(write)) {
-            withAnimation(.smooth) { wished.reconsider(card.key) }
+            // Refused after the card had left: it comes back.
+            withAnimation(.smooth) {
+                wished.reconsider(card.key)
+                dismissed.remove(card.key)
+            }
         }
     }
 
-    /// The eye pressed again, or the greyed "+ Ajouter": the book interests
-    /// the reader after all, back in colour and kept.
+    /// A card out of the page: its eye, or what its "+ Ajouter" made of the
+    /// book, was not taken back in time, or its book was turned down on its own
+    /// page. Back in it when that page takes the refusal back. The server was
+    /// told already.
+    func setHidden(_ hidden: Bool, _ card: NewsCard) {
+        withAnimation(.smooth) {
+            if hidden {
+                if wished.isTakenHere(card) { leave(card.key) }
+                dismissed.insert(card.key)
+                wished.reconsider(card.key)
+            } else {
+                bringBack(card.key)
+            }
+        }
+    }
+
+    /// The page left: the cards of the books taken go with the visit, but the
+    /// one whose own page opened, which still says and undoes the choice.
+    func leaveTaken(but opened: String? = nil) {
+        for key in wished.takenHere where key != opened {
+            leave(key)
+            dismissed.insert(key)
+        }
+    }
+
+    /// A card gone with its book taken. A friend's book, a release or a
+    /// prize stays away for good on this device; the server drops the others.
+    private func leave(_ key: String) {
+        wished.forget(key)
+        if !["suggestion-", "acclaimed-"].contains(where: key.hasPrefix) { leftStore?.see(key) }
+    }
+
+    private func bringBack(_ key: String) {
+        dismissed.remove(key)
+        leftStore?.unsee(key)
+    }
+
+    /// The eye pressed again in time: the book interests the reader after all, back in colour and kept.
     func reconsider(_ card: NewsCard) async {
         let client = client
         let write: () async throws -> Void
@@ -447,13 +594,9 @@ final class NewsViewModel {
             let taken = book.draft.taken(as: format, status == .read ? .read : .toRead)
             add = { try await client.addReleased(taken) }
         }
-        var bookId: String?
-        if await perform({ bookId = try await add() }) {
-            bookIds[card.key] = bookId
-            let isAudio = format == .audiobook
-            withAnimation(.snappy) {
-                wished.did(status == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio), card.key)
-            }
+        let isAudio = format == .audiobook
+        await take(card.key, as: status == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio)) {
+            .book(try await add())
         }
     }
 
@@ -484,37 +627,64 @@ final class NewsViewModel {
             let draft = book.draft
             write = { try await client.awaitReleased(draft, format, .discovery) }
         }
-        var editionId: String?
-        if await perform({ editionId = try await write() }) {
-            editionIds[card.key] = editionId
-            withAnimation(.snappy) { wished.did(.awaited(format), card.key) }
-        }
+        await take(card.key, as: .awaited(format)) { .edition(try await write()) }
     }
 
     /// A card's capsule pressed: what its "+ Ajouter" did is taken back, and
     /// "+ Ajouter" comes back.
     func undo(_ card: NewsCard, isWished: Bool) async {
-        let key = card.key
         switch wished.state(of: card, isWished: isWished) {
-        case .wished:
-            await unwish(card)
-        case .toRead, .read:
-            guard let bookId = bookIds[key] else { return }
-            let client = client
-            if await perform({ try await client.deleteBook(bookId) }) {
-                bookIds[key] = nil
-                withAnimation(.snappy) { wished.did(nil, key) }
-            }
-        case .awaited:
-            guard let editionId = editionIds[key] else { return }
-            let client = client
-            if await perform({ try await client.stopAwaiting(editionId) }) {
-                editionIds[key] = nil
-                withAnimation(.snappy) { wished.did(nil, key) }
-            }
-        case .owned, nil:
-            return
+        case .wished: await unwish(card)
+        case let state? where state != .owned: await takeBack(card.key, state)
+        default: return
         }
+    }
+
+    // Whom to heart, from their portrait.
+
+    /// The heart given or taken back at once; back to what the server holds
+    /// if it refused, unless another tap turned it over since.
+    func heart(_ person: PersonToHeart, _ isHearted: Bool) async {
+        heldCards.insert(person.kind)
+        setHeart(person, isHearted)
+        let client = client
+        let previous = heartWrites[person.id]
+        let write = Task {
+            _ = await previous?.value
+            let wentThrough = await perform { try await client.heart(person, isHearted) }
+            if wentThrough {
+                if isHearted { heartsKept.insert(person.id) } else { heartsKept.remove(person.id) }
+            }
+        }
+        heartWrites[person.id] = write
+        await write.value
+        guard heartWrites[person.id] == write else { return }
+        heartWrites[person.id] = nil
+        // The next visit asked the server anew: nothing of this one is left.
+        guard heldCards.contains(person.kind) else { return }
+        setHeart(person, heartsKept.contains(person.id))
+        // No heart of the card left: the server says again whom to offer.
+        let people = missingFavorites[person.kind].people
+        if !people.contains(where: { hearted.contains($0.id) || heartWrites[$0.id] != nil }) {
+            heldCards.remove(person.kind)
+        }
+    }
+
+    private func setHeart(_ person: PersonToHeart, _ isHearted: Bool) {
+        guard hearted.contains(person.id) != isHearted else { return }
+        withAnimation(.snappy) {
+            if isHearted { hearted.insert(person.id) } else { hearted.remove(person.id) }
+        }
+    }
+
+    /// Whom to heart once the cards that got a heart have gone: what the next
+    /// visit opens on.
+    private var stillMissing: MissingFavorites {
+        var missing = missingFavorites
+        for kind in heldCards where missing[kind].people.contains(where: { hearted.contains($0.id) }) {
+            missing[kind] = PeopleToHeart()
+        }
+        return missing
     }
 
     /// Runs a write, reporting a failure. True once it went through.
@@ -533,13 +703,15 @@ final class NewsViewModel {
         guard let cache else { return }
         let snapshot = Snapshot(
             events: Array(events.prefix(Self.pageSize)),
+            liked: liked,
             releases: releases,
             yearReleases: yearReleases,
             narratorNews: narratorNews,
             awardSections: awardSections,
             suggestions: suggestions,
             wishlistReleases: wishlistReleases,
-            acclaimed: acclaimed
+            acclaimed: acclaimed,
+            missingFavorites: stillMissing
         )
         Task.detached { cache.write(snapshot) }
     }
@@ -547,13 +719,15 @@ final class NewsViewModel {
     /// Every section of the opening, each told apart as answered or failed.
     private typealias Opening = (
         feed: Result<CursorPage<FeedEvent>, Error>,
+        liked: Result<[FeedEvent], Error>,
         upcoming: Result<[UpcomingRelease], Error>,
         narratorNews: Result<[NarratorNews], Error>,
         yearReleases: Result<[UpcomingRelease], Error>,
         awards: Result<[AwardSection], Error>,
         discoveries: Result<[Suggestion], Error>,
         wishlist: Result<[UpcomingRelease], Error>,
-        acclaimed: Result<[AcclaimedBook], Error>
+        acclaimed: Result<[AcclaimedBook], Error>,
+        missingFavorites: Result<MissingFavorites, Error>
     )
 
     /// The opening in one request, which reads the library once for every
@@ -565,20 +739,21 @@ final class NewsViewModel {
             switch await capture({ try await opening(Self.pageSize) }) {
             case let .success(found):
                 return (
-                    .success(found.feed), .success(found.upcoming), .success(found.narratorNews),
+                    .success(found.feed), .success(found.liked), .success(found.upcoming), .success(found.narratorNews),
                     .success(found.yearReleases), .success(found.awards), .success(found.discoveries),
-                    .success(found.wishlistReleases), .success(found.acclaimed)
+                    .success(found.wishlistReleases), .success(found.acclaimed), .success(found.missingFavorites)
                 )
             case let .failure(error) where !GraphQLHelpers.answeredWithErrors(error):
                 return (
                     .failure(error), .failure(error), .failure(error), .failure(error), .failure(error), .failure(error),
-                    .failure(error), .failure(error)
+                    .failure(error), .failure(error), .failure(error), .failure(error)
                 )
             case .failure:
                 break
             }
         }
         async let page = capture { try await client.feed(nil, Self.pageSize) }
+        async let favourites = capture { try await client.friendsLiked() }
         async let upcoming = capture { try await client.upcoming() }
         async let narrated = capture { try await client.narratorNews() }
         async let released = capture { try await client.yearReleases() }
@@ -586,7 +761,8 @@ final class NewsViewModel {
         async let picks = capture { try await client.discoveries() }
         async let wishlist = capture { try await client.wishlistReleases() }
         async let charts = capture { try await client.acclaimed() }
-        return await (page, upcoming, narrated, released, prizes, picks, wishlist, charts)
+        async let missing = capture { try await client.missingFavorites() }
+        return await (page, favourites, upcoming, narrated, released, prizes, picks, wishlist, charts, missing)
     }
 
     private func capture<T: Sendable>(_ work: @Sendable () async throws -> T) async -> Result<T, Error> {

@@ -47,8 +47,6 @@ struct ContentView: View {
     @AppStorage(PastedInvitation.pendingKey) private var pastedInvitationPending = false
     @State private var offersPastedInvitation = false
 
-    @Environment(\.isAdmin) private var isAdmin
-
     @State private var selectedTab: TabSelection = Self.openingTab
     /// The last real content tab, restored when the scan cover is dismissed.
     @State private var lastContentTab: TabSelection = Self.openingTab

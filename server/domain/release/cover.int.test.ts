@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { CoverUrl } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
-import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
+import { fakeDb, resetFakeFirestore, startFakeRequest } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
@@ -179,5 +179,108 @@ describe('a cover picked on a page the shared catalogue never saw', () => {
       language: 'fr',
     })
     expect(added.chosenCover).toEqual({ source: 'url', url: picked })
+  })
+})
+
+describe('chosen covers index read budget', () => {
+  test('backfills once from releases and reads one document for fifty editions', async () => {
+    const fake = resetFakeFirestore()
+    fake.seed('releases', key, {
+      key,
+      title: 'Piranesi',
+      author: 'Susanna Clarke',
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      chosenCover: { url: picked, chosenAt: new Date('2026-12-01') },
+    })
+    const keys = [key, ...Array.from({ length: 49 }, (_, i) => `other-${i}--author--book--fr`)]
+
+    // First call lazily backfills `chosen-covers/current` from the filtered releases query.
+    startFakeRequest()
+    const first = await ReleaseQuery.chosenCoversOf(keys)
+    expect(first.get(key)).toBe(picked)
+    expect(first.size).toBe(1)
+
+    // Subsequent requests read only the single index document (1 docRead, 0 queries)
+    // regardless of how many editions are checked across the request.
+    startFakeRequest()
+    const readsBefore = { docReads: fake.docReads, queryReads: fake.queryReads }
+    const again = await ReleaseQuery.chosenCoversOf(keys)
+    const secondInSameRequest = await ReleaseQuery.chosenCoversOf([keys[0], keys[10], keys[49]])
+    expect(again.get(key)).toBe(picked)
+    expect(secondInSameRequest.get(key)).toBe(picked)
+    expect(fake.docReads - readsBefore.docReads).toBe(1)
+    expect(fake.queryReads - readsBefore.queryReads).toBe(0)
+
+    // Picking a new cover updates the index atomically and becomes visible immediately.
+    const secondKey = releaseKeyOf('Dune', 'Frank Herbert', 'book', 'fr')
+    const secondPicked = 'https://covers.example/dune-picked.jpg' as CoverUrl
+    await ReleaseCommand.saveWatch({
+      key: secondKey,
+      title: BookTitle('Dune'),
+      author: AuthorName('Frank Herbert'),
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      checkedAt: new Date('2026-12-01'),
+    })
+    expect(await ReleaseUseCase.chooseCover(bob, secondKey, secondPicked)).toBe('chosen')
+
+    startFakeRequest()
+    const readsAfter = { docReads: fake.docReads, queryReads: fake.queryReads }
+    const updated = await ReleaseQuery.chosenCoversOf([key, secondKey, ...keys.slice(1)])
+    expect(updated.get(key)).toBe(picked)
+    expect(updated.get(secondKey)).toBe(secondPicked)
+    expect(fake.docReads - readsAfter.docReads).toBe(1)
+    expect(fake.queryReads - readsAfter.queryReads).toBe(0)
+  })
+
+  test('sparseByKeys skips absent releases via release-keys/current and registers new writes atomically', async () => {
+    const fake = resetFakeFirestore()
+    fake.seed('releases', key, {
+      key,
+      title: 'Piranesi',
+      author: 'Susanna Clarke',
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+    })
+    const keys = [key, ...Array.from({ length: 49 }, (_, i) => `absent-${i}--author--book--fr`)]
+
+    // First call lazily backfills `release-keys/current`.
+    startFakeRequest()
+    const first = await ReleaseQuery.sparseByKeys(keys)
+    expect(first.size).toBe(1)
+    expect(first.get(key)?.title).toBe(BookTitle('Piranesi'))
+
+    // Steady-state sparse lookup over 50 keys reads 1 index doc + 1 existing release (not 50).
+    startFakeRequest()
+    const readsBefore = { docReads: fake.docReads, queryReads: fake.queryReads }
+    const again = await ReleaseQuery.sparseByKeys(keys)
+    expect(again.size).toBe(1)
+    expect(fake.docReads - readsBefore.docReads).toBe(2)
+    expect(fake.queryReads - readsBefore.queryReads).toBe(0)
+
+    // Saving a new release registers its key in `release-keys/current` atomically.
+    const secondKey = releaseKeyOf('Dune', 'Frank Herbert', 'book', 'fr')
+    await ReleaseCommand.saveWatch({
+      key: secondKey,
+      title: BookTitle('Dune'),
+      author: AuthorName('Frank Herbert'),
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      checkedAt: new Date('2026-12-01'),
+    })
+
+    startFakeRequest()
+    const readsAfter = { docReads: fake.docReads, queryReads: fake.queryReads }
+    const updated = await ReleaseQuery.sparseByKeys([key, secondKey, ...keys.slice(1)])
+    expect(updated.size).toBe(2)
+    expect(updated.get(secondKey)?.title).toBe(BookTitle('Dune'))
+    // 1 index doc + 2 existing releases (49 absent keys skipped).
+    expect(fake.docReads - readsAfter.docReads).toBe(3)
+    expect(fake.queryReads - readsAfter.queryReads).toBe(0)
   })
 })

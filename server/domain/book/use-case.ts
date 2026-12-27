@@ -83,6 +83,8 @@ type ShelfPick = {
   seriesName?: SeriesName
   volume?: VolumeNumber
   coverUrl?: CoverUrl
+  /** Ticked as not shared with friends. */
+  hidden?: boolean
 }
 
 /** How many shelf books are written to Firestore side by side in one batch. */
@@ -115,6 +117,7 @@ const shelfDraftOf = (pick: ShelfPick, publishedCoverUrl?: CoverUrl): NewBook =>
     language: pick.language,
     series,
     ...(cover ? { publishedCoverUrl: cover } : {}),
+    hidden: pick.hidden,
     awaitingDescription: true,
     origin: { kind: 'shelf' },
   }
@@ -158,8 +161,8 @@ const withReleaseCover = async (book: NewBook, format: BookFormat): Promise<NewB
     releaseFormatOf(format),
     book.language ?? DEFAULT_BOOK_LANGUAGE,
   )
-  const chosen = (await ReleaseQuery.byKeys([key])).get(key)?.chosenCover
-  return chosen ? { ...book, chosenCover: { source: 'url', url: chosen.url } } : book
+  const chosen = (await ReleaseQuery.chosenCoversOf([key])).get(key)
+  return chosen ? { ...book, chosenCover: { source: 'url', url: chosen } } : book
 }
 
 /** A book added from the app with what the free catalogues say of it, when
@@ -335,6 +338,15 @@ export namespace BookUseCase {
   export const addFromApp = async (userId: UserId, input: NewBook) =>
     add(userId, await withCatalogueFacts(userId, input))
 
+  /** Correct a record from the edit form. A cover typed there is held to the
+   *  rule of `chooseCover`: an address that serves no image is refused, and
+   *  nothing of the edit is written. */
+  export const correct = async (userId: UserId, bookId: BookId, correction: BookEdit) => {
+    const cover = correction.chosenCover
+    if (cover?.source === 'url' && !(await isImageAt(cover.url))) return 'not-an-image' as const
+    return edit(userId, bookId, correction)
+  }
+
   export const edit = (userId: UserId, bookId: BookId, edit: BookEdit) =>
     withAnalytics(userId, (batch) => BookCommand.edit(userId, bookId, edit, undefined, batch))
 
@@ -391,22 +403,20 @@ export namespace BookUseCase {
         draft.language ?? DEFAULT_BOOK_LANGUAGE,
       ),
     )
-    const [catalogued, held, ratings, releases] = await Promise.all([
+    const [catalogued, held, ratings, chosenCovers] = await Promise.all([
       SeriesUseCase.filedAfterCatalogues(drafts),
       BookQuery.all(userId),
       Promise.all(drafts.map((draft) => ratingKeptFor(draft))),
-      ReleaseQuery.byKeys(releaseKeys),
+      ReleaseQuery.chosenCoversOf(releaseKeys),
     ])
 
     const prepared = catalogued.map((entry, index) => {
-      const chosen = releases.get(releaseKeys[index])?.chosenCover
+      const chosen = chosenCovers.get(releaseKeys[index])
       const publicRating = entry.publicRating ?? ratings[index]
       const draft: NewBook = {
         ...entry,
         ...(publicRating ? { publicRating } : {}),
-        ...(chosen && !entry.chosenCover
-          ? { chosenCover: { source: 'url', url: chosen.url } }
-          : {}),
+        ...(chosen && !entry.chosenCover ? { chosenCover: { source: 'url', url: chosen } } : {}),
       }
       const format = draft.format ?? 'book'
       const joined =

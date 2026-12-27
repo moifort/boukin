@@ -40,6 +40,8 @@ struct AwaitedEditionScreen: View {
         AwaitedEditionPage(
             edition: viewModel.edition,
             shown: viewModel.shown,
+            storeURL: viewModel.storeURL,
+            storeAnswer: viewModel.storeAnswer,
             isDescribing: viewModel.isDescribing,
             added: viewModel.added,
             taken: viewModel.taken,

@@ -58,10 +58,10 @@ enum KindleAPI {
     /// re-reads the library rather than trusting these identifiers, and skips a
     /// title already catalogued — so a retry after a timeout creates no
     /// duplicate.
-    static func importBooks(asins: [String]) async throws -> [Book] {
+    static func importBooks(asins: [String], hidden: [String]) async throws -> [Book] {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.ImportKindleLibraryMutation(asins: asins),
+            mutation: ShioriGraphQL.ImportKindleLibraryMutation(asins: asins, hiddenAsins: .some(hidden)),
             requestTimeout: importTimeout
         )
         return data.importKindleLibrary.map { $0.fragments.bookSummary.asBook }

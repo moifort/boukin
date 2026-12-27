@@ -220,6 +220,40 @@ describe('the genre insights through the API', () => {
     expect(fake.batches.length).toBe(writes)
   })
 
+  test('offers to explore the genres the app language’s charts have five books for', async () => {
+    const chart = (id: string, genre: string, count: number) =>
+      fake.seed('acclaimed-charts', id, {
+        id,
+        language: 'en',
+        genres: [genre],
+        readAt: new Date(),
+        books: Array.from({ length: count }, (_, i) => ({
+          key: `book-${i}--author`,
+          title: `Book ${i}`,
+          authors: ['Author'],
+          language: 'en',
+          format: 'book',
+          stars: 4.5,
+          count: 1000,
+        })),
+      })
+    chart('en~romance', 'romance', 5)
+    chart('en~humor', 'humor', 4)
+    chart('fr~history', 'history', 5)
+    await addBook('title: "Les Fleurs du mal", status: TO_READ, genre: POETRY')
+    const reads = fake.docReads
+
+    const result = await execute('{ genreInsights { unexplored { genre pileCount } } }')
+
+    expect(result.errors).toBeUndefined()
+    expect((result.data?.genreInsights as { unexplored: unknown[] }).unexplored).toEqual([
+      { genre: 'POETRY', pileCount: 1 },
+      { genre: 'ROMANCE', pileCount: 0 },
+    ])
+    // The nine charts of the language, and the profile for that language.
+    expect(fake.docReads - reads).toBeLessThanOrEqual(11)
+  })
+
   test('counts a rated saga’s unrated finished volumes in the taste map and average rating', async () => {
     for (const volume of [1, 2, 3]) {
       await addBook(
@@ -294,6 +328,32 @@ describe('the years of reading through the API', () => {
     expect(years[0]?.year).toBe(new Date().getFullYear())
     expect(years[0]?.count).toBe(2)
     expect(years[0]?.books.map((book) => book.title).sort()).toEqual(['Dune', 'Hypérion'])
+  })
+
+  test('serves the rating and the heart an enlarged year draws', async () => {
+    await addBook('title: "Dune", status: READ')
+    await addBook('title: "Silo", status: READ')
+    const listed = await execute(
+      '{ readingYears(timeZone: "Europe/Paris") { books { id title } } }',
+    )
+    const [{ books }] = (
+      listed.data as { readingYears: [{ books: { id: string; title: string }[] }] }
+    ).readingYears
+    const dune = books.find((book) => book.title === 'Dune')
+    await execute(`mutation { rateBook(id: "${dune?.id}", rating: 4.5) { id } }`)
+    await execute(`mutation { setBookFavorite(id: "${dune?.id}", favorite: true) { id } }`)
+
+    const result = await execute(
+      '{ readingYears(timeZone: "Europe/Paris") { books { title rating favorite } } }',
+    )
+
+    expect(result.errors).toBeUndefined()
+    type Verdict = { title: string; rating: number | null; favorite: boolean | null }
+    const [year] = (result.data as { readingYears: { books: Verdict[] }[] }).readingYears
+    expect(year?.books.toSorted((a, b) => a.title.localeCompare(b.title))).toEqual([
+      { title: 'Dune', rating: 4.5, favorite: true },
+      { title: 'Silo', rating: null, favorite: false },
+    ])
   })
 
   test('answers no year to a reader who finished nothing', async () => {

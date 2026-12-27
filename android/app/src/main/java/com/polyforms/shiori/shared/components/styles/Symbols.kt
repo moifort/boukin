@@ -1,5 +1,8 @@
 package com.polyforms.shiori.shared.components.styles
 
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.Icons
@@ -93,6 +96,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
@@ -309,6 +313,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "laurel.trailing" -> SymbolDrawings.laurelTrailing
     "hourglass" -> Icons.Outlined.HourglassEmpty
     "gift" -> Icons.Outlined.CardGiftcard
+    "gift.fill" -> Icons.Filled.CardGiftcard
     "ghost" -> Icons.Filled.Face
     "fork.knife" -> Icons.Outlined.Restaurant
     "flame.fill" -> Icons.Filled.LocalFireDepartment
@@ -354,6 +359,9 @@ fun Symbol(name: String): ImageVector = when (name) {
     "forward.end.fill" -> Icons.Filled.SkipNext
     "hare", "hare.fill" -> Icons.Outlined.Speed
     "lock" -> Icons.Outlined.Lock
+    "lock.fill" -> Icons.Filled.Lock
+    "hand.tap" -> Icons.Outlined.TouchApp
+    "cart.fill" -> Icons.Filled.ShoppingCart
     "moon" -> Icons.Outlined.Bedtime
     "person.badge.minus" -> Icons.Outlined.PersonRemove
     "shield" -> Icons.Outlined.Shield

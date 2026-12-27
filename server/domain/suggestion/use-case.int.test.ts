@@ -57,6 +57,7 @@ mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({
 
 const { BookCommand } = await import('~/domain/book/command')
 const { AuthorName, BookTitle, StarRating } = await import('~/domain/shared/primitives')
+const { BookId } = await import('~/domain/book/primitives')
 const { SuggestionUseCase } = await import('~/domain/suggestion/use-case')
 
 const reader = 'reader' as UserId
@@ -80,6 +81,12 @@ const shelve = (id: string, title: string, author: string, extra: Record<string,
     addedAt: new Date('2026-01-01'),
     ...extra,
   })
+
+/** Books to read, which say nothing of a taste, up to a shelf of `count`. */
+const pileOf = (count: number) => {
+  for (let index = 1; index <= count; index += 1)
+    shelve(`pile-${index}`, `Pile ${index}`, 'Auteur Divers', { status: 'to-read' })
+}
 
 const suggested = (title: string, author: string, references: string[] = []) => ({
   title,
@@ -108,6 +115,7 @@ beforeEach(() => {
     publishedCoverUrl: 'https://covers.example/shibumi.jpg',
   })
   shelve('dune', 'Dune', 'Frank Herbert', { rating: 4 })
+  pileOf(8)
   answering(
     suggested('Dune', 'Frank Herbert'),
     suggested('La Sanction', 'Trevanian', ['Shibumi']),
@@ -242,6 +250,7 @@ describe('the month’s discoveries', () => {
       note: 'Le go comme une philosophie.',
     })
     shelve('dune', 'Dune', 'Frank Herbert', { rating: 4 })
+    pileOf(8)
     startFakeRequest()
     await look()
 
@@ -452,17 +461,18 @@ describe('the month’s discoveries', () => {
     expect(prompts).toHaveLength(0)
   })
 
-  test('a library with nothing ranked, dropped or dismissed asks nothing, and is asked again the next day', async () => {
+  test('a library with nothing ranked, dropped or dismissed asks nothing, and its first rating is answered the same day', async () => {
     fake = resetFakeFirestore()
-    shelve('pile', 'Silo', 'Hugh Howey', { status: 'to-read' })
+    pileOf(9)
     shelve('unrated', 'Dune', 'Frank Herbert')
 
     const discoveries = await look()
 
     expect(prompts).toHaveLength(0)
     expect(discoveries.status).toBe('none')
-    expect(discoveries.needsRatings).toBe(true)
-    expect(fake.data('suggestion-queues', reader)?.generatingSince).toBeUndefined()
+    expect(discoveries).toMatchObject({ needsRatings: true, booksNeeded: 0 })
+    // The day's one try is not spent on a look the model never heard of.
+    expect(fake.data('suggestion-queues', reader)).toBeNull()
 
     await BookCommand.add(reader, {
       title: BookTitle('Shibumi'),
@@ -472,7 +482,54 @@ describe('the month’s discoveries', () => {
       rating: StarRating(5),
     })
     startFakeRequest()
-    expect((await look('2026-10-16T09:00:00Z')).needsRatings).toBe(false)
+    const rated = await look('2026-10-15T18:00:00Z')
+    expect(rated.needsRatings).toBe(false)
+    expect(rated.status).toBe('ready')
+    expect(prompts).toHaveLength(1)
+  })
+
+  test('a shelf under ten books asks nothing, says how many are missing, and is served the day the tenth comes', async () => {
+    fake = resetFakeFirestore()
+    pileOf(6)
+    shelve('shibumi', 'Shibumi', 'Trevanian', { rating: 5 })
+
+    const short = await look()
+    expect(short).toMatchObject({ status: 'none', booksNeeded: 3, needsRatings: false })
+    expect(prompts).toHaveLength(0)
+    expect(fake.data('suggestion-queues', reader)).toBeNull()
+
+    for (const title of ['Silo', 'Ilium', 'Seveneves'])
+      await BookCommand.add(reader, {
+        title: BookTitle(title),
+        authors: [AuthorName('Auteur Divers')],
+        format: 'audiobook',
+        status: 'to-read',
+      })
+    startFakeRequest()
+    expect(await look('2026-10-15T18:00:00Z')).toMatchObject({ status: 'ready', booksNeeded: 0 })
+    expect(prompts).toHaveLength(1)
+  })
+
+  test('a selection already made stays when the shelf falls under ten books', async () => {
+    const made = titles(await look())
+    for (let index = 1; index <= 8; index += 1)
+      await BookCommand.remove(reader, BookId(`pile-${index}`))
+    startFakeRequest()
+    const after = await look('2026-10-16T09:00:00Z')
+    expect(titles(after)).toEqual(made)
+    expect(after.status).toBe('ready')
+    expect(prompts).toHaveLength(1)
+
+    // Nor does a change of language spend the day's try on it.
+    startFakeRequest()
+    expect(titles(await look('2026-10-17T09:00:00Z', 'en'))).toEqual(made)
+    expect(fake.data('suggestion-queues', reader)?.generatedAt).toEqual(october)
+    expect(prompts).toHaveLength(1)
+  })
+
+  test('two first looks at once ask the model once, and the second is told to wait', async () => {
+    const looks = await Promise.all([look(), look()])
+    expect(looks.map((discoveries) => discoveries.status).sort()).toEqual(['ready', 'searching'])
     expect(prompts).toHaveLength(1)
   })
 
@@ -566,6 +623,33 @@ describe('the first of the month’s pass', () => {
     expect(prompts).toHaveLength(0)
   })
 
+  test('a library not ready keeps its day’s try, and is served at the first rating', async () => {
+    fake = resetFakeFirestore()
+    pileOf(10)
+    fake.seed('suggestion-queues', reader, {
+      userId: reader,
+      month: '2026-10',
+      language: 'fr',
+      generatedAt: october,
+      suggestions: [],
+    })
+    hears(['discoveries'])
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 1, told: 0 })
+    expect(prompts).toHaveLength(0)
+    expect(fake.data('suggestion-queues', reader)?.generatedAt).toEqual(october)
+
+    await BookCommand.add(reader, {
+      title: BookTitle('Shibumi'),
+      authors: [AuthorName('Trevanian')],
+      format: 'audiobook',
+      status: 'read',
+      rating: StarRating(5),
+    })
+    startFakeRequest()
+    expect((await look('2026-11-01T18:00:00Z')).status).toBe('ready')
+    expect(prompts).toHaveLength(1)
+  })
+
   test('tells nobody when the model failed, and tries again the next day', async () => {
     await look()
     hears(['discoveries'])
@@ -579,5 +663,35 @@ describe('the first of the month’s pass', () => {
     expect(
       await SuggestionUseCase.generateForEveryReader(new Date('2026-11-02T09:00:00Z')),
     ).toEqual({ due: 1, told: 1 })
+  })
+
+  test('skips awaited, wish, dismissal and opinion scans when no queue exists for the month', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      fake.seed('awaited-editions', `awaited-${i}`, {
+        id: `awaited-${i}`,
+        userId: reader,
+        watchKey: `book-${i}--author--book--fr`,
+      })
+      fake.seed('series-opinions', `${reader}~s-${i}`, {
+        userId: reader,
+        seriesId: `s-${i}`,
+        rating: 5,
+      })
+    }
+    const before = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+
+    const result = await SuggestionUseCase.monthly(reader, 'book', 'fr', false, october)
+
+    expect(result).toEqual({
+      month: '2026-10',
+      status: 'none',
+      suggestions: [],
+      needsRatings: false,
+      booksNeeded: 0,
+    })
+    // Only the shelf read (1 query) — awaited-editions, wishes, dismissals and
+    // series-opinions are never scanned.
+    expect(fake.queryReads - before.queries).toBeLessThanOrEqual(1)
+    expect(fake.queriedDocs - before.queriedDocs).toBeLessThanOrEqual(10)
   })
 })

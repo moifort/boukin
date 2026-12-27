@@ -367,10 +367,12 @@ fun FilterPills(
         }
         if (toggle != null) {
             pill(toggle.label, toggle.isOn) { onToggle(!toggle.isOn) }
-            Box(
-                Modifier.align(Alignment.CenterVertically).padding(horizontal = 2.dp).width(1.dp).height(20.dp)
-                    .background(colors.secondaryLabel.copy(alpha = 0.5f)),
-            )
+            if (pills.isNotEmpty()) {
+                Box(
+                    Modifier.align(Alignment.CenterVertically).padding(horizontal = 2.dp).width(1.dp).height(20.dp)
+                        .background(colors.secondaryLabel.copy(alpha = 0.5f)),
+                )
+            }
         }
         pills.forEach { item -> pill(item.label, selected == item.id) { onSelect(item.id) } }
     }

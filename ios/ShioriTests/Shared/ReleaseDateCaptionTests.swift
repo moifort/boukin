@@ -21,6 +21,26 @@ struct ReleaseDateCaptionTests {
         calendar.date(from: DateComponents(year: year, month: month, day: day))!
     }
 
+    @Test func theLeafHoldsADayOfThePastYearOnly() {
+        // Noon: the same day in every time zone the suite may run in.
+        let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 12))!
+        #expect(ReleaseDateText.isRecentDay("2026-12-11", today: today))
+        #expect(!ReleaseDateText.isRecentDay("2026-12-12", today: today))
+        #expect(ReleaseDateText.isRecentDay("2025-12-12", today: today))
+        #expect(!ReleaseDateText.isRecentDay("2025-12-11", today: today))
+        #expect(!ReleaseDateText.isRecentDay("2026-12", today: today))
+    }
+
+    /// Never a day on which the leaf falls between the two rules.
+    @Test func aDayIsToComeOrRecentAtEveryHour() {
+        for hour in 0..<24 {
+            let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: hour))!
+            for date in ["2026-12-10", "2026-12-11", "2026-12-12"] {
+                #expect(ReleaseDateText.isUpcoming(date, today: now) != ReleaseDateText.isRecentDay(date, today: now))
+            }
+        }
+    }
+
     @Test func theComingMonthOfItsNameStandsAlone() {
         #expect(caption("2027-01") == day(2027, 1).formatted(.dateTime.month(.wide)))
         #expect(caption("2027-11") == day(2027, 11).formatted(.dateTime.month(.wide)))

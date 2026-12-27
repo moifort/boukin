@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.features.friends.ReceivedRecommendation
+import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
+import java.net.UnknownHostException
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
@@ -49,8 +52,10 @@ class HomeViewModelReleaseTakenTest {
         onPopular: suspend () -> List<Suggestion> = { emptyList() },
         onDiscoveries: suspend () -> MonthlyDiscoveries = { MonthlyDiscoveries("2026-12", MonthlyDiscoveries.Status.READY, emptyList()) },
         calls: MutableList<String> = mutableListOf(),
+        onDismissRecommendation: suspend (Boolean) -> Unit = {},
     ): HomeClient = object : HomeClient {
         override suspend fun popular() = onPopular()
+        override suspend fun dismissRecommendation(id: String, dismissed: Boolean) = onDismissRecommendation(dismissed)
         override suspend fun dashboard() = Dashboard(
             currentYear = 2026,
             booksPerYear = emptyList(),
@@ -129,6 +134,30 @@ class HomeViewModelReleaseTakenTest {
     }
 
     @Test
+    fun `a recommendation the server would not turn down leads again until it is`() = runBlocking {
+        var isRefused = true
+        val viewModel = HomeViewModel(
+            client(onDismissRecommendation = { if (isRefused) throw UnknownHostException() }),
+            scope = this,
+            caching = false,
+        )
+        val sent = ReceivedRecommendation(
+            id = "sent", sentAt = Instant.now(), friendId = "marc", friendName = "Marc",
+            bookId = "dune", title = "Dune", authors = listOf("Frank Herbert"), format = BookFormat.BOOK,
+        )
+
+        // Its page had left already.
+        assertFalse(viewModel.dismiss(sent, true))
+        assertEquals(listOf(sent), viewModel.recommendations)
+
+        isRefused = false
+        assertTrue(viewModel.dismiss(sent, true))
+        assertEquals(listOf(sent), viewModel.recommendations)
+        viewModel.hideFromHero(HomeHeroItem.Recommendation(sent))
+        assertTrue(viewModel.recommendations.isEmpty())
+    }
+
+    @Test
     fun releaseTakenReloadsPopularAndDropsDismissedPopularBook() = runBlocking {
         val month = MonthlyDiscoveries.month(Instant.now())
         val first = suggestion("pop-1", chartKey = "key-1")
@@ -153,17 +182,17 @@ class HomeViewModelReleaseTakenTest {
         )
 
         viewModel.loadPopular()
-        assertEquals(listOf("pop-1", "pop-2"), viewModel.heroDiscoveries?.suggestions?.map { it.id })
+        assertEquals(listOf("pop-1", "pop-2"), viewModel.popular.map { it.id })
 
         // Dismissing holds the popular book on screen until releaseTaken().
         viewModel.choose(first, DiscoveryChoice.NotInterested)
         popularResponses = listOf(second)
         viewModel.loadPopular()
-        assertEquals(listOf("pop-1", "pop-2"), viewModel.heroDiscoveries?.suggestions?.map { it.id })
+        assertEquals(listOf("pop-1", "pop-2"), viewModel.popular.map { it.id })
 
         // Leaving the page releases taken popular items and reloads popular from the server.
         viewModel.releaseTaken()
-        assertEquals(listOf("pop-2"), viewModel.heroDiscoveries?.suggestions?.map { it.id })
+        assertEquals(listOf("pop-2"), viewModel.popular.map { it.id })
         assertEquals(3, popularCalls)
         assertEquals(0, discoveryCalls)
     }

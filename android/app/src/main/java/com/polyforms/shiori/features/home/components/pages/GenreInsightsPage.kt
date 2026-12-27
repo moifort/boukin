@@ -71,7 +71,13 @@ data class ReadingFigures(val total: Int, val percentages: Boolean = false) {
  * statistics' years, which may still be loading) only lend their covers.
  */
 @Composable
-fun GenreInsightsPage(insights: GenreInsights, books: List<Book> = emptyList(), percentages: Boolean = false) {
+fun GenreInsightsPage(
+    insights: GenreInsights,
+    books: List<Book> = emptyList(),
+    percentages: Boolean = false,
+    /** A genre to explore tapped: its page. */
+    onExplore: (BookGenre) -> Unit,
+) {
     val figures = ReadingFigures(insights.readCount, percentages)
     val byGenre = books.groupBy { it.genre ?: BookGenre.OTHER }
     val byFormat = books.groupBy { it.format }
@@ -102,7 +108,7 @@ fun GenreInsightsPage(insights: GenreInsights, books: List<Book> = emptyList(), 
             Section(L("Records")) { GenreRecordsCard(insights.longest, insights.fastest, insights.mostDropped) }
         }
         if (insights.unexplored.isNotEmpty()) {
-            Section(L("À explorer")) { UnexploredGenresCard(insights.unexplored) }
+            Section(L("À explorer")) { UnexploredGenresCard(insights.unexplored, onExplore) }
         }
     }
 }
@@ -149,7 +155,7 @@ fun GenreMeasureButton(readCount: Int, percentages: Boolean, onToggle: () -> Uni
 @Composable
 private fun GenreInsightsPagePreview() = PreviewSurface(dark = true) {
     Box(Modifier.fillMaxSize()) {
-        GenreInsightsPage(DebugFixtures.genreInsights, HomeFixtures.readingYears.flatMap { it.books })
+        GenreInsightsPage(DebugFixtures.genreInsights, HomeFixtures.readingYears.flatMap { it.books }) {}
         Box(Modifier.align(Alignment.TopEnd).padding(16.dp)) { GenreMeasureButton(42, false) {} }
     }
 }

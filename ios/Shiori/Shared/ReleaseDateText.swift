@@ -20,6 +20,16 @@ enum ReleaseDateText {
         return date.count == 10 ? date > day : lastDay(date) >= day
     }
 
+    /// Whether the calendar leaf still says enough of a day gone by: a day known
+    /// exactly, less than a year ago. The leaf holds no year, and an older one
+    /// would read as this year's.
+    static func isRecentDay(_ date: String, today: Date = .now) -> Bool {
+        guard date.count == 10, !isUpcoming(date, today: today),
+              let yearAgo = Calendar.current.date(byAdding: .year, value: -1, to: today)
+        else { return false }
+        return date > yearAgo.formatted(.iso8601.year().month().day())
+    }
+
     private static func parts(_ date: String) -> (day: Date, precision: Int)? {
         let parts = date.split(separator: "-").compactMap { Int($0) }
         var components = DateComponents()

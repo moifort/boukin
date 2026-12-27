@@ -40,6 +40,18 @@ class HomeHeroItemTest {
         assertEquals(listOf("prompt-friends"), alone.map { it.id })
     }
 
+    @Test
+    fun `a shelf just begun says how far the selection is`() {
+        val begun = MonthlyDiscoveries("2026-10", MonthlyDiscoveries.Status.NONE, emptyList(), needsRatings = true, booksNeeded = 3, booksRequired = 5)
+        assertEquals(SelectionGoal("2026-10", held = 2, required = 5), begun.selectionGoal)
+        assertNull(begun.needsRatingsMonth)
+        val items = HomeHeroItem.items(emptyList(), emptyList(), prompt = HomePrompt.KINDLE, today = today, selectionGoal = begun.selectionGoal)
+        assertEquals(listOf("few-books-2026-10", "prompt-kindle"), items.map { it.id })
+        // An empty shelf has its own page, and a month chosen shows its books.
+        assertNull(begun.copy(booksNeeded = 5).selectionGoal)
+        assertNull(begun.copy(status = MonthlyDiscoveries.Status.READY).selectionGoal)
+    }
+
     private fun work(id: String, date: String, title: String = id, format: BookFormat = BookFormat.BOOK): HomeRelease = HomeRelease.Announced(
         UpcomingRelease(
             id = id,

@@ -59,8 +59,8 @@ fragment ImportableAudibleBook on ImportableBook {
   removedByReader
 }
 
-mutation ImportAudibleBooks($asins: [AudibleAsin!]!) {
-  importAudibleBooks(asins: $asins) {
+mutation ImportAudibleBooks($asins: [AudibleAsin!]!, $hiddenAsins: [AudibleAsin!]) {
+  importAudibleBooks(asins: $asins, hiddenAsins: $hiddenAsins) {
     ...BookSummary
   }
 }

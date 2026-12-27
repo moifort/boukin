@@ -21,13 +21,6 @@ struct FollowedNarrator: Identifiable, Codable, Sendable, ShelvedPerson {
     var favorite = false
     /// Their surname as the name writes it, set in bold in the A to Z list.
     var surname: String?
-
-    /// The first letter of the first and last words, as an author's.
-    var initials: String {
-        let words = name.split(separator: " ")
-        let ends = words.count > 1 ? [words.first, words.last] : [words.first]
-        return ends.compactMap { $0?.first }.map(String.init).joined().uppercased()
-    }
 }
 
 extension FollowedNarrator {

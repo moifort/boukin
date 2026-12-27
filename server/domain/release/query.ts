@@ -2,7 +2,9 @@ import { BookQuery } from '~/domain/book/query'
 import type { Book, BookId, CoverUrl } from '~/domain/book/types'
 import { editionKeyOfBook } from '~/domain/release/business-rules'
 import * as repository from '~/domain/release/infrastructure/repository'
-import type { Release } from '~/domain/release/types'
+import type { Release, ReleaseView } from '~/domain/release/types'
+import { objectStore } from '~/system/object-store'
+import type { SignedUrl } from '~/system/object-store/types'
 
 export namespace ReleaseQuery {
   /** Every cover the releases draw, for the copies kept of them. */
@@ -12,16 +14,22 @@ export namespace ReleaseQuery {
   export const byKeys = async (keys: readonly string[]): Promise<Map<string, Release>> =>
     new Map((await repository.findReleases(keys)).map((release) => [release.key, release]))
 
+  /** Same as `byKeys`, skipping keys absent from `release-keys/current` when
+   *  multiple keys are looked up together (sparse list screens). */
+  export const sparseByKeys = async (keys: readonly string[]): Promise<Map<string, Release>> =>
+    new Map((await repository.findSparseReleases(keys)).map((release) => [release.key, release]))
+
   /** The cover a reader picked for each edition, by its release key, for the
-   *  editions that have one. One getAll, shared with the request. */
+   *  editions that have one. One compact index document read per request. */
   export const chosenCoversOf = async (keys: readonly string[]): Promise<Map<string, CoverUrl>> => {
     if (keys.length === 0) return new Map()
-    const releases = await byKeys([...new Set(keys)])
-    return new Map(
-      [...releases].flatMap(([key, release]) =>
-        release.chosenCover ? [[key, release.chosenCover.url] as const] : [],
-      ),
-    )
+    const all = await repository.findChosenCovers()
+    const picked = new Map<string, CoverUrl>()
+    for (const key of keys) {
+      const url = all.get(key)
+      if (url) picked.set(key, url)
+    }
+    return picked
   }
 
   /** The cover a reader picked for each book's edition, by book id, for the
@@ -48,6 +56,16 @@ export namespace ReleaseQuery {
       Parameters<typeof BookQuery.coverUrlOf>[0],
   ): Promise<string | undefined> =>
     (await editionCoversOf([book])).get(book.id) ?? (await BookQuery.coverUrlOf(book))
+
+  /** The cover a release is drawn with, in a list and on its page alike: the
+   *  one a reader picked by hand, else the edition's own once found, else the
+   *  book shown's, else the one its page's description found. */
+  export const coverUrlOf = async (view: ReleaseView): Promise<SignedUrl | CoverUrl | undefined> =>
+    view.chosenCoverUrl ??
+    view.coverUrl ??
+    (view.coverPath ? await objectStore().downloadUrl(view.coverPath) : undefined) ??
+    view.describedCoverUrl ??
+    view.fallbackCoverUrl
 
   /** The releases found out on a day between `since` and `until`, both
    *  included, a month or a year among them. */

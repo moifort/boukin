@@ -719,25 +719,34 @@ describe('the authors watched for a reader', () => {
 })
 
 describe('the authors a reader follows', () => {
-  const held = (...books: Pick<Book, 'status' | 'rating' | 'favorite'>[]) => ({ books })
+  const key = 'matt dinniman' as AuthorKey
+  const held = (...books: Pick<Book, 'status' | 'rating' | 'favorite'>[]) => ({ key, books })
+  const followed = (author: ReturnType<typeof held>, ...hearted: AuthorKey[]) =>
+    isFollowedAuthor(author, new Set(hearted))
 
   test('are the ones held by two books or more', () => {
-    expect(isFollowedAuthor(held({ status: 'read' }, { status: 'to-read' }))).toBe(true)
+    expect(followed(held({ status: 'read' }, { status: 'to-read' }))).toBe(true)
   })
 
   test('are the ones held by one book rated four stars or more, or loved', () => {
-    expect(isFollowedAuthor(held({ status: 'read', rating: 4 as StarRating }))).toBe(true)
-    expect(isFollowedAuthor(held({ status: 'read', favorite: true }))).toBe(true)
+    expect(followed(held({ status: 'read', rating: 4 as StarRating }))).toBe(true)
+    expect(followed(held({ status: 'read', favorite: true }))).toBe(true)
   })
 
   // Most often a title an Audible or Kindle import brought in.
   test('are not the ones held by one book alone, unrated or rated low', () => {
-    expect(isFollowedAuthor(held({ status: 'read' }))).toBe(false)
-    expect(isFollowedAuthor(held({ status: 'to-read', rating: 3 as StarRating }))).toBe(false)
+    expect(followed(held({ status: 'read' }))).toBe(false)
+    expect(followed(held({ status: 'to-read', rating: 3 as StarRating }))).toBe(false)
+  })
+
+  // Their page says a heart is enough for their next books to be shown.
+  test('are the ones hearted, whatever is held of them', () => {
+    expect(followed(held({ status: 'read' }), key)).toBe(true)
+    expect(followed(held({ status: 'read' }), 'andy weir' as AuthorKey)).toBe(false)
   })
 
   test('count no book the reader gave up on', () => {
-    expect(isFollowedAuthor(held({ status: 'dropped' }, { status: 'read' }))).toBe(false)
+    expect(followed(held({ status: 'dropped' }, { status: 'read' }))).toBe(false)
   })
 })
 

@@ -23,7 +23,7 @@ struct ShareMessageTests {
     @Test func oneBookEndsLikeAList() {
         let message = ShareMessage.book(book("Le Nom du vent", by: "Patrick Rothfuss", .fantasy))
 
-        #expect(message.text == "Le Nom du vent — Patrick Rothfuss" + footer)
+        #expect(message.text == "Le Nom du vent, Patrick Rothfuss" + footer)
         #expect(message.bookCount == 1)
     }
 
@@ -46,7 +46,7 @@ struct ShareMessageTests {
         Mes coups de cœur 📚
 
         *Science-fiction*
-        • Dune (série) — Frank Herbert
+        • Dune (série), Frank Herbert
         """ + footer)
     }
 
@@ -72,18 +72,18 @@ struct ShareMessageTests {
 
         *Aventure*
         _Manga_
-        • One Piece (série) — Eiichirō Oda
+        • One Piece (série), Eiichirō Oda
 
         *Fantastique*
-        • Les Archives de Roshar (série) — Brandon Sanderson
-        • Le Nom du vent — Patrick Rothfuss
+        • Les Archives de Roshar (série), Brandon Sanderson
+        • Le Nom du vent, Patrick Rothfuss
 
         *Science-fiction*
-        • Les Furtifs — Alain Damasio
-        • Projet Dernière Chance — Andy Weir
+        • Les Furtifs, Alain Damasio
+        • Projet Dernière Chance, Andy Weir
 
         *Autre*
-        • Carnets — Anonyme
+        • Carnets, Anonyme
         """ + footer)
     }
 
@@ -117,8 +117,8 @@ struct ShareMessageTests {
         Mes coups de cœur 📚
 
         *Fantastique*
-        • Chronique du tueur de roi (série) — Patrick Rothfuss
-        • Elantris — Brandon Sanderson
+        • Chronique du tueur de roi (série), Patrick Rothfuss
+        • Elantris, Brandon Sanderson
         """ + footer)
     }
     @Test func theYearReadCountsItsBooksAndSagasWithTheirStars() {
@@ -146,8 +146,8 @@ struct ShareMessageTests {
         3 livres, dont 1 série
 
         *Science-fiction*
-        • Hyperion (série, 2 tomes) — Dan Simmons ★★★★½
-        • Les Fils de l'homme — Dan Simmons ★★★½
+        • Hyperion (série, 2 tomes), Dan Simmons ★★★★½
+        • Les Fils de l'homme, Dan Simmons ★★★½
         """ + footer)
     }
 
@@ -178,7 +178,7 @@ struct ShareMessageTests {
         Mes coups de cœur 📚
 
         *Fantastique*
-        • Les Archives de Roshar (série) — Brandon Sanderson
+        • Les Archives de Roshar (série), Brandon Sanderson
         """ + footer)
     }
 

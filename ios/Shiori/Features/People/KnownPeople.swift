@@ -17,8 +17,10 @@ final class KnownPeople {
     @ObservationIgnored private var heldPortraits: [String: Data] = [:]
     @ObservationIgnored private var refreshing: Task<Void, Never>?
     @ObservationIgnored private var writing: Task<Void, Never>?
-    /// The server answered since the account opened.
-    @ObservationIgnored private var hasAnswered = false
+    /// When the server last answered since the account opened.
+    @ObservationIgnored private var answeredAt: Date?
+    /// The pictures the accounts' pages showed, and when.
+    @ObservationIgnored private var shownPictures: [String: (url: URL?, at: Date)] = [:]
     /// The names a page looks for, and those among them the server answered without: a
     /// former friend's on a wish. They are not asked for again this session.
     @ObservationIgnored private var sought: Set<String> = []
@@ -36,7 +38,8 @@ final class KnownPeople {
         refreshing = nil
         self.accountID = accountID
         heldPortraits = [:]
-        hasAnswered = false
+        answeredAt = nil
+        shownPictures = [:]
         sought = []
         strangers = []
         people = accountID.flatMap(client.read) ?? []
@@ -71,13 +74,45 @@ final class KnownPeople {
         return people.first { $0.id == key && !$0.isAccount }?.avatar
     }
 
-    /// For a page that draws the faces of these names: asks the server once a session, and
-    /// again for somebody it was not asked about yet.
+    /// The face on a cover's pill, which has only this list to draw it from: an account wears
+    /// its picture there, where a book's « Commentaires » reads the one its page last found.
+    func pillFace(of name: String?) -> AccountAvatar? {
+        guard let key = name.map(KnownPerson.key), let account = people.first(where: { $0.id == key && $0.isAccount })
+        else { return avatar(of: name) }
+        return account.pictureURL.map(AccountAvatar.photo)
+    }
+
+    /// The picture an account's page just showed, found by its first lookup or picked by the
+    /// reader: its pills wear it at once, without asking the server again.
+    func keepPicture(_ url: URL?, of name: String) {
+        let key = KnownPerson.key(of: name)
+        shownPictures[key] = (url, .now)
+        guard let index = people.firstIndex(where: { $0.id == key && $0.isAccount }) else { return }
+        let before = people[index].pictureURL
+        guard before != url else { return }
+        people[index].pictureURL = url
+        // The same picture under a new signature is not worth a write.
+        if before.map(CoverImages.key(for:)) != url.map(CoverImages.key(for:)) { keep() }
+    }
+
+    /// How long a picture's link is sure to open it: the server never hands out one with less left.
+    private static let linkLifetime: TimeInterval = 15 * 60
+
+    /// Whether one of these names wears a picture whose link may have expired.
+    private func holdsOldLink(among keys: Set<String>, now: Date) -> Bool {
+        guard let answeredAt, now.timeIntervalSince(answeredAt) > Self.linkLifetime else { return false }
+        return people.contains { $0.pictureURL != nil && keys.contains($0.id) }
+    }
+
+    /// For a page that draws the faces of these names: asks the server once a session, again
+    /// for somebody it was not asked about yet, and for an account's picture once its link is old.
     @discardableResult
-    func recognize(_ names: [String?]) -> Task<Void, Never>? {
+    func recognize(_ names: [String?], now: Date = .now) -> Task<Void, Never>? {
         let keys = Set(names.compactMap { $0.map(KnownPerson.key) }.filter { !$0.isEmpty })
         let unknown = keys.subtracting(people.map(\.id))
-        guard !keys.isEmpty, !hasAnswered || !unknown.isSubset(of: strangers) else { return nil }
+        guard !keys.isEmpty,
+              answeredAt == nil || !unknown.isSubset(of: strangers) || holdsOldLink(among: keys, now: now)
+        else { return nil }
         sought.formUnion(unknown)
         return refresh()
     }
@@ -102,7 +137,7 @@ final class KnownPeople {
     /// The server's people, with what only this iPhone knows of them. What was named since
     /// the request left is not in its answer yet, and stays.
     private func adopt(_ fetched: [KnownPerson], since start: Date) {
-        hasAnswered = true
+        answeredAt = .now
         let known = Dictionary(people.map { ($0.id, $0) }) { first, _ in first }
         let answered = Set(fetched.map(\.id))
         strangers.formUnion(sought.subtracting(answered))
@@ -111,6 +146,7 @@ final class KnownPeople {
             var person = person
             let kept = known[person.id]
             person.lastChosen = kept?.lastChosen
+            if person.isAccount, let shown = shownPictures[person.id], shown.at >= start { person.pictureURL = shown.url }
             person.portrait = heldPortraits.removeValue(forKey: person.id) ?? kept?.portrait
             if let kept, (kept.lastChosen ?? .distantPast) >= start {
                 person.recommended = max(person.recommended, kept.recommended)

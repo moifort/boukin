@@ -79,7 +79,10 @@ final class AuthSession {
         LibrarySearchIndex.shared.forget()
         RecentSearches().clear()
         RecentlyViewed().clear()
+        SeenReleases().clear()
+        SeenReleases.takenCards.clear()
         CoverImages.clear()
+        SoftCoverWall.clear()
         SharedIntake.clear()
     }
 

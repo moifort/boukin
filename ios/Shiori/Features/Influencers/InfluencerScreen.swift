@@ -6,6 +6,8 @@ import SwiftUI
 /// a post of, the "…" menu correcting it, as a narrator's does.
 struct InfluencerScreen: View {
     @Environment(\.openURL) private var openURL
+    /// Whose picture the wishlist's « Conseillés » draws again.
+    @Environment(KnownPeople.self) private var known: KnownPeople?
     /// The form correcting the account's biography and handles.
     @State private var isEditing = false
     /// The sheet giving the account another picture.
@@ -40,6 +42,10 @@ struct InfluencerScreen: View {
         .task {
             await viewModel.load()
             await viewModel.buildCatalogueIfAwaiting()
+        }
+        // A page loaded without a picture says so too: only one not loaded says nothing.
+        .onChange(of: viewModel.page.map(\.avatarURL)) { _, shown in
+            if let shown { known?.keepPicture(shown, of: viewModel.name) }
         }
         .generatingPill(viewModel.isCataloguing)
         .pushesDetail(item: $selectedBook) { book in

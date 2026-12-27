@@ -30,18 +30,22 @@
 #              | settings-blocked | settings-not-asked | notifications | notifications-blocked | notifications-not-asked | settings-free | settings-exporting | settings-export-failed | settings-export-empty | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress
 #              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
 #              | onboarding-audible-connected | onboarding-audible-failed | onboarding-amazon
-#              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-recommended
-#              | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion | awaited-series | awaited-recommended | series-undated
+#              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended
+#              | pile | pile-books | pile-series | agenda | news-full | news-no-favorites | news-series-headline | suggestion | awaited-series | awaited-recommended | awaited-unsold | awaited-on-sale | awaited-preorder | series-undated
 #              | announced-volume-out | announced-volume-out-audio
-#              | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many
+#              | statistics | statistics-first | genres | genres-first | genre | genre-popular | genre-pile | friend-page | friend-page-invite | friend-page-invited | friend-page-year | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many
 #              | friends-five | friends-nine | friends-ten
 #              reporting a wrong page: data-report | data-report-other | data-report-sent
 #              recommending to a friend: recommend-book | recommend-book-sent | recommend-sheet
 #              | recommend-sent | recommend-finished | friend-book-recommended
-#              "Livres": books | books-pile | books-genre | books-genre-empty
+#              lists to send: library-share (with -- -showcase-anchor bottom), share-lists, share-lists-loved, share-lists-year, share-lists-empty
+#              "Livres": books | books-loved | books-pile | books-genre | books-genre-empty
 #              friends' comments on a book: book-friend-comments, friend-book-comments (with -- -showcase-anchor bottom)
 #              a book given: book-gift (with -- -showcase-anchor bottom), gift-sheet, gift-sheet-filled
 #              who recommended a book: recommendation-sheet, recommendation-sheet-filled
+#              first-time bubbles: tip-author, tip-narrator, tip-series, tip-series-allowed, tip-listen,
+#              tip-long-press, tip-statistics, tip-await-audio-add, tip-await-audio, tip-await-translation,
+#              tip-hide-scan, tip-hide-shelf, tip-hide-kindle, tip-hide-audible, tip-hide-goodreads
 #              covers with no photo, hard titles at every size: placeholder-covers, shelf-checklist-hard
 #   -- -showcase-anchor center|bottom  opens a long page scrolled, for a stitched capture
 #   [light|dark]  the appearance, whatever the phone is set to (default: the phone's)
@@ -65,7 +69,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '8,41p' "$0" >&2
+  sed -n '8,43p' "$0" >&2
   exit 2
 }
 
@@ -82,12 +86,15 @@ screen_flag() {
       | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
       | onboarding-audible-failed | onboarding-amazon \
-      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-recommended | influencer | influencer-pending | influencers | influencers-az | influencers-loved | influencers-loved-empty | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-series-headline | suggestion \
-      | awaited-series | awaited-recommended | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | friend-page | friend-page-invite | friend-page-invited | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
+      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended | influencer | influencer-pending | influencers | influencers-az | influencers-loved | influencers-loved-empty | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-no-favorites | news-series-headline | suggestion \
+      | awaited-series | awaited-recommended | awaited-unsold | awaited-on-sale | awaited-preorder | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | statistics | statistics-first | genres | genres-first | genre | genre-popular | genre-pile | friend-page | friend-page-invite | friend-page-invited | friend-page-year | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
       | data-report | data-report-other | data-report-sent \
-      | friend-book-recommended | book-friend-comments | friend-book-comments | book-gift | gift-sheet | gift-sheet-filled | recommendation-sheet | recommendation-sheet-filled | books | books-pile | books-genre | books-genre-empty \
-      | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard)
+      | friend-book-recommended | book-friend-comments | friend-book-comments | book-gift | gift-sheet | gift-sheet-filled | recommendation-sheet | recommendation-sheet-filled | library-share | share-lists | share-lists-loved | share-lists-year | share-lists-empty | books | books-loved | books-pile | books-genre | books-genre-empty \
+      | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard \
+      | tip-author | tip-narrator | tip-series | tip-series-allowed | tip-listen | tip-long-press | tip-statistics \
+      | tip-await-audio-add | tip-await-audio | tip-await-translation \
+      | tip-hide-scan | tip-hide-shelf | tip-hide-kindle | tip-hide-audible | tip-hide-goodreads)
       echo -showcase-screen ;;
     *) echo "error: unknown screen '$1' (home, library, news, friends, goodreads…)" >&2; exit 2 ;;
   esac

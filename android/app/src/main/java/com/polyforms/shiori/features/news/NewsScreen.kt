@@ -15,14 +15,12 @@ import com.polyforms.shiori.features.authors.AuthorScreen
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.AwardWinnerScreen
 import com.polyforms.shiori.features.discover.SuggestionScreen
-import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.friends.FriendBookScreen
 import com.polyforms.shiori.features.library.LibraryDestinationScreen
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.news.components.pages.NewsAction
 import com.polyforms.shiori.features.news.components.pages.NewsPage
 import com.polyforms.shiori.features.settings.NotificationSettingsScreen
-import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.shared.platform.Navigator
 import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
@@ -31,13 +29,15 @@ import com.polyforms.shiori.shared.platform.currentNavigator
 import kotlinx.coroutines.launch
 
 /**
- * Runs `action` each time the tab comes to the front, as iOS's `.task` on a tab kept alive. On its
- * own, so that showing and hiding the tab recomposes this and not the screen.
+ * Runs `appears` each time the page comes in sight — its tab to the front, the page pushed over it
+ * gone — and `leaves` when it goes out of it, as iOS's `.task` and `.onDisappear` on a tab kept
+ * alive. On its own, so that showing and hiding the tab recomposes this and not the screen.
  */
 @Composable
-private fun OnEachVisit(action: suspend () -> Unit) {
-    val isShown = LocalTabIsShown.current
-    LaunchedEffect(isShown) { if (isShown) action() }
+private fun OnEachVisit(appears: () -> Unit, leaves: () -> Unit) {
+    val navigator = currentNavigator
+    val isShown = LocalTabIsShown.current && navigator.depth == 0
+    LaunchedEffect(isShown) { if (isShown) appears() else leaves() }
 }
 
 /**
@@ -53,7 +53,17 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
     val navigator = currentNavigator
     val router = LocalAppRouter.current
     var showsAlerts by remember { mutableStateOf(false) }
-    OnEachVisit { viewModel.loadOnAppear() }
+    // The recording's page acts through this screen's model: its card stays while it is open.
+    var openedRecording by remember { mutableStateOf<String?>(null) }
+    OnEachVisit(
+        appears = {
+            openedRecording = null
+            // Not tied to the visit: a page opened before the answer still finds it on its way back.
+            scope.launch { viewModel.loadOnAppear() }
+        },
+        // The books taken leave while out of sight.
+        leaves = { viewModel.leaveTaken(openedRecording) },
+    )
     ReloadsOnDataChange { viewModel.load() }
     ReloadsOnNotice(AwaitedApi.didChange) { viewModel.load() }
     // Laid out again only when what it is made of changes, not on each recomposition of the screen.
@@ -61,14 +71,18 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
     lateinit var handle: suspend (NewsAction) -> Unit
     handle = { action ->
         when (action) {
-            is NewsAction.Open -> navigator.open(action.card) { card, news ->
-                // The recording itself, the card's own choices with it.
-                NarratedRecordingPage(card, news, card.key in viewModel.wished, viewModel.wished, handle)
+            is NewsAction.Open -> {
+                openedRecording = action.card.key.takeIf { (action.card as? NewsCard.Released)?.item is ReleasedItem.Narrator }
+                navigator.open(action.card, viewModel::setHidden) { card, news ->
+                    // The recording itself, the card's own choices with it.
+                    NarratedRecordingPage(card, news, card.key in viewModel.wished, viewModel.wished, handle)
+                }
             }
             is NewsAction.Wish -> viewModel.wish(action.card, action.format)
             is NewsAction.Unwish -> viewModel.unwish(action.card)
             is NewsAction.Dismiss -> viewModel.dismiss(action.card)
             is NewsAction.Reconsider -> viewModel.reconsider(action.card)
+            is NewsAction.Hide -> viewModel.setHidden(true, action.card)
             is NewsAction.Undo -> viewModel.undo(action.card, action.isWished)
             is NewsAction.Add -> viewModel.add(action.card, action.status, action.format)
             is NewsAction.AwaitEdition -> viewModel.awaitEdition(action.card, action.format)
@@ -78,11 +92,21 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
                 is NewsPersonTarget.Author -> navigator.push { AuthorScreen(target.author.key, target.author.name) }
                 is NewsPersonTarget.Narrator -> navigator.push { NarratorScreen(target.narrator.key, target.narrator.name) }
             }
+            is NewsAction.Heart -> viewModel.heart(action.person, action.isHearted)
             NewsAction.OpenAlerts -> showsAlerts = true
             NewsAction.Refresh -> viewModel.load()
         }
     }
-    NewsPage(agenda, viewModel.wished, viewModel.isLoading, viewModel.errorMessage, viewModel.alertsSilenced, handle)
+    NewsPage(
+        agenda,
+        viewModel.wished,
+        viewModel.missingFavorites,
+        viewModel.hearted,
+        viewModel.isLoading,
+        viewModel.errorMessage,
+        viewModel.alertsSilenced,
+        handle,
+    )
     if (showsAlerts) {
         val close = {
             showsAlerts = false
@@ -96,9 +120,10 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
 /**
  * A card's book on the page the rest of the app opens it on: a friend's on its read-only page, a
  * release on the volume, edition or author it came from, a narrator's recording on its own page
- * ([recording]), a discovery or a prize on its own. A release looks itself up behind its loader.
+ * ([recording]), a discovery or a prize on its own, which tells whether it was turned down there
+ * ([setHidden]). A release looks itself up behind its loader.
  */
-private fun Navigator.open(card: NewsCard, recording: @Composable (NewsCard, NarratorNews) -> Unit) = push {
+private fun Navigator.open(card: NewsCard, setHidden: (Boolean, NewsCard) -> Unit, recording: @Composable (NewsCard, NarratorNews) -> Unit) = push {
     when (card) {
         is NewsCard.Friend -> card.move.lead.let { FriendBookScreen(it.friendId, it.bookId, it.friendName, isRecommended = it.kind == FeedEventKind.RECOMMENDED) }
         is NewsCard.Released -> when (val item = card.item) {
@@ -106,8 +131,7 @@ private fun Navigator.open(card: NewsCard, recording: @Composable (NewsCard, Nar
             is ReleasedItem.Narrator -> recording(card, item.news)
         }
         is NewsCard.Upcoming -> UpcomingReleaseScreen(card.release)
-        // As on iOS, the page answers through its own writes; the card catches up on the next load.
-        is NewsCard.Discovery -> if (card.suggestion.chartKey == null) SuggestionScreen(card.suggestion)
+        is NewsCard.Discovery -> if (card.suggestion.chartKey == null) SuggestionScreen(card.suggestion, onTurnedDown = { setHidden(it, card) })
                 else card.suggestion.let { pick ->
                     val release = pick.release
                     com.polyforms.shiori.features.authors.AuthorWorkScreen(
@@ -117,7 +141,7 @@ private fun Navigator.open(card: NewsCard, recording: @Composable (NewsCard, Nar
                         pick.authors.firstOrNull().orEmpty(),
                     )
                 }
-        is NewsCard.Award -> AwardWinnerScreen(card.winner)
+        is NewsCard.Award -> AwardWinnerScreen(card.winner, onTurnedDown = { setHidden(it, card) })
     }
 }
 

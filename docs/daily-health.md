@@ -102,9 +102,13 @@ export lags several hours: yesterday may be partial, say so.
 
 ## 2b. User activity
 
-- **Users**: Firestore document `admin-metrics/current` (`totalUsers`, `newUsers` and
-  `newPremium` this month, `premium.total`, `refreshedAt`); `sessions.days` carries the GA4
-  sessions per day. Compare with the previous report in the session (the routine reuses one
+- **Users**: count aggregations on `users`: accounts that completed onboarding
+  (`onboardingCompletedAt` set) and those since the 1st of the month. Premium is the
+  `entitlements` whose `expiresAt` is in the future, less the revoked (`revokedAt`) and the
+  unpaid (`sandbox`: TestFlight, App Review, license testers), counted by distinct `userId`
+  (one document per account and store); the trials among them carry `freeTrial`. The
+  end-to-end test accounts are in these counts: their sign-ins are listed in
+  `TEST_USER_EMAILS`. Compare with the previous report in the session (the routine reuses one
   session every day) and say how many users arrived since; on a first run, give the month's count.
 - **Per day over 8 days**: GraphQL requests, mutations (from `operation served`), distinct devices
   (approximated by distinct `remoteIp`), app builds seen (first token of `httpRequest.userAgent`),
@@ -121,10 +125,20 @@ export lags several hours: yesterday may be partial, say so.
 export CLOUDSDK_CONFIG=$HOME/.config/shiori-observer/gcloud
 TOK=$(gcloud auth print-access-token)
 FS='https://firestore.googleapis.com/v1/projects/shiori-polyforms/databases/(default)/documents'
-curl -s -H "Authorization: Bearer $TOK" "$FS/admin-metrics/current" | jq -c '.fields |
-  {totalUsers, newUsers, newPremium, premium: .premium.mapValue.fields.total, refreshedAt,
-   sessions: (.sessions.mapValue.fields.days.arrayValue.values // [] |
-     map(.mapValue.fields | [.day.stringValue, .sessions.integerValue]) | .[-8:])}'
+count() { curl -s -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -X POST \
+  "${FS}:runAggregationQuery" -d "{\"structuredAggregationQuery\":{\"structuredQuery\":{
+    \"from\":[{\"collectionId\":\"$1\"}],\"where\":$2},
+    \"aggregations\":[{\"alias\":\"n\",\"count\":{}}]}}" | jq -r '.[0].result.aggregateFields.n.integerValue'; }
+after() { echo "{\"fieldFilter\":{\"field\":{\"fieldPath\":\"$1\"},\"op\":\"GREATER_THAN_OR_EQUAL\",\"value\":{\"timestampValue\":\"$2\"}}}"; }
+now=$(date -u +%Y-%m-%dT%H:%M:%SZ); month=$(date -u +%Y-%m-01T00:00:00Z)
+echo "users $(count users "$(after onboardingCompletedAt 1970-01-01T00:00:00Z)")" \
+  "new this month $(count users "$(after onboardingCompletedAt "$month")")"
+curl -s -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -X POST \
+  "${FS}:runQuery" -d "{\"structuredQuery\":{\"from\":[{\"collectionId\":\"entitlements\"}],
+    \"where\":$(after expiresAt "$now")}}" | jq -c '[.[].document.fields // empty
+  | select(.revokedAt == null and .sandbox.booleanValue != true)]
+  | {premium: (map(.userId.stringValue) | unique | length),
+     trials: (map(select(.freeTrial.booleanValue == true) | .userId.stringValue) | unique | length)}'
 for d in 1 7; do since=$(date -u -d "$d days ago" +%Y-%m-%dT%H:%M:%SZ)
   curl -s -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -X POST \
     "${FS}:runAggregationQuery" -d "{\"structuredAggregationQuery\":{\"structuredQuery\":{
@@ -257,8 +271,8 @@ Then five sections, each a table followed by its callouts:
   Then a small table, previous 24 h against the last 24 h: cold starts, startup p50, max active
   instances, max memory.
 - **Activité** — one row per day over 8 days: App Store requests, App Store devices, development
-  requests (`Shiori/1`), GA4 sessions, books added. Then a table of users: total, new since the
-  previous report, new this month, premium. Close with the trend in one line.
+  requests (`Shiori/1`), books added. Then a table of users: total, new since the previous
+  report, new this month, premium, of which in a trial. Close with the trend in one line.
 - **Données** — one row per check: today, yesterday, of which in the last 48 h; then the cause
   of any rise.
 - **Monitoring** — a table of the CI workflows (Deploy, its migrations, TestFlight, Release,

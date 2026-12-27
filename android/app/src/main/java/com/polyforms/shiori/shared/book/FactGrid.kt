@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.book
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -65,7 +66,12 @@ data class FactTile(
      * about to be known.
      */
     val isPending: Boolean = false,
+    /** Where the value comes from, drawn before it: the network a recommendation was posted on. */
+    val logo: FactLogo? = null,
 )
+
+/** A service's logo beside a value, in the text's colour, its name read by TalkBack. */
+data class FactLogo(@DrawableRes val drawable: Int, val name: String)
 
 /** A store a book is found in, drawn as a full-width row under the tiles. */
 data class FactLink(val id: String, val title: String, val logo: Int, val url: String)
@@ -125,6 +131,9 @@ fun FactGrid(groups: List<FactGroup>, links: List<FactLink> = emptyList()) {
                                     tile.value == null -> Shiori.type.body
                                     tile.monospaced -> Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
                                     else -> Shiori.type.body.copy(fontWeight = FontWeight.SemiBold)
+                                }
+                                tile.logo?.let { logo ->
+                                    Image(painterResource(logo.drawable), logo.name, Modifier.padding(end = 3.dp).size(16.dp), colorFilter = ColorFilter.tint(colors.label))
                                 }
                                 Text(
                                     tile.value ?: tile.placeholder,

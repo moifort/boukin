@@ -1,4 +1,7 @@
 import { AuthorUseCase, type FollowedAuthor } from '~/domain/author/use-case'
+import { releaseShownOf } from '~/domain/awaited-edition/business-rules'
+import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
+import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { winnersOf, worksOf } from '~/domain/award/business-rules'
 import { AwardQuery } from '~/domain/award/query'
 import { AWARDS } from '~/domain/award/types'
@@ -13,22 +16,36 @@ import {
 import { BookQuery } from '~/domain/book/query'
 import type { Book, BookFormat, BookLanguage, BookView, Genre, Subgenre } from '~/domain/book/types'
 import {
+  drawnInShareOf,
   formatsOf,
   genreShelvesOf,
+  hasCover,
   PILE_SECTION_LIMIT,
   pileFormatsOf,
   pileGenresOf,
   pileSectionsOf,
   RAIL_LIMIT,
   railsOf,
+  readLastYearOf,
+  SHARED_BOOKS,
   shelvedInView,
 } from '~/domain/library/business-rules'
-import type { GenreShelf, PileSection, ShelvesView } from '~/domain/library/types'
+import type {
+  GenreShelf,
+  PileSection,
+  SharedBook,
+  ShareList,
+  ShelvesView,
+} from '~/domain/library/types'
 import { NarratorQuery } from '~/domain/narrator/query'
 import { type FollowedNarrator, NarratorUseCase } from '~/domain/narrator/use-case'
+import { releaseViewOf } from '~/domain/release/business-rules'
+import { ReleaseQuery } from '~/domain/release/query'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
+import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
+import { WishUseCase } from '~/domain/wish/use-case'
 
 /** The most series cards and author or narrator portraits the entry screen's
  *  rails draw. */
@@ -93,8 +110,92 @@ export namespace LibraryUseCase {
 
   /** The sagas of "Coups de cœur": those the reader hearted holding a book of
    *  the view, the one shelved last first. */
-  export const lovedSeries = (userId: UserId, view: ShelvesView): Promise<FollowedSeries[]> =>
-    SeriesUseCase.loved(userId, (book) => inLibraryView(book, view))
+  export const lovedSeries = (
+    userId: UserId,
+    view: ShelvesView,
+    shareable = false,
+  ): Promise<FollowedSeries[]> =>
+    SeriesUseCase.loved(userId, (book) => inLibraryView(book, view) && !(shareable && book.hidden))
+
+  /** The lists the reader may send a friend, the empty ones left out: how many
+   *  books each holds and the few its thumbnail draws. The library is the scan the
+   *  request shares, less what is marked "do not share"; the gifts read the
+   *  wishes, the releases of the latest nine, and every edition awaited with
+   *  its release, which says whether it is out. */
+  export const shareLists = async (
+    userId: UserId,
+    language: Language,
+    now = new Date(),
+  ): Promise<ShareList[]> => {
+    const [books, opinions, gifts] = await Promise.all([
+      BookQuery.shared(userId),
+      SeriesOpinionQuery.all(userId),
+      giftIdeas(userId, language, now),
+    ])
+    const sagas = sagaJudgementsOf(opinions)
+    const [loved, read] = await Promise.all([
+      sharedBooksOf(shelvedInView(books, {}).filter((book) => isLovedBook(book, sagas))),
+      sharedBooksOf(readLastYearOf(books, now)),
+    ])
+    const lists: ShareList[] = [
+      { kind: 'gift-ideas', ...gifts },
+      { kind: 'loved', ...loved },
+      { kind: 'read-last-year', ...read },
+    ]
+    return lists.filter((list) => list.count > 0)
+  }
+
+  /** What a friend can buy the reader now: their wishes and the editions out,
+   *  the latest first, each with the cover the wish list draws. */
+  const giftIdeas = async (
+    userId: UserId,
+    language: Language,
+    now: Date,
+  ): Promise<Omit<ShareList, 'kind'>> => {
+    const [latest, awaited] = await Promise.all([
+      WishUseCase.latestWishes(userId, language, SHARED_BOOKS),
+      AwaitedEditionUseCase.everyAwaited(userId, now),
+    ])
+    const out = awaited.filter((edition) => edition.state === 'available')
+    const shown = [...out].sort((a, b) => outSince(b) - outSince(a)).slice(0, SHARED_BOOKS)
+    const releases = await ReleaseQuery.byKeys(shown.map((edition) => edition.watchKey))
+    const editions = await Promise.all(
+      shown.map(async (edition) => {
+        const view = releaseViewOf(
+          releaseShownOf(edition),
+          releases.get(edition.watchKey),
+          language,
+          now,
+        )
+        const coverUrl = await ReleaseQuery.coverUrlOf(view)
+        return { since: outSince(edition), title: view.title, coverUrl }
+      }),
+    )
+    const wishes = latest.wishes.map((wish) => ({
+      since: wish.wishedAt.getTime(),
+      title: wish.title,
+      coverUrl: wish.coverUrl,
+    }))
+    return {
+      count: latest.count + out.length,
+      books: drawnInShareOf(
+        [...wishes, ...editions].sort((left, right) => right.since - left.since),
+        (gift) => Boolean(gift.coverUrl),
+      ).map(({ title, coverUrl }): SharedBook => ({ title, coverUrl })),
+    }
+  }
+
+  const outSince = (edition: AwaitedEditionView) =>
+    (edition.availableSince ?? edition.awaitedAt).getTime()
+
+  /** A list of the reader's own books, the covers signed of those drawn alone. */
+  const sharedBooksOf = async (books: readonly Book[]): Promise<Omit<ShareList, 'kind'>> => {
+    const drawn = await BookQuery.withSignedCovers(drawnInShareOf(books, hasCover))
+    return {
+      count: books.length,
+      books: drawn.map(({ title, coverUrl, rating }) => ({ title, coverUrl, rating })),
+    }
+  }
 
   /** Whether the view holds a book given up on: the "Abandonnés" row shows
    *  only then. */

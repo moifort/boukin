@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.import
 
+import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.graphql.AudibleImportQuery
 import com.polyforms.shiori.graphql.CompleteAudibleLoginMutation
 import com.polyforms.shiori.graphql.CompleteKindleLoginMutation
@@ -34,7 +35,8 @@ interface AmazonSourceClient<Account, Item> {
     suspend fun connection(): Pair<Account, List<Item>>?
     suspend fun startSignIn(marketplace: AmazonMarketplace): AmazonLogin
     suspend fun completeSignIn(code: String): Account
-    suspend fun importBooks(asins: List<String>): List<Book>
+    /** [hidden]: those of them kept from friends. */
+    suspend fun importBooks(asins: List<String>, hidden: List<String>): List<Book>
     suspend fun setAutoSync(enabled: Boolean): Account
     suspend fun syncNow(): SyncResult<Account, Item>
     suspend fun disconnect()
@@ -52,8 +54,8 @@ object ImportApi : AmazonSourceClient<AudibleAccount, ImportableBook> {
     override suspend fun completeSignIn(code: String): AudibleAccount =
         GraphQLClient.perform(CompleteAudibleLoginMutation(code), changesLibrary = false).completeAudibleLogin.audibleAccountSummary.asDomain
 
-    override suspend fun importBooks(asins: List<String>): List<Book> =
-        GraphQLClient.perform(ImportAudibleBooksMutation(asins)).importAudibleBooks.map { it.bookSummary.asBook }
+    override suspend fun importBooks(asins: List<String>, hidden: List<String>): List<Book> =
+        GraphQLClient.perform(ImportAudibleBooksMutation(asins, Optional.present(hidden))).importAudibleBooks.map { it.bookSummary.asBook }
 
     override suspend fun setAutoSync(enabled: Boolean): AudibleAccount =
         GraphQLClient.perform(SetAudibleAutoSyncMutation(enabled), changesLibrary = false).setAudibleAutoSync.audibleAccountSummary.asDomain
@@ -82,8 +84,8 @@ object KindleApi : AmazonSourceClient<KindleAccount, ImportableKindleBook> {
     override suspend fun completeSignIn(code: String): KindleAccount =
         GraphQLClient.perform(CompleteKindleLoginMutation(code), changesLibrary = false).completeKindleLogin.kindleAccountSummary.asDomain
 
-    override suspend fun importBooks(asins: List<String>): List<Book> =
-        GraphQLClient.perform(ImportKindleLibraryMutation(asins)).importKindleLibrary.map { it.bookSummary.asBook }
+    override suspend fun importBooks(asins: List<String>, hidden: List<String>): List<Book> =
+        GraphQLClient.perform(ImportKindleLibraryMutation(asins, Optional.present(hidden))).importKindleLibrary.map { it.bookSummary.asBook }
 
     override suspend fun setAutoSync(enabled: Boolean): KindleAccount =
         GraphQLClient.perform(SetKindleAutoSyncMutation(enabled), changesLibrary = false).setKindleAutoSync.kindleAccountSummary.asDomain

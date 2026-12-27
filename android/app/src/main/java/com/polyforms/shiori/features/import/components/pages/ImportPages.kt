@@ -1,5 +1,12 @@
 package com.polyforms.shiori.features.import.components.pages
 
+import com.polyforms.shiori.shared.components.atoms.ShareLockButton
+import com.polyforms.shiori.shared.components.molecules.ImportOptionsMenu
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.polyforms.shiori.shared.platform.bottomCovered
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -56,8 +63,6 @@ import com.polyforms.shiori.shared.components.styles.ShioriSwitch
 import com.polyforms.shiori.shared.components.styles.actionLabelStyle
 import com.polyforms.shiori.shared.components.styles.Symbol
 import com.polyforms.shiori.shared.components.styles.plainClickable
-import com.polyforms.shiori.shared.platform.MenuEntry
-import com.polyforms.shiori.shared.platform.ToolbarMenuButton
 import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
@@ -185,7 +190,10 @@ private fun Value(title: String, value: String, divider: Boolean = true) {
     }
 }
 
-/** The books of an Amazon library, ticked to import; those already shelved greyed. */
+/**
+ * The books of an Amazon library, ticked to import; those already shelved greyed. A ticked row carries
+ * a lock: closed, the book is imported without being shared with friends.
+ */
 @Composable
 fun <Item : ImportItem> ImportLibraryPage(
     source: ImportSource,
@@ -195,13 +203,23 @@ fun <Item : ImportItem> ImportLibraryPage(
     selectedCount: Int,
     canImport: Boolean,
     isSelected: (Item) -> Boolean,
+    isHidden: (Item) -> Boolean = { false },
+    /** Every book still to import is locked: the menu's entry is ticked. */
+    sharesNothing: Boolean = false,
     onToggle: (Item) -> Unit,
+    onToggleHidden: (Item) -> Unit = {},
     onSelectAll: () -> Unit,
     onDeselectAll: () -> Unit,
+    onShareNothing: (Boolean) -> Unit = {},
     onImport: suspend () -> Unit,
 ) {
     val colors = Shiori.colors
     val audible = source == ImportSource.AUDIBLE
+    // The row whose lock the bubble shows: the first ticked, kept once known, so the bubble never
+    // jumps from one row to the next.
+    var tipRow by remember { mutableStateOf<String?>(null) }
+    val firstTicked = books.firstOrNull { !it.alreadyInLibrary && isSelected(it) }?.asin
+    LaunchedEffect(firstTicked) { if (tipRow == null) tipRow = firstTicked }
     Box(Modifier.fillMaxSize()) {
         when {
             isLoading && books.isEmpty() -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
@@ -234,6 +252,7 @@ fun <Item : ImportItem> ImportLibraryPage(
                             book.alreadyInLibrary -> Text(L("Déjà présent"), style = Shiori.type.caption2, color = colors.secondaryLabel)
                             book.status != ReadingStatus.TO_READ -> Icon(Symbol(book.status.symbol), book.status.label, Modifier.size(14.dp), tint = colors.secondaryLabel)
                         }
+                        if (!book.alreadyInLibrary && isSelected(book)) ShareLockButton(isHidden(book), showsTip = book.asin == tipRow) { onToggleHidden(book) }
                     }
                     ShioriDivider(Modifier.padding(start = 92.dp))
                 }
@@ -255,7 +274,7 @@ fun <Item : ImportItem> ImportLibraryPage(
             if (isImporting) Text(L("Import en cours, gardez l'écran ouvert..."), style = Shiori.type.caption, color = colors.secondaryLabel)
         }
         Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)) {
-            ToolbarMenuButton(L("Options"), "ellipsis.circle", listOf(MenuEntry.Item(L("Tout sélectionner"), action = onSelectAll), MenuEntry.Item(L("Tout désélectionner"), action = onDeselectAll)))
+            ImportOptionsMenu(sharesNothing, onSelectAll = onSelectAll, onDeselectAll = onDeselectAll, onShareNothing = onShareNothing)
         }
     }
 }

@@ -29,7 +29,7 @@ struct KindleImportScreen: View {
             content
                 .navigationDestination(for: Step.self) { step in
                     switch step {
-                    case .pickBooks: picker
+                    case .pickBooks: picker.discoveryTips([.hideImported])
                     }
                 }
                 .toolbar {
@@ -97,7 +97,11 @@ struct KindleImportScreen: View {
             // Wrapped rather than passed as method references, which would drop
             // their main-actor isolation.
             isSelected: { viewModel.isSelected($0) },
+            isHidden: { viewModel.isHidden($0) },
+            sharesNothing: viewModel.sharesNothing,
             onToggle: { viewModel.toggle($0) },
+            onToggleHidden: { viewModel.toggleHidden($0) },
+            onShareNothing: { viewModel.shareNothing($0) },
             onSelectAll: { viewModel.selectAll() },
             onDeselectAll: { viewModel.deselectAll() },
             onImport: {

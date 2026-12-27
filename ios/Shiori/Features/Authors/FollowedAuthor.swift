@@ -35,15 +35,6 @@ struct FollowedAuthor: Identifiable, Codable, Sendable {
     /// Their surname as the name writes it — Le Guin, Balzac — set in bold in
     /// the A to Z list. Nil where the server was not asked for it.
     var surname: String?
-
-    /// The author's initials, drawn in the avatar until the author has a
-    /// portrait of their own: the first letter of the first and last words, so
-    /// a middle initial is skipped — "Ursula K. Le Guin" is UG, not UK.
-    var initials: String {
-        let words = name.split(separator: " ")
-        let ends = words.count > 1 ? [words.first, words.last] : [words.first]
-        return ends.compactMap { $0?.first }.map(String.init).joined().uppercased()
-    }
 }
 
 /// Everything an author's page draws: who they are, what the reader holds and
@@ -70,6 +61,12 @@ struct AuthorPage: Codable, Sendable {
     /// Nobody had described the author: only the reader's books, while the AI
     /// builds the catalogue the screen asks for next.
     var isAwaitingCatalogue = false
+
+    /// The reader holds one of theirs, in a saga or not, that they did not
+    /// give up on: what the release watch follows them through.
+    var keepsABook: Bool {
+        (books + sagas.flatMap(\.volumes)).contains { $0.status != .dropped }
+    }
 
     /// The cover the hero's ground is blurred from, as the TV app sets a film
     /// over a person: the first the page draws — their first saga's card, else

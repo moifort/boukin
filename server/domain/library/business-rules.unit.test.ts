@@ -4,10 +4,12 @@ import type { AwardedWork } from '~/domain/award/types'
 import { BookId, NarratorName, StarRating } from '~/domain/book/primitives'
 import type { Book, BookFormat, Genre, ReadingStatus } from '~/domain/book/types'
 import {
+  drawnInShareOf,
   PILE_SECTION_LIMIT,
   pileFormatsOf,
   pileGenresOf,
   pileSectionsOf,
+  readLastYearOf,
 } from '~/domain/library/business-rules'
 import type { PileSectionKind } from '~/domain/library/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
@@ -235,5 +237,24 @@ describe('the pile sections', () => {
     ]
     expect(pileGenresOf(books, { genre: 'crime' })).toEqual(['fantasy', 'science-fiction', 'crime'])
     expect(pileGenresOf(books, { format: 'book' })).toEqual(['science-fiction'])
+  })
+})
+
+describe('the lists to share', () => {
+  test('the year read starts twelve months ago to the day', () => {
+    const books = [
+      book({ title: 'Dune', status: 'read', days: 365 }),
+      book({ title: 'Silo', status: 'read', days: 366 }),
+      book({ title: 'Caliban', status: 'reading', days: 2 }),
+    ]
+    expect(readLastYearOf(books, NOW).map((read) => String(read.title))).toEqual(['Dune'])
+  })
+
+  test('the image draws nine books, those with a cover first, the order kept', () => {
+    const books = Array.from({ length: 12 }, (_, index) => ({ index, covered: index % 4 !== 0 }))
+    expect(drawnInShareOf(books, ({ covered }) => covered).map(({ index }) => index)).toEqual([
+      1, 2, 3, 5, 6, 7, 9, 10, 11,
+    ])
+    expect(drawnInShareOf(books.slice(0, 3), ({ covered }) => covered)[2]?.index).toBe(0)
   })
 })

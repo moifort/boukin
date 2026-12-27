@@ -334,6 +334,29 @@ describe('detectShelf, shelfCovers and addDetectedBooks', () => {
       },
     ])
   })
+
+  test('addDetectedBooks hides from friends the books sent as hidden, and shares the others', async () => {
+    premiumUserIds = [userId]
+    const result = await graphql({
+      schema,
+      source: `mutation($books: [DetectedBookInput!]!) {
+        addDetectedBooks(books: $books) { title hidden }
+      }`,
+      variableValues: {
+        books: [
+          { title: 'Dune', authors: ['Frank Herbert'], format: 'BOOK', hidden: true },
+          { title: 'Fondation', authors: ['Isaac Asimov'], format: 'BOOK' },
+        ],
+      },
+      contextValue: { event: undefined, userId },
+    })
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.addDetectedBooks).toEqual([
+      { title: 'Dune', hidden: true },
+      { title: 'Fondation', hidden: false },
+    ])
+  })
 })
 
 describe('describeDetectedBook', () => {
@@ -687,5 +710,50 @@ describe('a scanned book the reader already keeps', () => {
 
     expect(result.errors).toBeUndefined()
     expect(result.data).toEqual({ scanTitle: { title: 'Dune', ownedCopy: null } })
+  })
+})
+
+describe('a cover read off a screenshot', () => {
+  const scanCover = () =>
+    graphql({
+      schema,
+      source: `mutation($image: String!) {
+        scanBook(imageBase64: $image) { title postedBy postedOn }
+      }`,
+      variableValues: { image: Buffer.from('a screenshot').toString('base64') },
+      contextValue: { event: undefined, userId },
+    })
+  const cover = { recognized: true, title: 'Dune', authors: ['Frank Herbert'] }
+  const described = { title: 'Dune', authors: ['Frank Herbert'], subgenres: [] }
+
+  test('says who posted it and on which network', async () => {
+    answers = [{ ...cover, postedBy: '@lecturesdelea', postedOn: 'tiktok' }, described]
+
+    const result = await scanCover()
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data).toEqual({
+      scanBook: { title: 'Dune', postedBy: '@lecturesdelea', postedOn: 'TIKTOK' },
+    })
+  })
+
+  test('names the account alone when the network was not recognized', async () => {
+    answers = [{ ...cover, postedBy: '@lecturesdelea' }, described]
+
+    const result = await scanCover()
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data).toEqual({
+      scanBook: { title: 'Dune', postedBy: '@lecturesdelea', postedOn: null },
+    })
+  })
+
+  test('names nobody and no network for a photo of a cover', async () => {
+    answers = [cover, described]
+
+    const result = await scanCover()
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data).toEqual({ scanBook: { title: 'Dune', postedBy: null, postedOn: null } })
   })
 })

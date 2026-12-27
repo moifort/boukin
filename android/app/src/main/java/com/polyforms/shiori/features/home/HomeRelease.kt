@@ -281,7 +281,7 @@ fun releaseTile(release: HomeRelease): Book = when (release) {
     }
 }
 
-/** The releases the reader marked seen on the Home, kept on the device, the latest two hundred. */
+/** Ids the reader is done with, kept on the device, the latest two hundred: the releases marked seen on the Home, the cards taken in Découvrir. */
 class SeenReleases(private val key: String = "home-seen-releases") {
     private val preferences get() = AppContext.get().getSharedPreferences("shiori", Context.MODE_PRIVATE)
     private fun read(): List<String> = preferences.getString(key, null)?.split("\n")?.filter { it.isNotEmpty() } ?: emptyList()
@@ -293,7 +293,13 @@ class SeenReleases(private val key: String = "home-seen-releases") {
 
     fun unsee(id: String) = write(read().filter { it != id })
 
+    /** Another account's phone from now on: nothing was seen, nothing was taken. */
+    fun clear() = preferences.edit().remove(key).apply()
+
     companion object {
         const val LIMIT = 200
+
+        /** The cards of Découvrir whose book was taken: gone from the page for good. */
+        val takenCards: SeenReleases by lazy { SeenReleases("news-taken-cards") }
     }
 }

@@ -75,11 +75,11 @@ export const MeType = builder.objectRef<MeView>('Me').implement({
         'done or declined. Reads both connections and the friendships.',
       resolve: (me) => UserUseCase.homePrompts(me),
     }),
-    isAdmin: t.expose('admin', {
-      type: 'Boolean',
+    isAdmin: t.boolean({
       description:
-        'Whether this account may open the in-app admin screen (`adminMetrics`). ' +
-        'Set by hand on the profile document, false for everyone else.',
+        'Whether this account may open the in-app admin screen, which is gone: always false.',
+      deprecationReason: 'The admin screen is gone: nothing replaces it.',
+      resolve: () => false,
     }),
   }),
 })

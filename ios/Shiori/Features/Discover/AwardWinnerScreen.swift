@@ -8,6 +8,10 @@ struct AwardWinnerScreen: View {
     private let others: [AwardWinner]
     private let client: DiscoverClient
 
+    /// Turned down, or taken back: the list that opened it follows, out of
+    /// sight behind the page.
+    private let onTurnedDown: (Bool) -> Void
+
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
     @State private var openedFromSaga: ReleaseSagaDestination?
@@ -25,18 +29,29 @@ struct AwardWinnerScreen: View {
         winner: AwardWinner,
         others: [AwardWinner] = [],
         client: DiscoverClient = .live,
-        coverClient: ReleaseCoverClient = .live
+        coverClient: ReleaseCoverClient = .live,
+        onTurnedDown: @escaping (Bool) -> Void = { _ in }
     ) {
         self.others = others
         self.coverClient = coverClient
+        self.onTurnedDown = onTurnedDown
         self.client = client
         _viewModel = State(initialValue: AwardWinnerViewModel(winner: winner, client: client))
+    }
+
+    /// Asks the server. A refusal turned down once the page has closed by
+    /// itself still gives the book back to the list that opened it.
+    private func choose(_ winner: AwardWinner, _ choice: DiscoveryChoice) async -> Bool {
+        let taken = await viewModel.choose(winner, choice)
+        if !taken, choice == .notInterested { onTurnedDown(false) }
+        return taken
     }
 
     var body: some View {
         AwardWinnerPage(
             winner: viewModel.winner,
             shown: viewModel.shown,
+            storeURL: viewModel.storeURL,
             others: others.filter { $0.id != viewModel.winner.id },
             isDescribing: viewModel.isDescribing,
             sagaVolumes: viewModel.saga.volumes,
@@ -44,7 +59,8 @@ struct AwardWinnerScreen: View {
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
             choices: choices,
-            onChoice: viewModel.choose
+            isCovered: choosesCover,
+            onChoice: choose
         ) { action in
             switch action {
             case .close: dismiss()
@@ -63,6 +79,8 @@ struct AwardWinnerScreen: View {
         } message: {
             Text(viewModel.actionError ?? "")
         }
+        .onChange(of: choices.isTurnedDown(viewModel.winner)) { _, turnedDown in onTurnedDown(turnedDown) }
+        .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)

@@ -1,3 +1,4 @@
+import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import { BookQuery } from '~/domain/book/query'
 import type { BookId } from '~/domain/book/types'
 import { FriendshipQuery } from '~/domain/friendship/query'
@@ -98,9 +99,10 @@ export namespace RecommendationUseCase {
   }
 
   /** Every recommendation the reader received from a friend they still have,
-   *  the latest first, each with its sender and whether the reader holds or
-   *  wishes for the story. One read of the recommendations, the friendships,
-   *  the senders' profiles, the library's keys and the wishes. `putForward`
+   *  the latest first, each with its sender and whether the reader holds the
+   *  story, wishes for it or awaits an edition of it. One read of the
+   *  recommendations, the friendships, the senders' profiles, the library's
+   *  keys, the wishes and the editions awaited. `putForward`
    *  narrows it to what the home screen and the headlines lead with. */
   export const received = async (
     userId: UserId,
@@ -109,14 +111,16 @@ export namespace RecommendationUseCase {
   ): Promise<ReceivedRecommendation[]> => {
     const all = await RecommendationQuery.received(userId)
     if (all.length === 0) return []
-    const [friends, held, wishes] = await Promise.all([
+    const [friends, held, wishes, editions] = await Promise.all([
       FriendshipQuery.friendsOf(userId),
       BookQuery.shelfKeys(userId),
       WishQuery.byUser(userId),
+      AwaitedEditionQuery.byUser(userId),
     ])
     const current = all.filter((item) => friends.includes(item.fromUserId))
     const profiles = await UserQuery.profilesOf([...new Set(current.map((i) => i.fromUserId))])
     const wished = new Set(wishes.map((wish) => storyOf(wish)))
+    const awaited = new Set(editions.map((edition) => storyOf(edition.source)))
     const shown = current.map((item): ReceivedRecommendation => {
       const profile = profiles.get(item.fromUserId)
       const story = storyOf(item.book)
@@ -130,13 +134,10 @@ export namespace RecommendationUseCase {
         },
         inLibrary: held.has(story),
         wished: wished.has(story),
+        awaited: awaited.has(story),
       }
     })
-    return newestFirst(
-      options.putForward
-        ? shown.filter((item) => isPutForward(item, item.inLibrary || item.wished, now))
-        : shown,
-    )
+    return newestFirst(options.putForward ? shown.filter((item) => isPutForward(item, now)) : shown)
   }
 
   /** The reader turned it down from the home screen's eye, or took that

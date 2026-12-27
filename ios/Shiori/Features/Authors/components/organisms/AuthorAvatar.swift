@@ -16,7 +16,7 @@ struct AuthorAvatar: View {
                 monogram
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size, height: size, alignment: Alignment(horizontal: .center, vertical: .face))
         .clipShape(.circle)
         .accessibilityHidden(true)
     }
@@ -38,6 +38,16 @@ struct AuthorAvatar: View {
                 in: .circle
             )
     }
+}
+
+private extension VerticalAlignment {
+    /// Where a portrait taller than wide is cropped from: a face sits near the
+    /// top of a photograph, and cut from the middle it loses its head.
+    enum Face: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context.height * 0.18 }
+    }
+
+    static let face = VerticalAlignment(Face.self)
 }
 
 extension FollowedAuthor {

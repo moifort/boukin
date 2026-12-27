@@ -1,16 +1,14 @@
 package com.polyforms.shiori.features.news
 
-import android.icu.text.RelativeDateTimeFormatter
+import com.polyforms.shiori.shared.book.PosterLabel
 import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.narrators.NarratorDestination
 import com.polyforms.shiori.features.news.components.pages.NewsCardText
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.account.AccountAvatar
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
@@ -19,7 +17,7 @@ import java.util.Locale
  */
 data class NewsShelfItem(
     val card: NewsCard,
-    /** "Tome 9 · 14 nov.", "12 oct.", "mars", "Annoncé", "Il y a 3 jours". */
+    /** "Tome 9 · 14 nov.", "12 oct.", "mars", "Annoncé", "♥ Adoré". */
     val caption: String,
     /** The friend, the author or the narrator the pill names. */
     val person: String? = null,
@@ -67,7 +65,6 @@ data class NewsShelfItem(
         get() {
             standing?.let { return it }
             return when (val card = card) {
-                is NewsCard.Friend -> NewsShelves.action(card.move.lead)
                 is NewsCard.Released -> when (val item = card.item) {
                     is ReleasedItem.Release -> if (item.release.source == ReleaseSource.SAGA && item.release.volume != null) L("Tome %lld", item.release.volume) else L("Disponible")
                     is ReleasedItem.Narrator -> L("Disponible")
@@ -77,7 +74,7 @@ data class NewsShelfItem(
                     ReleaseSource.AWAITED -> if (card.release.date == null) L("En vue") else L("À paraître")
                     ReleaseSource.AUTHOR, ReleaseSource.NARRATOR -> L("Annoncé")
                 }
-                is NewsCard.Discovery, is NewsCard.Award -> caption
+                is NewsCard.Friend, is NewsCard.Discovery, is NewsCard.Award -> caption
             }
         }
 
@@ -110,14 +107,17 @@ sealed interface NewsPersonTarget {
 
 /**
  * The shelves under Découvrir's agenda, each a rail of what one of the reader's follows brought:
- * what each friend did last, the friends' favourites, the followed series, the favourite authors
+ * what each friend did last, what the friends liked, the followed series, the favourite authors
  * and narrators, the wish list. Pure: built from the same loads as the agenda.
  */
 data class NewsShelves(
     /** Each friend's latest move, however old, the most recent friend first. */
     val activity: List<NewsShelfItem>,
-    /** The friends' coups de cœur, newest first, each book once, how long ago in the foot. */
-    val loves: List<NewsShelfItem>,
+    /**
+     * What the friends hearted or gave four stars or more and the reader does not hold, in the
+     * server's order: "♥ Adoré" or their stars in the foot.
+     */
+    val liked: List<NewsShelfItem>,
     /** One card per followed series: its volume out lately, else its next. */
     val series: List<NewsShelfItem>,
     /**
@@ -131,6 +131,16 @@ data class NewsShelves(
     val wishes: List<NewsShelfItem>,
     val upcoming: List<NewsShelfItem> = emptyList(),
 ) {
+    /**
+     * The friend everything in `liked` comes from, when it is one alone: the rail's title then
+     * speaks of them in the singular, as the Amis tab's.
+     */
+    val soleLiker: String?
+        get() {
+            val friend = liked.firstOrNull()?.friend?.takeIf { it.friendName.isNotEmpty() } ?: return null
+            return friend.friendName.takeIf { liked.all { it.friend?.friendId == friend.friendId } }
+        }
+
     companion object {
         /** How many covers a shelf shows at most. */
         const val LIMIT = 10
@@ -142,16 +152,14 @@ data class NewsShelves(
          * @param moves the friends' moves, newest first.
          * @param upcoming everything announced, dated or not.
          * @param wishlist the editions awaited the wish list rail shows, in the server's order.
+         * @param liked what the friends liked, in the server's order.
          */
-        fun of(released: List<ReleasedItem>, moves: List<FriendMove>, upcoming: List<UpcomingRelease>, wishlist: List<UpcomingRelease> = emptyList(), today: LocalDate): NewsShelves {
+        fun of(released: List<ReleasedItem>, moves: List<FriendMove>, upcoming: List<UpcomingRelease>, wishlist: List<UpcomingRelease> = emptyList(), today: LocalDate, liked: List<FeedEvent> = emptyList()): NewsShelves {
             // A recommendation is told to the reader alone, at the head of the page and in the agenda: never as a friend's activity.
             val sorted = moves.filter { it.lead.kind != FeedEventKind.RECOMMENDED }.sortedByDescending { it.lead.at }
             val seenFriends = mutableSetOf<String>()
-            val activity = sorted.filter { seenFriends.add(it.lead.friendId) }.take(LIMIT).map { friendItem(it, action(it.lead)) }
-            val seenBooks = mutableSetOf<String>()
-            val loves = sorted.filter { it.lead.kind == FeedEventKind.LOVED && !it.lead.inLibrary && seenBooks.add(it.lead.bookId) }
-                .take(LIMIT)
-                .map { friendItem(it, relative(it.lead.at, today), showsStars = false) }
+            val activity = sorted.filter { seenFriends.add(it.lead.friendId) }.take(LIMIT).map(::friendItem)
+            val likedItems = liked.take(LIMIT).map { friendItem(FriendMove(it, emptyList())) }
             val out = released.sortedByDescending { it.day }
             // What is still to come, soonest first: a month or a year alone may still be ahead.
             val ahead = upcoming.filter { release -> NewsAgenda.exactDay(release.date)?.let { it > today } ?: true }
@@ -207,7 +215,7 @@ data class NewsShelves(
                 .take(LIMIT).map { release ->
                     NewsShelfItem(NewsCard.Upcoming(release), if (release.date == null) L("Annoncé") else "")
                 }
-            return NewsShelves(activity, loves, seriesItems.take(LIMIT), authorItems.take(LIMIT), narratorItems.take(LIMIT), wishes, coming)
+            return NewsShelves(activity, likedItems, seriesItems.take(LIMIT), authorItems.take(LIMIT), narratorItems.take(LIMIT), wishes, coming)
         }
 
         /** "Tome 9 · 14 nov.", or the state alone outside a numbered series. */
@@ -233,11 +241,14 @@ data class NewsShelves(
         /** "12 oct.": the day alone says it came out. */
         fun outCaption(day: LocalDate): String = dayMonth(day)
 
-        /** A friend's move as a cover: their face and first name in the pill. */
-        fun friendItem(move: FriendMove, caption: String, showsStars: Boolean = true): NewsShelfItem {
+        /**
+         * A friend's move as a cover: their face and first name in the pill. A finished book's stars
+         * are drawn in place of the line, which then only names them for TalkBack.
+         */
+        fun friendItem(move: FriendMove): NewsShelfItem {
             val event = move.lead
-            val stars = if (showsStars && event.kind == FeedEventKind.FINISHED) event.rating?.takeIf { it > 0 } else null
-            return NewsShelfItem(NewsCard.Friend(move), caption, event.friendName, friend = event, rating = stars)
+            val stars = if (event.kind == FeedEventKind.FINISHED) event.rating?.takeIf { it > 0 } else null
+            return NewsShelfItem(NewsCard.Friend(move), stars?.let { PosterLabel.stars(it) } ?: action(event), event.friendName, friend = event, rating = stars)
         }
 
         /** What a friend did, in the cover's foot: "♥ Adoré", "Commencé", "Terminé". */
@@ -248,30 +259,9 @@ data class NewsShelves(
             FeedEventKind.RECOMMENDED -> L("Conseillé")
         }
 
-        /** How long ago: "Aujourd'hui", "Hier", "Il y a 3 jours", "Il y a 2 semaines", "Il y a 1 an". */
-        fun relative(date: Instant, today: LocalDate): String {
-            val days = ChronoUnit.DAYS.between(date.atZone(ZoneId.systemDefault()).toLocalDate(), today)
-            if (days <= 0) return L("Aujourd'hui")
-            // Null under the JVM's unit tests, where android.icu is a stub.
-            val formatter: RelativeDateTimeFormatter? = RelativeDateTimeFormatter.getInstance(Locale.getDefault())
-            val (count, unit) = when {
-                days < 7 -> days to RelativeDateTimeFormatter.RelativeUnit.DAYS
-                days < 30 -> days / 7 to RelativeDateTimeFormatter.RelativeUnit.WEEKS
-                days < 365 -> days / 30 to RelativeDateTimeFormatter.RelativeUnit.MONTHS
-                else -> days / 365 to RelativeDateTimeFormatter.RelativeUnit.YEARS
-            }
-            val text = when {
-                formatter == null -> L("Il y a %lld jours", days)
-                // "Hier" by name; past it, a count: "Il y a 1 an", not "L'année dernière".
-                days == 1L -> formatter.format(RelativeDateTimeFormatter.Direction.LAST, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
-                else -> formatter.format(count.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
-            }
-            return text.replaceFirstChar { it.titlecase(Locale.getDefault()) }
-        }
-
         /** Any card of the page as a cover of a rail: the agenda's day and the headlines. */
         fun item(card: NewsCard): NewsShelfItem = when (card) {
-            is NewsCard.Friend -> friendItem(card.move, action(card.move.lead))
+            is NewsCard.Friend -> friendItem(card.move)
             is NewsCard.Released -> when (val item = card.item) {
                 is ReleasedItem.Release -> {
                     val release = item.release

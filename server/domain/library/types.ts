@@ -1,6 +1,6 @@
 import type { AwardMention } from '~/domain/award/types'
-import type { Book, BookFormat, Genre, Subgenre } from '~/domain/book/types'
-import type { UserId } from '~/domain/shared/types'
+import type { Book, BookFormat, Genre, StarRating, Subgenre } from '~/domain/book/types'
+import type { BookTitle, UserId } from '~/domain/shared/types'
 
 /** What the Library tab's entry screen is narrowed to: a format pill, and the
  *  genre and subgenre of a genre page. Nothing narrows the whole library. */
@@ -39,3 +39,15 @@ export type PileSection<T extends Book = Book> = { kind: PileSectionKind; picks:
 
 /** The pile asked for: the reader and the view it is narrowed to. */
 export type PileRequest = { userId: UserId; view: ShelvesView }
+
+/** The lists a reader sends a friend, in the order the Library tab draws them:
+ *  what a friend can buy them now, what they loved, what they read over the
+ *  last twelve months. */
+export const SHARE_LISTS = ['gift-ideas', 'loved', 'read-last-year'] as const
+export type ShareListKind = (typeof SHARE_LISTS)[number]
+
+/** A book of a list to share, as its thumbnail draws it. */
+export type SharedBook = { title: BookTitle; coverUrl?: string; rating?: StarRating }
+
+/** A list to share: how many books it holds, and the few its thumbnail shows. */
+export type ShareList = { kind: ShareListKind; count: number; books: SharedBook[] }

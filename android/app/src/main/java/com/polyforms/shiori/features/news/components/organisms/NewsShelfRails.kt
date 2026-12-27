@@ -144,7 +144,7 @@ private fun NewsShelfRailsPreview() = PreviewSurface(dark = true) {
     val shelves = NewsFixtures.agenda().shelves
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(30.dp)) {
         NewsTileRail(L("Activité des amis"), shelves.activity) {}
-        NewsTileRail(L("Coups de cœur des amis"), shelves.loves) {}
+        NewsTileRail(L("Ils ont aimé"), shelves.liked) {}
         NewsSeriesRail(shelves.series) {}
         NewsTileRail(L("Auteurs préférés"), shelves.authors) {}
         NewsTileRail(L("Narrateurs préférés"), shelves.narrators) {}

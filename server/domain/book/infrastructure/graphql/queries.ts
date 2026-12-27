@@ -77,6 +77,12 @@ builder.queryFields((t) => ({
         deprecationReason:
           'The Library tab has no favourites view any more: "Coups de cœur" is `favorite`.',
       }),
+      shareable: t.arg.boolean({
+        required: false,
+        description:
+          'Only the books the reader may send somebody, for a list written into a message: ' +
+          'those marked "do not share" left out. Ordered in memory from the library scan.',
+      }),
       status: t.arg({
         type: ReadingStatusEnum,
         required: false,
@@ -116,6 +122,7 @@ builder.queryFields((t) => ({
         {
           favorite: args.favorite ?? undefined,
           excludeLovedSeries: args.excludeLovedSeries ?? undefined,
+          shareable: args.shareable ?? undefined,
           loved: args.loved ?? undefined,
           status: args.status ?? undefined,
           format: heldAs(args.format).format,

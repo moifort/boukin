@@ -149,7 +149,7 @@ export const AwaitedEditionType = builder
         description:
           'Once out, when it became one the reader could have: the latest of the day it ' +
           'was awaited, its day of release and the alert that announced it. What the ' +
-          'wishlist’s « Récemment disponibles » orders it by. Null while it is not out.',
+          'wishlist’s « Disponibles » orders it by. Null while it is not out.',
         resolve: (view) => view.availableSince ?? null,
       }),
       sourceBookId: t.field({

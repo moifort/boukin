@@ -137,6 +137,7 @@
     "footer.privacy": "Privacy",
     "footer.source": "Source code",
     "footer.issues": "Report a problem",
+    "footer.associate": "As an Amazon Associate I earn from qualifying purchases.",
 
     "alt.home": "Home: this week's release, the books being read, the reading pile",
     "alt.scan": "A book recognised from its cover, ready to join the library",

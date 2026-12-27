@@ -244,8 +244,20 @@ struct ScanReviewPage: View {
     /// hand, then « Livre audio » once its recording exists or is awaited — a
     /// reader may hold both — each with its "Ajouter aux envies", which
     /// awaits an edition still to come.
+    ///
+    /// « Ne pas partager » heads them: ticked, the status touched next adds
+    /// the book hidden from friends, who never see it in between. The menu
+    /// stays open for that second tap.
     @ViewBuilder private var addChoices: some View {
         let scanned: ReleaseFormat = draft.format == .audiobook ? .audiobook : .book
+        Section {
+            Toggle(isOn: $draft.hidden) {
+                Label("Ne pas partager", systemImage: "lock")
+            }
+            .menuActionDismissBehavior(.disabled)
+            .accessibilityIdentifier("review-hidden")
+        }
+        .disabled(!canSave)
         AddMenuSections(
             sections: AddMenuSection.of(
                 taken: [draft.format],
@@ -255,6 +267,7 @@ struct ScanReviewPage: View {
             ),
             offersReading: draft.format != .audiobook,
             wanted: Set(wanted),
+            allowsWishes: !draft.hidden,
             identifier: identifier
         ) { row, section in
             let taken = section.taken == draft.format ? nil : section.taken
@@ -390,7 +403,7 @@ struct ScanReviewPage: View {
         }
         .sheet(isPresented: $editsRecommendation) {
             RecommendationSheet(current: draft.recommendation, isDraft: true) { recommendation in
-                withAnimation { draft.recommendation = recommendation }
+                withAnimation { draft.correct(recommendation: recommendation) }
                 return nil
             }
         }
@@ -435,6 +448,7 @@ struct ScanReviewPage: View {
             .buttonStyle(.actionPrimary)
             .disabled(!canSave)
             .accessibilityIdentifier("review-hero-add")
+            .discoveryTipTarget(canSave ? [.hideScanned] : [])
         }
         .font(.subheadline.weight(.semibold))
         .controlSize(.regular)
@@ -540,12 +554,20 @@ struct ScanReviewPage: View {
                 id: "recommendation",
                 title: "Conseillé par",
                 value: recommendation.recommenderName ?? recommendation.comment,
+                logo: network,
                 isWide: true,
                 showsChevron: true,
                 action: { editsRecommendation = true }
             ))
         }
         return tiles
+    }
+
+    /// The network the shared screenshot was posted on. Nil for one the scan
+    /// did not recognize.
+    private var network: FactLogo? {
+        guard let platform = draft.recommendedOn, let logo = platform.logo, let name = platform.name else { return nil }
+        return FactLogo(asset: logo, name: name)
     }
 
     /// What the book is and how the reader holds it, as the book's page says
@@ -785,7 +807,8 @@ private extension BookCorrection.Change {
                 title: "Le Nom du vent",
                 authors: ["Patrick Rothfuss"],
                 genre: .fantasy,
-                recommendation: BookRecommendation(recommenderName: "@lecturesdelea")
+                recommendation: BookRecommendation(recommenderName: "@lecturesdelea"),
+                recommendedOn: .tiktok
             ),
             isSaving: false
         ) { _ in }

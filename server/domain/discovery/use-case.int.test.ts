@@ -134,6 +134,8 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 }))
 
 const { BookUseCase } = await import('~/domain/book/use-case')
+const { ReleaseCommand } = await import('~/domain/release/command')
+const { ReleaseQuery } = await import('~/domain/release/query')
 const { DiscoveryUseCase } = await import('~/domain/discovery/use-case')
 const { AuthorCommand } = await import('~/domain/author/command')
 const { DiscoveryQuery } = await import('~/domain/discovery/query')
@@ -709,6 +711,8 @@ describe('the Découvrir tab', () => {
   test('works the tab out with a handful of documents when nothing is projected', async () => {
     await stock(reader)
     await DiscoveryUseCase.watchDueSagas(now)
+    // Warm `release-keys/current` once so the counts below reflect steady state.
+    await ReleaseQuery.sparseByKeys(['warm-1', 'warm-2'])
     startFakeRequest()
     const before = { docs: fake.docReads, queries: fake.queryReads }
 
@@ -718,10 +722,10 @@ describe('the Découvrir tab', () => {
     // (the library was warmed by watchDueSagas and validated by one read of
     // `users/{reader}`); the projection and the last change, the reader's
     // record, the saga's catalogue, its watch, the author's watch and their
-    // catalogue for the portrait, and the shared release of each of their two
-    // works shown, for the cover its page found.
+    // catalogue for the portrait, and the single `release-keys/current` index
+    // (skipping the two absent work releases).
     expect(fake.queryReads - before.queries).toBe(4)
-    expect(fake.docReads - before.docs).toBe(10)
+    expect(fake.docReads - before.docs).toBe(9)
   })
 })
 
@@ -888,6 +892,49 @@ describe('the Découvrir projection', () => {
     expect(fake.directWrites.slice(before.writes)).toEqual(recorded)
     expect(await DiscoveryQuery.projection(reader, 'book')).toMatchObject({ openedAt: openedOn10 })
     expect(await refreshedOn(days(11, 30))).toEqual(days(11, 24))
+  })
+
+  test('shares library, catalogue and awaited reads when refreshing both formats of one reader', async () => {
+    await stock(reader)
+    await DiscoveryUseCase.discover(reader, 'fr', 'book', now)
+    await DiscoveryUseCase.discover(reader, 'fr', 'audiobook', now)
+    const tomorrow = new Date('2026-09-27T08:00:00Z')
+    startFakeRequest()
+    const before = {
+      docs: fake.docReads,
+      queries: fake.queryReads,
+      queriedDocs: fake.queriedDocs,
+    }
+
+    const refreshed = await DiscoveryUseCase.refreshProjections([], tomorrow)
+
+    expect(refreshed).toEqual({ refreshed: 2, failed: 0, deferred: 0 })
+    // One projectionStates scan + one scan each of books, series-opinions,
+    // narrator-favorites and awaited-editions — never doubled across the two formats.
+    expect(fake.queryReads - before.queries).toBeLessThanOrEqual(5)
+    // libraryChanges (1) + reader (1) + series catalogue (1) + watches for each format (2):
+    // shared reader context keeps total docReads well below running two isolated scopes.
+    expect(fake.docReads - before.docs).toBeLessThanOrEqual(10)
+    expect(await DiscoveryQuery.projection(reader, 'book')).toMatchObject({ day: '2026-09-27' })
+    expect(await DiscoveryQuery.projection(reader, 'audiobook')).toMatchObject({
+      day: '2026-09-27',
+    })
+  })
+
+  test('shares reader context when discovering both formats in parallel on stale projections', async () => {
+    await stock(reader)
+    startFakeRequest()
+    const writesBefore = fake.directWrites.length
+
+    await Promise.all([
+      DiscoveryUseCase.discover(reader, 'fr', 'book', now),
+      DiscoveryUseCase.discover(reader, 'fr', 'audiobook', now),
+    ])
+
+    const readerWrites = fake.directWrites
+      .slice(writesBefore)
+      .filter((write) => write.collection === 'discovery-readers')
+    expect(readerWrites).toHaveLength(1)
   })
 
   test('forgets the projections with the reader', async () => {
@@ -1077,16 +1124,30 @@ describe('the Authors shelf', () => {
       return page.next?.coverUrl
     }
 
-    fake.seed('releases', book, {
+    await ReleaseCommand.keep({
       key: book,
-      chosenCover: { url: 'https://covers.example/book.jpg', chosenAt: now },
+      title: BookTitle('Kaiju Battlefield Surgeon'),
+      author: AuthorName('Matt Dinniman'),
+      originalLanguage: 'fr',
+      format: 'book',
+      language: 'fr',
     })
+    await ReleaseCommand.chooseCover(book, CoverUrl('https://covers.example/book.jpg'), now)
     expect(await coverOf()).toBe(CoverUrl('https://covers.example/book.jpg'))
 
-    fake.seed('releases', recording, {
+    await ReleaseCommand.keep({
       key: recording,
-      chosenCover: { url: 'https://covers.example/recording.jpg', chosenAt: now },
+      title: BookTitle('Kaiju Battlefield Surgeon'),
+      author: AuthorName('Matt Dinniman'),
+      originalLanguage: 'fr',
+      format: 'audiobook',
+      language: 'fr',
     })
+    await ReleaseCommand.chooseCover(
+      recording,
+      CoverUrl('https://covers.example/recording.jpg'),
+      now,
+    )
     expect(await coverOf()).toBe(CoverUrl('https://covers.example/recording.jpg'))
   })
 
@@ -1097,6 +1158,26 @@ describe('the Authors shelf', () => {
 
     expect(authorCalls).toEqual(['Matt Dinniman (audio)'])
     expect((await DiscoveryUseCase.discover(reader, 'fr', 'book', now)).authors).toEqual([])
+  })
+
+  test('looks an author up once hearted, though held by one unrated book', async () => {
+    fake.seed('users', reader, { userId: reader, firstName: 'Bob' })
+    await BookUseCase.add(reader, {
+      title: BookTitle('Carl 1'),
+      authors: [AuthorName('Matt Dinniman')],
+      status: 'read',
+      language: 'fr',
+      format: 'book',
+    })
+    await DiscoveryUseCase.watchDueSagas(now)
+    expect(authorCalls).toEqual([])
+
+    await AuthorCommand.setFavorite(reader, authorKeyOf('Matt Dinniman'), true)
+    startFakeRequest()
+    await DiscoveryUseCase.discover(reader, 'fr', 'book', now)
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    expect(authorCalls).toEqual(['Matt Dinniman (livre)'])
   })
 
   test('never looks up an author whose every book the reader gave up on', async () => {

@@ -87,7 +87,7 @@ fun AuthRoot() {
         LocalAuthSession provides session,
         LocalSubscriptionStore provides subscriptions,
         LocalKnownPeople provides people,
-        LocalAccount provides AccountEnvironment(gate.isAdmin, gate.firstName, gate.avatar, gate::showAvatar),
+        LocalAccount provides AccountEnvironment(gate.firstName, gate.avatar, gate::showAvatar),
     ) {
         LaunchCurtainHost(ready = session.user == null || gate.state != OnboardingGate.State.Loading, onLifted = { curtainLifted = true }) {
             Box(Modifier.fillMaxSize()) {

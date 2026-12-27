@@ -96,6 +96,8 @@ import type {
   WatchedAuthor,
   WatchedNarrator,
   WatchedSaga,
+  YearSagaVolume,
+  YearVolumeSeries,
 } from '~/domain/discovery/types'
 import {
   CALLS_AT_ONCE,
@@ -130,7 +132,7 @@ import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
 import { freeSearchesLeft } from '~/system/gemini/free-searches'
 import { createLogger } from '~/system/logger'
-import { withRequestCacheScope } from '~/system/request-cache'
+import { memoizedPerRequest, withRequestCacheScope } from '~/system/request-cache'
 import { slugify } from '~/utils/slug'
 
 const logger = createLogger('discovery')
@@ -228,7 +230,17 @@ export namespace DiscoveryUseCase {
     language: Language,
     format: ReleaseFormat,
     now = new Date(),
-  ): Promise<Discovery> => {
+  ): Promise<Discovery> => (await discoverProjected(userId, language, format, now)).discovery
+
+  /** Same as `discover`, also returning the projection's `yearVolumes` when
+   *  stored, so Actualités' year counts reuse the fresh projection instead of
+   *  re-reading every followed catalogue and watch. */
+  export const discoverProjected = async (
+    userId: UserId,
+    language: Language,
+    format: ReleaseFormat,
+    now = new Date(),
+  ): Promise<{ discovery: Discovery; yearVolumes?: YearSagaVolume[] }> => {
     const [projection, change, hearted] = await Promise.all([
       DiscoveryQuery.projection(userId, format),
       DiscoveryQuery.libraryChange(userId),
@@ -236,19 +248,51 @@ export namespace DiscoveryUseCase {
     ])
     if (projection && isProjectionFresh(projection, change, language, todayOf(now))) {
       await recordOpening(projection, now)
-      return withHeartsOf(projection.discovery, hearted)
+      return {
+        discovery: withHeartsOf(projection.discovery, hearted),
+        ...(projection.yearVolumes !== undefined ? { yearVolumes: projection.yearVolumes } : {}),
+      }
     }
-    return withHeartsOf(await projectDiscovery(userId, language, format, now, now), hearted)
+    const built = await projectDiscovery(
+      userId,
+      language,
+      format,
+      now,
+      now,
+      undefined,
+      change?.changedAt,
+    )
+    return { discovery: withHeartsOf(built.discovery, hearted), yearVolumes: built.yearVolumes }
   }
 
   /** What came out since the start of the year for the reader: the volumes of
    *  the sagas they follow, and the editions they await that are out. Read off
-   *  the shared watches: no web lookup. */
-  export const yearReleases = async (userId: UserId, now = new Date()) => {
-    const [library, awaited] = await Promise.all([libraryOf(userId), awaitedOf(userId, now)])
-    const watches = await DiscoveryQuery.watches(library.sagas.map(watchKeyOf))
+   *  the fresh Découvrir projections when they carry `yearVolumes` (no extra
+   *  catalogue or watch reads), falling back to reading the sagas and watches
+   *  only for projections written before `yearVolumes` existed. */
+  export const yearReleases = async (
+    userId: UserId,
+    now = new Date(),
+    projected?: readonly { yearVolumes?: YearSagaVolume[] }[],
+  ): Promise<{ volumes: YearSagaVolume[]; awaited: AwaitedEditionView[]; today: string }> => {
     const today = todayOf(now)
-    const volumes = library.followed.filter(isDiscoverable).flatMap((series) => {
+    if (
+      projected &&
+      projected.length > 0 &&
+      projected.every(({ yearVolumes }) => yearVolumes !== undefined)
+    ) {
+      return {
+        volumes: projected.flatMap(({ yearVolumes }) => yearVolumes ?? []),
+        awaited: await awaitedOf(userId, now),
+        today,
+      }
+    }
+    const [followed, awaited] = await Promise.all([
+      SeriesUseCase.followed(userId),
+      awaitedOf(userId, now),
+    ])
+    const watches = await DiscoveryQuery.watches(watchedSagasOf(followed).map(watchKeyOf))
+    const volumes = followed.filter(isDiscoverable).flatMap((series) => {
       const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
       if (!watch) return []
       const format = formatOf(series.saga)
@@ -286,7 +330,14 @@ export namespace DiscoveryUseCase {
       (author) => author.format === format && !authorWatches.has(authorWatchKeyOf(author)),
     )
     await lookUpAllAuthors(unwatchedAuthors, authorWatches, now, overBudget)
-    const discovery = await discoveryOf(library, watches, authorWatches, awaited, format, now)
+    const { discovery, yearVolumes } = await discoveryOf(
+      library,
+      watches,
+      authorWatches,
+      awaited,
+      format,
+      now,
+    )
     await keepProjection({
       userId,
       format,
@@ -295,6 +346,7 @@ export namespace DiscoveryUseCase {
       builtAt: now,
       openedAt: now,
       discovery,
+      yearVolumes,
     })
     return discovery
   }
@@ -723,27 +775,45 @@ export namespace DiscoveryUseCase {
     const states = await DiscoveryQuery.projectionStates()
     const changes = await DiscoveryQuery.libraryChanges(states.map((state) => state.userId))
     const due = projectionsToRefreshOf(states, changes, now)
+    const byReader = Map.groupBy(due, (state) => state.userId)
     let refreshed = 0
     let failed = 0
-    for (const [index, state] of due.entries()) {
+    let visited = 0
+    for (const [userId, readerStates] of byReader) {
       if (Date.now() - startedAt > budgetMs)
-        return { refreshed, failed, deferred: due.length - index }
-      try {
-        await withRequestCacheScope(() =>
-          // The pass's own rewrite is no opening: the reader's last one stands.
-          projectDiscovery(
-            state.userId,
-            state.language,
-            state.format,
-            now,
-            projectionOpenedAt(state),
-          ),
-        )
-        refreshed += 1
-      } catch (error) {
-        failed += 1
-        logger.warn('discovery projection not refreshed', { error, userId: state.userId })
-      }
+        return { refreshed, failed, deferred: due.length - visited }
+      let deferred: number | undefined
+      await withRequestCacheScope(async () => {
+        const contexts = new Map<Language, Promise<ReaderContext>>()
+        for (const state of readerStates) {
+          if (Date.now() - startedAt > budgetMs) {
+            deferred = due.length - visited
+            return
+          }
+          visited += 1
+          try {
+            let shared = contexts.get(state.language)
+            if (!shared) {
+              shared = readerContextOf(userId, state.language, now)
+              contexts.set(state.language, shared)
+            }
+            // The pass's own rewrite is no opening: the reader's last one stands.
+            await projectDiscovery(
+              userId,
+              state.language,
+              state.format,
+              now,
+              projectionOpenedAt(state),
+              await shared,
+            )
+            refreshed += 1
+          } catch (error) {
+            failed += 1
+            logger.warn('discovery projection not refreshed', { error, userId })
+          }
+        }
+      })
+      if (deferred !== undefined) return { refreshed, failed, deferred }
     }
     return { refreshed, failed, deferred: 0 }
   }
@@ -764,8 +834,22 @@ export namespace DiscoveryUseCase {
     if (change && change.changedAt.getTime() >= quietSince.getTime()) return 'superseded'
     const changes = new Map(change ? [[userId, change]] : [])
     const due = projectionsToRefreshOf(states, changes, now)
-    for (const state of due)
-      await projectDiscovery(userId, state.language, state.format, now, projectionOpenedAt(state))
+    const contexts = new Map<Language, ReaderContext>()
+    for (const state of due) {
+      let shared = contexts.get(state.language)
+      if (!shared) {
+        shared = await readerContextOf(userId, state.language, now)
+        contexts.set(state.language, shared)
+      }
+      await projectDiscovery(
+        userId,
+        state.language,
+        state.format,
+        now,
+        projectionOpenedAt(state),
+        shared,
+      )
+    }
     return { refreshed: due.length }
   }
 
@@ -973,6 +1057,20 @@ type Library = {
   known: DiscoveryReader | undefined
 }
 
+type ReaderContext = { library: Library; awaited: AwaitedEditionView[] }
+
+/** The reader's library, awaited editions and remembered watch list, loaded
+ *  once across all stale formats refreshed for that reader in a pass. */
+const readerContextOf = async (
+  userId: UserId,
+  language: Language,
+  now: Date,
+): Promise<ReaderContext> => {
+  const [library, awaited] = await Promise.all([libraryOf(userId), awaitedOf(userId, now)])
+  const remembered = await rememberReader(userId, library, language, now)
+  return { library: { ...library, known: remembered }, awaited }
+}
+
 /** The tab in one format worked out from the library and the watches, and
  *  kept as the reader's projection for the next openings, with when the reader
  *  last opened the tab. */
@@ -982,13 +1080,26 @@ const projectDiscovery = async (
   format: ReleaseFormat,
   now: Date,
   openedAt: Date,
-): Promise<Discovery> => {
+  shared?: ReaderContext,
+  changedAt?: Date,
+): Promise<{ discovery: Discovery; yearVolumes: YearSagaVolume[] }> => {
   // `now` is taken before the first read: a change made while the tab is
   // worked out leaves the projection stale.
-  const [library, awaited] = await Promise.all([libraryOf(userId), awaitedOf(userId, now)])
-  await rememberReader(userId, library, language, now)
+  const { library, awaited } =
+    shared ??
+    (await memoizedPerRequest(
+      `discovery:reader-context:${userId}:${language}:${todayOf(now)}:${changedAt?.getTime() ?? ''}`,
+      () => readerContextOf(userId, language, now),
+    ))
   const { watches, authorWatches } = await watchesOf(library, format)
-  const discovery = await discoveryOf(library, watches, authorWatches, awaited, format, now)
+  const { discovery, yearVolumes } = await discoveryOf(
+    library,
+    watches,
+    authorWatches,
+    awaited,
+    format,
+    now,
+  )
   await keepProjection({
     userId,
     format,
@@ -997,8 +1108,9 @@ const projectDiscovery = async (
     builtAt: now,
     openedAt,
     discovery,
+    yearVolumes,
   })
-  return discovery
+  return { discovery, yearVolumes }
 }
 
 /** The reader opened the tab off a fresh projection: noted once a day, so the
@@ -1046,20 +1158,23 @@ const withHeartsOf = (discovery: Discovery, hearted: ReadonlySet<AuthorKey>): Di
 /** The reader's sagas and authors, and what the passes know of them. The
  *  library is read once, shared by the sagas and the authors. */
 const libraryOf = async (userId: UserId, known?: DiscoveryReader): Promise<Library> => {
-  const [followed, shelved, reader, books, opinions, heartedNarrators] = await Promise.all([
-    SeriesUseCase.followed(userId),
-    AuthorUseCase.shelvedAuthors(userId),
-    known ? Promise.resolve(known) : DiscoveryQuery.reader(userId),
-    BookQuery.shelf(userId),
-    SeriesOpinionQuery.all(userId),
-    NarratorQuery.favoriteKeys(userId),
-  ])
+  const [followed, shelved, reader, books, opinions, hearted, heartedNarrators] = await Promise.all(
+    [
+      SeriesUseCase.followed(userId),
+      AuthorUseCase.shelvedAuthors(userId),
+      known ? Promise.resolve(known) : DiscoveryQuery.reader(userId),
+      BookQuery.shelf(userId),
+      SeriesOpinionQuery.all(userId),
+      AuthorQuery.favoriteKeys(userId),
+      NarratorQuery.favoriteKeys(userId),
+    ],
+  )
   return {
     followed,
     shelved,
     sagas: watchedSagasOf(followed),
     authors: watchedAuthorsOf(
-      shelved.filter(isFollowedAuthor),
+      shelved.filter((author) => isFollowedAuthor(author, hearted)),
       new Set(followed.filter(({ state }) => state === 'unfollowed').map(({ id }) => id)),
     ),
     narrators: watchedNarratorsOf(shelvedNarratorsOf(books, opinions), heartedNarrators),
@@ -1104,15 +1219,31 @@ const discoveryOf = async (
   awaited: readonly AwaitedEditionView[],
   format: ReleaseFormat,
   now: Date,
-): Promise<Discovery> => {
+): Promise<{ discovery: Discovery; yearVolumes: YearSagaVolume[] }> => {
   const today = todayOf(now)
   let unwatched = 0
   let followedCount = 0
+  const yearVolumes: YearSagaVolume[] = []
   const rows = library.followed.flatMap((series): SagaDiscovery[] => {
     if (!isDiscoverable(series)) return []
     if (formatOf(series.saga) !== format) return []
     followedCount += 1
     const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
+    if (watch) {
+      const outThisYear = yearVolumesOf(watch, series.catalogue, today)
+      if (outThisYear.length > 0) {
+        const summary: YearVolumeSeries = {
+          saga: series.saga,
+          name: series.name,
+          ...(series.author ? { author: series.author } : {}),
+          ...(series.language ? { language: series.language } : {}),
+          opinion: series.opinion,
+          books: series.books.map(({ format: bookFormat }) => ({ format: bookFormat })),
+        }
+        for (const volume of outThisYear)
+          yearVolumes.push({ series: summary, volume: shownVolumeOf(watch, volume), format })
+      }
+    }
     const releases = releasesOf(series.books, watch, series.catalogue, today)
     if (!releases.watched) unwatched += 1
     const recent = recentReleasesOf(series.books, watch, series.catalogue, today)
@@ -1136,10 +1267,13 @@ const discoveryOf = async (
     today,
   )
   return {
-    sagas,
-    authors: authors.rows,
-    unwatched: unwatched + authors.unwatched,
-    followed: followedCount + authors.followed,
+    discovery: {
+      sagas,
+      authors: authors.rows,
+      unwatched: unwatched + authors.unwatched,
+      followed: followedCount + authors.followed,
+    },
+    yearVolumes,
   }
 }
 
@@ -1237,7 +1371,7 @@ const withListedCovers = async <
     ),
   )
   const [kept, catalogues] = await Promise.all([
-    ReleaseQuery.byKeys([...new Set(keys)]),
+    ReleaseQuery.sparseByKeys([...new Set(keys)]),
     AuthorQuery.byKeys(worked.map((row) => row.author.key)),
   ])
   const authors = new Map(catalogues.map((author) => [author.key, author]))

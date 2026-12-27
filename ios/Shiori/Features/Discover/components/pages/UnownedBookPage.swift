@@ -28,7 +28,7 @@ enum UnownedBookAddition: CaseIterable, Sendable {
 /// the hero over the cover's colours, then the summary, the saga, the facts.
 /// What it adds is in the hero alone, its first button always white with its
 /// label and icon, the others round on glass: the day as a calendar leaf on glass in
-/// its corner while it is to come, how long is left tagged after the format,
+/// its corner, to come or out within the year, how long is left tagged after the format,
 /// and the saga page's row of actions — the white button that orders it from
 /// its store, the "+" once it is out, which opens the suggestion's menu where
 /// more than the pile is offered, and the bell that alerts on the day while
@@ -87,6 +87,14 @@ struct UnownedBookPage: View {
     var onUndo: () async -> Void = {}
     /// Bumped by the caller on each refusal: the hero's buttons shake.
     var refusals = 0
+    /// The edition the reader awaits, on the wish list already: its capsule
+    /// ("Audio", "Traduction") stands where "+ Ajouter" would, "Liste
+    /// d'envies" is said in the hero, and putting the book on the shelf goes to
+    /// the "…". A tap on the capsule asks, then takes it off the list.
+    var awaited: ReleaseFormat? = nil
+    /// Whether the store is known: a recording awaited is said not to be on
+    /// Audible only once the server answered.
+    var storeAnswer: StoreAnswer = .answered
     /// The editions the "+" offers to await, after the wish list, as a
     /// suggestion's does; its capsule then says the one awaited.
     var awaitable: [ReleaseFormat] = []
@@ -164,7 +172,9 @@ struct UnownedBookPage: View {
                     onChooseCover: onChooseCover,
                     report: DataReportSubject(book: book, place: .discovery),
                     onRemoveFromList: onRemoveFromList
-                )
+                ) {
+                    shelfRows
+                }
             }
         }
     }
@@ -196,14 +206,15 @@ struct UnownedBookPage: View {
             book: book,
             state: state,
             stateTag: stateTag,
+            storeTag: isUnsoldRecording && storeAnswer == .answered ? String(localized: "Pas sur Audible") : nil,
+            isOnWishlist: awaited != nil && !isTaken,
             showsLength: false,
-            // The day pinned in the corner while it is to come only: once
-            // out, the detail line says when.
-            releaseDate: isUpcoming ? releaseDate : nil,
+            // The leaf holds no year: an older day stays in the facts.
+            releaseDate: releaseDate.flatMap { isUpcoming || ReleaseDateText.isRecentDay($0) ? $0 : nil },
             countdown: isUpcoming ? releaseDate.flatMap { ReleaseDateText.countdown($0) } : nil
         ) {
-            // No row at all when nothing is in it: an edition awaited and not
-            // announced, with no store yet, leaves the saga right under the hero.
+            // No row at all when nothing is in it: the saga then comes right
+            // under the hero.
             if lead != nil {
                 heroButtons
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
@@ -213,23 +224,45 @@ struct UnownedBookPage: View {
     }
 
     private var heroButtons: some View {
+        // The capsule keeps its icon alone where the row has no room for its word.
+        ViewThatFits(in: .horizontal) {
+            heroRow(saysAwaitedByIcon: false)
+            if awaited != nil { heroRow(saysAwaitedByIcon: true) }
+        }
+        .refusalShake(trigger: refusals)
+    }
+
+    private func heroRow(saysAwaitedByIcon: Bool) -> some View {
         HStack(spacing: 10) {
-            GlassEffectContainer(spacing: 10) {
-                HStack(spacing: 10) {
-                    if let store { storeButton(store) }
-                    if let isAdded = offeredAddition, additions.count == 1, isWished == nil { addButton(isAdded) }
-                    if showsBell { bell }
+            // Not drawn empty: its spacing would push the capsule off the edge.
+            if store != nil || isUnsoldRecording || addedAlone != nil || showsBell {
+                GlassEffectContainer(spacing: 10) {
+                    HStack(spacing: 10) {
+                        if let store {
+                            storeButton(store)
+                        } else if isUnsoldRecording, let searchURL {
+                            searchButton(searchURL)
+                        }
+                        if let isAdded = addedAlone { addButton(isAdded) }
+                        if showsBell { bell }
+                    }
                 }
             }
             // Outside the glass container: a menu inside one loses the
             // taps that move over a neighbouring button.
-            if offeredAddition != nil, let isWished {
+            if let awaited {
+                awaitedCapsule(awaited, byIcon: saysAwaitedByIcon)
+            } else if offeredAddition != nil, let isWished {
                 wishAndAdd(isWished: isWished)
             } else if let isAdded = offeredAddition, additions.count > 1 {
                 addMenu(isAdded)
             }
         }
-        .refusalShake(trigger: refusals)
+    }
+
+    /// The "+" that adds at once, with no menu: whether it is added.
+    private var addedAlone: Bool? {
+        awaited == nil && additions.count == 1 && isWished == nil ? offeredAddition : nil
     }
 
     /// "+ Ajouter", as on a prize's page: its menu holds the pile, the books
@@ -237,10 +270,11 @@ struct UnownedBookPage: View {
     /// says it ("Envie", "À lire", "Lu"); a second tap undoes it. Beside a
     /// store, which keeps the white and the room, it is the round "+".
     private func wishAndAdd(isWished: Bool) -> some View {
-        AddMenuButton(
+        let done = shownTaken ?? (taken ?? (isWished ? .wished : nil))
+        return AddMenuButton(
             size: .page,
             isRound: store != nil,
-            done: shownTaken ?? (taken ?? (isWished ? .wished : nil)),
+            done: done,
             onUndo: {
                 if taken == nil, isWished {
                     send(taken: .some(nil)) { await onToggleWish() }
@@ -251,6 +285,90 @@ struct UnownedBookPage: View {
         ) {
             menuSections(wishes: true)
         }
+        .discoveryTipTarget(
+            done == nil && awaitable.contains(.audiobook) && book.format != .audiobook ? [.awaitAudioToAdd] : []
+        )
+    }
+
+    /// The edition awaited, as the home's hero says it; what the "…" made of
+    /// the book once it is on the shelf, which a tap undoes.
+    private func awaitedCapsule(_ format: ReleaseFormat, byIcon: Bool) -> some View {
+        AddMenuButton(
+            size: .page,
+            saysDoneByIcon: byIcon,
+            done: (shownTaken ?? taken) ?? .awaited(format),
+            onUndo: {
+                if isTaken {
+                    send(taken: .some(nil)) { await onUndo() }
+                } else {
+                    removeFromList()
+                }
+            }
+        ) { EmptyView() }
+    }
+
+    /// The page closes behind it: nothing to draw meanwhile. One at a time
+    /// with what the "…" sends, or the book would be shelved and given up.
+    private func removeFromList() {
+        guard !isSending, let onRemoveFromList else { return }
+        isSending = true
+        Task {
+            await onRemoveFromList()
+            isSending = false
+        }
+    }
+
+    /// On the shelf already, from this page.
+    private var isTaken: Bool { (shownTaken ?? taken) != nil }
+
+    /// Onto the shelf from the "…", for a book on the wish list, whose
+    /// capsule holds the place of "+ Ajouter": bought elsewhere, or read. Not
+    /// where the "+" takes every format: the wish made there may be in another.
+    @ViewBuilder private var shelfRows: some View {
+        if !isTaken, offeredAddition != nil, additions.contains(.pile), onAddInFormat == nil, awaited != nil || isWished == true {
+            let isAudio = book.format == .audiobook
+            Section {
+                Button(isAudio ? "À écouter" : "À lire", systemImage: isAudio ? "headphones" : "book") {
+                    add(.pile)
+                }
+                .accessibilityIdentifier("unowned-shelve-pile")
+                if additions.contains(.read) {
+                    Button(isAudio ? "Déjà écouté" : "Déjà lu", systemImage: "checkmark") { add(.read) }
+                        .accessibilityIdentifier("unowned-shelve-read")
+                }
+            }
+        }
+    }
+
+    /// A recording awaited, out, with no store once the description, which may
+    /// bring one, has settled: the web is searched instead.
+    private var isUnsoldRecording: Bool {
+        awaited == .audiobook && !isUpcoming && store == nil && storeAnswer != .waiting && !isTaken
+    }
+
+    /// The web searched for whoever sells the recording.
+    private var searchURL: URL? {
+        var components = URLComponents(string: "https://www.google.com/search")
+        let words: [String] = [book.title, book.authors.first, String(localized: "livre audio")].compactMap(\.self)
+        components?.queryItems = [URLQueryItem(name: "q", value: words.joined(separator: " "))]
+        return components?.url
+    }
+
+    /// "Rechercher", white, where "Commander" would be.
+    private func searchButton(_ url: URL) -> some View {
+        Link(destination: url) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .accessibilityHidden(true)
+                Text("Rechercher")
+            }
+            .font(.headline)
+            .lineLimit(1)
+            .fixedSize()
+        }
+        .buttonStyle(ActionButtonStyle(fill: .white, height: Self.buttonHeight, isRaised: true))
+        .accessibilityHint(Text("Ouvre une recherche sur le web"))
+        .accessibilityIdentifier("unowned-search")
     }
 
     /// The sections of the "+", as every "+ Ajouter" draws them: the
@@ -324,11 +442,14 @@ struct UnownedBookPage: View {
     }
 
     /// The row's first button, white with its label and icon: the store,
-    /// else the "+", else the bell. Nil when the row is empty.
-    private enum Lead { case store, add, bell }
+    /// else the web search, else the edition awaited, on glass, else the "+",
+    /// else the bell. Nil when the row is empty.
+    private enum Lead { case store, search, awaited, add, bell }
 
     private var lead: Lead? {
         if store != nil { return .store }
+        if isUnsoldRecording { return .search }
+        if awaited != nil { return .awaited }
         if offeredAddition != nil { return .add }
         if showsBell { return .bell }
         return nil
@@ -586,7 +707,7 @@ private struct HeroAddButton: View {
             isDescribing: true,
             store: UnownedBookStore(url: URL(string: "https://www.audible.fr")!, isAudible: true),
             isAlerted: true,
-            onToggleBell: {},
+            awaited: .audiobook,
             onRemoveFromList: {},
             onChooseCover: {}
         )

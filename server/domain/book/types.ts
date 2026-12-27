@@ -616,6 +616,8 @@ export type LibraryView = {
   /** Beside `favorite`: the volumes of a saga the reader hearted left out, as
    *  the saga's card above the books stands for them. */
   excludeLovedSeries?: boolean
+  /** Only what the reader may send somebody: a book marked "do not share" left out. */
+  shareable?: boolean
   loved?: boolean
   status?: ReadingStatus
   format?: BookFormat

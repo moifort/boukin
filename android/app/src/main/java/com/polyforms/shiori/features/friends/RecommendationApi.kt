@@ -101,6 +101,7 @@ object RecommendationApi {
 
     /** Turned down from the home screen's eye, or taken back. */
     suspend fun dismiss(id: String, dismissed: Boolean = true) {
+        if (Showcase.isOn) return
         GraphQLClient.perform(DismissRecommendationMutation(id, dismissed), changesLibrary = false)
     }
 }

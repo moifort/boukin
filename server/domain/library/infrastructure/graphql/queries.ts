@@ -11,6 +11,9 @@ import type {
   PilePick,
   PileRequest,
   PileSection,
+  SHARE_LISTS,
+  SharedBook,
+  ShareList,
 } from '~/domain/library/types'
 import { LibraryUseCase } from '~/domain/library/use-case'
 import { FollowedNarratorType } from '~/domain/narrator/infrastructure/graphql/queries'
@@ -100,7 +103,16 @@ LibraryShelvesType.implement({
         'The sagas of "Coups de cœur": those the reader hearted holding a book of the ' +
         'view, the one shelved last first, set aside or not. Reads those catalogues ' +
         'in one getAll.',
-      resolve: (shelves) => LibraryUseCase.lovedSeries(shelves.userId, shelves.view),
+      args: {
+        shareable: t.arg.boolean({
+          required: false,
+          description:
+            'Only the sagas the reader may send somebody, for a list written into a message: ' +
+            'one whose every volume is marked "do not share" left out.',
+        }),
+      },
+      resolve: (shelves, { shareable }) =>
+        LibraryUseCase.lovedSeries(shelves.userId, shelves.view, shareable ?? undefined),
     }),
     hasDropped: t.boolean({
       description: 'Whether the view holds a book given up on: the "Abandonnés" row.',
@@ -270,7 +282,70 @@ const PileType = builder.objectRef<PileRequest>('Pile').implement({
   }),
 })
 
+const ShareListKindEnum = builder.enumType('ShareListKind', {
+  description: 'The lists a reader sends a friend, in the order "À partager" draws them.',
+  values: {
+    GIFT_IDEAS: {
+      value: 'gift-ideas',
+      description: '"Idées cadeaux": the wishes, and the editions awaited that are out.',
+    },
+    LOVED: { value: 'loved', description: '"Coups de cœur", the latest shelved first.' },
+    READ_LAST_YEAR: {
+      value: 'read-last-year',
+      description: '"En 12 mois": the books read over the last twelve months, best rated first.',
+    },
+  } satisfies Record<string, { value: (typeof SHARE_LISTS)[number]; description: string }>,
+})
+
+const SharedBookType = builder.objectRef<SharedBook>('SharedBook').implement({
+  description: 'A book of a list to share, as its thumbnail draws it.',
+  fields: (t) => ({
+    title: t.field({
+      type: 'BookTitle',
+      deprecationReason:
+        'since 1.5 (2026-12-26): a list is sent as a message alone, no image names its books.',
+      resolve: (book) => book.title,
+    }),
+    coverUrl: t.string({ nullable: true, resolve: (book) => book.coverUrl ?? null }),
+    rating: t.field({
+      type: 'StarRating',
+      nullable: true,
+      description: 'Its own stars, never those of its saga. Null for a gift idea.',
+      deprecationReason:
+        'since 1.5 (2026-12-26): a list is sent as a message alone, no image draws the stars.',
+      resolve: (book) => book.rating ?? null,
+    }),
+  }),
+})
+
+const ShareListType = builder.objectRef<ShareList>('ShareList').implement({
+  description: 'A list the reader sends a friend, as a message. Never empty.',
+  fields: (t) => ({
+    kind: t.field({ type: ShareListKindEnum, resolve: (list) => list.kind }),
+    count: t.field({
+      type: 'Count',
+      description: 'How many books it holds, the ones not drawn included.',
+      resolve: (list) => Count(list.count),
+    }),
+    books: t.field({
+      type: [SharedBookType],
+      description: 'The nine books its thumbnail draws at most, those with a cover first.',
+      resolve: (list) => list.books,
+    }),
+  }),
+})
+
 builder.queryFields((t) => ({
+  shareLists: t.field({
+    type: [ShareListType],
+    description:
+      'The lists the reader may send a friend, the empty ones left out, and what the ' +
+      'thumbnail of each draws. No book marked "do not share" is in them. The library is the scan the ' +
+      'request shares; the gifts read the wishes, the releases of the latest nine, and every ' +
+      'edition awaited with its release. Nothing calls a paid service.',
+    resolve: async (_root, _args, context) =>
+      LibraryUseCase.shareLists(context.userId, await languageOfReader(context)),
+  }),
   pile: t.field({
     type: PileType,
     description:

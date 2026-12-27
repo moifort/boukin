@@ -227,6 +227,7 @@ struct BookScreen: View {
         // said by a pill floating over the page, so the page under it stays
         // readable and every action stays at hand.
         .generatingPill(viewModel.isDescribing)
+        .discoveryTips([.listen, .awaitTranslation, .awaitAudio])
         .pushesDetail(item: $openAwaited) { edition in
             AwaitedEditionScreen(edition: edition) {
                 Task { await viewModel.stopAwaiting(edition) }
@@ -488,6 +489,7 @@ struct BookScreen: View {
                 // The menu edits, shares and deletes the whole record: not
                 // over the row's worth the page opened on.
                 menu(for: book).disabled(viewModel.isPartial)
+                    .discoveryTipTarget(viewModel.isPartial ? [] : viewModel.offer.tips)
             }
         }
     }

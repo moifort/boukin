@@ -1016,6 +1016,35 @@ describe('the reading challenge', () => {
     expect(shelf.readPerYear).toEqual([{ year: 2026, count: 1 }])
   })
 
+  test('keeps the books liked, hearts and four stars or more, the latest verdict first', () => {
+    const on = (date: string) => new Date(`${date}T10:00:00.000Z`)
+    const shelf = sharedShelfOf(
+      [
+        book('four', {
+          finishedAt: on('2026-03-01'),
+          rating: StarRating(4),
+          ratedAt: on('2026-03-02'),
+        }),
+        book('loved', {
+          finishedAt: on('2026-04-01'),
+          favorite: true,
+          favoritedAt: on('2026-04-02'),
+        }),
+        book('three', { finishedAt: on('2026-05-01'), rating: StarRating(3.5) }),
+        book('secret', { finishedAt: on('2026-06-01'), rating: StarRating(5), hidden: true }),
+      ],
+      paris,
+    )
+
+    expect(
+      shelf.liked.map(({ at, hearted, rating, book: { id } }) => ({ at, hearted, rating, id })),
+    ).toEqual([
+      { at: on('2026-04-01'), hearted: true, rating: undefined, id: BookId('loved') },
+      { at: on('2026-03-01'), hearted: false, rating: StarRating(4), id: BookId('four') },
+    ])
+    expect(shelf.favoriteCount).toBe(1)
+  })
+
   test('reads this year off the shelf, and nothing on a year with no book', () => {
     const shelf = sharedShelfOf(
       [book('a', { finishedAt: new Date('2025-03-01T10:00:00.000Z') })],
@@ -1237,19 +1266,57 @@ describe('the genre insights', () => {
     expect(insights.mostDropped).toEqual({ genre: 'essay', droppedCount: 3, startedCount: 6 })
   })
 
-  test('lists the genres never finished, those waiting on the pile first', () => {
-    const insights = genreInsightsOf([
-      book({ genre: 'fantasy' }),
-      book({ genre: 'travel', status: 'to-read' }),
-      book({ genre: 'poetry', status: 'dropped' }),
+  describe('the genres to explore', () => {
+    const charted = new Map<Genre, string>([
+      ['fantasy', 'fantasy'],
+      ['science-fiction', 'science-fiction'],
+      ['horror', 'horror'],
+      ['crime', 'crime'],
+      ['thriller', 'crime'],
+      ['romance', 'romance'],
+      ['humor', 'humor'],
+      ['history', 'history'],
     ])
-    const genres = insights.unexplored.map(({ genre }) => genre)
+    const toExplore = (books: Book[]) =>
+      genreInsightsOf(books, [], charted).unexplored.map(
+        ({ genre, pileCount }) => `${genre}:${pileCount}`,
+      )
 
-    expect(insights.unexplored[0]).toEqual({ genre: 'travel', pileCount: 1 })
-    expect(genres).toContain('poetry')
-    expect(genres).not.toContain('fantasy')
-    expect(genres).not.toContain('other')
-    expect(genres).toHaveLength(20)
+    test('are those never finished, the pile’s first, six at most, one a chart', () => {
+      expect(
+        toExplore([
+          book({ genre: 'fantasy' }),
+          book({ genre: 'poetry', status: 'to-read' }),
+          ...many(2, { genre: 'romance', status: 'to-read' }),
+        ]),
+      ).toEqual([
+        'romance:2',
+        'poetry:1',
+        'science-fiction:0',
+        'horror:0',
+        // Thriller opens on the same books as crime: never both.
+        'crime:0',
+        'humor:0',
+      ])
+    })
+
+    test('go to the genre of a shared chart that waits on the pile', () => {
+      const genres = toExplore([book({ genre: 'thriller', status: 'to-read' })])
+      expect(genres[0]).toBe('thriller:1')
+      expect(genres).not.toContain('crime:0')
+    })
+
+    // A tap on one of them would open an empty page.
+    test('leave out a genre with neither a chart nor a book waiting', () => {
+      expect(
+        genreInsightsOf([
+          book({ genre: 'fantasy' }),
+          book({ genre: 'travel', status: 'to-read' }),
+          book({ genre: 'poetry', status: 'dropped' }),
+          book({ genre: 'other', status: 'to-read' }),
+        ]).unexplored,
+      ).toEqual([{ genre: 'travel', pileCount: 1 }])
+    })
   })
 
   const tagged = (label: string) => ({ label: Subgenre(label), language: 'fr' as const })
@@ -1453,6 +1520,24 @@ describe('the years of reading the statistics page draws', () => {
     expect(year?.books[0]?.id).toBe(BookId(`b${YEAR_COVERS_SHOWN + 4}`))
   })
 
+  test('carries the verdict an enlarged year draws, no rating for a book without one', () => {
+    const finishedAt = new Date('2026-02-01T10:00:00.000Z')
+    const [year] = readingYearsOf(
+      [
+        book('loved', { finishedAt, rating: StarRating(4.5), favorite: true }),
+        book('rated', { finishedAt, rating: StarRating(3), favorite: false }),
+        book('bare', { finishedAt }),
+      ],
+      paris,
+    )
+
+    expect(year?.books.map(({ id, rating, favorite }) => ({ id, rating, favorite }))).toEqual([
+      { id: BookId('loved'), rating: StarRating(4.5), favorite: true },
+      { id: BookId('rated'), rating: StarRating(3), favorite: false },
+      { id: BookId('bare'), rating: undefined, favorite: false },
+    ])
+  })
+
   test('draws the cover the book shows, the publisher one served as it is', () => {
     const cover = CoverUrl('https://covers.example/dune.jpg')
     const [year] = readingYearsOf(
@@ -1466,6 +1551,7 @@ describe('the years of reading the statistics page draws', () => {
     )
 
     expect(year?.books[0]).toEqual({
+      favorite: false,
       id: BookId('dune'),
       title: BookTitle('dune'),
       authors: [],

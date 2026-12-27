@@ -1,5 +1,4 @@
 import { match } from 'ts-pattern'
-import { AdminCommand } from '~/domain/admin/command'
 import { accountBehind as accountBehindEdition } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { recommenderKeyOf } from '~/domain/book/primitives'
@@ -143,17 +142,12 @@ export namespace InfluencerUseCase {
     const known = await InfluencerQuery.catalogue(key, language)
     if (!isWorthCataloguing(known, new Date())) return withCatalogue(profile, seen, known, false)
     if (!waitForCatalogue) return withCatalogue(profile, seen, known, true)
-    const { catalogue, usage } = await InfluencerCommand.catalogueFromWeb(
+    const { catalogue } = await InfluencerCommand.catalogueFromWeb(
       key,
       profile.handle,
       seen,
       language,
     )
-    // Telemetry: the catalogue is stored, a failed counter write is only logged.
-    if (usage)
-      await AdminCommand.recordCatalogueUsage(usage).catch((error) =>
-        logger.warn('AI usage not recorded', { error }),
-      )
     return withCatalogue(profile, seen, catalogue ?? known, false)
   }
 

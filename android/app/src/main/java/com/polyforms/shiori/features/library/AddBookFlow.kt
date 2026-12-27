@@ -3,6 +3,7 @@ package com.polyforms.shiori.features.library
 import android.net.Uri
 import androidx.compose.runtime.snapshotFlow
 import com.polyforms.shiori.features.discover.AwaitedApi
+import com.polyforms.shiori.shared.collectOnce
 import com.polyforms.shiori.shared.BookOrigin
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
@@ -88,9 +89,7 @@ fun AddBookFlow(router: AppRouter) {
     }
     // A page shared from a browser or a bookshop app opens on its book; a shared photo is scanned.
     LaunchedEffect(Unit) {
-        com.polyforms.shiori.MainActivity.shared.collect { intake ->
-            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-            com.polyforms.shiori.MainActivity.shared.resetReplayCache()
+        com.polyforms.shiori.MainActivity.shared.collectOnce { intake ->
             // What is shared while a scan is open, or leads to the typed title, waits for its turn.
             snapshotFlow { flow is AddFlow.Scan || flow is AddFlow.Shelf || afterScan != null || (focusesTitle && router.showAddSheet) }.first { !it }
             flow = AddFlow.Scan(

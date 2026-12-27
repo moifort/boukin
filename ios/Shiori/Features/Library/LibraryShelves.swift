@@ -33,6 +33,9 @@ struct LibraryShelves: Codable, Sendable {
     /// How many accounts the reader scanned a post of: the « Influenceurs »
     /// row shows from the first.
     var influencerCount = 0
+    /// The lists to send a friend, "À partager": only asked for the whole
+    /// library, so a format pill hides them. An empty list is left out.
+    var shareLists: [ShareListSummary] = []
 
     /// From the first account, the Library offers their list.
     var showsInfluencers: Bool { influencerCount > 0 }
@@ -88,4 +91,6 @@ struct ShelfQuery: Hashable, Sendable {
     var view = ShelvesView()
     var status: ReadingStatus?
     var favorite = false
+    /// Without the books marked "do not share": what a message sent holds.
+    var shareable = false
 }

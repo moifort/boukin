@@ -13,10 +13,19 @@ struct AudibleLibraryPage: View {
     let selectedCount: Int
     let canImport: Bool
     let isSelected: (ImportableBook) -> Bool
+    /// Kept from friends: imported without being shared.
+    let isHidden: (ImportableBook) -> Bool
+    let sharesNothing: Bool
     let onToggle: (ImportableBook) -> Void
+    let onToggleHidden: (ImportableBook) -> Void
+    let onShareNothing: (Bool) -> Void
     let onSelectAll: () -> Void
     let onDeselectAll: () -> Void
     let onImport: () -> Void
+
+    /// The row whose lock the bubble shows: the first ticked, kept once known,
+    /// so the bubble never jumps from one row to the next.
+    @State private var tipRow: String?
 
     var body: some View {
         Group {
@@ -41,13 +50,13 @@ struct AudibleLibraryPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Tout sélectionner", action: onSelectAll)
-                    Button("Tout désélectionner", action: onDeselectAll)
-                } label: {
-                    Label("Options", systemImage: "ellipsis.circle")
-                }
-                .accessibilityIdentifier("audible-options")
+                ImportOptionsMenu(
+                    sharesNothing: sharesNothing,
+                    identifier: "audible-options",
+                    onSelectAll: onSelectAll,
+                    onDeselectAll: onDeselectAll,
+                    onShareNothing: onShareNothing
+                )
             }
         }
         .safeAreaInset(edge: .bottom) { importBar }
@@ -56,16 +65,30 @@ struct AudibleLibraryPage: View {
     private var list: some View {
         List {
             ForEach(books) { book in
-                Button {
-                    onToggle(book)
-                } label: {
-                    row(book)
+                // Two buttons side by side: each plain, or a tap anywhere on
+                // the list's row would press both.
+                HStack(alignment: .top, spacing: 12) {
+                    Button {
+                        withAnimation(.snappy) { onToggle(book) }
+                    } label: {
+                        row(book)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(book.alreadyInLibrary)
+                    if isSelected(book), !book.alreadyInLibrary {
+                        ShareLockButton(isHidden: isHidden(book), identifier: "audible-lock-\(book.asin)", showsTip: book.asin == tipRow) {
+                            onToggleHidden(book)
+                        }
+                        .padding(.top, -4)
+                    }
                 }
-                .tint(.primary)
-                .disabled(book.alreadyInLibrary)
             }
         }
         .listStyle(.plain)
+        .onChange(of: books.first { isSelected($0) && !$0.alreadyInLibrary }?.asin, initial: true) { _, first in
+            if tipRow == nil { tipRow = first }
+        }
     }
 
     private func row(_ book: ImportableBook) -> some View {
@@ -122,6 +145,8 @@ struct AudibleLibraryPage: View {
             .disabled(!canImport && !isImporting)
             .actionWorking(isImporting)
             .accessibilityIdentifier("audible-import")
+            // The bar's material greys a solid fill: ready, it read as disabled.
+            .environment(\.backgroundMaterial, nil)
 
             if isImporting {
                 // A whole library is one request: it can take a minute, and a
@@ -178,7 +203,11 @@ struct AudibleLibraryPage: View {
             selectedCount: 1,
             canImport: true,
             isSelected: { _ in true },
+            isHidden: { $0.status == .read },
+            sharesNothing: false,
             onToggle: { _ in },
+            onToggleHidden: { _ in },
+            onShareNothing: { _ in },
             onSelectAll: {},
             onDeselectAll: {},
             onImport: {}

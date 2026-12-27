@@ -45,6 +45,7 @@ struct GoodreadsImportScreen: View {
                 .navigationDestination(item: $booksFilter) { filter in
                     if let preview {
                         GoodreadsBooksPage(preview: preview, choices: $choices, filter: filter) { deciding = $0 }
+                            .discoveryTips([.hideImported])
                     }
                 }
                 .toolbar {

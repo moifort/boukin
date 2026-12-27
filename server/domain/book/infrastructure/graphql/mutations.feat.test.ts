@@ -24,9 +24,11 @@ beforeEach(() => {
   resetFakeFirestore()
 })
 
-// A test that freezes the clock hands the real one back to the next.
+// A test that freezes the clock, or stands in for the web, hands the real one
+// back to the next.
 afterEach(() => {
   setSystemTime()
+  ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
 })
 
 const execute = (source: string) => graphql({ schema, source, contextValue: { event: {}, userId } })
@@ -39,6 +41,13 @@ const executeInFrench = (source: string) =>
     source,
     contextValue: { event: { node: { req: { headers: { 'accept-language': 'fr-FR' } } } }, userId },
   })
+
+/** The web answering every address with a body of this type. */
+const serving = (type: string) =>
+  spyOn(globalThis, 'fetch').mockImplementation(
+    (async () =>
+      new Response(null, { headers: { 'content-type': type } })) as unknown as typeof fetch,
+  )
 
 const addBook = async (title: string, status = 'TO_READ') => {
   const result = await execute(
@@ -150,6 +159,7 @@ describe('cataloguing through the API', () => {
   test('sets the cover of a book the scan found none for, and clears it again', async () => {
     const book = await addBook('Gataca')
     const url = 'https://covers.openlibrary.org/b/isbn/9782265094116-L.jpg'
+    serving('image/jpeg')
 
     const set = await execute(
       `mutation { updateBook(id: "${book.id}", input: { coverUrl: "${url}" }) { coverUrl } }`,
@@ -162,6 +172,20 @@ describe('cataloguing through the API', () => {
       `mutation { updateBook(id: "${book.id}", input: { coverUrl: null }) { coverUrl } }`,
     )
     expect(cleared.data?.updateBook).toEqual({ coverUrl: null })
+  })
+
+  test("refuses the address of a shop's page, and writes nothing of the edit", async () => {
+    const book = await addBook('Mister Miracle')
+    serving('text/html')
+
+    const refused = await execute(
+      `mutation { updateBook(id: "${book.id}", input: { title: "Autre", ` +
+        'coverUrl: "https://www.amazon.fr/dp/B07NHRJ1QH" }) { id } }',
+    )
+
+    expect(refused.errors?.[0]?.extensions?.code).toBe('COVER_NOT_AN_IMAGE')
+    const read = await execute(`{ book(id: "${book.id}") { title coverUrl } }`)
+    expect(read.data?.book).toEqual({ title: 'Mister Miracle', coverUrl: null })
   })
 
   test('refuses a cover the app could never draw', async () => {

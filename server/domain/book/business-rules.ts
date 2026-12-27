@@ -37,6 +37,7 @@ import type { LibraryEdition } from '~/domain/scan/types'
 import { compareWithinSeries } from '~/domain/series/business-rules'
 import { isAudioSeries, sagaKeyFor, seriesIdOf, seriesKeyOf } from '~/domain/series/primitives'
 import type { SagaKey, SeriesName } from '~/domain/series/types'
+import { AMAZON_FR_ASSOCIATE_TAG } from '~/domain/shared/amazon-stores'
 import { lovedRankOf } from '~/domain/shared/rating'
 import type { AuthorName, UserId } from '~/domain/shared/types'
 import { ObjectPath } from '~/system/object-store/primitives'
@@ -246,12 +247,8 @@ export const kindleMoveOf = (
   return page === undefined ? { status } : { status, page }
 }
 
-/** The Amazon Associates tag every store link carries. It belongs to amazon.fr
- *  alone — a tag is bound to one store and pays nothing on another — which is
- *  why every link points there, whatever store the reader's Kindle lives on. */
-const AMAZON_ASSOCIATE_TAG = 'polyforms09-21'
-
-/** Where the book can be bought on amazon.fr, tagged. The exact product page
+/** Where the book can be bought on amazon.fr, the one store the Associates tag
+ *  pays on, whatever store the reader's Kindle lives on. The exact product page
  *  when the record names one — its Kindle title, else the printed edition its
  *  ISBN stands for — and otherwise a search on its title and author, among
  *  recordings for an audiobook and among books for anything else. A 979 ISBN
@@ -259,14 +256,14 @@ const AMAZON_ASSOCIATE_TAG = 'polyforms09-21'
 export const amazonUrlOf = (
   book: Pick<Book, 'title' | 'authors' | 'format' | 'kindleAsin' | 'isbn13'>,
 ): string => {
-  const page = (id: string) => `https://www.amazon.fr/dp/${id}?tag=${AMAZON_ASSOCIATE_TAG}`
+  const page = (id: string) => `https://www.amazon.fr/dp/${id}?tag=${AMAZON_FR_ASSOCIATE_TAG}`
   if (book.kindleAsin) return page(book.kindleAsin)
   const isbn10 = book.isbn13 ? isbn10Of(book.isbn13) : undefined
   if (isbn10) return page(isbn10)
   const search = new URLSearchParams({
     k: [book.title, book.authors[0]].filter(Boolean).join(' '),
     i: book.format === 'audiobook' ? 'audible' : 'stripbooks',
-    tag: AMAZON_ASSOCIATE_TAG,
+    tag: AMAZON_FR_ASSOCIATE_TAG,
   })
   return `https://www.amazon.fr/s?${search}`
 }
@@ -641,6 +638,35 @@ export const heartDateOf = (book: Pick<Book, 'favoritedAt' | 'finishedAt'>): Dat
   book.favoritedAt && book.finishedAt && book.finishedAt < book.favoritedAt
     ? book.finishedAt
     : book.favoritedAt
+
+/** The fewest stars that say a friend liked a book: four. Below the floor of
+ *  their "Coups de cœur", which keeps only what they loved. */
+const LIKED_FLOOR = 4
+
+/** Whether a friend liked a book: hearted, or given four stars or more — on
+ *  their own verdict alone, never the stars of its saga, as their covers draw
+ *  it. */
+export const isLikedBook = (book: Pick<Book, 'favorite' | 'rating'>): boolean =>
+  book.favorite === true || (book.rating ?? 0) >= LIKED_FLOOR
+
+/** When a friend's liking counts: the day of the heart, else of the stars, or
+ *  the day the book was finished when that is earlier, for the reason
+ *  `heartDateOf` gives. A verdict given before its day was kept falls back on
+ *  the book's shelf day. */
+export const likedDateOf = (
+  book: Pick<
+    Book,
+    | 'favoritedAt'
+    | 'ratedAt'
+    | 'addedAt'
+    | 'startedAt'
+    | 'finishedAt'
+    | 'listenedAt'
+    | 'currentPageAt'
+  >,
+): Date =>
+  heartDateOf({ favoritedAt: book.favoritedAt ?? book.ratedAt, finishedAt: book.finishedAt }) ??
+  shelfDateOf(book)
 
 const lastPageOrStart = (startedAt: Date, currentPageAt?: Date): Date =>
   currentPageAt && currentPageAt > startedAt ? currentPageAt : startedAt

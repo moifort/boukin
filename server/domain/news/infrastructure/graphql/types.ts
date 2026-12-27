@@ -1,11 +1,18 @@
 import { AudibleQuery } from '~/domain/audible/query'
+import { FollowedAuthorType } from '~/domain/author/infrastructure/graphql/queries'
 import { storeUrlOf } from '~/domain/awaited-edition/business-rules'
 import { BookFormatEnum, BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
+import { FollowedNarratorType } from '~/domain/narrator/infrastructure/graphql/queries'
 import { FeedEventKindEnum, ReleaseSourceEnum } from '~/domain/news/infrastructure/graphql/enums'
-import type { FeedEvent, FeedPage, NarratorNews, UpcomingRelease } from '~/domain/news/types'
-import { releaseCoverUrlOf } from '~/domain/release/infrastructure/graphql/types'
+import type {
+  FeedEvent,
+  FeedPage,
+  MissingFavorites,
+  NarratorNews,
+  UpcomingRelease,
+} from '~/domain/news/types'
 import { ReleaseQuery } from '~/domain/release/query'
 import { builder } from '~/domain/shared/graphql/builder'
 import { AvatarColorEnum, AvatarHeroEnum } from '~/domain/user/infrastructure/graphql/enums'
@@ -51,8 +58,8 @@ export const FeedEventType = builder.objectRef<FeedEvent>('FeedEvent').implement
     }),
     putForward: t.boolean({
       description:
-        'On a recommendation: whether it still leads the headlines — not added, wished for or ' +
-        'turned down, and sent within thirty days. False on every other event.',
+        'On a recommendation: whether it still leads the headlines — not added, wished for, ' +
+        'awaited or turned down, and sent within thirty days. False on every other event.',
       resolve: (event) => event.putForward ?? false,
     }),
     coverUrl: t.string({
@@ -157,7 +164,8 @@ export const UpcomingReleaseType = builder.objectRef<UpcomingRelease>('UpcomingR
         'the edition’s own once found, else the book’s, else the one the page’s ' +
         'description found.',
       resolve: async (release) =>
-        release.release ? await releaseCoverUrlOf(release.release) : (release.coverUrl ?? null),
+        (release.release ? await ReleaseQuery.coverUrlOf(release.release) : release.coverUrl) ??
+        null,
     }),
     series: t.field({
       type: UpcomingSeriesType,
@@ -240,3 +248,41 @@ export const NarratorNewsType = builder.objectRef<NarratorNews>('NarratorNews').
     }),
   }),
 })
+
+export const MissingFavoritesType = builder
+  .objectRef<MissingFavorites>('MissingFavorites')
+  .implement({
+    description:
+      'Whom the reader could heart while they have no favourite, for Découvrir to offer the ' +
+      'hearts in the place of the news they would bring.',
+    fields: (t) => ({
+      authors: t.field({
+        type: [FollowedAuthorType],
+        description:
+          'The authors the library holds the most books of, first the most held. Empty once ' +
+          'one author has a heart, or when the library names none.',
+        resolve: (missing) => missing.authors.people,
+      }),
+      authorsCoverUrl: t.field({
+        type: 'CoverUrl',
+        nullable: true,
+        description:
+          'The cover the authors’ card is coloured by, a book of the first of them. Null when ' +
+          'none of their books has a cover.',
+        resolve: (missing) => missing.authors.coverUrl ?? null,
+      }),
+      narrators: t.field({
+        type: [FollowedNarratorType],
+        description:
+          'The narrators the library holds the most recordings of, first the most held. Empty ' +
+          'once one narrator has a heart, or when no recording names one.',
+        resolve: (missing) => missing.narrators.people,
+      }),
+      narratorsCoverUrl: t.field({
+        type: 'CoverUrl',
+        nullable: true,
+        description: 'The cover the narrators’ card is coloured by, as `authorsCoverUrl`.',
+        resolve: (missing) => missing.narrators.coverUrl ?? null,
+      }),
+    }),
+  })

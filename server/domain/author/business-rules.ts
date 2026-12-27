@@ -144,6 +144,19 @@ export const inAuthorOrder = <
       left.name.localeCompare(right.name),
   )
 
+/** Those the library holds the most books of first, whom the reader would most
+ *  likely heart; as `inAuthorOrder` ranks them when they hold as many. */
+export const inPresenceOrder = <
+  Author extends {
+    name: string
+    books: readonly unknown[]
+    favoriteCount: number
+    averageRating?: number
+  },
+>(
+  authors: readonly Author[],
+): Author[] => inAuthorOrder(authors).sort((left, right) => right.books.length - left.books.length)
+
 /** The Authors tab by activity, as the Books and Series tabs are ordered: the
  *  author whose newest book was shelved most recently first. Two authors
  *  shelved the same day rank as the Books tab ranks their newest books — by

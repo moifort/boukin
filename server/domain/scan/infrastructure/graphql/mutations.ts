@@ -176,6 +176,11 @@ const DetectedBookInput = builder.inputType('DetectedBookInput', {
         'A published cover already resolved by `shelfCovers` on the checklist. Accepted only ' +
         'for our own published-cover hosts so the import never repeats the lookup.',
     }),
+    hidden: t.boolean({
+      description:
+        'Whether the reader keeps this book from their friends, from the moment it is ' +
+        'catalogued. Absent, it is shared.',
+    }),
   }),
 })
 
@@ -338,6 +343,7 @@ builder.mutationField('addDetectedBooks', (t) =>
           seriesName: book.seriesName ?? undefined,
           volume: book.volume ?? undefined,
           coverUrl: book.coverUrl ?? undefined,
+          hidden: book.hidden ?? undefined,
         })),
       )
       if (added === 'quota-exhausted')
@@ -371,6 +377,7 @@ builder.mutationField('addDetectedBook', (t) =>
         seriesName: book.seriesName ?? undefined,
         volume: book.volume ?? undefined,
         coverUrl: book.coverUrl ?? undefined,
+        hidden: book.hidden ?? undefined,
       })
       if (added === 'quota-exhausted')
         return domainError('QUOTA_EXHAUSTED', 'Scan allowance is used up')

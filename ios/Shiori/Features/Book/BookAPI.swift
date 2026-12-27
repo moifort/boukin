@@ -501,6 +501,9 @@ struct BookDraft {
     /// Not part of the new book's input: it is recorded once the book exists,
     /// as the book page records it.
     var recommendation: BookRecommendation?
+    /// The network the shared screenshot was posted on, drawn beside whoever
+    /// posted it. Never sent: the server read it and kept it with the account.
+    var recommendedOn: SocialPlatform?
     /// What readers make of the book, as the scan found it: shown on the
     /// review, never sent — the server writes the rating it keeps.
     var communityRating: CommunityRating?
@@ -518,6 +521,13 @@ struct BookDraft {
     var favorite = false
     /// The screen the book is added from, recorded once on the new record.
     var origin: BookOrigin?
+
+    /// Lands the recommendation as the reader corrected it. Somebody else
+    /// named is not the account of the screenshot: its network goes with it.
+    mutating func correct(recommendation corrected: BookRecommendation?) {
+        if corrected?.recommenderName != recommendation?.recommenderName { recommendedOn = nil }
+        recommendation = corrected
+    }
 
     var asInput: ShioriGraphQL.NewBookInput {
         ShioriGraphQL.NewBookInput(

@@ -43,6 +43,7 @@ mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({ coverOf: as
 
 const { schema } = await import('~/domain/shared/graphql/schema')
 const { BookUseCase } = await import('~/domain/book/use-case')
+const { clearLibraryCache } = await import('~/domain/book/infrastructure/library-cache')
 const { SeriesName, VolumeNumber, seriesKeyOf } = await import('~/domain/series/primitives')
 const { AuthorName, BookTitle, StarRating } = await import('~/domain/shared/primitives')
 
@@ -206,11 +207,13 @@ describe("the Actu tab's opening", () => {
     // the two Découvrir projections and the last change, nothing projected yet.
     // Each request reads the reader's profile once, for their language.
     expect(byReference(upcoming)).toBe(45)
-    // The composed openings read both tabs back from their projections: the
-    // Actu tab adds the year's releases and the queue of the month's
-    // discoveries over the catalogues and watches, the home only the reader's
-    // discovery record, for the narrators they hearted.
-    expect(byReference(opening)).toBe(30)
+    // The composed openings read both tabs back from their projections —
+    // including the year's saga volumes projected inside them — so the Actu
+    // tab adds only the reader's discovery record and the month's discoveries
+    // queue over the two projections, the library change and the profile. No
+    // author has a heart yet: the portraits of the twelve offered to heart are
+    // read too, and no longer once one has.
+    expect(byReference(opening)).toBe(18)
     expect(byReference(releases)).toBe(5)
   })
 })
@@ -271,6 +274,9 @@ describe("Découvrir's opening", () => {
   })
 
   test('reads the library once for its side strips, its rows apart as before', async () => {
+    // Compare cold openings like-for-like (beforeEach writes now keep the
+    // warm library cache alive in place instead of forcing a full scan).
+    clearLibraryCache()
     const separate = [
       await request('FriendRecommendations'),
       await request('AwaitedEditions', { format: 'BOOK' }),

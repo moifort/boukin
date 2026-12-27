@@ -19,6 +19,8 @@ final class SuggestionViewModel {
 
     /// The suggestion as its list drew it, then as the server described it.
     var shown: Book { describer.release.book(id: "suggestion-\(suggestion.id)") }
+    /// Where it is ordered, which its description may only bring.
+    var storeURL: URL? { describer.release.storeURL }
     var isDescribing: Bool { describer.isDescribing }
     /// The release the page shows: its cover is picked for every reader.
     var releaseKey: String { describer.release.key }

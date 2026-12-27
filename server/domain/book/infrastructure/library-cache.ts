@@ -18,6 +18,10 @@ import { db } from '~/system/firebase'
 
 export const MAX_CACHED_READERS = 64
 export const MAX_CACHED_BOOKS = 16_000
+/** Below this many books, a plain batch without a version verification read is
+ *  as cheap as scanning; at or above it, one transactional `users/{userId}`
+ *  read keeps the whole warm library cached across single-book writes. */
+export const PATCH_FROM_BOOKS = 10
 const MAX_TRACKED_READERS = 512
 
 export type BookName = Pick<Book, 'title' | 'authors'>
@@ -100,9 +104,9 @@ const projectEntry = (
 
 export const peekCachedLibrary = (
   userId: UserId,
-): { version: string | undefined; tier: LibraryTier } | undefined => {
+): { version: string | undefined; tier: LibraryTier; count: number } | undefined => {
   const entry = stateOf().entries.get(userId)
-  return entry ? { version: entry.version, tier: entry.tier } : undefined
+  return entry ? { version: entry.version, tier: entry.tier, count: entry.count } : undefined
 }
 
 /** Return a fresh deep clone of the reader's cached library when the cached
@@ -196,6 +200,57 @@ export const recordLocalLibraryWrite = (userId: UserId, version?: string): void 
   if (version !== undefined) {
     setBounded(state.lastWrittenVersion, userId, version, MAX_TRACKED_READERS)
   }
+}
+
+/** Apply verified single-book mutations to a warm cached library in place,
+ *  advancing its version to `newVersion` instead of evicting and forcing a
+ *  full collection scan on the next request. Falls back to eviction whenever
+ *  the cached entry is absent, at another version, only holds names, or would
+ *  exceed the memory cap. */
+export const patchCachedLibrary = (
+  userId: UserId,
+  expectedVersion: string | undefined,
+  newVersion: string,
+  ops: readonly ({ kind: 'upsert'; book: Book } | { kind: 'remove'; bookId: Book['id'] })[],
+): boolean => {
+  const state = stateOf()
+  const existing = state.entries.get(userId)
+  if (!existing || existing.version !== expectedVersion || existing.tier === 'names') {
+    recordLocalLibraryWrite(userId, newVersion)
+    return false
+  }
+  const nextEpoch = (state.writeEpochs.get(userId) ?? 0) + 1
+  setBounded(state.writeEpochs, userId, nextEpoch, MAX_TRACKED_READERS)
+  setBounded(state.lastWrittenVersion, userId, newVersion, MAX_TRACKED_READERS)
+
+  if (existing.tier === 'all') {
+    let books = [...existing.books]
+    for (const op of ops) {
+      if (op.kind === 'remove') {
+        books = books.filter((item) => item.id !== op.bookId)
+      } else {
+        const copy = structuredClone(op.book) as Book
+        const idx = books.findIndex((item) => item.id === copy.id)
+        if (idx >= 0) books[idx] = copy
+        else books.push(copy)
+      }
+    }
+    storeCachedLibrary(userId, { tier: 'all', version: newVersion, books })
+  } else {
+    let books = [...existing.books]
+    for (const op of ops) {
+      if (op.kind === 'remove') {
+        books = books.filter((item) => item.id !== op.bookId)
+      } else {
+        const copy = stripSynopsis(structuredClone(op.book) as Book)
+        const idx = books.findIndex((item) => item.id === copy.id)
+        if (idx >= 0) books[idx] = copy
+        else books.push(copy)
+      }
+    }
+    storeCachedLibrary(userId, { tier: 'shelf', version: newVersion, books })
+  }
+  return state.entries.get(userId)?.version === newVersion
 }
 
 export const forgetLastWrittenVersion = (userId: UserId): void => {

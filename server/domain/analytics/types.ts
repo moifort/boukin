@@ -59,6 +59,9 @@ export type BookCard = {
   /** Only on the statistics page's books: what picks the cover each genre
    *  is drawn with. The dashboard's cards leave it out. */
   genre?: Genre
+  /** Only on the statistics page's books: an enlarged year draws a heart at
+   *  the foot of a favourite, its stars otherwise. */
+  favorite?: boolean
 }
 
 /** One finished book, reduced to what the statistics read. Dates are local days
@@ -160,9 +163,9 @@ export type SharedShelf = {
   toReadCount: number
   /** The book most recently started, for the friends list to name. */
   readingTitle?: BookTitle
-  /** The hearted books, most recently touched first — what the Découvrir tab
-   *  offers to the reader's friends. */
-  favorites: SharedFavorite[]
+  /** The books they liked, hearted or given four stars or more, the latest
+   *  verdict first: what Découvrir offers to the reader's friends. */
+  liked: SharedLiked[]
   /** The books finished each year, in the reader's time zone, the years with
    *  none left out: what the friends' reading challenge ranks them by. Absent
    *  on a view stored before the challenge existed. */
@@ -192,6 +195,15 @@ export type SharedActivity = {
   rating?: StarRating
 }
 
+/** One book a friend liked, on the day their verdict counts from. */
+export type SharedLiked = {
+  at: Date
+  book: SharedFavorite
+  /** Whether they hearted it: else its stars alone say they liked it. */
+  hearted: boolean
+  rating?: StarRating
+}
+
 /** The shared shelf read against today: the challenge's figure is derived at
  *  read time, as every figure that depends on the calendar. */
 export type SharedShelfToday = SharedShelf & {
@@ -199,7 +211,7 @@ export type SharedShelfToday = SharedShelf & {
   readThisYear: number
 }
 
-/** A book as a friend's screen draws it from the stored view: a hearted one on
+/** A book as a friend's screen draws it from the stored view: one they liked on
  *  the Découvrir tab, one that moved lately on the friends list. */
 export type SharedFavorite = {
   id: BookId
@@ -250,11 +262,19 @@ export type SharedHeartsState = {
 
 export type YearCount = { year: number; count: number }
 
-/** A finished book as the statistics page draws it in its year: a cover, and
- *  the title it is read out by. */
+/** A finished book as the statistics page draws it in its year: a cover, the
+ *  title it is read out by, and the verdict an enlarged year draws at its foot. */
 export type YearBook = Pick<
   BookCard,
-  'id' | 'title' | 'authors' | 'format' | 'genre' | 'coverPath' | 'publishedCoverUrl'
+  | 'id'
+  | 'title'
+  | 'authors'
+  | 'format'
+  | 'genre'
+  | 'rating'
+  | 'favorite'
+  | 'coverPath'
+  | 'publishedCoverUrl'
 >
 
 /** A year of reading as the statistics page draws it: one cover per book
@@ -338,8 +358,8 @@ export type GenreInsights = {
   longest?: { genre: Genre; averagePages: number }
   fastest?: { genre: Genre; averageDays: number }
   mostDropped?: { genre: Genre; droppedCount: number; startedCount: number }
-  /** The genres of the closed list never finished, `other` aside, those with
-   *  books waiting on the pile first. */
+  /** The genres never finished that open on something, six at most: those with
+   *  books waiting on the pile first, then those a store chart answers for. */
   unexplored: UnexploredGenre[]
 }
 

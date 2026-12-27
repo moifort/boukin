@@ -55,35 +55,29 @@ class PushRegistrarTest {
     }
 
     @Test
-    fun `tagged alerts share one notification id so a new alert replaces the last of its kind`() {
-        assertEquals(0, PushRegistrar.notificationId(tag = "release", messageId = "msg-1"))
-        assertEquals(
-            PushRegistrar.notificationId(tag = "release", messageId = "msg-1"),
-            PushRegistrar.notificationId(tag = "release", messageId = "msg-2"),
-        )
+    fun `two alerts keep their own notification, so none replaces another still unread`() {
+        assertNotEquals(PushRegistrar.notificationId("msg-1"), PushRegistrar.notificationId("msg-2"))
     }
 
     @Test
-    fun `untagged alerts keep distinct notification ids`() {
-        assertNotEquals(
-            PushRegistrar.notificationId(tag = null, messageId = "msg-1"),
-            PushRegistrar.notificationId(tag = null, messageId = "msg-2"),
-        )
-    }
-
-    @Test
-    fun `an alert whose link is the home's opens it on what the alert told`() {
-        val told = PushRegistrar.homeRoute("shiori://home", "« Fondation » est sorti.")
+    fun `a release alert opens the home on what it told`() {
+        val told = PushRegistrar.homeRoute("shiori://home", "translation", "« Fondation » est sorti.")
         assertEquals("release", told?.destination)
         assertEquals("« Fondation » est sorti.", told?.alert)
-        val silent = PushRegistrar.homeRoute("shiori://home", null)
-        assertEquals("home", silent?.destination)
-        assertNull(silent?.alert)
+    }
+
+    @Test
+    fun `a recommendation, or a release whose words are missing, opens the home on its top`() {
+        val recommended = PushRegistrar.homeRoute("shiori://home", "recommendation", "Léa vous conseille « Fondation ».")
+        assertEquals("home", recommended?.destination)
+        assertNull(recommended?.alert)
+        assertEquals("home", PushRegistrar.homeRoute("shiori://home", "translation", null)?.destination)
+        assertEquals("home", PushRegistrar.homeRoute("shiori://home", null, null)?.destination)
     }
 
     @Test
     fun `another link is not the home's`() {
-        assertNull(PushRegistrar.homeRoute("shiori://news", "« Fondation » est sorti."))
-        assertNull(PushRegistrar.homeRoute(null, "« Fondation » est sorti."))
+        assertNull(PushRegistrar.homeRoute("shiori://news", "translation", "« Fondation » est sorti."))
+        assertNull(PushRegistrar.homeRoute(null, "translation", "« Fondation » est sorti."))
     }
 }

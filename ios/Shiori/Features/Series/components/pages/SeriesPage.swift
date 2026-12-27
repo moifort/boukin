@@ -274,6 +274,8 @@ struct SeriesPage: View {
             await onAction(.setFollowed(followed))
         }
         .accessibilityIdentifier(isFollowed ? "series-unfollow" : "series-follow")
+        // It says the saga is followed: not over one set aside.
+        .discoveryTipTarget(isFollowed ? [.series] : [])
     }
 
     // MARK: - Blocks

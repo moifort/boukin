@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.home
 
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import com.polyforms.shiori.features.home.components.organisms.ReadingYearsLayout
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.ReadingStatus
@@ -41,5 +43,21 @@ class ReadingYearsGridTest {
         assertEquals(7, ReadingYearsLayout.shownCount(history, 2, 4))
         assertEquals(2, ReadingYearsLayout.shownCount(years(1, 1), 1, 4))
         assertEquals(0, ReadingYearsLayout.shownCount(emptyList(), 1, 4))
+    }
+
+    @Test
+    fun `the page follows a year only when what is above it folds or its header is off the screen`() {
+        assertFalse(ReadingYearsLayout.needsReveal(2025, enlarged = null, headerOnScreen = true))
+        assertFalse(ReadingYearsLayout.needsReveal(2025, enlarged = 2025, headerOnScreen = true))
+        assertFalse(ReadingYearsLayout.needsReveal(2026, enlarged = 2025, headerOnScreen = true))
+        assertTrue(ReadingYearsLayout.needsReveal(2025, enlarged = 2026, headerOnScreen = true))
+        assertTrue(ReadingYearsLayout.needsReveal(2026, enlarged = 2026, headerOnScreen = false))
+    }
+
+    @Test
+    fun `a year is as tall as its rows and the gaps between them`() {
+        assertEquals(0f, ReadingYearsLayout.gridHeight(0, 5, 40f, 6f), 0f)
+        assertEquals(60f, ReadingYearsLayout.gridHeight(5, 5, 40f, 6f), 0f)
+        assertEquals(126f, ReadingYearsLayout.gridHeight(6, 5, 40f, 6f), 0f)
     }
 }

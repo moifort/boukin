@@ -235,15 +235,19 @@ type HeldBook = Pick<Book, 'format' | 'language' | 'status'> & {
 }
 
 /** Whether the reader cares for an author enough to have the web searched for
- *  them: two of their books held, or one rated four stars or more, or loved.
+ *  them: the author hearted, two of their books held, or one rated four stars
+ *  or more, or loved. The app promises the next books of an author hearted, so
+ *  the heart is enough on its own.
  *  An author held by one book alone, unrated — most often a title an Audible
  *  or Kindle import brought in — is not: on 2026-10-20 that was 252 of the 538
  *  authors held, each searched for every one to three months, for a shelf that
  *  showed news for 45 of all 608 watched. Their page still shows a look made
  *  before. */
 export const isFollowedAuthor = (
-  author: Pick<ShelvedAuthor<Pick<Book, 'status' | 'rating' | 'favorite'>>, 'books'>,
+  author: Pick<ShelvedAuthor<Pick<Book, 'status' | 'rating' | 'favorite'>>, 'key' | 'books'>,
+  hearted: ReadonlySet<AuthorKey>,
 ): boolean => {
+  if (hearted.has(author.key)) return true
   const kept = author.books.filter((book) => book.status !== 'dropped')
   return kept.length >= 2 || kept.some((book) => (book.rating ?? 0) >= 4 || book.favorite === true)
 }

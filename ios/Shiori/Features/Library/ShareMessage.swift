@@ -1,8 +1,8 @@
 import Foundation
 
-/// The lists the reader can send a friend from the "Partager" menu: whatever
-/// the page it is opened from, the same three, in the menu's order.
-enum ShareList: String, CaseIterable, Identifiable, Sendable {
+/// The lists the reader can send a friend: the same three wherever the share
+/// sheet is opened from, in its order.
+enum ShareList: String, Codable, CaseIterable, Identifiable, Sendable {
     /// "Idées cadeaux": the wishes a friend can buy now, from the wish list.
     case wishlist
     /// "Coups de cœur": the hearted books and sagas.
@@ -83,7 +83,7 @@ struct ShareMessage: Equatable, Sendable {
     /// One book from its menu: its title and authors, then the same closing
     /// lines as a list, so a friend without the app can get it.
     static func book(_ book: Book) -> ShareMessage {
-        let line = book.authorList.map { "\(book.title) — \($0)" } ?? book.title
+        let line = book.authorList.map { "\(book.title), \($0)" } ?? book.title
         return ShareMessage(
             text: ([line] + footer(String(localized: "Télécharge Boukin pour suivre tes lectures :"))).joined(separator: "\n"),
             bookCount: 1
@@ -217,7 +217,7 @@ private struct Entry {
 
     private static func line(title: String, author: String?) -> String {
         guard let author, !author.isEmpty else { return "• \(title)" }
-        return "• \(title) — \(author)"
+        return "• \(title), \(author)"
     }
 
     /// The sagas first, then the books on their own, each by name.

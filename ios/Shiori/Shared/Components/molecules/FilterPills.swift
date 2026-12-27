@@ -55,10 +55,12 @@ struct FilterPills: View {
                 }
                 if let toggle {
                     pill(toggle.label, isOn: toggle.isOn) { onToggle(!toggle.isOn) }
-                    Capsule()
-                        .fill(.secondary.opacity(0.5))
-                        .frame(width: 1, height: 20)
-                        .padding(.horizontal, 2)
+                    if !pills.isEmpty {
+                        Capsule()
+                            .fill(.secondary.opacity(0.5))
+                            .frame(width: 1, height: 20)
+                            .padding(.horizontal, 2)
+                    }
                 }
                 ForEach(pills) { item in
                     pill(item.label, isOn: selected == item.id) { onSelect(item.id) }

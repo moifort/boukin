@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.platform
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -65,6 +66,12 @@ class Navigator {
 
 val LocalNavigator = staticCompositionLocalOf<Navigator?> { null }
 
+/**
+ * Whether the calling screen is the one the reader sees: a screen covered by another, or of a tab
+ * left, stays composed, where iOS says it disappeared.
+ */
+val LocalOnScreen = compositionLocalOf { true }
+
 /** The navigator of the stack the calling screen is in. */
 val currentNavigator: Navigator
     @Composable get() = LocalNavigator.current ?: error("No navigation stack around this screen")
@@ -81,7 +88,7 @@ fun NavigationStack(navigator: Navigator = remember { Navigator() }, active: Boo
     CompositionLocalProvider(LocalNavigator provides navigator) {
         BackHandler(enabled = active && navigator.depth > 0) { navigator.pop() }
         Box(Modifier.fillMaxSize()) {
-            Layer(navigator, index = -1) { root() }
+            Layer(navigator, index = -1, active) { root() }
             navigator.entries.forEachIndexed { index, entry ->
                 key(entry.id) {
                     LaunchedEffect(entry.isLeaving) {
@@ -92,7 +99,7 @@ fun NavigationStack(navigator: Navigator = remember { Navigator() }, active: Boo
                             entry.slide.animateTo(0f, slideSpring)
                         }
                     }
-                    Layer(navigator, index) { entry.content() }
+                    Layer(navigator, index, active) { entry.content() }
                 }
             }
         }
@@ -105,7 +112,7 @@ fun NavigationStack(navigator: Navigator = remember { Navigator() }, active: Boo
  * slide is read in the layer alone, so the animation does not recompose the screen on each frame.
  */
 @Composable
-private fun Layer(navigator: Navigator, index: Int, content: @Composable () -> Unit) {
+private fun Layer(navigator: Navigator, index: Int, active: Boolean, content: @Composable () -> Unit) {
     // During a slide both pages draw, but only the destination owns accessibility focus.
     val foreground = index == navigator.entries.indexOfLast { !it.isLeaving }
     Box(
@@ -126,11 +133,12 @@ private fun Layer(navigator: Navigator, index: Int, content: @Composable () -> U
             // screen kept below it.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
     ) {
+        val isOnScreen = foreground && active && LocalOnScreen.current
         // A pushed screen holds its bar's title.
         if (index >= 0) {
-            CompositionLocalProvider(LocalScreenTitle provides remember { ScreenTitle() }) { content() }
+            CompositionLocalProvider(LocalScreenTitle provides remember { ScreenTitle() }, LocalOnScreen provides isOnScreen) { content() }
         } else {
-            content()
+            CompositionLocalProvider(LocalOnScreen provides isOnScreen) { content() }
         }
     }
 }

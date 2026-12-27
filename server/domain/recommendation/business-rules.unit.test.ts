@@ -19,10 +19,13 @@ describe('a book that may be recommended', () => {
 
 describe('a recommendation put forward', () => {
   test('stays thirty days, until taken up or turned down', () => {
-    expect(isPutForward({ sentAt: daysAgo(29) }, false, now)).toBe(true)
-    expect(isPutForward({ sentAt: daysAgo(31) }, false, now)).toBe(false)
-    expect(isPutForward({ sentAt: daysAgo(1) }, true, now)).toBe(false)
-    expect(isPutForward({ sentAt: daysAgo(1), dismissedAt: now }, false, now)).toBe(false)
+    const open = { sentAt: daysAgo(1), inLibrary: false, wished: false, awaited: false }
+    expect(isPutForward({ ...open, sentAt: daysAgo(29) }, now)).toBe(true)
+    expect(isPutForward({ ...open, sentAt: daysAgo(31) }, now)).toBe(false)
+    expect(isPutForward({ ...open, inLibrary: true }, now)).toBe(false)
+    expect(isPutForward({ ...open, wished: true }, now)).toBe(false)
+    expect(isPutForward({ ...open, awaited: true }, now)).toBe(false)
+    expect(isPutForward({ ...open, dismissedAt: now }, now)).toBe(false)
   })
 })
 

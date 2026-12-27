@@ -20,7 +20,7 @@ final class FriendsViewModel {
         self.client = client
         self.caching = caching
         friendsCache = caching ? Self.friendsSnapshot : nil
-        friends = friendsCache?.read() ?? []
+        friends = (friendsCache?.read() ?? []).latestActiveFirst
         if let snapshot = shelfCache(for: nil)?.read(), !friends.isEmpty {
             everyone = snapshot.narrowed(to: friends.map(\.userId))
             shelf = everyone
@@ -34,6 +34,7 @@ final class FriendsViewModel {
     private let caching: Bool
     private let friendsCache: SnapshotCache<[Friend]>?
 
+    /// The friend active last first.
     private(set) var friends: [Friend] = []
     /// The friend picked. Nil means every friend.
     private(set) var selected: String?
@@ -90,8 +91,9 @@ final class FriendsViewModel {
         do {
             async let fetchedFriends = client.friends()
             async let fetchedShelf = client.friendsShelf(pick.map { [$0] } ?? [])
-            let (newFriends, newShelf) = try await (fetchedFriends, fetchedShelf)
+            let (answered, newShelf) = try await (fetchedFriends, fetchedShelf)
             guard current == generation else { return }
+            let newFriends = answered.latestActiveFirst
             if let pick, !newFriends.contains(where: { $0.userId == pick }) {
                 // This reply only covers the departed friend. Reload the
                 // remaining readers together, as the picker now shows them.

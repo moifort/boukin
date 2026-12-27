@@ -87,6 +87,33 @@ describe('importing a Goodreads export', () => {
     expect(last.data?.goodreadsImport).toEqual({ imported: 4, wished: 1, pendingCovers: 4 })
   })
 
+  test('hides from friends the rows listed in hidden, and shares the others', async () => {
+    const preview = await execute(PREVIEW, { csv: GOODREADS_EXPORT })
+    const exported = preview.data?.previewGoodreadsExport as
+      { rows: { key: string; title: string }[] } | undefined
+    const rows = exported?.rows ?? []
+    const kept = rows.find((row) => row.title === 'The Way of Kings')
+
+    const result = await execute(IMPORT, {
+      csv: GOODREADS_EXPORT,
+      choices: {
+        keys: rows.map((row) => row.key),
+        toRead: 'WISHLIST',
+        keepRatings: true,
+        keepDates: true,
+        keepReviews: true,
+        sameBooks: [],
+        hidden: [kept?.key],
+      },
+    })
+
+    expect(result.errors).toBeUndefined()
+    const library = await execute('{ library { books { title hidden } } }')
+    const sections = library.data?.library as { books: { title: string; hidden: boolean }[] }[]
+    const hidden = sections.flatMap((section) => section.books).filter((book) => book.hidden)
+    expect(hidden.map((book) => book.title)).toEqual(['The Way of Kings'])
+  })
+
   test('answers null for a reader who never imported', async () => {
     const result = await execute('{ goodreadsImport { imported } }')
 

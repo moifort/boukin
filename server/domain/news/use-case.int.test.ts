@@ -8,8 +8,14 @@ import {
 } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
+const signed: string[] = []
 mock.module('~/system/object-store', () => ({
-  objectStore: () => ({ downloadUrl: async () => 'https://fake.store/cover' }),
+  objectStore: () => ({
+    downloadUrl: async (path: string) => {
+      signed.push(path)
+      return 'https://fake.store/cover'
+    },
+  }),
 }))
 
 const { NewsUseCase } = await import('~/domain/news/use-case')
@@ -96,5 +102,192 @@ describe('the news feed', () => {
     expect(first.nextCursor).toBeDefined()
     const second = await NewsUseCase.feed(reader, 1, first.nextCursor)
     expect(second.events[0]?.id).not.toBe(first.events[0]?.id)
+  })
+
+  test('offers what the friends liked, never what they hide nor what the reader holds', async () => {
+    const rated = new Date('2026-10-29T09:00:00Z')
+    shelve('s2', sophie, 'Bruit', { rating: 4, ratedAt: rated, finishedAt: rated })
+    shelve('s3', sophie, 'Tiède', { rating: 3.5, ratedAt: rated, finishedAt: rated })
+    shelve('s4', sophie, 'Caché', { rating: 5, ratedAt: rated, finishedAt: rated, hidden: true })
+    shelve('s5', sophie, 'Tenu', { rating: 5, ratedAt: rated, finishedAt: rated })
+    shelve('r2', reader, 'Tenu', {})
+
+    const events = await NewsUseCase.friendsLiked(reader)
+
+    expect(events.map((event) => event.id)).toEqual(['marc~loved~m2', 'sophie~finished~s2'])
+    expect(events[1]?.rating).toBe(4 as never)
+    expect(events[1]?.at).toEqual(rated)
+  })
+
+  test('reads the friends once for the feed and what they liked, asked together', async () => {
+    const measure = async (work: () => Promise<unknown>) => {
+      const before = { queries: fake.queryReads, docs: fake.docReads }
+      await inConcurrentFakeRequests([work])
+      return { queries: fake.queryReads - before.queries, docs: fake.docReads - before.docs }
+    }
+    // The first read builds the friends' stored views.
+    await measure(() => NewsUseCase.feed(reader, 20))
+    const feed = await measure(() => NewsUseCase.feed(reader, 20))
+    const both = await measure(() =>
+      Promise.all([NewsUseCase.feed(reader, 20), NewsUseCase.friendsLiked(reader)]),
+    )
+    expect(both).toEqual(feed)
+  })
+
+  test('narratorNews skips reading the library when no narrator is hearted', async () => {
+    const before = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+
+    expect(await NewsUseCase.narratorNews(reader)).toEqual([])
+    // Only the narrator-favorites check (1 empty query); books are never scanned.
+    expect(fake.queryReads - before.queries).toBe(1)
+    expect(fake.queriedDocs - before.queriedDocs).toBe(0)
+  })
+
+  test('yearReleases reads saga volumes from fresh projections without re-reading catalogues or watches', async () => {
+    const today = new Date('2026-10-30T09:00:00Z')
+    for (let i = 0; i < 6; i++) {
+      const saga = `saga-${i}--auteur`
+      shelve(`s-vol-${i}`, reader, `Saga ${i} Tome 1`, {
+        series: { id: `${saga}~fr`, saga, name: `Saga ${i}`, volume: 1, kind: 'main' },
+      })
+      fake.seed('series', `${saga}~fr`, {
+        id: `${saga}~fr`,
+        saga,
+        name: `Saga ${i}`,
+        author: 'Auteur',
+        language: 'fr',
+        catalogedAt: yesterday,
+        volumes: [
+          { number: 1, title: `Saga ${i} Tome 1`, kind: 'main', publishedIn: 2024 },
+          { number: 2, title: `Saga ${i} Tome 2`, kind: 'main', publishedIn: 2026 },
+        ],
+      })
+      fake.seed('saga-watches', `${saga}--fr`, {
+        key: `${saga}--fr`,
+        seriesId: saga,
+        name: `Saga ${i}`,
+        author: 'Auteur',
+        language: 'fr',
+        checkedAt: yesterday,
+        volumes: [{ number: 2, title: `Saga ${i} Tome 2`, date: '2026-06-15' }],
+      })
+    }
+
+    // First call builds the Découvrir projections (including yearVolumes).
+    const first = await inConcurrentFakeRequests([
+      () => NewsUseCase.yearReleases(reader, 'fr', today),
+    ])
+    expect(first[0]).toHaveLength(6)
+
+    // Second call reads from fresh projections: 0 series catalogues and 0 saga watches.
+    const before = { docs: fake.docReads, queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+    const again = await inConcurrentFakeRequests([
+      () => NewsUseCase.yearReleases(reader, 'fr', today),
+    ])
+    expect(again[0]).toEqual(first[0])
+    // 2 projections + 1 libraryChange + 1 release-keys index (skips 6 absent
+    // releases, and 0 series / 0 saga-watches).
+    expect(fake.docReads - before.docs).toBe(4)
+    expect(fake.queriedDocs - before.queriedDocs).toBe(0)
+  })
+})
+
+describe('missingFavorites', () => {
+  const heart = (collection: string, field: string, key: string) =>
+    fake.seed(collection, `reader~${key}`, {
+      userId: reader,
+      [field]: key,
+      favoritedAt: yesterday,
+    })
+  const offered = async () => {
+    const { authors, narrators } = await NewsUseCase.missingFavorites(reader)
+    return {
+      authors: authors.people.map((author) => String(author.name)),
+      narrators: narrators.people.map((narrator) => String(narrator.name)),
+    }
+  }
+
+  test('offers the authors and the narrators held, the most held first', async () => {
+    shelve('r-1', reader, 'Silo', { authors: ['Hugh Howey'], favorite: true, rating: 5 })
+    shelve('r-2', reader, 'Red Rising', { authors: ['Pierce Brown'] })
+    shelve('r-3', reader, 'Golden Son', {
+      authors: ['Pierce Brown'],
+      format: 'audiobook',
+      narrators: ['Voix'],
+    })
+
+    expect(await offered()).toEqual({
+      authors: ['Pierce Brown', 'Hugh Howey', 'Auteur'],
+      narrators: ['Voix'],
+    })
+  })
+
+  test('offers a dozen people at most', async () => {
+    for (let index = 0; index < 15; index += 1)
+      shelve(`r-${index}`, reader, `Livre ${index}`, { authors: [`Auteur ${index}`] })
+
+    expect((await offered()).authors).toHaveLength(12)
+  })
+
+  test('brings their portraits and one cover, of the first who has one', async () => {
+    shelve('r-1', reader, 'Red Rising', { authors: ['Pierce Brown'] })
+    shelve('r-2', reader, 'Golden Son', { authors: ['Pierce Brown'] })
+    shelve('r-3', reader, 'Silo', {
+      authors: ['Hugh Howey'],
+      publishedCoverUrl: 'https://covers.example/silo.jpg',
+    })
+    fake.seed('authors', 'pierce-brown', {
+      key: 'pierce-brown',
+      name: 'Pierce Brown',
+      portraitUrl: 'https://upload.wikimedia.org/pierce.jpg',
+    })
+
+    const { authors } = await NewsUseCase.missingFavorites(reader)
+
+    expect(authors.people.map((author) => String(author.portraitUrl))).toEqual([
+      'https://upload.wikimedia.org/pierce.jpg',
+      'undefined',
+      'undefined',
+    ])
+    expect(String(authors.coverUrl)).toBe('https://covers.example/silo.jpg')
+  })
+
+  test('signs one cover, however many books the people offered have', async () => {
+    for (const title of ['Red Rising', 'Golden Son', 'Morning Star'])
+      shelve(`r-${title}`, reader, title, {
+        authors: ['Pierce Brown'],
+        coverPath: `covers/${title}.jpg`,
+      })
+    signed.length = 0
+
+    const { authors } = await NewsUseCase.missingFavorites(reader)
+
+    expect(String(authors.coverUrl)).toBe('https://fake.store/cover')
+    expect(signed).toHaveLength(1)
+  })
+
+  test('offers no narrator without a recording that names one', async () => {
+    shelve('r-book', reader, 'Silo', { narrators: ['Voix'] })
+    shelve('r-audio', reader, 'Vortex', { format: 'audiobook' })
+
+    expect(await offered()).toEqual({ authors: ['Auteur'], narrators: [] })
+  })
+
+  test('offers no one of a kind that has a heart, the other still offered', async () => {
+    shelve('r-audio', reader, 'Silo', { format: 'audiobook', narrators: ['Voix'] })
+    heart('author-favorites', 'authorKey', 'auteur')
+
+    expect(await offered()).toEqual({ authors: [], narrators: ['Voix'] })
+  })
+
+  test('leaves the library unread once both have a heart', async () => {
+    shelve('r-audio', reader, 'Silo', { format: 'audiobook', narrators: ['Voix'] })
+    heart('author-favorites', 'authorKey', 'auteur')
+    heart('narrator-favorites', 'narratorKey', 'voix')
+    const before = { queries: fake.queryReads, docs: fake.docReads }
+
+    expect(await offered()).toEqual({ authors: [], narrators: [] })
+    expect(fake.queryReads - before.queries).toBe(2)
+    expect(fake.docReads - before.docs).toBe(0)
   })
 })

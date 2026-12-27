@@ -210,6 +210,86 @@ struct KnownPeopleTests {
         #expect(known.avatar(of: nil) == nil)
     }
 
+    @Test func aCoversPillWearsAnAccountsPictureToo() {
+        let picture = URL(string: "https://example.com/lea.jpg")
+        let account = KnownPerson(name: "@lecturesdelea", isAccount: true, pictureURL: picture)
+        let faceless = KnownPerson(name: "Sam’s Books", isAccount: true)
+        let friend = KnownPerson(name: "Jean-Claude", avatarHero: "ADAMSBERG")
+        let known = KnownPeople(client: client(kept: ["me": [account, faceless, friend]]))
+        known.open(for: "me")
+
+        #expect(known.pillFace(of: "@LecturesDeLea") == picture.map(AccountAvatar.photo))
+        #expect(known.pillFace(of: "Jean-Claude") == .hero(.adamsberg))
+        #expect(known.pillFace(of: "Sam’s Books") == nil)
+        #expect(known.pillFace(of: "Sophie") == nil)
+        #expect(known.pillFace(of: nil) == nil)
+    }
+
+    @Test func aPictureItsPageFoundReachesTheAccountsPillAlone() {
+        let picture = URL(string: "https://example.com/sam.jpg")
+        let account = KnownPerson(name: "Sam’s Books", isAccount: true)
+        let known = KnownPeople(client: client(kept: ["me": [account, Self.marc]]))
+        known.open(for: "me")
+
+        known.keepPicture(picture, of: "sam’s books")
+        known.keepPicture(picture, of: "Marc Dubois")
+        known.keepPicture(picture, of: "Sophie")
+
+        #expect(known.pillFace(of: "Sam’s Books") == picture.map(AccountAvatar.photo))
+        #expect(known.people.map(\.pictureURL) == [picture, nil])
+
+        known.keepPicture(nil, of: "Sam’s Books")
+        #expect(known.pillFace(of: "Sam’s Books") == nil)
+    }
+
+    @Test func aPictureSignedAgainIsNotWrittenAgain() async {
+        let account = KnownPerson(name: "@lea", isAccount: true, pictureURL: Self.signed("lea", "1"))
+        let calls = Calls()
+        let known = KnownPeople(client: client(calls: calls, kept: ["me": [account]]))
+        known.open(for: "me")
+
+        known.keepPicture(Self.signed("lea", "2"), of: "@lea")
+        #expect(known.people.first?.pictureURL == Self.signed("lea", "2"))
+        known.keepPicture(Self.signed("other", "3"), of: "@lea")
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(calls.all == ["write 1 of me"])
+    }
+
+    @Test func aPictureItsPageShowedWhileTheServerAnswersStays() async {
+        let (answers, server) = AsyncStream.makeStream(of: [KnownPerson].self)
+        let known = KnownPeople(client: KnownPeopleClient(
+            fetch: {
+                for await people in answers { return people }
+                throw Boom()
+            },
+            read: { _ in nil }, write: { _, _ in }
+        ))
+        known.open(for: "me")
+        let refresh = known.refresh()
+        known.keepPicture(Self.signed("lea", "1"), of: "@lea")
+        server.yield([KnownPerson(name: "@lea", isAccount: true)])
+        await refresh?.value
+
+        #expect(known.pillFace(of: "@lea") == Self.signed("lea", "1").map(AccountAvatar.photo))
+    }
+
+    @Test func anOldLinkToAPictureIsAskedForAgain() async {
+        let account = KnownPerson(name: "@lea", isAccount: true, pictureURL: Self.signed("lea", "1"))
+        let known = KnownPeople(client: client(answers: { [account, Self.marc] }))
+        known.open(for: "me")
+        await known.recognize(["@lea"])?.value
+
+        let later = Date.now.addingTimeInterval(20 * 60)
+        #expect(known.recognize(["@lea"]) == nil)
+        // Marc wears no picture: nothing of his expires.
+        #expect(known.recognize(["Marc Dubois"], now: later) == nil)
+        #expect(known.recognize(["@lea"], now: later) != nil)
+    }
+
+    nonisolated private static func signed(_ picture: String, _ signature: String) -> URL? {
+        URL(string: "https://storage.googleapis.com/b/\(picture)?X-Goog-Signature=\(signature)")
+    }
+
     @Test func aPageAsksOnceASessionAndAgainForSomebodyNew() async {
         let calls = Calls()
         let known = KnownPeople(client: client(calls: calls, kept: ["me": [Self.marc]]))

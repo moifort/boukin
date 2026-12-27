@@ -69,7 +69,7 @@ struct WishlistSeriesPage: View {
     }
 
     @ToolbarContentBuilder private var formatMenu: some ToolbarContent {
-        if formats.count > 1 {
+        if formats.count > 1 || selectedFormat != nil {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Picker("Format", selection: Binding(

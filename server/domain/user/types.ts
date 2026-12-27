@@ -139,13 +139,11 @@ export type Avatar =
   | { kind: 'initials'; color: AvatarColor }
 
 // A user's profile, written once the onboarding wizard completes. The doc id IS
-// the userId, so a user has at most one profile. `admin` opens the in-app admin
-// screen; it is only ever set by hand in the Firestore console, never by code.
+// the userId, so a user has at most one profile.
 export type UserProfile = {
   userId: UserId
   firstName: PersonName
   onboardingCompletedAt: Date
-  admin?: boolean
   avatar?: Avatar
   /** Set once when a reader receives a portrait, even if they later choose initials. */
   portraitAssigned?: boolean
@@ -166,7 +164,6 @@ export type MeView = {
   userId: UserId
   firstName?: PersonName
   onboardingCompletedAt?: Date
-  admin: boolean
   avatar?: Avatar
   dismissedPrompts: HomePrompt[]
 }

@@ -20,6 +20,8 @@ struct LibraryShelvesScreen: View {
     /// whatever was left pushed over the last one.
     @State private var visit = 0
     @State private var quick: BookQuickRequest?
+    /// The list whose message the share sheet shows.
+    @State private var sharing: ShareList?
 
     init(
         request: Binding<LibraryRequest?>? = nil,
@@ -72,16 +74,23 @@ struct LibraryShelvesScreen: View {
                 var view = viewModel.view
                 view.genre = genre
                 destination = .shelf(.all, view, formats: viewModel.formats, genres: shelvesGenres)
+            case let .share(list): sharing = list
             case let .selectFormat(format): Task { await viewModel.select(format: format) }
             case let .menu(book, action): quick = BookQuickRequest(book: book, action: action)
             case .refresh: Task { await viewModel.load() }
             }
         }
         .performsBookQuickActions($quick, client: client) { destination = $0 }
+        .sheet(item: $sharing) { list in
+            ShareListScreen(list: list, client: ShareListClient(library: client, wishlist: .live))
+        }
         .task { await viewModel.loadOnAppear() }
         // A book added, finished, hearted or taken out: the rails are asked
         // again, in one request (deferred while another tab is in front).
         .reloadsOnDataChange { await viewModel.load() }
+        // "Idées cadeaux" counts the wishes and the editions out.
+        .reloadsOnNotice(.shioriWishlistDidChange) { await viewModel.load() }
+        .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
     }
 
     /// The genres of the tiles, in their order: the pills of "Livres".

@@ -47,7 +47,7 @@ struct AwaitedEdition: Identifiable, Hashable, Codable, Sendable {
     var seenAt: Date? = nil
     /// Once out, when it became one the reader could have — the latest of the
     /// day it was awaited, its release and the alert that told them — as the
-    /// server decides it: what "Récemment disponibles" orders it by.
+    /// server decides it: what "Disponibles" orders it by.
     var availableSince: Date? = nil
     /// Where it was awaited from, as a wish names it: a friend's shelf,
     /// Découvrir, an award, an author, a scan. Nil for one awaited from the
@@ -158,6 +158,14 @@ struct EditionOffer: Sendable, Equatable {
     /// The formats not awaited yet: what the page's actions offer.
     var awaitable: [ReleaseFormat] {
         formats.filter { format in !awaited.contains { $0.format == format } }
+    }
+
+    /// The bubbles that show the menu watching for them, awaited already or
+    /// not; none for an edition that came out since.
+    var tips: [DiscoveryTip] {
+        formats
+            .filter { format in !awaited.contains { $0.format == format && $0.state == .available } }
+            .map { $0 == .audiobook ? .awaitAudio : .awaitTranslation }
     }
 }
 

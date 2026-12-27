@@ -10,6 +10,10 @@ import SwiftUI
 /// by the same measure. A friend's page shows its last few years instead, and
 /// « Voir plus » unfolds every other.
 ///
+/// A year's figure enlarges its covers in place, five to a row across the
+/// width with their heart or stars, and folds them back; so do two fingers
+/// spread or pinched on them. One year at a time.
+///
 /// Plain thumbnails, decoded at the size they are drawn: a few dozen of them
 /// cost no more to scroll than a library row.
 struct ReadingYearsGrid: View {
@@ -19,14 +23,30 @@ struct ReadingYearsGrid: View {
     /// How many years show before « Voir plus » unfolds every other: a
     /// friend's page. Nil pages them by covers.
     var firstYears: Int? = nil
+    /// The page's scroll, brought back to a year whose header would leave the
+    /// screen as it is enlarged or folded.
+    var scroll: ScrollViewProxy?
+    /// The showcase's: the year enlarged on the first frame.
+    var shownEnlarged: Int?
 
     static let columns = 9
+    /// The covers to a row of the year enlarged, as in « Livres ».
+    static let enlargedColumns = 5
     /// About the covers a page of years holds before « Voir plus ».
     static let coversPerPage = 80
     private static let spacing: CGFloat = 4
+    /// What the status bar and the page's floating buttons cover at the top.
+    private static let barsHeight: CGFloat = 110
 
     @State private var width: CGFloat = 0
     @State private var pages = 1
+    /// The year whose covers are enlarged, one at a time.
+    @State private var enlarged: Int?
+    @State private var headersOnScreen: Set<Int> = []
+    /// Whether the pinch under way has already enlarged or folded its year.
+    @State private var pinchAnswered = false
+    @GestureState private var isPinching = false
+    @State private var lastPinch = Date.distantPast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How many of `years` the first `pages` pages hold: a year joins a page
@@ -46,9 +66,8 @@ struct ReadingYearsGrid: View {
         return years.count
     }
 
-    private var tileWidth: CGFloat {
-        let grid = width - 72
-        return max(0, (grid - Self.spacing * CGFloat(Self.columns - 1)) / CGFloat(Self.columns))
+    private func tileWidth(columns: Int, in width: CGFloat) -> CGFloat {
+        max(0, (width - Self.spacing * CGFloat(columns - 1)) / CGFloat(columns))
     }
 
     var body: some View {
@@ -80,47 +99,157 @@ struct ReadingYearsGrid: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .environment(\.coverMaxPixelSize, 120)
+        .onAppear { if let shownEnlarged { enlarged = shownEnlarged } }
+        .onChange(of: isPinching) {
+            if !isPinching {
+                pinchAnswered = false
+                lastPinch = .now
+            }
+        }
     }
+
+    // MARK: - Enlarging a year
+
+    /// Enlarges `year` or folds it back; the one enlarged before folds. The page
+    /// follows when the year's header would leave the screen: the covers above
+    /// it folding, or its own from far down.
+    private func toggle(_ year: Int) {
+        let reveals = Self.needsReveal(toggling: year, enlarged: enlarged, headerOnScreen: headersOnScreen.contains(year))
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.08)) {
+            enlarged = enlarged == year ? nil : year
+            if reveals { scroll?.scrollTo(Self.headerID(year), anchor: UnitPoint(x: 0.5, y: 0.18)) }
+        }
+    }
+
+    /// Whether the page must scroll back to a year's header as it is toggled:
+    /// a later year, drawn above, folds and pulls everything up, or the header
+    /// is already off the screen.
+    static func needsReveal(toggling year: Int, enlarged: Int?, headerOnScreen: Bool) -> Bool {
+        if !headerOnScreen { return true }
+        guard let enlarged else { return false }
+        return enlarged > year
+    }
+
+    /// A finger left on a cover or a figure as a pinch ends lifts as a tap,
+    /// which would open the book or fold the year just enlarged.
+    private var isTap: Bool { !isPinching && Date.now.timeIntervalSince(lastPinch) > 0.35 }
+
+    static func headerID(_ year: Int) -> String { "reading-year-\(year)" }
+
+    /// Two fingers spread on a year enlarge it, pinched they fold it, once a
+    /// gesture. Beside the scroll and the covers' taps, never in their place.
+    private func pinch(_ year: Int) -> some Gesture {
+        MagnifyGesture(minimumScaleDelta: 0.05)
+            .updating($isPinching) { _, pinching, _ in pinching = true }
+            .onChanged { value in
+                guard !pinchAnswered else { return }
+                let isEnlarged = enlarged == year
+                guard isEnlarged ? value.magnification < 0.85 : value.magnification > 1.15 else { return }
+                pinchAnswered = true
+                toggle(year)
+            }
+            .onEnded { _ in pinchAnswered = false }
+    }
+
+    // MARK: - A year
 
     private func row(_ year: ReadingYear) -> some View {
         let isCurrent = year.year == currentYear
-        return HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(year.count, format: .number)
-                    .font(.system(isCurrent ? .title : .title2, design: .rounded, weight: .heavy))
-                    .monospacedDigit()
-                Text(String(year.year))
-                    .font(.caption.weight(.semibold))
-                    .tracking(0.5)
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-            .frame(width: 60, alignment: .leading)
-            .accessibilityElement(children: .combine)
-
-            VStack(alignment: .leading, spacing: 6) {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.fixed(tileWidth), spacing: Self.spacing), count: Self.columns),
-                    alignment: .leading,
-                    spacing: Self.spacing
-                ) {
-                    ForEach(year.books) { book in
-                        Button { onOpen(book) } label: {
-                            BookCover(book: book, width: tileWidth, showsFormatBadge: false, cornerRadius: 2)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(book.title)
-                    }
-                }
-                let more = year.count - year.books.count
-                if more > 0 {
-                    (more == 1 ? Text("et 1 autre") : Text("et \(more) autres"))
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-            }
-            .opacity(isCurrent ? 1 : 0.8)
+        let isEnlarged = enlarged == year.year
+        // The figure beside the covers, or over them once they take the width.
+        let layout = isEnlarged
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
+            header(year, isCurrent: isCurrent, isEnlarged: isEnlarged)
+            covers(year, isEnlarged: isEnlarged)
+                .opacity(isCurrent || isEnlarged ? 1 : 0.8)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+        .simultaneousGesture(pinch(year.year))
+        .padding(.bottom, isEnlarged ? 10 : 0)
+    }
+
+    /// The year's figure, which enlarges its covers in place and folds them.
+    private func header(_ year: ReadingYear, isCurrent: Bool, isEnlarged: Bool) -> some View {
+        let layout = isEnlarged
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        return Button { if isTap { toggle(year.year) } } label: {
+            layout {
+                Text(year.count, format: .number)
+                    .font(.system(isCurrent || isEnlarged ? .title : .title2, design: .rounded, weight: .heavy))
+                    .monospacedDigit()
+                HStack(spacing: 4) {
+                    Text(String(year.year))
+                        .font((isEnlarged ? Font.subheadline : .caption).weight(.semibold))
+                        .tracking(0.5)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
+                        .rotationEffect(.degrees(isEnlarged ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(.white.opacity(0.7))
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: isEnlarged ? max(0, width) : 60, alignment: .leading)
+            // Beside the covers the figure has 60 points, whatever the text size.
+            .dynamicTypeSize(...(isEnlarged ? DynamicTypeSize.accessibility5 : .xxLarge))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .id(Self.headerID(year.year))
+        .onGeometryChange(for: Bool.self) { proxy in
+            // The page runs up under the status bar and the floating buttons.
+            guard let page = proxy.bounds(of: .scrollView) else { return true }
+            return page.minY <= -Self.barsHeight && page.maxY >= proxy.size.height
+        } action: { isVisible in
+            if isVisible { headersOnScreen.insert(year.year) } else { headersOnScreen.remove(year.year) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(isEnlarged ? Text("Réduit les couvertures de l’année") : Text("Agrandit les couvertures de l’année"))
+        .accessibilityIdentifier("statistics-year-\(year.year)")
+    }
+
+    private func covers(_ year: ReadingYear, isEnlarged: Bool) -> some View {
+        let columns = isEnlarged ? Self.enlargedColumns : Self.columns
+        let tile = tileWidth(columns: columns, in: isEnlarged ? width : width - 72)
+        return VStack(alignment: .leading, spacing: 6) {
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.fixed(tile), spacing: Self.spacing), count: columns),
+                alignment: .leading,
+                spacing: Self.spacing
+            ) {
+                ForEach(year.books) { book in
+                    Button { if isTap { onOpen(book) } } label: {
+                        BookCover(
+                            book: book, width: tile, showsFormatBadge: false, cornerRadius: isEnlarged ? 4 : 2
+                        )
+                        .overlay(alignment: .bottom) {
+                            if isEnlarged {
+                                MosaicRating(book: book)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .clipShape(.rect(cornerRadius: isEnlarged ? 4 : 2))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(book.title)
+                    .accessibilityValue((isEnlarged ? LibraryMosaicFoot(book)?.spoken : nil) ?? Text(verbatim: ""))
+                }
+            }
+            let more = year.count - year.books.count
+            if more > 0 {
+                (more == 1 ? Text("et 1 autre") : Text("et \(more) autres"))
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        // Small thumbnails while folded; enlarged, the size they are drawn at.
+        .environment(\.coverMaxPixelSize, isEnlarged ? nil : 120)
     }
 }
 
@@ -165,6 +294,15 @@ struct ReadingYearsPlaceholder: View {
             .padding(.horizontal, 20)
         ReadingYearsPlaceholder(currentYear: 2026)
             .padding(20)
+    }
+    .background(.black)
+    .environment(\.colorScheme, .dark)
+}
+
+#Preview("A year enlarged") {
+    ScrollView {
+        ReadingYearsGrid(years: ReadingYear.preview, currentYear: 2026, onOpen: { _ in }, shownEnlarged: 2025)
+            .padding(.horizontal, 20)
     }
     .background(.black)
     .environment(\.colorScheme, .dark)
