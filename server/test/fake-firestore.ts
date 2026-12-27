@@ -180,6 +180,12 @@ export const createFakeFirestore = () => {
     }
   }
 
+  // Before any write lands: a batch or a transaction is refused whole.
+  const rejectUndefinedWrites = (ops: readonly BatchOp[]): void => {
+    for (const op of ops)
+      if (op.type !== 'delete') rejectUndefined(op.data, `${op.ref.collectionPath}/${op.ref.id}`)
+  }
+
   const makeRef = (collection: string, id: string): FakeRef => {
     const ref: FakeRef = {
       collectionPath: collection,
@@ -384,8 +390,10 @@ export const createFakeFirestore = () => {
         // Firestore refuses a batch of more than 500 writes outright.
         if (ops.length > 500)
           throw new Error(`INVALID_ARGUMENT: ${ops.length} writes in one batch, 500 at most`)
+        rejectUndefinedWrites(ops)
         for (const op of ops) {
-          if (op.type === 'set') docsOf(op.ref.collectionPath).set(op.ref.id, op.data)
+          if (op.type === 'set')
+            docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(undefined, op.data, false))
           else if (op.type === 'merge') {
             const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
             docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, true))
@@ -436,8 +444,10 @@ export const createFakeFirestore = () => {
       }
       const value = await run(tx)
       // Applied only once the body succeeded — a throw leaves the store untouched.
+      rejectUndefinedWrites(writes)
       for (const op of writes) {
-        if (op.type === 'set') docsOf(op.ref.collectionPath).set(op.ref.id, op.data)
+        if (op.type === 'set')
+          docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(undefined, op.data, false))
         else if (op.type === 'merge') {
           const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
           docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, true))
