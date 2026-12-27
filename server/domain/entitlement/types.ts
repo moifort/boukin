@@ -52,8 +52,11 @@ export type Entitlement = {
 }
 
 /** Why an account holds Premium without a store having sold it. `testflight`: the account's
- *  email is one of the app's TestFlight testers on App Store Connect. */
-type PremiumGrantSource = 'testflight'
+ *  email is one of the app's TestFlight testers on App Store Connect (or comped by email).
+ *  `test`: an automated end-to-end test account (`NITRO_TEST_USER_EMAILS`), granted Premium for
+ *  interactive test runs but excluded from background scheduled passes so test accounts never
+ *  trigger paid AI calls (`discovery-releases`, `awaited-edition`, monthly `discoveries`). */
+export type PremiumGrantSource = 'testflight' | 'test'
 
 /** Whether an account holds Premium as a TestFlight tester, as App Store Connect last
  *  answered, one document per account. Written for every account without a store
