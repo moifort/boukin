@@ -1,7 +1,19 @@
-# The end of A's night: deleted from the app, which wipes every record it made.
+# The end of A's night: deleted from the app, which wipes every record it made. It follows the
+# monkey, whose random taps can reach "Se déconnecter" and its confirmation: the app is relaunched, and A signed in
+# again when it opens on the sign-in screen, so that A never outlives its night.
 appId: ${APP_ID}
 name: Suppression du compte A
 ---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Scanner|Continuer avec Google"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Continuer avec Google"
+    commands:
+      - runFlow: ../common/sign-in-a.yaml
 - runFlow: ../common/home.yaml
 - runFlow: ../common/delete-account.yaml
 - takeScreenshot: screens/connexion

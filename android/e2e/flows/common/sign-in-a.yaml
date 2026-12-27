@@ -1,0 +1,14 @@
+# A signed in from a cleared app, signed up again if it is gone, whatever invitation the clipboard
+# still holds left for later. Ends on the home screen.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: sign-in.yaml
+    env:
+      ACCOUNT: "shiori.e2e.a@gmail.com"
+      NAME: "E2E-A"
+- runFlow:
+    when:
+      visible: "Une invitation vous attend"
+    commands:
+      - tapOn: "Plus tard"
