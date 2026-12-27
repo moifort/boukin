@@ -110,6 +110,15 @@ a night, against 80 with the Maestro CLI, same flows, `junit.xml`, `commands.jso
 A change to the runner is judged on whole nights, two green in a row: a flow played alone starts from
 another state and proves little. Pass `--maestro` to compare with the unmodified Maestro CLI.
 
+**A correction ends on a whole green suite, never on the flow it repairs.** Whoever fixes a red
+flow, the app or the server replays `run.sh` whole on the fix, repairs what it still finds red and
+replays again, merges, then replays it on `main` with the APK of `main`. The work is done once that
+last suite is green: every journey, the monkey and A's deletion.
+
+`.github/workflows/test-e2e-android.yml` checks each pull request on `android/e2e` without a phone:
+the scripts, the guard, the runner and the flows (`flows.unit.test.ts`: known commands, existing
+files, every journey in the order). It proves the flows can run, not that they pass.
+
 Output: `~/.claude/taches-donnees/shiori-e2e-android/runs/latest/` (report, JUnit, logs,
 failure screenshots, the night's video) and `screens/`, the library of every screen captured,
 replaced each night.
