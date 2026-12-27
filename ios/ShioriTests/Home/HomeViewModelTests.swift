@@ -595,7 +595,7 @@ struct HomeViewModelTests {
         let viewModel = HomeViewModel(client: client, caching: false)
         let suggestion = Suggestion.preview
 
-        #expect(await viewModel.choose(suggestion, .alreadyRead(.book)))
+        #expect(await viewModel.choose(suggestion, .alreadyRead(.book, hidden: false)))
         #expect(await viewModel.choose(suggestion, .undoAlreadyRead))
 
         #expect(calls.all == ["add \(ReadingStatus.read)", "delete book-1"])
@@ -607,14 +607,53 @@ struct HomeViewModelTests {
         client.addBook = { _ in throw Refused() }
         let viewModel = HomeViewModel(client: client, caching: false)
 
-        #expect(await viewModel.choose(.preview, .alreadyRead(.book)) == false)
+        #expect(await viewModel.choose(.preview, .alreadyRead(.book, hidden: false)) == false)
         #expect(viewModel.actionError != nil)
+    }
+
+    /// « Ne pas partager » ticked in the hero's "+ Ajouter": hidden by the
+    /// first write, whatever the page puts forward.
+    @Test func aBookTakenFromTheHeroWithoutSharingIsAddedHidden() async {
+        let sent = Calls()
+        var client = HomeClient.preview
+        client.addBook = { draft in
+            sent.record("book \(draft.hidden)")
+            return "book-1"
+        }
+        client.addRecommended = { _, _, _, _, hidden in
+            sent.record("recommended \(hidden)")
+            return "book-2"
+        }
+        let viewModel = HomeViewModel(client: client, caching: false)
+
+        #expect(await viewModel.choose(Suggestion.preview, .add(.book, hidden: true)))
+        #expect(await viewModel.take(ReceivedRecommendation.preview, .add(.toRead, .book, hidden: true)))
+        #expect(await viewModel.choose(Suggestion.preview, .alreadyRead(.book, hidden: false)))
+
+        #expect(sent.all == ["book true", "recommended true", "book false"])
+    }
+
+    @Test func aReleaseOrAPopularBookTakenWithoutSharingIsAddedHidden() async {
+        let sent = Calls()
+        var client = HomeClient.preview
+        client.addBook = { draft in
+            sent.record("\(draft.status) \(draft.hidden)")
+            return "book-1"
+        }
+        let viewModel = HomeViewModel(client: client, caching: false)
+
+        #expect(await viewModel.take(HomeRelease.volume(.preview), .add(.toRead, .book, hidden: true)))
+        #expect(await viewModel.choose(AcclaimedBook.previews[0], .add(.book, hidden: true)))
+        #expect(await viewModel.choose(AcclaimedBook.previews[0], .alreadyRead(.book, hidden: true)))
+        #expect(await viewModel.take(HomeRelease.volume(.preview), .add(.read, .book, hidden: false)))
+
+        #expect(sent.all == ["toRead true", "toRead true", "read true", "read false"])
     }
 
     @Test func recommendationTakenFromTheHeroIsTakenBackByItsCapsule() async {
         let calls = Calls()
         var client = HomeClient.preview
-        client.addRecommended = { friendId, bookId, status, format in
+        client.addRecommended = { friendId, bookId, status, format, _ in
             calls.record("add \(friendId) \(bookId) \(status) \(format)")
             return "book-1"
         }
@@ -627,7 +666,7 @@ struct HomeViewModelTests {
         let viewModel = HomeViewModel(client: client, caching: false)
         let recommendation = ReceivedRecommendation.preview
 
-        #expect(await viewModel.take(recommendation, .add(.read, .book)))
+        #expect(await viewModel.take(recommendation, .add(.read, .book, hidden: false)))
         #expect(await viewModel.take(recommendation, nil))
         #expect(await viewModel.take(recommendation, .awaitEdition(.audiobook)))
         #expect(await viewModel.take(recommendation, nil))

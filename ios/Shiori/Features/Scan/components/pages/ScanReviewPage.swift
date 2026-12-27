@@ -245,19 +245,10 @@ struct ScanReviewPage: View {
     /// reader may hold both — each with its "Ajouter aux envies", which
     /// awaits an edition still to come.
     ///
-    /// « Ne pas partager » heads them: ticked, the status touched next adds
-    /// the book hidden from friends, who never see it in between. The menu
-    /// stays open for that second tap.
+    /// « Ne pas partager » heads them, as in every "+ Ajouter": ticked, the
+    /// status touched next adds the book hidden from friends.
     @ViewBuilder private var addChoices: some View {
         let scanned: ReleaseFormat = draft.format == .audiobook ? .audiobook : .book
-        Section {
-            Toggle(isOn: $draft.hidden) {
-                Label("Ne pas partager", systemImage: "lock")
-            }
-            .menuActionDismissBehavior(.disabled)
-            .accessibilityIdentifier("review-hidden")
-        }
-        .disabled(!canSave)
         AddMenuSections(
             sections: AddMenuSection.of(
                 taken: [draft.format],
@@ -267,7 +258,7 @@ struct ScanReviewPage: View {
             ),
             offersReading: draft.format != .audiobook,
             wanted: Set(wanted),
-            allowsWishes: !draft.hidden,
+            hidden: $draft.hidden,
             identifier: identifier
         ) { row, section in
             let taken = section.taken == draft.format ? nil : section.taken

@@ -344,7 +344,7 @@ final class NewsViewModel {
     // A friend's book, from the "…" of its row.
 
     func add(_ event: FeedEvent, _ status: CopiedStatus, as format: BookFormat) async {
-        if await perform({ _ = try await client.addFriendBook(event.friendId, event.bookId, status, format) }) {
+        if await perform({ _ = try await client.addFriendBook(event.friendId, event.bookId, status, format, false) }) {
             taken.insert(event.bookId)
             wished.take(event.bookId)
         }
@@ -565,33 +565,33 @@ final class NewsViewModel {
     }
 
     /// The "+ Ajouter" of a large card: onto the pile or among the books
-    /// read, in the format chosen, whatever brought the book. Its capsule
-    /// then says it.
-    func add(_ card: NewsCard, _ status: CopiedStatus, as format: BookFormat) async {
+    /// read, in the format chosen, whatever brought the book, kept from
+    /// friends when `hidden`. Its capsule then says it.
+    func add(_ card: NewsCard, _ status: CopiedStatus, as format: BookFormat, hidden: Bool) async {
         let client = client
         let add: () async throws -> String
         switch card {
         case let .friend(move):
             let event = move.lead
-            add = { try await client.addFriendBook(event.friendId, event.bookId, status, format) }
+            add = { try await client.addFriendBook(event.friendId, event.bookId, status, format, hidden) }
         case let .released(item):
-            let draft = item.draft.taken(as: format, status == .read ? .read : .toRead)
+            let draft = item.draft.taken(as: format, status == .read ? .read : .toRead, hidden: hidden)
             add = { try await client.addReleased(draft) }
         case let .upcoming(release):
-            let draft = ReleasedItem.release(release, day: .now).draft.taken(as: format, status == .read ? .read : .toRead)
+            let draft = ReleasedItem.release(release, day: .now).draft.taken(as: format, status == .read ? .read : .toRead, hidden: hidden)
             add = { try await client.addReleased(draft) }
         case let .suggestion(suggestion):
             var draft = suggestion.draft
             draft.coverURL = suggestion.coverURL
-            let taken = draft.taken(as: format, status == .read ? .read : .toRead)
+            let taken = draft.taken(as: format, status == .read ? .read : .toRead, hidden: hidden)
             add = { try await client.addReleased(taken) }
         case let .award(winner):
             var draft = winner.draft
             draft.coverURL = winner.coverURL
-            let taken = draft.taken(as: format, status == .read ? .read : .toRead)
+            let taken = draft.taken(as: format, status == .read ? .read : .toRead, hidden: hidden)
             add = { try await client.addReleased(taken) }
         case let .acclaimed(book):
-            let taken = book.draft.taken(as: format, status == .read ? .read : .toRead)
+            let taken = book.draft.taken(as: format, status == .read ? .read : .toRead, hidden: hidden)
             add = { try await client.addReleased(taken) }
         }
         let isAudio = format == .audiobook

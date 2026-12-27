@@ -18,7 +18,8 @@ enum NewsAction {
     case undo(NewsCard, isWished: Bool)
     /// The "+" of a large card: onto the pile or among the books read, in
     /// the format given.
-    case add(NewsCard, CopiedStatus, BookFormat)
+    /// `hidden`: « Ne pas partager » was ticked in the menu.
+    case add(NewsCard, CopiedStatus, BookFormat, hidden: Bool)
     /// The "+" of a large card: the edition in the phone's language awaited.
     case awaitEdition(NewsCard, ReleaseFormat)
     /// A rail's title: the Library view that answers it, already filtered —

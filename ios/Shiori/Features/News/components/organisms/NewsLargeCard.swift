@@ -201,6 +201,9 @@ struct NewsCardButtons: View {
     var size: AddMenuButton<EmptyView>.Size = .card
     let onAction: (NewsAction) async -> Void
 
+    /// « Ne pas partager », ticked in the menu.
+    @State private var hidden = false
+
     private var isTurnedDown: Bool { wishes.isTurnedDown(card) }
     private var done: TakenState? { wishes.state(of: card, isWished: isWished) }
     /// On a page of its own nothing leaves.
@@ -231,14 +234,19 @@ struct NewsCardButtons: View {
             size: size == .page ? .page : .card,
             done: done,
             refusals: wishes.refusals(of: card),
-            onUndo: done == .owned ? nil : { act(.undo(card, isWished: isWished)) },
+            onUndo: done == .owned ? nil : {
+                // A choice taken back takes its tick with it.
+                hidden = false
+                act(.undo(card, isWished: isWished))
+            },
             leaving: isLeaving ? .init { act(.hide(card)) } : nil
         ) {
             BookAddMenuItems(
                 formats: formats,
                 owned: false,
                 awaitable: awaitable,
-                onAdd: { status, format in await onAction(.add(card, status, format)) },
+                hidden: $hidden,
+                onAdd: { status, format, hidden in await onAction(.add(card, status, format, hidden: hidden)) },
                 onAwait: { format in act(.awaitEdition(card, format)) },
                 onWish: { format in await onAction(.wish(card, format)) },
                 wishable: wishable

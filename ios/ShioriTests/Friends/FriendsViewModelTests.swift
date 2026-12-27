@@ -116,18 +116,30 @@ struct FriendBookViewModelTests {
     @Test func addSaysWhatTheReaderTook() async {
         let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: .preview, caching: false)
 
-        let added = await viewModel.add(.read, as: .book)
+        let added = await viewModel.add(.read, as: .book, hidden: false)
 
         #expect(added)
         #expect(viewModel.added == .read)
     }
 
-    @Test func refusedAddSaysSo() async {
+    /// « Ne pas partager » ticked in the menu: the copy is asked for hidden.
+    @Test func aBookTakenWithoutSharingIsAskedForHidden() async {
+        let sent = Calls()
         var client = FriendsClient.preview
-        client.addBook = { _, _, _, _ in throw Boom() }
+        client.addBook = { _, _, status, _, hidden in sent.record("\(status) \(hidden)") }
         let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: client, caching: false)
 
-        let added = await viewModel.add(.toRead, as: .book)
+        _ = await viewModel.add(.toRead, as: .book, hidden: true)
+
+        #expect(sent.all == ["\(CopiedStatus.toRead) true"])
+    }
+
+    @Test func refusedAddSaysSo() async {
+        var client = FriendsClient.preview
+        client.addBook = { _, _, _, _, _ in throw Boom() }
+        let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: client, caching: false)
+
+        let added = await viewModel.add(.toRead, as: .book, hidden: false)
 
         #expect(added == false)
         #expect(viewModel.added == nil)

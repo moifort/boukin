@@ -14,7 +14,7 @@ struct FriendsClient: Sendable {
         async throws -> (sagas: [FriendSaga], hasMore: Bool)
     var book: @Sendable (_ friendId: String, _ bookId: String) async throws -> FriendBook?
     var audio: @Sendable (_ friendId: String, _ bookId: String) async throws -> AudioAvailability?
-    var addBook: @Sendable (_ friendId: String, _ bookId: String, CopiedStatus, BookFormat) async throws -> Void
+    var addBook: @Sendable (_ friendId: String, _ bookId: String, CopiedStatus, BookFormat, _ hidden: Bool) async throws -> Void
     var offer: @Sendable (_ friendId: String, _ bookId: String) async throws -> EditionOffer?
     var awaitEdition: @Sendable (_ friendId: String, _ bookId: String, ReleaseFormat) async throws -> AwaitedEdition
     var stopAwaiting: @Sendable (_ editionId: String) async throws -> Void
@@ -65,7 +65,7 @@ extension FriendsClient {
         sagaPage: { try await FriendsAPI.sagaPage(friendId: $0, state: $1, loved: $2, after: $3) },
         book: { try await FriendsAPI.book(friendId: $0, bookId: $1) },
         audio: { try await FriendsAPI.audio(friendId: $0, bookId: $1) },
-        addBook: { try await FriendsAPI.addBook(friendId: $0, bookId: $1, status: $2, format: $3) },
+        addBook: { try await FriendsAPI.addBook(friendId: $0, bookId: $1, status: $2, format: $3, hidden: $4) },
         offer: { try await AwaitedAPI.offer(friendId: $0, bookId: $1) },
         awaitEdition: { try await AwaitedAPI.awaitEdition(friendId: $0, bookId: $1, format: $2) },
         stopAwaiting: { try await AwaitedAPI.stop(id: $0) },
@@ -91,7 +91,7 @@ extension FriendsClient {
         sagaPage: { _, _, _, _ in (FriendSaga.previews, false) },
         book: { _, _ in .preview },
         audio: { _, _ in .available },
-        addBook: { _, _, _, _ in },
+        addBook: { _, _, _, _, _ in },
         offer: { _, _ in EditionOffer() },
         awaitEdition: { _, _, format in .pending(format: format, of: FriendBook.preview.book) },
         stopAwaiting: { _ in },

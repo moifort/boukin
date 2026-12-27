@@ -98,7 +98,7 @@ struct NewsScreen: View {
         case let .reconsider(card): await viewModel.reconsider(card)
         case let .hide(card): viewModel.setHidden(true, card)
         case let .undo(card, isWished): await viewModel.undo(card, isWished: isWished)
-        case let .add(card, status, format): await viewModel.add(card, status, as: format)
+        case let .add(card, status, format, hidden): await viewModel.add(card, status, as: format, hidden: hidden)
         case let .awaitEdition(card, format): await viewModel.awaitEdition(card, format)
         case let .openLibrary(destination): open(.library(destination))
         case let .openPerson(.friend(friendId)): onShowFriend(friendId)

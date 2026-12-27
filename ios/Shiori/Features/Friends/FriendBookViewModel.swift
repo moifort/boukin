@@ -150,10 +150,11 @@ final class FriendBookViewModel {
         }
     }
 
-    /// Onto the reader's shelf, in the format they take it in. True once it is.
-    func add(_ status: CopiedStatus, as format: BookFormat) async -> Bool {
+    /// Onto the reader's shelf, in the format they take it in, kept from
+    /// their own friends when `hidden`. True once it is.
+    func add(_ status: CopiedStatus, as format: BookFormat, hidden: Bool) async -> Bool {
         do {
-            try await client.addBook(friendId, bookId, status, format)
+            try await client.addBook(friendId, bookId, status, format, hidden)
             added = status
             return true
         } catch {

@@ -47,7 +47,7 @@ struct FriendWishScreen: View {
             refusals: viewModel.refusals,
             showsClose: closing.showsCloseButton,
             onClose: dismiss,
-            onAdd: viewModel.add,
+            onAdd: { await viewModel.add($0, $1, hidden: $2) },
             onUndo: viewModel.undoAdd,
             onToggleWish: viewModel.toggleWish,
             sagaVolumes: viewModel.saga.volumes,

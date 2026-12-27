@@ -223,9 +223,9 @@ final class HomeViewModel {
         }
         do {
             switch choice {
-            case let .add(status, format):
-                let id = try await client.addRecommended(friendId, bookId, status, format)
-                recommendationTakes[recommendation.id] = (.add(status, format), id)
+            case let .add(status, format, hidden):
+                let id = try await client.addRecommended(friendId, bookId, status, format, hidden)
+                recommendationTakes[recommendation.id] = (.add(status, format, hidden: hidden), id)
             case let .wish(format):
                 recommendationTakes[recommendation.id] = (.wish(format), try await client.wishRecommended(friendId, bookId, format))
             case let .awaitEdition(format):
@@ -259,10 +259,10 @@ final class HomeViewModel {
         if !takenReleases.contains(where: { $0.id == release.id }) { takenReleases.append(release) }
         do {
             switch choice {
-            case let .add(status, format):
+            case let .add(status, format, hidden):
                 guard let draft = release.draft else { return false }
-                let id = try await client.addBook(draft.taken(as: format, status == .read ? .read : .toRead))
-                releaseTakes[release.id] = (.add(status, format), id)
+                let id = try await client.addBook(draft.taken(as: format, status == .read ? .read : .toRead, hidden: hidden))
+                releaseTakes[release.id] = (.add(status, format, hidden: hidden), id)
             case let .wish(format):
                 guard let draft = release.draft else { return false }
                 releaseTakes[release.id] = (.wish(format), try await client.wish(draft.wished(as: format)))
@@ -725,12 +725,12 @@ final class HomeViewModel {
         hold(suggestion)
         do {
             switch choice {
-            case let .add(format):
-                booksAdded[suggestion.id] = try await client.addBook(suggestion.shelfDraft(status: .toRead).taken(as: format, .toRead))
+            case let .add(format, hidden):
+                booksAdded[suggestion.id] = try await client.addBook(suggestion.shelfDraft(status: .toRead).taken(as: format, .toRead, hidden: hidden))
             case let .await(format):
                 awaitedIds[suggestion.id, default: [:]][format] = try await client.awaitEdition(suggestion.draft, format)
-            case let .alreadyRead(format):
-                booksRead[suggestion.id] = try await client.addBook(suggestion.shelfDraft(status: .read).taken(as: format, .read))
+            case let .alreadyRead(format, hidden):
+                booksRead[suggestion.id] = try await client.addBook(suggestion.shelfDraft(status: .read).taken(as: format, .read, hidden: hidden))
             case let .wish(format):
                 wishIds[suggestion.id] = try await client.wish(suggestion.shelfDraft(status: .toRead).wished(as: format))
             case .unwish:
@@ -777,10 +777,10 @@ final class HomeViewModel {
         if !heldPopular.contains(where: { $0.id == book.id }) { heldPopular.append(book) }
         do {
             switch choice {
-            case let .add(format):
-                popularBooks[book.id] = try await client.addBook(book.draft.taken(as: format, .toRead))
-            case let .alreadyRead(format):
-                popularBooks[book.id] = try await client.addBook(book.draft.taken(as: format, .read))
+            case let .add(format, hidden):
+                popularBooks[book.id] = try await client.addBook(book.draft.taken(as: format, .toRead, hidden: hidden))
+            case let .alreadyRead(format, hidden):
+                popularBooks[book.id] = try await client.addBook(book.draft.taken(as: format, .read, hidden: hidden))
             case let .wish(format):
                 popularWishes[book.id] = try await client.wish(book.draft.wished(as: format))
             case .unwish:

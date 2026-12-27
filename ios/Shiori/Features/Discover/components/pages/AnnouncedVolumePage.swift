@@ -5,7 +5,7 @@ enum AnnouncedVolumeAction {
     case close
     /// On the pile, read already or on the wishlist, filed in its saga at
     /// its number, in the format of the menu's section.
-    case add(UnownedBookAddition, BookFormat)
+    case add(UnownedBookAddition, BookFormat, hidden: Bool)
     /// The "+"'s capsule pressed again: off the shelf.
     case undoAdd
     /// "Envies": onto the wishlist, or off it.
@@ -72,7 +72,7 @@ struct AnnouncedVolumePage: View {
             showsClose: showsClose,
             onClose: { act(.close) },
             additions: [.pile, .read],
-            onAddInFormat: { await onAction(.add($0, $1)) },
+            onAddInFormat: { await onAction(.add($0, $1, hidden: $2)) },
             isWished: isWished,
             onToggleWish: { await onAction(.toggleWish) },
             taken: taken,

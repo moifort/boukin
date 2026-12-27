@@ -115,7 +115,7 @@ struct FriendLibraryScreen: View {
         case let .menu(book, .take):
             Task {
                 await model.take(book.id) {
-                    try await client.addBook(friendId, book.id, .toRead, book.format)
+                    try await client.addBook(friendId, book.id, .toRead, book.format, false)
                 }
             }
         case let .menu(_, .openSeries(id)): openSeries = SeriesDestinationID(id: id)

@@ -4,7 +4,8 @@ import SwiftUI
 /// "+ Ajouter": onto the pile or among the books read, in a format; onto the
 /// wish list; its edition in the app's language awaited.
 enum RecommendationTake: Equatable, Sendable {
-    case add(CopiedStatus, BookFormat)
+    /// `hidden`: « Ne pas partager » was ticked in the menu.
+    case add(CopiedStatus, BookFormat, hidden: Bool)
     /// Onto the wish list, in the format chosen.
     case wish(ReleaseFormat)
     case awaitEdition(ReleaseFormat)
@@ -12,7 +13,7 @@ enum RecommendationTake: Equatable, Sendable {
     /// What the button says once it went through.
     var taken: TakenState {
         switch self {
-        case let .add(status, format):
+        case let .add(status, format, _):
             status == .read ? .read(isAudio: format == .audiobook) : .toRead(isAudio: format == .audiobook)
         case .wish: .wished
         case let .awaitEdition(format): .awaited(format)
@@ -292,6 +293,8 @@ struct HomeHeroCarousel: View {
     /// What the reader just took of each recommendation and each release: their
     /// buttons say so, filling, until they leave the line.
     @State private var takes = HeroTakes()
+    /// The pages whose "+ Ajouter" has « Ne pas partager » ticked.
+    @State private var hiddenTicks: Set<HomeHeroItem.ID> = []
     /// The recommendations just turned down.
     @State private var dismissedRecommendations: Set<ReceivedRecommendation.ID> = []
     /// How tall each page's cover and text stand: the page shown sets the
@@ -479,7 +482,9 @@ struct HomeHeroCarousel: View {
     private func forgetTakes(ofPagesBack ids: Set<HomeHeroItem.ID>) {
         for item in items where ids.contains(item.id) {
             switch item {
-            case .release, .recommendation: takes.forget(item.id)
+            case .release, .recommendation:
+                takes.forget(item.id)
+                hiddenTicks.remove(item.id)
             case let .discovery(suggestion): choices.forgetTaken(suggestion.id)
             case let .popular(book): choices.forgetTaken(book.id)
             case .needsRatings, .fewBooks, .prompt: break
@@ -585,7 +590,8 @@ struct HomeHeroCarousel: View {
                         formats: release.takenFormats,
                         owned: false,
                         awaitable: [],
-                        onAdd: { status, format in take(release, .add(status, format)) },
+                        hidden: hiddenTick(of: item.id),
+                        onAdd: { status, format, hidden in take(release, .add(status, format, hidden: hidden)) },
                         onAwait: { format in take(release, .awaitEdition(format)) },
                         onWish: { format in take(release, .wish(format)) }
                     )
@@ -620,8 +626,22 @@ struct HomeHeroCarousel: View {
         }
     }
 
+    /// « Ne pas partager » in a page's "+ Ajouter": each page keeps its own
+    /// tick, outside the menu that shows it, until its choice is taken back
+    /// or the page comes back to the line.
+    private func hiddenTick(of id: HomeHeroItem.ID) -> Binding<Bool> {
+        Binding(
+            get: { hiddenTicks.contains(id) },
+            set: { isOn in
+                if isOn { hiddenTicks.insert(id) } else { hiddenTicks.remove(id) }
+            }
+        )
+    }
+
     /// A choice from a release's menu, or nil to take the last one back.
     private func take(_ release: HomeRelease, _ choice: RecommendationTake?) {
+        // A choice taken back takes its tick with it.
+        if choice == nil { hiddenTicks.remove(HomeHeroItem.release(release).id) }
         takes.take(HomeHeroItem.release(release).id, choice) { await onTakeRelease(release, $0) }
     }
 
@@ -696,7 +716,8 @@ struct HomeHeroCarousel: View {
                             formats: recommendation.format.takenAs,
                             owned: false,
                             awaitable: recommendation.awaitableFormats,
-                            onAdd: { status, format in take(recommendation, .add(status, format)) },
+                            hidden: hiddenTick(of: id),
+                            onAdd: { status, format, hidden in take(recommendation, .add(status, format, hidden: hidden)) },
                             onAwait: { format in take(recommendation, .awaitEdition(format)) },
                             onWish: { format in take(recommendation, .wish(format)) },
                             wishable: recommendation.wishableFormats
@@ -738,6 +759,7 @@ struct HomeHeroCarousel: View {
 
     /// A choice from the menu, or nil to take the last one back.
     private func take(_ recommendation: ReceivedRecommendation, _ choice: RecommendationTake?) {
+        if choice == nil { hiddenTicks.remove(HomeHeroItem.recommendation(recommendation).id) }
         takes.take(HomeHeroItem.recommendation(recommendation).id, choice) {
             await onTakeRecommendation(recommendation, $0)
         }

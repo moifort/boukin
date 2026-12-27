@@ -85,8 +85,9 @@ final class AwaitedEditionViewModel {
         }
     }
 
-    /// Onto the pile as shown, or read already.
-    func add(_ addition: UnownedBookAddition = .pile) async {
+    /// Onto the pile as shown, or read already; kept from friends from its
+    /// first write when `hidden`.
+    func add(_ addition: UnownedBookAddition = .pile, hidden: Bool = false) async {
         if addition == .wishlist {
             await toggleWish()
             return
@@ -94,6 +95,7 @@ final class AwaitedEditionViewModel {
         do {
             var draft = edition.draft(from: shown)
             if addition == .read { draft.status = .read }
+            draft.hidden = hidden
             bookAdded = try await client.addSuggestion(draft)
             let isAudio = edition.format == .audiobook
             taken = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio)

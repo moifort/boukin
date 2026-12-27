@@ -58,7 +58,7 @@ struct AnnouncedVolumeScreen: View {
             switch action {
             case .close: dismiss()
             case .chooseCover: choosesCover = true
-            case let .add(addition, format): await viewModel.add(addition, format)
+            case let .add(addition, format, hidden): await viewModel.add(addition, format, hidden: hidden)
             case .undoAdd: await viewModel.undoAdd()
             case .toggleWish: await viewModel.toggleWish()
             case let .awaitEdition(format): await viewModel.awaitEdition(format)

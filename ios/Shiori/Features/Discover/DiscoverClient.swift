@@ -34,7 +34,7 @@ struct DiscoverClient: Sendable {
     /// The same taken back from the red thumb.
     var reconsiderWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
     /// A saga's recording through the reader's Audible account.
-    var addAudibleVolume: @Sendable (_ seriesId: String, _ volume: Int) async throws -> String
+    var addAudibleVolume: @Sendable (_ seriesId: String, _ volume: Int, _ hidden: Bool) async throws -> String
     /// Whether nothing can reach the reader: the system said no, or every
     /// alert is off.
     var alertsSilenced: @Sendable () async -> Bool
@@ -67,8 +67,8 @@ extension DiscoverClient {
         reconsiderSuggestion: { try await SuggestionsAPI.reconsider(id: $0) },
         dismissWinner: { try await AwardsAPI.dismiss(key: $0) },
         reconsiderWinner: { try await AwardsAPI.reconsider(key: $0) },
-        addAudibleVolume: { seriesId, volume in
-            let book = try await SeriesAPI.addAudibleVolume(seriesId: seriesId, volume: volume)
+        addAudibleVolume: { seriesId, volume, hidden in
+            let book = try await SeriesAPI.addAudibleVolume(seriesId: seriesId, volume: volume, hidden: hidden)
             track(.bookAdded(source: .discover))
             return book.id
         },
@@ -95,7 +95,7 @@ extension DiscoverClient {
         dismissSuggestion: { _, _ in },
         describe: { _ in .preview },
         addBook: { _ in },
-        addAudibleVolume: { _, _ in "" },
+        addAudibleVolume: { _, _, _ in "" },
         alertsSilenced: { false }
     )
 }

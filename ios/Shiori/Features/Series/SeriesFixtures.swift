@@ -32,7 +32,7 @@ extension SeriesClient {
         merge: { _, _ in },
         updateBook: { _, _ in .preview },
         setStatus: { _, _ in .preview },
-        addAudibleVolume: { _, _ in .preview },
+        addAudibleVolume: { _, _, _ in .preview },
         addBook: { _, _ in .preview },
         subgenres: { [] },
         page: { limit, after in

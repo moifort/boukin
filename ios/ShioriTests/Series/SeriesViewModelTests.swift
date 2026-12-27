@@ -135,10 +135,41 @@ struct SeriesViewModelTests {
         #expect(viewModel.addingTitle == nil)
     }
 
+    /// « Ne pas partager » ticked on an annex volume's page: Audible's record
+    /// and the book looked up are both asked for hidden.
+    @Test func aVolumeTakenWithoutSharingIsAddedHidden() async {
+        let asked = Calls()
+        var client = SeriesClient.preview
+        client.addAudibleVolume = { _, _, hidden in
+            asked.record("audible \(hidden)")
+            throw APIError.domain(code: "NOT_FOUND", messages: [])
+        }
+        client.addBook = { draft, _ in
+            asked.record("book \(draft.hidden)")
+            return .preview
+        }
+        let viewModel = model(client)
+        await viewModel.load()
+        let volume = try! #require(viewModel.series?.spine.first { $0.kind == .main && $0.number != nil })
+
+        await viewModel.add(volume, author: "Auteur", as: .audiobook, hidden: true)
+
+        #expect(asked.all == ["audible true", "book true"])
+    }
+
+    /// What the lookup found is laid under what the caller decided: the
+    /// tick is the caller's.
+    @Test func theLookupKeepsABookHidden() {
+        var draft = BookDraft(title: "Hypérion", authors: ["Dan Simmons"])
+        draft.hidden = true
+
+        #expect(draft.completed(by: BookDraft(title: "Hypérion", authors: ["Dan Simmons"])).hidden)
+    }
+
     @Test func recordingAudibleDoesNotSellIsAddedAsABook() async {
         let asked = Calls()
         var client = SeriesClient.preview
-        client.addAudibleVolume = { _, _ in throw APIError.domain(code: "NOT_FOUND", messages: []) }
+        client.addAudibleVolume = { _, _, _ in throw APIError.domain(code: "NOT_FOUND", messages: []) }
         client.addBook = { draft, _ in
             asked.record(draft.format.rawValue)
             return .preview

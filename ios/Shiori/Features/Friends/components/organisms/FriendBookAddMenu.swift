@@ -14,7 +14,8 @@ struct FriendBookAddMenu: View {
     let owned: Bool
     /// The editions the reader may await.
     let awaitable: [ReleaseFormat]
-    let onAdd: (CopiedStatus, BookFormat) async -> Void
+    /// The last value: « Ne pas partager » was ticked in the menu.
+    let onAdd: (CopiedStatus, BookFormat, _ hidden: Bool) async -> Void
     /// On the reader's wishlist already, from this menu.
     var wished = false
     let onAwait: (ReleaseFormat) -> Void
@@ -24,6 +25,9 @@ struct FriendBookAddMenu: View {
     var watch: EditionWatch? = nil
     /// The capsule of an edition awaited pressed: it is given up.
     var onStopAwaiting: (ReleaseFormat) -> Void = { _ in }
+
+    /// « Ne pas partager », ticked in the menu.
+    @State private var hidden = false
 
     var body: some View {
         if owned {
@@ -42,6 +46,7 @@ struct FriendBookAddMenu: View {
                     formats: formats,
                     owned: false,
                     awaitable: awaitable,
+                    hidden: $hidden,
                     onAdd: onAdd,
                     onAwait: onAwait,
                     onWish: onWish
@@ -85,6 +90,7 @@ struct FriendBookAddMenu: View {
                     formats: formats,
                     owned: owned,
                     awaitable: awaitable,
+                    hidden: $hidden,
                     onAdd: onAdd,
                     wished: wished,
                     onAwait: onAwait,
@@ -106,7 +112,10 @@ struct BookAddMenuItems: View {
     let formats: [BookFormat]
     let owned: Bool
     let awaitable: [ReleaseFormat]
-    let onAdd: (CopiedStatus, BookFormat) async -> Void
+    /// « Ne pas partager », held by whoever opens the menu.
+    @Binding var hidden: Bool
+    /// The last value: « Ne pas partager » was ticked.
+    let onAdd: (CopiedStatus, BookFormat, _ hidden: Bool) async -> Void
     var wished = false
     let onAwait: (ReleaseFormat) -> Void
     var onWish: (ReleaseFormat) async -> Void = { _ in }
@@ -129,12 +138,14 @@ struct BookAddMenuItems: View {
                     takesEveryFormat: !formats.isEmpty
                 ),
                 wished: wished ? Set(ReleaseFormat.allCases) : [],
+                hidden: $hidden,
                 identifier: Self.identifier
             ) { row, section in
                 let taken = section.taken ?? section.format.bookFormat
+                let hidden = hidden
                 switch row {
-                case .take: Task { await onAdd(.toRead, taken) }
-                case .read, .reading: Task { await onAdd(.read, taken) }
+                case .take: Task { await onAdd(.toRead, taken, hidden) }
+                case .read, .reading: Task { await onAdd(.read, taken, hidden) }
                 case .wish: Task { await onWish(section.format) }
                 case .await: onAwait(section.format)
                 }
@@ -157,9 +168,9 @@ struct BookAddMenuItems: View {
     VStack(spacing: 20) {
         FriendBookAddMenu(
             formats: [.book, .audiobook], owned: false, awaitable: [.audiobook],
-            onAdd: { _, _ in }, onAwait: { _ in }
+            onAdd: { _, _, _ in }, onAwait: { _ in }
         )
-        FriendBookAddMenu(formats: [.book], owned: true, awaitable: [], onAdd: { _, _ in }, onAwait: { _ in })
+        FriendBookAddMenu(formats: [.book], owned: true, awaitable: [], onAdd: { _, _, _ in }, onAwait: { _ in })
     }
     .padding()
     .background(.black)

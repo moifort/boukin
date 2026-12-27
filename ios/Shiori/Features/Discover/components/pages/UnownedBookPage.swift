@@ -70,12 +70,13 @@ struct UnownedBookPage: View {
     var onClose: () -> Void = {}
     /// What the "+" offers: one, it adds at once; more, it opens a menu.
     var additions: [UnownedBookAddition] = [.pile]
-    var onAdd: (UnownedBookAddition) async -> Void = { _ in }
+    /// The last value: « Ne pas partager » was ticked in the menu.
+    var onAdd: (UnownedBookAddition, _ hidden: Bool) async -> Void = { _, _ in }
     /// Set where the book may be taken or wished for in any format: the
     /// menu then reads as every "+ Ajouter" does, « Livre » and « Livre
     /// audio » each with its own "À lire" / "Déjà lu" and wish, and the
     /// choice comes back with the format of its section.
-    var onAddInFormat: ((UnownedBookAddition, BookFormat) async -> Void)? = nil
+    var onAddInFormat: ((UnownedBookAddition, BookFormat, _ hidden: Bool) async -> Void)? = nil
     /// Whether the book is on the wishlist, once it is out: "+ Ajouter" then
     /// offers it and says "Envie" once there. Nil draws the "+" alone (a book
     /// wished for already).
@@ -136,6 +137,8 @@ struct UnownedBookPage: View {
     @State private var shownAdded: Bool?
     /// A choice is on its way: a second tap does nothing until it settled.
     @State private var isSending = false
+    /// « Ne pas partager », ticked in the "+" or over the "…"'s shelf rows.
+    @State private var hidden = false
 
     /// The height of the hero's buttons, the saga page's.
     private static let buttonHeight: CGFloat = 50
@@ -276,6 +279,8 @@ struct UnownedBookPage: View {
             isRound: store != nil,
             done: done,
             onUndo: {
+                // A choice taken back takes its tick with it.
+                hidden = false
                 if taken == nil, isWished {
                     send(taken: .some(nil)) { await onToggleWish() }
                 } else {
@@ -298,6 +303,7 @@ struct UnownedBookPage: View {
             saysDoneByIcon: byIcon,
             done: (shownTaken ?? taken) ?? .awaited(format),
             onUndo: {
+                hidden = false
                 if isTaken {
                     send(taken: .some(nil)) { await onUndo() }
                 } else {
@@ -327,6 +333,7 @@ struct UnownedBookPage: View {
     @ViewBuilder private var shelfRows: some View {
         if !isTaken, offeredAddition != nil, additions.contains(.pile), onAddInFormat == nil, awaited != nil || isWished == true {
             let isAudio = book.format == .audiobook
+            Section { AddHiddenToggle(hidden: $hidden) }
             Section {
                 Button(isAudio ? "À écouter" : "À lire", systemImage: isAudio ? "headphones" : "book") {
                     add(.pile)
@@ -387,6 +394,7 @@ struct UnownedBookPage: View {
                 awaitable: awaitable,
                 takesEveryFormat: everyFormat
             ),
+            hidden: $hidden,
             identifier: { row, section in
                 switch row {
                 case .take: "unowned-add-pile"
@@ -399,10 +407,12 @@ struct UnownedBookPage: View {
             if let onAddInFormat {
                 let taken = section.taken ?? section.format.bookFormat
                 let isAudio = taken == .audiobook
+                // Read now: the call leaves later, and a choice taken back unticks.
+                let hidden = hidden
                 switch row {
-                case .take: send(taken: .toRead(isAudio: isAudio), added: true) { await onAddInFormat(.pile, taken) }
-                case .read, .reading: send(taken: .read(isAudio: isAudio), added: true) { await onAddInFormat(.read, taken) }
-                case .wish: send(taken: .wished) { await onAddInFormat(.wishlist, taken) }
+                case .take: send(taken: .toRead(isAudio: isAudio), added: true) { await onAddInFormat(.pile, taken, hidden) }
+                case .read, .reading: send(taken: .read(isAudio: isAudio), added: true) { await onAddInFormat(.read, taken, hidden) }
+                case .wish: send(taken: .wished) { await onAddInFormat(.wishlist, taken, false) }
                 case .await: send(taken: .awaited(section.format)) { await onAwait(section.format) }
                 }
                 return
@@ -467,7 +477,7 @@ struct UnownedBookPage: View {
             systemImage: isAdded ? "checkmark" : "plus",
             side: Self.buttonHeight,
             isPrimary: lead == .add,
-            action: { send(added: true) { await onAdd(.pile) } }
+            action: { send(added: true) { await onAdd(.pile, false) } }
         )
         .disabled(isAdded)
         .accessibilityIdentifier("unowned-add")
@@ -506,10 +516,11 @@ struct UnownedBookPage: View {
 
     private func add(_ addition: UnownedBookAddition) {
         let isAudio = book.format == .audiobook
+        let hidden = hidden
         switch addition {
-        case .pile: send(taken: .toRead(isAudio: isAudio), added: true) { await onAdd(addition) }
-        case .read: send(taken: .read(isAudio: isAudio), added: true) { await onAdd(addition) }
-        case .wishlist: send(taken: .wished) { await onAdd(addition) }
+        case .pile: send(taken: .toRead(isAudio: isAudio), added: true) { await onAdd(addition, hidden) }
+        case .read: send(taken: .read(isAudio: isAudio), added: true) { await onAdd(addition, hidden) }
+        case .wishlist: send(taken: .wished) { await onAdd(addition, false) }
         }
     }
 

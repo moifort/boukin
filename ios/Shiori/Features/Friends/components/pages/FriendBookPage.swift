@@ -17,7 +17,7 @@ enum FriendBookAction {
     case openAwaited(AwaitedEdition)
     case stopAwaiting(AwaitedEdition)
     /// Onto the reader's own shelf, as the hero's first button offers it.
-    case add(CopiedStatus, BookFormat)
+    case add(CopiedStatus, BookFormat, hidden: Bool)
     case awaitEdition(ReleaseFormat)
     /// Onto the reader's wishlist.
     case wish(ReleaseFormat)
@@ -199,7 +199,7 @@ struct FriendBookPage: View {
                 formats: formats,
                 owned: owned,
                 awaitable: awaitable,
-                onAdd: { status, format in await onAction(.add(status, format)) },
+                onAdd: { status, format, hidden in await onAction(.add(status, format, hidden: hidden)) },
                 wished: wished,
                 onAwait: { format in Task { await onAction(.awaitEdition(format)) } },
                 onWish: { format in await onAction(.wish(format)) },

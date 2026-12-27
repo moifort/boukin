@@ -4,7 +4,7 @@ import SwiftUI
 enum AwaitedEditionAction {
     case close
     /// On the pile, filed in the saga of the reader's copy, or read already.
-    case add(UnownedBookAddition)
+    case add(UnownedBookAddition, hidden: Bool)
     /// The capsule pressed again: off the shelf.
     case undoAdd
     /// Taken off the wish list from the "…" or the capsule, once confirmed: the page closes
@@ -78,7 +78,7 @@ struct AwaitedEditionPage: View {
             showsClose: showsClose,
             onClose: { act(.close) },
             additions: [.pile, .read],
-            onAdd: { await onAction(.add($0)) },
+            onAdd: { await onAction(.add($0, hidden: $1)) },
             taken: taken,
             onUndo: { await onAction(.undoAdd) },
             refusals: refusals,

@@ -53,7 +53,7 @@ struct HomeClient: Sendable {
     var recommend: @Sendable (_ bookId: String, _ friendIds: [String]) async throws -> [String] = { _, ids in ids }
     /// A recommendation's book onto the pile or among the books read, from
     /// the hero's "+ Ajouter"; answers the reader's new book's id.
-    var addRecommended: @Sendable (_ friendId: String, _ bookId: String, CopiedStatus, BookFormat) async throws -> String = { _, _, _, _ in "" }
+    var addRecommended: @Sendable (_ friendId: String, _ bookId: String, CopiedStatus, BookFormat, _ hidden: Bool) async throws -> String = { _, _, _, _, _ in "" }
     /// A recommendation's book wished for from the hero; answers the wish's id.
     var wishRecommended: @Sendable (_ friendId: String, _ bookId: String, _ format: ReleaseFormat) async throws -> String = { _, _, _ in "" }
     /// A recommendation's edition in the app's language awaited from the
@@ -98,8 +98,8 @@ extension HomeClient {
         recommendations: { try await RecommendationAPI.received() },
         latestWishes: { try await HomeAPI.latestWishes() },
         recommend: { try await RecommendationAPI.recommend(bookId: $0, friendIds: $1) },
-        addRecommended: { friendId, bookId, status, format in
-            try await FriendsAPI.addBook(friendId: friendId, bookId: bookId, status: status, format: format)
+        addRecommended: { friendId, bookId, status, format, hidden in
+            try await FriendsAPI.addBook(friendId: friendId, bookId: bookId, status: status, format: format, hidden: hidden)
         },
         wishRecommended: { try await WishlistAPI.wish(friendId: $0, bookId: $1, format: $2).id },
         awaitRecommended: { friendId, bookId, format in

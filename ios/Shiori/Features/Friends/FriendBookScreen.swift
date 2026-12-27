@@ -75,8 +75,8 @@ struct FriendBookScreen: View {
                     case let .openNarrator(narrator): openNarrator = narrator
                     case let .openAwaited(edition): openAwaited = edition
                     case let .stopAwaiting(edition): await viewModel.stopAwaiting(edition)
-                    case let .add(status, format):
-                        if await viewModel.add(status, as: format) { onAdded() }
+                    case let .add(status, format, hidden):
+                        if await viewModel.add(status, as: format, hidden: hidden) { onAdded() }
                     case let .awaitEdition(format): viewModel.awaitEdition(format)
                     case let .wish(format): await viewModel.wish(format)
                     case let .openVolume(volume): openVolume = volume

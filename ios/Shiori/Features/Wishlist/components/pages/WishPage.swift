@@ -14,7 +14,7 @@ struct WishPage: View {
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
     var onClose: () -> Void = {}
-    let onAdd: (ReadingStatus) async -> Void
+    let onAdd: (ReadingStatus, _ hidden: Bool) async -> Void
     let onRemove: () async -> Void
     /// Another cover picked for the book, for every reader.
     var onChooseCover: (() -> Void)? = nil
@@ -51,7 +51,7 @@ struct WishPage: View {
             showsClose: showsClose,
             onClose: onClose,
             additions: [.pile, .read],
-            onAdd: { addition in await onAdd(addition == .read ? .read : .toRead) },
+            onAdd: { addition, hidden in await onAdd(addition == .read ? .read : .toRead, hidden) },
             // The book is on the list: "+ Ajouter" says "Envie", and a tap
             // on it asks before taking it off. No "Retirer" beside it.
             isWished: true,
@@ -80,7 +80,7 @@ struct WishPage: View {
             shown: wish.release.book(id: wish.id),
             storeURL: URL(string: "https://www.amazon.fr/s?k=Piranesi"),
             isDescribing: false,
-            onAdd: { _ in },
+            onAdd: { _, _ in },
             onRemove: {}
         )
     }

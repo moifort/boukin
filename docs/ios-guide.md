@@ -607,6 +607,12 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   the reverse. Only a choice made here counts down, never what the server already said of the book;
   the row stays on screen through the reload its own write sets off (`keeping(_:asIn:)`). A book's
   own page keeps the dialog and closes on nothing.
+- **Every menu that adds a book offers « Ne pas partager »**, at its head
+  (`AddMenuSections`, which draws `AddHiddenToggle` wherever the book may be taken). Ticked, the
+  menu stays open, the wishes go idle (friends see the wish list) and the status touched next
+  adds the book hidden by its first write, never by a second one. The tick lives outside the
+  menu, in the view that opens it, and travels with the choice down to the mutation: a new way
+  of adding a book takes a `hidden` value and sends it.
 - **A button that needs no answer acts at once**. Adding to a list,
   watching (« Guetter »), marking read, a favourite, a recommendation taken: the done state is
   drawn on the tap (after the menu folds, ≈450 ms), the request leaves behind it, and a refusal
