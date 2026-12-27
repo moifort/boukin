@@ -4,8 +4,10 @@ import {
   openLibraryCoverByTitle,
   openLibraryCoverOf,
   openLibraryIsbnsOf,
+  openLibraryWorksOf,
 } from '~/domain/book/infrastructure/open-library'
 import { Isbn13 } from '~/domain/book/primitives'
+import { withTimeoutsRemembered } from '~/utils/timed-out-sources'
 
 const isbn = Isbn13('9780756404741')
 
@@ -114,5 +116,22 @@ describe('openLibraryCoverByTitle', () => {
 
     openLibraryAnswers(new Error('The operation was aborted due to timeout'))
     await expect(openLibraryCoverByTitle('Dune', 'Frank Herbert')).rejects.toThrow('timeout')
+  })
+})
+
+describe('a slow Open Library search', () => {
+  test('is waited on once per lookup, and asked again at the next', async () => {
+    const requests = openLibraryAnswers(timedOut())
+    const book = { title: 'La Chambre des curiosités', author: 'Douglas Preston', language: 'fr' }
+    const lookUp = () =>
+      withTimeoutsRemembered(async () => {
+        await openLibraryWorksOf(book)
+        return openLibraryIsbnsOf(book)
+      })
+
+    expect(await lookUp()).toEqual([])
+    expect(requests).toHaveLength(1)
+    await lookUp()
+    expect(requests).toHaveLength(2)
   })
 })

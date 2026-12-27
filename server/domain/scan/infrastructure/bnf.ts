@@ -7,6 +7,7 @@ import { addressFromCloudflare, fetchFromAddress } from '~/utils/dns-over-https'
 import { isTimeout, USER_AGENT } from '~/utils/fetch'
 import { isPresent, optionally } from '~/utils/input'
 import { slugify } from '~/utils/slug'
+import { hasTimedOut, rememberTimeout } from '~/utils/timed-out-sources'
 
 const logger = createLogger('bnf')
 
@@ -48,6 +49,8 @@ const sruUrlOf = (query: string) =>
   })}`
 
 export const bnfEditionsOf = async (book: CataloguedBook): Promise<LibraryEdition[]> => {
+  // One lookup asks up to three times: to describe the book, for its ISBN, for its cover.
+  if (hasTimedOut('bnf')) return []
   const words = `${book.title}${book.volume !== undefined ? ` ${book.volume}` : ''}`
   const query = `bib.title all "${cqlWords(words)}" and bib.author all "${cqlWords(surnameOf(book.author))}"`
   try {
@@ -59,8 +62,10 @@ export const bnfEditionsOf = async (book: CataloguedBook): Promise<LibraryEditio
     return editionsIn(await response.text())
   } catch (error) {
     // Running out of time is the cutoff above doing its job, not a failure to look into.
-    if (isTimeout(error)) logger.info('BnF lookup timed out', { title: book.title })
-    else logger.warn('BnF lookup failed', { error, title: book.title })
+    if (isTimeout(error)) {
+      rememberTimeout('bnf')
+      logger.info('BnF lookup timed out', { title: book.title })
+    } else logger.warn('BnF lookup failed', { error, title: book.title })
     return []
   }
 }

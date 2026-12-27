@@ -61,6 +61,7 @@ import { createLogger } from '~/system/logger'
 import { objectStore } from '~/system/object-store'
 import { mapWithAtMostInFlight } from '~/utils/concurrency'
 import { slugify } from '~/utils/slug'
+import { withTimeoutsRemembered } from '~/utils/timed-out-sources'
 
 const logger = createLogger('book')
 
@@ -175,46 +176,47 @@ const withReleaseCover = async (book: NewBook, format: BookFormat): Promise<NewB
  *
  *  A saga volume is searched with its number, and never takes the ISBN of
  *  another volume the reader holds (`otherVolumesIsbnsOf`). */
-const withCatalogueFacts = async (userId: UserId, book: NewBook): Promise<NewBook> => {
-  const format = book.format ?? 'book'
-  const author = book.authors?.[0]
-  // A recording has no ISBN, and a title alone is too loose a search to trust.
-  if (format === 'audiobook' || !author) return book
-  const language = book.language ?? DEFAULT_BOOK_LANGUAGE
-  const edition = book.isbn13
-    ? undefined
-    : await ScanCommand.catalogueEditionOf(
-        {
-          title: book.title,
-          authors: book.authors ?? [],
-          format,
-          language,
-          series: book.series,
-          publisher: book.publisher,
-          pageCount: book.pageCount,
-        },
-        // Only stands in when the book names no language, which it always does here.
-        language === 'fr' ? 'fr' : 'en',
-        await otherVolumesIsbnsOf(userId, book),
-      )
-  const completed = completedByCatalogue(book, edition)
-  const publishedCoverUrl =
-    completed.publishedCoverUrl ??
-    (completed.chosenCover || completed.kindleCoverUrl || completed.coverPath
+const withCatalogueFacts = (userId: UserId, book: NewBook): Promise<NewBook> =>
+  withTimeoutsRemembered(async () => {
+    const format = book.format ?? 'book'
+    const author = book.authors?.[0]
+    // A recording has no ISBN, and a title alone is too loose a search to trust.
+    if (format === 'audiobook' || !author) return book
+    const language = book.language ?? DEFAULT_BOOK_LANGUAGE
+    const edition = book.isbn13
       ? undefined
-      : await BookQuery.coverOfBook({
-          isbn13: completed.isbn13,
-          title: completed.title,
-          author,
-          volume: completed.series?.volume,
-          language,
-        }))
-  return {
-    ...completed,
-    ...(publishedCoverUrl ? { publishedCoverUrl } : {}),
-    ...(completed.genre ? {} : { awaitingDescription: true as const }),
-  }
-}
+      : await ScanCommand.catalogueEditionOf(
+          {
+            title: book.title,
+            authors: book.authors ?? [],
+            format,
+            language,
+            series: book.series,
+            publisher: book.publisher,
+            pageCount: book.pageCount,
+          },
+          // Only stands in when the book names no language, which it always does here.
+          language === 'fr' ? 'fr' : 'en',
+          await otherVolumesIsbnsOf(userId, book),
+        )
+    const completed = completedByCatalogue(book, edition)
+    const publishedCoverUrl =
+      completed.publishedCoverUrl ??
+      (completed.chosenCover || completed.kindleCoverUrl || completed.coverPath
+        ? undefined
+        : await BookQuery.coverOfBook({
+            isbn13: completed.isbn13,
+            title: completed.title,
+            author,
+            volume: completed.series?.volume,
+            language,
+          }))
+    return {
+      ...completed,
+      ...(publishedCoverUrl ? { publishedCoverUrl } : {}),
+      ...(completed.genre ? {} : { awaitingDescription: true as const }),
+    }
+  })
 
 /** A book as a store's search names it: its title, first author and edition
  *  language. */

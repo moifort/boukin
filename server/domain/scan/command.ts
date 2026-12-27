@@ -84,6 +84,7 @@ import { createLogger } from '~/system/logger'
 import { isSubscriptionRequired } from '~/system/subscriber-gate'
 import { isPresent, optionally as optional } from '~/utils/input'
 import { slugify } from '~/utils/slug'
+import { withTimeoutsRemembered } from '~/utils/timed-out-sources'
 
 /** What names a printed book to a free catalogue. */
 type CataloguedEdition = Pick<
@@ -103,101 +104,104 @@ export namespace ScanCommand {
    *  nothing, so it must not spend anyone's allowance. Only a scan that really
    *  reached Gemini is billed to us, and only that one is billed to the caller.
    */
-  export const scanWithCache = async (
+  export const scanWithCache = (
     image: Buffer,
     language: ScanLanguage,
-  ): Promise<{ result: ScanResult; cacheHit: boolean; usage: ScanUsage }> => {
-    // End-to-end runs answer with a fixed book instead of calling Gemini: the
-    // models cost money, take seconds and never answer twice the same, none of
-    // which a release gate can rely on. Counted as a real scan (cacheHit false)
-    // so the quota path stays the one production takes.
-    //
-    // `import.meta.dev` is compile-time, so this branch is tree-shaken out of a
-    // built bundle: no environment variable can turn the stub on in production.
-    if (import.meta.dev && config().scanStub)
-      return { result: STUBBED_SCAN, cacheHit: false, usage: {} }
+  ): Promise<{ result: ScanResult; cacheHit: boolean; usage: ScanUsage }> =>
+    withTimeoutsRemembered(async () => {
+      // End-to-end runs answer with a fixed book instead of calling Gemini: the
+      // models cost money, take seconds and never answer twice the same, none of
+      // which a release gate can rely on. Counted as a real scan (cacheHit false)
+      // so the quota path stays the one production takes.
+      //
+      // `import.meta.dev` is compile-time, so this branch is tree-shaken out of a
+      // built bundle: no environment variable can turn the stub on in production.
+      if (import.meta.dev && config().scanStub)
+        return { result: STUBBED_SCAN, cacheHit: false, usage: {} }
 
-    const imageHash = hashImage(image)
-    const cached = await repository.findBy(imageHash, language)
-    if (cached) return { result: cached.result, cacheHit: true, usage: {} }
+      const imageHash = hashImage(image)
+      const cached = await repository.findBy(imageHash, language)
+      if (cached) return { result: cached.result, cacheHit: true, usage: {} }
 
-    const { result: seen, usage: vision } = await readCover(image, language)
-    // Nothing recognized: skip enrichment (pointless) and skip caching, so a
-    // fresh attempt on a better photo starts over rather than reusing a miss.
-    if (!seen.recognized) return { result: seen, cacheHit: false, usage: { vision } }
+      const { result: seen, usage: vision } = await readCover(image, language)
+      // Nothing recognized: skip enrichment (pointless) and skip caching, so a
+      // fresh attempt on a better photo starts over rather than reusing a miss.
+      if (!seen.recognized) return { result: seen, cacheHit: false, usage: { vision } }
 
-    const coverHints: EditionHints | undefined = seen.isbn13
-      ? { coverIsbn13: seen.isbn13, siblings: [] }
-      : undefined
-    const library = await describedFromLibrary(seen, language, coverHints, {
-      skipLanguageFallback: true,
+      const coverHints: EditionHints | undefined = seen.isbn13
+        ? { coverIsbn13: seen.isbn13, siblings: [] }
+        : undefined
+      const library = await describedFromLibrary(seen, language, coverHints, {
+        skipLanguageFallback: true,
+      })
+      const enrichedHints = withCatalogueHints(coverHints, library.editions)
+      const described = library.found ?? (await enrich(seen, language, 'cover', enrichedHints))
+      const { result: enriched, regularEdition } = described
+      const enrichment = library.found ? library.usage : summedUsage(library.usage, described.usage)
+      // Cached with the rest, so the same cover scanned again probes nothing.
+      const result = postedAlongside(
+        await withPublishedCover(enriched, regularEdition, language, enrichedHints),
+        seen,
+      )
+
+      // Best-effort cache: a failed write only costs a re-scan on the next hit.
+      repository
+        .save({ imageHash, language, result, cachedAt: new Date() })
+        .catch((error) => logger.warn('scan cache write failed', { error }))
+
+      // The saga's page and the author's wait for their first opening: the review
+      // shows neither, and a reader who never taps them never pays for them.
+      return { result, cacheHit: false, usage: { vision, enrichment } }
     })
-    const enrichedHints = withCatalogueHints(coverHints, library.editions)
-    const described = library.found ?? (await enrich(seen, language, 'cover', enrichedHints))
-    const { result: enriched, regularEdition } = described
-    const enrichment = library.found ? library.usage : summedUsage(library.usage, described.usage)
-    // Cached with the rest, so the same cover scanned again probes nothing.
-    const result = postedAlongside(
-      await withPublishedCover(enriched, regularEdition, language, enrichedHints),
-      seen,
-    )
-
-    // Best-effort cache: a failed write only costs a re-scan on the next hit.
-    repository
-      .save({ imageHash, language, result, cachedAt: new Date() })
-      .catch((error) => logger.warn('scan cache write failed', { error }))
-
-    // The saga's page and the author's wait for their first opening: the review
-    // shows neither, and a reader who never taps them never pays for them.
-    return { result, cacheHit: false, usage: { vision, enrichment } }
-  }
 
   /** Read a cover without a web search, for a reader whose lookups would be paid and who has
    *  none left: the cover read, then described from the BnF when it lists the book, its ISBN
    *  and published cover found by the free catalogues. A cover already scanned is served
    *  whole from the cache. What this leaves out is never cached, so the next scan of the
    *  same cover, once lookups are free again, gets the full record. */
-  export const scanFromCatalogues = async (
+  export const scanFromCatalogues = (
     image: Buffer,
     language: ScanLanguage,
-  ): Promise<{ result: ScanResult; cacheHit: boolean; usage: ScanUsage }> => {
-    if (import.meta.dev && config().scanStub)
-      return { result: STUBBED_SCAN, cacheHit: false, usage: {} }
+  ): Promise<{ result: ScanResult; cacheHit: boolean; usage: ScanUsage }> =>
+    withTimeoutsRemembered(async () => {
+      if (import.meta.dev && config().scanStub)
+        return { result: STUBBED_SCAN, cacheHit: false, usage: {} }
 
-    const cached = await repository.findBy(hashImage(image), language)
-    if (cached) return { result: cached.result, cacheHit: true, usage: {} }
+      const cached = await repository.findBy(hashImage(image), language)
+      if (cached) return { result: cached.result, cacheHit: true, usage: {} }
 
-    const { result: seen, usage: vision } = await readCover(image, language)
-    if (!seen.recognized) return { result: seen, cacheHit: false, usage: { vision } }
-    const { result, usage: enrichment } = await describedWithoutSearch(seen, language)
-    return {
-      result: postedAlongside(
-        result ?? (await withPublishedCover(seen, undefined, language)),
-        seen,
-      ),
-      cacheHit: false,
-      usage: { vision, enrichment },
-    }
-  }
+      const { result: seen, usage: vision } = await readCover(image, language)
+      if (!seen.recognized) return { result: seen, cacheHit: false, usage: { vision } }
+      const { result, usage: enrichment } = await describedWithoutSearch(seen, language)
+      return {
+        result: postedAlongside(
+          result ?? (await withPublishedCover(seen, undefined, language)),
+          seen,
+        ),
+        cacheHit: false,
+        usage: { vision, enrichment },
+      }
+    })
 
   /** A book already named, described from the free catalogues alone: the BnF's edition and
    *  blurb, then the ISBN and published cover they give. `result` is absent when the BnF
    *  does not describe it, for the caller to leave the book waiting rather than half
    *  written. */
-  export const describedWithoutSearch = async (
+  export const describedWithoutSearch = (
     seen: ScanResult,
     language: ScanLanguage,
     hints?: EditionHints,
-  ): Promise<{ result?: ScanResult; usage?: AiStepUsage }> => {
-    if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN }
-    const library = await describedFromLibrary(seen, language, hints)
-    if (!library.found) return { usage: library.usage }
-    const { result: described, regularEdition } = library.found
-    return {
-      result: await withPublishedCover(described, regularEdition, language, hints),
-      usage: library.usage,
-    }
-  }
+  ): Promise<{ result?: ScanResult; usage?: AiStepUsage }> =>
+    withTimeoutsRemembered(async () => {
+      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN }
+      const library = await describedFromLibrary(seen, language, hints)
+      if (!library.found) return { usage: library.usage }
+      const { result: described, regularEdition } = library.found
+      return {
+        result: await withPublishedCover(described, regularEdition, language, hints),
+        usage: library.usage,
+      }
+    })
 
   /** A book named rather than photographed: the reader typed a title, and the
    *  grounded step does the rest, exactly as it does after a cover was read.
@@ -205,27 +209,28 @@ export namespace ScanCommand {
    *  twice — and always metered as a real scan, since it always calls the model.
    *  The saga's page and the author's wait for their first opening, as a
    *  cover's do. */
-  export const lookUpTitle = async (
+  export const lookUpTitle = (
     title: BookTitleValue,
     language: ScanLanguage,
-  ): Promise<{ result: ScanResult; usage: ScanUsage }> => {
-    if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
+  ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
+    withTimeoutsRemembered(async () => {
+      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
 
-    const typed = typedQueryOf(title)
-    const named: ScanResult = {
-      recognized: true,
-      title: BookTitle(typed.title),
-      authors: authorsFrom(typed.author ? [typed.author] : []),
-      subgenres: [],
-    }
-    const {
-      result: enriched,
-      regularEdition,
-      usage: enrichment,
-    } = await enrich(named, language, 'typed')
-    const result = await withPublishedCover(enriched, regularEdition, language)
-    return { result, usage: { enrichment } }
-  }
+      const typed = typedQueryOf(title)
+      const named: ScanResult = {
+        recognized: true,
+        title: BookTitle(typed.title),
+        authors: authorsFrom(typed.author ? [typed.author] : []),
+        subgenres: [],
+      }
+      const {
+        result: enriched,
+        regularEdition,
+        usage: enrichment,
+      } = await enrich(named, language, 'typed')
+      const result = await withPublishedCover(enriched, regularEdition, language)
+      return { result, usage: { enrichment } }
+    })
 
   /** A book already named — its title, author, format and edition language
    *  known, as a volume the release watch announced is — described as a
@@ -238,21 +243,22 @@ export namespace ScanCommand {
    *  half a thousandth of a euro where the grounded step bills six Google
    *  searches, eight cents. The grounded step runs only when the catalogue
    *  left the book undescribed — see `describedFromLibrary`. */
-  export const lookUpEdition = async (
+  export const lookUpEdition = (
     seen: ScanResult,
     language: ScanLanguage,
     hints?: EditionHints,
-  ): Promise<{ result: ScanResult; usage: ScanUsage }> => {
-    if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
+  ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
+    withTimeoutsRemembered(async () => {
+      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
 
-    const library = await describedFromLibrary(seen, language, hints)
-    const enrichedHints = withCatalogueHints(hints, library.editions)
-    const described = library.found ?? (await enrich(seen, language, 'cover', enrichedHints))
-    const { result: enriched, regularEdition } = described
-    const result = await withPublishedCover(enriched, regularEdition, language, enrichedHints)
-    const enrichment = library.found ? library.usage : summedUsage(library.usage, described.usage)
-    return { result, usage: { enrichment } }
-  }
+      const library = await describedFromLibrary(seen, language, hints)
+      const enrichedHints = withCatalogueHints(hints, library.editions)
+      const described = library.found ?? (await enrich(seen, language, 'cover', enrichedHints))
+      const { result: enriched, regularEdition } = described
+      const result = await withPublishedCover(enriched, regularEdition, language, enrichedHints)
+      const enrichment = library.found ? library.usage : summedUsage(library.usage, described.usage)
+      return { result, usage: { enrichment } }
+    })
 
   /** Attach verified BnF editions to the hints passed to grounded enrichment
    *  when the catalogue had records for the book but lacked a blurb. */
@@ -328,16 +334,17 @@ export namespace ScanCommand {
    *  this one book to hash.
    *
    *  Only builds that predate `addDetectedBook` still ask. */
-  export const describeDetected = async (
+  export const describeDetected = (
     seen: ScanResult,
     language: ScanLanguage,
-  ): Promise<{ result: ScanResult; usage: ScanUsage }> => {
-    if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
+  ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
+    withTimeoutsRemembered(async () => {
+      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
 
-    const { result: enriched, regularEdition, usage: enrichment } = await enrich(seen, language)
-    const result = await withPublishedCover(enriched, regularEdition, language)
-    return { result, usage: { enrichment } }
-  }
+      const { result: enriched, regularEdition, usage: enrichment } = await enrich(seen, language)
+      const result = await withPublishedCover(enriched, regularEdition, language)
+      return { result, usage: { enrichment } }
+    })
 
   /** Read one shelf image or tile with the high-resolution vision model and low
    *  thinking budget: ungrounded, printed text only. */
