@@ -6,6 +6,7 @@ import {
   findMatchingNodes,
   FlowRunner,
   grpcFrame,
+  isSamePage,
   parseHierarchy,
   parsePercentPoint,
   pickNode,
@@ -189,6 +190,18 @@ describe('fast-runner waits for the screen instead of a fixed delay', () => {
     expect(await opening(1, allowed)).toBe(2)
     expect(await opening(9, allowed)).toBe(3)
     expect(await opening(1, 'Compte A')).toBe(1)
+  })
+
+  test('a page that shows what was tapped at the same place is another page', () => {
+    const at = (text: string, y: number) =>
+      parseHierarchy(
+        `<hierarchy><node text="${text}" package="app" bounds="[0,${y}][100,${y + 40}]" /></hierarchy>`,
+      )
+    const series = [...at('TOMES', 300), ...at('Tome 1', 1446), ...at('Tome 2', 1500), ...at('Trier', 1700)]
+    const book = [...at('Lu', 812), ...at('Tome 2', 1500), ...at('Informations', 1618)]
+    expect(isSamePage(series, book)).toBe(false)
+    expect(isSamePage(series, series)).toBe(true)
+    expect(isSamePage(series, series.slice(1))).toBe(true)
   })
 
   test('a raw capture becomes a valid PNG', async () => {

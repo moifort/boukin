@@ -477,6 +477,15 @@ export function screenSignature(nodes: UiNode[]): string {
   return parts.join("\n");
 }
 
+const isStillThere = (node: UiNode, now: UiNode[]) =>
+  now.some((n) => n.text === node.text && n.contentDesc === node.contentDesc && sameBounds(n, node));
+
+/** Whether at least half of what was named on the screen is still at its place. */
+export function isSamePage(before: UiNode[], now: UiNode[]): boolean {
+  const named = before.filter((n) => n.text || n.contentDesc);
+  return named.filter((n) => isStillThere(n, now)).length * 2 >= named.length;
+}
+
 function sameBounds(a: UiNode | null, b: UiNode | null): boolean {
   if (!a || !b) return false;
   return (
@@ -1155,16 +1164,14 @@ export class FlowRunner {
    * A list that reloads as it is tapped can lose the tap: a cover still at its place seconds after
    * the tap that opens it is tapped again. Asked for by the flow (Maestro's `retryTapIfNoChange`),
    * only where a second tap can do no harm: what opens a page, never a switch nor a button that sends.
+   * A volume's page shows « Tome 2 » where the series' page did: the rest of the screen has to be there too.
    */
-  private async tapAgainWhileThere(tapped: UiNode, x: number, y: number): Promise<void> {
+  private async tapAgainWhileThere(tapped: UiNode, before: UiNode[], x: number, y: number): Promise<void> {
     for (let again = 0; again < 2; again++) {
       const deadline = Date.now() + this.lostTapMs;
       while (true) {
         const { nodes } = await this.driver.screen();
-        const there = nodes.some(
-          (n) => n.text === tapped.text && n.contentDesc === tapped.contentDesc && sameBounds(n, tapped),
-        );
-        if (!there) return;
+        if (!isStillThere(tapped, nodes) || !isSamePage(before, nodes)) return;
         if (Date.now() >= deadline) break;
       }
       // Shows whether the page was still there or only said to be.
@@ -1335,11 +1342,12 @@ export class FlowRunner {
             }
           }
           const { state } = hasOnlyPoint ? await this.driver.quiet(2000) : { state: await this.driver.state() };
+          const before = arg?.retryTapIfNoChange ? (await this.driver.screen()).nodes : [];
           await this.driver.tap(x, y);
           // The next step must not read the screen this tap is about to replace. An optional tap (a
           // tab tapped again) often changes nothing.
           await this.driver.waitForChange(state, sel.optional ? 250 : 1000);
-          if (tapped && arg?.retryTapIfNoChange) await this.tapAgainWhileThere(tapped, x, y);
+          if (tapped && arg?.retryTapIfNoChange) await this.tapAgainWhileThere(tapped, before, x, y);
           // Android's share sheet writes the clipboard on its own time before it closes.
           if (sel.id?.includes("intentresolver:id/copy")) {
             await Bun.sleep(450);
