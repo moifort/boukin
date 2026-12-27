@@ -102,7 +102,7 @@ private val InfluencerPageFields.asDomain: InfluencerPage
     )
 
 /** Null for a network this build does not know. */
-private val GraphQLPlatform.asDomain: SocialPlatform?
+internal val GraphQLPlatform.asDomain: SocialPlatform?
     get() = when (this) {
         GraphQLPlatform.TIKTOK -> SocialPlatform.TIKTOK
         GraphQLPlatform.INSTAGRAM -> SocialPlatform.INSTAGRAM

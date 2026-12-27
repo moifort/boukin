@@ -67,6 +67,8 @@ struct ScanVolumeScreen: View {
         ) { action in
             await perform(action, viewModel) { openLacking = $0 }
         }
+        // Once described: the page drawn again would take the bubble away.
+        .discoveryTips(describer.release.described ? [.hideScanned] : [])
         // Drawn again once described: the draft is the page's own state.
         .id(describer.release.described)
         .task { await describer.describe() }

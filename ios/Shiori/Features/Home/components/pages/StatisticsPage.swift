@@ -27,21 +27,24 @@ struct StatisticsPage: View {
     private var booksRead: [Book] { years?.flatMap(\.books) ?? [] }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                StatisticsWall(covers: booksRead.compactMap(\.coverURL)) {
-                    hero
-                }
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    StatisticsWall(covers: booksRead.compactMap(\.coverURL)) {
+                        hero
+                    }
 
-                StatisticsSections(
-                    dashboard: dashboard,
-                    years: years,
-                    onOpenBook: { onAction(.openBook($0)) },
-                    onOpenGenres: { onAction(.openGenres) }
-                )
+                    StatisticsSections(
+                        dashboard: dashboard,
+                        years: years,
+                        onOpenBook: { onAction(.openBook($0)) },
+                        onOpenGenres: { onAction(.openGenres) },
+                        scroll: scroll
+                    )
+                }
+                .padding(.bottom, 32)
+                .animation(reduceMotion ? nil : .smooth, value: years)
             }
-            .padding(.bottom, 32)
-            .animation(reduceMotion ? nil : .smooth, value: years)
         }
         // The wall runs up under the status bar and the back button's glass.
         .ignoresSafeArea(edges: .top)
@@ -163,6 +166,9 @@ extension ReadingYear {
                     finishedAt: .now
                 )
                 book.genre = genres[index % genres.count]
+                // A heart, stars or nothing: the feet of a year enlarged.
+                book.favorite = index % 5 == 0
+                book.rating = index % 4 == 3 ? nil : Double(index % 3) + 2.5
                 return book
             }
         }

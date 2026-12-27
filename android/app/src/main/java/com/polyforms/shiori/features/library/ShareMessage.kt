@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library
 
+import kotlinx.serialization.Serializable
 import com.polyforms.shiori.features.wishlist.Wishlist
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
@@ -11,10 +12,8 @@ import java.text.Collator
 import java.text.Normalizer
 import java.time.Instant
 
-/**
- * The lists the reader can send a friend from the "Partager" menu: whatever the page it is opened
- * from, the same three, in the menu's order.
- */
+/** The lists the reader can send a friend, in the order the library lays them. */
+@Serializable
 enum class ShareList {
     /** "Idées cadeaux": the wishes a friend can buy now, from the wish list. */
     WISHLIST,
@@ -23,37 +22,7 @@ enum class ShareList {
     LOVED,
 
     /** "Lus ces 12 derniers mois": every book finished over the last year, with its stars. */
-    READ_LAST_YEAR;
-
-    val title: String
-        get() = when (this) {
-            LOVED -> L("Coups de cœur")
-            READ_LAST_YEAR -> L("Lus ces 12 derniers mois")
-            WISHLIST -> L("Idées cadeaux")
-        }
-
-    val symbol: String
-        get() = when (this) {
-            LOVED -> "heart"
-            READ_LAST_YEAR -> "checkmark.circle"
-            WISHLIST -> "gift"
-        }
-
-    /** The alert's title when the list holds nothing to send. */
-    val emptyTitle: String
-        get() = when (this) {
-            LOVED -> L("Aucun coup de cœur")
-            READ_LAST_YEAR -> L("Aucun livre lu depuis un an")
-            WISHLIST -> L("Aucune idée cadeau")
-        }
-
-    /** The identifier the end-to-end flows tap. */
-    val tag: String
-        get() = when (this) {
-            LOVED -> "loved"
-            READ_LAST_YEAR -> "readLastYear"
-            WISHLIST -> "wishlist"
-        }
+    READ_LAST_YEAR,
 }
 
 /**
@@ -76,7 +45,7 @@ data class ShareMessage(
 
         /** One book from its menu: its title and authors, then the same closing lines as a list, so a friend without the app can get it. */
         fun book(book: Book): ShareMessage {
-            val line = book.authors.ifEmpty { null }?.joinToString(", ")?.let { "${book.title} — $it" } ?: book.title
+            val line = book.authors.ifEmpty { null }?.joinToString(", ")?.let { "${book.title}, $it" } ?: book.title
             return ShareMessage((listOf(line) + footer(L("Télécharge Boukin pour suivre tes lectures :"))).joinToString("\n"), 1)
         }
 
@@ -258,6 +227,6 @@ private class Entry(
             return entry
         }
 
-        private fun line(title: String, author: String?): String = if (author.isNullOrEmpty()) "• $title" else "• $title — $author"
+        private fun line(title: String, author: String?): String = if (author.isNullOrEmpty()) "• $title" else "• $title, $author"
     }
 }

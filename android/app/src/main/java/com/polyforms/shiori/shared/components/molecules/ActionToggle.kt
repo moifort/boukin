@@ -1,5 +1,15 @@
 package com.polyforms.shiori.shared.components.molecules
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.Constraints
+import com.polyforms.shiori.shared.components.styles.actionLabelStyle
 import com.polyforms.shiori.shared.components.styles.actionForeground
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -65,6 +75,11 @@ fun ActionToggle(
     gesture: IconGesture? = null,
     /** Asked before turning the state off; null turns it off at once. Turning it on never asks. */
     turnOffConfirmation: String? = null,
+    /**
+     * Set where turning it on takes away what the button belongs to: a page of the home's hero, a
+     * large card, a book's page. Null keeps the round button.
+     */
+    hiding: Hiding? = null,
     onToggle: suspend (Boolean) -> Unit,
 ) {
     val latest by rememberUpdatedState(isOn)
@@ -82,17 +97,65 @@ fun ActionToggle(
     fun turnOver() {
         val wanted = !isOn
         turns += 1
+        val turn = turns
         scope.launch {
             onToggle(wanted)
             // The caller turned the state over at once; back where it was once the call
             // settled, the server said no.
             delay(50)
-            if (latest != wanted) refusals += 1
+            // Turned over again since, the state is that tap's to judge.
+            if (turn == turns && latest != wanted) refusals += 1
         }
     }
 
-    ActionButton(
-        onClick = { if (isOn && turnOffConfirmation != null) confirmsTurnOff = true else turnOver() },
+    fun tapped() {
+        if (isOn && turnOffConfirmation != null) confirmsTurnOff = true else turnOver()
+    }
+
+    if (hiding != null) {
+        val isSmall = size < 44.dp
+        val saysWord = isOn && hiding.showsWord
+        Box(modifier.refusalShake(refusals)) {
+            ActionButton(
+                onClick = { tapped() },
+                modifier = Modifier.semantics {
+                    contentDescription = if (isOn) turnOffLabel else turnOnLabel
+                    selected = isOn
+                },
+                // Always on glass: the ink that drains is laid over it.
+                fill = ActionFill.GLASS,
+                shape = if (saysWord) ActionShape.CAPSULE else ActionShape.CIRCLE,
+                height = size,
+                over = Modifier.leavingFill(isOn, LeavingDirection.DRAINS, hiding),
+                labelPadding = if (isSmall) 10.dp else 16.dp,
+            ) {
+                Icon(
+                    Symbol(symbol),
+                    null,
+                    Modifier.size(if (isSmall) 15.dp else 22.dp).iconGesture(gesture, turns),
+                    tint = actionForeground(ActionFill.GLASS),
+                )
+                if (saysWord) {
+                    Text(L("Masqué"), style = actionLabelStyle(size), color = actionForeground(ActionFill.GLASS), maxLines = 1)
+                }
+            }
+            // "+ Ajouter" gone, the button stands further left than the eye pressed: a second tap on
+            // the same spot still takes it back.
+            if (saysWord) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .layout { measurable, _ ->
+                            val room = measurable.measure(Constraints.fixed((size * 1.2f).roundToPx(), size.roundToPx()))
+                            layout(0, room.height) { room.place(0, 0) }
+                        }
+                        .clearAndSetSemantics {}
+                        .clickable(remember { MutableInteractionSource() }, null) { tapped() },
+                )
+            }
+        }
+    } else ActionButton(
+        onClick = { tapped() },
         modifier = modifier.refusalShake(refusals).semantics { contentDescription = if (isOn) turnOffLabel else turnOnLabel },
         fill = if (isOn) ActionFill.WHITE else ActionFill.GLASS,
         shape = ActionShape.CIRCLE,

@@ -13,9 +13,11 @@ mock.module('~/system/firebase', () => ({ db: fakeDb }))
 const { BookCommand } = await import('~/domain/book/command')
 const { BookQuery } = await import('~/domain/book/query')
 const { BookUseCase } = await import('~/domain/book/use-case')
+const { AnalyticsUseCase } = await import('~/domain/analytics/use-case')
 const bookRepository = await import('~/domain/book/infrastructure/repository')
 const {
   MAX_CACHED_READERS,
+  PATCH_FROM_BOOKS,
   cachedReaderCount,
   clearLibraryCache,
   peekCachedLibrary,
@@ -559,7 +561,6 @@ describe('cross-instance invalidation for every write path', () => {
     const me = await UserQuery.me(reader)
     expect(me.onboardingCompletedAt).toBeUndefined()
     expect(me.firstName).toBeUndefined()
-    expect(await UserQuery.total()).toBe(0 as never)
     expect((await UserQuery.allLanguages()).size).toBe(0)
     expect(await UserCommand.changeAvatar(reader, { kind: 'hero', hero: 'alice' })).toBe(
       'no-profile',
@@ -714,5 +715,116 @@ describe('bulk library write sessions', () => {
     const readers = await BookCommand.nameSeries(seriesId, SeriesName('Dune'))
     expect(readers).toEqual([reader])
     expect(fake.writesTo('users', reader) - userWritesBefore).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('in-place cache patching on verified single-book writes', () => {
+  test('keeps a warm shelf cache alive across batched listening, rating, add and delete writes (0 rescans)', async () => {
+    const books = []
+    for (let i = 0; i < PATCH_FROM_BOOKS + 2; i += 1) {
+      books.push(await addBook(reader, `Book ${i}`, { format: 'audiobook' }))
+    }
+    const target = books[0]
+    if (!target) throw new Error('expected book')
+
+    // Populate warm `shelf` cache on this instance.
+    startFakeRequest()
+    const initialShelf = await BookQuery.shelf(reader)
+    expect(initialShelf).toHaveLength(PATCH_FROM_BOOKS + 2)
+
+    // 1. Batched listening position update (like SaveAudiblePosition via AnalyticsUseCase.afterWrite).
+    startFakeRequest()
+    await AnalyticsUseCase.afterWrite(reader, (batch) =>
+      BookCommand.recordListening(
+        reader,
+        target.id,
+        { listenedMinutes: ListeningMinutes(45), listenedAt: LATER },
+        LATER,
+        batch,
+      ),
+    )
+    startFakeRequest()
+    const afterListen = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+    const shelfAfterListen = await BookQuery.shelf(reader)
+    expect(fake.queryReads - afterListen.queries).toBe(0)
+    expect(fake.queriedDocs - afterListen.queriedDocs).toBe(0)
+    expect(shelfAfterListen.find((b) => b.id === target.id)?.listenedMinutes).toBe(
+      ListeningMinutes(45),
+    )
+    // Synopsis stays absent on the `shelf` tier and saving back is still refused.
+    expect(shelfAfterListen.find((b) => b.id === target.id)).not.toHaveProperty('synopsis')
+
+    // 2. Batched rating update (BookUseCase.rate).
+    startFakeRequest()
+    await BookUseCase.rate(reader, target.id, StarRating(5))
+    startFakeRequest()
+    const afterRate = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+    const shelfAfterRate = await BookQuery.shelf(reader)
+    expect(fake.queryReads - afterRate.queries).toBe(0)
+    expect(fake.queriedDocs - afterRate.queriedDocs).toBe(0)
+    expect(shelfAfterRate.find((b) => b.id === target.id)?.rating).toBe(StarRating(5))
+
+    // 3. Batched add (BookUseCase.add) inserts into warm cache without rescanning.
+    startFakeRequest()
+    const added = await BookUseCase.add(reader, {
+      title: BookTitle('New Book'),
+      authors: [AuthorName('Frank Herbert')],
+      synopsis: Synopsis('Secret synopsis'),
+    })
+    startFakeRequest()
+    const afterAdd = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+    const shelfAfterAdd = await BookQuery.shelf(reader)
+    expect(fake.queryReads - afterAdd.queries).toBe(0)
+    expect(fake.queriedDocs - afterAdd.queriedDocs).toBe(0)
+    expect(shelfAfterAdd).toHaveLength(PATCH_FROM_BOOKS + 3)
+    expect(shelfAfterAdd.find((b) => b.id === added.id)).not.toHaveProperty('synopsis')
+
+    // 4. Batched delete (BookUseCase.remove) removes from warm cache without rescanning.
+    startFakeRequest()
+    await BookUseCase.remove(reader, added.id)
+    startFakeRequest()
+    const afterRemove = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+    const shelfAfterRemove = await BookQuery.shelf(reader)
+    expect(fake.queryReads - afterRemove.queries).toBe(0)
+    expect(fake.queriedDocs - afterRemove.queriedDocs).toBe(0)
+    expect(shelfAfterRemove).toHaveLength(PATCH_FROM_BOOKS + 2)
+    expect(shelfAfterRemove.some((b) => b.id === added.id)).toBe(false)
+  })
+
+  test('evicts instead of patching when another instance wrote concurrently before our write', async () => {
+    const books = []
+    for (let i = 0; i < PATCH_FROM_BOOKS + 2; i += 1) {
+      books.push(await addBook(reader, `Book ${i}`))
+    }
+    const target = books[0]
+    if (!target) throw new Error('expected book')
+
+    // Instance A warms its cache at version V1.
+    startFakeRequest()
+    const cachedAtV1 = await BookQuery.all(reader)
+    expect(cachedAtV1).toHaveLength(PATCH_FROM_BOOKS + 2)
+
+    // Instance B adds a book (stamping V2 in Firestore) while Instance A still holds V1.
+    await onAnotherInstance(reader, cachedAtV1, async () => {
+      startFakeRequest()
+      await BookUseCase.add(reader, {
+        title: BookTitle('Written on Instance B'),
+        authors: [AuthorName('Frank Herbert')],
+      })
+    })
+
+    // Instance A now writes a rating on `target`: its commit transaction sees
+    // `users/{reader}.libraryVersion === V2 !== V1`, so it MUST evict instead
+    // of patching its stale V1 cache.
+    startFakeRequest()
+    await BookUseCase.rate(reader, target.id, StarRating(4))
+    expect(peekCachedLibrary(reader)).toBeUndefined()
+
+    // Next read on Instance A scans Firestore and sees BOTH Instance B's book and the rating.
+    startFakeRequest()
+    const reloaded = await BookQuery.all(reader)
+    expect(reloaded).toHaveLength(PATCH_FROM_BOOKS + 3)
+    expect(reloaded.some((b) => String(b.title) === 'Written on Instance B')).toBe(true)
+    expect(reloaded.find((b) => b.id === target.id)?.rating).toBe(StarRating(4))
   })
 })

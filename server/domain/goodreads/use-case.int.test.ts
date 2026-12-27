@@ -32,6 +32,8 @@ const { GoodreadsUseCase } = await import('~/domain/goodreads/use-case')
 const { BookCommand } = await import('~/domain/book/command')
 const { BookQuery } = await import('~/domain/book/query')
 const { WishQuery } = await import('~/domain/wish/query')
+const { WishCommand } = await import('~/domain/wish/command')
+const { MAX_WISHES, wishIdOf } = await import('~/domain/wish/business-rules')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 const { Synopsis } = await import('~/domain/book/primitives')
 const { COVERS_PER_PASS, COVER_CHAIN_IDLE_MS } = await import('~/domain/goodreads/use-case')
@@ -54,7 +56,7 @@ const allKeys = async () => {
   return preview.rows.map((row) => row.key)
 }
 
-const importAll = async (toRead: 'wishlist' | 'pile' = 'wishlist') =>
+const importAll = async (toRead: 'wishlist' | 'pile' = 'wishlist', hidden?: readonly string[]) =>
   GoodreadsUseCase.importExport(
     reader,
     GOODREADS_EXPORT,
@@ -65,9 +67,22 @@ const importAll = async (toRead: 'wishlist' | 'pile' = 'wishlist') =>
       keepDates: true,
       keepReviews: true,
       sameBooks: [],
+      hidden,
     },
     now,
   )
+
+/** What a friend sees of the library, by title. */
+const sharedTitles = async () =>
+  (await BookQuery.shared(reader)).map((book) => String(book.title)).toSorted()
+
+const keyOf = async (title: string) => {
+  const preview = await GoodreadsUseCase.preview(reader, GOODREADS_EXPORT)
+  if (typeof preview === 'string') throw new Error(preview)
+  const row = preview.rows.find((candidate) => candidate.title === title)
+  if (!row) throw new Error(`no row for ${title}`)
+  return row.key
+}
 
 const byTitle = async (title: string) =>
   (await BookQuery.all(reader)).find((book) => book.title === title)
@@ -177,6 +192,84 @@ describe('importing an export', () => {
       synopsis: 'Kvothe raconte sa vie à un chroniqueur.',
       status: 'read',
     })
+  })
+
+  test('hides from friends only the books ticked as not shared', async () => {
+    await importAll('wishlist', [await keyOf('Hypérion')])
+
+    expect((await byTitle('Hypérion'))?.hidden).toBe(true)
+    expect(await sharedTitles()).toEqual([
+      'Le Nom du vent',
+      'Le Problème à trois corps',
+      'The Way of Kings',
+    ])
+  })
+
+  // The record is the reader's to hide from its own page: completing it with a
+  // rating must not take it away from their friends.
+  test('never hides a book already held', async () => {
+    await BookCommand.add(reader, {
+      title: BookTitle('Le Nom du vent'),
+      authors: [AuthorName('Patrick Rothfuss')],
+      language: 'fr',
+    })
+
+    const outcome = await importAll('wishlist', [await keyOf('Le Nom du vent')])
+
+    expect(outcome).toMatchObject({ completed: 1 })
+    expect(await sharedTitles()).toContain('Le Nom du vent')
+  })
+
+  test('never hides a book the reader said is the one already held', async () => {
+    await BookCommand.add(reader, {
+      title: BookTitle('The Way of Kings'),
+      authors: [AuthorName('B. Sanderson (éd.)')],
+    })
+    const kings = await keyOf('The Way of Kings')
+
+    const outcome = await GoodreadsUseCase.importExport(
+      reader,
+      GOODREADS_EXPORT,
+      {
+        keys: [kings],
+        toRead: 'wishlist',
+        keepRatings: true,
+        keepDates: true,
+        keepReviews: true,
+        sameBooks: [kings],
+        hidden: [kings],
+      },
+      now,
+    )
+
+    expect(outcome).toMatchObject({ imported: 0, completed: 1 })
+    expect(await sharedTitles()).toEqual(['The Way of Kings'])
+  })
+
+  test('keeps from friends a hidden wish that a full wishlist sends to the pile', async () => {
+    await Promise.all(
+      Array.from({ length: MAX_WISHES }, (_, index) => {
+        const wish = {
+          title: BookTitle(`Envie ${index}`),
+          authors: [AuthorName('Autrice')],
+        }
+        return WishCommand.save({
+          ...wish,
+          id: wishIdOf(reader, wish),
+          userId: reader,
+          format: 'book',
+          origin: { kind: 'goodreads' },
+          wishedAt: now,
+        })
+      }),
+    )
+    startFakeRequest()
+
+    const outcome = await importAll('wishlist', [await keyOf('Fondation')])
+
+    expect(outcome).toMatchObject({ wished: 0 })
+    expect((await byTitle('Fondation'))?.hidden).toBe(true)
+    expect(await sharedTitles()).not.toContain('Fondation')
   })
 
   test('leaves out the rows the reader unticked', async () => {

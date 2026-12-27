@@ -22,6 +22,8 @@ struct NewsScreen: View {
             NewsPage(
                 agenda: viewModel.agenda(),
                 wished: viewModel.wished,
+                missingFavorites: viewModel.missingFavorites,
+                hearted: viewModel.hearted,
                 isLoading: viewModel.isLoading,
                 errorMessage: viewModel.errorMessage,
                 alertsSilenced: viewModel.alertsSilenced,
@@ -34,12 +36,21 @@ struct NewsScreen: View {
                 .presentationDetents([.medium, .large])
             }
             .pushesPlayerBook()
+            // Left for another tab or a page pushed over it: the books taken
+            // leave while out of sight.
+            .onDisappear { viewModel.leaveTaken(but: openedRecording) }
         } detail: { detail in
             detailContent(detail)
         }
         .task { await viewModel.loadOnAppear() }
         .reloadsOnDataChange { await viewModel.load() }
         .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
+    }
+
+    /// The recording's page acts through this screen's model.
+    private var openedRecording: String? {
+        if case let .recording(card, _) = detail { return card.key }
+        return nil
     }
 
     @ViewBuilder
@@ -59,9 +70,9 @@ struct NewsScreen: View {
         case let .release(release):
             UpcomingReleaseScreen(release: release)
         case let .suggestion(suggestion):
-            SuggestionScreen(suggestion: suggestion)
+            SuggestionScreen(suggestion: suggestion, onTurnedDown: { viewModel.setHidden($0, .suggestion(suggestion)) })
         case let .award(winner):
-            AwardWinnerScreen(winner: winner)
+            AwardWinnerScreen(winner: winner, onTurnedDown: { viewModel.setHidden($0, .award(winner)) })
         case let .acclaimed(book):
             AuthorWorkScreen(
                 work: book.work, item: .acclaimedBook(key: book.key, format: book.format),
@@ -85,6 +96,7 @@ struct NewsScreen: View {
         case let .unwish(card): await viewModel.unwish(card)
         case let .dismiss(card): await viewModel.dismiss(card)
         case let .reconsider(card): await viewModel.reconsider(card)
+        case let .hide(card): viewModel.setHidden(true, card)
         case let .undo(card, isWished): await viewModel.undo(card, isWished: isWished)
         case let .add(card, status, format): await viewModel.add(card, status, as: format)
         case let .awaitEdition(card, format): await viewModel.awaitEdition(card, format)
@@ -92,6 +104,7 @@ struct NewsScreen: View {
         case let .openPerson(.friend(friendId)): onShowFriend(friendId)
         case let .openPerson(.author(author)): open(.author(author))
         case let .openPerson(.narrator(narrator)): open(.narrator(narrator))
+        case let .heart(person, isHearted): await viewModel.heart(person, isHearted)
         case .openAlerts: showsAlerts = true
         case .refresh: await viewModel.load()
         }

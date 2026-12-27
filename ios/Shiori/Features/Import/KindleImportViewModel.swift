@@ -33,6 +33,10 @@ final class KindleImportViewModel {
     /// The ASINs the reader ticked.
     private(set) var selected: Set<String> = []
 
+    /// The ASINs the reader keeps from friends, ticked or not: one ticked
+    /// after "Ne rien partager" is not shared either.
+    private(set) var hidden: Set<String> = []
+
     var importable: [ImportableKindleBook] { books.filter { !$0.alreadyInLibrary } }
 
     /// What starts ticked: everything importable but the titles whose book the
@@ -58,11 +62,8 @@ final class KindleImportViewModel {
         do {
             let connection = try await client.connection()
             account = connection?.account
-            books = connection?.library ?? []
+            replaceLibrary(connection?.library ?? [])
             hasReadLibrary = connection != nil
-            // Everything not already catalogued nor deleted starts ticked: unticking a
-            // handful beats ticking three hundred.
-            selected = preselected
         } catch {
             if (error as? APIError)?.domainCode == "KINDLE_NOT_CONNECTED" {
                 account = nil
@@ -72,6 +73,16 @@ final class KindleImportViewModel {
             errorMessage = reportError(error)
         }
         isLoading = false
+    }
+
+    /// Everything not already catalogued nor deleted starts ticked: unticking a
+    /// handful beats ticking three hundred. While nothing is shared, a title
+    /// that arrives with this reading is not shared either.
+    private func replaceLibrary(_ library: [ImportableKindleBook]) {
+        let sharedNothing = sharesNothing
+        books = library
+        if sharedNothing { hidden.formUnion(importable.map(\.asin)) }
+        selected = preselected
     }
 
     func startSignIn() async {
@@ -117,6 +128,19 @@ final class KindleImportViewModel {
 
     func deselectAll() { selected = [] }
 
+    func isHidden(_ book: ImportableKindleBook) -> Bool { hidden.contains(book.asin) }
+
+    func toggleHidden(_ book: ImportableKindleBook) {
+        if hidden.contains(book.asin) { hidden.remove(book.asin) } else { hidden.insert(book.asin) }
+    }
+
+    /// Whether every title still to import is kept from friends.
+    var sharesNothing: Bool {
+        !importable.isEmpty && importable.allSatisfy { hidden.contains($0.asin) }
+    }
+
+    func shareNothing(_ hides: Bool) { hidden = hides ? Set(importable.map(\.asin)) : [] }
+
     /// Catalogues what was ticked, and returns the books created.
     func importSelected() async -> [Book] {
         guard canImport else { return [] }
@@ -124,7 +148,7 @@ final class KindleImportViewModel {
         errorMessage = nil
         defer { isImporting = false }
         do {
-            return try await client.importBooks(Array(selected))
+            return try await client.importBooks(Array(selected), Array(selected.intersection(hidden)))
         } catch {
             errorMessage = reportError(error)
             return []
@@ -151,9 +175,8 @@ final class KindleImportViewModel {
         do {
             let (outcome, synced, library) = try await client.syncNow()
             account = synced
-            books = library ?? []
+            replaceLibrary(library ?? [])
             hasReadLibrary = true
-            selected = preselected
             lastSyncOutcome = outcome
         } catch {
             errorMessage = reportError(error)
@@ -167,6 +190,7 @@ final class KindleImportViewModel {
             account = nil
             books = []
             selected = []
+            hidden = []
             lastSyncOutcome = nil
             hasReadLibrary = false
         } catch {

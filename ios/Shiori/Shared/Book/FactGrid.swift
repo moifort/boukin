@@ -10,6 +10,9 @@ struct FactTile: Identifiable {
     let title: LocalizedStringKey
     /// Nil draws "Non renseigné", dimmed.
     let value: String?
+    /// Where the value comes from, drawn before it: the network a
+    /// recommendation was posted on.
+    var logo: FactLogo?
     var chips: [String] = []
     /// Takes the whole width of the grid rather than a column.
     var isWide = false
@@ -31,6 +34,14 @@ struct FactTile: Identifiable {
     /// writing it: a grey bar stands where it will, and the tile answers no
     /// tap, rather than "Non renseigné" over a fact about to be known.
     var isPending = false
+}
+
+/// A service's logo beside a value, in the text's colour, its name read by
+/// VoiceOver.
+struct FactLogo: Equatable {
+    /// In the asset catalogue, as a template image.
+    let asset: String
+    let name: String
 }
 
 /// A way out of Shiori at the foot of the grid, across its width: the
@@ -69,6 +80,7 @@ struct FactGrid: View {
     }
 
     private static let cornerRadius: CGFloat = 14
+    @ScaledMetric(relativeTo: .body) private var logoSide: CGFloat = 16
 
     /// The grid's own columns, which every group's divides: six for rows of
     /// two and of three.
@@ -217,6 +229,11 @@ struct FactGrid: View {
 
     private func known(_ tile: FactTile) -> some View {
         HStack(alignment: .center, spacing: 4) {
+            if let logo = tile.logo {
+                ServiceLogo(name: logo.asset, width: logoSide, height: logoSide)
+                    .accessibilityLabel(Text(verbatim: logo.name))
+                    .padding(.trailing, 3)
+            }
             Text(tile.value ?? tile.placeholder)
                 .font(tile.value == nil ? .body : tile.valueFont)
                 .foregroundStyle(tile.value == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
@@ -242,6 +259,7 @@ struct FactGrid: View {
                 FactTile(id: "first-published", title: "Parution", value: "2007", action: {}),
                 FactTile(id: "pages", title: "Pages", value: "662", action: {}),
                 FactTile(id: "isbn", title: "ISBN", value: nil, action: {}),
+                FactTile(id: "recommendation", title: "Conseillé par", value: "@lecturesdelea", logo: FactLogo(asset: "tiktok-logo", name: "TikTok"), isWide: true, showsChevron: true, action: {}),
             ])
             // Facts on their way: the record loading, or the AI writing it.
             FactGrid(tiles: [

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.features.genre.GenreScreen
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,6 +78,7 @@ fun HomeStatisticsScreen(dashboard: Dashboard?, onShowLibrary: (LibraryRequest) 
  */
 @Composable
 fun GenreInsightsScreen(model: StatisticsViewModel) {
+    val navigator = currentNavigator
     var percentages by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { model.loadGenres() }
     // The covers come from the statistics' years, read already when the page is opened from there.
@@ -88,7 +90,7 @@ fun GenreInsightsScreen(model: StatisticsViewModel) {
             val shown = model.genres
             val failure = model.genresError
             when {
-                shown != null -> GenreInsightsPage(shown, model.years?.flatMap { it.books }.orEmpty(), percentages)
+                shown != null -> GenreInsightsPage(shown, model.years?.flatMap { it.books }.orEmpty(), percentages) { genre -> navigator.push { GenreScreen(genre) } }
                 failure != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FailureState(L("Genres indisponibles"), failure) { model.loadGenres() } }
                 else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             }

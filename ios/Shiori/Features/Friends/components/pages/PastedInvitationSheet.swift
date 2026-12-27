@@ -23,9 +23,6 @@ struct PastedInvitationSheet: View {
             Image(systemName: "person.badge.plus")
                 .font(.system(size: 30))
                 .frame(width: 76, height: 76)
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                }
                 .accessibilityHidden(true)
             Text("Une invitation vous attend")
                 .font(.title2.weight(.bold))
@@ -36,7 +33,7 @@ struct PastedInvitationSheet: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, 10)
                 .frame(maxWidth: 300)
-            WhitePasteButton { text in onAction(.paste(text)) }
+            PrimaryPasteButton { text in onAction(.paste(text)) }
                 .frame(width: 150, height: 50)
                 .padding(.top, 30)
                 .accessibilityIdentifier("paste-invitation")
@@ -53,16 +50,17 @@ struct PastedInvitationSheet: View {
     }
 }
 
-/// The system's Paste button, white and black as the sheet's main button:
-/// SwiftUI's `PasteButton` takes only a tint, which the sheet's glass greys.
+/// The system's Paste button in the colours of the app's primary action, white
+/// and black in dark, black and white in light: SwiftUI's `PasteButton` takes
+/// only a tint, which the sheet's glass greys.
 /// Its label stays the system's own — iOS does not let an app rename it.
-private struct WhitePasteButton: UIViewRepresentable {
+private struct PrimaryPasteButton: UIViewRepresentable {
     let onPaste: (String) -> Void
 
     func makeUIView(context: Context) -> UIPasteControl {
         let configuration = UIPasteControl.Configuration()
-        configuration.baseBackgroundColor = .white
-        configuration.baseForegroundColor = .black
+        configuration.baseBackgroundColor = .label
+        configuration.baseForegroundColor = .systemBackground
         configuration.cornerStyle = .capsule
         configuration.displayMode = .iconAndLabel
         let control = UIPasteControl(configuration: configuration)

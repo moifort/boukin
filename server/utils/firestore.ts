@@ -160,14 +160,19 @@ export const findDocumentsPerRequest = async <T extends DocumentData>(
   collection: CollectionReference<T>,
   ids: readonly string[],
   cacheKeyOf: (id: string) => string,
+  filterMissing?: (ids: readonly string[]) => Promise<readonly string[]>,
 ): Promise<T[]> =>
   (
     await memoizedManyPerRequest(ids, cacheKeyOf, (missing) =>
-      readTogether(collection, missing, cacheKeyOf),
+      readTogether(collection, missing, cacheKeyOf, filterMissing),
     )
   ).filter(isPresent)
 
-type Gathering = { ids: Set<string>; read: Promise<Map<string, unknown>> }
+type Gathering = {
+  ids: Set<string>
+  filter?: (ids: readonly string[]) => Promise<readonly string[]>
+  read: Promise<Map<string, unknown>>
+}
 
 /** `readDocuments`, joined with what the same request asks of the same
  *  documents' collection before the current turn ends. */
@@ -175,6 +180,7 @@ const readTogether = async <T extends DocumentData>(
   collection: CollectionReference<T>,
   ids: readonly string[],
   cacheKeyOf: (id: string) => string,
+  filterMissing?: (ids: readonly string[]) => Promise<readonly string[]>,
 ): Promise<(T | undefined)[]> => {
   if (ids.length === 0) return []
   // One holder a request, and a holder of its own for each call outside one.
@@ -184,15 +190,21 @@ const readTogether = async <T extends DocumentData>(
   )
   if (!holder.gathering) {
     const asked = new Set<string>()
-    holder.gathering = {
+    const gathering: Gathering = {
       ids: asked,
+      filter: filterMissing,
       read: endOfTurn().then(async () => {
         delete holder.gathering
         const wanted = [...asked]
-        const documents = await readDocuments(collection, wanted)
-        return new Map(wanted.map((id, index) => [id, documents[index]]))
+        const toRead = gathering.filter ? await gathering.filter(wanted) : wanted
+        const documents = await readDocuments(collection, toRead)
+        return new Map(toRead.map((id, index) => [id, documents[index]]))
       }),
     }
+    holder.gathering = gathering
+  } else if (!filterMissing) {
+    // Any caller expecting direct reads disables sparse filtering for the batch.
+    holder.gathering.filter = undefined
   }
   const { ids: asked, read } = holder.gathering
   for (const id of ids) asked.add(id)
@@ -206,14 +218,80 @@ const endOfTurn = () =>
     void Promise.resolve().then(() => process.nextTick(resolve))
   })
 
+type RecordedBatchOp =
+  | { kind: 'set'; args: unknown[] }
+  | { kind: 'update'; args: unknown[] }
+  | { kind: 'delete'; args: unknown[] }
+
+export type BatchCommitGuard = {
+  /** Read and verify preconditions inside the commit transaction. Runs before
+   *  any recorded batch write is applied. */
+  verify: (tx: Transaction) => Promise<boolean>
+  /** Called once the transaction has committed, with the result of `verify`. */
+  afterCommit: (verified: boolean) => void
+}
+
+const batchGuards = new WeakMap<WriteBatch, BatchCommitGuard[]>()
+
+/** Attach a transactional verification guard to a `WriteBatch` created by
+ *  `atomically`. Returns `false` when `batch` was not created by `atomically`. */
+export const enlistBatchCommitGuard = (batch: WriteBatch, guard: BatchCommitGuard): boolean => {
+  const guards = batchGuards.get(batch)
+  if (!guards) return false
+  guards.push(guard)
+  return true
+}
+
 // Runs `enlist` against a fresh WriteBatch and commits it once: either every
 // enlisted write lands or none does. Reads inside `enlist` see pre-batch state —
-// batched writes are invisible until commit. Firestore caps a batch at 500
-// writes; callers enlist a handful of documents, far below the cap.
+// batched writes are invisible until commit. When a caller attached a
+// transactional commit guard (e.g. verifying `libraryVersion` to keep a warm
+// library cache in place), the recorded writes commit inside one Firestore
+// transaction instead of a blind batch; otherwise a plain WriteBatch commits
+// with zero extra reads.
 export const atomically = async <T>(enlist: (batch: WriteBatch) => Promise<T>): Promise<T> => {
-  const batch = db().batch()
-  const result = await enlist(batch)
-  await batch.commit()
+  const ops: RecordedBatchOp[] = []
+  const guards: BatchCommitGuard[] = []
+  const proxy = {
+    set: (...args: unknown[]) => {
+      ops.push({ kind: 'set', args })
+      return proxy
+    },
+    update: (...args: unknown[]) => {
+      ops.push({ kind: 'update', args })
+      return proxy
+    },
+    delete: (...args: unknown[]) => {
+      ops.push({ kind: 'delete', args })
+      return proxy
+    },
+  } as unknown as WriteBatch
+  batchGuards.set(proxy, guards)
+
+  const result = await enlist(proxy)
+  if (guards.length === 0) {
+    const batch = db().batch()
+    for (const op of ops) {
+      if (op.kind === 'set') (batch.set as (...args: unknown[]) => unknown)(...op.args)
+      else if (op.kind === 'update') (batch.update as (...args: unknown[]) => unknown)(...op.args)
+      else (batch.delete as (...args: unknown[]) => unknown)(...op.args)
+    }
+    await batch.commit()
+    return result
+  }
+
+  const verified = await transactionally(async (tx) => {
+    const outcomes = await Promise.all(guards.map((guard) => guard.verify(tx)))
+    for (const op of ops) {
+      if (op.kind === 'set') (tx.set as (...args: unknown[]) => unknown)(...op.args)
+      else if (op.kind === 'update') (tx.update as (...args: unknown[]) => unknown)(...op.args)
+      else (tx.delete as (...args: unknown[]) => unknown)(...op.args)
+    }
+    return outcomes
+  })
+  for (let i = 0; i < guards.length; i += 1) {
+    guards[i]?.afterCommit(verified[i] === true)
+  }
   return result
 }
 

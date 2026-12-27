@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.shared.components.styles.actionFill
 import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.ui.semantics.contentDescription
@@ -260,6 +262,7 @@ private fun Catalogue(
                         symbol = "bell",
                         turnOnLabel = L("Suivre"),
                         turnOffLabel = L("Ne plus suivre"),
+                        modifier = Modifier.discoveryTipTarget(if (isFollowed) listOf(DiscoveryTip.SERIES) else emptyList()),
                         size = 50.dp,
                         gesture = IconGesture.SWING,
                         turnOffConfirmation = L("Ne plus suivre la série ?"),

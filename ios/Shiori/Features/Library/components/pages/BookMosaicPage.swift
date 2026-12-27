@@ -20,9 +20,9 @@ enum BookShelfAction {
 /// opens the book. A menu in the toolbar narrows
 /// the mosaic to one reading status and to the favourites — then titled
 /// "Coups de cœur", under their year. Its pills narrow it to a genre, as the
-/// pile's do: a genre tile of the Library opens it on its own. Beside the
-/// menu, on the reader's own shelf,
-/// "Partager" opens the lists they send a friend.
+/// pile's do: a genre tile of the Library opens it on its own. On the
+/// reader's own "Coups de cœur", a button beside the menu sends the list to a
+/// friend.
 /// Every shelf of the reader's books opens here: the rails' headers, the
 /// pile's, the statistics.
 ///
@@ -42,7 +42,7 @@ struct BookMosaicPage: View {
     var selectedGenre: BookGenre?
     var selectedStatus: ReadingStatus?
     /// Whether the favourites alone are kept; nil where the menu offers no
-    /// such choice, on a friend's shelf, which offers no share either.
+    /// such choice, on a friend's shelf, which is not the reader's to send.
     var favorite: Bool?
     /// A friend's shelf opened on what they made of their books, which has no
     /// filter menu; nil for any other shelf.
@@ -62,6 +62,22 @@ struct BookMosaicPage: View {
     /// The books given up on, in black and white and dimmed, as a poster
     /// draws one; their stars stay white.
     private var isShowingDropped: Bool { selectedStatus == .dropped }
+
+    /// Whether the reader has favourites to send: a genre or a format with
+    /// none of them empties the page, not the list. A book given up on is
+    /// never in it.
+    private var sharesLoved: Bool {
+        favorite == true && !isShowingDropped
+            && (!sections.isEmpty || selectedGenre != nil || selectedFormat != nil)
+    }
+
+    /// The cover the "Un appui long" bubble points at: the second, whose
+    /// bubble leaves the first row readable, else the first. None on a
+    /// friend's shelf, whose menu is another.
+    private var tipCover: Book.ID? {
+        guard ownedByReader == nil, let row = sections.first?.rows else { return nil }
+        return (row.dropFirst().first ?? row.first)?.id
+    }
 
     var body: some View {
         ScrollView {
@@ -194,8 +210,10 @@ struct BookMosaicPage: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(book.title))
+                            .accessibilityValue(LibraryMosaicFoot(book)?.spoken ?? Text(verbatim: ""))
                             .modifier(MosaicMenu(book: book, ownedByReader: ownedByReader) { onAction(.menu(book, $0)) })
                             .onAppear { onAction(.reached(book.id)) }
+                            .modifier(MosaicTip(isOn: book.id == tipCover))
                             .transition(.homeCard)
                         }
                     }
@@ -216,8 +234,8 @@ struct BookMosaicPage: View {
         .navigationTitle(title)
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
-            if favorite != nil {
-                ToolbarItem(placement: .primaryAction) { ShareListsButton() }
+            if sharesLoved {
+                ToolbarItem(placement: .primaryAction) { ShareListButton(list: .loved) }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             // The books a friend liked or loved are few: nothing to narrow.
@@ -269,6 +287,15 @@ struct BookMosaicPage: View {
     }
 }
 
+/// The cover the "Un appui long" bubble points at: the others measure nothing.
+private struct MosaicTip: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn { content.discoveryTipTarget([.longPress]) } else { content }
+    }
+}
+
 /// The long press of a cover: the reader's own menu, or a friend's.
 private struct MosaicMenu: ViewModifier {
     let book: Book
@@ -280,50 +307,6 @@ private struct MosaicMenu: ViewModifier {
             content.friendBookContextMenu(book, owned: ownedByReader(book), onAction: onAction)
         } else {
             content.bookContextMenu(book, onAction: onAction)
-        }
-    }
-}
-
-/// What a cover's foot says in the mosaic: how far a book under way has got,
-/// "60%", even one read before and rated; else a white heart for a favourite,
-/// else its stars. Nothing on a book not rated yet, nor on one under way whose
-/// progress nobody knows: never a "0%" that is not true.
-enum LibraryMosaicFoot: Equatable {
-    case progress(String)
-    case favorite
-    case stars(Double)
-
-    init?(_ book: Book) {
-        if let progress = book.progressUnderWayLabel { self = .progress(progress) }
-        else if book.status == .reading { return nil }
-        else if book.favorite { self = .favorite }
-        else if let rating = book.shownRating { self = .stars(rating) }
-        else { return nil }
-    }
-}
-
-/// A cover's foot: its progress, heart or stars, in white on a blur of the cover.
-private struct MosaicRating: View {
-    let book: Book
-
-    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 10
-
-    var body: some View {
-        if let foot = LibraryMosaicFoot(book) {
-            CoverFoot {
-                switch foot {
-                case let .progress(label):
-                    Text(label)
-                        .font(.system(size: size, weight: .semibold))
-                        .monospacedDigit()
-                case .favorite:
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: size))
-                        .accessibilityLabel(Text("Coup de cœur"))
-                case let .stars(rating):
-                    RatingStars(rating: rating, font: .system(size: size * 0.8), monochrome: true)
-                }
-            }
         }
     }
 }

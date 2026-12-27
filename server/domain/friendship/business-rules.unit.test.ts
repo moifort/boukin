@@ -4,19 +4,18 @@ import {
   friendPicksOf,
   friendSagaStateOf,
   inReadingOrder,
-  isLikedBook,
   isLovedByMany,
-  likedDateOf,
   mergedRail,
   mostRecentOf,
   newestFavoritesFirst,
   picksPerFriend,
+  railByTurns,
   railDates,
   recentHeartsOf,
   subgenreOf,
 } from '~/domain/friendship/business-rules'
 import { SagaKey, seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
-import { AuthorName, BookTitle, StarRating } from '~/domain/shared/primitives'
+import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
 
 const day = (n: number) => new Date(Date.UTC(2026, 8, n))
@@ -27,33 +26,6 @@ describe('friendSagaStateOf', () => {
     expect(friendSagaStateOf([{ status: 'read' }, { status: 'read' }])).toBe('complete')
     expect(friendSagaStateOf([{ status: 'read' }, { status: 'to-read' }])).toBe('in-progress')
     expect(friendSagaStateOf([{ status: 'reading' }])).toBe('in-progress')
-  })
-})
-
-describe('isLikedBook', () => {
-  test('holds the hearts, whatever their stars, and four stars or more', () => {
-    expect(isLikedBook({ favorite: true, rating: StarRating(3) })).toBe(true)
-    expect(isLikedBook({ rating: StarRating(4) })).toBe(true)
-    expect(isLikedBook({ rating: StarRating(5) })).toBe(true)
-    expect(isLikedBook({ rating: StarRating(3.5) })).toBe(false)
-    expect(isLikedBook({})).toBe(false)
-  })
-})
-
-describe('likedDateOf', () => {
-  test('counts on the day of the heart, else of the stars', () => {
-    expect(likedDateOf({ addedAt: day(1), ratedAt: day(3), favoritedAt: day(5) })).toEqual(day(5))
-    expect(likedDateOf({ addedAt: day(1), ratedAt: day(3) })).toEqual(day(3))
-  })
-
-  // Four stars given while cataloguing a book read years ago are not the latest.
-  test('counts on the finish day when the verdict came after it', () => {
-    expect(likedDateOf({ addedAt: day(8), finishedAt: day(1), ratedAt: day(8) })).toEqual(day(1))
-  })
-
-  test('falls back on the shelf day of a verdict with no date', () => {
-    expect(likedDateOf({ addedAt: day(2) })).toEqual(day(2))
-    expect(likedDateOf({ addedAt: day(2), finishedAt: day(4) })).toEqual(day(4))
   })
 })
 
@@ -495,6 +467,94 @@ describe('mergedRail', () => {
     )
 
     expect(rail.map(({ book }) => book.title)).toEqual(['New'])
+  })
+})
+
+describe('railByTurns', () => {
+  const liked = (title: string, ratedAt: Date) => ({
+    title,
+    status: 'read' as const,
+    addedAt: day(0),
+    ratedAt,
+  })
+
+  test('orders the kept books newest first while keeping every friend in the cut', () => {
+    const rail = railByTurns(
+      [
+        {
+          friendId: 'alice' as UserId,
+          books: [liked('A-old', day(20)), liked('A-new', day(25)), liked('A-mid', day(22))],
+        },
+        {
+          friendId: 'bob' as UserId,
+          books: [liked('B-new', day(18)), liked('B-old', day(10))],
+        },
+        {
+          friendId: 'carol' as UserId,
+          books: [liked('C-only', day(5))],
+        },
+      ],
+      railDates.liked,
+      10,
+    )
+
+    expect(rail.map(({ friendId, book }) => `${friendId}:${book.title}`)).toEqual([
+      'alice:A-new',
+      'alice:A-mid',
+      'alice:A-old',
+      'bob:B-new',
+      'bob:B-old',
+      'carol:C-only',
+    ])
+  })
+
+  test('never lets a friend who rated a shelf in one evening crowd the others out', () => {
+    const spree = Array.from({ length: 12 }, (_, index) => liked(`A${index + 1}`, day(10 + index)))
+    const rail = railByTurns(
+      [
+        { friendId: 'alice' as UserId, books: spree },
+        { friendId: 'carol' as UserId, books: [liked('C-older', day(2))] },
+      ],
+      railDates.liked,
+      10,
+    )
+
+    expect(rail).toHaveLength(10)
+    expect(rail[0]).toMatchObject({ friendId: 'alice', book: { title: 'A12' } })
+    expect(rail.at(-1)).toMatchObject({ friendId: 'carol', book: { title: 'C-older' } })
+  })
+
+  test('stops at the limit, keeping the most recent friends first', () => {
+    const rail = railByTurns(
+      [
+        { friendId: 'alice' as UserId, books: [liked('A1', day(10)), liked('A2', day(9))] },
+        { friendId: 'bob' as UserId, books: [liked('B1', day(20)), liked('B2', day(19))] },
+        { friendId: 'carol' as UserId, books: [liked('C1', day(15))] },
+      ],
+      railDates.liked,
+      2,
+    )
+
+    expect(rail.map(({ friendId, book }) => `${friendId}:${book.title}`)).toEqual([
+      'bob:B1',
+      'carol:C1',
+    ])
+  })
+
+  test('ignores empty shelves and orders a lone friend newest first', () => {
+    const rail = railByTurns(
+      [
+        { friendId: 'empty' as UserId, books: [] },
+        { friendId: 'alice' as UserId, books: [liked('Old', day(1)), liked('New', day(9))] },
+      ],
+      railDates.liked,
+      5,
+    )
+
+    expect(rail.map(({ friendId, book }) => `${friendId}:${book.title}`)).toEqual([
+      'alice:New',
+      'alice:Old',
+    ])
   })
 })
 

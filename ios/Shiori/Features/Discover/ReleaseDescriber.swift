@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// Whether the server said where a release is sold: not yet, never (the
+/// description failed), or yes, a store named or not.
+enum StoreAnswer: Sendable {
+    case waiting, failed, answered
+}
+
 /// Asks the server to describe a release when its page opens, and keeps the
 /// release it answers for the page to draw: the same record its list showed,
 /// completed. A release described already is not asked again. A page that
@@ -11,6 +17,7 @@ final class ReleaseDescriber {
     init(release: Release, describe: @escaping @Sendable () async throws -> Release) {
         self.release = release
         self.describeRelease = describe
+        storeAnswer = release.described ? .answered : .waiting
     }
 
     private let describeRelease: @Sendable () async throws -> Release
@@ -21,6 +28,8 @@ final class ReleaseDescriber {
     /// shows it, where announcing it on every opening made the bar flash.
     private(set) var isDescribing = false
     private var inFlight = false
+    /// What is known of where it is sold, which only the description may say.
+    private(set) var storeAnswer: StoreAnswer
 
     /// How long a call may run before the AI is said to be at work. A cached
     /// answer is back well within it; a model call never is.
@@ -41,9 +50,14 @@ final class ReleaseDescriber {
         defer { announce.cancel() }
         do {
             let answered = try await describeRelease()
-            withAnimation(.smooth) { release = answered }
+            withAnimation(.smooth) {
+                release = answered
+                storeAnswer = .answered
+            }
         } catch {
-            guard !isCancellation(error), (error as? APIError)?.opensSubscription != true else { return }
+            guard !isCancellation(error) else { return }
+            withAnimation(.smooth) { storeAnswer = .failed }
+            guard (error as? APIError)?.opensSubscription != true else { return }
             _ = reportError(error)
         }
     }

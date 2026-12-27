@@ -54,6 +54,9 @@ enum HomeAPI {
     /// A prompt turned down, or taken back: kept on the account, so it holds
     /// on every device.
     static func dismiss(_ prompt: HomePrompt, dismissed: Bool) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         let value: ShioriGraphQL.HomePrompt = switch prompt {
         case .audible: .audible
         case .kindle: .kindle
@@ -61,7 +64,10 @@ enum HomeAPI {
         }
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.DismissHomePromptMutation(prompt: .case(value), dismissed: dismissed)
+            mutation: ShioriGraphQL.DismissHomePromptMutation(prompt: .case(value), dismissed: dismissed),
+            // The hero shows it already: a reload would take the prompt off
+            // before its time to be taken back is up.
+            changesLibrary: false
         )
     }
 
@@ -70,7 +76,7 @@ enum HomeAPI {
     static func latestWishes() async throws -> LatestWishes {
         #if DEBUG
         if Showcase.isOn {
-            return Showcase.isLibraryEmpty ? LatestWishes() : .preview
+            return Showcase.isLibraryEmpty || Showcase.hasFewBooks ? LatestWishes() : .preview
         }
         #endif
         let data = try await GraphQLHelpers.fetch(
@@ -87,7 +93,7 @@ enum HomeAPI {
     /// rows and the editions awaited, in both formats.
     static func releaseSources() async throws -> HomeReleaseSources {
         #if DEBUG
-        if Showcase.isOn, Showcase.isLibraryEmpty {
+        if Showcase.isOn, Showcase.isLibraryEmpty || Showcase.hasFewBooks {
             let none = DiscoveryPage(rows: [], authors: [], unwatched: 0, followed: 0)
             return HomeReleaseSources(books: none, audiobooks: none, awaited: [])
         }
@@ -168,6 +174,7 @@ extension HomeAPI {
                 books: year.books.map { book in
                     var read = book.fragments.dashboardBookCard.asBook(status: .read)
                     read.genre = book.genre?.asDomain
+                    read.favorite = book.favorite ?? false
                     return read
                 }
             )

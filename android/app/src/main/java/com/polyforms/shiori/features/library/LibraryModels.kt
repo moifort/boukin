@@ -37,6 +37,8 @@ data class LibraryShelves(
     val narrators: List<NarratorRow> = emptyList(),
     /** How many accounts the reader scanned a post of. */
     val influencerCount: Int = 0,
+    /** "À partager": the lists a friend can be sent, never an empty one. Asked for the view without a pill alone. */
+    val shareLists: List<ShareListSummary> = emptyList(),
 ) {
     val isEmpty: Boolean get() = recent.isEmpty()
 
@@ -71,7 +73,13 @@ enum class BookShelf {
 }
 
 /** What a page of "Livres" asks the server for: the view it was opened in, and what its menu narrows it to — one status, the favourites. */
-data class ShelfQuery(val view: ShelvesView = ShelvesView(), val status: ReadingStatus? = null, val favorite: Boolean = false)
+data class ShelfQuery(
+    val view: ShelvesView = ShelvesView(),
+    val status: ReadingStatus? = null,
+    val favorite: Boolean = false,
+    /** Read for a message to send: the books marked "do not share" are left out. */
+    val shareable: Boolean = false,
+)
 
 data class LibraryPageResult(val books: List<Book>, val hasMore: Boolean)
 

@@ -12,6 +12,8 @@ struct UnownedBookActionsMenu<Extra: View>: View {
     var report: DataReportSubject? = nil
     /// Nil draws no "Retirer de la liste".
     var onRemoveFromList: (() async -> Void)? = nil
+    /// « Signaler une erreur » opened, or closed.
+    var onReporting: (Bool) -> Void = { _ in }
     /// What a page adds over the cover: a discovery's eye, when "Guetter"
     /// took its place in the hero.
     @ViewBuilder var extra: () -> Extra
@@ -44,6 +46,7 @@ struct UnownedBookActionsMenu<Extra: View>: View {
         .accessibilityLabel(Text("Plus d'actions"))
         .accessibilityIdentifier("unowned-menu")
         .dataReportSheet($reporting)
+        .onChange(of: reporting != nil) { _, isReporting in onReporting(isReporting) }
         // Attached to the menu, as a book's "Supprimer": the dialog rises from
         // the "…" that asked.
         .confirmationDialog(
@@ -65,9 +68,12 @@ extension UnownedBookActionsMenu where Extra == EmptyView {
     init(
         onChooseCover: (() -> Void)?,
         report: DataReportSubject? = nil,
-        onRemoveFromList: (() async -> Void)? = nil
+        onRemoveFromList: (() async -> Void)? = nil,
+        onReporting: @escaping (Bool) -> Void = { _ in }
     ) {
-        self.init(onChooseCover: onChooseCover, report: report, onRemoveFromList: onRemoveFromList) { EmptyView() }
+        self.init(
+            onChooseCover: onChooseCover, report: report, onRemoveFromList: onRemoveFromList, onReporting: onReporting
+        ) { EmptyView() }
     }
 }
 

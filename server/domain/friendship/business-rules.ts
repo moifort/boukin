@@ -3,6 +3,7 @@ import type { AuthorKey } from '~/domain/author/types'
 import {
   heartDateOf,
   lastActivityOf,
+  likedDateOf,
   outsideHeartedSagas,
   shelfDateOf,
   shelfKeyOf,
@@ -33,35 +34,6 @@ export const newestFavoritesFirst = <
   const heartedAt = (book: Favorite) => (heartDateOf(book) ?? lastActivityOf(book)).getTime()
   return [...favorites].sort((left, right) => heartedAt(right) - heartedAt(left))
 }
-
-/** The fewest stars that say a friend liked a book: four. Below the floor of
- *  their "Coups de cœur", which keeps only what they loved. */
-const LIKED_FLOOR = 4
-
-/** Whether a friend liked a book: hearted, or given four stars or more — on
- *  their own verdict alone, never the stars of its saga, as their covers draw
- *  it. */
-export const isLikedBook = (book: Pick<Book, 'favorite' | 'rating'>): boolean =>
-  book.favorite === true || (book.rating ?? 0) >= LIKED_FLOOR
-
-/** When a friend's liking counts: the day of the heart, else of the stars, or
- *  the day the book was finished when that is earlier, for the reason
- *  `heartDateOf` gives. A verdict given before its day was kept falls back on
- *  the book's shelf day. */
-export const likedDateOf = (
-  book: Pick<
-    Book,
-    | 'favoritedAt'
-    | 'ratedAt'
-    | 'addedAt'
-    | 'startedAt'
-    | 'finishedAt'
-    | 'listenedAt'
-    | 'currentPageAt'
-  >,
-): Date =>
-  heartDateOf({ favoritedAt: book.favoritedAt ?? book.ratedAt, finishedAt: book.finishedAt }) ??
-  shelfDateOf(book)
 
 /** The subgenre a saga is described by: the leading subgenre of the first
  *  volume that carries the saga's genre, so the pair reads as one description
@@ -335,8 +307,28 @@ export const mergedRail = <Item extends DatedBook>(
     )
     .slice(0, shown)
 
-/** A friend's one book of a list by `dateOf`, the most recent: what each rail
- *  of the friends' page shows of a friend when several are shown, so no
+/** Several friends' lists of one kind as one rail: takes turns across friends
+ *  up to `shown` so one active shelf never crowds the others out, then orders
+ *  the chosen books newest first by `dateOf`. */
+export const railByTurns = <Item extends DatedBook>(
+  lists: readonly { friendId: UserId; books: readonly Item[] }[],
+  dateOf: (book: Item) => Date | undefined,
+  shown: number,
+): ShelfEntry<Item>[] => {
+  const newestFirst = (left: Item, right: Item) =>
+    (dateOf(right)?.getTime() ?? 0) - (dateOf(left)?.getTime() ?? 0)
+  return lists
+    .flatMap(({ friendId, books }) =>
+      [...books].sort(newestFirst).map((book, turn) => ({ friendId, book, turn })),
+    )
+    .sort((left, right) => left.turn - right.turn || newestFirst(left.book, right.book))
+    .slice(0, shown)
+    .sort((left, right) => newestFirst(left.book, right.book))
+    .map(({ friendId, book }) => ({ friendId, book }))
+}
+
+/** A friend's one book of a list by `dateOf`, the most recent: what the
+ *  one-per-friend rails of the friends' page show when several are shown, so no
  *  friend fills a rail. Ties keep the list's own order. */
 export const mostRecentOf = <Item>(
   books: readonly Item[],

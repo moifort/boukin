@@ -1,5 +1,4 @@
 import type { KindleCredentials, KindleTitle } from 'kindle-api-ts'
-import { AdminCommand } from '~/domain/admin/command'
 import { AnalyticsUseCase } from '~/domain/analytics/use-case'
 import {
   kindleMoveOf,
@@ -83,11 +82,15 @@ export namespace KindleUseCase {
    *  identifiers, every stored field comes from Amazon through the mapping the
    *  preview used. A title already on the shelf is skipped however it was
    *  ticked, so a retry creates no duplicate. The dashboard is marked stale
-   *  before the first book lands; its next read rebuilds it. */
+   *  before the first book lands; its next read rebuilds it.
+   *
+   *  A title among `hiddenAsins` is catalogued not shared from its first write,
+   *  so no friend sees it between the import and a change of mind. */
   export const importBooks = async (
     userId: UserId,
     asins: readonly KindleAsin[],
     now = new Date(),
+    hiddenAsins: readonly KindleAsin[] = [],
   ): Promise<Book[] | 'not-connected'> => {
     const library = await fetchLibrary(userId)
     if (library === 'not-connected') return library
@@ -96,7 +99,7 @@ export namespace KindleUseCase {
     const wanted = new Set<string>(asins)
     // The preview's readings, from the shared store: the book written is the
     // one the reader ticked, not a second answer of the model.
-    const owned = await BookQuery.all(userId)
+    const owned = await BookQuery.shelf(userId)
     const reads = await readingsOf(titles, now)
     const chosen = toImportable(
       titles,
@@ -111,7 +114,7 @@ export namespace KindleUseCase {
     const runWrites = async () => {
       if (links.length > 0)
         await AnalyticsUseCase.whileStale(userId, () => linkAll(userId, links, now))
-      return catalogue(userId, chosen, now)
+      return catalogue(userId, chosen, now, new Set(hiddenAsins))
     }
     const imported =
       links.length + chosen.length > 0 ? await BookCommand.withLibraryWrites(userId, runWrites) : []
@@ -155,7 +158,7 @@ export namespace KindleUseCase {
 
     const [library, owned, removals] = await Promise.all([
       fetchLibrary(userId),
-      BookQuery.all(userId),
+      BookQuery.shelf(userId),
       BookQuery.syncRemovals(userId, 'kindle'),
     ])
     if (library === 'not-connected') return library
@@ -297,10 +300,16 @@ const catalogue = async (
   userId: UserId,
   chosen: readonly ImportableKindleBook[],
   now: Date,
+  hidden: ReadonlySet<KindleAsin> = new Set(),
 ): Promise<Book[]> => {
   const imported: Book[] = []
   if (chosen.length === 0) return imported
-  const named = await SeriesUseCase.filedAfterCatalogues(chosen.map(bookFrom))
+  const named = await SeriesUseCase.filedAfterCatalogues(
+    chosen.map((importable) => ({
+      ...bookFrom(importable),
+      hidden: hidden.has(importable.asin),
+    })),
+  )
   await AnalyticsUseCase.whileStale(userId, () =>
     BookCommand.withLibraryWrites(userId, () =>
       bulkSave(named, async (book) => {
@@ -423,17 +432,13 @@ const readingsOf = async (
   const answers = await Promise.all(
     batches.map(async (batch) => {
       try {
-        const { value, usage } = await readTitles(
+        const { value } = await readTitles(
           batch.map((title) => ({
             asin: title.asin,
             title: title.title,
             author: title.authors[0],
           })),
         )
-        if (usage)
-          await AdminCommand.recordEnrichmentUsage(usage).catch((error) =>
-            logger.warn('Kindle title reading usage could not be recorded', { error }),
-          )
         return value.books ?? []
       } catch (error) {
         // A caller without Premium is refused the model: its titles fall back on the

@@ -41,12 +41,6 @@
  "%@ a terminé": {
   "en": "%@ finished it"
  },
- "%@ brut": {
-  "en": "%@ gross"
- },
- "%@ d'infra": {
-  "en": "%@ of infra"
- },
  "%@ et %@": {
   "fr": "%1$@ et %2$@",
   "en": "%1$@ and %2$@"
@@ -125,10 +119,6 @@
  },
  "%@ vous le conseillent": {
   "en": "%@ recommend it to you"
- },
- "%@ vs %@": {
-  "fr": "%1$@ vs %2$@",
-  "en": "%1$@ vs %2$@"
  },
  "%@ · %@": {
   "fr": "%1$@ · %2$@",
@@ -262,6 +252,10 @@
  "%lld livres notés": {
   "en": "%lld books rated"
  },
+ "%lld livres sur %lld": {
+  "fr": "%#@held@ sur %2$lld",
+  "en": "%#@held@ of %2$lld"
+ },
  "%lld livres trouvés": {
   "en": {
    "one": "%lld book found",
@@ -383,9 +377,6 @@
  "%lldmin": {
   "en": "%lldmin"
  },
- "+%lld ce mois": {
-  "en": "+%lld this month"
- },
  "+%lld pages": {
   "en": "+%lld pages"
  },
@@ -458,14 +449,14 @@
  "Action impossible": {
   "en": "Couldn't do that"
  },
+ "Activer les alertes": {
+  "en": "Turn on alerts"
+ },
  "Activer les notifications": {
   "en": "Turn On Notifications"
  },
  "Activité des amis": {
   "en": "Friends' activity"
- },
- "Actualisation": {
-  "en": "Refreshed"
  },
  "Actuel": {
   "en": "Current"
@@ -475,9 +466,6 @@
  },
  "Adamsberg": {
   "en": "Adamsberg"
- },
- "Admin": {
-  "en": "Admin"
  },
  "Adoré": {
   "en": "Loved"
@@ -493,6 +481,9 @@
  },
  "Afficher à nouveau": {
   "en": "Show again"
+ },
+ "Agrandit les couvertures de l’année": {
+  "en": "Enlarges the year’s covers"
  },
  "Ajout impossible": {
   "en": "Couldn’t add"
@@ -532,6 +523,9 @@
  },
  "Ajouté": {
   "en": "Added"
+ },
+ "Ajouté aux envies en livre audio, il prévient le jour de sa sortie.": {
+  "en": "Added to the wish list as an audiobook, it sends an alert the day it is out."
  },
  "Ajouté hier": {
   "en": "Yesterday"
@@ -683,9 +677,6 @@
  "Aucun influenceur préféré": {
   "en": "No favorite influencers"
  },
- "Aucun jour facturé": {
-  "en": "No billed day"
- },
  "Aucun livre": {
   "en": "No books"
  },
@@ -793,9 +784,6 @@
  },
  "Aucune lecture en cours": {
   "en": "No book in progress"
- },
- "Aucune session": {
-  "en": "No sessions"
  },
  "Aucune sortie datée": {
   "en": "No upcoming release dates"
@@ -986,9 +974,6 @@
  "Carl": {
   "en": "Carl"
  },
- "Catalogue des sagas": {
-  "en": "Saga catalogue"
- },
  "Catalogue provisoire, dessiné d'après le nombre de tomes que vous avez indiqué.": {
   "en": "Provisional catalogue, drawn from the number of volumes you entered."
  },
@@ -1009,6 +994,9 @@
  },
  "Ce livre n'est plus partagé.": {
   "en": "This book is no longer shared."
+ },
+ "Ce livre s'écoute directement dans Boukin, et reprend là où il s'était arrêté sur Audible.": {
+  "en": "This book plays right in Boukin, and picks up where it stopped on Audible."
  },
  "Ce qu'on vous a écrit ou dit…": {
   "en": "What they wrote or said…"
@@ -1151,6 +1139,9 @@
  "Cocher": {
   "en": "Tick"
  },
+ "Coché en tête du menu, il cache aux amis le livre ajouté.": {
+  "en": "Ticked at the top of the menu, it hides the added book from friends."
+ },
  "Coller l'adresse d'une image": {
   "en": "Paste the address of an image"
  },
@@ -1204,6 +1195,9 @@
  },
  "Complété": {
   "en": "Completed"
+ },
+ "Compris": {
+  "en": "Got it"
  },
  "Compte": {
   "en": "Account"
@@ -1342,20 +1336,11 @@
  "Coups de cœur": {
   "en": "Favorites"
  },
- "Coups de cœur des amis": {
-  "en": "Friends' favorites"
- },
  "Couverture": {
   "en": "Cover"
  },
  "Couvertures et séries": {
   "en": "Covers and series"
- },
- "Coût du mois": {
-  "en": "Cost this month"
- },
- "Coûts par jour": {
-  "en": "Costs per day"
  },
  "Critiques": {
   "en": "Reviews"
@@ -1401,12 +1386,6 @@
  },
  "Dates de lecture": {
   "en": "Reading dates"
- },
- "De vos auteurs": {
-  "en": "From your authors"
- },
- "De votre bibliothèque": {
-  "en": "From your library"
  },
  "Demain": {
   "en": "Tomorrow"
@@ -1458,6 +1437,10 @@
  },
  "Des découvertes sur mesure": {
   "en": "Discoveries made for you"
+ },
+ "Des lectures choisies d'après vos goûts, chaque mois, dès que la bibliothèque compte %lld livres.": {
+  "fr": "Des lectures choisies d'après vos goûts, chaque mois, dès que la bibliothèque compte %lld livres.",
+  "en": "Books picked to your taste, every month, once the library holds %lld books."
  },
  "Descendre": {
   "en": "Move Down"
@@ -1597,6 +1580,9 @@
  "Elizabeth Bennet": {
   "en": "Elizabeth Bennet"
  },
+ "En 12 mois": {
+  "en": "In 12 months"
+ },
  "En commun": {
   "en": "Mutual"
  },
@@ -1610,6 +1596,9 @@
   "fr": "En cours · %1$lld sur %2$lld",
   "en": "Reading · %1$lld of %2$lld"
  },
+ "En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.": {
+  "en": "As an Amazon Associate I earn from qualifying purchases."
+ },
  "En vue": {
   "en": "In sight"
  },
@@ -1621,9 +1610,6 @@
  },
  "Enregistrer": {
   "en": "Save"
- },
- "Enrichissement des scans": {
-  "en": "Scan enrichment"
  },
  "Entre deux lectures": {
   "en": "Between two books"
@@ -1663,15 +1649,6 @@
  },
  "Exporter ma bibliothèque": {
   "en": "Export my library"
- },
- "Facturation indisponible": {
-  "en": "Billing unavailable"
- },
- "Facture, comptes et sessions": {
-  "en": "Bill, accounts and sessions"
- },
- "Facturé jusqu'au %@": {
-  "en": "Billed until %@"
  },
  "Fantastique": {
   "en": "Fantasy"
@@ -1742,17 +1719,11 @@
  "Gaston Lagaffe": {
   "en": "Gaston Lagaffe"
  },
- "Gemini": {
-  "en": "Gemini"
- },
- "Gemini / Infra": {
-  "en": "Gemini / Infra"
- },
- "Gemini du mois": {
-  "en": "Gemini this month"
- },
  "Genre": {
   "en": "Genre"
+ },
+ "Genre indisponible": {
+  "en": "Genre unavailable"
  },
  "Genres": {
   "en": "Genres"
@@ -1969,9 +1940,6 @@
  "Importé le": {
   "en": "Imported on"
  },
- "Importés de Goodreads": {
-  "en": "Imported from Goodreads"
- },
  "Impossible d'enregistrer": {
   "en": "Couldn’t save"
  },
@@ -2001,9 +1969,6 @@
  },
  "Informations fausses": {
   "en": "Wrong details"
- },
- "Infra": {
-  "en": "Infra"
  },
  "Initiales": {
   "en": "Initials"
@@ -2070,9 +2035,6 @@
  },
  "Jeunesse": {
   "en": "Children’s books"
- },
- "Jour": {
-  "en": "Day"
  },
  "Jour J": {
   "en": "Today"
@@ -2227,8 +2189,11 @@
  "Le livre apparaît sur son accueil.": {
   "en": "The book shows on their home screen."
  },
- "Le livre vous intéresse finalement": {
-  "en": "The book interests you after all"
+ "Le menu guette l'édition audio et prévient le jour de sa sortie.": {
+  "en": "The menu watches for the audiobook and sends an alert the day it is out."
+ },
+ "Le menu guette la traduction et prévient le jour de sa sortie.": {
+  "en": "The menu watches for the English edition and sends an alert the day it is out."
  },
  "Le même : votre livre prend la note et la date de Goodreads.": {
   "en": "The same: your book takes the Goodreads rating and date."
@@ -2327,6 +2292,9 @@
  "Les livres en double avec Audible ou Kindle restent une seule fiche.": {
   "en": "Books you also have on Audible or Kindle stay one record."
  },
+ "Les livres les mieux notés du genre s'afficheront ici.": {
+  "en": "The genre's best-rated books will show here."
+ },
  "Les livres que vous aimez s'afficheront ici.": {
   "en": "The books you love will show here."
  },
@@ -2365,6 +2333,9 @@
  },
  "Ligne %lld": {
   "en": "Row %lld"
+ },
+ "Liker pour voir leurs sorties": {
+  "en": "Like to see their releases"
  },
  "Lilas": {
   "en": "Lilac"
@@ -2516,6 +2487,9 @@
  "Marvin": {
   "en": "Marvin"
  },
+ "Masqué": {
+  "en": "Hidden"
+ },
  "Matilda": {
   "en": "Matilda"
  },
@@ -2609,9 +2583,6 @@
  "Mélanger la pile": {
   "en": "Shuffle reading list"
  },
- "Métriques indisponibles": {
-  "en": "Metrics unavailable"
- },
  "Même livre": {
   "en": "Same book"
  },
@@ -2680,6 +2651,9 @@
  },
  "Ne ratez plus jamais le prochain tome": {
   "en": "Never miss the next volume again"
+ },
+ "Ne rien partager": {
+  "en": "Share nothing"
  },
  "Nemo": {
   "en": "Nemo"
@@ -2844,6 +2818,9 @@
  "Ouvre le lecteur": {
   "en": "Opens the player"
  },
+ "Ouvre une recherche sur le web": {
+  "en": "Opens a web search"
+ },
  "Ouvrez Boukin pour retrouver vos livres.": {
   "en": "Open Boukin to see your books."
  },
@@ -2914,8 +2891,14 @@
  "Partager": {
   "en": "Share"
  },
+ "Partager : %@": {
+  "en": "Share: %@"
+ },
  "Partager avec un ami": {
   "en": "Share with a friend"
+ },
+ "Partenaire Amazon": {
+  "en": "Amazon Associate"
  },
  "Parution": {
   "en": "Published"
@@ -2926,19 +2909,28 @@
  "Pas de connexion internet. Réessayez une fois en ligne.": {
   "en": "No internet connection. Try again once you're online."
  },
- "Pas encore": {
-  "en": "Not yet"
- },
  "Pas encore activées sur cet iPhone": {
   "en": "Not turned on on this iPhone yet"
  },
  "Pas encore annoncé": {
   "en": "Not announced yet"
  },
+ "Pas encore de classement": {
+  "en": "No ranking yet"
+ },
  "Pas encore en audio": {
   "en": "Not yet in audio"
  },
+ "Pas encore en audio ?": {
+  "en": "Not on audio yet?"
+ },
+ "Pas encore en français ?": {
+  "en": "Not in English yet?"
+ },
  "Pas encore paru": {
+  "en": "Not out yet"
+ },
+ "Pas encore sortis": {
   "en": "Not out yet"
  },
  "Pas intéressé": {
@@ -2946,6 +2938,9 @@
  },
  "Pas mal, %@/5": {
   "en": "It was okay, %@/5"
+ },
+ "Pas sur Audible": {
+  "en": "Not on Audible"
  },
  "Passer à Audible": {
   "en": "Skip to Audible"
@@ -3039,6 +3034,9 @@
  },
  "Populaire · %@": {
   "en": "Popular · %@"
+ },
+ "Populaires": {
+  "en": "Popular"
  },
  "Populaires d'%@": {
   "en": "Popular in %@"
@@ -3226,12 +3224,6 @@
  "Rechercher une série": {
   "en": "Search for a series"
  },
- "Recherches Google": {
-  "en": "Google searches"
- },
- "Recherches Google par étape": {
-  "en": "Google searches by step"
- },
  "Recherches récentes": {
   "en": "Recent searches"
  },
@@ -3340,9 +3332,6 @@
  "Revenir à « À lire » efface les dates de lecture et la progression à l'enregistrement.": {
   "en": "Going back to “To read” clears the reading dates and the progress when you save."
  },
- "Revenus Premium": {
-  "en": "Premium revenue"
- },
  "Rien d'ouvert": {
   "en": "Nothing open"
  },
@@ -3388,14 +3377,14 @@
  "Récemment ajoutés": {
   "en": "Recently added"
  },
- "Récemment disponibles": {
-  "en": "Recently available"
- },
  "Récents": {
   "en": "Recent"
  },
  "Réduire": {
   "en": "Show less"
+ },
+ "Réduit les couvertures de l’année": {
+  "en": "Shrinks the year’s covers"
  },
  "Réessayer": {
   "en": "Try again"
@@ -3481,9 +3470,6 @@
  "Scanné": {
   "en": "Scanned"
  },
- "Scannés": {
-  "en": "Scanned"
- },
  "Scans": {
   "en": "Scans"
  },
@@ -3501,18 +3487,6 @@
  },
  "Se poursuit en arrière-plan": {
   "en": "Continuing in the background"
- },
- "Servis par le cache": {
-  "en": "Served from cache"
- },
- "Sessions": {
-  "en": "Sessions"
- },
- "Sessions indisponibles": {
-  "en": "Sessions unavailable"
- },
- "Sessions par jour": {
-  "en": "Sessions per day"
  },
  "Seulement un fichier, que vous choisissez : votre compte Goodreads reste tel quel.": {
   "en": "Just a file, which you choose: your Goodreads account stays as it is."
@@ -3610,6 +3584,12 @@
  "Suivre": {
   "en": "Follow"
  },
+ "Suivre cet auteur": {
+  "en": "Follow this author"
+ },
+ "Suivre cette voix": {
+  "en": "Follow this voice"
+ },
  "Suivre à nouveau": {
   "en": "Follow again"
  },
@@ -3645,6 +3625,9 @@
  },
  "Sur sa pile": {
   "en": "On their pile"
+ },
+ "Sur une couverture, il permet de noter, d'aimer ou d'ouvrir la série.": {
+  "en": "On a cover, it offers to rate, favorite or open the series."
  },
  "Surtout %@": {
   "en": "Mostly %@"
@@ -3699,6 +3682,9 @@
  },
  "Série notée %@": {
   "en": "Series rated %@"
+ },
+ "Série suivie": {
+  "en": "Series followed"
  },
  "Séries": {
   "en": "Series"
@@ -3821,6 +3807,9 @@
  "Tomes de la série en chargement": {
   "en": "Series volumes loading"
  },
+ "Toucher ces chiffres ouvre les années de lecture et les genres.": {
+  "en": "Tapping these figures opens the years of reading and the genres."
+ },
  "Touchez l'étoile sélectionnée pour retirer la note.": {
   "en": "Tap the selected star to remove the rating."
  },
@@ -3878,6 +3867,9 @@
  "Toutes les photos": {
   "en": "All photos"
  },
+ "Toutes les statistiques": {
+  "en": "All the statistics"
+ },
  "Toutes vos séries sont suivies.": {
   "en": "All your series are followed."
  },
@@ -3920,8 +3912,20 @@
  "Un ami vous a ouvert sa bibliothèque. Collez son lien pour voir ses livres, et qu'il voie les vôtres.": {
   "en": "A friend has opened their library to you. Paste their link to see their books, and let them see yours."
  },
+ "Un appui long": {
+  "en": "Touch and hold"
+ },
+ "Un cadenas fermé cache le livre aux amis. Le menu les ferme tous.": {
+  "en": "A closed lock hides the book from friends. The menu closes them all."
+ },
  "Un champ vidé est effacé.": {
   "en": "A cleared field is erased."
+ },
+ "Un cœur, et ses prochains enregistrements apparaissent dans Découvrir.": {
+  "en": "Tap the heart, and their next recordings show up in Discover."
+ },
+ "Un cœur, et ses prochains livres apparaissent dans Découvrir.": {
+  "en": "Tap the heart, and their next books show up in Discover."
  },
  "Un export plus récent ajoute vos nouveaux livres et met à jour statuts, notes et dates, sans créer de doublon.": {
   "en": "A newer export adds your new books and updates statuses, ratings and dates, without duplicates."
@@ -3944,6 +3948,9 @@
  "Un titre, l'IA cherche le reste": {
   "en": "A title, AI finds the rest"
  },
+ "Une alerte annonce la sortie du prochain tome. La cloche l'arrête.": {
+  "en": "An alert announces the next volume. The bell turns it off."
+ },
  "Une couverture ou une étagère en photo, autant que vous voulez : résumé, série et couverture.": {
   "en": "A cover or a shelf in a photo, as much as you like: summary, series and cover."
  },
@@ -3958,9 +3965,6 @@
  },
  "Une île, un meurtre et 107 heures pour sauver les derniers humains.": {
   "en": "An island, a murder and 107 hours to save the last people on Earth."
- },
- "Utilisateurs": {
-  "en": "Users"
  },
  "Vaelin Al Sorna": {
   "en": "Vaelin Al Sorna"
@@ -4054,6 +4058,9 @@
  },
  "Vos livres de %@ arrivent": {
   "en": "Your %@ books are on their way"
+ },
+ "Vos livres du mois": {
+  "en": "Your books of the month"
  },
  "Vos livres d’%@ arrivent": {
   "en": "Your %@ books are on their way"
@@ -4292,6 +4299,12 @@
  "livre": {
   "en": "book"
  },
+ "livre audio": {
+  "en": "audiobook"
+ },
+ "livre lu": {
+  "en": "book read"
+ },
  "livre lu en %@": {
   "en": "book read in %@"
  },
@@ -4347,6 +4360,9 @@
  "sur %@ · étape %lld sur %lld": {
   "fr": "sur %1$@ · étape %2$lld sur %3$lld",
   "en": "on %@ · step %lld of %lld"
+ },
+ "sur %lld": {
+  "en": "of %lld"
  },
  "sur **%lld** pages": {
   "en": "of **%lld** pages"
@@ -4411,6 +4427,9 @@
  "À paraître": {
   "en": "Coming soon"
  },
+ "À partager": {
+  "en": "To share"
+ },
  "À suivre": {
   "en": "Up Next"
  },
@@ -4425,6 +4444,9 @@
  },
  "À écouter": {
   "en": "To listen"
+ },
+ "À écouter ici": {
+  "en": "Listen right here"
  },
  "Ça m'intéresse finalement": {
   "en": "Interested after all"
@@ -4516,8 +4538,5 @@
  },
  "−%@": {
   "en": "−%@"
- },
- "≈ %@ fin de mois": {
-  "en": "≈ %@ by month end"
  }
 }

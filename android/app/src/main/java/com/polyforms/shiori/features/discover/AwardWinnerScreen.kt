@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.discover
 
+import androidx.compose.runtime.rememberUpdatedState
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +36,9 @@ class AwardWinnerViewModel(val winner: AwardWinner, private val client: Discover
 
     /** The winner as its list drew it, then as the server described it. */
     val shown: Book get() = describer.release.book("award-${winner.id}")
+
+    /** Where it is ordered, which its description may only bring. */
+    val storeURL: String? get() = describer.release.storeURL
     val isDescribing: Boolean get() = describer.isDescribing
     val releaseKey: String get() = describer.release.key
 
@@ -104,6 +110,8 @@ fun AwardWinnerScreen(
     others: List<AwardWinner> = emptyList(),
     client: DiscoverClient = DiscoverClient.live,
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
+    /** Turned down, or taken back: the list that opened it follows, out of sight behind the page. */
+    onTurnedDown: (Boolean) -> Unit = {},
 ) {
     val viewModel = remember(winner.id) { AwardWinnerViewModel(winner, client) }
     val choices = remember { DiscoveryChoices() }
@@ -111,12 +119,29 @@ fun AwardWinnerScreen(
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    // Asks the server. A refusal turned down once the page has closed by itself still gives the book
+    // back to the list that opened it.
+    val told by rememberUpdatedState(onTurnedDown)
+    val choose: suspend (AwardWinner, DiscoveryChoice) -> Boolean = { item, choice ->
+        val taken = viewModel.choose(item, choice)
+        if (!taken && choice == DiscoveryChoice.NotInterested) told(false)
+        taken
+    }
+    val isTurnedDown = choices.isTurnedDown(viewModel.winner)
+    var wasTurnedDown by remember { mutableStateOf(isTurnedDown) }
+    LaunchedEffect(isTurnedDown) {
+        if (wasTurnedDown != isTurnedDown) told(isTurnedDown)
+        wasTurnedDown = isTurnedDown
+    }
+    DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
     AwardWinnerPage(
         winner = viewModel.winner,
         shown = viewModel.shown,
+        storeURL = viewModel.storeURL,
         isDescribing = viewModel.isDescribing,
         choices = choices,
-        onChoice = viewModel::choose,
+        isCovered = choosesCover,
+        onChoice = choose,
         others = others.filter { it.id != viewModel.winner.id },
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
@@ -130,6 +155,7 @@ fun AwardWinnerScreen(
             is AwardWinnerAction.OpenSagaVolume -> viewModel.saga.open(ReleaseSaga.Destination.Volume(action.book), navigator)
             is AwardWinnerAction.OpenSagaLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
         }
+    }
     }
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)

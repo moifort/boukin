@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.polyforms.shiori.shared.components.molecules.Hiding
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -82,16 +86,21 @@ sealed interface AwardWinnerAction {
  * One winner, in the suggestion's page's grammar: the hero over the cover's colours, the prize
  * between its laurels over the title and the white "+ Ajouter" and closed eye under it, then the
  * summary once written, the facts as tiles and the other winners as posters. "+ Ajouter" adds,
- * wishes for or awaits it, one action at a time; the eye turns it down, black and white. The page
- * stays open on the choice, which the same button takes back.
+ * wishes for or awaits it, one action at a time; the eye turns it down, black and white, and the
+ * page closes unless it is taken back in time. It stays open on any other choice, which the same
+ * button takes back.
  */
 @Composable
 fun AwardWinnerPage(
     winner: AwardWinner,
     /** The winner once described, as a book's page draws it. */
     shown: Book,
+    /** Where it is ordered, as its description left it; null draws no store. */
+    storeURL: String?,
     isDescribing: Boolean,
     choices: DiscoveryChoices,
+    /** A sheet of the screen's over the page: the eye's fill waits. */
+    isCovered: Boolean = false,
     /** Asks the server, and says whether it took the choice. */
     onChoice: suspend (AwardWinner, DiscoveryChoice) -> Boolean,
     /** The winners listed beside it. */
@@ -108,6 +117,7 @@ fun AwardWinnerPage(
     fun act(action: AwardWinnerAction) {
         scope.launch { onAction(action) }
     }
+    var isReporting by remember { mutableStateOf(false) }
     val isTurnedDown = choices.isTurnedDown(winner)
     // Said on the detail line: when an edition announced comes out, where it stands once a reader
     // awaited it and it was looked up, else the year it came out.
@@ -131,7 +141,14 @@ fun AwardWinnerPage(
                     if (winner.inLibrary == true && choices.mark(winner) == null) {
                         OwnedCapsule(size = AddMenuSize.PAGE)
                     } else {
-                        DiscoveryButtons(winner, choices, onChoice, look = DiscoveryAddLook.FULL)
+                        DiscoveryButtons(
+                        winner,
+                        choices,
+                        onChoice,
+                        look = DiscoveryAddLook.FULL,
+                        // Not taken back in time: the page closes on its own.
+                        hiding = Hiding(isShown = !isCovered && !isReporting) { act(AwardWinnerAction.Close) },
+                    )
                     }
                 }
             }
@@ -165,7 +182,7 @@ fun AwardWinnerPage(
                     // The book's own facts, the ones the page's description fills in, and only once known.
                     val order = listOf("publisher", "pageCount", "duration", "genre")
                     val facts = shown.readOnlyFactTiles.filter { it.id in order && it.value != null }.sortedBy { order.indexOf(it.id) }
-                    val link = winner.storeURL?.let { url ->
+                    val link = storeURL?.let { url ->
                         if (winner.format == ReleaseFormat.AUDIOBOOK) FactLink("audible", L("Écouter sur Audible"), R.drawable.audible_logo, url) else FactLink("amazon", L("Voir sur Amazon"), R.drawable.amazon_logo, url)
                     }
                     FactGrid(listOf(FactGroup(original + prize + facts)), listOfNotNull(link))
@@ -179,7 +196,7 @@ fun AwardWinnerPage(
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
         ScreenBar {
-            UnownedBookActionsMenu(book = shown, onChooseCover = { act(AwardWinnerAction.ChooseCover) })
+            UnownedBookActionsMenu(book = shown, onChooseCover = { act(AwardWinnerAction.ChooseCover) }, onReporting = { isReporting = it })
         }
         GeneratingPillHost(isDescribing)
     }
@@ -189,5 +206,5 @@ fun AwardWinnerPage(
 @Composable
 private fun AwardWinnerPagePreview() = PreviewSurface {
     val winner = DiscoverFixtures.awardWinner
-    AwardWinnerPage(winner, winner.release.describedForPreview.book("award-preview"), isDescribing = false, remember { DiscoveryChoices() }, { _, _ -> true }, others = listOf(DiscoverFixtures.goncourtWinner)) {}
+    AwardWinnerPage(winner, winner.release.describedForPreview.book("award-preview"), winner.storeURL, isDescribing = false, remember { DiscoveryChoices() }, onChoice = { _, _ -> true }, others = listOf(DiscoverFixtures.goncourtWinner)) {}
 }

@@ -47,13 +47,10 @@ enum HomeAction {
     case unseeRelease(HomeRelease)
     /// A hero prompt's button: the connection or the invitation.
     case openPrompt(HomePrompt)
-    /// A hero prompt turned down, or taken back.
-    case dismissPrompt(HomePrompt)
-    case undismissPrompt(HomePrompt)
     /// A friend's recommendation, opened from the hero.
     case openRecommendation(ReceivedRecommendation)
-    /// A friend's recommendation turned down from the hero's eye, or taken back.
-    case dismissRecommendation(ReceivedRecommendation, Bool)
+    /// A hero page turned down and not taken back in time: it leaves the line.
+    case hideFromHero(HomeHeroItem)
 }
 
 /// The home screen in the TV app's grammar: a hero with the month's discovery
@@ -114,6 +111,11 @@ struct HomePage: View {
     /// A choice from a friend's recommendation's "+ Ajouter", or nil when it
     /// is taken back. Answers whether the server took it.
     var onTakeRecommendation: (ReceivedRecommendation, RecommendationTake?) async -> Bool = { _, _ in true }
+    /// The closed eye on a recommendation: turned down, or taken back.
+    /// Answers whether the server took it.
+    var onDismissRecommendation: (ReceivedRecommendation, Bool) async -> Bool = { _, _ in true }
+    /// The closed eye on a prompt, as on a recommendation.
+    var onDismissPrompt: (HomePrompt, Bool) async -> Bool = { _, _ in true }
     /// A choice from a release's "+ Ajouter", or nil when its capsule takes
     /// it back: answers whether the server took it.
     var onTakeRelease: (HomeRelease, RecommendationTake?) async -> Bool = { _, _ in true }
@@ -173,15 +175,16 @@ struct HomePage: View {
                         onUnseeRelease: { onAction(.unseeRelease($0)) },
                         onTakeRelease: onTakeRelease,
                         onOpenAuthor: { onAction(.openAuthor($0)) },
+                        onScanShelf: { onAction(.scanShelf) },
                         onRate: { onAction(.showLibrary(LibraryRequest(filter: .status(.read)))) },
                         lastFinished: dashboard.lastFinished,
                         onRateBook: { onAction(.rateLastFinished($0, $1)) },
                         onPrompt: { onAction(.openPrompt($0)) },
-                        onDismissPrompt: { onAction(.dismissPrompt($0)) },
-                        onUndismissPrompt: { onAction(.undismissPrompt($0)) },
+                        onDismissPrompt: onDismissPrompt,
                         onOpenRecommendation: { onAction(.openRecommendation($0)) },
                         onTakeRecommendation: onTakeRecommendation,
-                        onDismissRecommendation: { onAction(.dismissRecommendation($0, $1)) },
+                        onDismissRecommendation: onDismissRecommendation,
+                        onHidden: { onAction(.hideFromHero($0)) },
                         backdropCover: dashboard.leadCoverURL,
                         discoveryMonth: discoveries?.month ?? MonthlyDiscoveries.month(of: today),
                         pull: pull,
@@ -307,6 +310,7 @@ struct HomePage: View {
             discoveries: shownDiscoveries,
             popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
+            selectionGoal: discoveries?.selectionGoal,
             seen: seenReleases,
             told: heroFocus,
             prompt: prompt,
@@ -344,6 +348,7 @@ struct HomePage: View {
             discoveries: discoveries?.shownOnHome ?? [],
             popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
+            selectionGoal: discoveries?.selectionGoal,
             seen: seenReleases,
             told: heroFocus,
             prompt: prompt,
@@ -373,6 +378,8 @@ struct HomePage: View {
         ) {
             onAction(.showStatistics)
         }
+        // Before the first book read, the statistics have nothing to show.
+        .discoveryTipTarget(dashboard.readCount > 0 ? [.statistics] : [])
     }
 
     // MARK: - Rows
@@ -466,7 +473,7 @@ struct HomePage: View {
         }
     }
 
-    /// The wishlist's last added, as its own "Récemment ajoutés": wishes and
+    /// The wishlist's last added, as its "Livres" lists them: wishes and
     /// editions awaited together, out or not, the latest first, each under
     /// where it came from — the friend, the award, "Découverte" — or an
     /// edition announced under its day. One not to be had yet is greyed.
@@ -743,9 +750,18 @@ extension MonthlyDiscoveries {
     }
 
     /// The month, when nothing on the shelf is rated and so no selection is
-    /// made: the carousel closes on the page that asks for a rating.
+    /// made: the carousel closes on the page that asks for a rating. Not
+    /// while books are missing too: they come first.
     var needsRatingsMonth: String? {
-        needsRatings && status != .ready ? month : nil
+        needsRatings && booksNeeded == 0 && status != .ready ? month : nil
+    }
+
+    /// How far a shelf just begun is from the month's selection, which takes
+    /// a few books. Nil once it holds enough, and for an empty one, which its
+    /// own welcome greets.
+    var selectionGoal: SelectionGoal? {
+        guard booksNeeded > 0, booksNeeded < booksRequired, status != .ready else { return nil }
+        return SelectionGoal(month: month, held: booksRequired - booksNeeded, required: booksRequired)
     }
 }
 
@@ -892,6 +908,19 @@ extension Dashboard {
             dashboard: .preview,
             discoveries: MonthlyDiscoveries(
                 month: MonthlyDiscoveries.month(of: .now), status: .none, suggestions: [], needsRatings: true
+            ),
+            isCompact: true
+        ) { _ in }
+    }
+}
+
+#Preview("A few books, phone") {
+    NavigationStack {
+        HomePage(
+            dashboard: .preview,
+            discoveries: MonthlyDiscoveries(
+                month: MonthlyDiscoveries.month(of: .now), status: .none, suggestions: [],
+                booksNeeded: 3, booksRequired: 10
             ),
             isCompact: true
         ) { _ in }

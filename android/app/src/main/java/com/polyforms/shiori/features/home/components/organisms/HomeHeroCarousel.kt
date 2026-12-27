@@ -1,5 +1,21 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.scale
+import com.polyforms.shiori.features.home.HeroTakes
+import com.polyforms.shiori.features.home.SelectionGoal
+import com.polyforms.shiori.features.news.components.pages.popularTitle
+import com.polyforms.shiori.shared.components.atoms.WishlistLine
+import com.polyforms.shiori.shared.components.molecules.AddMenuLeaving
+import com.polyforms.shiori.shared.components.molecules.Hiding
+import com.polyforms.shiori.shared.components.molecules.PageDots
+import com.polyforms.shiori.shared.components.styles.reduceMotion
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import com.polyforms.shiori.features.home.awaitedState
 import com.polyforms.shiori.features.home.draft
 import com.polyforms.shiori.features.home.takenFormats
@@ -14,7 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalWindowInfo
 import com.polyforms.shiori.features.friends.ReceivedRecommendation
 import androidx.compose.ui.graphics.graphicsLayer
 import com.polyforms.shiori.shared.components.molecules.AddMenuButton
@@ -31,7 +46,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.onClick
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
@@ -53,7 +67,6 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,12 +80,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -107,7 +116,6 @@ import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.ReleaseDateText
 import com.polyforms.shiori.shared.book.CoverBackdrop
 import com.polyforms.shiori.shared.components.atoms.CoverTags
-import com.polyforms.shiori.shared.components.atoms.HeroProminentButton
 import com.polyforms.shiori.shared.components.atoms.OutlinedTag
 import com.polyforms.shiori.shared.components.atoms.coverTagsAreEmpty
 import com.polyforms.shiori.shared.components.molecules.ReleaseDateBadge
@@ -145,8 +153,9 @@ sealed interface RecommendationTake {
 }
 
 /**
- * One page of the Home hero: a release, a discovery, the page that asks for a rating, or, last,
- * one thing the reader has not set up yet: Audible, Kindle or a first friend.
+ * One page of the Home hero: a release, a discovery, the page that shows how far a shelf just begun
+ * is from its first selection, the page that asks for a rating, or, last, one thing the reader has
+ * not set up yet: Audible, Kindle or a first friend.
  */
 sealed interface HomeHeroItem {
     val id: String
@@ -168,6 +177,12 @@ sealed interface HomeHeroItem {
         override val id: String get() = "needs-ratings-$month"
     }
 
+    /** Too few books on the shelf for a selection yet: what it will bring, and how many are missing. */
+    data class FewBooks(val goal: SelectionGoal) : HomeHeroItem {
+        // Not by its count, which moves in place as books are added.
+        override val id: String get() = "few-books-${goal.month}"
+    }
+
     /** Something to set up, after every other page. */
     data class Prompt(val prompt: HomePrompt) : HomeHeroItem {
         override val id: String get() = "prompt-${prompt.name.lowercase()}"
@@ -177,10 +192,13 @@ sealed interface HomeHeroItem {
         const val RELEASE_WINDOW = 6
         const val RECENT_WINDOW = 6
 
+        /** How many popular books follow the discoveries: the rail of Découvrir holds the rest. */
+        const val POPULAR_LIMIT = 3
+
         /**
          * Releases of the week around today first, then the month's discoveries. A month with no
-         * selection for want of a rated book closes on its page; one whose discoveries ran out
-         * has none. The prompt comes last. A release out that the alert tapped told stays in the line
+         * selection for want of a rated book closes on its page, one for want of books says so before
+         * the popular ones; one whose discoveries ran out has none. The prompt comes last. A release out that the alert tapped told stays in the line
          * however long ago it came out: an alert may be two weeks behind the day.
          */
         fun items(
@@ -193,6 +211,9 @@ sealed interface HomeHeroItem {
             /** The books friends recommended: they lead. */
             recommendations: List<ReceivedRecommendation> = emptyList(),
             told: HeroFocus? = null,
+            /** The books the store charts of the reader's genres make popular, after the discoveries. */
+            popular: List<Suggestion> = emptyList(),
+            selectionGoal: SelectionGoal? = null,
         ): List<HomeHeroItem> {
             val month = "%04d-%02d".format(today.year, today.monthValue)
             val out = mutableListOf<Pair<HomeRelease, Long>>()
@@ -224,7 +245,9 @@ sealed interface HomeHeroItem {
             } else {
                 emptyList()
             }
-            return recommendations.map(::Recommendation) + lined.map(::Release) + discoveries.map(::Discovery) + done + listOfNotNull(prompt?.let(::Prompt))
+            val goal = if (discoveries.isEmpty()) listOfNotNull(selectionGoal?.let(::FewBooks)) else emptyList()
+            return recommendations.map(::Recommendation) + lined.map(::Release) + discoveries.map(::Discovery) + goal +
+                popular.take(POPULAR_LIMIT).map(::Discovery) + done + listOfNotNull(prompt?.let(::Prompt))
         }
 
         /**
@@ -299,6 +322,18 @@ private val dotsGap = 22.dp
 private val dotsHeight = 7.dp
 private val bottomPadding = 2.dp
 
+/** How much of a row's words its width holds. */
+private enum class RowFit {
+    /** "+ Ajouter" and « Masqué » in words. */
+    WORDS,
+
+    /** The round "+": a narrow phone in French, a larger text size. */
+    ROUND_ADD,
+
+    /** « Masqué » left to its eye too: the largest text sizes. */
+    ICONS,
+}
+
 /** How far the hero's wash rises above it, under the figures and the bar. */
 val BACKDROP_RISE = 400.dp
 
@@ -313,20 +348,22 @@ fun HomeHeroCarousel(
     onOpen: (Suggestion) -> Unit,
     onChoice: suspend (Suggestion, DiscoveryChoice) -> Boolean,
     choices: DiscoveryChoices,
+    /** A page whose book was turned down, or taken, and not taken back in time: it leaves the line. */
+    onHidden: (HomeHeroItem) -> Unit,
     onSeeRelease: (HomeRelease) -> Unit,
     onUnseeRelease: (HomeRelease) -> Unit,
     /** The books read, to rate them, from the page that asks for a rating: "Autre livre" once the last one finished is offered there. */
     onRate: () -> Unit,
+    /** The scan of a whole shelf, from the page that counts the books missing. */
+    onScanShelf: () -> Unit = {},
     /** The book finished last, rated straight from the page that asks for a rating: a tap on a star, not a trip to the shelf. */
     lastFinished: Book? = null,
     /** A star tapped on that page, through the same call as the book page's. */
     onRateBook: (Book, Double) -> Unit = { _, _ -> },
     /** A prompt's button: the connection or the invitation it asks for. */
     onPrompt: (HomePrompt) -> Unit = {},
-    /** A prompt turned down from its closed eye. */
-    onDismissPrompt: (HomePrompt) -> Unit = {},
-    /** The eye pressed again: the prompt is asked again. */
-    onUndismissPrompt: (HomePrompt) -> Unit = {},
+    /** The closed eye on a prompt: turned down, or taken back. Answers whether the server took it: refused, the page stays. */
+    onDismissPrompt: suspend (HomePrompt, Boolean) -> Boolean = { _, _ -> true },
     /** A friend's recommendation opened: their copy's page, where it is added. */
     onOpenRecommendation: (ReceivedRecommendation) -> Unit = {},
     /**
@@ -339,8 +376,8 @@ fun HomeHeroCarousel(
      * the server took it: the button changes only then.
      */
     onTakeRelease: suspend (HomeRelease, RecommendationTake?) -> Boolean = { _, _ -> true },
-    /** The closed eye on a recommendation: turned down, or taken back. */
-    onDismissRecommendation: (ReceivedRecommendation, Boolean) -> Unit = { _, _ -> },
+    /** The closed eye on a recommendation: turned down, or taken back. Answers whether the server took it: refused, the page stays. */
+    onDismissRecommendation: suspend (ReceivedRecommendation, Boolean) -> Boolean = { _, _ -> true },
     /** A release's author line: the author's page. */
     onOpenAuthor: (AuthorDestination) -> Unit = {},
     backdropCover: String?,
@@ -367,80 +404,61 @@ fun HomeHeroCarousel(
     // The last book finished, rated there and then while nothing on the shelf is rated.
     val rateLast = lastFinished?.takeIf { it.rating == null }
     val dismissedPrompts = remember { mutableStateMapOf<HomePrompt, Boolean>() }
-    // What the reader just took of each recommendation, and the ones just turned down: their
-    // buttons say so until they leave the line. A choice taken back is kept as null, so the
-    // server's "in the wish list" no longer shows.
-    val takenRecommendations = remember { mutableStateMapOf<String, TakenState?>() }
-    // The recommendations whose choice is on its way (a second tap waits), and how often each was
-    // refused: the button shakes.
-    val scope = rememberCoroutineScope()
-    val workingRecommendations = remember { mutableStateMapOf<String, Boolean>() }
-    val refusedRecommendations = remember { mutableStateMapOf<String, Int>() }
+    // What the reader just took of each recommendation and each release: their buttons say so,
+    // filling, until they leave the line.
+    val takes = remember { HeroTakes() }
     val dismissedRecommendations = remember { mutableStateMapOf<String, Boolean>() }
+    val scope = rememberCoroutineScope()
+    val still = reduceMotion()
 
-    // What the reader made of a recommendation: the choice made here, or what the server knows —
-    // held already, or on the wish list.
-    fun taken(recommendation: ReceivedRecommendation): TakenState? = when {
-        recommendation.id in takenRecommendations -> takenRecommendations[recommendation.id]
-        recommendation.inLibrary -> TakenState.Owned
-        recommendation.wished -> TakenState.Wished
-        else -> null
-    }
-    // Only a choice made from here is taken back from here: the server's own "in the wish list"
-    // names no wish to remove.
-    fun canUndo(recommendation: ReceivedRecommendation) = takenRecommendations[recommendation.id] != null
-    // A choice from the menu, or null to take the last one back: the button says it at once, once
-    // the menu has folded, and the call goes out behind it without a ring; refused, it goes back
-    // and shakes.
-    fun take(recommendation: ReceivedRecommendation, choice: RecommendationTake?) {
-        val id = recommendation.id
-        if (workingRecommendations[id] == true) return
-        workingRecommendations[id] = true
-        val had = id in takenRecommendations
-        val before = takenRecommendations[id]
-        scope.launch {
-            val accepted = async { onTakeRecommendation(recommendation, choice) }
-            // Drawn while the menu folds back into the button, it went unseen.
-            if (choice != null) delay(com.polyforms.shiori.shared.components.molecules.ADD_MENU_FOLD_MS)
-            takenRecommendations[id] = choice?.taken
-            if (!accepted.await()) {
-                if (had) takenRecommendations[id] = before else takenRecommendations.remove(id)
-                refusedRecommendations[id] = (refusedRecommendations[id] ?: 0) + 1
+    // A page that had left with a choice and is put forward again starts afresh: what was made of it
+    // was undone since.
+    val ids = items.map { it.id }
+    val lined = remember { mutableStateOf(ids.toSet()) }
+    LaunchedEffect(ids) {
+        for (item in items.filter { it.id !in lined.value }) {
+            when (item) {
+                is HomeHeroItem.Release, is HomeHeroItem.Recommendation -> takes.forget(item.id)
+                is HomeHeroItem.Discovery -> choices.forgetTaken(item.suggestion.id)
+                is HomeHeroItem.NeedsRatings, is HomeHeroItem.FewBooks, is HomeHeroItem.Prompt -> Unit
             }
-            workingRecommendations.remove(id)
+        }
+        lined.value = ids.toSet()
+    }
+
+    // The page shown leaves the line once its neighbour has slid into its place: the next one, or the
+    // one before for the last.
+    fun hide(item: HomeHeroItem) {
+        scope.launch {
+            val index = latestItems.indexOfFirst { it.id == item.id }
+            if (index >= 0 && latestItems.size > 1) {
+                val neighbour = if (index + 1 < latestItems.size) index + 1 else index - 1
+                try {
+                    if (still) pager.scrollToPage(neighbour) else pager.animateScrollToPage(neighbour, animationSpec = tween(550))
+                } catch (taken: CancellationException) {
+                    // The reader's finger took the pager over: wait for where it lets go.
+                    ensureActive()
+                    snapshotFlow { pager.isScrollInProgress }.first { !it }
+                }
+                // Swiped back to meanwhile: its fill starts over there.
+                if (latestItems.getOrNull(pager.currentPage)?.id == item.id) return@launch
+            }
+            onHidden(item)
         }
     }
-    // What the reader just made of each release from its "+ Ajouter", as for a recommendation: null
-    // kept once taken back.
-    val takenReleases = remember { mutableStateMapOf<String, TakenState?>() }
-    val workingReleases = remember { mutableStateMapOf<String, Boolean>() }
-    val refusedReleases = remember { mutableStateMapOf<String, Int>() }
-    // The choice made here, or the edition it awaited already.
-    fun taken(release: HomeRelease): TakenState? =
-        if (release.id in takenReleases) takenReleases[release.id] else release.awaitedState
-    // As a recommendation's: said once the menu folded, sent behind it without a ring; refused, the
-    // button goes back and shakes.
-    fun take(release: HomeRelease, choice: RecommendationTake?) {
-        val id = release.id
-        if (workingReleases[id] == true) return
-        workingReleases[id] = true
-        val had = id in takenReleases
-        val before = takenReleases[id]
-        scope.launch {
-            val accepted = async { onTakeRelease(release, choice) }
-            if (choice != null) delay(com.polyforms.shiori.shared.components.molecules.ADD_MENU_FOLD_MS)
-            takenReleases[id] = choice?.taken
-            if (!accepted.await()) {
-                if (had) takenReleases[id] = before else takenReleases.remove(id)
-                refusedReleases[id] = (refusedReleases[id] ?: 0) + 1
-            }
-            workingReleases.remove(id)
-        }
+    // What a page's eye does once pressed, and its "+ Ajouter" once a choice was made: the fill moves
+    // while the page is the one shown, then the page leaves.
+    fun hiding(item: HomeHeroItem, showsWord: Boolean = true) =
+        Hiding(showsWord, isShown = items.getOrNull(pager.currentPage)?.id == item.id) { hide(item) }
+
+    // The eye: turned down, or taken back, at once; refused, it goes back and the button shakes.
+    suspend fun turnDown(recommendation: ReceivedRecommendation, dismissed: Boolean) {
+        dismissedRecommendations[recommendation.id] = dismissed
+        if (!onDismissRecommendation(recommendation, dismissed)) dismissedRecommendations[recommendation.id] = !dismissed
     }
-    // The eye, or the greyed "+ Ajouter": turned down, or taken back.
-    fun turnDown(recommendation: ReceivedRecommendation, dismissed: Boolean) {
-        if (dismissed) dismissedRecommendations[recommendation.id] = true else dismissedRecommendations.remove(recommendation.id)
-        onDismissRecommendation(recommendation, dismissed)
+    suspend fun turnDown(prompt: HomePrompt, dismissed: Boolean) {
+        dismissedPrompts[prompt] = dismissed
+        if (!onDismissPrompt(prompt, dismissed)) dismissedPrompts[prompt] = !dismissed
     }
     val density = LocalDensity.current
     val shownId = items.getOrNull(pager.currentPage)?.id
@@ -455,9 +473,14 @@ fun HomeHeroCarousel(
         else -> backdropCover
     }
     val shown = items.getOrNull(pager.currentPage)
-    // A discovery turned down from the eye: black and white, cover and wash, as on its page.
-    val turnedDown = (shown is HomeHeroItem.Discovery && choices.isTurnedDown(shown.suggestion)) ||
-        (shown is HomeHeroItem.Recommendation && dismissedRecommendations[shown.recommendation.id] == true)
+    // Turned down from the eye: black and white, cover and wash, as on a discovery's page.
+    val turnedDown = when (shown) {
+        is HomeHeroItem.Discovery -> choices.isTurnedDown(shown.suggestion)
+        is HomeHeroItem.Recommendation -> dismissedRecommendations[shown.recommendation.id] == true
+        is HomeHeroItem.Release -> seen[shown.release.id] == true
+        is HomeHeroItem.Prompt -> dismissedPrompts[shown.prompt] == true
+        is HomeHeroItem.NeedsRatings, is HomeHeroItem.FewBooks, null -> false
+    }
     val saturation = animateFloatAsState(if (turnedDown) 0f else 1f, tween(600), label = "turnedDown")
     Box(Modifier.fillMaxWidth().height(height)) {
         Crossfade(backdrop(shown), Modifier.saturation { saturation.value }, label = "backdrop") { url ->
@@ -475,12 +498,17 @@ fun HomeHeroCarousel(
                                 item.recommendation,
                                 isDismissed = dismissedRecommendations[item.recommendation.id] == true,
                             ) { onOpenRecommendation(item.recommendation) }
-                            is HomeHeroItem.Release -> ReleaseTop(item.release, onOpenAuthor)
+                            is HomeHeroItem.Release -> ReleaseTop(
+                                item.release,
+                                isSeen = seen[item.release.id] == true,
+                                onOpen = { onOpenRelease(item.release) },
+                                onOpenAuthor = onOpenAuthor,
+                            )
                             is HomeHeroItem.Discovery -> DiscoveryTop(
                                 item.suggestion,
                                 discoveryMonth,
                                 isTurnedDown = choices.isTurnedDown(item.suggestion),
-                            )
+                            ) { onOpen(item.suggestion) }
                             is HomeHeroItem.NeedsRatings -> if (rateLast != null) {
                                 RateLastTop(rateLast, item.month, givenRating) { stars ->
                                     givenRating = stars
@@ -494,7 +522,14 @@ fun HomeHeroCarousel(
                                     L("Donnez des étoiles ou un cœur à vos lectures pour recevoir vos livres du mois"),
                                 )
                             }
-                            is HomeHeroItem.Prompt -> ClosingTop(item.prompt.mark, item.prompt.badge, item.prompt.title, item.prompt.pitch)
+                            is HomeHeroItem.FewBooks -> FewBooksTop(item.goal, isShown = shownId == item.id)
+                            is HomeHeroItem.Prompt -> ClosingTop(
+                                item.prompt.mark,
+                                item.prompt.badge,
+                                item.prompt.title,
+                                item.prompt.pitch,
+                                isDismissed = dismissedPrompts[item.prompt] == true,
+                            )
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -505,68 +540,92 @@ fun HomeHeroCarousel(
                                 // hold, at its own width, and the barred eye that turns it down.
                                 val recommendation = item.recommendation
                                 val isDismissed = dismissedRecommendations[recommendation.id] == true
-                                val done = taken(recommendation)
-                                AddMenuButton(
-                                    bookAddMenu(
-                                        formats = recommendation.format.takenAs,
-                                        owned = false,
-                                        awaitable = recommendation.awaitableFormats,
-                                        wished = false,
-                                        onAdd = { status, format -> take(recommendation, RecommendationTake.Add(status, format)) },
-                                        onWish = { format -> take(recommendation, RecommendationTake.Wish(format)) },
-                                        onAwait = { format -> take(recommendation, RecommendationTake.AwaitEdition(format)) },
-                                        wishable = recommendation.wishableFormats,
-                                    ),
-                                    size = AddMenuSize.PAGE,
-                                    done = done,
-                                    isTurnedDown = isDismissed,
-                                    onReconsider = { turnDown(recommendation, false) },
-                                    refusals = refusedRecommendations[recommendation.id] ?: 0,
-                                    onUndo = if (canUndo(recommendation)) ({ take(recommendation, null) }) else null,
-                                )
+                                val done = takes.state(item.id, recommendation.serverState)
+                                val isLeaving = takes.isTakenHere(item.id)
+                                fun take(choice: RecommendationTake?) {
+                                    takes.take(item.id, choice) { onTakeRecommendation(recommendation, it) }
+                                }
+                                AddMenuLeaving(!isDismissed) {
+                                    AddMenuButton(
+                                        bookAddMenu(
+                                            formats = recommendation.format.takenAs,
+                                            owned = false,
+                                            awaitable = recommendation.awaitableFormats,
+                                            wished = false,
+                                            onAdd = { status, format -> take(RecommendationTake.Add(status, format)) },
+                                            onWish = { format -> take(RecommendationTake.Wish(format)) },
+                                            onAwait = { format -> take(RecommendationTake.AwaitEdition(format)) },
+                                            wishable = recommendation.wishableFormats,
+                                        ),
+                                        Modifier.testTag("home-recommendation-add"),
+                                        size = AddMenuSize.PAGE,
+                                        done = done,
+                                        refusals = takes.refusals[item.id] ?: 0,
+                                        // Only a choice made from here is taken back from here: the
+                                        // server's own "in the wish list" names no wish to remove.
+                                        onUndo = if (isLeaving) ({ take(null) }) else null,
+                                        leaving = if (isLeaving) hiding(item) else null,
+                                    )
+                                }
                                 val locked = done != null && !isDismissed
-                                NotInterestedToggle(
-                                    isOn = isDismissed,
-                                    modifier = Modifier.graphicsLayer { alpha = if (locked) 0.45f else 1f },
-                                    size = AddMenuSize.PAGE,
-                                ) { dismissed -> if (!locked) turnDown(recommendation, dismissed) }
+                                AddMenuLeaving(!isLeaving) {
+                                    NotInterestedToggle(
+                                        isOn = isDismissed,
+                                        modifier = Modifier.testTag("home-recommendation-dismiss").graphicsLayer { alpha = if (locked) 0.45f else 1f },
+                                        size = AddMenuSize.PAGE,
+                                        hiding = hiding(item),
+                                    ) { dismissed -> if (!locked) turnDown(recommendation, dismissed) }
+                                }
                                 // The row keeps to the left edge, as on every book page.
                                 Spacer(Modifier.weight(1f))
                             }
                             is HomeHeroItem.Release -> {
                                 val release = item.release
-                                val done = taken(release)
-                                ReleaseButtons(
-                                    release,
-                                    done = done,
-                                    isSeen = seen[release.id] == true,
-                                    refusals = refusedReleases[release.id] ?: 0,
-                                    onOpen = { onOpenRelease(release) },
-                                    // A choice made here is taken back from here, and so is an edition
-                                    // awaited before: its capsule offers to stop awaiting it.
-                                    onUndo = if (done != null) ({ take(release, null) }) else null,
-                                    onTake = { take(release, it) },
-                                    onSee = { hide ->
-                                        if (hide) {
-                                            seen[release.id] = true
-                                            onSeeRelease(release)
-                                        } else {
-                                            seen.remove(release.id)
-                                            onUnseeRelease(release)
-                                        }
-                                    },
-                                    // The row keeps to the left edge, as the discovery's does.
-                                    modifier = Modifier.weight(1f),
-                                )
+                                val isSeen = seen[release.id] == true
+                                val done = takes.state(item.id, release.awaitedState)
+                                val isLeaving = takes.isTakenHere(item.id)
+                                fun take(choice: RecommendationTake?) {
+                                    takes.take(item.id, choice) { onTakeRelease(release, it) }
+                                }
+                                // The row keeps to the left edge, as the discovery's does.
+                                ButtonsRow(listOf(done, isSeen, isLeaving), Modifier.weight(1f)) { fit, isAtRest ->
+                                    ReleaseButtons(
+                                        release,
+                                        fit,
+                                        done = if (isAtRest) release.awaitedState else done,
+                                        isSeen = isSeen && !isAtRest,
+                                        isLeaving = isLeaving && !isAtRest,
+                                        refusals = takes.refusals[item.id] ?: 0,
+                                        hiding = hiding(item, showsWord = fit != RowFit.ICONS),
+                                        onOpen = { onOpenRelease(release) },
+                                        onTake = ::take,
+                                        onSee = { hide ->
+                                            seen[release.id] = hide
+                                            if (hide) onSeeRelease(release) else onUnseeRelease(release)
+                                        },
+                                    )
+                                }
                             }
                             is HomeHeroItem.Discovery -> {
-                                // "Découvrir" at its own width, white, the row to the left as on a friend's
-                                // recommendation; "+ Ajouter" in words on glass where the row holds it, the
-                                // round "+" where it does not (a narrow phone, a larger text size).
-                                val density = LocalDensity.current
-                                val roomy = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } >= 390.dp && density.fontScale <= 1.15f
-                                ActionButton({ onOpen(item.suggestion) }, size = ActionSize.LARGE) { ActionLabel(L("Découvrir"), "sparkles", ActionSize.LARGE.side) }
-                                DiscoveryButtons(item.suggestion, choices, onChoice, look = if (roomy) DiscoveryAddLook.HERO else DiscoveryAddLook.ROUND)
+                                // "Découvrir" at its own width, white, then the discovery's own buttons
+                                // on glass.
+                                val suggestion = item.suggestion
+                                ButtonsRow(listOf(choices.mark(suggestion), choices.isTakenHere(suggestion)), Modifier.weight(1f)) { fit, isAtRest ->
+                                    val leaving = hiding(item, showsWord = fit != RowFit.ICONS)
+                                    ActionButton({ onOpen(suggestion) }, size = ActionSize.LARGE) { ActionLabel(L("Découvrir"), "sparkles", ActionSize.LARGE.side) }
+                                    DiscoveryButtons(
+                                        suggestion,
+                                        if (isAtRest) untouched else choices,
+                                        onChoice,
+                                        look = if (fit == RowFit.WORDS) DiscoveryAddLook.HERO else DiscoveryAddLook.ROUND,
+                                        hiding = leaving,
+                                        leaving = leaving,
+                                    )
+                                }
+                            }
+                            is HomeHeroItem.FewBooks -> {
+                                HeroButton(L("Scanner une étagère"), "books.vertical.fill", Modifier.testTag("home-few-books-scan"), onScanShelf)
+                                Spacer(Modifier.weight(1f))
                             }
                             is HomeHeroItem.NeedsRatings -> {
                                 if (rateLast != null) {
@@ -577,24 +636,18 @@ fun HomeHeroCarousel(
                                 Spacer(Modifier.weight(1f))
                             }
                             is HomeHeroItem.Prompt -> {
-                                HeroButton(item.prompt.action, null) { onPrompt(item.prompt) }
-                                // Turned down, the eye fills white; pressed again, the prompt comes
-                                // back. It leaves the line once the reader leaves the page.
+                                HeroButton(item.prompt.action, null, Modifier.testTag("home-prompt-action")) { onPrompt(item.prompt) }
+                                // Turned down, the eye widens into « Masqué »; pressed again in time, the
+                                // prompt comes back.
                                 ActionToggle(
                                     isOn = dismissedPrompts[item.prompt] == true,
                                     symbol = "eye.slash",
                                     turnOnLabel = L("Pas intéressé"),
                                     turnOffLabel = L("Plus intéressé"),
+                                    modifier = Modifier.testTag("home-prompt-dismiss"),
                                     gesture = IconGesture.BLINK,
-                                ) { dismissed ->
-                                    if (dismissed) {
-                                        dismissedPrompts[item.prompt] = true
-                                        onDismissPrompt(item.prompt)
-                                    } else {
-                                        dismissedPrompts.remove(item.prompt)
-                                        onUndismissPrompt(item.prompt)
-                                    }
-                                }
+                                    hiding = hiding(item),
+                                ) { dismissed -> turnDown(item.prompt, dismissed) }
                                 Spacer(Modifier.weight(1f))
                             }
                         }
@@ -603,21 +656,39 @@ fun HomeHeroCarousel(
             }
         }
         if (items.size > 1) {
-            HeroPagerDots(items.size, pager, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding))
+            PageDots(items.size, pager.currentPage, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding))
         }
     }
 
 }
 }
 
-/** Own recompose scope so the dots' spring animation never recomposes the carousel above. */
+/** No choice made: what a row at rest is measured with. */
+private val untouched by lazy { DiscoveryChoices() }
+
+/** What the server knows of a recommendation: held already, or on the wish list. */
+private val ReceivedRecommendation.serverState: TakenState?
+    get() = when {
+        inLibrary -> TakenState.Owned
+        wished -> TakenState.Wished
+        else -> null
+    }
+
+/**
+ * A page's buttons, to the left edge as on every book page. The widest row is measured at rest
+ * whatever its state: once "+ Ajouter" has left it, it would fit again where the round one was drawn,
+ * and the words would come back. The rows measured are never drawn: a fresh one per [state], so
+ * nothing in it ever plays.
+ */
 @Composable
-private fun HeroPagerDots(count: Int, pager: PagerState, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        repeat(count) { page ->
-            val on = page == pager.currentPage
-            val width by animateDpAsState(if (on) 22.dp else 7.dp, Motion.snappy(), label = "dot")
-            Box(Modifier.size(width, dotsHeight).background(pageInk(if (on) 0.95f else 0.4f), CircleShape))
+private fun ButtonsRow(state: Any?, modifier: Modifier = Modifier, buttons: @Composable RowScope.(fit: RowFit, isAtRest: Boolean) -> Unit) {
+    @Composable
+    fun Buttons(fit: RowFit, isAtRest: Boolean) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { buttons(fit, isAtRest) }
+    }
+    FitsOrElse(probe = { key(state) { Buttons(RowFit.WORDS, true) } }, modifier) { holdsWords ->
+        FitsOrElse(probe = { key(state) { Buttons(RowFit.ROUND_ADD, false) } }) { holdsRound ->
+            Buttons(if (holdsWords) RowFit.WORDS else if (holdsRound) RowFit.ROUND_ADD else RowFit.ICONS, false)
         }
     }
 }
@@ -628,59 +699,61 @@ private fun HeroPagerDots(count: Int, pager: PagerState, modifier: Modifier = Mo
  * left. "+ Ajouter" in words where the row holds it, the round "+" where it does not.
  */
 @Composable
-private fun ReleaseButtons(
+private fun RowScope.ReleaseButtons(
     release: HomeRelease,
+    fit: RowFit,
     done: TakenState?,
     isSeen: Boolean,
+    /** A choice made here fills its capsule: the release leaves with it. */
+    isLeaving: Boolean,
     refusals: Int,
+    hiding: Hiding,
     onOpen: () -> Unit,
-    onUndo: (() -> Unit)?,
-    onTake: (RecommendationTake) -> Unit,
+    /** A choice from the menu, or null to take the last one back. */
+    onTake: (RecommendationTake?) -> Unit,
     onSee: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    @Composable
-    fun Buttons(isRound: Boolean) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            HeroButton(L("Voir la sortie"), "calendar", onClick = onOpen)
-            AddMenuButton(
-                bookAddMenu(
-                    formats = release.takenFormats,
-                    owned = false,
-                    awaitable = emptyList(),
-                    wished = false,
-                    onAdd = { status, format -> onTake(RecommendationTake.Add(status, format)) },
-                    onWish = { format -> onTake(RecommendationTake.Wish(format)) },
-                    onAwait = { format -> onTake(RecommendationTake.AwaitEdition(format)) },
-                ),
-                Modifier.testTag("home-release-add"),
-                size = AddMenuSize.PAGE,
-                isRound = isRound,
-                isGlass = true,
-                saysDoneByIcon = isRound,
-                done = done,
-                isDisabled = done == null && release.draft == null,
-                refusals = refusals,
-                onUndo = onUndo,
-            )
-            // Pressed, it fills white and stays until the reader leaves the page; pressed again, the
-            // release comes back.
-            ActionToggle(
-                isOn = isSeen,
-                symbol = "eye.slash",
-                turnOnLabel = L("Ne plus afficher"),
-                turnOffLabel = L("Afficher à nouveau"),
-                modifier = Modifier.testTag("home-release-seen"),
-                size = AddMenuSize.PAGE.height,
-                gesture = IconGesture.BLINK,
-            ) { onSee(it) }
-        }
+    val isRound = fit != RowFit.WORDS
+    HeroButton(L("Voir la sortie"), "calendar", onClick = onOpen)
+    AddMenuLeaving(!isSeen) {
+        AddMenuButton(
+            bookAddMenu(
+                formats = release.takenFormats,
+                owned = false,
+                awaitable = emptyList(),
+                wished = false,
+                onAdd = { status, format -> onTake(RecommendationTake.Add(status, format)) },
+                onWish = { format -> onTake(RecommendationTake.Wish(format)) },
+                onAwait = { format -> onTake(RecommendationTake.AwaitEdition(format)) },
+            ),
+            Modifier.testTag("home-release-add"),
+            size = AddMenuSize.PAGE,
+            isRound = isRound,
+            isGlass = true,
+            saysDoneByIcon = isRound,
+            done = done,
+            isDisabled = done == null && release.draft == null,
+            refusals = refusals,
+            // A choice made here is taken back from here, and so is an edition awaited before: its
+            // capsule offers to stop awaiting it.
+            onUndo = if (done != null) ({ onTake(null) }) else null,
+            leaving = if (isLeaving) hiding else null,
+        )
     }
-    FitsOrElse(
-        // The row at its full width, never drawn: a fresh one per state, so nothing in it ever plays.
-        probe = { androidx.compose.runtime.key(done, isSeen) { Buttons(isRound = false) } },
-        modifier = modifier,
-    ) { fits -> Buttons(isRound = !fits) }
+    // Pressed, it widens into « Masqué », whose fill drains until the release leaves; pressed again,
+    // the release comes back. Gone while a choice fills beside it: the release leaves anyway.
+    AddMenuLeaving(!isLeaving) {
+        ActionToggle(
+            isOn = isSeen,
+            symbol = "eye.slash",
+            turnOnLabel = L("Ne plus afficher"),
+            turnOffLabel = L("Afficher à nouveau"),
+            modifier = Modifier.testTag("home-release-seen"),
+            size = AddMenuSize.PAGE.height,
+            gesture = IconGesture.BLINK,
+            hiding = hiding,
+        ) { onSee(it) }
+    }
 }
 
 /** A hero page's first action: white, 50 high, as wide as the room beside the round buttons. */
@@ -702,7 +775,7 @@ private fun Badge(text: String) {
 }
 
 @Composable
-private fun ReleaseTop(release: HomeRelease, onOpenAuthor: (AuthorDestination) -> Unit) {
+private fun ReleaseTop(release: HomeRelease, isSeen: Boolean, onOpen: () -> Unit, onOpenAuthor: (AuthorDestination) -> Unit) {
     val tile = releaseTile(release)
     val date = release.date
     val countdown = date?.takeIf { it.length == 10 && (HomeHeroItem.daysFromToday(it) ?: 0) > 0 }?.let { ReleaseDateText.countdown(it) }
@@ -711,11 +784,25 @@ private fun ReleaseTop(release: HomeRelease, onOpenAuthor: (AuthorDestination) -
     val author = release.authorPage
     val volume = tile.series?.takeUnless { tile.title.contains(it.name, ignoreCase = true) }?.volume?.let { L("Tome %lld", it) }
     val meta = listOfNotNull(if (author == null) tile.authorLine else null, volume).filter { it.isNotEmpty() }.joinToString(" · ")
-    val leafDate = date?.takeIf { it.length == 10 && ReleaseDateText.isUpcoming(it) }
+    // To come or just out: the badge says "ce mois-ci", the leaf the day.
+    val leafDate = date?.takeIf { it.length == 10 && (ReleaseDateText.isUpcoming(it) || ReleaseDateText.isRecentDay(it)) }
     Box {
         // The series named again under a title that already carries it ("Frieren, tome 15") says nothing.
         val reason = tile.series?.name?.takeUnless { tile.title.contains(it, ignoreCase = true) }
-        PageTop(tile, date?.let { HomeHeroItem.releaseBadge(it) } ?: L("Bientôt"), tile.title, meta, reason, countdown, leafDate != null, author = author, onOpenAuthor = onOpenAuthor)
+        PageTop(
+            tile,
+            date?.let { HomeHeroItem.releaseBadge(it) } ?: L("Bientôt"),
+            tile.title,
+            meta,
+            reason,
+            countdown,
+            leavesRoom = leafDate != null,
+            isTurnedDown = isSeen,
+            author = author,
+            onOpenAuthor = onOpenAuthor,
+            isOnWishlist = release.awaitedState != null,
+            onOpen = onOpen,
+        )
         if (leafDate != null) Box(Modifier.align(Alignment.TopEnd)) { ReleaseDateBadge(leafDate, onGlass = true) }
     }
 }
@@ -770,8 +857,23 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
 }
 
 @Composable
-private fun DiscoveryTop(suggestion: Suggestion, month: String, isTurnedDown: Boolean) {
-    PageTop(suggestion.tile, if (suggestion.chartKey != null) com.polyforms.shiori.features.news.components.pages.popularTitle() else MonthlyDiscoveries.badge(month), suggestion.title, suggestion.authors.joinToString(", "), null, null, false, isTurnedDown, whyChosen = suggestion.takeIf { it.chartKey == null })
+private fun DiscoveryTop(suggestion: Suggestion, month: String, isTurnedDown: Boolean, onOpen: () -> Unit) {
+    val isPopular = suggestion.chartKey != null
+    PageTop(
+        suggestion.tile,
+        when {
+            !isPopular -> MonthlyDiscoveries.badge(month)
+            else -> suggestion.release.genre?.let { L("Populaire · %@", it.shortLabel) } ?: popularTitle()
+        },
+        suggestion.title,
+        suggestion.authors.joinToString(", "),
+        reason = null,
+        countdown = null,
+        leavesRoom = false,
+        isTurnedDown = isTurnedDown,
+        whyChosen = suggestion.takeIf { !isPopular },
+        onOpen = onOpen,
+    )
 }
 
 @Composable
@@ -789,10 +891,13 @@ private fun PageTop(
     /** The author on a line of their own that opens their page. */
     author: AuthorDestination? = null,
     onOpenAuthor: (AuthorDestination) -> Unit = {},
+    /** Put forward because the reader awaits it: said under the author. */
+    isOnWishlist: Boolean = false,
+    onOpen: () -> Unit,
 ) {
     // Turned down from the eye: black and white, as on its page.
     val saturation = animateFloatAsState(if (isTurnedDown) 0f else 1f, tween(600), label = "coverTurnedDown")
-    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.plainClickable(onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
         BookCover(cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsFormatBadge = false, isBound = true)
         Column(Modifier.weight(1f).padding(end = if (leavesRoom) 58.dp else 0.dp)) {
             Badge(badge)
@@ -822,6 +927,7 @@ private fun PageTop(
                     modifier = Modifier.padding(top = if (author == null) 5.dp else 2.dp),
                 )
             }
+            if (isOnWishlist) WishlistLine(Shiori.type.subheadline, heroInk(0.85f), Modifier.padding(top = 5.dp))
             if (whyChosen != null || cover.communityRating != null) com.polyforms.shiori.shared.components.molecules.CommunityRatingLine(cover)
             if (!reason.isNullOrEmpty()) {
                 Text(reason, style = Shiori.type.subheadline, color = heroInk(0.7f), modifier = Modifier.padding(top = 8.dp))
@@ -877,9 +983,38 @@ private fun RateLastTop(book: Book, month: String, given: Double?, onRate: (Doub
 }
 
 @Composable
-private fun ClosingTop(mark: StackMark, badge: String, title: String, line: String) {
+private fun ClosingTop(
+    mark: StackMark,
+    badge: String,
+    title: String,
+    line: String,
+    /** Turned down from the eye: black and white. */
+    isDismissed: Boolean = false,
+) {
+    val saturation = animateFloatAsState(if (isDismissed) 0f else 1f, tween(600), label = "promptDismissed")
+    StackTop(badge, title, line) { DoneStack(mark, Modifier.size(coverWidth, coverHeight).saturation { saturation.value }) }
+}
+
+/**
+ * A shelf just begun: where the cover would stand, how far the shelf is from its first selection;
+ * beside it the month and what the selection will bring.
+ */
+@Composable
+private fun FewBooksTop(goal: SelectionGoal, isShown: Boolean) = StackTop(
+    MonthlyDiscoveries.title(goal.month),
+    L("Vos livres du mois"),
+    L("Des lectures choisies d'après vos goûts, chaque mois, dès que la bibliothèque compte %lld livres.", goal.required),
+) {
+    Box(Modifier.size(coverWidth, coverHeight), contentAlignment = Alignment.Center) {
+        SelectionGoalStack(goal.held, goal.required, Modifier.requiredSize(150.dp, 206.dp).scale(0.84f), isShown = isShown)
+    }
+}
+
+/** A stack of blank covers where the cover would stand, and what it says beside it. */
+@Composable
+private fun StackTop(badge: String, title: String, line: String, stack: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        DoneStack(mark, Modifier.size(coverWidth, coverHeight))
+        stack()
         Column(Modifier.weight(1f)) {
             Badge(badge)
             Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), modifier = Modifier.padding(top = 10.dp))
@@ -896,28 +1031,19 @@ sealed interface StackMark {
 
 /** Three blank covers fanned out, a symbol on the front one. */
 @Composable
-fun DoneStack(symbol: String, modifier: Modifier = Modifier, scale: Float = 0.84f, coverSize: Pair<Dp, Dp> = 130.dp to 192.dp) =
-    DoneStack(StackMark.Symbol(symbol), modifier, scale, coverSize)
+fun DoneStack(symbol: String, modifier: Modifier = Modifier, scale: Float = 0.84f) =
+    DoneStack(StackMark.Symbol(symbol), modifier, scale)
 
 /** Three blank covers fanned out, a symbol or a logo on the front one. */
 @Composable
-fun DoneStack(mark: StackMark, modifier: Modifier = Modifier, scale: Float = 0.84f, coverSize: Pair<Dp, Dp> = 130.dp to 192.dp) {
-    val shape = RoundedCornerShape(10.dp)
-    @Composable
-    fun Blank(modifier: Modifier) {
-        Box(
-            modifier.size(coverSize.first * scale, coverSize.second * scale)
-                .background(Brush.linearGradient(listOf(pageInk(0.2f), pageInk(0.06f))), shape)
-                .border(1.dp, pageInk(0.24f), shape),
-        )
-    }
+fun DoneStack(mark: StackMark, modifier: Modifier = Modifier, scale: Float = 0.84f) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        Blank(Modifier.offset(x = (-14).dp * scale, y = 4.dp * scale).rotate(-7f))
-        Blank(Modifier.offset(x = 14.dp * scale, y = 6.dp * scale).rotate(6f))
+        BlankCover(Modifier.offset(x = (-14).dp * scale, y = 4.dp * scale).rotate(-7f), scale)
+        BlankCover(Modifier.offset(x = 14.dp * scale, y = 6.dp * scale).rotate(6f), scale)
         Box(contentAlignment = Alignment.Center) {
             // No elevation: Android draws it from the outline, whole, through the glassy fill,
             // where SwiftUI's shadow of a cover this clear barely shows.
-            Blank(Modifier)
+            BlankCover(scale = scale)
             when (mark) {
                 is StackMark.Symbol -> Icon(Symbol(mark.name), null, Modifier.size(40.dp * scale), tint = heroInk(0.92f))
                 is StackMark.Logo -> Icon(painterResource(mark.drawable), null, Modifier.size(60.dp * scale), tint = heroInk(0.92f))
@@ -965,11 +1091,12 @@ private val HomePrompt.action: String
 @Composable
 private fun HomeHeroCarouselPromptsPreview() = PreviewSurface {
     HomeHeroCarousel(
-        items = HomePrompt.entries.map(HomeHeroItem::Prompt),
+        items = listOf(HomeHeroItem.FewBooks(SelectionGoal.preview)) + HomePrompt.entries.map(HomeHeroItem::Prompt),
         onOpenRelease = {},
         onOpen = {},
         onChoice = { _, _ -> true },
         choices = androidx.compose.runtime.remember { com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoices() },
+        onHidden = {},
         onSeeRelease = {},
         onUnseeRelease = {},
         onRate = {},
@@ -990,6 +1117,7 @@ private fun HomeHeroCarouselPreview() = PreviewSurface {
         onOpen = {},
         onChoice = { _, _ -> true },
         choices = androidx.compose.runtime.remember { com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoices() },
+        onHidden = {},
         onSeeRelease = {},
         onUnseeRelease = {},
         onRate = {},
@@ -1007,6 +1135,7 @@ private fun HomeHeroCarouselRecommendationPreview() = PreviewSurface {
         onOpen = {},
         onChoice = { _, _ -> true },
         choices = androidx.compose.runtime.remember { com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoices() },
+        onHidden = {},
         onSeeRelease = {},
         onUnseeRelease = {},
         onRate = {},

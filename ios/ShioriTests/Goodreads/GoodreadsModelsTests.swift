@@ -28,6 +28,62 @@ struct GoodreadsChoicesTests {
         choices.sameBooks.remove("sorceleur")
         #expect(choices.importedCount(in: preview) == written + 1)
     }
+
+    @Test("offer to keep from friends only the rows that make a new book")
+    func locksOnlyNewBooks() {
+        var choices = GoodreadsChoices(preview: preview)
+        let row = { (key: String) in preview.rows.first { $0.key == key }! }
+
+        #expect(choices.addsBook(row("trois-corps")))
+        #expect(!choices.addsBook(row("fondation")))
+        choices.toRead = .pile
+        #expect(choices.addsBook(row("fondation")))
+        choices.keys.remove("fondation")
+        #expect(!choices.addsBook(row("fondation")))
+        choices.keys.insert("sorceleur")
+        choices.sameBooks.insert("sorceleur")
+        #expect(!choices.addsBook(row("sorceleur")))
+    }
+
+    @Test("share nothing locks every row to import, and sends only the ticked")
+    func sharesNothing() {
+        var choices = GoodreadsChoices(preview: preview)
+        choices.shareNothing(true, of: preview)
+
+        #expect(choices.sharesNothing(of: preview))
+        #expect(choices.hidden.contains("sorceleur"))
+        #expect(!choices.hiddenKeys.contains("sorceleur"))
+        choices.shareNothing(false, of: preview)
+        #expect(choices.hiddenKeys.isEmpty)
+    }
+
+    @Test("a row said to be a book already held does not count in share nothing")
+    func sameBookIsNotJudged() {
+        var choices = GoodreadsChoices(preview: preview)
+        choices.shareNothing(true, of: preview)
+        choices.hidden.remove("sorceleur")
+        #expect(!choices.sharesNothing(of: preview))
+
+        choices.sameBooks.insert("sorceleur")
+        #expect(choices.sharesNothing(of: preview))
+    }
+
+    @Test("an export of wishes alone has nothing to keep from friends")
+    func wishesCannotBeHidden() {
+        let wishes = GoodreadsPreview(
+            rows: preview.rows.filter { $0.key == "la-horde" || $0.key == "fondation" },
+            readCount: 0, readingCount: 0, toReadCount: 2, droppedCount: 0,
+            ratedCount: 0, datedCount: 0, reviewedCount: 0
+        )
+        var choices = GoodreadsChoices(preview: wishes)
+        choices.shareNothing(true, of: wishes)
+
+        #expect(!choices.canShareNothing(of: wishes))
+        #expect(!choices.sharesNothing(of: wishes))
+        choices.toRead = .pile
+        #expect(choices.canShareNothing(of: wishes))
+        #expect(choices.sharesNothing(of: wishes))
+    }
 }
 
 @Suite("A Goodreads row")

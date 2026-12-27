@@ -187,6 +187,23 @@ describe('listing and importing through the API', () => {
     expect(second.data?.importKindleLibrary).toEqual([])
   })
 
+  test('hides from friends the titles listed in hiddenAsins, and shares the others', async () => {
+    await connect()
+    titles = [aTitle(), aTitle({ asin: 'B0TESTBBB2', title: 'Autre' })]
+
+    const result = await execute(
+      'mutation { importKindleLibrary(asins: ["B0TESTAAA1", "B0TESTBBB2"], hiddenAsins: ["B0TESTBBB2"]) { title hidden } }',
+    )
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.importKindleLibrary).toEqual(
+      expect.arrayContaining([
+        { title: 'Fearless', hidden: false },
+        { title: 'Autre', hidden: true },
+      ]),
+    )
+  })
+
   test('refuses an identifier that is not an ASIN, as bad input', async () => {
     await connect()
 

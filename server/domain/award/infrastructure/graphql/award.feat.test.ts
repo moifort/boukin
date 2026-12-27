@@ -9,7 +9,6 @@ mock.module('~/system/object-store', () => ({
 }))
 mock.module('~/system/identity', () => ({
   deleteAuthUser: async () => undefined,
-  uidsOfEmails: async () => [],
 }))
 const { schema } = await import('~/domain/shared/graphql/schema')
 
@@ -89,6 +88,30 @@ describe('awardSections', () => {
     const result = await ask(SECTIONS, { format: 'AUDIOBOOK' })
     expect(result.errors).toBeUndefined()
     expect(result.data?.awardSections).toEqual([])
+  })
+})
+
+describe('awardSections of one genre', () => {
+  const ofGenre = async (genre: string) => {
+    const result = await ask(
+      `{ awardSections(format: BOOK, genre: ${genre}) { genre winners { title } } }`,
+    )
+    expect(result.errors).toBeUndefined()
+    return result.data?.awardSections as { genre: string; winners: { title: string }[] }[]
+  }
+
+  test('gives its latest winners to a reader who never read it', async () => {
+    fake = resetFakeFirestore()
+    const [section, ...others] = await ofGenre('LITERARY_FICTION')
+    expect(others).toEqual([])
+    expect(section?.genre).toBe('LITERARY_FICTION')
+    expect(section?.winners.length).toBeGreaterThan(0)
+  })
+
+  test('is empty for a genre without awards', async () => {
+    const queriesBefore = fake.queryReads
+    expect(await ofGenre('ROMANCE')).toEqual([])
+    expect(fake.queryReads - queriesBefore).toBe(0)
   })
 })
 

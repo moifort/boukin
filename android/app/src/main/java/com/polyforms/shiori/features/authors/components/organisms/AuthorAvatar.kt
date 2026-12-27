@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors.components.organisms
 
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,12 +34,18 @@ fun AuthorAvatar(initials: String, portraitURL: String?, modifier: Modifier = Mo
     Box(modifier.size(size).clip(CircleShape)) {
         val monogram = @Composable { Monogram(initials, size) }
         if (portraitURL != null) {
-            CoverImage(portraitURL, Modifier.fillMaxSize(), loading = monogram, fallback = monogram)
+            CoverImage(portraitURL, Modifier.fillMaxSize(), alignment = FaceAlignment, loading = monogram, fallback = monogram)
         } else {
             monogram()
         }
     }
 }
+
+/**
+ * Where a portrait taller than wide is cropped from: a face sits near the top of a photograph, and
+ * cut from the middle it loses its head. 0.18 of what is cropped goes above, the rest below.
+ */
+private val FaceAlignment = BiasAlignment(0f, -0.64f)
 
 @Composable
 private fun Monogram(initials: String, size: Dp) {

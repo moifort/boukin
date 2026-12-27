@@ -1,5 +1,11 @@
 package com.polyforms.shiori.features.goodreads.components.pages
 
+import com.polyforms.shiori.shared.components.atoms.ShareLockButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.polyforms.shiori.shared.components.styles.actionForeground
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
@@ -356,7 +362,10 @@ private fun ToggleRow(title: String, detail: String, checked: Boolean, divider: 
 
 // MARK: - Books
 
-/** Every book of the export, to tick through; a held book stays in the list, untappable. */
+/**
+ * Every book of the export, to tick through; a held book stays in the list, untappable. A ticked row
+ * that adds a book carries a lock: closed, the book is not shared with friends.
+ */
 @Composable
 fun GoodreadsBooksPage(preview: GoodreadsPreview, choices: GoodreadsChoices, filter: GoodreadsFilter, onFilter: (GoodreadsFilter) -> Unit, onChoices: (GoodreadsChoices) -> Unit, onDecide: (GoodreadsRow) -> Unit) {
     val colors = Shiori.colors
@@ -366,6 +375,11 @@ fun GoodreadsBooksPage(preview: GoodreadsPreview, choices: GoodreadsChoices, fil
         GoodreadsFilter.UNCERTAIN -> preview.uncertainRows
         GoodreadsFilter.HELD -> preview.heldRows
     }
+    // The row whose lock the bubble shows: the first ticked, kept once known, so the bubble never
+    // jumps from one row to the next.
+    var tipRow by remember { mutableStateOf<String?>(null) }
+    val firstAdded = rows.firstOrNull(choices::addsBook)?.key
+    LaunchedEffect(firstAdded) { if (tipRow == null) tipRow = firstAdded }
     Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding().padding(top = 56.dp)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(CircleShape).background(colors.tertiaryFill).padding(2.dp)) {
             listOf(GoodreadsFilter.ALL to L("Tous"), GoodreadsFilter.UNCERTAIN to L("À vérifier · %lld", preview.uncertainRows.size), GoodreadsFilter.HELD to L("Déjà chez vous")).forEach { (value, title) ->
@@ -407,6 +421,7 @@ fun GoodreadsBooksPage(preview: GoodreadsPreview, choices: GoodreadsChoices, fil
                         color = colors.secondaryLabel,
                         modifier = Modifier.clip(CircleShape).background(colors.tertiaryFill).padding(horizontal = 8.dp, vertical = 3.dp),
                     )
+                    if (choices.addsBook(row)) ShareLockButton(row.key in choices.hidden, showsTip = row.key == tipRow) { onChoices(choices.togglingHidden(row.key)) }
                 }
                 ShioriDivider()
             }

@@ -194,11 +194,13 @@ struct NewsAgenda: Hashable, Sendable {
     ///   - upcoming: what is announced for a day, the strip's days to come.
     ///   - announced: everything announced, dated or not, for the shelves;
     ///     `upcoming` when nil.
+    ///   - liked: what the friends liked, in the server's order.
     ///   - wishlist: the wish list rail, in the server's order.
-    ///   - dismissed: cards turned down this session, gone at once.
+    ///   - dismissed: cards whose book was turned down or taken, gone at once.
     init(
         released: [ReleasedItem],
         events: [FeedEvent],
+        liked: [FeedEvent] = [],
         upcoming: [UpcomingRelease],
         announced: [UpcomingRelease]? = nil,
         wishlist: [UpcomingRelease] = [],
@@ -242,16 +244,22 @@ struct NewsAgenda: Hashable, Sendable {
             released: released, moves: moves, upcoming: upcoming, today: today, calendar: calendar
         )
         let year = calendar.component(.year, from: now)
+        // A book taken from its card is no news in any rail.
+        let kept = { (release: UpcomingRelease) in !dismissed.contains(NewsCard.upcoming(release).key) }
         self.prizes = NewsDiscoverPicks.winners(awards)
             .filter { $0.mentions.first?.year == year }
             .map(NewsCard.award)
             .filter { !dismissed.contains($0.key) }
         self.acclaimed = acclaimed.map(NewsCard.acclaimed).filter { !dismissed.contains($0.key) }
         shelves = NewsShelves(
-            released: released, moves: moves, upcoming: announced ?? upcoming, wishlist: wishlist,
+            released: released.filter { !dismissed.contains(NewsCard.released($0).key) },
+            moves: moves,
+            liked: liked.filter { !dismissed.contains($0.bookId) },
+            upcoming: (announced ?? upcoming).filter(kept),
+            wishlist: wishlist,
             today: today, calendar: calendar
         )
-        hasFriends = !moves.isEmpty
+        hasFriends = !moves.isEmpty || !liked.isEmpty
     }
 
     /// The friends' coups de cœur and the releases out lately, newest first,
@@ -315,6 +323,8 @@ struct NewsWishes: Equatable, ExpressibleByArrayLiteral {
     /// Cards turned down from their eye this visit: black and white, until
     /// the reader comes back to the page.
     private(set) var turnedDown: Set<String> = []
+    /// How many times the server refused each card's choice: its button shakes.
+    private var refused: [String: Int] = [:]
 
     init(arrayLiteral keys: String...) { added = Set(keys) }
 
@@ -340,6 +350,15 @@ struct NewsWishes: Equatable, ExpressibleByArrayLiteral {
         return isOwned(card) ? .owned : nil
     }
 
+    /// The book taken from its card on this visit: the card is on its way out,
+    /// unlike one whose edition was awaited or whose book was held already.
+    func isTakenHere(_ card: NewsCard) -> Bool { added.contains(card.key) || done[card.key] != nil }
+
+    /// The cards of the books taken on this visit, by key.
+    var takenHere: Set<String> { added.union(done.keys) }
+
+    func refusals(of card: NewsCard) -> Int { refused[card.key, default: 0] }
+
     func isTurnedDown(_ card: NewsCard) -> Bool { turnedDown.contains(card.key) }
 
     mutating func take(_ key: String) { taken.insert(key) }
@@ -349,11 +368,22 @@ struct NewsWishes: Equatable, ExpressibleByArrayLiteral {
         dropped.remove(key)
     }
 
-    mutating func remove(_ key: String) { added.remove(key) }
     mutating func drop(_ key: String) { dropped.insert(key) }
     mutating func restore(_ key: String) { dropped.remove(key) }
-    mutating func did(_ state: TakenState?, _ key: String) { done[key] = state }
+    mutating func did(_ state: TakenState, _ key: String) {
+        if state == .wished { insert(key) } else { done[key] = state }
+    }
+    mutating func takeBack(_ key: String) {
+        added.remove(key)
+        done[key] = nil
+    }
+    mutating func refuse(_ key: String) { refused[key, default: 0] += 1 }
     mutating func turnDown(_ key: String) { turnedDown.insert(key) }
     mutating func reconsider(_ key: String) { turnedDown.remove(key) }
     mutating func forgetTurnedDown() { turnedDown = [] }
+    /// Nothing made of the book any more: its card left.
+    mutating func forget(_ key: String) {
+        takeBack(key)
+        turnedDown.remove(key)
+    }
 }

@@ -2,12 +2,28 @@ import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { BookFormatEnum } from '~/domain/book/infrastructure/graphql/enums'
 import {
   FeedPageType,
+  MissingFavoritesType,
   NarratorNewsType,
   UpcomingReleaseType,
 } from '~/domain/news/infrastructure/graphql/types'
+import type { FeedEvent } from '~/domain/news/types'
 import { NewsUseCase } from '~/domain/news/use-case'
 import { builder } from '~/domain/shared/graphql/builder'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
+import type { Language } from '~/domain/shared/language'
+
+/** The events with the formats each book may be wished for in, worked out for
+ *  all of them in one read. */
+const withWishableFormats = async (
+  events: readonly FeedEvent[],
+  language: Language,
+): Promise<FeedEvent[]> => {
+  const wishable = await AwaitedEditionUseCase.wishableFormatsForBooks(
+    events.map((event) => event.book),
+    language,
+  )
+  return events.map((event, index) => ({ ...event, wishableFormats: wishable[index] }))
+}
 
 builder.queryFields((t) => ({
   newsFeed: t.field({
@@ -31,17 +47,23 @@ builder.queryFields((t) => ({
         ),
         languageOfReader(context),
       ])
-      const wishable = await AwaitedEditionUseCase.wishableFormatsForBooks(
-        page.events.map((event) => event.book),
-        language,
-      )
-      return {
-        ...page,
-        events: page.events.map((event, index) => ({
-          ...event,
-          wishableFormats: wishable[index],
-        })),
-      }
+      return { ...page, events: await withWishableFormats(page.events, language) }
+    },
+  }),
+
+  friendsLiked: t.field({
+    type: FeedPageType,
+    description:
+      'The books the reader’s friends liked, hearted (`LOVED`) or given four stars or more ' +
+      '(`FINISHED`, with their stars), the latest verdict first: ten at most, in a single page. ' +
+      'Each story once, no friend filling the list, and never a book the reader holds or one a ' +
+      'friend keeps to themselves.',
+    resolve: async (_root, _args, context) => {
+      const [events, language] = await Promise.all([
+        NewsUseCase.friendsLiked(context.userId),
+        languageOfReader(context),
+      ])
+      return { events: await withWishableFormats(events, language) }
     },
   }),
 
@@ -52,6 +74,14 @@ builder.queryFields((t) => ({
       'year, the newest first, the ones the reader holds left out. Read off the shared ' +
       'narrator watches a quarterly pass keeps: no web lookup.',
     resolve: (_root, _args, context) => NewsUseCase.narratorNews(context.userId),
+  }),
+
+  missingFavorites: t.field({
+    type: MissingFavoritesType,
+    description:
+      'Whom the reader could heart among the authors and the narrators their library holds, ' +
+      'while no author, or no narrator, has a heart: the favourites’ news stay empty until then.',
+    resolve: (_root, _args, context) => NewsUseCase.missingFavorites(context.userId),
   }),
 
   yearReleases: t.field({

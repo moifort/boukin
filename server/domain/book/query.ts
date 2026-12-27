@@ -126,15 +126,18 @@ export namespace BookQuery {
     view: LibraryView,
   ): Promise<{ books: BookView[]; hasMore: boolean }> => {
     const statuses = shownStatusesOf(view)
-    const shown = (book: Book) => inLibraryView(book, view) && statuses.includes(book.status)
+    const shown = (book: Book) =>
+      inLibraryView(book, view) &&
+      statuses.includes(book.status) &&
+      !(view.shareable && book.hidden)
     /** One page of books already in shelf order, with their covers signed. */
     const pageOf = async (ordered: readonly Book[]) => {
       const { books, hasMore } = shelfPageOf(ordered, page.limit, page.after)
       return { books: await withCovers(books), hasMore }
     }
-    /** The view filtered and shelved in memory, from the whole library. */
+    /** The view filtered and shelved in memory, from the shelf projection. */
     const shelvedInMemory = async () =>
-      pageOf(shelvedOf((await repository.findAllByUser(userId)).filter(shown)))
+      pageOf(shelvedOf((await repository.findShelfByUser(userId)).filter(shown)))
     // "Coups de cœur": no index knows the stars a volume inherits from its
     // saga, and a page filtered after the cursor could come back empty with
     // more to come. The favourites are a small part of the library. An
@@ -142,7 +145,7 @@ export namespace BookQuery {
     // their volumes out.
     if (view.favorite) {
       const [books, opinions] = await Promise.all([
-        repository.findAllByUser(userId),
+        repository.findShelfByUser(userId),
         SeriesOpinionQuery.all(userId),
       ])
       const sagas = sagaJudgementsOf(opinions)
@@ -157,10 +160,12 @@ export namespace BookQuery {
     }
     // A genre or a subgenre has no index: one shelf of a genre is a small part
     // of a library the request scans once, kept in memory for its next page.
-    if ((view.genre || view.subgenre) && !view.loved) return shelvedInMemory()
+    // Nor has "do not share", which a page filtered after its cursor would
+    // come back short of.
+    if ((view.genre || view.subgenre || view.shareable) && !view.loved) return shelvedInMemory()
     if (view.loved) {
       const [books, opinions] = await Promise.all([
-        repository.findAllByUser(userId),
+        repository.findShelfByUser(userId),
         SeriesOpinionQuery.all(userId),
       ])
       const seriesRatings = seriesRatingsOf(opinions)
@@ -183,13 +188,14 @@ export namespace BookQuery {
     return shelvedInMemory()
   }
 
-  /** Every book of the reader, for the search the app runs on the phone: one
-   *  query, one document read per book. Covers are not signed — a signature
-   *  lives an hour while the app keeps the index for days, and signing the
-   *  whole library to draw a dozen rows is the cost the search avoids. The
-   *  rows drawn ask `covers`. */
-  export const searchIndex = async (userId: UserId): Promise<Book[]> =>
-    repository.findAllByUser(userId)
+  /** Every book of the reader without its synopsis, for the search the app
+   *  runs on the phone: served from the shelf cache or one-document snapshot
+   *  when fresh, rather than scanning the full collection on every cold miss.
+   *  Covers are not signed — a signature lives an hour while the app keeps the
+   *  index for days, and signing the whole library to draw a dozen rows is the
+   *  cost the search avoids. The rows drawn ask `covers`. */
+  export const searchIndex = async (userId: UserId): Promise<ShelfBook[]> =>
+    repository.findShelfByUser(userId)
 
   /** The covers of the reader's books among `ids`, signed for those alone. A
    *  book not theirs is left out rather than refused. */

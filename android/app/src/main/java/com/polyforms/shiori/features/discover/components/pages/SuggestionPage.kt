@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.polyforms.shiori.shared.components.molecules.Hiding
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -76,16 +80,20 @@ sealed interface SuggestionAction {
  * where its edition stands on the detail line, the white "Ajouter" and the closed eye under it —
  * then why it was chosen, as a card over the colours of the reader's books it draws on, the summary
  * once written, and the facts as tiles. "+ Ajouter" adds, wishes for or awaits it, one action at a
- * time; the eye turns it down, black and white. The page stays open on the choice, which the same
- * button takes back.
+ * time; the eye turns it down, black and white, and the page closes unless it is taken back in time.
+ * It stays open on any other choice, which the same button takes back.
  */
 @Composable
 fun SuggestionPage(
     suggestion: Suggestion,
     /** The suggestion once described, as a book's page draws it. */
     shown: Book,
+    /** Where it is ordered, as its description left it; null draws no store. */
+    storeURL: String?,
     isDescribing: Boolean,
     choices: DiscoveryChoices,
+    /** A sheet of the screen's over the page: the eye's fill waits. */
+    isCovered: Boolean = false,
     /** Asks the server, and says whether it took the choice. */
     onChoice: suspend (Suggestion, DiscoveryChoice) -> Boolean,
     /** Its saga's volumes, this book in its place; empty draws no row. */
@@ -100,6 +108,7 @@ fun SuggestionPage(
     fun act(action: SuggestionAction) {
         scope.launch { onAction(action) }
     }
+    var isReporting by remember { mutableStateOf(false) }
     val isTurnedDown = choices.isTurnedDown(suggestion)
     // Said on the detail line: when an edition announced comes out, or where it stands once a
     // reader awaited it and it was looked up. Nothing announced is a tag, beside the format's.
@@ -119,7 +128,14 @@ fun SuggestionPage(
                 isSetAside = isTurnedDown,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DiscoveryButtons(suggestion, choices, onChoice, look = DiscoveryAddLook.FULL)
+                    DiscoveryButtons(
+                        suggestion,
+                        choices,
+                        onChoice,
+                        look = DiscoveryAddLook.FULL,
+                        // Not taken back in time: the page closes on its own.
+                        hiding = Hiding(isShown = !isCovered && !isReporting) { act(SuggestionAction.Close) },
+                    )
                 }
             }
             Column(
@@ -146,7 +162,7 @@ fun SuggestionPage(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RowHeader(L("Informations"))
                     val original = if (suggestion.title == suggestion.originalTitle) emptyList() else listOf(FactTile("originalTitle", L("Titre original"), suggestion.originalTitle, isWide = true))
-                    val link = suggestion.storeURL?.let { url ->
+                    val link = storeURL?.let { url ->
                         if (suggestion.format == ReleaseFormat.AUDIOBOOK) FactLink("audible", L("Écouter sur Audible"), R.drawable.audible_logo, url) else FactLink("amazon", L("Voir sur Amazon"), R.drawable.amazon_logo, url)
                     }
                     FactGrid(listOf(FactGroup(original + shown.readOnlyFactTiles)), listOfNotNull(link))
@@ -155,7 +171,7 @@ fun SuggestionPage(
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
         ScreenBar {
-            UnownedBookActionsMenu(book = shown, onChooseCover = { act(SuggestionAction.ChooseCover) })
+            UnownedBookActionsMenu(book = shown, onChooseCover = { act(SuggestionAction.ChooseCover) }, onReporting = { isReporting = it })
         }
         GeneratingPillHost(isDescribing)
     }
@@ -165,5 +181,5 @@ fun SuggestionPage(
 @Composable
 private fun SuggestionPagePreview() = PreviewSurface {
     val suggestion = DebugFixtures.discoveries.suggestions[0]
-    SuggestionPage(suggestion, suggestion.cover, isDescribing = false, remember { DiscoveryChoices() }, { _, _ -> true }) {}
+    SuggestionPage(suggestion, suggestion.cover, suggestion.storeURL, isDescribing = false, remember { DiscoveryChoices() }, onChoice = { _, _ -> true }) {}
 }

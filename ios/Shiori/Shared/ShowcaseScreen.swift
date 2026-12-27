@@ -9,7 +9,7 @@ struct ShowcaseScreen: View {
     let name: String
 
     /// The names this view draws; any other leaves the app on its tabs.
-    static let names: Set<String> = [
+    static let names: Set<String> = Set([
         "goodreads", "goodreads-explain", "goodreads-reading", "goodreads-books",
         "goodreads-done", "goodreads-source", "subscription-trial", "subscription-lapsed",
         "premium", "libraries", "libraries-all", "goodreads-same-book", "goodreads-progress",
@@ -23,15 +23,15 @@ struct ShowcaseScreen: View {
         "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
         "recommendation-sheet", "recommendation-sheet-filled",
-        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
-        "books", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
-        "genres", "genres-first",
+        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
+        "library-share", "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
+        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "genres", "genres-first", "genre", "genre-popular", "genre-pile",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
         "author", "author-empty", "narrator", "influencer", "influencer-edit", "influencer-pending", "influencers", "influencers-az", "influencers-loved", "influencers-loved-empty", "search", "search-empty", "search-results", "search-none",
         "placeholder-covers", "shelf-checklist-hard",
-    ]
+    ]).union(ShowcaseTips.names)
 
     /// A sample of the books behind the genre preview's figures, as when
     /// the years snapshot holds only part of the shelf.
@@ -57,6 +57,60 @@ struct ShowcaseScreen: View {
             }
         }
     }()
+
+    /// A genre's page on the showcase's covers.
+    private static func genreContent(_ genre: BookGenre) -> GenreContent {
+        func waiting(_ slug: String, _ title: String, _ author: String, days: Double) -> Book {
+            var book = Book(
+                id: slug, title: title, authors: [author], genre: genre, coverURL: Showcase.cover(slug), status: .toRead
+            )
+            book.shelvedAt = Showcase.daysAgo(days)
+            return book
+        }
+        func popular(_ slug: String, _ title: String, _ author: String, _ stars: Double, _ count: Int) -> AcclaimedBook {
+            AcclaimedBook(
+                id: slug, key: slug, format: .book, genre: genre, stars: stars, ratingsCount: count,
+                release: Release(
+                    key: slug, title: title, authors: [author], releaseFormat: .book, language: Showcase.local(.fr, .en),
+                    state: .available, watched: false, coverURL: Showcase.cover(slug)
+                )
+            )
+        }
+        switch genre {
+        case .scienceFiction:
+            var winner = AwardWinner.preview
+            winner.release.coverURL = Showcase.cover("buffalo-hunter")
+            return GenreContent(
+                pile: [
+                    waiting("hyperion", Showcase.local("Hypérion", "Hyperion"), "Dan Simmons", days: 1),
+                    waiting("ubik", "Ubik", "Philip K. Dick", days: 3),
+                    waiting("murderbot", Showcase.local("Journal d'un AssaSynth", "The Murderbot Diaries"), "Martha Wells", days: 15),
+                ],
+                offers: GenreOffers(winners: [winner], popular: [
+                    popular("fondation", Showcase.local("Fondation", "Foundation"), "Isaac Asimov", 4.9, 124),
+                    popular("dune", "Dune", "Frank Herbert", 4.7, 1224),
+                    popular("nuit-des-temps", Showcase.local("La Nuit des temps", "The Ice People"), "René Barjavel", 4.6, 361),
+                    popular("silo", "Silo", "Hugh Howey", 4.6, 540),
+                    popular("seul-sur-mars", Showcase.local("Seul sur Mars", "The Martian"), "Andy Weir", 4.6, 893),
+                ])
+            )
+        case .fantasy:
+            return GenreContent(offers: GenreOffers(popular: [
+                popular("fourth-wing", "Fourth Wing", "Rebecca Yarros", 4.8, 721),
+                popular("nom-du-vent", Showcase.local("Le Nom du vent", "The Name of the Wind"), "Patrick Rothfuss", 4.7, 512),
+                popular("horde-du-contrevent", "La Horde du Contrevent", "Alain Damasio", 4.6, 407),
+                popular("sorceleur-01", Showcase.local("Le Dernier Vœu", "The Last Wish"), "Andrzej Sapkowski", 4.6, 314),
+            ]))
+        default:
+            return GenreContent(
+                pile: [waiting(
+                    "vingt-mille-lieues", Showcase.local("Vingt mille lieues sous les mers", "Twenty Thousand Leagues Under the Seas"),
+                    "Jules Verne", days: 1
+                )],
+                offers: GenreOffers()
+            )
+        }
+    }
 
     /// A friend's shelf that holds no book.
     private static let emptyFriendShelf: FriendsClient = {
@@ -264,6 +318,7 @@ struct ShowcaseScreen: View {
                 releases: UpcomingRelease.releasedPreviews.map(siteRelease), narrator: [.preview], format: nil
             ),
             events: FeedEvent.previews + FeedEvent.sameStartPreviews,
+            liked: Showcase.newsLiked,
             upcoming: ReleaseCalendar(releases: UpcomingRelease.previews.map(siteRelease), now: .now).dated,
             suggestions: MonthlyDiscoveries.preview.suggestions,
             awards: AwardSection.previews.map { section in
@@ -275,6 +330,12 @@ struct ShowcaseScreen: View {
                 })
             }
         )
+    }
+
+    /// Découvrir for a reader who hearted no author and no narrator yet: the
+    /// friends' favourites alone over the two cards that offer whom to.
+    private static var newsAgendaWithoutFavorites: NewsAgenda {
+        NewsAgenda(released: [], events: [], liked: Showcase.newsLiked, upcoming: [], suggestions: [], awards: [])
     }
 
     /// "Sorties à venir" holding one card, a followed saga's next volume as a
@@ -293,7 +354,7 @@ struct ShowcaseScreen: View {
             days: [], today: .now, headlines: [], prizes: [],
             shelves: NewsShelves(
                 upcoming: [NewsShelfItem(card: .upcoming(release), caption: String(localized: "Tome 6"))],
-                activity: [], loves: [], series: [], authors: [], narrators: [], wishes: []
+                activity: [], liked: [], series: [], authors: [], narrators: [], wishes: []
             ),
             hasFriends: true
         )
@@ -370,7 +431,7 @@ struct ShowcaseScreen: View {
                 wish("leviathan", local("L'Éveil du Léviathan", "Leviathan Wakes"), "James S. A. Corey", .award, "Hugo 2012", days: 6),
                 wish("main-gauche-nuit", local("La Main gauche de la nuit", "The Left Hand of Darkness"), "Ursula K. Le Guin", .award, "Nebula 1970", days: 7),
                 wish("depossedes", local("Les Dépossédés", "The Dispossessed"), "Ursula K. Le Guin", .author, days: 8),
-                wish("fondation", local("Fondation", "Foundation"), "Isaac Asimov", .scan, "@lecturesdelea", days: 9),
+                wish("fondation", local("Fondation", "Foundation"), "Isaac Asimov", .scan, "@lecturesdelea", days: 1.5),
                 wish("rama", local("Rendez-vous avec Rama", "Rendezvous with Rama"), "Arthur C. Clarke", .scan, "@lecturesdelea", days: 10),
                 wish("ender", local("La Stratégie Ender", "Ender's Game"), "Orson Scott Card", .scan, days: 11),
                 wish("silo", "Silo", "Hugh Howey", .goodreads, days: 12),
@@ -451,7 +512,7 @@ struct ShowcaseScreen: View {
     }
 
     /// Two Audible titles, one already on the shelf, as the page's preview has them.
-    private static let audibleBooks = [
+    nonisolated static let audibleBooks = [
         ImportableBook(
             asin: "B002V1OF70", title: "Le Nom du vent", authors: ["Patrick Rothfuss"],
             narrators: ["Bernard Gabay"], durationMinutes: 1770, coverURL: nil,
@@ -685,7 +746,9 @@ struct ShowcaseScreen: View {
                 KindleLibraryPage(
                     books: ImportableKindleBook.previews, isLoading: false, isImporting: false,
                     selectedCount: 2, canImport: true, isSelected: { !$0.alreadyInLibrary },
-                    onToggle: { _ in }, onSelectAll: {}, onDeselectAll: {}, onImport: {}
+                    isHidden: { $0.status == .read }, sharesNothing: false,
+                    onToggle: { _ in }, onToggleHidden: { _ in }, onShareNothing: { _ in },
+                    onSelectAll: {}, onDeselectAll: {}, onImport: {}
                 )
             }
         case "audible-library":
@@ -693,7 +756,9 @@ struct ShowcaseScreen: View {
                 AudibleLibraryPage(
                     books: Self.audibleBooks, isLoading: false, isImporting: false,
                     selectedCount: 1, canImport: true, isSelected: { !$0.alreadyInLibrary },
-                    onToggle: { _ in }, onSelectAll: {}, onDeselectAll: {}, onImport: {}
+                    isHidden: { $0.status == .read }, sharesNothing: false,
+                    onToggle: { _ in }, onToggleHidden: { _ in }, onShareNothing: { _ in },
+                    onSelectAll: {}, onDeselectAll: {}, onImport: {}
                 )
             }
         case "kindle-source":
@@ -752,6 +817,9 @@ struct ShowcaseScreen: View {
                     }
                 }
             }
+        // The first-time bubbles, on their pages.
+        case let tip where ShowcaseTips.names.contains(tip):
+            inTab(tip == "tip-statistics" ? .home : .library) { ShowcaseTips(name: tip) }
         // Dungeon Crawler Carl, a cover that carries the page.
         // The App Store preview's scenes: the real screens, on the showcase.
         case "demo-book":
@@ -947,14 +1015,14 @@ struct ShowcaseScreen: View {
             NavigationStack {
                 ShelfChecklistPage(
                     photo: ShelfImportFixtures.photo, books: ShowcasePlaceholderCovers.shelfBooks,
-                    ticked: ShelfImportFixtures.ticked, crop: ShelfImportFixtures.crop(of:)
+                    ticked: ShelfImportFixtures.ticked, sharesNothing: false, crop: ShelfImportFixtures.crop(of:)
                 ) { _ in }
             }
         case "shelf-checklist":
             NavigationStack {
                 ShelfChecklistPage(
                     photo: ShelfImportFixtures.photo, books: ShelfImportFixtures.books,
-                    ticked: ShelfImportFixtures.ticked, crop: ShelfImportFixtures.crop(of:)
+                    ticked: ShelfImportFixtures.ticked, sharesNothing: false, crop: ShelfImportFixtures.crop(of:)
                 ) { _ in }
             }
         // A shelf book the AI import has not described yet.
@@ -1038,7 +1106,7 @@ struct ShowcaseScreen: View {
             NavigationStack {
                 ShelfChecklistPage(
                     photo: Self.shelfPhoto, books: Self.shelfBooks,
-                    ticked: [0, 1, 4], crop: { _ in nil }
+                    ticked: [0, 1, 4], sharesNothing: false, crop: { _ in nil }
                 ) { _ in }
             }
         case "scan-review":
@@ -1055,6 +1123,29 @@ struct ShowcaseScreen: View {
         // "Livres", whole or opened from the pile.
         case "books":
             inTab(.library) { NavigationStack { BookShelfScreen(client: .preview) } }
+        case "books-loved":
+            inTab(.library) { NavigationStack { BookShelfScreen(shelf: .loved, client: .preview) } }
+        // The library's foot, "À partager", then its sheet on each list.
+        case "library-share":
+            inTab(.library) { NavigationStack {
+                LibraryShelvesPage(
+                    shelves: Showcase.libraryShelves(view: ShelvesView()),
+                    formats: Showcase.libraryShelves(view: ShelvesView()).formats,
+                    selectedFormat: nil, isLoading: false, errorMessage: nil
+                ) { _ in }
+                .modifier(ShowcaseGenreEnd())
+            } }
+        case "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty":
+            inTab(.library) { LibraryShelvesScreen(client: .preview) }
+                .sheet(isPresented: .constant(true)) {
+                    ShareListScreen(
+                        list: name == "share-lists-loved" ? .loved : name == "share-lists-year" ? .readLastYear : .wishlist,
+                        client: ShareListClient(
+                            library: .preview,
+                            wishlist: name == "share-lists-empty" ? .previewEmpty : .preview
+                        )
+                    )
+                }
         case "books-pile":
             inTab(.library) { NavigationStack {
                 BookShelfScreen(status: .toRead, client: .preview)
@@ -1068,9 +1159,13 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack {
                 BookShelfScreen(view: ShelvesView(genre: .scienceFiction), status: .dropped, client: .preview)
             } }
-        case "wishlist-books", "wishlist-recommended":
+        case "wishlist-books", "wishlist-undated", "wishlist-recommended":
             inTab(.library) { NavigationStack {
-                ShowcaseWishlistBooks(wishlist: Self.wishlist, order: name == "wishlist-books" ? .added : .recommender)
+                ShowcaseWishlistBooks(
+                    wishlist: Self.wishlist, order: name == "wishlist-recommended" ? .recommender : .added,
+                    // Opened from "Pas encore sortis", its chip leading the pills.
+                    availability: name == "wishlist-undated" ? .undated : nil
+                )
             } }
         case "wishlist-series":
             inTab(.library) { NavigationStack {
@@ -1085,7 +1180,7 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack {
                 WishlistPage(
                     wishlist: Self.wishlist, genres: Self.wishlist.genres, isLoading: false,
-                    errorMessage: nil
+                    errorMessage: nil, sharesGiftIdeas: true
                 ) { _ in }
                 // The bar `WishlistScreen` draws, not the system's.
                 .scrollAwayBar(String(localized: "Liste d'envies"))
@@ -1100,15 +1195,31 @@ struct ShowcaseScreen: View {
                     GenreInsightsPage(
                         insights: name == "genres" ? .preview : .firstBook,
                         books: name == "genres" ? Self.genreBooks : []
-                    )
+                    ) { _ in }
                     .modifier(ShowcaseGenreEnd())
                 }
             } }
-        case "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend":
+        case "genre", "genre-popular", "genre-pile":
+            // Pushed from « Genres lus », as a genre to explore opens it:
+            // everything, the popular books alone, a genre with no chart.
+            inTab(.home) { NavigationStack(path: .constant([0])) {
+                Color.clear.navigationDestination(for: Int.self) { _ in
+                    let genre: BookGenre = switch name {
+                    case "genre": .scienceFiction
+                    case "genre-popular": .fantasy
+                    default: .adventure
+                    }
+                    GenrePage(genre: genre, content: Self.genreContent(genre), isLoading: false, errorMessage: nil) { _ in }
+                        .scrollAwayBar(genre.label)
+                        .modifier(ShowcaseGenreEnd())
+                }
+            } }
+        case "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year":
             // Pushed over the Amis tab, as the avatar's "Voir la fiche" opens it;
             // `friend-page-invite` asks to invite Margaux, `friend-page-invited`
             // shows her invited, `friend-page-resend` asks to send it to her
-            // again (all with -showcase-anchor bottom).
+            // again, `friend-page-year` enlarges their last year (all with
+            // -showcase-anchor bottom).
             inTab(.friends) { NavigationStack(path: .constant([0])) {
                 Color.clear.navigationDestination(for: Int.self) { _ in
                     let people = FriendOfFriend.previews.map { person in
@@ -1124,7 +1235,8 @@ struct ShowcaseScreen: View {
                         statistics: FriendStatistics(dashboard: Showcase.dashboard, years: Showcase.readingYears),
                         isLoading: false, errorMessage: nil, friendsOfFriend: people,
                         shownInviting: name == "friend-page-invite" || name == "friend-page-resend"
-                            ? people.first { $0.id == "margaux" } : nil
+                            ? people.first { $0.id == "margaux" } : nil,
+                        shownEnlargedYear: name == "friend-page-year" ? Showcase.readingYears.first?.year : nil
                     ) { _ in }
                 }
             } }
@@ -1312,10 +1424,23 @@ struct ShowcaseScreen: View {
                 AwaitedEditionPage(
                     edition: edition,
                     shown: shown,
+                    storeURL: edition.storeURL,
                     isDescribing: false,
                     sagaVolumes: row.volumes,
                     sagaCurrentId: row.currentId,
                     recommenderPortrait: isRecommended ? InfluencerPage.preview.avatarURL : nil
+                ) { _ in }
+            } }
+        case "awaited-unsold", "awaited-on-sale", "awaited-preorder":
+            // A recording awaited: out but not on Audible, sold there, or to
+            // be ordered ahead.
+            let edition = Self.awaitedRecording(
+                daysAway: name == "awaited-preorder" ? 80 : -17, isSold: name != "awaited-unsold"
+            )
+            inTab(.library) { NavigationStack {
+                AwaitedEditionPage(
+                    edition: edition, shown: edition.cover, storeURL: edition.storeURL, isDescribing: false,
+                    showsClose: false
                 ) { _ in }
             } }
         case "author", "author-empty":
@@ -1373,7 +1498,8 @@ struct ShowcaseScreen: View {
             if let suggestion = Showcase.monthlyDiscoveries.suggestions.first {
                 inTab(.home) { NavigationStack {
                     SuggestionPage(
-                        suggestion: suggestion, shown: suggestion.cover, isDescribing: false,
+                        suggestion: suggestion, shown: suggestion.cover, storeURL: suggestion.storeURL,
+                        isDescribing: false,
                         choices: DiscoveryChoices(),
                         // A slow server: the choice is drawn before it answers.
                         onChoice: { _, _ in
@@ -1394,6 +1520,15 @@ struct ShowcaseScreen: View {
             inTab(.news) { NavigationStack {
                 NewsPage(
                     agenda: Self.newsAgenda,
+                    isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
+                )
+            } }
+        case "news-no-favorites":
+            inTab(.news) { NavigationStack {
+                NewsPage(
+                    agenda: Self.newsAgendaWithoutFavorites,
+                    missingFavorites: Showcase.missingFavorites,
+                    hearted: Showcase.heartedFromCard,
                     isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
                 )
             } }
@@ -1429,6 +1564,20 @@ extension ShowcaseScreen {
             volume: 6, kind: .main
         )
         return edition
+    }
+
+    /// A recording awaited, so many days from its release.
+    static func awaitedRecording(daysAway: Double, isSold: Bool) -> AwaitedEdition {
+        AwaitedEdition(
+            id: "awaited-recording", format: .audiobook, state: daysAway > 0 ? .announced : .available,
+            title: Showcase.local("Dernier meurtre au bout du monde", "The Last Murder at the End of the World"),
+            originalTitle: Showcase.local("Dernier meurtre au bout du monde", "The Last Murder at the End of the World"),
+            originalLanguage: nil, authors: ["Stuart Turton"],
+            date: Showcase.daysAgo(-daysAway).formatted(.iso8601.year().month().day()),
+            coverURL: Showcase.cover("dernier-meurtre"),
+            storeURL: isSold ? URL(string: "https://www.audible.fr") : nil,
+            awaitedAt: Showcase.daysAgo(40), bookId: nil, ownerId: "me"
+        )
     }
 
     /// The edition as its page draws it once described.
@@ -1538,10 +1687,11 @@ private enum ReviewShowcase {
     }()
 
     /// A TikTok screenshot shared, after `-showcase-review shared`: who
-    /// posted it is offered as the recommender.
+    /// posted it is offered as the recommender, under the network's logo.
     static let shared: BookDraft = {
         var draft = scanned
         draft.recommendation = BookRecommendation(recommenderName: "@lecturesdelea")
+        draft.recommendedOn = .tiktok
         return draft
     }()
 
@@ -1647,19 +1797,20 @@ private struct ShowcaseGenreEnd: ViewModifier {
 private struct ShowcaseWishlistBooks: View {
     let wishlist: Wishlist
     @State var order: WishlistOrder = .added
-    @State private var available = false
+    @State var availability: WishlistAvailability?
     @State private var genre: BookGenre?
 
     var body: some View {
-        let shown = wishlist.narrowed(available: available)
+        let shown = wishlist.narrowed(availability: availability)
         WishlistBooksPage(
             title: String(localized: "Livres"), months: shown.narrowed(format: nil, genre: genre).sections(by: order),
             genres: shown.genres, selectedGenre: genre, sources: wishlist.sources,
-            orders: WishlistOrder.allCases, selectedOrder: order, available: available
+            orders: WishlistOrder.allCases, selectedOrder: order, availability: availability, offersAvailable: true,
+            sharesGiftIdeas: wishlist.hasGiftIdeas
         ) { action in
             switch action {
             case let .selectOrder(picked): withAnimation(.smooth) { order = picked }
-            case let .selectAvailable(on): withAnimation(.smooth) { available = on }
+            case let .selectAvailability(picked): withAnimation(.smooth) { availability = picked }
             case let .selectGenre(picked): withAnimation(.smooth) { genre = picked }
             default: break
             }

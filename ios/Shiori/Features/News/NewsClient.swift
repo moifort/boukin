@@ -35,6 +35,8 @@ struct NewsClient: Sendable {
     /// server reads the library once for all of them. Nil, or a field in
     /// error, and each section is asked alone through the closures above.
     var opening: (@Sendable (_ limit: Int) async throws -> NewsOpening)? = nil
+    /// What the friends liked, asked alone when the opening fails.
+    var friendsLiked: @Sendable () async throws -> [FeedEvent] = { [] }
     /// What the wish list rail shows, asked alone when the opening fails.
     var wishlistReleases: @Sendable () async throws -> [UpcomingRelease] = { [] }
     /// A discovery or a prize onto the wish list.
@@ -47,11 +49,15 @@ struct NewsClient: Sendable {
     var dismissSuggestion: @Sendable (_ id: String) async throws -> Void = { _ in }
     /// "Pas intéressé" on a prize's winner.
     var dismissWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
-    /// The eye pressed again on a discovery, or its greyed "+ Ajouter".
+    /// The eye pressed again on a discovery, in time.
     var reconsiderSuggestion: @Sendable (_ id: String) async throws -> Void = { _ in }
     var reconsiderWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
     /// « Populaires », asked alone when the opening fails.
     var acclaimed: @Sendable () async throws -> [AcclaimedBook] = { [] }
+    /// Whom to heart, asked alone when the opening fails.
+    var missingFavorites: @Sendable () async throws -> MissingFavorites = { .none }
+    /// The heart of an author or a narrator, given or taken back.
+    var heart: @Sendable (PersonToHeart, _ isHearted: Bool) async throws -> Void = { _, _ in }
     /// "Pas intéressé" on an acclaimed book, and its eye pressed again.
     var dismissAcclaimed: @Sendable (_ key: String) async throws -> Void = { _ in }
     var reconsiderAcclaimed: @Sendable (_ key: String) async throws -> Void = { _ in }
@@ -81,6 +87,7 @@ extension NewsClient {
         awards: { try await AwardsAPI.sections(format: .book) },
         discoveries: { try await SuggestionsAPI.monthly(format: .book, lookUp: false).suggestions },
         opening: { try await NewsAPI.opening(limit: $0) },
+        friendsLiked: { try await NewsAPI.friendsLiked() },
         wishlistReleases: { try await NewsAPI.wishlistReleases() },
         wishDiscovery: { draft, origin in try await WishlistAPI.wish(draft, origin: origin).id },
         removeWish: { try await WishlistAPI.remove(id: $0) },
@@ -90,6 +97,13 @@ extension NewsClient {
         reconsiderSuggestion: { try await SuggestionsAPI.reconsider(id: $0) },
         reconsiderWinner: { try await AwardsAPI.reconsider(key: $0) },
         acclaimed: { try await AcclaimedAPI.books() },
+        missingFavorites: { try await NewsAPI.missingFavorites() },
+        heart: { person, isHearted in
+            switch person.kind {
+            case .author: _ = try await AuthorsAPI.setFavorite(key: person.key, favorite: isHearted)
+            case .narrator: _ = try await NarratorsAPI.setFavorite(key: person.key, favorite: isHearted)
+            }
+        },
         dismissAcclaimed: { try await AcclaimedAPI.dismiss(key: $0) },
         reconsiderAcclaimed: { try await AcclaimedAPI.reconsider(key: $0) },
         deleteBook: { try await BookAPI.delete(id: $0) }
@@ -111,6 +125,7 @@ extension NewsClient {
         alertsSilenced: { false },
         awards: { AwardSection.previews },
         discoveries: { MonthlyDiscoveries.preview.suggestions },
+        friendsLiked: { FeedEvent.likedPreviews },
         wishlistReleases: { UpcomingRelease.wishlistPreviews },
         acclaimed: { AcclaimedBook.previews }
     )

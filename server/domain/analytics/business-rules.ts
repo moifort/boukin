@@ -21,6 +21,7 @@ import type {
   SharedShelfToday,
   TimeZone,
   Trend,
+  UnexploredGenre,
   YearBook,
   YearCount,
 } from '~/domain/analytics/types'
@@ -28,7 +29,9 @@ import {
   coverSourcesOf,
   heartDateOf,
   inSagaOrder,
+  isLikedBook,
   lastActivityOf,
+  likedDateOf,
   listeningOrderOf,
   listeningProgressOf,
   readVolumeNumbersOf,
@@ -67,7 +70,7 @@ export const YEAR_COVERS_SHOWN = 63
 /** Bumped whenever the view gains a figure or a rule changes, so a view stored
  *  by an older bundle is rebuilt on its next read instead of answering with a
  *  field it never computed. */
-export const VIEW_VERSION = 26
+export const VIEW_VERSION = 27
 
 // MARK: - Calendar
 
@@ -207,8 +210,9 @@ export const analyticsViewOf = (input: {
   }
 }
 
-/** How many hearted books a friend's Découvrir tab can draw from one shelf. */
-const SHARED_FAVORITES_KEPT = 30
+/** How many liked books a friend's Découvrir rail can draw from one shelf:
+ *  more than it shows, as the ones the reader already holds are left out. */
+const SHARED_LIKED_KEPT = 30
 
 const sharedBookOf = (book: Book): SharedFavorite => ({
   id: book.id,
@@ -225,16 +229,12 @@ const sharedBookOf = (book: Book): SharedFavorite => ({
 export const sharedShelfOf = (books: readonly Book[], timeZone: TimeZone): SharedShelf => {
   const shown = books.filter((book) => !book.hidden)
   const reading = shelvedOf(shown.filter((book) => book.status === 'reading'))
-  const favorites = shown
-    .filter((book) => book.favorite === true)
-    .sort((left, right) => heartedAtOf(right) - heartedAtOf(left))
   return {
     bookCount: shown.filter((book) => book.status !== 'dropped').length,
-    favoriteCount: favorites.length,
+    favoriteCount: shown.filter((book) => book.favorite === true).length,
     readingCount: reading.length,
     toReadCount: shown.filter((book) => book.status === 'to-read').length,
     readingTitle: reading[0]?.title,
-    favorites: favorites.slice(0, SHARED_FAVORITES_KEPT).map(sharedBookOf),
     readPerYear: readPerYearOf(shown, timeZone),
     recentActivity: recentActivityOf(shown).map(({ kind, at, book }) => ({
       kind,
@@ -243,6 +243,17 @@ export const sharedShelfOf = (books: readonly Book[], timeZone: TimeZone): Share
       book: sharedBookOf(book),
       ...(book.rating ? { rating: book.rating } : {}),
     })),
+    liked: shown
+      .filter(isLikedBook)
+      .map((book) => ({ book, at: likedDateOf(book) }))
+      .sort((left, right) => right.at.getTime() - left.at.getTime())
+      .slice(0, SHARED_LIKED_KEPT)
+      .map(({ book, at }) => ({
+        at,
+        book: sharedBookOf(book),
+        hearted: book.favorite === true,
+        ...(book.rating ? { rating: book.rating } : {}),
+      })),
   }
 }
 
@@ -291,6 +302,8 @@ export const readingYearsOf = (
         authors: book.authors,
         format: book.format,
         ...(book.genre ? { genre: book.genre } : {}),
+        ...(book.rating === undefined ? {} : { rating: book.rating }),
+        favorite: book.favorite ?? false,
         ...coverSourcesOf(book),
       })),
     }))
@@ -604,6 +617,7 @@ const MAP_PLACES = 10
 export const genreInsightsOf = (
   books: readonly Book[],
   opinions: readonly SeriesOpinion[] = [],
+  explorable: ReadonlyMap<Genre, string> = new Map(),
 ): GenreInsights => {
   const read = books.filter(({ status }) => status === 'read')
   const readByGenre = byGenre(read)
@@ -625,13 +639,34 @@ export const genreInsightsOf = (
     longest: longestOf(readByGenre),
     fastest: fastestOf(readByGenre),
     mostDropped: mostDroppedOf(books),
-    unexplored: GENRES.filter((genre) => genre !== 'other' && !readByGenre.has(genre))
-      .map((genre) => ({
-        genre,
-        pileCount: books.filter((book) => book.status === 'to-read' && book.genre === genre).length,
-      }))
-      .sort((left, right) => right.pileCount - left.pileCount),
+    unexplored: unexploredOf(books, new Set(readByGenre.keys()), explorable),
   }
+}
+
+/** How many genres are offered to explore. */
+const MAX_UNEXPLORED = 6
+
+/** The genres never finished that open on something: those waiting on the
+ *  pile, the fullest first, then those a store chart answers for (`explorable`,
+ *  each genre's chart). One genre a chart, so no two open on the same books. */
+const unexploredOf = (
+  books: readonly Book[],
+  read: ReadonlySet<Genre>,
+  explorable: ReadonlyMap<Genre, string>,
+): UnexploredGenre[] => {
+  const waiting = byGenre(books.filter(({ status }) => status === 'to-read'))
+  const charts = new Set<string>()
+  return GENRES.filter((genre) => genre !== 'other' && !read.has(genre))
+    .map((genre) => ({ genre, pileCount: waiting.get(genre)?.length ?? 0 }))
+    .sort((left, right) => right.pileCount - left.pileCount)
+    .filter(({ genre, pileCount }) => {
+      const chart = explorable.get(genre)
+      if (chart === undefined) return pileCount > 0
+      if (charts.has(chart)) return false
+      charts.add(chart)
+      return true
+    })
+    .slice(0, MAX_UNEXPLORED)
 }
 
 /** The formats read, each with the genre it carries most. */

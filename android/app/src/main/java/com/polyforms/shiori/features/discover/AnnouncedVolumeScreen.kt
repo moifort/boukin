@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.discover.components.organisms.carried
 import com.polyforms.shiori.shared.BookFormat
 
@@ -261,6 +263,7 @@ fun AnnouncedVolumeScreen(
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(Unit) { viewModel.loadSaga() }
     LaunchedEffect(Unit) { viewModel.loadOffer() }
+    DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
     AnnouncedVolumePage(
         opened = viewModel.opened,
         shown = viewModel.shown,
@@ -288,6 +291,7 @@ fun AnnouncedVolumeScreen(
             is AnnouncedVolumeAction.OpenVolume -> navigator.push { BookScreen(action.book.id, seed = action.book) }
             is AnnouncedVolumeAction.OpenLacking -> navigator.push { AnnouncedVolumeScreen(saga, action.volume, linksToSaga) }
         }
+    }
     }
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)

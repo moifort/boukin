@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.influencers
 
+import com.polyforms.shiori.features.people.LocalKnownPeople
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,6 +62,10 @@ fun InfluencerScreen(name: String, client: InfluencersClient = InfluencersClient
         viewModel.load()
         viewModel.buildCatalogueIfAwaiting()
     }
+    // A page loaded without a picture says so too: only one not loaded says nothing.
+    val known = LocalKnownPeople.current
+    val page = viewModel.page
+    LaunchedEffect(page != null, page?.avatarURL) { if (page != null) known?.keepPicture(page.avatarURL, viewModel.name) }
     ReloadsOnDataChange { viewModel.load() }
     ReloadsOnNotice(WishlistApi.didChange) { viewModel.load() }
     ReloadsOnNotice(AwaitedApi.didChange) { viewModel.load() }
@@ -80,7 +85,6 @@ fun InfluencerScreen(name: String, client: InfluencersClient = InfluencersClient
         }
         GeneratingPillHost(viewModel.isCataloguing)
         ScreenBar(title = if (viewModel.page == null) viewModel.name else null) {
-            val page = viewModel.page
             if (page != null) {
                 AsyncToolbarButton(
                     if (viewModel.isFavorite) L("Retirer des préférés") else L("Préféré"),

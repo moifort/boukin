@@ -68,6 +68,7 @@ struct AnnouncedVolumeScreen: View {
             case let .openLacking(volume): openedLacking = volume
             }
         }
+        .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .releaseCoverPicker(
             isPresented: $choosesCover,

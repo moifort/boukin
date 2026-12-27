@@ -1,6 +1,11 @@
 import type { AuthorBibliography, AuthorWork } from '~/domain/author/types'
 import type { EditionWatch } from '~/domain/awaited-edition/types'
-import { type CoversFound, coverSourceOfAddress } from '~/domain/book/business-rules'
+import {
+  type CoversFound,
+  coverSourceOfAddress,
+  isbnsInLanguage,
+  languageOfIsbn,
+} from '~/domain/book/business-rules'
 import { shelfKeyOf } from '~/domain/book/copies'
 import {
   type Book,
@@ -12,7 +17,12 @@ import {
   type Isbn13,
 } from '~/domain/book/types'
 import { lastDayOf } from '~/domain/discovery/business-rules'
-import type { AuthorWatch, ReleaseFormat, ReleaseSeed } from '~/domain/discovery/types'
+import type {
+  AuthorWatch,
+  ReleaseDescription,
+  ReleaseFormat,
+  ReleaseSeed,
+} from '~/domain/discovery/types'
 import type {
   KeptDescription,
   Release,
@@ -139,7 +149,8 @@ export const releaseViewOf = (
   const date = found?.date ?? seed.releasedOn
   const isbn13 = heard
     ? undefined
-    : (found?.isbn13 ?? translated?.isbn13 ?? seed.isbn13 ?? book?.isbn13)
+    : (found?.isbn13 ?? translated?.isbn13 ?? seed.isbn13 ?? describedIsbnOf(shown, book))
+  const storeIsbn13 = storeIsbnOf(shown, translated, book)
   const named =
     translated?.series ??
     shown.series ??
@@ -164,6 +175,7 @@ export const releaseViewOf = (
     watched: shown.watched,
     ...(date ? { date } : {}),
     ...(isbn13 ? { isbn13 } : {}),
+    ...(storeIsbn13 ? { storeIsbn13 } : {}),
     ...(found?.asin ? { asin: found.asin } : {}),
     ...(release?.chosenCover ? { chosenCoverUrl: release.chosenCover.url } : {}),
     ...(coverUrl ? { coverUrl } : {}),
@@ -183,6 +195,55 @@ export const releaseViewOf = (
     described: kept !== undefined && isDescriptionFresh(kept, now, date),
     ...(found ? { found } : {}),
   }
+}
+
+/** The language of the book a description describes: its seed's, or the
+ *  edition's when the seed leaves it unsaid — one found, described by its own
+ *  title, or a book out in the very language it was written in. */
+const describedLanguageOf = ({
+  seed,
+  found,
+  originalLanguage,
+  language,
+}: ReleaseShown): BookLanguage | undefined =>
+  seed.language ?? (found || originalLanguage === language ? language : undefined)
+
+/** The ISBN a description brought, unless its registration group says it is
+ *  another language's edition: the model describing a French volume may answer
+ *  the original's, which the page would state, and order, as its own. 979-8
+ *  says nothing: whoever publishes alone on Amazon gets one, in any language. */
+const describedIsbnOf = (
+  shown: ReleaseShown,
+  described: Pick<ReleaseDescription['book'], 'isbn13'> | undefined,
+): Isbn13 | undefined => {
+  const isbn13 = described?.isbn13
+  if (!isbn13 || isbn13.startsWith('9798')) return isbn13
+  const language = describedLanguageOf(shown)
+  const published = languageOfIsbn(isbn13)
+  return language && published && published !== language ? undefined : isbn13
+}
+
+/** The ISBN a printed edition is sold under: the one it was found by, else, once
+ *  it is out, its translation's or the one its page's description brought. A
+ *  description of the original never sells the translation: it counts only when
+ *  the book it describes is the edition itself, and its ISBN of that language's
+ *  groups. Nothing for an edition announced or awaited, whose page would order a
+ *  book not out yet by an ISBN nobody confirmed. */
+const storeIsbnOf = (
+  shown: ReleaseShown,
+  translated: TranslatedEdition | undefined,
+  described: Pick<ReleaseDescription['book'], 'isbn13'> | undefined,
+): Isbn13 | undefined => {
+  const { seed, found, state, language } = shown
+  if (shown.releaseFormat === 'audiobook') return undefined
+  if (found?.isbn13) return found.isbn13
+  const isAwaited = state === 'unannounced' && (shown.watched || shown.drawnLanguage !== undefined)
+  if (state === 'announced' || isAwaited) return undefined
+  if (translated?.isbn13) return translated.isbn13
+  const isbn13 = seed.isbn13 ?? described?.isbn13
+  return describedLanguageOf(shown) === language && isbn13
+    ? isbnsInLanguage([isbn13], language)[0]
+    : undefined
 }
 
 /** The translation a release is drawn as: what a catalogue lists of its book
@@ -386,8 +447,8 @@ export const watchedWorkReleaseOf = (
  *  outside any saga, or the first volume of a saga — as its rail shows it: the edition of the reader's language, or the original for a book
  *  never translated, so its page converges on the same shared description as
  *  any list showing that edition. Out, being in the author's bibliography, and
- *  found as listed — the edition's store page when its ISBN is known, a search
- *  on its title and author otherwise. */
+ *  found as listed — its store page reached by the ISBN listed, else by the one
+ *  its page's description brings. */
 export const authorWorkReleaseOf = (
   author: AuthorName,
   work: AuthorWork,

@@ -360,7 +360,8 @@ export const BookType = builder.objectRef<BookView>('Book').implement({
         'the number of rows.',
       resolve: async (book, _args, context) =>
         book.series && book.status === 'read'
-          ? ((await SeriesOpinionQuery.of(context.userId, book.series.saga))?.rating ?? null)
+          ? ((await SeriesOpinionQuery.bySaga(context.userId)).get(book.series.saga)?.rating ??
+            null)
           : null,
     }),
     note: t.field({

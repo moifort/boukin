@@ -4,7 +4,6 @@
 // who follows it. Split from use-case.ts,
 // which decides what to look up and when.
 
-import { AdminCommand } from '~/domain/admin/command'
 import { BookQuery } from '~/domain/book/query'
 import type { BookLanguage } from '~/domain/book/types'
 import {
@@ -117,17 +116,6 @@ export const lookUpAll = async (
   return { watched, failed, deferred: 0, refused: refusal !== undefined }
 }
 
-const recordUsage = async (
-  usage: Parameters<typeof AdminCommand.recordDiscoveryUsage>[0] | undefined,
-) => {
-  if (!usage) return
-  try {
-    await AdminCommand.recordDiscoveryUsage(usage)
-  } catch (error) {
-    logger.warn('discovery usage not recorded', { error })
-  }
-}
-
 /** A printed volume's cover, found by its ISBN, unless the last look already
  *  found it for that ISBN. One that cannot be found goes without. */
 export const withCover = async <Found extends Pick<FoundVolume, 'coverUrl' | 'isbn13'>>(
@@ -197,13 +185,12 @@ export const lookUp = async (
   if (Array.isArray(direct))
     return keepWatch(saga, now, onAudible(direct, previous?.volumes ?? [], today), previous)
   const after = previous ? lastVolumeOutOf(previous.volumes, today) : undefined
-  const { value, usage } = await generate<ReleasesOutput>({
+  const { value } = await generate<ReleasesOutput>({
     step: 'discovery-releases',
     parts: [{ text: releasesPrompt({ ...saga }, today, after) }],
     responseSchema: RELEASES_SCHEMA,
     grounded: true,
   })
-  await recordUsage(usage)
   const volumes = volumesFrom(value.volumes ?? [])
   const found = audio
     ? await Promise.all(
@@ -404,13 +391,12 @@ const lookUpAuthor = async (
 ): Promise<AuthorWatch> => {
   const today = todayOf(now)
   const since = new Date(now.getTime() - AUTHOR_RECENT_DAYS * 86_400_000).toISOString().slice(0, 10)
-  const { value, usage } = await generate<AuthorReleasesOutput>({
+  const { value } = await generate<AuthorReleasesOutput>({
     step: 'discovery-author-releases',
     parts: [{ text: authorReleasesPrompt(author, today, since) }],
     responseSchema: AUTHOR_RELEASES_SCHEMA,
     grounded: true,
   })
-  await recordUsage(usage)
   const known = new Map((previous?.works ?? []).map((work) => [slugify(work.title), work]))
   const works = worksFrom(value.works ?? [])
   const found: FoundWork[] = []

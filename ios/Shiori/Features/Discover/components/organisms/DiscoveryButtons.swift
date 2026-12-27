@@ -104,7 +104,7 @@ extension BookDraft {
 
 /// What the reader decides about a discovery from its "+ Ajouter" and its
 /// closed eye: one action at a time, which the same button takes back.
-enum DiscoveryChoice {
+enum DiscoveryChoice: Equatable {
     /// On the pile, in the format chosen.
     case add(BookFormat)
     /// Among the books read, in the format chosen.
@@ -172,15 +172,26 @@ final class DiscoveryChoices {
     /// The choices made here; a nil value is one taken back, over what the
     /// server listed.
     private var marks: [String: DiscoveryMark?] = [:]
-    /// The discoveries whose choice is on its way: a second tap waits.
+    /// The discoveries whose choice is on its way: the eye waits.
     private(set) var sending: Set<String> = []
     /// Bumped each time the server refused a choice: the buttons shake.
     private(set) var refusals: [String: Int] = [:]
+    private let writes = WriteQueue()
 
     /// What the reader made of the discovery: here, else as the server listed it.
     func mark<Item: Discovery>(of item: Item) -> DiscoveryMark? {
         if let local = marks[item.id] { return local }
         return item.serverMark
+    }
+
+    /// The book taken from here: what the hero's countdown is for, unlike an
+    /// edition the server already said awaited.
+    func isTakenHere<Item: Discovery>(_ item: Item) -> Bool { marks[item.id]??.taken != nil }
+
+    /// A book offered anew after it had left: what was made of it then no
+    /// longer stands.
+    func forgetTaken(_ id: String) {
+        if marks[id]??.taken != nil, !sending.contains(id) { marks[id] = nil }
     }
 
     /// Turned down here: drawn black and white.
@@ -191,27 +202,36 @@ final class DiscoveryChoices {
     /// button turns. From the "+", the mark waits for the menu to fold back
     /// into the button (drawn while it folds, it went unseen). Refused, the
     /// mark goes back to what it was and the buttons shake.
+    /// A choice taken back while it is still on its way, or made over it, is
+    /// said at once and sent after it.
+    /// Answers the call on its way, nil when the eye found one already.
+    @discardableResult
     func choose<Item: Discovery>(
         _ choice: DiscoveryChoice,
         for item: Item,
         from button: DiscoveryButton,
         leaving mark: DiscoveryMark?,
         ask: @escaping (Item, DiscoveryChoice) async -> Bool
-    ) {
+    ) -> Task<Void, Never>? {
         let id = item.id
-        guard !sending.contains(id) else { return }
-        sending.insert(id)
+        guard button == .add || !sending.contains(id) else { return nil }
         let before = marks[id]
-        Task {
-            let accepted = Task { await ask(item, choice) }
-            if button == .add { try? await Task.sleep(for: .addMenuFold) }
-            withAnimation(.snappy) { marks[id] = .some(mark) }
-            let taken = await accepted.value
+        sending.insert(id)
+        let sent = writes.send(id, undoes: button == .add && mark == nil) { await ask(item, choice) }
+        let waitsForMenu = button == .add && mark != nil
+        if !waitsForMenu { withAnimation(.snappy) { marks[id] = .some(mark) } }
+        return Task {
+            if waitsForMenu {
+                try? await Task.sleep(for: .addMenuFold)
+                withAnimation(.snappy) { marks[id] = .some(mark) }
+            }
+            let isRefused = await writes.isRefused(sent, id)
             withAnimation(.snappy) {
-                sending.remove(id)
-                if !taken {
+                if !writes.isBusy(id) { sending.remove(id) }
+                if isRefused {
                     marks[id] = before
-                    refusals[id, default: 0] += 1
+                    // The eye shakes by itself.
+                    if button == .add { refusals[id, default: 0] += 1 }
                 }
             }
         }
@@ -224,8 +244,8 @@ final class DiscoveryChoices {
 /// where the row has no room for the word. The "+" opens every way
 /// to take the book — on the pile or read, in print or as a recording, on the
 /// wish list, an edition awaited — and says the one chosen. The eye turns the
-/// book down in one tap, black and white, and a second tap, or one on the
-/// greyed "+", takes it back. No GlassEffectContainer around them: a menu
+/// book down in one tap, black and white: the "+" leaves the row, the eye
+/// widens into « Masqué », and a second tap takes it back. No GlassEffectContainer around them: a menu
 /// opened from inside one loses a moving tap on a row over a neighbouring
 /// button.
 struct DiscoveryButtons<Item: Discovery>: View {
@@ -235,6 +255,12 @@ struct DiscoveryButtons<Item: Discovery>: View {
     /// change only then.
     let onChoice: (Item, DiscoveryChoice) async -> Bool
     var look: Look = .round
+    /// Turned down and not taken back in time: the book leaves the hero's
+    /// line, or its page closes.
+    let hiding: ActionToggle.Hiding
+    /// Taken and not taken back in time: the book leaves the hero's line. Nil
+    /// on its page, which stays.
+    var leaving: ActionToggle.Hiding? = nil
 
     /// How the "+" is drawn.
     enum Look {
@@ -245,30 +271,41 @@ struct DiscoveryButtons<Item: Discovery>: View {
         /// where nothing else leads.
         case full
         /// The home's hero beside the white "Découvrir": "+ Ajouter" on
-        /// glass; once a choice is made its icon alone, round; turned down,
-        /// it leaves, the eye alone bringing the book back.
+        /// glass; an edition awaited already says so by its icon alone, round;
+        /// a choice made here in words, filling, the eye gone; turned down, it
+        /// leaves, the eye alone bringing the book back.
         case hero
     }
 
     private var mark: DiscoveryMark? { choices.mark(of: item) }
     private var isSending: Bool { choices.sending.contains(item.id) }
     private var isTurnedDown: Bool { mark == .notInterested }
-
-    /// On the hero, round or in words, the "+" leaves once the book is
-    /// turned down; on the page it greys and takes the refusal back.
-    private var showsAdd: Bool { look == .full || !isTurnedDown }
+    private var isLeaving: Bool { leaving != nil && choices.isTakenHere(item) }
 
     var body: some View {
-        if showsAdd { addButton }
+        if !isTurnedDown { addButton }
+        if !isLeaving { eye }
+    }
+
+    private var eye: some View {
         // Offered while nothing else was chosen: a book taken is not turned
         // down.
-        NotInterestedToggle(isOn: isTurnedDown, size: .page) { turnDown in
-            choose(turnDown ? .notInterested : .reconsider, from: .eye, leaving: turnDown ? .notInterested : nil)
+        NotInterestedToggle(
+            isOn: isTurnedDown,
+            size: .page,
+            hiding: hiding
+        ) { turnDown in
+            // Waited for: refused, the eye shakes.
+            await choices.choose(
+                turnDown ? .notInterested : .reconsider, for: item, from: .eye,
+                leaving: turnDown ? .notInterested : nil, ask: onChoice
+            )?.value
         }
         .disabled(mark != nil && !isTurnedDown)
         // Waits while a choice is on its way, without greying.
         .allowsHitTesting(!isSending)
         .opacity(mark != nil && !isTurnedDown ? 0.45 : 1)
+        .transition(.addMenuLeaving)
     }
 
     private var addButton: some View {
@@ -278,17 +315,22 @@ struct DiscoveryButtons<Item: Discovery>: View {
             isGlass: look == .hero,
             saysDoneByIcon: look != .full,
             done: mark?.taken,
-            isTurnedDown: isTurnedDown,
-            onReconsider: { choose(.reconsider, from: .add, leaving: nil) },
             refusals: choices.refusals[item.id] ?? 0,
             onUndo: {
                 if let undo = mark?.undo { choose(undo, from: .add, leaving: nil) }
-            }
+            },
+            leaving: isLeaving ? leaving : nil
         ) {
             DiscoveryAddActions(item: item) { choose($0, from: .add, leaving: $1) }
         }
         .accessibilityIdentifier("discovery-menu")
-        .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
+        .discoveryTipTarget(look == .full && mark == nil && awaitsRecording ? [.awaitAudioToAdd] : [])
+        .transition(.addMenuLeaving)
+    }
+
+    /// The menu offers the recording as one still to come.
+    private var awaitsRecording: Bool {
+        item.awaitableFormats.contains(.audiobook) && !item.wishableFormats.contains(.audiobook)
     }
 
     private func choose(_ choice: DiscoveryChoice, from button: DiscoveryButton, leaving mark: DiscoveryMark?) {
@@ -341,15 +383,15 @@ struct DiscoveryAddActions<Item: Discovery>: View {
     VStack(alignment: .leading, spacing: 24) {
         // The home's hero: "+ Ajouter" on glass and the eye.
         HStack(spacing: 10) {
-            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, look: .hero)
+            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, look: .hero, hiding: .init {})
         }
         // The hero without room: the round "+" and the eye.
         HStack(spacing: 10) {
-            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices()) { _, _ in true }
+            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, hiding: .init {})
         }
         // The page: "+ Ajouter" in full, then the eye.
         HStack(spacing: 10) {
-            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, look: .full)
+            DiscoveryButtons(item: Suggestion.preview, choices: DiscoveryChoices(), onChoice: { _, _ in true }, look: .full, hiding: .init {})
         }
     }
     .padding()

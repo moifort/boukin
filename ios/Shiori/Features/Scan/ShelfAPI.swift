@@ -21,6 +21,8 @@ struct DetectedBook: Identifiable, Hashable {
     let owned: Bool
     /// A published cover found by its title, nothing billed; nil draws the stand-in.
     var coverURL: URL?
+    /// Added without being shared with friends.
+    var hidden = false
 
     var byline: String? {
         authors.isEmpty ? nil : authors.joined(separator: ", ")
@@ -116,6 +118,7 @@ enum ShelfAPI {
                 authors: book.authors,
                 coverUrl: GraphQLHelpers.graphQLNullable(book.coverURL?.absoluteString),
                 format: GraphQLHelpers.graphQLNullable(book.format.map(LibraryAPI.graphQLFormat)),
+                hidden: .some(book.hidden),
                 language: GraphQLHelpers.graphQLNullable(book.language.map(LibraryAPI.graphQLLanguage)),
                 media: book.media.isEmpty ? .none : .some(LibraryAPI.graphQLMedia(book.media)),
                 publisher: GraphQLHelpers.graphQLNullable(book.publisher),

@@ -1,5 +1,11 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.features.discover.StoreAnswer
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.discoveryTipTarget
+import com.polyforms.shiori.shared.components.styles.FitsOrElse
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import com.polyforms.shiori.features.discover.ReleaseFormat
@@ -97,8 +103,8 @@ private val ButtonHeight: Dp = 50.dp
  * opened from "Nouveautés", Découvrir or a saga, and drawn as the reader's own book page is, so
  * nothing new is to be learnt: the hero over the cover's colours, then the summary, the saga, the
  * facts. What it adds is in the hero alone, its first button always white with its label and icon,
- * the others round on glass: the day as a calendar leaf on glass in its corner while it is to
- * come, how long is left tagged after the format, and the saga page's row of actions — the white
+ * the others round on glass: the day as a calendar leaf on glass in its corner, to come or
+ * out within the year, how long is left tagged after the format, and the saga page's row of actions — the white
  * button that orders it from its store, the "+" once it is out, which opens the suggestion's menu
  * where more than the pile is offered, and the bell that alerts on the day while it is to come,
  * which swings when tapped. Pure and previewable.
@@ -169,6 +175,10 @@ fun UnownedBookPage(
     /** What they wear beside their words, when they are known here; else their account's picture. */
     recommenderAvatar: AccountAvatar? = null,
     recommenderPortrait: String? = null,
+    /** The edition awaited, whose capsule holds the place of "+ Ajouter": the page of a wish list's edition. */
+    awaited: ReleaseFormat? = null,
+    /** What is known of where it is sold: nothing is said of a store before the description, which may bring one. */
+    storeAnswer: StoreAnswer = StoreAnswer.ANSWERED,
     /** What the bar says beside its buttons: whose list a friend's wish is on. */
     barTag: (@Composable () -> Unit)? = null,
 ) {
@@ -189,11 +199,22 @@ fun UnownedBookPage(
     // pile already.
     val offeredAddition = if (isUpcoming && additions != listOf(UnownedBookAddition.WISHLIST)) null else (shownAdded ?: isAdded)
 
-    // The row's first button, white with its label and icon: the store, else the "+", else the bell; none when the row is empty.
+    // The row's first button, white with its label and icon: the store, else the web search, else the
+    // edition awaited, on glass, else the "+", else the bell; none when the row is empty.
     // Nothing left to alert on once it is out, and no bell on a wish: it is taken off the list from the "…".
     val showsBell = isUpcoming && onRemoveFromList == null && onToggleBell != null
+    // On the shelf already, from this page.
+    val drawnTaken = shownTaken.let { if (it != null) it.orElse(null) else taken }
+    val isTaken = drawnTaken != null
+    // A recording awaited, out, with no store once the description, which may bring one, has
+    // settled: the web is searched instead.
+    val isUnsoldRecording = awaited == ReleaseFormat.AUDIOBOOK && !isUpcoming && store == null && storeAnswer != StoreAnswer.WAITING && !isTaken
+    // The "+" that adds at once, with no menu: whether it is added.
+    val addedAlone = if (awaited == null && additions.size == 1 && isWished == null) offeredAddition else null
     val lead = when {
         store != null -> Lead.STORE
+        isUnsoldRecording -> Lead.SEARCH
+        awaited != null -> Lead.AWAITED
         offeredAddition != null -> Lead.ADD
         showsBell -> Lead.BELL
         else -> null
@@ -229,6 +250,30 @@ fun UnownedBookPage(
         }
     }
 
+    // The page closes behind it: nothing to draw meanwhile. One at a time with what the "…" sends, or
+    // the book would be shelved and given up.
+    fun removeFromList() {
+        if (isSending || onRemoveFromList == null) return
+        isSending = true
+        scope.launch {
+            onRemoveFromList()
+            isSending = false
+        }
+    }
+
+    // Onto the shelf from the "…", for a book on the wish list, whose capsule holds the place of
+    // "+ Ajouter": bought elsewhere, or read. Not where the "+" takes every format: the wish made
+    // there may be in another.
+    val shelfEntries = if (!isTaken && offeredAddition != null && UnownedBookAddition.PILE in additions && onAddInFormat == null && (awaited != null || isWished == true)) {
+        val isAudio = book.format == BookFormat.AUDIOBOOK
+        listOfNotNull(
+            MenuEntry.Item(if (isAudio) L("À écouter") else L("À lire"), if (isAudio) "headphones" else "book") { add(UnownedBookAddition.PILE, book.format) },
+            if (UnownedBookAddition.READ in additions) MenuEntry.Item(if (isAudio) L("Déjà écouté") else L("Déjà lu"), "checkmark") { add(UnownedBookAddition.READ, book.format) } else null,
+        )
+    } else {
+        emptyList()
+    }
+
     fun ring() {
         rings += 1
         onToggleBell?.invoke()
@@ -261,41 +306,75 @@ fun UnownedBookPage(
                 book,
                 state = state,
                 stateTag = stateTag,
+                storeTag = if (isUnsoldRecording && storeAnswer == StoreAnswer.ANSWERED) L("Pas sur Audible") else null,
+                isOnWishlist = awaited != null && !isTaken,
                 showsLength = false,
-                // The day pinned in the corner while it is to come only: once out, the detail line says when.
-                releaseDate = if (isUpcoming) releaseDate else null,
+                // The day pinned in the corner, to come or out within the year.
+                releaseDate = releaseDate?.takeIf { isUpcoming || ReleaseDateText.isRecentDay(it) },
                 countdown = if (isUpcoming) releaseDate?.let { ReleaseDateText.countdown(it) } else null,
             ) {
                 // No row at all when nothing is in it: an edition awaited and not announced, with no store yet, leaves the saga right under the hero.
-                if (lead != null) Row(Modifier.refusalShake(refusals), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (store != null) StoreButton(store, isUpcoming)
-                    if (offeredAddition != null && isWished != null) {
-                        // "+ Ajouter", as on a prize's page: its menu holds the pile, the books read and
-                        // the wish list, and its capsule says the choice made; a second tap undoes it.
-                        AddMenuButton(
-                            entries = menuEntries(wishes = true),
-                            size = AddMenuSize.PAGE,
-                            isRound = store != null,
-                            done = shownTaken?.let { it.orElse(null) } ?: (taken ?: if (isWished) TakenState.Wished else null),
-                            onUndo = {
-                                if (taken == null && isWished) {
-                                    send(java.util.Optional.empty<TakenState>()) { onToggleWish() }
-                                } else {
-                                    send(java.util.Optional.empty<TakenState>()) { onUndo() }
-                                }
-                            },
-                        )
-                    } else if (offeredAddition != null && additions.size > 1) {
-                        AddMenu(offeredAddition, lead == Lead.ADD, isSending, menuEntries(wishes = UnownedBookAddition.WISHLIST in additions))
-                    } else if (offeredAddition != null) {
-                        HeroAddButton(
-                            title = if (offeredAddition) L("Ajouté") else L("Ajouter"),
-                            symbol = if (offeredAddition) "checkmark" else "plus",
-                            isPrimary = lead == Lead.ADD,
-                            enabled = !offeredAddition,
-                        ) { add(UnownedBookAddition.PILE, book.format) }
+                if (lead != null) {
+                    @Composable
+                    fun HeroRow(saysAwaitedByIcon: Boolean) {
+                        Row(Modifier.refusalShake(refusals), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (store != null) StoreButton(store, isUpcoming) else if (isUnsoldRecording) SearchButton(book)
+                            if (addedAlone != null) {
+                                HeroAddButton(
+                                    title = if (addedAlone) L("Ajouté") else L("Ajouter"),
+                                    symbol = if (addedAlone) "checkmark" else "plus",
+                                    isPrimary = lead == Lead.ADD,
+                                    enabled = !addedAlone,
+                                ) { add(UnownedBookAddition.PILE, book.format) }
+                            }
+                            if (showsBell) Bell(isAlerted, isAlone = lead == Lead.BELL, rings = rings) { ring() }
+                            if (awaited != null) {
+                                // The edition awaited, as the home's hero says it; what the "…" made of the
+                                // book once it is on the shelf, which a tap undoes.
+                                AddMenuButton(
+                                    entries = emptyList(),
+                                    size = AddMenuSize.PAGE,
+                                    saysDoneByIcon = saysAwaitedByIcon,
+                                    done = drawnTaken ?: TakenState.Awaited(awaited),
+                                    onUndo = {
+                                        if (isTaken) send(java.util.Optional.empty<TakenState>()) { onUndo() } else removeFromList()
+                                    },
+                                )
+                            } else if (offeredAddition != null && isWished != null) {
+                                // "+ Ajouter", as on a prize's page: its menu holds the pile, the books read and
+                                // the wish list, and its capsule says the choice made; a second tap undoes it.
+                                val done = shownTaken.let { if (it != null) it.orElse(null) else taken ?: if (isWished) TakenState.Wished else null }
+                                AddMenuButton(
+                                    entries = menuEntries(wishes = true),
+                                    modifier = Modifier.discoveryTipTarget(
+                                        if (done == null && ReleaseFormat.AUDIOBOOK in awaitable && book.format != BookFormat.AUDIOBOOK) {
+                                            listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)
+                                        } else {
+                                            emptyList()
+                                        },
+                                    ),
+                                    size = AddMenuSize.PAGE,
+                                    isRound = store != null,
+                                    done = done,
+                                    onUndo = {
+                                        if (taken == null && isWished) {
+                                            send(java.util.Optional.empty<TakenState>()) { onToggleWish() }
+                                        } else {
+                                            send(java.util.Optional.empty<TakenState>()) { onUndo() }
+                                        }
+                                    },
+                                )
+                            } else if (offeredAddition != null && additions.size > 1) {
+                                AddMenu(offeredAddition, lead == Lead.ADD, isSending, menuEntries(wishes = UnownedBookAddition.WISHLIST in additions))
+                            }
+                        }
                     }
-                    if (showsBell) Bell(isAlerted, isAlone = lead == Lead.BELL, rings = rings) { ring() }
+                    if (awaited != null) {
+                        // The capsule keeps its icon alone where the row has no room for its word.
+                        FitsOrElse(probe = { androidx.compose.runtime.key(lead, drawnTaken) { HeroRow(saysAwaitedByIcon = false) } }) { fits -> HeroRow(saysAwaitedByIcon = !fits) }
+                    } else {
+                        HeroRow(saysAwaitedByIcon = false)
+                    }
                 }
             }
             Column(
@@ -345,7 +424,7 @@ fun UnownedBookPage(
         )
         ScreenBar {
             barTag?.invoke()
-            UnownedBookActionsMenu(onChooseCover ?: onEditionCover?.let { { choosing = true } }, book = book, onRemoveFromList = onRemoveFromList)
+            UnownedBookActionsMenu(onChooseCover ?: onEditionCover?.let { { choosing = true } }, book = book, extra = shelfEntries, onRemoveFromList = onRemoveFromList)
         }
         GeneratingPillHost(isDescribing)
     }
@@ -376,7 +455,7 @@ internal fun unownedAddSections(
     )
 }
 
-private enum class Lead { STORE, ADD, BELL }
+private enum class Lead { STORE, SEARCH, AWAITED, ADD, BELL }
 
 /**
  * The white button of the saga page's hero, at its content's width: "Précommander" while the book
@@ -389,6 +468,29 @@ private fun StoreButton(store: UnownedBookStore, isUpcoming: Boolean) {
         Text(if (isUpcoming) L("Précommander") else L("Commander"), style = actionLabelStyle(ButtonHeight), color = LocalContentColor.current, maxLines = 1)
         // Both marks at the width Audible's mark takes at this height.
         Image(painterResource(store.logo), null, Modifier.width(26.dp).height(16.dp))
+    }
+}
+
+/** "Rechercher", white, where "Commander" would be: the web searched for whoever sells the recording. */
+@Composable
+private fun SearchButton(book: Book) {
+    val uri = LocalUriHandler.current
+    val hint = L("Ouvre une recherche sur le web")
+    val words = listOfNotNull(book.title, book.authors.firstOrNull(), L("livre audio")).joinToString(" ")
+    val open = { uri.openUri("https://www.google.com/search?q=" + java.net.URLEncoder.encode(words, "UTF-8")) }
+    ActionButton(
+        onClick = open,
+        modifier = Modifier.semantics {
+            onClick(hint) {
+                open()
+                true
+            }
+        },
+        height = ButtonHeight,
+        isRaised = true,
+    ) {
+        Icon(Symbol("magnifyingglass"), null, Modifier.size(20.dp), tint = LocalContentColor.current)
+        Text(L("Rechercher"), style = actionLabelStyle(ButtonHeight), color = LocalContentColor.current, maxLines = 1)
     }
 }
 
@@ -484,8 +586,9 @@ private fun UnownedBookPageAwaitedPreview() = PreviewSurface {
         releaseDate = DebugFixtures.discoverAwaited[0].date,
         store = UnownedBookStore("https://www.audible.fr", isAudible = true),
         isAlerted = true,
-        onToggleBell = {},
         isDescribing = true,
+        awaited = ReleaseFormat.AUDIOBOOK,
+        onRemoveFromList = {},
         recommendedBy = "Léa",
     )
 }

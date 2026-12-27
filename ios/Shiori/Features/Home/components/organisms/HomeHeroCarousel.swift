@@ -23,8 +23,10 @@ enum RecommendationTake: Equatable, Sendable {
 /// What the home screen's carousel puts forward, a page each: what came out
 /// lately, then what comes out within the week, then the month's discoveries —
 /// or, once the reader took or turned down every one, the page that says the
-/// month is done; or, when nothing on the shelf is rated, the page that asks
-/// for a rating, without which no selection is made. Last, one thing the
+/// month is done; or, while the shelf holds too few books, the page that shows
+/// what is coming and how many are missing; or, when nothing on the shelf is
+/// rated, the page that asks for a rating, without which no selection is made.
+/// Last, one thing the
 /// reader has not set up yet: Audible, Kindle or a first friend.
 enum HomeHeroItem: Identifiable {
     /// A book a friend finished and recommended to the reader: it leads.
@@ -37,6 +39,9 @@ enum HomeHeroItem: Identifiable {
     /// Nothing on the shelf rated, so no selection made for the month,
     /// `YYYY-MM`.
     case needsRatings(String)
+    /// Too few books on the shelf for a selection yet: what it will bring,
+    /// and how many are missing.
+    case fewBooks(SelectionGoal)
     /// Something to set up, after every other page.
     case prompt(HomePrompt)
 
@@ -47,6 +52,8 @@ enum HomeHeroItem: Identifiable {
         case let .discovery(suggestion): "discovery-\(suggestion.id)"
         case let .popular(book): "popular-\(book.id)"
         case let .needsRatings(month): "needs-ratings-\(month)"
+        // Not by its count, which rolls in place as books are added.
+        case let .fewBooks(goal): "few-books-\(goal.month)"
         case let .prompt(prompt): "prompt-\(prompt.rawValue)"
         }
     }
@@ -65,7 +72,8 @@ enum HomeHeroItem: Identifiable {
     /// then what is announced for this month without a day. Then what comes
     /// out within the week, the soonest first, then the discoveries. A
     /// release the reader marked seen is left out. A month with no selection
-    /// for want of a rated book closes on its page; one whose discoveries ran
+    /// for want of a rated book closes on its page, one for want of books says
+    /// so before the popular ones; one whose discoveries ran
     /// out has none: the hero goes. A release out that the alert tapped told
     /// stays in the line however long ago it came out: an alert may be two
     /// weeks behind the day.
@@ -75,6 +83,7 @@ enum HomeHeroItem: Identifiable {
         discoveries: [Suggestion],
         popular: [AcclaimedBook] = [],
         needsRatingsMonth: String? = nil,
+        selectionGoal: SelectionGoal? = nil,
         seen: Set<HomeRelease.ID> = [],
         told: HeroFocus? = nil,
         prompt: HomePrompt? = nil,
@@ -113,8 +122,9 @@ enum HomeHeroItem: Identifiable {
         let done = discoveries.isEmpty
             ? needsRatingsMonth.map { [HomeHeroItem.needsRatings($0)] } ?? []
             : []
+        let goal = discoveries.isEmpty ? selectionGoal.map { [HomeHeroItem.fewBooks($0)] } ?? [] : []
         return recommendations.map(HomeHeroItem.recommendation)
-            + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery)
+            + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery) + goal
             + popular.prefix(popularLimit).map(HomeHeroItem.popular) + done
             + (prompt.map { [HomeHeroItem.prompt($0)] } ?? [])
     }
@@ -228,6 +238,8 @@ struct HomeHeroCarousel: View {
     var onTakeRelease: (HomeRelease, RecommendationTake?) async -> Bool = { _, _ in true }
     /// A release's author line: the author's page.
     var onOpenAuthor: (AuthorDestination) -> Void = { _ in }
+    /// The scan of a whole shelf, from the page that counts the books missing.
+    var onScanShelf: () -> Void = {}
     /// The books read, to rate them, from the page that asks for a rating:
     /// "Autre livre" once the last one finished is offered there.
     var onRate: () -> Void = {}
@@ -238,10 +250,9 @@ struct HomeHeroCarousel: View {
     var onRateBook: (Book, Double) -> Void = { _, _ in }
     /// A prompt's button: the connection or the invitation it asks for.
     var onPrompt: (HomePrompt) -> Void = { _ in }
-    /// A prompt turned down from its closed eye.
-    var onDismissPrompt: (HomePrompt) -> Void = { _ in }
-    /// The eye pressed again: the prompt is asked again.
-    var onUndismissPrompt: (HomePrompt) -> Void = { _ in }
+    /// The closed eye on a prompt: turned down, or taken back. Answers
+    /// whether the server took it: refused, the page stays.
+    var onDismissPrompt: (HomePrompt, Bool) async -> Bool = { _, _ in true }
     /// A friend's recommendation opened: their copy's page, where it is added.
     var onOpenRecommendation: (ReceivedRecommendation) -> Void = { _ in }
     /// A choice from a recommendation's "+ Ajouter", or nil when its capsule
@@ -249,7 +260,11 @@ struct HomeHeroCarousel: View {
     /// button changes only then.
     var onTakeRecommendation: (ReceivedRecommendation, RecommendationTake?) async -> Bool = { _, _ in true }
     /// The closed eye on a recommendation: turned down, or taken back.
-    var onDismissRecommendation: (ReceivedRecommendation, Bool) -> Void = { _, _ in }
+    /// Answers whether the server took it: refused, the page stays.
+    var onDismissRecommendation: (ReceivedRecommendation, Bool) async -> Bool = { _, _ in true }
+    /// A page whose book was turned down, or taken, and not taken back in
+    /// time: it leaves the line.
+    var onHidden: (HomeHeroItem) -> Void = { _ in }
     /// The cover whose colours the month's last page takes: the library's,
     /// as the wait on the selection does.
     var backdropCover: URL?
@@ -262,32 +277,23 @@ struct HomeHeroCarousel: View {
     /// release it told.
     var focus: HeroFocus?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current: HomeHeroItem.ID?
     /// The alert already turned to: the task below runs again each time the
     /// home comes back on screen, and the page the reader left stays.
     @State private var turnedTo: HeroFocus?
     /// The stars just given on the rating page, drawn at once.
     @State private var givenRating: Double?
-    /// The releases just marked seen, whose eye fills to say so: they leave
-    /// the line once the reader leaves the page.
+    /// The releases just marked seen, whose eye says « Masqué »: they leave
+    /// the line when its fill has drained, or the reader leaves the page.
     @State private var seen: Set<HomeRelease.ID> = []
     /// The prompts just turned down, whose eye fills to say so.
     @State private var dismissedPrompts: Set<HomePrompt> = []
-    /// What the reader just took of each recommendation, and the ones just
-    /// turned down: their buttons say so until they leave the line. A choice
-    /// taken back is kept as nil, so the server's "in the wish list" no
-    /// longer shows.
-    @State private var takenRecommendations: [ReceivedRecommendation.ID: TakenState?] = [:]
-    /// The recommendations whose choice is on its way (a second tap waits),
-    /// and how often each was refused: the button shakes.
-    @State private var workingRecommendations: Set<ReceivedRecommendation.ID> = []
-    @State private var refusedRecommendations: [ReceivedRecommendation.ID: Int] = [:]
+    /// What the reader just took of each recommendation and each release: their
+    /// buttons say so, filling, until they leave the line.
+    @State private var takes = HeroTakes()
+    /// The recommendations just turned down.
     @State private var dismissedRecommendations: Set<ReceivedRecommendation.ID> = []
-    /// What the reader just made of each release from its "+ Ajouter", as
-    /// for a recommendation: nil kept once taken back.
-    @State private var takenReleases: [HomeRelease.ID: TakenState?] = [:]
-    @State private var workingReleases: Set<HomeRelease.ID> = []
-    @State private var refusedReleases: [HomeRelease.ID: Int] = [:]
     /// How tall each page's cover and text stand: the page shown sets the
     /// carousel's height, so a why is never cut and the buttons always sit
     /// as close under the cover as the dots under them.
@@ -318,8 +324,7 @@ struct HomeHeroCarousel: View {
     /// buttons and the dots. A short page no longer takes the tallest one's
     /// room, which left a gap between its cover and its buttons.
     private var height: CGFloat {
-        let shown = current ?? items.first?.id
-        let top = max(Self.coverHeight, shown.flatMap { topHeights[$0] } ?? 0)
+        let top = max(Self.coverHeight, shownID.flatMap { topHeights[$0] } ?? 0)
         return Self.topPadding + top + Self.buttonsGap + Self.buttonsHeight
             + Self.dotsGap + Self.dotsHeight + Self.bottomPadding
     }
@@ -342,12 +347,14 @@ struct HomeHeroCarousel: View {
                             } else {
                                 needsRatingsPage(month, id: item.id)
                             }
+                        case let .fewBooks(goal): fewBooksPage(goal, id: item.id)
                         case let .prompt(prompt): promptPage(prompt, id: item.id)
                         }
                     }
                     // As tall as the carousel, which follows the page shown.
                     .containerRelativeFrame(.horizontal)
                     .frame(height: height)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
             .scrollTargetLayout()
@@ -355,6 +362,13 @@ struct HomeHeroCarousel: View {
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
         .scrollPosition(id: $current)
+        // The page shown left from elsewhere — its book turned down on its
+        // own page, a reload: the one standing in its place is shown.
+        .onChange(of: items.map(\.id)) { old, new in
+            forgetTakes(ofPagesBack: Set(new).subtracting(old))
+            guard let shown = current, !new.contains(shown), let index = old.firstIndex(of: shown) else { return }
+            current = new.isEmpty ? nil : new[min(index, new.count - 1)]
+        }
         .task(id: focus) {
             guard let focus, focus != turnedTo else { return }
             turnedTo = focus
@@ -391,11 +405,95 @@ struct HomeHeroCarousel: View {
         .accessibilityIdentifier("home-discovery")
     }
 
+    /// The page in sight: the first one until the reader swipes.
+    private var shownID: HomeHeroItem.ID? { current ?? items.first?.id }
+
     private var currentIndex: Int {
         items.firstIndex { $0.id == current } ?? 0
     }
 
+    /// How much of a row's words its width holds.
+    private enum RowFit {
+        /// "+ Ajouter" and « Masqué » in words.
+        case words
+        /// The round "+": a 375-pt iPhone in French, a larger text size.
+        case roundAdd
+        /// « Masqué » left to its eye too: the largest text sizes.
+        case icons
+    }
+
+    /// No choice made: what a row at rest is measured with.
+    private static let untouched = DiscoveryChoices()
+
+    /// A page's buttons, to the left edge as on every book page. The widest
+    /// row is measured at rest whatever its state: once "+ Ajouter" has left
+    /// it, it would fit again where the round one was drawn, and swapping one
+    /// row for the other blurs every button instead of widening the eye.
+    private func buttonsRow(@ViewBuilder _ row: (_ fit: RowFit, _ isAtRest: Bool) -> some View) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ZStack(alignment: .leading) {
+                row(.words, true).hidden()
+                row(.words, false)
+            }
+            row(.roundAdd, false)
+            row(.icons, false)
+        }
+        .controlSize(.large)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What a page's eye does once pressed, and its "+ Ajouter" once a choice
+    /// was made: the fill moves while the page is the one shown, then the page
+    /// leaves.
+    private func hiding(_ item: HomeHeroItem, showsWord: Bool = true) -> ActionToggle.Hiding {
+        .init(showsWord: showsWord, isShown: item.id == (current ?? items.first?.id)) { hide(item) }
+    }
+
+    /// The page shown leaves the line and the next one slides into its place.
+    /// The last one is first left for the one before: taken out from under
+    /// the reader, the pager would stand past its end.
+    private func hide(_ item: HomeHeroItem) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }), items.count > 1 else {
+            return withAnimation(.smooth) { onHidden(item) }
+        }
+        let slide: Animation? = reduceMotion ? nil : .smooth(duration: 0.55)
+        guard index + 1 < items.count else {
+            withAnimation(slide) { current = items[index - 1].id }
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                // Swiped back to meanwhile: its fill starts over there.
+                guard current != item.id else { return }
+                withAnimation(.smooth) { onHidden(item) }
+            }
+            return
+        }
+        let next = items[index + 1].id
+        withAnimation(slide) {
+            onHidden(item)
+            current = next
+        }
+    }
+
+    /// A page that had left with a choice and is put forward again starts
+    /// afresh: what was made of it was undone since.
+    private func forgetTakes(ofPagesBack ids: Set<HomeHeroItem.ID>) {
+        for item in items where ids.contains(item.id) {
+            switch item {
+            case .release, .recommendation: takes.forget(item.id)
+            case let .discovery(suggestion): choices.forgetTaken(suggestion.id)
+            case let .popular(book): choices.forgetTaken(book.id)
+            case .needsRatings, .fewBooks, .prompt: break
+            }
+        }
+    }
+
     // MARK: - Pages
+
+    private func setDismissed(_ prompt: HomePrompt, _ dismissed: Bool) {
+        withAnimation(.snappy) {
+            if dismissed { _ = dismissedPrompts.insert(prompt) } else { _ = dismissedPrompts.remove(prompt) }
+        }
+    }
 
     /// The days left before a release not out yet: "3 jours". Nil once it is
     /// out, or when its day is not known.
@@ -435,18 +533,17 @@ struct HomeHeroCarousel: View {
             // ("Frieren, tome 15") says nothing.
             reason: tile.series.flatMap { tile.title.localizedCaseInsensitiveContains($0.name) ? nil : $0.name },
             countdown: Self.countdown(release),
-            leafDate: release.date.flatMap { $0.count == 10 && ReleaseDateText.isUpcoming($0) ? $0 : nil },
+            // To come or just out: the badge says "ce mois-ci", the leaf the day.
+            leafDate: release.date.flatMap {
+                $0.count == 10 && (ReleaseDateText.isUpcoming($0) || ReleaseDateText.isRecentDay($0)) ? $0 : nil
+            },
+            isOnWishlist: release.awaitedState != nil,
+            isTurnedDown: isSeen,
             onOpen: { onOpenRelease(release) }
         ) {
-            // "+ Ajouter" in words where the row holds it, the round "+" where
-            // it does not: a 375-pt iPhone in French, a larger text size.
-            ViewThatFits(in: .horizontal) {
-                releaseButtons(release, isSeen: isSeen, isRound: false)
-                releaseButtons(release, isSeen: isSeen, isRound: true)
+            buttonsRow { fit, isAtRest in
+                releaseButtons(release, isSeen: isSeen && !isAtRest, fit: fit, isAtRest: isAtRest)
             }
-            .controlSize(.large)
-            // The row keeps to the left edge, as the discovery's does.
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -455,8 +552,13 @@ struct HomeHeroCarousel: View {
     /// takes the release out of the line; all three to the left. No
     /// GlassEffectContainer: a menu opened from inside one loses a moving tap
     /// on a row over a neighbouring button.
-    private func releaseButtons(_ release: HomeRelease, isSeen: Bool, isRound: Bool) -> some View {
-        let done = taken(release)
+    private func releaseButtons(
+        _ release: HomeRelease, isSeen: Bool, fit: RowFit, isAtRest: Bool
+    ) -> some View {
+        let item = HomeHeroItem.release(release)
+        let done = isAtRest ? release.awaitedState : takes.state(of: item.id, server: release.awaitedState)
+        let isLeaving = !isAtRest && takes.isTakenHere(item.id)
+        let isRound = fit != .words
         return HStack(spacing: 12) {
             Button { onOpenRelease(release) } label: {
                 // At its own width, as "Découvrir": a full-width button
@@ -467,79 +569,60 @@ struct HomeHeroCarousel: View {
                     .fixedSize()
             }
             .buttonStyle(.heroProminent)
-            AddMenuButton(
-                size: .page,
-                isRound: isRound,
-                isGlass: true,
-                saysDoneByIcon: isRound,
-                done: done,
-                isDisabled: done == nil && release.draft == nil,
-                refusals: refusedReleases[release.id] ?? 0,
-                onUndo: canUndo(release) ? { take(release, nil) } : nil
-            ) {
-                BookAddMenuItems(
-                    formats: release.takenFormats,
-                    owned: false,
-                    awaitable: [],
-                    onAdd: { status, format in take(release, .add(status, format)) },
-                    onAwait: { format in take(release, .awaitEdition(format)) },
-                    onWish: { format in take(release, .wish(format)) }
-                )
-            }
-            .accessibilityIdentifier("home-release-add")
-            // Pressed, it fills white and stays until the reader leaves the
-            // page; pressed again, the release comes back.
-            ActionToggle(
-                isOn: isSeen,
-                symbol: "eye.slash",
-                turnOnLabel: "Ne plus afficher",
-                turnOffLabel: "Afficher à nouveau",
-                size: 50,
-                gesture: .blink
-            ) { hide in
-                if hide {
-                    withAnimation(.snappy) { _ = self.seen.insert(release.id) }
-                    onSeeRelease(release)
-                } else {
-                    withAnimation(.snappy) { _ = self.seen.remove(release.id) }
-                    onUnseeRelease(release)
+            if !isSeen {
+                AddMenuButton(
+                    size: .page,
+                    isRound: isRound,
+                    isGlass: true,
+                    saysDoneByIcon: isRound,
+                    done: done,
+                    isDisabled: done == nil && release.draft == nil,
+                    refusals: takes.refusals[item.id] ?? 0,
+                    onUndo: done == nil ? nil : { take(release, nil) },
+                    leaving: isLeaving ? hiding(item, showsWord: fit != .icons) : nil
+                ) {
+                    BookAddMenuItems(
+                        formats: release.takenFormats,
+                        owned: false,
+                        awaitable: [],
+                        onAdd: { status, format in take(release, .add(status, format)) },
+                        onAwait: { format in take(release, .awaitEdition(format)) },
+                        onWish: { format in take(release, .wish(format)) }
+                    )
                 }
+                .accessibilityIdentifier("home-release-add")
+                .transition(.addMenuLeaving)
             }
-            .accessibilityIdentifier("home-release-seen")
+            // Pressed, it widens into « Masqué », whose fill drains until the
+            // release leaves; pressed again, the release comes back. Gone while
+            // a choice fills beside it: the release leaves anyway.
+            if !isLeaving {
+                ActionToggle(
+                    isOn: isSeen,
+                    symbol: "eye.slash",
+                    turnOnLabel: "Ne plus afficher",
+                    turnOffLabel: "Afficher à nouveau",
+                    size: 50,
+                    gesture: .blink,
+                    hiding: hiding(item, showsWord: fit != .icons)
+                ) { hide in
+                    if hide {
+                        withAnimation(.snappy) { _ = self.seen.insert(release.id) }
+                        onSeeRelease(release)
+                    } else {
+                        withAnimation(.snappy) { _ = self.seen.remove(release.id) }
+                        onUnseeRelease(release)
+                    }
+                }
+                .accessibilityIdentifier("home-release-seen")
+                .transition(.addMenuLeaving)
+            }
         }
     }
 
-    /// What the reader made of a release: the choice made here, or the
-    /// edition it awaited already.
-    private func taken(_ release: HomeRelease) -> TakenState? {
-        if let local = takenReleases[release.id] { return local }
-        return release.awaitedState
-    }
-
-    /// A choice made here is taken back from here, and so is an edition
-    /// awaited before: its capsule offers to stop awaiting it.
-    private func canUndo(_ release: HomeRelease) -> Bool {
-        if let local = takenReleases[release.id] { return local != nil }
-        return release.awaitedState != nil
-    }
-
-    /// As a recommendation's: said once the menu folded, sent behind it
-    /// without a ring; refused, the button goes back and shakes.
+    /// A choice from a release's menu, or nil to take the last one back.
     private func take(_ release: HomeRelease, _ choice: RecommendationTake?) {
-        let id = release.id
-        guard !workingReleases.contains(id) else { return }
-        workingReleases.insert(id)
-        let before = takenReleases[id]
-        Task {
-            let accepted = Task { await onTakeRelease(release, choice) }
-            if choice != nil { try? await Task.sleep(for: .addMenuFold) }
-            takenReleases[id] = .some(choice?.taken)
-            if !(await accepted.value) {
-                takenReleases[id] = before
-                refusedReleases[id, default: 0] += 1
-            }
-            workingReleases.remove(id)
-        }
+        takes.take(HomeHeroItem.release(release).id, choice) { await onTakeRelease(release, $0) }
     }
 
     /// A book a friend pressed on the reader: their face and first name in the
@@ -596,32 +679,45 @@ struct HomeHeroCarousel: View {
             // No GlassEffectContainer: a menu opened from inside one loses a
             // moving tap on a row over a neighbouring button.
             HStack(spacing: 12) {
-                let done = taken(recommendation)
-                AddMenuButton(
-                    size: .page,
-                    done: done,
-                    isTurnedDown: isDismissed,
-                    onReconsider: { turnDown(recommendation, false) },
-                    refusals: refusedRecommendations[recommendation.id] ?? 0,
-                    onUndo: canUndo(recommendation) ? { take(recommendation, nil) } : nil
-                ) {
-                    BookAddMenuItems(
-                        formats: recommendation.format.takenAs,
-                        owned: false,
-                        awaitable: recommendation.awaitableFormats,
-                        onAdd: { status, format in take(recommendation, .add(status, format)) },
-                        onAwait: { format in take(recommendation, .awaitEdition(format)) },
-                        onWish: { format in take(recommendation, .wish(format)) },
-                        wishable: recommendation.wishableFormats
-                    )
+                let done = takes.state(of: id, server: serverState(recommendation))
+                let isLeaving = takes.isTakenHere(id)
+                if !isDismissed {
+                    AddMenuButton(
+                        size: .page,
+                        done: done,
+                        refusals: takes.refusals[id] ?? 0,
+                        // Only a choice made from here is taken back from
+                        // here: the server's own "in the wish list" names no
+                        // wish to remove.
+                        onUndo: isLeaving ? { take(recommendation, nil) } : nil,
+                        leaving: isLeaving ? hiding(.recommendation(recommendation)) : nil
+                    ) {
+                        BookAddMenuItems(
+                            formats: recommendation.format.takenAs,
+                            owned: false,
+                            awaitable: recommendation.awaitableFormats,
+                            onAdd: { status, format in take(recommendation, .add(status, format)) },
+                            onAwait: { format in take(recommendation, .awaitEdition(format)) },
+                            onWish: { format in take(recommendation, .wish(format)) },
+                            wishable: recommendation.wishableFormats
+                        )
+                    }
+                    .accessibilityIdentifier("home-recommendation-add")
+                    .transition(.addMenuLeaving)
                 }
-                .accessibilityIdentifier("home-recommendation-add")
-                NotInterestedToggle(isOn: isDismissed, size: .page) { dismissed in
-                    turnDown(recommendation, dismissed)
+                if !isLeaving {
+                    NotInterestedToggle(
+                        isOn: isDismissed,
+                        size: .page,
+                        hiding: hiding(.recommendation(recommendation))
+                    ) { dismissed in
+                        await turnDown(recommendation, dismissed)
+                    }
+                    .disabled(done != nil && !isDismissed)
+                    .opacity(done != nil && !isDismissed ? 0.45 : 1)
+                    .accessibilityIdentifier("home-recommendation-dismiss")
+                    .transition(.addMenuLeaving)
                 }
-                .disabled(done != nil && !isDismissed)
-                .opacity(done != nil && !isDismissed ? 0.45 : 1)
-                .accessibilityIdentifier("home-recommendation-dismiss")
             }
             // The row keeps to the left edge, as on every book page.
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -633,50 +729,35 @@ struct HomeHeroCarousel: View {
         .accessibilityIdentifier("home-recommendation")
     }
 
-    /// What the reader made of a recommendation: the choice made here, or
-    /// what the server knows — held already, or on the wish list.
-    private func taken(_ recommendation: ReceivedRecommendation) -> TakenState? {
-        if let local = takenRecommendations[recommendation.id] { return local }
+    /// What the server knows of a recommendation: held already, or on the wish
+    /// list.
+    private func serverState(_ recommendation: ReceivedRecommendation) -> TakenState? {
         if recommendation.inLibrary { return .owned }
         return recommendation.wished ? .wished : nil
     }
 
-    /// Only a choice made from here is taken back from here: the server's
-    /// own "in the wish list" names no wish to remove.
-    private func canUndo(_ recommendation: ReceivedRecommendation) -> Bool {
-        takenRecommendations[recommendation.id].map { $0 != nil } ?? false
-    }
-
-    /// A choice from the menu, or nil to take the last one back: the button
-    /// says it at once, once the menu has folded, and the call goes out
-    /// behind it without a ring; refused, it goes back and shakes.
+    /// A choice from the menu, or nil to take the last one back.
     private func take(_ recommendation: ReceivedRecommendation, _ choice: RecommendationTake?) {
-        let id = recommendation.id
-        guard !workingRecommendations.contains(id) else { return }
-        workingRecommendations.insert(id)
-        let before = takenRecommendations[id]
-        Task {
-            let accepted = Task { await onTakeRecommendation(recommendation, choice) }
-            // Drawn while the menu folds back into the button, it went unseen.
-            if choice != nil { try? await Task.sleep(for: .addMenuFold) }
-            // The button animates the change itself.
-            takenRecommendations[id] = .some(choice?.taken)
-            if !(await accepted.value) {
-                takenRecommendations[id] = before
-                refusedRecommendations[id, default: 0] += 1
-            }
-            workingRecommendations.remove(id)
+        takes.take(HomeHeroItem.recommendation(recommendation).id, choice) {
+            await onTakeRecommendation(recommendation, $0)
         }
     }
 
-    /// The eye, or the greyed "+ Ajouter": turned down, or taken back.
-    private func turnDown(_ recommendation: ReceivedRecommendation, _ dismissed: Bool) {
+    /// The eye: turned down, or taken back, at once; refused, it goes back
+    /// and the button shakes.
+    private func turnDown(_ recommendation: ReceivedRecommendation, _ dismissed: Bool) async {
+        setDismissed(recommendation, dismissed)
+        if !(await onDismissRecommendation(recommendation, dismissed)) {
+            setDismissed(recommendation, !dismissed)
+        }
+    }
+
+    private func setDismissed(_ recommendation: ReceivedRecommendation, _ dismissed: Bool) {
         withAnimation(.snappy) {
             if dismissed { _ = dismissedRecommendations.insert(recommendation.id) } else {
                 _ = dismissedRecommendations.remove(recommendation.id)
             }
         }
-        onDismissRecommendation(recommendation, dismissed)
     }
 
     private func discoveryPage(_ suggestion: Suggestion, id: HomeHeroItem.ID) -> some View {
@@ -692,15 +773,9 @@ struct HomeHeroCarousel: View {
             isTurnedDown: choices.isTurnedDown(suggestion),
             onOpen: { onOpen(suggestion) }
         ) {
-            // "+ Ajouter" in words where the row holds it, the round "+" where
-            // it does not: a 375-pt iPhone in French, a larger text size.
-            ViewThatFits(in: .horizontal) {
-                discoveryButtons(suggestion, look: .hero)
-                discoveryButtons(suggestion, look: .round)
+            buttonsRow { fit, isAtRest in
+                discoveryButtons(suggestion, choices: isAtRest ? Self.untouched : choices, fit: fit)
             }
-            // The row keeps to the left edge, as on a friend's recommendation.
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .controlSize(.large)
         }
     }
 
@@ -718,17 +793,14 @@ struct HomeHeroCarousel: View {
             isTurnedDown: choices.isTurnedDown(book),
             onOpen: { onOpenPopular(book) }
         ) {
-            ViewThatFits(in: .horizontal) {
-                popularButtons(book, look: .hero)
-                popularButtons(book, look: .round)
+            buttonsRow { fit, isAtRest in
+                popularButtons(book, choices: isAtRest ? Self.untouched : choices, fit: fit)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .controlSize(.large)
         }
     }
 
     /// "Découvrir", white, then the book's own buttons on glass.
-    private func popularButtons(_ book: AcclaimedBook, look: DiscoveryButtons<AcclaimedBook>.Look) -> some View {
+    private func popularButtons(_ book: AcclaimedBook, choices: DiscoveryChoices, fit: RowFit) -> some View {
         HStack(spacing: 12) {
             Button { onOpenPopular(book) } label: {
                 Label("Découvrir", systemImage: "sparkles")
@@ -737,12 +809,16 @@ struct HomeHeroCarousel: View {
                     .fixedSize()
             }
             .buttonStyle(.heroProminent)
-            DiscoveryButtons(item: book, choices: choices, onChoice: onPopularChoice, look: look)
+            DiscoveryButtons(
+                item: book, choices: choices, onChoice: onPopularChoice, look: fit == .words ? .hero : .round,
+                hiding: hiding(.popular(book), showsWord: fit != .icons),
+                leaving: hiding(.popular(book), showsWord: fit != .icons)
+            )
         }
     }
 
     /// "Découvrir", white, then the discovery's own buttons on glass.
-    private func discoveryButtons(_ suggestion: Suggestion, look: DiscoveryButtons<Suggestion>.Look) -> some View {
+    private func discoveryButtons(_ suggestion: Suggestion, choices: DiscoveryChoices, fit: RowFit) -> some View {
         // No GlassEffectContainer: a menu opened from inside one loses a
         // moving tap on a row over a neighbouring button.
         HStack(spacing: 12) {
@@ -757,7 +833,11 @@ struct HomeHeroCarousel: View {
             // finger pressing a row of a menu lying over it, whatever
             // takes the touch.
             .buttonStyle(.heroProminent)
-            DiscoveryButtons(item: suggestion, choices: choices, onChoice: onChoice, look: look)
+            DiscoveryButtons(
+                item: suggestion, choices: choices, onChoice: onChoice, look: fit == .words ? .hero : .round,
+                hiding: hiding(.discovery(suggestion), showsWord: fit != .icons),
+                leaving: hiding(.discovery(suggestion), showsWord: fit != .icons)
+            )
         }
     }
 
@@ -884,6 +964,47 @@ struct HomeHeroCarousel: View {
         .accessibilityIdentifier("home-needs-ratings")
     }
 
+    /// A shelf just begun: where the cover would stand, how far the shelf is
+    /// from its first selection; beside it the month and what the selection
+    /// will bring; under both, the scan that fills the shelf in one photo.
+    private func fewBooksPage(_ goal: SelectionGoal, id: HomeHeroItem.ID) -> some View {
+        layout(id: id) {
+            SelectionGoalStack(held: goal.held, required: goal.required, isShown: shownID == id)
+                .scaleEffect(0.84)
+                .frame(width: Self.coverWidth, height: Self.coverHeight)
+        } side: {
+            Text(MonthlyDiscoveries.title(month: goal.month))
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .glassEffect(.clear, in: .capsule)
+            Text("Vos livres du mois")
+                .font(.title2.weight(.bold))
+                .padding(.top, 10)
+            Text("Des lectures choisies d'après vos goûts, chaque mois, dès que la bibliothèque compte \(goal.required) livres.")
+                .font(.subheadline)
+                .foregroundStyle(Color.primary.opacity(0.75))
+                // Always in full: the carousel grows to the page's height.
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+        } buttons: {
+            Button(action: onScanShelf) {
+                Label("Scanner une étagère", systemImage: "books.vertical.fill")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .buttonStyle(.actionPrimary)
+            .controlSize(.large)
+            .accessibilityIdentifier("home-few-books-scan")
+            // The row keeps to the left edge, as the discovery's does.
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background { pageBackdrop(backdropCover) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-few-books")
+    }
+
     /// Something the reader has not set up yet, sold in a line: where the
     /// cover would stand, the blank covers carrying the service's logo or the
     /// friend's symbol; beside it what it brings; under both, the way to it
@@ -894,6 +1015,7 @@ struct HomeHeroCarousel: View {
             DoneStack(mark: prompt.mark)
                 .scaleEffect(0.84)
                 .frame(width: Self.coverWidth, height: Self.coverHeight)
+                .saturation(isDismissed ? 0 : 1)
         } side: {
             Text(prompt.badge)
                 .font(.footnote.weight(.semibold))
@@ -910,42 +1032,37 @@ struct HomeHeroCarousel: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
         } buttons: {
-            GlassEffectContainer(spacing: 12) {
-                HStack(spacing: 12) {
-                    Button { onPrompt(prompt) } label: {
-                        Text(prompt.action)
-                            .font(.headline)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .buttonStyle(.actionPrimary)
-                    .accessibilityIdentifier("home-prompt-action")
-                    // Turned down, the eye fills white; pressed again, the
-                    // prompt comes back. It leaves the line once the reader
-                    // leaves the page, as a release seen does.
-                    ActionToggle(
-                        isOn: isDismissed,
-                        symbol: "eye.slash",
-                        turnOnLabel: "Pas intéressé",
-                        turnOffLabel: "Plus intéressé",
-                        gesture: .blink
-                    ) { dismissed in
-                        if dismissed {
-                            withAnimation(.snappy) { _ = dismissedPrompts.insert(prompt) }
-                            onDismissPrompt(prompt)
-                        } else {
-                            withAnimation(.snappy) { _ = dismissedPrompts.remove(prompt) }
-                            onUndismissPrompt(prompt)
-                        }
-                    }
-                    .accessibilityIdentifier("home-prompt-dismiss")
+            // No GlassEffectContainer: it would draw the eye's glass over the
+            // white that drains on it.
+            HStack(spacing: 12) {
+                Button { onPrompt(prompt) } label: {
+                    Text(prompt.action)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-                .controlSize(.large)
+                .buttonStyle(.actionPrimary)
+                .accessibilityIdentifier("home-prompt-action")
+                // Turned down, the eye widens into « Masqué »; pressed
+                // again in time, the prompt comes back.
+                ActionToggle(
+                    isOn: isDismissed,
+                    symbol: "eye.slash",
+                    turnOnLabel: "Pas intéressé",
+                    turnOffLabel: "Plus intéressé",
+                    gesture: .blink,
+                    hiding: hiding(.prompt(prompt))
+                ) { dismissed in
+                    setDismissed(prompt, dismissed)
+                    if !(await onDismissPrompt(prompt, dismissed)) { setDismissed(prompt, !dismissed) }
+                }
+                .accessibilityIdentifier("home-prompt-dismiss")
             }
+            .controlSize(.large)
             // The row keeps to the left edge, as the discovery's does.
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background { pageBackdrop(backdropCover) }
+        .background { pageBackdrop(backdropCover).saturation(isDismissed ? 0 : 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-prompt-\(prompt.rawValue)")
     }
@@ -968,6 +1085,8 @@ struct HomeHeroCarousel: View {
         whyChosen: Suggestion? = nil,
         countdown: String? = nil,
         leafDate: String? = nil,
+        /// Put forward because the reader awaits it: said under the author.
+        isOnWishlist: Bool = false,
         isTurnedDown: Bool = false,
         onOpen: @escaping () -> Void,
         @ViewBuilder buttons: () -> some View
@@ -1021,6 +1140,11 @@ struct HomeHeroCarousel: View {
                             .foregroundStyle(Color.primary.opacity(0.85))
                             .lineLimit(2)
                             .padding(.top, author == nil ? 5 : 2)
+                    }
+                    if isOnWishlist {
+                        WishlistLine(font: .subheadline)
+                            .foregroundStyle(Color.primary.opacity(0.85))
+                            .padding(.top, 5)
                     }
                     if let rating {
                         CommunityRatingLine(rating: rating)
@@ -1102,7 +1226,7 @@ struct HomeHeroCarousel: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // The day a release is out, in the corner level with the cover's
+            // The day a release is out or came out, in the corner level with the cover's
             // top, as the book page pins it.
             .overlay(alignment: .topTrailing) {
                 if let leafDate {
@@ -1180,9 +1304,9 @@ private struct DoneStack: View {
 
     var body: some View {
         ZStack {
-            cover.rotationEffect(.degrees(-7)).offset(x: -14, y: 4)
-            cover.rotationEffect(.degrees(6)).offset(x: 14, y: 6)
-            cover
+            BlankCover().rotationEffect(.degrees(-7)).offset(x: -14, y: 4)
+            BlankCover().rotationEffect(.degrees(6)).offset(x: 14, y: 6)
+            BlankCover()
                 .overlay {
                     Group {
                         switch mark {
@@ -1202,42 +1326,6 @@ private struct DoneStack: View {
         }
         .frame(width: 150, height: 206)
         .accessibilityHidden(true)
-    }
-
-    private var cover: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [Color.primary.opacity(0.2), Color.primary.opacity(0.06)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.24), lineWidth: 1)
-            }
-            .frame(width: 130, height: 192)
-    }
-}
-
-/// Where the reader stands among a carousel's pages: a dot each, the current
-/// one drawn long.
-private struct PageDots: View {
-    let count: Int
-    let index: Int
-
-    var body: some View {
-        HStack(spacing: 7) {
-            ForEach(0..<count, id: \.self) { page in
-                Capsule()
-                    .fill(Color.primary.opacity(page == index ? 0.95 : 0.4))
-                    .frame(width: page == index ? 22 : 7, height: 7)
-            }
-        }
-        .animation(.snappy, value: index)
-        .accessibilityElement()
-        .accessibilityLabel(Text("Page \(index + 1) sur \(count)"))
     }
 }
 
@@ -1323,6 +1411,21 @@ private extension HomePrompt {
             onOpen: { _ in },
             onChoice: { _, _ in true },
             choices: DiscoveryChoices()
+        )
+        Color.clear.frame(height: 600)
+    }
+    .background(Color(.systemGroupedBackground))
+}
+
+#Preview("Few books") {
+    ScrollView {
+        HomeHeroCarousel(
+            items: [.fewBooks(.preview)],
+            onOpenRelease: { _ in },
+            onOpen: { _ in },
+            onChoice: { _, _ in true },
+            choices: DiscoveryChoices(),
+            backdropCover: Book.preview.coverURL
         )
         Color.clear.frame(height: 600)
     }

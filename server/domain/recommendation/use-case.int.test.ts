@@ -82,11 +82,29 @@ describe('the recommendations received', () => {
     const received = await RecommendationUseCase.received(reader, {}, when)
 
     expect(received.map((item) => item.book.title)).toEqual(['Projet', 'Silo'] as never)
-    // Recommendations, friendships, library, wishes; the sender's profile and
+    // Recommendations, friendships, library, wishes, editions awaited; the sender's profile and
     // the reader's `users/{reader}` library-version read on a cold cache
     // (shared with `languageOfReader` on GraphQL requests).
-    expect(fake.queryReads - before.queries).toBe(4)
+    expect(fake.queryReads - before.queries).toBe(5)
     expect(fake.docReads - before.docs).toBe(2)
+  })
+
+  test('are no longer put forward once an edition is awaited from the "+ Ajouter"', async () => {
+    await RecommendationUseCase.recommend(marc, BookId('Projet'), [reader], 'fr', when)
+    await RecommendationUseCase.recommend(marc, BookId('Silo'), [reader], 'fr', when)
+    fake.seed('awaited-editions', 'reader--projet', {
+      id: 'reader--projet',
+      userId: reader,
+      watchKey: 'projet--andy-weir--audiobook--fr',
+      source: { title: 'Projet', authors: ['Andy Weir'], ownerId: marc, bookId: 'Projet' },
+      format: 'audiobook',
+      language: 'fr',
+      awaitedAt: when,
+    })
+
+    const received = await RecommendationUseCase.received(reader, { putForward: true }, when)
+
+    expect(received.map((item) => item.book.title)).toEqual(['Silo'] as never)
   })
 
   test('leave once the sender is no longer a friend', async () => {

@@ -10,8 +10,10 @@ enum NewsAction {
     case unwish(NewsCard)
     /// "Pas intéressé" on a discovery or a prize: black and white.
     case dismiss(NewsCard)
-    /// The eye pressed again, or the greyed "+ Ajouter": in colour again.
+    /// The eye pressed again: in colour again.
     case reconsider(NewsCard)
+    /// Turned down, or taken, and not taken back in time: the card leaves.
+    case hide(NewsCard)
     /// A card's capsule pressed: what its "+ Ajouter" did is taken back.
     case undo(NewsCard, isWished: Bool)
     /// The "+" of a large card: onto the pile or among the books read, in
@@ -26,23 +28,34 @@ enum NewsAction {
     /// A large card's pill: the friend on the Amis tab, alone, or the
     /// author's or the narrator's page.
     case openPerson(NewsPersonTarget)
+    /// A heart given, or taken back, on a portrait of "Auteurs préférés" or
+    /// "Narrateurs préférés" while they have none.
+    case heart(PersonToHeart, Bool)
     case openAlerts
     case refresh
 }
 
 /// The Découvrir tab, pure: only books the reader does not hold yet. What
 /// the follows announce, "Sorties à venir", each day in a leaf on its cover;
-/// the year's prizes, one winner a page; the friends' coups de cœur; the new
+/// the year's prizes, one winner a page; what the friends liked; the new
 /// books of the favourite authors and narrators. Every rail is left out when
-/// empty.
+/// empty, but the authors' and the narrators' while none has a heart: a card
+/// there offers whom to heart.
 struct NewsPage: View {
     let agenda: NewsAgenda
     /// The cards' books just wished for, by `NewsCard.key`.
     var wished: NewsWishes = []
+    /// Whom to heart, and who was from here on this visit, by id.
+    var missingFavorites = MissingFavorites.none
+    var hearted: Set<String> = []
     let isLoading: Bool
     let errorMessage: String?
     let alertsSilenced: Bool
     let onAction: (NewsAction) async -> Void
+
+    private func heart(_ person: PersonToHeart, _ isHearted: Bool) async {
+        await onAction(.heart(person, isHearted))
+    }
 
     private func act(_ action: NewsAction) {
         Task { await onAction(action) }
@@ -103,15 +116,15 @@ struct NewsPage: View {
     /// days, the friends' other moves — does not fill it.
     private var isBlank: Bool {
         let shelves = agenda.shelves
-        return agenda.prizes.isEmpty && agenda.acclaimed.isEmpty && shelves.upcoming.isEmpty && shelves.loves.isEmpty
-            && shelves.authors.isEmpty && shelves.narrators.isEmpty
+        return agenda.prizes.isEmpty && agenda.acclaimed.isEmpty && shelves.upcoming.isEmpty && shelves.liked.isEmpty
+            && shelves.authors.isEmpty && shelves.narrators.isEmpty && missingFavorites.isEmpty
     }
 
     /// The cover whose colours run under the title: the first of the first
     /// rail shown.
     private var backdropCard: NewsCard? {
         let shelves = agenda.shelves
-        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? agenda.acclaimed.first ?? shelves.loves.first?.card
+        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? agenda.acclaimed.first ?? shelves.liked.first?.card
             ?? shelves.authors.first?.card ?? shelves.narrators.first?.card
     }
 
@@ -136,13 +149,24 @@ struct NewsPage: View {
             )
                 .accessibilityIdentifier("discover-acclaimed")
         }
-        if !shelves.loves.isEmpty {
-            NewsShelf(title: "Coups de cœur des amis", items: shelves.loves, wished: wished, onAction: onAction)
+        if !shelves.liked.isEmpty {
+            NewsShelf(
+                title: shelves.soleLiker.map { "\($0) a aimé" } ?? "Ils ont aimé", items: shelves.liked, wished: wished,
+                onAction: onAction
+            )
         }
-        if !shelves.authors.isEmpty {
+        // A card just hearted from stays over the news it brought until the
+        // next visit.
+        if !missingFavorites.authors.people.isEmpty {
+            MissingFavoriteShelf(title: "Auteurs préférés", offered: missingFavorites.authors, hearted: hearted, onHeart: heart)
+                .accessibilityIdentifier("discover-no-favorite-author")
+        } else if !shelves.authors.isEmpty {
             NewsShelf(title: "Auteurs préférés", items: shelves.authors, onMore: { act(.openLibrary(.authors(.loved))) }, wished: wished, onAction: onAction)
         }
-        if !shelves.narrators.isEmpty {
+        if !missingFavorites.narrators.people.isEmpty {
+            MissingFavoriteShelf(title: "Narrateurs préférés", offered: missingFavorites.narrators, hearted: hearted, onHeart: heart)
+                .accessibilityIdentifier("discover-no-favorite-narrator")
+        } else if !shelves.narrators.isEmpty {
             NewsShelf(title: "Narrateurs préférés", items: shelves.narrators, onMore: { act(.openLibrary(.narrators(.loved))) }, wished: wished, onAction: onAction)
         }
     }
@@ -155,11 +179,14 @@ struct NewsPage: View {
 /// between its laurels, the friend, the follow — the title, the author, and
 /// at the foot the large cards' buttons: "+ Ajouter", and the closed eye for
 /// a prize.
-private struct NewsAgendaLead: View {
+struct NewsAgendaLead: View {
     let card: NewsCard
     let isWished: Bool
     var wishes: NewsWishes = []
     var coverWidth: CGFloat = NewsLargeCard.coverWidth
+    /// An acclaimed book's genre on its cover's foot. Off on the genre's own
+    /// page, which is titled by it.
+    var namesGenre = true
     let onAction: (NewsAction) async -> Void
 
     var body: some View {
@@ -199,15 +226,14 @@ private struct NewsAgendaLead: View {
         // title or its prizes say.
         .frame(height: NewsLargeCard.height)
         .modifier(NewsAgendaCard(card: card, onAction: onAction))
-        // Turned down from its eye: black and white until the reader comes
-        // back to the page.
+        // Turned down from its eye: black and white until it leaves.
         .saturation(wishes.isTurnedDown(card) ? 0 : 1)
         .animation(.smooth, value: wishes.isTurnedDown(card))
     }
 
     /// The line on the cover's foot: an acclaimed book's genre, "SF".
     private var coverCaption: String? {
-        if case let .acclaimed(book) = card { return book.genre.shortLabel }
+        if namesGenre, case let .acclaimed(book) = card { return book.genre.shortLabel }
         return nil
     }
 }
@@ -310,6 +336,7 @@ struct NewsPrizesSlider: View {
                             .containerRelativeFrame(.horizontal) { width, _ in
                                 SeriesReleaseCard.railWidth(width, count: cards.count)
                             }
+                            .transition(.scale(scale: 0.9).combined(with: .opacity))
                     }
                 }
                 .scrollTargetLayout()
@@ -530,6 +557,7 @@ private struct NewsPagePreview: View {
     var isLoading = false
     var errorMessage: String?
     var empty = false
+    var missingFavorites = MissingFavorites.none
 
     private var agenda: NewsAgenda {
         guard !empty else { return .empty() }
@@ -540,6 +568,7 @@ private struct NewsPagePreview: View {
                 format: nil
             ),
             events: events,
+            liked: events.isEmpty ? [] : FeedEvent.likedPreviews,
             upcoming: ReleaseCalendar(releases: UpcomingRelease.previews, now: .now).dated,
             announced: UpcomingRelease.previews,
             suggestions: MonthlyDiscoveries.preview.suggestions,
@@ -552,6 +581,7 @@ private struct NewsPagePreview: View {
         NavigationStack {
             NewsPage(
                 agenda: agenda,
+                missingFavorites: missingFavorites,
                 isLoading: isLoading,
                 errorMessage: errorMessage,
                 alertsSilenced: false,
@@ -564,5 +594,8 @@ private struct NewsPagePreview: View {
 #Preview("Découvrir") { NewsPagePreview() }
 #Preview("Sans amis") { NewsPagePreview(events: []) }
 #Preview("Vide") { NewsPagePreview(empty: true) }
+#Preview("Aucun préféré") {
+    NewsPagePreview(empty: true, missingFavorites: .preview)
+}
 #Preview("Loading") { NewsPagePreview(isLoading: true, empty: true) }
 #Preview("Failed") { NewsPagePreview(errorMessage: "Le réseau est indisponible.", empty: true) }

@@ -391,7 +391,17 @@ describe('storeUrlOf', () => {
 
   test('points a printed edition to Amazon by the ISBN-10 it is filed under', () => {
     expect(storeUrlOf('book', 'fr', { isbn13: '9782226488176' as never })).toBe(
-      'https://www.amazon.fr/dp/2226488170',
+      'https://www.amazon.fr/dp/2226488170?tag=polyforms09-21',
+    )
+    // A 979 ISBN has no ISBN-10: it is searched.
+    expect(storeUrlOf('book', 'fr', { isbn13: '9791032705421' as never })).toBe(
+      'https://www.amazon.fr/s?k=9791032705421&tag=polyforms09-21',
+    )
+  })
+
+  test('leaves the tag out of a store it pays nothing on', () => {
+    expect(storeUrlOf('book', 'en', { isbn13: '9780452273337' as never })).toBe(
+      'https://www.amazon.com/dp/0452273331',
     )
   })
 

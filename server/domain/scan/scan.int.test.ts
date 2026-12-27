@@ -190,15 +190,17 @@ describe('scanning a cover', () => {
 
   // A screenshot shared from TikTok names who posted it: the search that rebuilds
   // the record must not lose it, and the cached copy keeps it for the next share.
-  test('keeps who posted a shared screenshot past the enrichment and in the cache', async () => {
-    answers = [{ ...aCover, postedBy: '@lecturesdelea' }, anEnrichment]
+  test('keeps who posted a shared screenshot, and where, past the enrichment and in the cache', async () => {
+    answers = [{ ...aCover, postedBy: '@lecturesdelea', postedOn: 'tiktok' }, anEnrichment]
 
     const { result } = await ScanCommand.scanWithCache(image, 'fr')
     const { result: again, cacheHit } = await ScanCommand.scanWithCache(image, 'fr')
 
     expect(String(result.postedBy)).toBe('@lecturesdelea')
+    expect(result.postedOn).toBe('tiktok')
     expect(cacheHit).toBe(true)
     expect(String(again.postedBy)).toBe('@lecturesdelea')
+    expect(again.postedOn).toBe('tiktok')
   })
 
   // A photo of a table is an ordinary thing for a camera to capture. It must come

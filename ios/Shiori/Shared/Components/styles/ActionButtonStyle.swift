@@ -22,6 +22,8 @@ struct ActionButtonStyle: ButtonStyle {
         case white
         /// Glass, white text: beside the white one, or the action done.
         case glass
+        /// Drawn by the label: a fill that is neither whole.
+        case own
     }
 
     enum Shape {
@@ -41,6 +43,8 @@ struct ActionButtonStyle: ButtonStyle {
     /// White lifted off a book page's hero by a soft shadow, as its store
     /// button is.
     var isRaised = false
+    /// How far past its trailing edge a capsule still answers a touch.
+    var trailingRoom: CGFloat = 0
 
     func makeBody(configuration: Configuration) -> some View {
         ActionButtonBody(
@@ -73,7 +77,7 @@ private struct ActionButtonBody<Label: View>: View {
                     .padding(.horizontal, style.isBare || contracts ? 0 : horizontalPadding)
                     .frame(width: contracts ? side : nil)
                     .frame(minHeight: style.isBare ? nil : side)
-                    .contentShape(.capsule)
+                    .contentShape(TouchCapsule(trailingRoom: style.trailingRoom))
                     .modifier(ActionFill(fill: style.fill, isRaised: style.isRaised, shape: Capsule()))
             case .circle:
                 label
@@ -114,6 +118,15 @@ private struct ActionButtonBody<Label: View>: View {
     }
 }
 
+/// The capsule a touch lands in, longer than the one drawn by `trailingRoom`.
+private struct TouchCapsule: Shape {
+    let trailingRoom: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Capsule().path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width + trailingRoom, height: rect.height))
+    }
+}
+
 /// Solid white, or Liquid Glass that does not react to the touch on its own:
 /// interactive glass swells under a finger pressing a menu row lying over it,
 /// as if it had been tapped. The press is drawn by the style, for a touch the
@@ -130,13 +143,17 @@ private struct ActionFill<S: Shape>: ViewModifier {
     let shape: S
 
     func body(content: Content) -> some View {
-        content
-            .glassEffect(fill == .glass ? .regular : .identity, in: shape)
-            .background {
-                shape.fill(Color.primary)
-                    .shadow(color: .black.opacity(isRaised ? 0.45 : 0), radius: 11, y: 8)
-                    .opacity(fill == .white ? 1 : 0)
-            }
+        if fill == .own {
+            content
+        } else {
+            content
+                .glassEffect(fill == .glass ? .regular : .identity, in: shape)
+                .background {
+                    shape.fill(Color.primary)
+                        .shadow(color: .black.opacity(isRaised ? 0.45 : 0), radius: 11, y: 8)
+                        .opacity(fill == .white ? 1 : 0)
+                }
+        }
     }
 }
 

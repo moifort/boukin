@@ -10,7 +10,6 @@ import {
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 mock.module('~/system/identity', () => ({
   deleteAuthUser: async () => undefined,
-  uidsOfEmails: async () => [],
 }))
 mock.module('~/system/object-store', () => ({
   objectStore: () => ({
@@ -289,19 +288,19 @@ describe('the projections the feeds read', () => {
     // it shows, for their faces. `favorites` hits the cached `names` tier
     // (1 query, 3 friendships); `recommendations` needs the full shelf once,
     // upgrading the cache so a subsequent `recommendations` reads no book.
-    // Each cover drawn reads its edition's release, for a cover a reader
-    // picked there: one batch, one document per book shown.
-    for (const [feed, faces, editions, expectedQueries, expectedQueried] of [
-      [favorites, 0, 2, 1, 3],
-      [recommendations, 3, 6, 2, 3 + 2],
-      [recommendations, 3, 6, 1, 3],
+    // Drawn covers check the single shared `chosen-covers/current` index
+    // (one document per request, regardless of how many books are shown).
+    for (const [feed, faces, expectedQueries, expectedQueried] of [
+      [favorites, 0, 1, 3],
+      [recommendations, 3, 2, 3 + 2],
+      [recommendations, 3, 1, 3],
     ] as const) {
       const before = { docs: fake.docReads, queries: fake.queryReads, queried: fake.queriedDocs }
       await inConcurrentFakeRequests<unknown>([feed])
 
       expect(fake.queryReads - before.queries).toBe(expectedQueries)
       expect(fake.queriedDocs - before.queried).toBe(expectedQueried)
-      expect(fake.docReads - before.docs).toBe(3 + 3 + 1 + faces + editions)
+      expect(fake.docReads - before.docs).toBe(3 + 3 + 1 + faces + 1)
     }
   })
 
@@ -314,8 +313,9 @@ describe('the projections the feeds read', () => {
     await inConcurrentFakeRequests([favorites])
 
     // The friendships and the reader's library, then each friend's books and
-    // saga opinions: 12 + 6 + 1 documents and 3 + 2 + 0.
-    expect(fake.queryReads - before.queries).toBe(2 + 3 * 2)
+    // saga opinions (12 + 6 + 1 documents and 3 + 2 + 0), plus the one-time
+    // filtered backfill of `chosen-covers/current` on a fresh database.
+    expect(fake.queryReads - before.queries).toBe(2 + 3 * 2 + 1)
     expect(fake.queriedDocs - before.queried).toBe(3 + 2 + (12 + 3) + (5 + 2) + 1)
     for (const friend of [camille, lou, sacha])
       expect(fake.data('shared-hearts', friend)).toMatchObject({

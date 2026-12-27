@@ -13,6 +13,7 @@ enum LibraryShelvesAction {
     case openInfluencers
     case openWishlist
     case openGenre(BookGenre)
+    case share(ShareList)
     case selectFormat(BookFormat?)
     case menu(Book, BookQuickAction)
     case refresh
@@ -21,8 +22,8 @@ enum LibraryShelvesAction {
 /// The Library tab's entry screen, as the TV app lays out its library: the
 /// bar's title, the rows of the books, the series, the authors, the
 /// narrators, the pile and the wish list, the format pills that narrow them and everything under them,
-/// then rails in a fixed order — what moved last, the favourites, the
-/// genres. The pile has its row among the lists.
+/// then rails in a fixed order: what moved last, the favourites, the
+/// genres, and the lists to send a friend. The pile has its row among the lists.
 /// A rail with nothing in it is not drawn, and no header counts. A genre tile
 /// opens "Livres" on its genre.
 struct LibraryShelvesPage: View {
@@ -58,8 +59,7 @@ struct LibraryShelvesPage: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle(String(localized: "Bibliothèque"))
         .scrollAwayBar(String(localized: "Bibliothèque")) {
-            // The tab's root carries "Partager" and the avatar, as the home does.
-            ShareListsButton(look: .glass)
+            // The tab's root carries the avatar, as the home does.
             AccountSettingsButton()
         }
         .refreshable(until: isLoading) { onAction(.refresh) }
@@ -104,6 +104,15 @@ struct LibraryShelvesPage: View {
                     .padding(.horizontal, 20)
                 GenreTileGrid(genres: shelves.genres) { onAction(.openGenre($0)) }
             }
+        }
+        if !shelves.shareLists.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                RowHeader(title: "À partager", style: .inline)
+                    .padding(.horizontal, 20)
+                ShareListTiles(lists: shelves.shareLists) { onAction(.share($0)) }
+                    .contentMargins(.horizontal, 20, for: .scrollContent)
+            }
+            .accessibilityIdentifier("library-share-lists")
         }
     }
 

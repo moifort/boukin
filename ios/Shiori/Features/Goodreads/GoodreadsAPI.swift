@@ -45,6 +45,7 @@ enum GoodreadsAPI {
             mutation: ShioriGraphQL.ImportGoodreadsExportMutation(
                 csv: csv,
                 choices: ShioriGraphQL.GoodreadsChoicesInput(
+                    hidden: .some(choices.hiddenKeys.sorted()),
                     keepDates: choices.keepDates,
                     keepRatings: choices.keepRatings,
                     keepReviews: choices.keepReviews,

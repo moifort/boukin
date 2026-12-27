@@ -3,7 +3,7 @@
 What a reader costs and what a subscriber pays, so the allowances in
 `server/domain/quota/business-rules.ts` can be sized against real figures. Measured on
 2026-11-25 from production, read-only: the billing export (`vinarium-prod.billing_export`), the
-`ai-usage` and `admin-metrics` documents, and App Store Connect. Recalibrate the constants and
+`ai-usage` and `admin-metrics` documents (since removed), and App Store Connect. Recalibrate the constants and
 this page together whenever the bill moves.
 
 Every figure below is either **measured** (read from a bill or a counter) or **estimated**
@@ -200,8 +200,8 @@ The reader is never refused a book any more; what is capped is what one reader c
 
 ## Measuring it
 
-- `admin-metrics` counts active Premium and, since 2026-11-25, those still in a free trial
-  (`premiumTrial`), so paying subscribers are `premiumTotal − premiumTrial`.
-- App Store proceeds reach the admin screen only once the repository variable
-  `ASC_VENDOR_NUMBER` is set (App Store Connect → Payments and Financial Reports, the number
-  at the top left); the Deploy workflow carries it into `NITRO_ASC_VENDOR_NUMBER`.
+- Active Premium is a count on `entitlements` whose `expiresAt` is in the future, those still
+  in a free trial carry `freeTrial`, so paying subscribers are the first minus the second
+  ([daily health](daily-health.md), section 2b).
+- App Store proceeds are read in App Store Connect (Payments and Financial Reports).
+- What each Gemini step consumed is the `[scan] gemini usage` log line, one per call.

@@ -12,6 +12,8 @@ fragment MonthlyDiscoveriesFields on MonthlyDiscoveries {
   month
   status
   needsRatings
+  booksNeeded
+  booksRequired
   suggestions {
     ...SuggestionFields
   }

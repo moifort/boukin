@@ -1,7 +1,7 @@
 import { coverSourcesOf, shelfKeyOf } from '~/domain/book/business-rules'
 import type { Book } from '~/domain/book/types'
 import { RecommendationId } from '~/domain/recommendation/primitives'
-import type { Recommendation } from '~/domain/recommendation/types'
+import type { ReceivedRecommendation, Recommendation } from '~/domain/recommendation/types'
 import type { UserId } from '~/domain/shared/types'
 import { compositeId } from '~/utils/firestore'
 
@@ -46,15 +46,22 @@ export const recommendationOf = (userId: UserId, book: Book, now: Date): Recomme
   sentAt: now,
 })
 
+/** Whether the reader took it up, by any entry of its "+ Ajouter": the story
+ *  held, wished for, or an edition of it awaited. */
+const isTakenUp = (
+  item: Pick<ReceivedRecommendation, 'inLibrary' | 'wished' | 'awaited'>,
+): boolean => item.inLibrary || item.wished || item.awaited
+
 /** Whether it still leads the home screen and the headlines: sent within the
- *  last `PUT_FORWARD_DAYS`, not turned down, and the story neither held nor
- *  wished for — the reader took it up. */
+ *  last `PUT_FORWARD_DAYS`, not turned down and not taken up. */
 export const isPutForward = (
-  recommendation: Pick<Recommendation, 'sentAt' | 'dismissedAt'>,
-  taken: boolean,
+  recommendation: Pick<
+    ReceivedRecommendation,
+    'sentAt' | 'dismissedAt' | 'inLibrary' | 'wished' | 'awaited'
+  >,
   now: Date,
 ): boolean =>
-  !taken &&
+  !isTakenUp(recommendation) &&
   recommendation.dismissedAt === undefined &&
   now.getTime() - recommendation.sentAt.getTime() <= PUT_FORWARD_DAYS * DAY_MS
 

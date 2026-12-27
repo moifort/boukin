@@ -184,6 +184,9 @@ struct AwardSection: Identifiable, Hashable, Sendable, Codable {
 enum AwardsAPI {
     /// "Pas intéressé": the novel leaves the reader's lists, in every format.
     static func dismiss(key: String) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.DismissAwardWinnerMutation(key: key),
@@ -193,6 +196,9 @@ enum AwardsAPI {
 
     /// A dismissal taken back from the red thumb.
     static func reconsider(key: String) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.ReconsiderAwardWinnerMutation(key: key),

@@ -84,11 +84,20 @@ builder.mutationFields((t) => ({
         required: true,
         description: 'The ASINs to catalogue, from `kindleLibrary`.',
       }),
+      hiddenAsins: t.arg({
+        type: ['KindleAsin'],
+        description:
+          'Those among `asins` the reader does not share: catalogued hidden from friends ' +
+          'from the start. Absent, every book is shared.',
+      }),
     },
     resolve: async (_root, args, context) => {
-      const result = await KindleUseCase.importBooks(context.userId, args.asins).catch(
-        kindleUnavailable,
-      )
+      const result = await KindleUseCase.importBooks(
+        context.userId,
+        args.asins,
+        new Date(),
+        args.hiddenAsins ?? [],
+      ).catch(kindleUnavailable)
       const books = match(result)
         .with('not-connected', notConnected)
         .otherwise((imported) => imported)

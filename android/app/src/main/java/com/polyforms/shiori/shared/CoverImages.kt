@@ -1,5 +1,7 @@
 package com.polyforms.shiori.shared
 
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -51,6 +53,8 @@ fun CoverImage(
     url: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    /** What of the image stays in its frame when it is cropped: its middle, unless a face asks for higher. */
+    alignment: Alignment = Alignment.Center,
     loading: @Composable () -> Unit = {},
     fallback: @Composable () -> Unit = {},
 ) {
@@ -58,24 +62,39 @@ fun CoverImage(
     val maxPixels = LocalCoverMaxPixelSize.current
     val key = CoverImages.key(url)
     val frame = rememberConstraintsSizeResolver()
-    val request = remember(key, maxPixels, frame) {
+    // Keyed on the image, not the link: a refresh that re-signs the same photo does not start over,
+    // unless the link before had expired.
+    var link by remember(key) { mutableStateOf(url) }
+    var hasFailed by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(url, hasFailed) {
+        if (hasFailed && link != url) {
+            hasFailed = false
+            link = url
+        }
+    }
+    // The same picture asked larger, a cover growing in place: the one on screen stays until the
+    // sharper one is there.
+    val shown = remember(key) { arrayOfNulls<String>(1) }
+    val request = remember(key, link, maxPixels, frame) {
+        val memoryKey = "$key@${maxPixels ?: 0}"
         ImageRequest.Builder(context)
-            .data(url)
-            .memoryCacheKey("$key@${maxPixels ?: 0}")
+            .data(link)
+            .memoryCacheKey(memoryKey)
+            .placeholderMemoryCacheKey(shown[0])
             .diskCacheKey(key)
             .apply { if (maxPixels != null) size(Size(maxPixels, maxPixels)) else size(frame) }
             .build()
     }
-    val painter = rememberAsyncImagePainter(request)
+    val painter = rememberAsyncImagePainter(request, onSuccess = { shown[0] = "$key@${maxPixels ?: 0}" }, onError = { hasFailed = true })
     val state by painter.state.collectAsState()
     Box(modifier.then(frame)) {
         when (state) {
             is AsyncImagePainter.State.Success ->
-                Image(painter, null, Modifier.matchParentSize(), contentScale = contentScale)
+                Image(painter, null, Modifier.matchParentSize(), alignment = alignment, contentScale = contentScale)
             is AsyncImagePainter.State.Error -> fallback()
             else -> {
                 loading()
-                Image(painter, null, Modifier.matchParentSize(), contentScale = contentScale)
+                Image(painter, null, Modifier.matchParentSize(), alignment = alignment, contentScale = contentScale)
             }
         }
     }

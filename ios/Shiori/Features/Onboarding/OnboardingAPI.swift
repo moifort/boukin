@@ -7,7 +7,6 @@ struct LaunchState {
     let firstName: String?
     let avatar: AccountAvatar
     let onboardingCompleted: Bool
-    let isAdmin: Bool
     let entitlement: EntitlementState
     let quota: QuotaState
 }
@@ -17,7 +16,7 @@ enum OnboardingAPI {
         #if DEBUG
         if Showcase.isOn {
             return LaunchState(
-                firstName: Showcase.firstName, avatar: .initials, onboardingCompleted: true, isAdmin: false,
+                firstName: Showcase.firstName, avatar: .initials, onboardingCompleted: true,
                 entitlement: Showcase.entitlement, quota: Showcase.quota
             )
         }
@@ -34,7 +33,6 @@ enum OnboardingAPI {
                 url: data.me.avatarUrl
             ),
             onboardingCompleted: data.me.onboardingCompleted,
-            isAdmin: data.me.isAdmin,
             entitlement: data.entitlement.fragments.entitlementFields.asState,
             quota: data.quota.fragments.quotaFields.asState
         )

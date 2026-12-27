@@ -64,6 +64,9 @@ extension AcclaimedBook: Discovery {
 enum AcclaimedAPI {
     /// "Pas intéressé": the book leaves the reader's « Populaires ».
     static func dismiss(key: String) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.DismissAcclaimedBookMutation(key: key),
@@ -73,6 +76,9 @@ enum AcclaimedAPI {
 
     /// A dismissal taken back from the eye.
     static func reconsider(key: String) async throws {
+        #if DEBUG
+        if Showcase.isOn { return }
+        #endif
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             mutation: ShioriGraphQL.ReconsiderAcclaimedBookMutation(key: key),

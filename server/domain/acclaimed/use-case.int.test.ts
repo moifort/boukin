@@ -13,12 +13,31 @@ mock.module('~/system/firebase', () => ({ db: fakeDb }))
 /** Stands in for the store chart APIs: what each chart lists, or `down` when
  *  both sources are unreachable. */
 let stores: Record<string, ChartedBook[] | 'down'> = {}
+/** The charts only one of their two stores answers for. */
+let halfAnswered: string[] = []
 const chartsAsked: string[] = []
+/** What Audible lists further down, by `{chart}#{page}`, and the volumes it
+ *  numbers Apple's titles. */
+let further: Record<string, ChartedBook[] | 'down'> = {}
+const pagesAsked: string[] = []
+let volumes: Record<string, number | 'unreachable'> = {}
+const volumesAsked: string[] = []
 mock.module('~/domain/acclaimed/infrastructure/store-chart', () => ({
   readChart: async (chart: StoreChart) => {
     chartsAsked.push(chart.id)
     const listed = stores[chart.id] ?? []
+    return listed === 'down'
+      ? { books: [], isWhole: false }
+      : { books: listed, isWhole: !halfAnswered.includes(chart.id) }
+  },
+  readAudiblePage: async (chart: StoreChart, page: number) => {
+    pagesAsked.push(`${chart.id}#${page}`)
+    const listed = further[`${chart.id}#${page}`] ?? []
     return listed === 'down' ? 'unreachable' : listed
+  },
+  readVolume: async (_chart: StoreChart, book: ChartedBook) => {
+    volumesAsked.push(book.title)
+    return volumes[book.title]
   },
 }))
 
@@ -68,7 +87,12 @@ const charted = (
 beforeEach(() => {
   fake = resetFakeFirestore()
   stores = {}
+  further = {}
+  volumes = {}
+  halfAnswered = []
+  volumesAsked.length = 0
   chartsAsked.length = 0
+  pagesAsked.length = 0
   shelve('one', 'Fondation', 'Isaac Asimov', 'science-fiction')
   shelve('two', 'Hypérion', 'Dan Simmons', 'science-fiction')
   shelve('three', 'Ubik', 'Philip K. Dick', 'science-fiction')
@@ -96,9 +120,9 @@ describe('the monthly chart pass', () => {
     const counts = await AcclaimedUseCase.watchCharts(now, 0)
 
     // The chart turned away is asked once more before the pass ends.
-    expect(chartsAsked).toHaveLength(15)
+    expect(chartsAsked).toHaveLength(19)
     expect(chartsAsked.at(-1)).toBe('fr~fantasy')
-    expect(counts).toEqual({ read: 13, failed: 1 })
+    expect(counts).toEqual({ read: 17, failed: 1 })
     const sf = fake.data('acclaimed-charts', 'fr~science-fiction') as { books: { title: string }[] }
     expect(sf.books.map((book) => book.title)).toEqual(['Dune', 'Silo'])
     expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ books: [] })
@@ -115,7 +139,110 @@ describe('the monthly chart pass', () => {
     await AcclaimedUseCase.watchCharts(now, 0)
 
     expect(chartsAsked).toContain('fr~fantasy')
-    expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ reading: 3 })
+    expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ reading: 4 })
+  })
+
+  const titlesOf = (chart: string) =>
+    (fake.data('acclaimed-charts', chart) as { books: { title: string }[] }).books.map(
+      (book) => book.title,
+    )
+
+  test('leaves out a later volume Apple does not say is one', async () => {
+    stores = {
+      'fr~romance': [
+        charted(undefined, 'Fourth Wing', 'Rebecca Yarros'),
+        charted(undefined, 'Onyx Storm', 'Rebecca Yarros'),
+        charted(undefined, 'Iron Flame, Tome 2', 'Rebecca Yarros'),
+        charted(undefined, 'À peine lu', 'Somebody', 4.8, 3),
+        { ...charted(undefined, 'Déjà numéroté', 'Somebody'), source: 'audible' },
+      ],
+    }
+    volumes = { 'Fourth Wing': 1, 'Onyx Storm': 3 }
+    await AcclaimedUseCase.watchCharts(now, 0)
+
+    expect(titlesOf('fr~romance')).toEqual(['Fourth Wing', 'Déjà numéroté'])
+    // Neither a book the chart leaves out anyway nor one Audible lists itself.
+    expect(volumesAsked).toEqual(['Fourth Wing', 'Onyx Storm'])
+  })
+
+  const held = (id: string, title: string) =>
+    fake.seed('acclaimed-charts', id, {
+      id,
+      language: 'fr',
+      genres: ['romance'],
+      books: [{ key: 'held', title, authors: ['Somebody'], language: 'fr', format: 'book' }],
+      readAt: lastMonth,
+      reading: 4,
+    })
+
+  test('keeps what it held rather than half a chart, and asks it again', async () => {
+    held('fr~romance', 'Le mois dernier')
+    halfAnswered = ['fr~romance', 'fr~history']
+    stores = {
+      'fr~romance': [charted(undefined, 'Moitié', 'Somebody')],
+      'fr~history': [charted(undefined, 'Moitié', 'Somebody')],
+    }
+    const counts = await AcclaimedUseCase.watchCharts(now, 0)
+
+    expect(counts).toEqual({ read: 16, failed: 2 })
+    expect(titlesOf('fr~romance')).toEqual(['Le mois dernier'])
+    // Half a chart is better than none, until the next pass reads it whole.
+    expect(titlesOf('fr~history')).toEqual(['Moitié'])
+
+    startFakeRequest()
+    halfAnswered = []
+    expect(await AcclaimedUseCase.watchCharts(now, 0)).toEqual({ read: 2, failed: 0 })
+    expect(titlesOf('fr~romance')).toEqual(['Moitié'])
+  })
+
+  test('takes Audible for silent after a few volumes left unanswered, not after one', async () => {
+    const titles = Array.from({ length: 12 }, (_, i) => `Romance ${String.fromCharCode(65 + i)}`)
+    stores = { 'fr~romance': titles.map((title) => charted(undefined, title, 'Somebody')) }
+    held('fr~romance', 'Le mois dernier')
+    volumes = { 'Romance A': 'unreachable' }
+    await AcclaimedUseCase.watchCharts(now, 0)
+    expect(titlesOf('fr~romance')).toHaveLength(12)
+
+    startFakeRequest()
+    held('fr~romance', 'Le mois dernier')
+    volumesAsked.length = 0
+    volumes = Object.fromEntries(titles.map((title) => [title, 'unreachable'] as const))
+    expect(await AcclaimedUseCase.watchCharts(now, 0)).toEqual({ read: 0, failed: 1 })
+    expect(titlesOf('fr~romance')).toEqual(['Le mois dernier'])
+    // Both readings of the chart gave up within the first lookups in flight.
+    expect(volumesAsked.length).toBeLessThanOrEqual(12)
+  })
+
+  test('reads further down Audible’s best-sellers while a chart is short, and no further', async () => {
+    const shelfful = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        charted(undefined, `${prefix} ${String.fromCharCode(65 + i)}`, 'Somebody'),
+      )
+    stores = {
+      'fr~history': shelfful('Page zéro', 3),
+      'fr~crime': shelfful('Polar', 10),
+      'fr~humor': shelfful('Drôle', 2),
+    }
+    further = {
+      'fr~history#1': shelfful('Page une', 4),
+      'fr~history#2': shelfful('Page deux', 4),
+      'fr~history#3': shelfful('Page trois', 4),
+      'fr~fantasy#4': shelfful('Trop bas', 4),
+      'fr~humor#1': 'down',
+      'fr~humor#2': shelfful('Jamais lue', 4),
+    }
+    await AcclaimedUseCase.watchCharts(now, 0)
+
+    expect(titlesOf('fr~history')).toHaveLength(11)
+    expect(pagesAsked.filter((page) => page.startsWith('fr~history'))).toEqual([
+      'fr~history#1',
+      'fr~history#2',
+    ])
+    expect(pagesAsked).not.toContain('fr~crime#1')
+    expect(pagesAsked).toContain('fr~fantasy#3')
+    expect(pagesAsked).not.toContain('fr~fantasy#4')
+    expect(titlesOf('fr~humor')).toEqual(['Drôle A', 'Drôle B'])
+    expect(pagesAsked).not.toContain('fr~humor#2')
   })
 
   test('a pass forced again the same month asks only the charts not read', async () => {
@@ -230,8 +357,43 @@ describe('the rail', () => {
     expect(await AcclaimedUseCase.rail(reader, 'fr')).toEqual([])
   })
 
-  test('is empty for a reader with no genre read enough', async () => {
-    expect(await AcclaimedUseCase.rail('newcomer' as UserId, 'fr')).toEqual([])
+  test('is empty for a reader with no genre read enough, without scanning dismissals or waits', async () => {
+    const newcomer = 'newcomer' as UserId
+    for (let i = 0; i < 10; i += 1)
+      fake.seed('awaited-editions', `newcomer-awaited-${i}`, {
+        id: `newcomer-awaited-${i}`,
+        userId: newcomer,
+        watchKey: `book-${i}--author--book--fr`,
+      })
+    const before = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+
+    expect(await AcclaimedUseCase.rail(newcomer, 'fr')).toEqual([])
+    expect(fake.queryReads - before.queries).toBe(1)
+    expect(fake.queriedDocs - before.queriedDocs).toBe(0)
+  })
+
+  test('opens one genre’s chart whole to a reader who never read it', async () => {
+    stores = {
+      'fr~romance': Array.from({ length: 15 }, (_, i) =>
+        charted(undefined, `Romance ${String.fromCharCode(65 + i)}`, 'Somebody'),
+      ),
+    }
+    await AcclaimedUseCase.watchCharts(new Date(Date.UTC(2027, 0, 1, 6)), 0)
+    shelve('held', 'Romance A', 'Somebody', 'romance', 'to-read')
+    await AcclaimedUseCase.dismiss(reader, AcclaimedKey('romance-b--somebody'))
+
+    const offered = await AcclaimedUseCase.ofGenre(reader, 'romance', 'fr')
+    expect(offered).toHaveLength(13)
+    expect(new Set(offered.map(({ genre }) => genre))).toEqual(new Set(['romance']))
+    expect(offered.map(({ book }) => String(book.title))).not.toContain('Romance B')
+  })
+
+  test('reads nothing for a genre no chart answers for', async () => {
+    startFakeRequest()
+    const [docsBefore, queriesBefore] = [fake.docReads, fake.queryReads]
+    expect(await AcclaimedUseCase.ofGenre(reader, 'poetry', 'fr')).toEqual([])
+    expect(fake.docReads - docsBefore).toBe(0)
+    expect(fake.queryReads - queriesBefore).toBe(0)
   })
 
   test('is never the English charts for a French reader', async () => {

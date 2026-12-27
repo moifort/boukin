@@ -2,10 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import {
   appleBooksOf,
   audibleBooksOf,
+  gathersVolumes,
   highResAppleCover,
   isbn13FromArtwork,
   isSequelInDescription,
+  lowestVolumeOf,
+  matchesAppleChartGenre,
   matchesAudibleChartGenre,
+  volumeOf,
 } from '~/domain/acclaimed/infrastructure/store-chart'
 
 describe('Apple Books parsing', () => {
@@ -148,4 +152,100 @@ describe('Audible catalogue parsing', () => {
     expect(matchesAudibleChartGenre({ genres: ['humor'] }, [thriller, humor])).toBe(false)
     expect(matchesAudibleChartGenre({ genres: ['romance'] }, [romance, humor])).toBe(true)
   })
+
+  test('keeps in the crime chart only what is filed under crime, not a romance cross-listed there', () => {
+    const crime = { ladder: [{ id: '21228876031' }, { id: '21228905031', name: 'Policier' }] }
+    const romance = { ladder: [{ id: '21228893031' }, { name: 'Suspense romantique' }] }
+    const essay = { ladder: [{ id: '21228878031', name: 'Sciences sociales et politiques' }] }
+    const novel = { ladder: [{ id: '21228884031', name: 'Littérature' }] }
+    expect(matchesAudibleChartGenre({ genres: ['crime', 'thriller'] }, [crime])).toBe(true)
+    expect(matchesAudibleChartGenre({ genres: ['crime', 'thriller'] }, [crime, novel])).toBe(true)
+    expect(matchesAudibleChartGenre({ genres: ['crime', 'thriller'] }, [romance])).toBe(false)
+    expect(matchesAudibleChartGenre({ genres: ['crime', 'thriller'] }, [crime, essay])).toBe(false)
+  })
+
+  test('keeps novels and career advice out of the history chart', () => {
+    const history = { ladder: [{ id: '18573518011', name: 'History' }] }
+    const memoir = { ladder: [{ id: '18571951011', name: 'Biographies & Memoirs' }] }
+    const novel = { ladder: [{ id: '18574426011', name: 'Literature & Fiction' }] }
+    const business = { ladder: [{ id: '18572029011', name: 'Business & Careers' }] }
+    expect(matchesAudibleChartGenre({ genres: ['history'] }, [history, memoir])).toBe(true)
+    expect(matchesAudibleChartGenre({ genres: ['history'] }, [history, novel])).toBe(false)
+    expect(matchesAudibleChartGenre({ genres: ['history'] }, [history, business])).toBe(false)
+  })
+})
+
+test('Apple’s horror chart loses the paranormal romances filed first elsewhere', () => {
+  const horror = { genres: ['horror'], appleGenre: '10048' } as const
+  expect(matchesAppleChartGenre(horror, ['9031', '38', '10048', '9003'])).toBe(false)
+  expect(matchesAppleChartGenre(horror, ['10048', '38', '9031', '9003'])).toBe(true)
+  expect(matchesAppleChartGenre(horror, ['10048', '38', '9031'])).toBe(true)
+  expect(
+    matchesAppleChartGenre({ genres: ['crime'], appleGenre: '9032' }, ['9031', '38', '9003']),
+  ).toBe(true)
+})
+
+describe('the volume a book is', () => {
+  test('is the lowest its series number it', () => {
+    expect(volumeOf([{ sequence: '1' }, { sequence: '12' }])).toBe(1)
+    expect(volumeOf([{ sequence: '7' }, { sequence: '4' }, { sequence: '' }])).toBe(4)
+    expect(volumeOf([{ sequence: '1, Part One' }])).toBe(1)
+    expect(volumeOf([{ sequence: '' }])).toBeUndefined()
+    expect(volumeOf(undefined)).toBeUndefined()
+  })
+
+  test('is read off every recording of that very title', () => {
+    const recording = (title: string, ...sequences: string[]) => ({
+      title,
+      series: sequences.map((sequence) => ({ sequence })),
+    })
+    expect(
+      lowestVolumeOf('La forêt sombre', [
+        recording('La Forêt sombre: Le Problème à trois corps 2', '2'),
+        recording('La mort immortelle', '3'),
+      ]),
+    ).toBe(2)
+    // One of them numbered in a publisher's collection, the other standing alone.
+    expect(
+      lowestVolumeOf('La ferme des animaux', [
+        recording('La ferme des animaux', '6'),
+        recording('La ferme des animaux'),
+      ]),
+    ).toBeUndefined()
+    expect(lowestVolumeOf('Silo', [recording('Silo Générations', '3')])).toBeUndefined()
+    expect(lowestVolumeOf('Silo', [])).toBeUndefined()
+  })
+
+  test('is not hidden by a podcast, a summary or a boxed set of the same title', () => {
+    expect(
+      lowestVolumeOf('Onyx Storm', [
+        { title: 'Onyx Storm', series: [{ sequence: '3' }] },
+        { title: 'Onyx Storm (Podcast)', content_delivery_type: 'PodcastParent' },
+        { title: 'Summary of Onyx Storm' },
+        { title: 'Onyx Storm: Summary & Study Guide' },
+        { title: 'Onyx Storm', series: [{ sequence: '1-3' }] },
+      ]),
+    ).toBe(3)
+  })
+
+  test.each(['1-3', '1 - 4', '7–10', '2-3, 6-8'])('is none for a boxed set of “%s”', (sequence) => {
+    expect(gathersVolumes([{ sequence }])).toBe(true)
+    expect(
+      audibleBooksOf([
+        {
+          title: 'The Chronicles of Narnia Complete Audio Collection',
+          authors: [{ name: 'C.S. Lewis' }],
+          series: [{ sequence }],
+          rating: { overall_distribution: { display_average_rating: 4.8, num_ratings: 19_884 } },
+        },
+      ]),
+    ).toEqual([])
+  })
+
+  test.each(['1', '0.5', '1, Part One', '2  Partie 1', ''])(
+    'is no boxed set of “%s”',
+    (sequence) => {
+      expect(gathersVolumes([{ sequence }])).toBe(false)
+    },
+  )
 })

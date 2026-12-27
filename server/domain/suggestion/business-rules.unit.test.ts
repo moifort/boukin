@@ -6,6 +6,7 @@ import { seriesIdOf } from '~/domain/series/primitives'
 import type { ReleaseDate, SagaKey, SeriesName } from '~/domain/series/types'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import {
+  booksNeededOf,
   discoveriesAlertOf,
   isHeld,
   MAX_DIGEST_LINES,
@@ -82,6 +83,17 @@ const suggestion = (
   short: 'comme X',
   references: [],
   ...extra,
+})
+
+describe('booksNeededOf', () => {
+  test.each([
+    [0, 10],
+    [9, 1],
+    [10, 0],
+    [300, 0],
+  ])('a library of %i books lacks %i', (held, needed) => {
+    expect(booksNeededOf(Array.from({ length: held }))).toBe(needed)
+  })
 })
 
 describe('monthOf', () => {

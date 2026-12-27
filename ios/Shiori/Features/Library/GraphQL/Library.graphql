@@ -5,13 +5,15 @@
 # hearted or rated four and a half stars or more, and the unrated volumes of a
 # saga hearted or rated that high.
 # `format`, `genre` and `subgenre` are the pills over a shelf and the genre
-# page it was opened from.
+# page it was opened from. `shareable` leaves out what is marked "do not share",
+# for a list written into a message.
 query LibraryPage(
   $favorite: Boolean
   $status: ReadingStatus
   $format: BookFormat
   $genre: Genre
   $subgenre: Subgenre
+  $shareable: Boolean
   $limit: Int
   $after: BookId
 ) {
@@ -21,6 +23,7 @@ query LibraryPage(
     format: $format
     genre: $genre
     subgenre: $subgenre
+    shareable: $shareable
     limit: $limit
     after: $after
   ) {
@@ -70,8 +73,17 @@ fragment BookSummary on Book {
 
 # The Library tab's entry screen, in one request and one scan of the library:
 # the format pills, the rails of books, the genre tiles, and the series and
-# authors rails.
-query LibraryShelves($format: BookFormat, $genre: Genre, $subgenre: Subgenre) {
+# authors rails. The lists to share stand on the whole library, so they are asked
+# with "Tout" alone.
+query LibraryShelves(
+  $format: BookFormat
+  $genre: Genre
+  $subgenre: Subgenre
+  $withShareLists: Boolean = false
+) {
+  shareLists @include(if: $withShareLists) {
+    ...ShareListSummary
+  }
   libraryShelves(format: $format, genre: $genre, subgenre: $subgenre) {
     formats
     recent {
@@ -124,11 +136,19 @@ query LibraryShelves($format: BookFormat, $genre: Genre, $subgenre: Subgenre) {
   }
 }
 
+fragment ShareListSummary on ShareList {
+  kind
+  count
+  books {
+    coverUrl
+  }
+}
+
 # The sagas of "Coups de cœur", drawn as cards above its books: those the
 # reader hearted holding a book of the view, the one shelved last first.
-query LovedSeries($format: BookFormat, $genre: Genre, $subgenre: Subgenre) {
+query LovedSeries($format: BookFormat, $genre: Genre, $subgenre: Subgenre, $shareable: Boolean) {
   libraryShelves(format: $format, genre: $genre, subgenre: $subgenre) {
-    lovedSeries {
+    lovedSeries(shareable: $shareable) {
       ...FollowedSeriesRow
       volumes {
         ...FollowedVolume

@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.news.components.pages
 
+import androidx.compose.ui.platform.testTag
+import com.polyforms.shiori.features.news.MissingFavorites
+import com.polyforms.shiori.features.news.PersonToHeart
+import com.polyforms.shiori.features.news.components.organisms.MissingFavoriteShelf
 import androidx.compose.runtime.derivedStateOf
 import com.polyforms.shiori.shared.platform.pageEndRoom
 
@@ -86,10 +90,8 @@ import com.polyforms.shiori.features.news.components.organisms.NewsCardButtons
 import com.polyforms.shiori.features.news.components.organisms.NewsLargeCard
 import com.polyforms.shiori.features.news.components.organisms.NewsLargeCardMetrics
 import com.polyforms.shiori.features.news.components.organisms.NewsPersonTile
-import com.polyforms.shiori.features.news.components.organisms.NewsSeriesRail
 import com.polyforms.shiori.features.news.components.organisms.NewsShelf
 import com.polyforms.shiori.features.news.components.organisms.NewsShelfHeader
-import com.polyforms.shiori.features.news.components.organisms.NewsWishesRail
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.book.CoverBackdrop
@@ -129,8 +131,11 @@ sealed interface NewsAction {
     /** "Pas intéressé" on a discovery or a prize: black and white. */
     data class Dismiss(val card: NewsCard) : NewsAction
 
-    /** The eye pressed again, or the greyed "+ Ajouter": in colour again. */
+    /** The eye pressed again: in colour again. */
     data class Reconsider(val card: NewsCard) : NewsAction
+
+    /** Turned down, or taken, and not taken back in time: the card leaves. */
+    data class Hide(val card: NewsCard) : NewsAction
 
     /** A card's capsule pressed: what its "+ Ajouter" did is taken back. */
     data class Undo(val card: NewsCard, val isWished: Boolean) : NewsAction
@@ -146,23 +151,28 @@ sealed interface NewsAction {
 
     /** A large card's pill: the friend on the Amis tab, alone, or the author's or narrator's page. */
     data class OpenPerson(val target: NewsPersonTarget) : NewsAction
+
+    /** A heart given, or taken back, on a portrait of "Auteurs préférés" or "Narrateurs préférés" while they have none. */
+    data class Heart(val person: PersonToHeart, val isHearted: Boolean) : NewsAction
     data object OpenAlerts : NewsAction
     data object Refresh : NewsAction
 }
 
 /**
- * The Découvrir tab, pure: an agenda of what the book world brought the reader. At the top "À la
- * une", the friends' coups de cœur and the releases of what the reader follows, out in the last
- * twenty days or due in the next thirty; then a strip of the days that bring something, each with
- * a dot per piece of news, over every day's covers in one rail the strip follows; then what each
- * friend did last, the friends' coups de cœur, the year's prizes one winner a page, and a shelf
- * per follow. Every rail is left out when empty.
+ * The Découvrir tab, pure: only books the reader does not hold yet. What the follows announce,
+ * "Sorties à venir", each day in a leaf on its cover; the year's prizes, one winner a page; what the
+ * friends liked; the new books of the favourite authors and narrators. Every rail is left out when
+ * empty, but the authors' and the narrators' while none has a heart: a card there offers whom to
+ * heart.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewsPage(
     agenda: NewsAgenda,
     wished: NewsWishes = NewsWishes(),
+    /** Whom to heart, and who was from here on this visit, by id. */
+    missingFavorites: MissingFavorites = MissingFavorites(),
+    hearted: Set<String> = emptySet(),
     isLoading: Boolean,
     errorMessage: String?,
     alertsSilenced: Boolean,
@@ -172,7 +182,7 @@ fun NewsPage(
     val act: (NewsAction) -> Unit = { action -> scope.launch { onAction(action) } }
     val bar = rememberScrollAwayState()
     val colors = Shiori.colors
-    val empty = agenda.firstDiscovery == null
+    val empty = agenda.firstDiscovery == null && missingFavorites.isEmpty
     var refreshing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(colors.background).nestedScroll(bar.connection)) {
         when {
@@ -210,7 +220,7 @@ fun NewsPage(
                                 ground = colors.background,
                             )
                             Column(Modifier.padding(top = top)) {
-                                Shelves(agenda, wished, act)
+                                Shelves(agenda, wished, missingFavorites, hearted, act) { person, isHearted -> onAction(NewsAction.Heart(person, isHearted)) }
                             }
                         }
                     }
@@ -228,22 +238,35 @@ fun NewsPage(
     }
 }
 
-/** The friends, the prizes, then a rail per follow, each left out when it holds nothing. */
+/** The prizes, the friends, then a rail per follow, each left out when it holds nothing. */
 @Composable
-private fun Shelves(agenda: NewsAgenda, wished: NewsWishes, act: (NewsAction) -> Unit) {
+private fun Shelves(
+    agenda: NewsAgenda,
+    wished: NewsWishes,
+    missing: MissingFavorites,
+    hearted: Set<String>,
+    act: (NewsAction) -> Unit,
+    heart: suspend (PersonToHeart, Boolean) -> Unit,
+) {
     val shelves = agenda.shelves
     val gap = Modifier.padding(top = 30.dp)
     if (shelves.upcoming.isNotEmpty()) NewsShelf(L("Sorties à venir"), shelves.upcoming, wished = wished, onAction = act)
     if (agenda.prizes.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.prizes, wished, act) }
     if (agenda.popular.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.popular, wished, act, popularTitle()) }
-    if (shelves.loves.isNotEmpty()) Box(gap) { NewsShelf(L("Coups de cœur des amis"), shelves.loves, wished = wished, onAction = act) }
-    if (shelves.authors.isNotEmpty()) {
+    if (shelves.liked.isNotEmpty()) {
+        Box(gap) { NewsShelf(shelves.soleLiker?.let { L("%@ a aimé", it) } ?: L("Ils ont aimé"), shelves.liked, wished = wished, onAction = act) }
+    }
+    // A card just hearted from stays over the news it brought until the next visit.
+    if (missing.authors.people.isNotEmpty()) {
+        MissingFavoriteShelf(L("Auteurs préférés"), missing.authors, hearted, gap.testTag("discover-no-favorite-author"), heart)
+    } else if (shelves.authors.isNotEmpty()) {
         Box(gap) { NewsShelf(L("Auteurs préférés"), shelves.authors, { act(NewsAction.OpenLibrary(LibraryDestination.Authors(AuthorListOrder.LOVED))) }, wished, act) }
     }
-    if (shelves.narrators.isNotEmpty()) {
+    if (missing.narrators.people.isNotEmpty()) {
+        MissingFavoriteShelf(L("Narrateurs préférés"), missing.narrators, hearted, gap.testTag("discover-no-favorite-narrator"), heart)
+    } else if (shelves.narrators.isNotEmpty()) {
         Box(gap) { NewsShelf(L("Narrateurs préférés"), shelves.narrators, { act(NewsAction.OpenLibrary(LibraryDestination.Narrators(AuthorListOrder.LOVED))) }, wished, act) }
     }
-
 }
 
 // L'agenda
@@ -401,7 +424,15 @@ private fun NewsDayLeaf(day: NewsAgendaDay, isToday: Boolean, isPicked: Boolean,
  * the title, the author, and at the foot the large cards' buttons.
  */
 @Composable
-private fun NewsAgendaLead(card: NewsCard, modifier: Modifier, isWished: Boolean, wishes: NewsWishes, onAction: (NewsAction) -> Unit) {
+fun NewsAgendaLead(
+    card: NewsCard,
+    modifier: Modifier = Modifier,
+    isWished: Boolean,
+    wishes: NewsWishes = NewsWishes(),
+    /** A popular book's genre over its rating. Off on the genre's own page, which is titled by it. */
+    namesGenre: Boolean = true,
+    onAction: (NewsAction) -> Unit,
+) {
     val turnedDown = wishes.isTurnedDown(card)
     val saturation by animateFloatAsState(if (turnedDown) 0f else 1f, setAsideAnimation(), label = "turnedDown")
     val cover = card.cover
@@ -420,7 +451,7 @@ private fun NewsAgendaLead(card: NewsCard, modifier: Modifier, isWished: Boolean
                 BookCover(cover, NewsLargeCardMetrics.coverWidth, showsFormatBadge = false, minHeight = height, cornerRadius = 0.dp)
             }
             Column(Modifier.weight(1f).padding(top = 14.dp, bottom = 14.dp, end = 14.dp)) {
-                NewsCardEmblem(card)
+                NewsCardEmblem(card, namesGenre)
                 Text(cover.authors.joinToString(", "), Modifier.padding(top = 4.dp), style = Shiori.type.subheadline, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(cover.title, style = Shiori.type.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = if (card is NewsCard.Discovery) 2 else 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f).height(8.dp))
@@ -432,9 +463,9 @@ private fun NewsAgendaLead(card: NewsCard, modifier: Modifier, isWished: Boolean
 
 /** What brought a card, over its title: the prize between its laurels — both, when it won two — or the kicker. */
 @Composable
-private fun NewsCardEmblem(card: NewsCard) {
+private fun NewsCardEmblem(card: NewsCard, namesGenre: Boolean) {
     if (card is NewsCard.Discovery && card.suggestion.chartKey != null) {
-        Text(card.cover.genre?.label.orEmpty(), style = Shiori.type.caption, color = Color.White)
+        if (namesGenre) Text(card.cover.genre?.label.orEmpty(), style = Shiori.type.caption, color = Color.White)
         com.polyforms.shiori.shared.components.molecules.CommunityRatingLine(card.cover)
     } else if (card is NewsCard.Award && card.winner.mentions.isNotEmpty()) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { card.winner.mentions.take(2).forEach { CompactLaurels(it) } }
@@ -484,7 +515,7 @@ fun NewsPrizesSlider(cards: List<NewsCard>, wished: NewsWishes = NewsWishes(), o
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     flingBehavior = rememberSnapFlingBehavior(state),
                 ) {
-                    items(cards, key = { it.id }) { card -> NewsAgendaLead(card, Modifier.width(width), card.key in wished, wished, onAction) }
+                    items(cards, key = { it.id }) { card -> NewsAgendaLead(card, Modifier.width(width).animateItem(), card.key in wished, wished, onAction = onAction) }
                 }
             }
         }
@@ -639,6 +670,12 @@ private fun NewsPageThreeCardsPreview() = PreviewSurface(dark = true) {
 @Composable
 private fun NewsPageEmptyPreview() = PreviewSurface {
     NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = null, alertsSilenced = false) {}
+}
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun NewsPageNoFavoritePreview() = PreviewSurface(dark = true) {
+    NewsPage(NewsAgenda.empty(), missingFavorites = NewsFixtures.missingFavorites, isLoading = false, errorMessage = null, alertsSilenced = false) {}
 }
 
 @Preview(showBackground = true)

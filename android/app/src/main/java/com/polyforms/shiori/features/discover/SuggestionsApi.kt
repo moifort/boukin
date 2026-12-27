@@ -154,6 +154,9 @@ data class MonthlyDiscoveries(
     val status: Status = Status.READY,
     val suggestions: List<Suggestion>,
     val needsRatings: Boolean = false,
+    /** How many books the library still lacks for a selection to be made, out of how many it takes: 0 once it holds enough. */
+    val booksNeeded: Int = 0,
+    val booksRequired: Int = 0,
 ) {
     enum class Status { READY, SEARCHING, NONE }
 
@@ -206,15 +209,19 @@ object SuggestionsApi {
             },
             suggestions = data.suggestions.map { it.suggestionFields.asDomain },
             needsRatings = data.needsRatings,
+            booksNeeded = data.booksNeeded,
+            booksRequired = data.booksRequired,
         )
     }
 
     suspend fun dismiss(id: String, reason: DismissalReason) {
+        if (Showcase.isOn) return
         val told = if (reason == DismissalReason.DISLIKED) GDismissal.DISLIKED else GDismissal.NOT_INTERESTED
         GraphQLClient.perform(DismissSuggestionMutation(id, told), changesLibrary = false)
     }
 
     suspend fun reconsider(id: String) {
+        if (Showcase.isOn) return
         GraphQLClient.perform(ReconsiderSuggestionMutation(id), changesLibrary = false)
     }
 }

@@ -85,8 +85,43 @@ data class GoodreadsChoices(
     val keepDates: Boolean = true,
     val keepReviews: Boolean = true,
     val sameBooks: Set<String> = emptySet(),
+    /** Rows whose book is kept from friends, ticked or not: one ticked after "Ne rien partager" is not shared either. */
+    val hidden: Set<String> = emptySet(),
 ) {
     enum class ToRead { WISHLIST, PILE }
+
+    /**
+     * Whether a ticked row makes a new book, which may be kept from friends: a wish cannot, and a
+     * book already held keeps its own setting.
+     */
+    fun addsBook(row: GoodreadsRow): Boolean = row.key in keys && canAddBook(row)
+
+    private fun canAddBook(row: GoodreadsRow): Boolean =
+        row.verdict != GoodreadsVerdict.HELD && row.key !in sameBooks && row.status(toRead) != null
+
+    /** Whether the export can bring a book at all: one of wishes alone has nothing to keep from friends. */
+    fun canShareNothing(preview: GoodreadsPreview): Boolean = preview.rows.any(::canAddBook)
+
+    /** The rows sent as not shared, a wish's included: once the wishlist is full, the server puts the rest on the pile. */
+    val hiddenKeys: Set<String> get() = keys intersect hidden
+
+    /**
+     * Whether every row still to import is kept from friends. The wishes count too: once the wishlist
+     * is full, the rest lands on the pile.
+     */
+    fun sharesNothing(preview: GoodreadsPreview): Boolean =
+        canShareNothing(preview) && preview.rows.filter { it.verdict != GoodreadsVerdict.HELD && it.key !in sameBooks }.all { it.key in hidden }
+
+    fun sharingNothing(hides: Boolean, preview: GoodreadsPreview): GoodreadsChoices =
+        copy(hidden = if (hides) preview.rows.filter { it.verdict != GoodreadsVerdict.HELD }.map { it.key }.toSet() else emptySet())
+
+    fun togglingHidden(key: String): GoodreadsChoices = copy(hidden = if (key in hidden) hidden - key else hidden + key)
+
+    /** Every new row ticked, or none; the uncertain stay the reader's to decide. */
+    fun selectingAll(selected: Boolean, preview: GoodreadsPreview): GoodreadsChoices {
+        val rows = preview.rows.filter { it.verdict == GoodreadsVerdict.NEW }.map { it.key }.toSet()
+        return copy(keys = if (selected) keys + rows else keys - rows)
+    }
 
     /** How many rows an import would write. */
     fun importedCount(preview: GoodreadsPreview): Int =

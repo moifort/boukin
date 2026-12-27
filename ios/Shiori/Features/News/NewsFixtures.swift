@@ -39,6 +39,34 @@ extension FeedEvent {
         ),
     ]
 
+    /// « Ils ont aimé »: a heart, then stars from four to five.
+    static let likedPreviews: [FeedEvent] = [
+        FeedEvent(
+            id: "marc~loved~trois-corps", kind: .loved, at: .now.addingTimeInterval(-3 * 86400),
+            friendId: "marc", friendName: "Marc", avatarHero: .gandalf, bookId: "trois-corps",
+            title: "Le Problème à trois corps", authors: ["Liu Cixin"], format: .book,
+            coverURL: openLibraryCover("9780765382030"), rating: 5, alsoStartedBy: 0, inLibrary: false
+        ),
+        FeedEvent(
+            id: "sophie~finished~projet-derniere-chance", kind: .finished, at: .now.addingTimeInterval(-5 * 86400),
+            friendId: "sophie", friendName: "Sophie", avatarHero: .katniss, bookId: "projet-derniere-chance",
+            title: "Projet Dernière Chance", authors: ["Andy Weir"], format: .book,
+            coverURL: openLibraryCover("9780593135204"), rating: 4, alsoStartedBy: 0, inLibrary: false
+        ),
+        FeedEvent(
+            id: "lea~finished~dune", kind: .finished, at: .now.addingTimeInterval(-9 * 86400),
+            friendId: "lea", friendName: "Léa", avatarHero: .hermione, bookId: "dune", title: "Dune",
+            authors: ["Frank Herbert"], format: .book, language: .en, coverURL: openLibraryCover("9780441013593"),
+            rating: 4.5, alsoStartedBy: 0, inLibrary: false
+        ),
+        FeedEvent(
+            id: "marc~finished~vagabond", kind: .finished, at: .now.addingTimeInterval(-20 * 86400),
+            friendId: "marc", friendName: "Marc", avatarHero: .gandalf, bookId: "vagabond-marc", title: "Vagabond",
+            authors: ["Takehiko Inoue"], format: .manga, coverURL: openLibraryCover(id: 863044),
+            rating: 5, alsoStartedBy: 0, inLibrary: false
+        ),
+    ]
+
     /// Marc and Hugo starting Vagabond after Sophie: one line in Amis.
     static let sameStartPreviews: [FeedEvent] = [
         FeedEvent(
@@ -214,4 +242,17 @@ extension AcclaimedBook {
             stars: 4.7, count: 2232, isbn13: "9782330195250", image: "41Es7lNk0tL"
         ),
     ]
+}
+
+extension MissingFavorites {
+    static let preview = MissingFavorites(
+        authors: PeopleToHeart(people: people(.author, [
+            "Andy Weir", "Pierce Brown", "Patrick Rothfuss", "Matt Dinniman", "Alain Damasio",
+        ])),
+        narrators: PeopleToHeart(people: people(.narrator, ["Bernard Gabay", "Frédéric Kneip", "Kelly Marot"]))
+    )
+
+    private static func people(_ kind: PersonToHeart.Kind, _ names: [String]) -> [PersonToHeart] {
+        names.map { PersonToHeart(kind: kind, key: $0.lowercased(), name: $0) }
+    }
 }

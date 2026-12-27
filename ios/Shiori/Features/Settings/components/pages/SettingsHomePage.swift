@@ -118,6 +118,17 @@ struct SettingsHomePage: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings-feedback")
+                // Amazon's own wording, which its Associates programme requires
+                // wherever tagged links are shown: never reworded.
+                SettingsRow(
+                    icon: "cart.fill",
+                    title: "Partenaire Amazon",
+                    subtitle: String(
+                        localized: "En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises."
+                    )
+                )
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("settings-amazon-associate")
             }
         }
         .navigationTitle("Réglages")

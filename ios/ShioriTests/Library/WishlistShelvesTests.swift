@@ -74,11 +74,21 @@ struct WishlistShelvesTests {
         ))
     }
 
-    @Test func recentlyAddedSaysHowLongAgo() {
+    @Test func whatCanBeHadSaysSinceWhen() {
         let now = Date(timeIntervalSince1970: 1_000_000)
-        let sixDaysAgo = now.addingTimeInterval(-6 * 86_400)
-        #expect(wish(.discovery, wishedAt: sixDaysAgo).foot(in: .recent, now: now).text == String(localized: "Il y a \(6)j"))
-        #expect(wish(.discovery, wishedAt: now).foot(in: .recent, now: now).text == String(localized: "Aujourd'hui"))
+        func daysAgo(_ days: Double) -> Date { now.addingTimeInterval(-days * 86_400) }
+        let rail = WishlistRail.availability(.available)
+        #expect(wish(.discovery, wishedAt: daysAgo(6)).foot(in: rail, now: now).text == String(localized: "Il y a \(6)j"))
+        #expect(wish(.discovery, wishedAt: now).foot(in: rail, now: now).text == String(localized: "Aujourd'hui"))
+        // An edition counts from the day it came out, not the day it was awaited.
+        let out = WishlistEntry.edition(edition("out", state: .available, awaitedAt: daysAgo(9), availableSince: daysAgo(4)))
+        #expect(out.foot(in: rail, now: now).text == String(localized: "Il y a \(4)j"))
+    }
+
+    @Test func whatIsNotOutSaysSinceWhenItWasAdded() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let none = WishlistEntry.edition(edition("none", state: .unannounced, awaitedAt: now.addingTimeInterval(-6 * 86_400)))
+        #expect(none.foot(in: .availability(.undated), now: now).text == String(localized: "Il y a \(6)j"))
     }
 
     @Test func aFriendsRailSaysTheFirstNameAlone() {
@@ -106,7 +116,8 @@ struct WishlistShelvesTests {
     @Test func anAnnouncedEditionSaysItsReleaseDayInEveryRail() {
         let dated = WishlistEntry.edition(edition("dated", state: .announced, date: "2099-02-12", recommendedBy: "Léa"))
         let release = WishlistFoot(text: ReleaseDateText.short("2099-02-12"))
-        #expect(dated.foot(in: .recent) == release)
+        #expect(dated.foot(in: .availability(.dated)) == release)
+        #expect(dated.foot(in: .recommended) == release)
         #expect(dated.foot(in: .source(.friend)) == release)
     }
 
@@ -118,7 +129,7 @@ struct WishlistShelvesTests {
 
     // MARK: - A cover's foot in the "Livres" mosaic
 
-    @Test func theMosaicSaysWhatTheRailOfItsWayInSays() {
+    @Test func theMosaicSaysWhatItsWayInSays() {
         #expect(wish(.friend, label: "Léa Martin").mosaicFoot == WishlistFoot(text: "Léa"))
         #expect(wish(.award, label: "Hugo 2027").mosaicFoot == WishlistFoot(text: "Hugo 2027"))
         #expect(wish(.award, label: LiteraryAward.hugo.name).mosaicFoot == WishlistFoot(text: "Hugo"))
@@ -170,7 +181,7 @@ struct WishlistShelvesTests {
         #expect(WishlistEntry.edition(byAuthor).mosaicFoot.text == "Author")
     }
 
-    @Test func aRailAndItsBooksListEverythingLatestFirst() {
+    @Test func aWayInListsEverythingLatestFirst() {
         func at(_ seconds: TimeInterval) -> Date { Date(timeIntervalSince1970: seconds) }
         let wish = Wish(
             id: "wish", title: "Dune", authors: ["Frank Herbert"], format: .book, language: nil,
@@ -186,7 +197,7 @@ struct WishlistShelvesTests {
         let rail = list.narrowed(source: .friend).entries.map(\.id)
         // What is not to be had yet keeps its place: the latest added first.
         #expect(rail == ["edition-none-new", "edition-dated", "edition-out", "edition-none-old", "wish-wish"])
-        // "Livres", opened from that rail, lists them in the same order.
+        // "Livres" narrowed to it lists them in the same order.
         #expect(list.narrowed(source: .friend).months().flatMap { $0.entries.map(\.id) } == rail)
     }
 
@@ -242,15 +253,20 @@ struct WishlistShelvesTests {
         #expect(list.narrowed(source: .scan).entries.count == 2)
     }
 
-    @Test func theAvailableFilterKeepsOnlyWhatCanBeHadNow() {
-        let list = Wishlist(awaited: [
+    @Test func everyBookSitsInOneSectionAlone() {
+        let list = Wishlist(wishes: [wished("wish", at: Date(timeIntervalSince1970: 1_000))], awaited: [
             edition("none", state: .unannounced),
+            // Announced without a day, or for one gone by with nothing out:
+            // no day to wait for.
+            edition("undated", state: .announced),
+            edition("late", state: .announced, date: "2020-01-01"),
             edition("dated", state: .announced, date: "2099-02-12"),
             edition("out", state: .available),
         ])
-        #expect(list.narrowed(available: true).awaited.map(\.id) == ["out"])
-        #expect(list.narrowed(available: true).entries.allSatisfy { $0.isAvailable })
-        #expect(list.narrowed(available: false) == list)
+        #expect(Set(list.narrowed(availability: .available).entries.map(\.id)) == ["wish-wish", "edition-out"])
+        #expect(list.narrowed(availability: .dated).entries.map(\.id) == ["edition-dated"])
+        #expect(list.narrowed(availability: .undated).entries.map(\.id) == ["edition-none", "edition-undated", "edition-late"])
+        #expect(list.narrowed(availability: nil) == list)
     }
 
     @Test func everySourceIsWordedForOneBook() {
@@ -288,7 +304,6 @@ struct WishlistShelvesTests {
             edition("out", state: .available, awaitedAt: now, availableSince: now),
         ])
         #expect(list.recentlyAdded.map(\.id) == ["edition-out", "edition-waiting"])
-        #expect(list.recentlyAvailable.map(\.id) == ["out"])
     }
 
     @Test func recentlyAddedReachesBackAsFarAsTheListGoes() {
@@ -309,20 +324,50 @@ struct WishlistShelvesTests {
         ])
     }
 
-    @Test func recentlyAvailableListsTheLastHadFirstAndKeepsTen() {
-        let editions = (0..<12).map {
-            edition("out-\($0)", state: .available, availableSince: Date(timeIntervalSince1970: Double($0) * 1_000))
-        }
-        let list = Wishlist(awaited: editions + [edition("coming", state: .announced, date: "2099-01-01")])
-        #expect(list.recentlyAvailable.map(\.id) == (2..<12).reversed().map { "out-\($0)" })
+    @Test func whatCanBeHadLeadsWithTheLastHadAndKeepsTwenty() {
+        func at(_ seconds: Double) -> Date { Date(timeIntervalSince1970: seconds * 1_000) }
+        // Awaited first, out last: the day it came out is what files it.
+        let out = edition("out", state: .available, awaitedAt: at(1), availableSince: at(50))
+        let list = Wishlist(wishes: (0..<25).map { wished("w\($0)", at: at(Double($0 + 2))) }, awaited: [out])
+        #expect(list.rail(.available).map(\.id) == ["edition-out"] + (6..<25).reversed().map { "wish-w\($0)" })
     }
 
-    @Test func recentlyAvailableSaysHowLongAgo() {
-        let now = Date(timeIntervalSince1970: 1_000_000)
-        let today = WishlistEntry.edition(edition("today", state: .available, availableSince: now))
-        let days = WishlistEntry.edition(edition("days", state: .available, availableSince: now.addingTimeInterval(-4 * 86_400)))
-        #expect(today.foot(in: .available, now: now).text == String(localized: "Aujourd'hui"))
-        #expect(days.foot(in: .available, now: now).text == String(localized: "Il y a \(4)j"))
+    @Test func whatIsAnnouncedComesSoonestFirstADayBeforeItsMonthAlone() {
+        let list = Wishlist(awaited: ["2099-03-01", "2099", "2099-02", "2099-02-12", "2099-02-28"].map {
+            edition($0, state: .announced, date: $0)
+        })
+        #expect(list.rail(.dated).map(\.id) == [
+            "edition-2099-02-12", "edition-2099-02-28", "edition-2099-02", "edition-2099-03-01", "edition-2099",
+        ])
+    }
+
+    @Test func whatIsNotOutLeadsWithTheLastAdded() {
+        let list = Wishlist(awaited: (0..<3).map {
+            edition("e\($0)", state: .unannounced, awaitedAt: Date(timeIntervalSince1970: Double($0) * 1_000))
+        })
+        #expect(list.rail(.undated).map(\.id) == ["edition-e2", "edition-e1", "edition-e0"])
+    }
+
+    @Test func everyRailKeepsTwenty() {
+        let list = Wishlist(awaited: (0..<25).flatMap { index in
+            let day = String(format: "%02d", index + 1)
+            return [
+                edition("dated-\(day)", state: .announced, date: "2099-01-\(day)"),
+                edition("none-\(day)", state: .unannounced, recommendedBy: "Léa"),
+            ]
+        })
+        #expect(list.rail(.dated).map(\.id) == (1...20).map { "edition-dated-" + String(format: "%02d", $0) })
+        #expect(list.rail(.undated).count == 20)
+        #expect(list.recommendedRail.count == 20)
+        #expect(list.recommended.count == 25)
+    }
+
+    @Test func aGenreAloneIsAPillOnlyOncePicked() {
+        #expect([BookGenre.fantasy].pills(picked: nil).isEmpty)
+        #expect([BookGenre.fantasy].pills(picked: .fantasy) == [.fantasy])
+        // Its last book gone, the pills stay to let it go.
+        #expect([BookGenre.fantasy].pills(picked: .crime) == [.fantasy])
+        #expect([BookGenre.fantasy, .crime].pills(picked: nil) == [.fantasy, .crime])
     }
 
     @Test func aWayInNarrowsTheEditionsToo() {

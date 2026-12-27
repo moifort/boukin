@@ -232,6 +232,12 @@ final class CoverDriftView: UIView {
     }
 }
 
+extension EnvironmentValues {
+    /// The launch curtain still covers the app: an entrance meant to be seen
+    /// waits for it to be gone.
+    @Entry var isUnderLaunchCurtain = false
+}
+
 extension View {
     /// Covers the view with the launch curtain until `ready`, then fades it out.
     /// It stays down for at least the icon's entrance, so a fast launch still
@@ -255,6 +261,7 @@ private struct LaunchCurtainModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .environment(\.isUnderLaunchCurtain, !gone)
             .overlay {
                 if !gone {
                     LaunchCurtain()

@@ -1,5 +1,10 @@
 package com.polyforms.shiori.features.library.components.pages
 
+import com.polyforms.shiori.features.library.ShareList
+import com.polyforms.shiori.features.library.ShareListSummary
+import com.polyforms.shiori.features.library.SharedBook
+import com.polyforms.shiori.features.library.components.organisms.ShareListTiles
+import androidx.compose.ui.platform.testTag
 import com.polyforms.shiori.shared.platform.pageEndRoom
 
 import androidx.compose.foundation.layout.height
@@ -67,12 +72,13 @@ sealed interface LibraryShelvesAction {
     data object OpenInfluencers : LibraryShelvesAction
     data object OpenWishlist : LibraryShelvesAction
     data class OpenGenre(val genre: BookGenre) : LibraryShelvesAction
+    data class Share(val list: ShareList) : LibraryShelvesAction
     data class SelectFormat(val format: BookFormat?) : LibraryShelvesAction
     data class Menu(val book: Book, val action: BookQuickAction) : LibraryShelvesAction
     data object Refresh : LibraryShelvesAction
 }
 
-/** The Library's first page: rails of covers under pills. A genre tile opens "Livres" on its genre. */
+/** The Library's first page: rails of covers under pills, then the genres and the lists to send a friend. A genre tile opens "Livres" on its genre. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryShelvesPage(
@@ -151,6 +157,12 @@ fun LibraryShelvesPage(
                                 GenreTileGrid(shelves.genres) { send(LibraryShelvesAction.OpenGenre(it)) }
                             }
                         }
+                        if (shelves.shareLists.isNotEmpty()) {
+                            Column(Modifier.testTag("library-share-lists"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                RowHeader(L("À partager"), Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE)
+                                ShareListTiles(shelves.shareLists) { send(LibraryShelvesAction.Share(it)) }
+                            }
+                        }
                     }
                 }
             }
@@ -187,6 +199,10 @@ private fun LibraryShelvesPagePreview() = PreviewSurface {
             toRead = DebugFixtures.toRead,
             series = DebugFixtures.followedSeries,
             authors = listOf(DebugFixtures.author),
+            shareLists = listOf(
+                ShareListSummary(ShareList.WISHLIST, 6, DebugFixtures.toRead.map { SharedBook(it.coverURL) }),
+                ShareListSummary(ShareList.READ_LAST_YEAR, 42, DebugFixtures.reading.map { SharedBook(it.coverURL) }),
+            ),
         ),
         formats = listOf(com.polyforms.shiori.shared.BookFormat.BOOK, com.polyforms.shiori.shared.BookFormat.MANGA),
         selectedFormat = null,

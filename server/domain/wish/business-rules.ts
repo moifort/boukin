@@ -102,7 +102,7 @@ export const releaseIdentityOf = (wish: Wish, appLanguage: Language): ReleaseIde
 /** A wish as its page shows it before its description: what the page it was
  *  wished from showed. It is out, being something to have now, and found as
  *  it was wished — what its store link is made of: the printed edition's
- *  page when its ISBN is known, a search on its title and author otherwise. */
+ *  page, by the ISBN wished with, else by the one its description brings. */
 export const releaseShownOf = (wish: Wish, appLanguage: Language): ReleaseShown => {
   const identity = releaseIdentityOf(wish, appLanguage)
   return {

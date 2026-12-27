@@ -7,6 +7,7 @@ import {
   indexLetterOf,
   inNameOrder,
   inPageOrder,
+  inPresenceOrder,
   isPortraitWorthSeeking,
   mainLanguageOf,
   matchingAuthorFilter,
@@ -146,6 +147,16 @@ describe('inAuthorOrder', () => {
       'Few books',
       'Unrated',
     ])
+  })
+
+  test('ranks the most held first when asked by presence, then as usual', () => {
+    const ranked = inPresenceOrder([
+      author('Hearted', 1, 5, 2),
+      author('Zed', 0, 4, 2),
+      author('Many books', 0, undefined, 9),
+    ])
+
+    expect(ranked.map((entry) => String(entry.name))).toEqual(['Many books', 'Hearted', 'Zed'])
   })
 
   test('keeps only the authors with a heart in the favourites', () => {

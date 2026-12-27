@@ -54,6 +54,13 @@ const DashboardBookType = builder.objectRef<DashboardBook>('DashboardBook').impl
       nullable: true,
       resolve: (book) => book.rating ?? null,
     }),
+    favorite: t.boolean({
+      nullable: true,
+      description:
+        'Whether the book is one of the favourites. Only on the books of `readingYears` ' +
+        'and `friendStatistics`, whose enlarged year draws a heart. Null elsewhere.',
+      resolve: (book) => book.favorite ?? null,
+    }),
     listeningProgress: t.field({
       type: 'Percentage',
       nullable: true,
@@ -505,7 +512,10 @@ export const GenreInsightsType = builder.objectRef<GenreInsights>('GenreInsights
     }),
     unexplored: t.field({
       type: [UnexploredGenreType],
-      description: 'The genres never finished, OTHER aside, those waiting on the pile first.',
+      description:
+        'The genres never finished that open on something, six at most, OTHER aside: those ' +
+        'waiting on the pile first, then those whose store chart acclaims at least five books ' +
+        'the reader does not hold. Two genres one store chart answers for are never both listed.',
       resolve: (insights) => insights.unexplored,
     }),
   }),

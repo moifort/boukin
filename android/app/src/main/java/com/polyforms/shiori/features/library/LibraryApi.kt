@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.graphql.type.ShareListKind
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.authors.FollowedAuthor
 import com.polyforms.shiori.features.discover.AwardMention
@@ -25,9 +26,15 @@ import com.polyforms.shiori.shared.parseISO8601
 object LibraryApi {
     suspend fun shelves(view: ShelvesView): LibraryShelves {
         if (Showcase.isOn) return ShowcaseLibrary.shelves(view)
-        val s = GraphQLClient.fetch(
-            LibraryShelvesQuery(Optional.presentIfNotNull(view.format?.graphQL), Optional.presentIfNotNull(view.genre?.graphQL), Optional.presentIfNotNull(view.subgenre)),
-        ).libraryShelves
+        val data = GraphQLClient.fetch(
+            LibraryShelvesQuery(
+                format = Optional.presentIfNotNull(view.format?.graphQL),
+                genre = Optional.presentIfNotNull(view.genre?.graphQL),
+                subgenre = Optional.presentIfNotNull(view.subgenre),
+                withShareLists = Optional.present(view == ShelvesView()),
+            ),
+        )
+        val s = data.libraryShelves
         return LibraryShelves(
             formats = s.formats.map { it.asDomain },
             recent = s.recent.map { it.bookSummary.asBook },
@@ -41,13 +48,31 @@ object LibraryApi {
             },
             narrators = s.narrators.map { NarratorRow(it.key, it.name, it.portraitUrl) },
             influencerCount = s.influencerCount,
+            shareLists = data.shareLists?.mapNotNull { shareList(it.shareListSummary) } ?: emptyList(),
         )
     }
 
+    /** Null for a list this build does not know. */
+    private fun shareList(row: com.polyforms.shiori.graphql.fragment.ShareListSummary): ShareListSummary? {
+        val list = when (row.kind) {
+            ShareListKind.GIFT_IDEAS -> ShareList.WISHLIST
+            ShareListKind.LOVED -> ShareList.LOVED
+            ShareListKind.READ_LAST_YEAR -> ShareList.READ_LAST_YEAR
+            else -> return null
+        }
+        return ShareListSummary(list, row.count, row.books.map { SharedBook(it.coverUrl) })
+    }
+
+    /** The hearted sagas of a view, the one shelved last first. Read for a message to send alone, so never a saga whose books are all marked "do not share". */
     suspend fun lovedSeries(view: ShelvesView): List<FollowedSeries> {
         if (Showcase.isOn) return ShowcaseLibrary.lovedSeries()
         return GraphQLClient.fetch(
-            LovedSeriesQuery(Optional.presentIfNotNull(view.format?.graphQL), Optional.presentIfNotNull(view.genre?.graphQL), Optional.presentIfNotNull(view.subgenre)),
+            LovedSeriesQuery(
+                format = Optional.presentIfNotNull(view.format?.graphQL),
+                genre = Optional.presentIfNotNull(view.genre?.graphQL),
+                subgenre = Optional.presentIfNotNull(view.subgenre),
+                shareable = Optional.present(true),
+            ),
         ).libraryShelves.lovedSeries.map { SeriesApi.followedRow(it.followedSeriesRow, it.volumes.map { v -> v.followedVolume }, it.catalogue?.catalogueSpine) }
     }
 
@@ -63,6 +88,7 @@ object LibraryApi {
                 subgenre = Optional.presentIfNotNull(view.subgenre),
                 limit = Optional.present(limit),
                 after = Optional.presentIfNotNull(after),
+                shareable = if (query.shareable) Optional.present(true) else Optional.Absent,
             ),
         ).libraryPage
         return LibraryPageResult(page.books.map { it.bookSummary.asBook }, page.hasMore)

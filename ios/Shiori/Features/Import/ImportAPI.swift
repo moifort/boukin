@@ -69,10 +69,10 @@ enum ImportAPI {
     /// re-reads the library rather than trusting these identifiers, and skips a
     /// title already catalogued — so a retry after a timeout creates no
     /// duplicates.
-    static func importBooks(asins: [String]) async throws -> [Book] {
+    static func importBooks(asins: [String], hidden: [String]) async throws -> [Book] {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
-            mutation: ShioriGraphQL.ImportAudibleBooksMutation(asins: asins),
+            mutation: ShioriGraphQL.ImportAudibleBooksMutation(asins: asins, hiddenAsins: .some(hidden)),
             requestTimeout: importTimeout
         )
         return data.importAudibleBooks.map { $0.fragments.bookSummary.asBook }

@@ -105,6 +105,35 @@ struct HomeHeroItemTests {
         #expect(rated.needsRatingsMonth == nil)
     }
 
+    @Test func aShelfJustBegunShowsHowManyBooksAreMissingBeforeThePopularOnes() {
+        let begun = MonthlyDiscoveries(
+            month: "2026-10", status: .none, suggestions: [], needsRatings: true, booksNeeded: 3, booksRequired: 10
+        )
+        #expect(begun.selectionGoal == SelectionGoal(month: "2026-10", held: 7, required: 10))
+        // One thing asked at a time: the books, then the ratings.
+        #expect(begun.needsRatingsMonth == nil)
+        let items = HomeHeroItem.items(
+            releases: [release(1, "2026-10-26")],
+            discoveries: begun.shownOnHome,
+            needsRatingsMonth: begun.needsRatingsMonth,
+            selectionGoal: begun.selectionGoal,
+            prompt: .kindle,
+            today: today
+        )
+        #expect(items.map(\.id).suffix(2) == ["few-books-2026-10", "prompt-kindle"])
+    }
+
+    @Test func noGoalForAnEmptyShelfOrOneThatHoldsEnough() {
+        func goal(needed: Int) -> SelectionGoal? {
+            MonthlyDiscoveries(
+                month: "2026-10", status: .none, suggestions: [], booksNeeded: needed, booksRequired: 10
+            ).selectionGoal
+        }
+        #expect(goal(needed: 10) == nil)
+        #expect(goal(needed: 0) == nil)
+        #expect(goal(needed: 9)?.held == 1)
+    }
+
     @Test func aMonthAllAnsweredHasNoHeroPage() {
         let done = MonthlyDiscoveries(month: "2026-10", status: .ready, suggestions: [])
         let items = HomeHeroItem.items(

@@ -77,7 +77,7 @@ object FriendsApi {
                 ReadingYear(
                     year = year.year,
                     count = year.count,
-                    books = year.books.map { book -> book.dashboardBookCard.asBook(ReadingStatus.READ).copy(genre = book.genre?.asDomain) },
+                    books = year.books.map { book -> book.dashboardBookCard.asBook(ReadingStatus.READ).copy(genre = book.genre?.asDomain, favorite = book.favorite == true) },
                 )
             },
         )

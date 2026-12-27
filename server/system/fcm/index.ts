@@ -1,3 +1,4 @@
+import type { TokenMessage } from 'firebase-admin/messaging'
 import type { PushMessage, PushOutcome } from '~/system/apns'
 import * as firebase from '~/system/firebase'
 import { createLogger } from '~/system/logger'
@@ -11,6 +12,22 @@ const GONE = new Set([
   'messaging/invalid-registration-token',
 ])
 
+/** The message FCM is handed. It carries no Android `tag`: two alerts of one tag replace each
+ *  other in the notification drawer, so of two volumes out the same morning, or two friends'
+ *  invitations, only the last was left. The kind and the words travel as data instead: a tap on
+ *  an alert the system drew hands the app nothing else. No channel is named either: the app's own
+ *  default channel takes it, so the app can replace its channel without the server following. */
+export const fcmMessageOf = (token: string, message: PushMessage): TokenMessage => ({
+  token,
+  notification: { title: message.title, body: message.body },
+  android: { priority: 'high' },
+  data: {
+    body: message.body,
+    ...(message.threadId ? { kind: message.threadId } : {}),
+    ...(message.link ? { link: message.link } : {}),
+  },
+})
+
 export namespace Fcm {
   /** Send one notification to one Android device through Firebase Cloud Messaging. The
    *  runtime's own credentials sign the request, which needs the runtime service account to
@@ -22,23 +39,7 @@ export namespace Fcm {
       // passes and a few writes send one.
       await firebase.ensureFirebase?.()
       const { getMessaging } = await import('firebase-admin/messaging')
-      await getMessaging().send({
-        token,
-        notification: { title: message.title, body: message.body },
-        android: {
-          priority: 'high',
-          // No channel named: the app's own default channel takes it, so the app can
-          // replace its channel without the server following.
-          ...(message.threadId ? { notification: { tag: message.threadId } } : {}),
-        },
-        // With the app closed, Android draws the alert itself and hands the app `data`
-        // alone: its kind and text are repeated there, for the app to open on what it said.
-        data: {
-          body: message.body,
-          ...(message.threadId ? { kind: message.threadId } : {}),
-          ...(message.link ? { link: message.link } : {}),
-        },
-      })
+      await getMessaging().send(fcmMessageOf(token, message))
       return 'sent'
     } catch (error) {
       const code = (error as { code?: string }).code

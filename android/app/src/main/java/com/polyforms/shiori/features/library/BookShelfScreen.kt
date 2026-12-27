@@ -1,7 +1,9 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.features.wishlist.WishlistClient
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +24,7 @@ import com.polyforms.shiori.shared.platform.currentNavigator
 
 /**
  * "Livres", connected: owns its view model, pushes the books it opens, carries out the long press,
- * and opens "Partager". Every shelf of the reader's books opens here, narrowed to its status or its
+ * and offers to send "Coups de cœur" from its bar. Every shelf of the reader's books opens here, narrowed to its status or its
  * favourites: [shelf] is the one it was opened from, whose status or favourites the menu starts on;
  * [status] overrides its status.
  */
@@ -34,7 +36,6 @@ fun BookShelfScreen(
     formats: List<BookFormat> = emptyList(),
     genres: List<com.polyforms.shiori.shared.BookGenre> = emptyList(),
     client: LibraryClient = LibraryClient.live,
-    shareClient: ShareListsClient = ShareListsClient.live,
 ) {
     val scope = rememberCoroutineScope()
     val viewModel = remember { BookShelfViewModel(client, scope, view, status ?: shelf.status, shelf.favorite, formats, genres) }
@@ -60,7 +61,7 @@ fun BookShelfScreen(
     }
 
     val bar = rememberScrollAwayState()
-    Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
+    DiscoveryTipHost(listOf(DiscoveryTip.LONG_PRESS), Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         BookMosaicPage(
             viewModel.sections,
             viewModel.shownFormats,
@@ -77,7 +78,14 @@ fun BookShelfScreen(
             onAction = handle,
         )
         PushedScrollAwayBar(bar) {
-            ShareListsButton(client = shareClient)
+            // Offered on the hearted books alone, while a filter, not the list, is what empties the page.
+            // A book given up on is never in the list.
+            val narrowed = viewModel.query.view
+            if (viewModel.query.favorite && viewModel.query.status != ReadingStatus.DROPPED &&
+                (viewModel.sections.isNotEmpty() || narrowed.genre != null || narrowed.format != null)
+            ) {
+                ShareListButton(ShareList.LOVED, client = ShareListClient.of(client, WishlistClient.live))
+            }
             MosaicStatusMenu(
                 viewModel.query.status,
                 favorite = viewModel.query.favorite,

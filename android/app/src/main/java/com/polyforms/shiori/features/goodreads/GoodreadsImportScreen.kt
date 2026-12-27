@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.goodreads
 
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.components.molecules.ImportOptionsMenu
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -116,9 +119,17 @@ private fun GoodreadsImport(mode: GoodreadsImportMode, file: Uri?, onFinished: (
                     when (action) {
                         is GoodreadsPreviewAction.ShowBooks -> navigator.push {
                             var filter by remember { mutableStateOf(action.filter) }
-                            Box(Modifier.fillMaxSize()) {
+                            DiscoveryTipHost(listOf(DiscoveryTip.HIDE_IMPORTED)) {
                                 GoodreadsBooksPage(found, choices, filter, onFilter = { filter = it }, onChoices = { choices = it }) { deciding = it }
-                                ScreenBar(title = L("Livres"))
+                                ScreenBar(title = L("Livres")) {
+                                    ImportOptionsMenu(
+                                        sharesNothing = choices.sharesNothing(found),
+                                        canShareNothing = choices.canShareNothing(found),
+                                        onSelectAll = { choices = choices.selectingAll(true, found) },
+                                        onDeselectAll = { choices = choices.selectingAll(false, found) },
+                                        onShareNothing = { choices = choices.sharingNothing(it, found) },
+                                    )
+                                }
                             }
                         }
                         is GoodreadsPreviewAction.Decide -> deciding = action.row

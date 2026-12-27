@@ -32,6 +32,10 @@ class AmazonImportViewModel<Account : ImportAccount, Item : ImportItem>(
     var selected by mutableStateOf<Set<String>>(emptySet())
         private set
 
+    /** The books kept from friends, ticked or not: one ticked after "Ne rien partager" is not shared either. */
+    var hidden by mutableStateOf<Set<String>>(emptySet())
+        private set
+
     private val notConnected = if (source == ImportSource.AUDIBLE) "AUDIBLE_NOT_CONNECTED" else "KINDLE_NOT_CONNECTED"
     val importable: List<Item> get() = books.filter { !it.alreadyInLibrary }
     private val preselected: Set<String> get() = importable.filter { !it.removedByReader }.map { it.asin }.toSet()
@@ -40,6 +44,26 @@ class AmazonImportViewModel<Account : ImportAccount, Item : ImportItem>(
     val catalogedCount: Int? get() = if (hasReadLibrary) books.count { it.alreadyInLibrary } else null
 
     fun isSelected(book: Item) = book.asin in selected
+    fun isHidden(book: Item) = book.asin in hidden
+
+    /** Whether every book still to import is kept from friends. */
+    val sharesNothing: Boolean get() = importable.isNotEmpty() && importable.all { it.asin in hidden }
+
+    fun toggleHidden(book: Item) {
+        hidden = if (book.asin in hidden) hidden - book.asin else hidden + book.asin
+    }
+
+    fun shareNothing(hides: Boolean) {
+        hidden = if (hides) importable.map { it.asin }.toSet() else emptySet()
+    }
+
+    /** The library read again: while nothing is shared, what it brings is not shared either. */
+    private fun replaceLibrary(library: List<Item>) {
+        val sharedNothing = sharesNothing
+        books = library
+        selected = preselected
+        if (sharedNothing) shareNothing(true)
+    }
 
     suspend fun load() {
         isLoading = true
@@ -48,9 +72,8 @@ class AmazonImportViewModel<Account : ImportAccount, Item : ImportItem>(
         try {
             val connection = client.connection()
             account = connection?.first
-            books = connection?.second.orEmpty()
+            replaceLibrary(connection?.second.orEmpty())
             hasReadLibrary = connection != null
-            selected = preselected
         } catch (error: Exception) {
             if ((error as? ApiError)?.domainCode == notConnected) {
                 account = null
@@ -108,7 +131,7 @@ class AmazonImportViewModel<Account : ImportAccount, Item : ImportItem>(
         isImporting = true
         errorMessage = null
         return try {
-            client.importBooks(selected.toList())
+            client.importBooks(selected.toList(), selected.intersect(hidden).toList())
         } catch (error: Exception) {
             errorMessage = reportError(error)
             emptyList()
@@ -134,8 +157,7 @@ class AmazonImportViewModel<Account : ImportAccount, Item : ImportItem>(
         try {
             val result = client.syncNow()
             account = result.account
-            books = result.library.orEmpty()
-            selected = preselected
+            replaceLibrary(result.library.orEmpty())
             lastSyncOutcome = result.outcome
         } catch (error: Exception) {
             errorMessage = reportError(error)
@@ -151,6 +173,7 @@ class AmazonImportViewModel<Account : ImportAccount, Item : ImportItem>(
             account = null
             books = emptyList()
             selected = emptySet()
+            hidden = emptySet()
             lastSyncOutcome = null
             hasReadLibrary = false
         } catch (error: Exception) {

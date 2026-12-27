@@ -29,23 +29,6 @@ resource "google_project_iam_member" "function_fcm" {
   member  = "serviceAccount:${google_service_account.function.email}"
 }
 
-# The admin metrics read actual GCP spend from the billing export in BigQuery:
-# the service runs the query job here. The export itself belongs to the billing
-# account and lives in vinarium-prod (dataset billing_export), where reading it
-# was granted by hand — this deploy account cannot grant on another project.
-# The project-scoped viewer below covers an export moved here later.
-resource "google_project_iam_member" "function_bigquery_job_user" {
-  project = google_project.this.project_id
-  role    = "roles/bigquery.jobUser"
-  member  = "serviceAccount:${google_service_account.function.email}"
-}
-
-resource "google_project_iam_member" "function_bigquery_data_viewer" {
-  project = google_project.this.project_id
-  role    = "roles/bigquery.dataViewer"
-  member  = "serviceAccount:${google_service_account.function.email}"
-}
-
 resource "google_secret_manager_secret_iam_member" "function" {
   for_each  = google_secret_manager_secret.this
   project   = google_project.this.project_id
@@ -72,20 +55,16 @@ import {
 
 locals {
   server_env = {
-    NITRO_FIREBASE_PROJECT_ID = google_project.this.project_id
     # Public, not credentials: the app's App Store id is printed on its store
     # page, and a Firebase uid names an account without opening it. Plain
     # environment variables, so Secret Manager holds only real secrets.
     NITRO_PREMIUM_USER_IDS    = var.premium_user_ids
     NITRO_PREMIUM_USER_EMAILS = var.premium_user_emails
     NITRO_TEST_USER_EMAILS    = var.test_user_emails
-    # Admin metrics identifiers — the only real secret of the set, the .p8
-    # key, rides the secret env vars below.
-    NITRO_ASC_ISSUER_ID     = var.asc_issuer_id
-    NITRO_ASC_KEY_ID        = var.asc_key_id
-    NITRO_ASC_VENDOR_NUMBER = var.asc_vendor_number
-    NITRO_GCP_BILLING_TABLE = var.gcp_billing_table
-    NITRO_GA4_PROPERTY_ID   = var.ga4_property_id
+    # App Store Connect key identifiers, for the TestFlight tester listing; the
+    # .p8 key rides the secret env vars below.
+    NITRO_ASC_ISSUER_ID = var.asc_issuer_id
+    NITRO_ASC_KEY_ID    = var.asc_key_id
     # Push notifications: the key id and its team are identifiers; the .p8
     # rides the secret env vars below.
     NITRO_APNS_KEY_ID  = var.apns_key_id

@@ -43,6 +43,12 @@ const GoodreadsChoicesInput = builder.inputType('GoodreadsChoicesInput', {
       required: true,
       description: 'Uncertain rows the reader said are the book they already hold.',
     }),
+    hidden: t.stringList({
+      description:
+        'The keys of the rows whose book the reader does not share: catalogued hidden from ' +
+        'friends from the start. Ignored for a row that becomes a wish or completes a book ' +
+        'already held. Absent, every book is shared.',
+    }),
   }),
 })
 
@@ -78,7 +84,10 @@ builder.mutationFields((t) => ({
     },
     resolve: async (_root, { csv, choices }, { userId }) => {
       if (csv.length > MAX_EXPORT_BYTES) return badUserInput('Export exceeds the 10 MB limit')
-      const outcome = await GoodreadsUseCase.importExport(userId, csv, choices)
+      const outcome = await GoodreadsUseCase.importExport(userId, csv, {
+        ...choices,
+        hidden: choices.hidden ?? [],
+      })
       return typeof outcome === 'string' ? unreadable(outcome) : outcome
     },
   }),

@@ -14,19 +14,43 @@ struct GoodreadsBooksPage: View {
     @State var filter: Filter
     var onDecide: (GoodreadsRow) -> Void
 
+    /// The row whose lock the bubble shows: the first ticked, kept once known,
+    /// so the bubble never jumps from one row to the next.
+    @State private var tipRow: String?
+
     var body: some View {
         List {
             ForEach(rows) { row in
-                Button {
-                    toggle(row)
-                } label: {
-                    line(row)
+                // Two buttons side by side: each plain, or a tap anywhere on
+                // the list's row would press both.
+                HStack(spacing: 8) {
+                    Button {
+                        withAnimation(.snappy) { toggle(row) }
+                    } label: {
+                        line(row)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(row.verdict == .held)
+                    if choices.addsBook(row) {
+                        ShareLockButton(
+                            isHidden: choices.hidden.contains(row.key), identifier: "goodreads-lock-\(row.key)",
+                            showsTip: row.key == tipRow
+                        ) {
+                            if choices.hidden.contains(row.key) {
+                                choices.hidden.remove(row.key)
+                            } else {
+                                choices.hidden.insert(row.key)
+                            }
+                        }
+                    }
                 }
-                .tint(.primary)
-                .disabled(row.verdict == .held)
             }
         }
         .listStyle(.plain)
+        .onChange(of: rows.first(where: choices.addsBook)?.key, initial: true) { _, first in
+            if tipRow == nil { tipRow = first }
+        }
         .safeAreaInset(edge: .top) {
             Picker("Filtre", selection: $filter) {
                 Text("Tous").tag(Filter.all)
@@ -42,12 +66,14 @@ struct GoodreadsBooksPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Tout sélectionner") { selectAll(true) }
-                    Button("Tout désélectionner") { selectAll(false) }
-                } label: {
-                    Label("Options", systemImage: "ellipsis")
-                }
+                ImportOptionsMenu(
+                    sharesNothing: choices.sharesNothing(of: preview),
+                    canShareNothing: choices.canShareNothing(of: preview),
+                    identifier: "goodreads-options",
+                    onSelectAll: { selectAll(true) },
+                    onDeselectAll: { selectAll(false) },
+                    onShareNothing: { choices.shareNothing($0, of: preview) }
+                )
             }
         }
     }

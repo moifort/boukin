@@ -9,11 +9,37 @@ struct FriendsTabViewModelTests {
 
         await viewModel.loadOnAppear()
 
-        #expect(viewModel.friends.map(\.userId) == Friend.previews.map(\.userId))
+        #expect(Set(viewModel.friends.map(\.userId)) == Set(Friend.previews.map(\.userId)))
         #expect(viewModel.selected == nil)
         #expect(viewModel.shelf == FriendsShelf.preview)
         #expect(viewModel.soleFriend == nil)
         #expect(viewModel.loaded)
+    }
+
+    @Test func theFriendActiveLastComesFirst() async {
+        func friend(_ name: String, _ activity: [RecentActivity] = []) -> Friend {
+            Friend(userId: name, firstName: name, since: .now, recentActivity: activity)
+        }
+        let now = Date.now
+        // By first name, as the server answers them.
+        let friends = [
+            friend("Anna"),
+            friend("Bruno", [.reading(.preview, at: now.addingTimeInterval(-7200))]),
+            // Their latest move counts, whichever kind it is.
+            friend("Chloé", [
+                .reading(.preview, at: now.addingTimeInterval(-86400 * 9)),
+                .added(.preview, at: now.addingTimeInterval(-60)),
+            ]),
+            friend("Élodie"),
+            friend("Zoé", [.hearted(.preview, at: now.addingTimeInterval(-86400))]),
+        ]
+        var client = FriendsClient.preview
+        client.friends = { friends }
+        let viewModel = FriendsViewModel(client: client, caching: false)
+
+        await viewModel.load()
+
+        #expect(viewModel.friends.map(\.userId) == ["Chloé", "Bruno", "Zoé", "Anna", "Élodie"])
     }
 
     @Test func aCoverWearsTheAvatarOfTheFriendsRow() {

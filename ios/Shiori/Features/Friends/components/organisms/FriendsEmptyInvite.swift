@@ -93,16 +93,26 @@ struct FriendsEmptyInvite: View {
             .map { $0 }
     }
 
+    /// An empty place reads as a button, so it is one: it sends the same
+    /// invitation, whose wait shows on the button below. VoiceOver keeps to
+    /// that button, the places saying nothing more.
     private func place(size: CGFloat, faded: Bool) -> some View {
-        Image(systemName: "plus")
-            .font(.system(size: size * 0.28, weight: .medium))
-            .foregroundStyle(.heroSecondary)
-            .frame(width: size, height: size)
-            .background(.black.opacity(0.25), in: .circle)
-            .overlay {
-                Circle().strokeBorder(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-            }
-            .opacity(faded ? 0.6 : 1)
+        Button {
+            guard !isInviting else { return }
+            Task { await onAction(.invite) }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: size * 0.28, weight: .medium))
+                .foregroundStyle(.heroSecondary)
+                .frame(width: size, height: size)
+                .background(.black.opacity(0.25), in: .circle)
+                .overlay {
+                    Circle().strokeBorder(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                }
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .opacity(faded ? 0.6 : 1)
     }
 }
 

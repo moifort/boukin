@@ -13,7 +13,6 @@ import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseShown, ReleaseView } from '~/domain/release/types'
 import { builder, type GraphQLContext } from '~/domain/shared/graphql/builder'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
-import { objectStore } from '~/system/object-store'
 
 const ReleaseSeriesType = builder
   .objectRef<NonNullable<ReleaseView['series']>>('ReleaseSeries')
@@ -34,17 +33,6 @@ const ReleaseSeriesType = builder
       }),
     }),
   })
-
-/** The cover a release is drawn with, in a list and on its page alike: the one
- *  a reader picked by hand, else the edition's own once found, else the book
- *  shown's, else the one its page's description found. */
-export const releaseCoverUrlOf = async (view: ReleaseView) =>
-  view.chosenCoverUrl ??
-  view.coverUrl ??
-  (view.coverPath ? await objectStore().downloadUrl(view.coverPath) : null) ??
-  view.describedCoverUrl ??
-  view.fallbackCoverUrl ??
-  null
 
 export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
   description:
@@ -105,7 +93,7 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
       description:
         'The edition’s own cover once found, else its translation’s, else the cover of the ' +
         'book shown, else the one its page’s description found.',
-      resolve: releaseCoverUrlOf,
+      resolve: async (view) => (await ReleaseQuery.coverUrlOf(view)) ?? null,
     }),
     storeUrl: t.string({
       nullable: true,
@@ -113,13 +101,16 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
         'Where to get it: the recording’s page on the reader’s Audible store, which the ' +
         'Audible app opens on the title, once the store of its language confirmed it, ' +
         'nothing before; the printed edition’s page on Amazon once its ' +
-        'ISBN is known, nothing before. Null until the edition is found.',
+        'ISBN is known, from its watch or, once it is out, from its page’s description.',
       resolve: async (view, _args, { userId }) => {
         const asin = view.releaseFormat === 'audiobook' ? view.asin : undefined
         const own = asin ? await AudibleQuery.recordingUrlOf(userId, asin) : undefined
         if (own) return own
-        if (!view.found) return null
-        return storeUrlOf(view.releaseFormat, view.editionLanguage, view.found) ?? null
+        // A view kept in a read model may predate `storeIsbn13`.
+        const isbn13 = view.found?.isbn13 ?? view.storeIsbn13
+        return (
+          storeUrlOf(view.releaseFormat, view.editionLanguage, { asin: view.asin, isbn13 }) ?? null
+        )
       },
     }),
     series: t.field({
@@ -177,7 +168,7 @@ export const releaseViewFor = async (
   context: Pick<GraphQLContext, 'event' | 'userId'>,
 ): Promise<ReleaseView> => {
   const [releases, language] = await Promise.all([
-    ReleaseQuery.byKeys([shown.key]),
+    ReleaseQuery.sparseByKeys([shown.key]),
     languageOfReader(context),
   ])
   return releaseViewOf(shown, releases.get(shown.key), language, new Date())

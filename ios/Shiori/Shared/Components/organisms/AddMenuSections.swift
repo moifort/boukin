@@ -83,6 +83,9 @@ struct AddMenuSections: View {
     /// The formats on the wish list already, from somewhere else: their row
     /// says so and stays live, a second wish bringing the book to the top.
     var wanted: Set<ReleaseFormat> = []
+    /// False while the book is being added without being shared: friends see
+    /// the wishes, so a wish cannot keep that promise and its row is idle.
+    var allowsWishes = true
     /// Each row's accessibility identifier, as each screen named it.
     let identifier: (AddMenuRow, AddMenuSection) -> String
     let onChoose: (AddMenuRow, AddMenuSection) -> Void
@@ -115,9 +118,10 @@ struct AddMenuSections: View {
                     Image(systemName: "bookmark.fill")
                 }
                 .accessibilityIdentifier(identifier(wishRow, section))
+                .disabled(!allowsWishes)
             } else {
                 row(wishRow, section, String(localized: "Ajouter aux envies"), isWished ? "checkmark" : "bookmark")
-                    .disabled(isWished)
+                    .disabled(isWished || !allowsWishes)
             }
         }
     }

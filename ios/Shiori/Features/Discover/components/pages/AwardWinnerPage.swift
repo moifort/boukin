@@ -20,11 +20,14 @@ enum AwardWinnerAction {
 /// "+ Ajouter" and closed eye under it, then the summary once written, the
 /// facts as tiles and the other winners as posters. "+ Ajouter" adds, wishes
 /// for or awaits it, one action at a time; the eye turns it down, black and
-/// white. The page stays open on the choice, which the same button takes back.
+/// white, and the page closes unless it is taken back in time. It stays open
+/// on any other choice, which the same button takes back.
 struct AwardWinnerPage: View {
     let winner: AwardWinner
     /// The winner once described, as a book's page draws it.
     let shown: Book
+    /// Where it is ordered, as its description left it; nil draws no store.
+    let storeURL: URL?
     /// The winners listed beside it.
     var others: [AwardWinner] = []
     let isDescribing: Bool
@@ -37,9 +40,13 @@ struct AwardWinnerPage: View {
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
     let choices: DiscoveryChoices
+    /// A sheet of the screen's over the page: the eye's fill waits.
+    var isCovered = false
     /// Asks the server, and says whether it took the choice.
     let onChoice: (AwardWinner, DiscoveryChoice) async -> Bool
     let onAction: (AwardWinnerAction) async -> Void
+
+    @State private var isReporting = false
 
     var body: some View {
         ScrollView {
@@ -70,7 +77,8 @@ struct AwardWinnerPage: View {
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(
                     onChooseCover: { act(.chooseCover) },
-                    report: DataReportSubject(book: shown, place: .discovery)
+                    report: DataReportSubject(book: shown, place: .discovery),
+                    onReporting: { isReporting = $0 }
                 )
             }
         }
@@ -97,7 +105,11 @@ struct AwardWinnerPage: View {
                 if winner.inLibrary == true, choices.mark(of: winner) == nil {
                     OwnedCapsule(size: .page)
                 } else {
-                    DiscoveryButtons(item: winner, choices: choices, onChoice: onChoice, look: .full)
+                    DiscoveryButtons(
+                    item: winner, choices: choices, onChoice: onChoice, look: .full,
+                    // Not taken back in time: the page closes on its own.
+                    hiding: .init(isShown: !isCovered && !isReporting) { act(.close) }
+                )
                 }
             }
             .controlSize(.large)
@@ -177,7 +189,7 @@ struct AwardWinnerPage: View {
     }
 
     private var storeLinks: [FactLink] {
-        guard let url = winner.storeURL else { return [] }
+        guard let url = storeURL else { return [] }
         return switch winner.format {
         case .audiobook: [FactLink(id: "audible", title: "Écouter sur Audible", logo: "audible-logo", url: url)]
         case .book: [FactLink(id: "amazon", title: "Voir sur Amazon", logo: "amazon-logo", url: url)]
@@ -204,6 +216,7 @@ struct AwardWinnerPage: View {
         AwardWinnerPage(
             winner: .preview,
             shown: AwardWinner.preview.release.describedForPreview.book(id: "award-preview"),
+            storeURL: AwardWinner.preview.storeURL,
             others: [.goncourtPreview],
             isDescribing: false,
             choices: DiscoveryChoices(),
@@ -217,6 +230,7 @@ struct AwardWinnerPage: View {
         AwardWinnerPage(
             winner: .goncourtPreview,
             shown: AwardWinner.goncourtPreview.cover,
+            storeURL: AwardWinner.goncourtPreview.storeURL,
             isDescribing: false,
             choices: DiscoveryChoices(),
             onChoice: { _, _ in true }
@@ -229,6 +243,7 @@ struct AwardWinnerPage: View {
         AwardWinnerPage(
             winner: .preview,
             shown: AwardWinner.preview.cover,
+            storeURL: AwardWinner.preview.storeURL,
             isDescribing: true,
             choices: DiscoveryChoices(),
             onChoice: { _, _ in true }

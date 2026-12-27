@@ -26,7 +26,9 @@ class MainActivity : ComponentActivity() {
         val preview = if (BuildConfig.DEBUG) intent.getStringExtra("preview") else null
         // `--es appearance light|dark`: a capture in either mode, whatever the phone is set to.
         val appearance = if (BuildConfig.DEBUG) intent.getStringExtra("appearance") else null
-        route(intent)
+        // Android hands the same intent back to an activity it builds again, on a rotation, a switch
+        // to dark mode or a return after the process was ended: only the first one is an arrival.
+        if (savedInstanceState == null) route(intent)
         setContent {
             ShioriTheme(dark = appearance?.let { it == "dark" } ?: androidx.compose.foundation.isSystemInDarkTheme()) {
                 if (preview != null) DebugPreviews(preview) else androidx.compose.runtime.CompositionLocalProvider(
@@ -65,12 +67,14 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (PushRegistrar.isTappedAlert(intent)) {
-            val code = intent.getStringExtra("link")?.let { InvitationLink.code(android.net.Uri.parse(it)) }
-            val home = PushRegistrar.homeRoute(intent.getStringExtra("link"), intent.getStringExtra(PushRegistrar.ALERT))
+            val link = intent.getStringExtra(PushRegistrar.LINK)
+            val code = link?.let { InvitationLink.code(android.net.Uri.parse(it)) }
+            val home = PushRegistrar.homeRoute(link, intent.getStringExtra(PushRegistrar.KIND), intent.getStringExtra(PushRegistrar.BODY))
             if (code != null || home != null) {
                 if (code != null) invitations.tryEmit(code) else if (home != null) widgetRoutes.tryEmit(home)
-                intent.removeExtra("link")
-                intent.removeExtra(PushRegistrar.ALERT)
+                intent.removeExtra(PushRegistrar.LINK)
+                intent.removeExtra(PushRegistrar.KIND)
+                intent.removeExtra(PushRegistrar.BODY)
                 intent.removeExtra(OPEN_NEWS)
                 intent.removeExtra("google.message_id")
                 return

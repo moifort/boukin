@@ -1,5 +1,12 @@
 package com.polyforms.shiori.features.discover.components.organisms
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.WriteQueue
+import com.polyforms.shiori.shared.discoveryTipTarget
+import com.polyforms.shiori.shared.components.molecules.AddMenuLeaving
+import com.polyforms.shiori.shared.components.molecules.Hiding
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
@@ -13,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
@@ -26,20 +32,17 @@ import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookMedium
-import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.components.molecules.AddMenuButton
 import com.polyforms.shiori.shared.components.molecules.AddMenuSize
 import com.polyforms.shiori.shared.components.molecules.NotInterestedToggle
 import com.polyforms.shiori.shared.components.molecules.TakenState
-import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.components.organisms.AddMenuRow
 import com.polyforms.shiori.shared.components.organisms.AddMenuSection
 import com.polyforms.shiori.shared.components.organisms.addMenuEntries
 import com.polyforms.shiori.shared.components.organisms.bookFormat
 import com.polyforms.shiori.shared.platform.MenuEntry
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Optional
@@ -164,20 +167,32 @@ enum class DiscoveryButton { ADD, EYE }
  * What the reader decided about each discovery, held apart from the views so the home's hero and
  * the page it opens say the same thing.
  */
-class DiscoveryChoices {
+class DiscoveryChoices(
+    /** Its own rather than a page's: a choice made as the page closes still reaches the server. */
+    private val scope: CoroutineScope = MainScope(),
+) {
     /** The choices made here; a null value is one taken back, over what the server listed. */
     private val marks = mutableStateMapOf<String, Optional<DiscoveryMark>>()
 
-    /** The discoveries whose choice is on its way: a second tap waits. */
+    /** The discoveries whose choice is on its way: the eye waits. */
     val sending = mutableStateMapOf<String, Boolean>()
 
     /** Bumped each time the server refused a choice: the buttons shake. */
     val refusals = mutableStateMapOf<String, Int>()
+    private val writes = WriteQueue(scope)
 
     /** What the reader made of the discovery: here, else as the server listed it. */
     fun mark(item: Discovery): DiscoveryMark? {
         val local = marks[item.id] ?: return item.serverMark
         return local.orElse(null)
+    }
+
+    /** The book taken from here: what the hero's countdown is for, unlike an edition the server already said awaited. */
+    fun isTakenHere(item: Discovery): Boolean = marks[item.id]?.orElse(null)?.taken != null
+
+    /** A book offered anew after it had left: what was made of it then no longer stands. */
+    fun forgetTaken(id: String) {
+        if (marks[id]?.orElse(null)?.taken != null && sending[id] != true) marks.remove(id)
     }
 
     /** Turned down here: drawn black and white. */
@@ -187,29 +202,36 @@ class DiscoveryChoices {
      * Sets the mark a choice leaves at once, as if the server had taken it, and sends it behind:
      * nothing here needs the server's answer, so no button turns. From the "+", the mark waits for
      * the menu to fold back into the button (drawn while it folds, it went unseen). Refused, the
-     * mark goes back to what it was and the buttons shake.
+     * mark goes back to what it was and the buttons shake. A choice taken back while it is still on
+     * its way, or made over it, is said at once and sent after it.
+     *
+     * Answers the call on its way, null when the eye found one already.
      */
     fun <Item : Discovery> choose(
-        scope: CoroutineScope,
         choice: DiscoveryChoice,
         item: Item,
         button: DiscoveryButton,
         mark: DiscoveryMark?,
         ask: suspend (Item, DiscoveryChoice) -> Boolean,
-    ) {
+    ): Job? {
         val id = item.id
-        if (sending[id] == true) return
-        sending[id] = true
+        if (button == DiscoveryButton.EYE && sending[id] == true) return null
         val before = marks[id]
-        scope.launch {
-            val accepted = async { ask(item, choice) }
-            if (button == DiscoveryButton.ADD) delay(com.polyforms.shiori.shared.components.molecules.ADD_MENU_FOLD_MS)
-            marks[id] = Optional.ofNullable(mark)
-            val taken = accepted.await()
-            sending.remove(id)
-            if (!taken) {
+        sending[id] = true
+        val sent = writes.send(id, undoes = button == DiscoveryButton.ADD && mark == null) { ask(item, choice) }
+        val waitsForMenu = button == DiscoveryButton.ADD && mark != null
+        if (!waitsForMenu) marks[id] = Optional.ofNullable(mark)
+        return scope.launch {
+            if (waitsForMenu) {
+                delay(com.polyforms.shiori.shared.components.molecules.ADD_MENU_FOLD_MS)
+                marks[id] = Optional.ofNullable(mark)
+            }
+            val isRefused = writes.isRefused(sent, id)
+            if (!writes.isBusy(id)) sending.remove(id)
+            if (isRefused) {
                 if (before == null) marks.remove(id) else marks[id] = before
-                refusals[id] = (refusals[id] ?: 0) + 1
+                // The eye shakes by itself.
+                if (button == DiscoveryButton.ADD) refusals[id] = (refusals[id] ?: 0) + 1
             }
         }
     }
@@ -242,8 +264,9 @@ enum class DiscoveryAddLook {
     FULL,
 
     /**
-     * The home's hero beside the white "Découvrir": "+ Ajouter" on glass; once a choice is made its
-     * icon alone, round; turned down, it leaves, the eye alone bringing the book back.
+     * The home's hero beside the white "Découvrir": "+ Ajouter" on glass; an edition awaited already
+     * says so by its icon alone, round; a choice made here in words, filling, the eye gone; turned
+     * down, it leaves, the eye alone bringing the book back.
      */
     HERO,
 }
@@ -254,7 +277,7 @@ enum class DiscoveryAddLook {
  * glass and the eye — the round "+" where the row has no room for the word. The "+" opens every
  * way to take the book — on the pile or read, in print or as a recording, on the wish list, an
  * edition awaited — and says the one chosen. The eye turns the book down in one tap, black and
- * white, and a second tap, or one on the greyed "+", takes it back.
+ * white: the "+" leaves the row, the eye widens into « Masqué », and a second tap takes it back.
  */
 @Composable
 fun <Item : Discovery> RowScope.DiscoveryButtons(
@@ -262,39 +285,51 @@ fun <Item : Discovery> RowScope.DiscoveryButtons(
     choices: DiscoveryChoices,
     onChoice: suspend (Item, DiscoveryChoice) -> Boolean,
     look: DiscoveryAddLook = DiscoveryAddLook.ROUND,
+    /** Turned down and not taken back in time: the book leaves the hero's line, or its page closes. */
+    hiding: Hiding,
+    /** Taken and not taken back in time: the book leaves the hero's line. Null on its page, which stays. */
+    leaving: Hiding? = null,
 ) {
-    val scope = rememberCoroutineScope()
     val mark = choices.mark(item)
     val isSending = choices.sending[item.id] == true
     val isTurnedDown = mark == DiscoveryMark.NotInterested
-    fun choose(choice: DiscoveryChoice, button: DiscoveryButton, leaving: DiscoveryMark?) {
-        choices.choose(scope, choice, item, button, leaving, onChoice)
-    }
-    // On the hero, round or in words, the "+" leaves once the book is turned down; on the page it
-    // greys and takes the refusal back.
-    if (look == DiscoveryAddLook.FULL || !isTurnedDown) {
+    val isLeaving = leaving != null && choices.isTakenHere(item)
+    // The menu offers the recording as one still to come.
+    val awaitsRecording = ReleaseFormat.AUDIOBOOK in item.awaitableFormats && ReleaseFormat.AUDIOBOOK !in item.wishableFormats
+    fun choose(choice: DiscoveryChoice, button: DiscoveryButton, left: DiscoveryMark?): Job? =
+        choices.choose(choice, item, button, left, onChoice)
+    AddMenuLeaving(!isTurnedDown) {
         AddMenuButton(
-            entries = discoveryAddEntries(item) { choice, leaving -> choose(choice, DiscoveryButton.ADD, leaving) },
+            entries = discoveryAddEntries(item) { choice, left -> choose(choice, DiscoveryButton.ADD, left) },
+            modifier = Modifier.discoveryTipTarget(
+                if (look == DiscoveryAddLook.FULL && mark == null && awaitsRecording) listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD) else emptyList(),
+            ),
             size = AddMenuSize.PAGE,
             isRound = look == DiscoveryAddLook.ROUND,
             done = mark?.taken,
-            isTurnedDown = isTurnedDown,
-            onReconsider = { choose(DiscoveryChoice.Reconsider, DiscoveryButton.ADD, null) },
             refusals = choices.refusals[item.id] ?: 0,
             onUndo = { mark?.undo?.let { choose(it, DiscoveryButton.ADD, null) } },
             isGlass = look == DiscoveryAddLook.HERO,
             saysDoneByIcon = look != DiscoveryAddLook.FULL,
+            leaving = if (isLeaving) leaving else null,
         )
     }
     // Offered while nothing else was chosen: a book taken is not turned down.
     val taken = mark != null && !isTurnedDown
-    Box(Modifier.graphicsLayer { alpha = if (taken) 0.45f else 1f }) {
-        NotInterestedToggle(isOn = isTurnedDown, size = AddMenuSize.PAGE) { turnDown ->
-            choose(if (turnDown) DiscoveryChoice.NotInterested else DiscoveryChoice.Reconsider, DiscoveryButton.EYE, if (turnDown) DiscoveryMark.NotInterested else null)
-        }
-        // Waits while a choice is on its way, without greying, and once something else was chosen: the taps stop here.
-        if (isSending || taken) {
-            Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null) {})
+    AddMenuLeaving(!isLeaving) {
+        Box(Modifier.graphicsLayer { alpha = if (taken) 0.45f else 1f }) {
+            NotInterestedToggle(isOn = isTurnedDown, size = AddMenuSize.PAGE, hiding = hiding) { turnDown ->
+                // Waited for: refused, the eye shakes.
+                choose(
+                    if (turnDown) DiscoveryChoice.NotInterested else DiscoveryChoice.Reconsider,
+                    DiscoveryButton.EYE,
+                    if (turnDown) DiscoveryMark.NotInterested else null,
+                )?.join()
+            }
+            // Waits while a choice is on its way, without greying, and once something else was chosen: the taps stop here.
+            if (isSending || taken) {
+                Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null) {})
+            }
         }
     }
 }
@@ -305,15 +340,15 @@ private fun DiscoveryButtonsPreview() = PreviewSurface(dark = true) {
     Column(Modifier.background(Color.Black).padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         // The home's hero: "+ Ajouter" on glass and the eye.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DiscoveryButtons(DebugFixtures.discoveries.suggestions[0], remember { DiscoveryChoices() }, { _, _ -> true }, look = DiscoveryAddLook.HERO)
+            DiscoveryButtons(DebugFixtures.discoveries.suggestions[0], remember { DiscoveryChoices() }, { _, _ -> true }, look = DiscoveryAddLook.HERO, hiding = Hiding {})
         }
         // The hero without room: the round "+" and the eye.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DiscoveryButtons(DebugFixtures.discoveries.suggestions[0], remember { DiscoveryChoices() }, { _, _ -> true })
+            DiscoveryButtons(DebugFixtures.discoveries.suggestions[0], remember { DiscoveryChoices() }, { _, _ -> true }, hiding = Hiding {})
         }
         // The page: "+ Ajouter" in full, then the eye.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DiscoveryButtons(DebugFixtures.discoveries.suggestions[0], remember { DiscoveryChoices() }, { _, _ -> true }, look = DiscoveryAddLook.FULL)
+            DiscoveryButtons(DebugFixtures.discoveries.suggestions[0], remember { DiscoveryChoices() }, { _, _ -> true }, look = DiscoveryAddLook.FULL, hiding = Hiding {})
         }
     }
 }

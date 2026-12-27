@@ -125,7 +125,17 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
     timeout: 15000
 - takeScreenshot: screens/bibliotheque
 - tapOn: "Bel-Ami E2E.*"
-- tapOn: "Plus d'actions"
+# The page is still zooming open when its menu button first appears: a tap aimed then lands beside
+# it and the menu never opens. Tapped once the page settled, and again if the menu stayed shut.
+- waitForAnimationToEnd:
+    timeout: 5000
+- retry:
+    maxRetries: 1
+    commands:
+      - tapOn: "Plus d'actions"
+      - extendedWaitUntil:
+          visible: "Supprimer"
+          timeout: 5000
 - tapOn: "Supprimer"
 - runFlow:
     when:

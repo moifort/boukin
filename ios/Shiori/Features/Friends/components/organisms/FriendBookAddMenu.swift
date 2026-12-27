@@ -48,6 +48,9 @@ struct FriendBookAddMenu: View {
                 )
             }
             .accessibilityIdentifier("friend-book-add-menu")
+            .discoveryTipTarget(
+                done == nil && awaitable.contains(.audiobook) && !formats.contains(.audiobook) ? [.awaitAudioToAdd] : []
+            )
         }
     }
 

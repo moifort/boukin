@@ -355,11 +355,19 @@ struct CoverImage<Loading: View, Fallback: View>: View {
 
     private enum Phase {
         case loaded(UIImage)
-        case failed
+        /// The link that failed: the same image signed again deserves another try.
+        case failed(URL)
     }
 
     @State private var phase: Phase?
+    /// The picture `phase` draws, whatever size it was decoded at.
+    @State private var loadedKey: String?
+    @State private var attempt = 0
     @Environment(\.coverMaxPixelSize) private var maxPixelSize
+
+    private var failedOnAnotherLink: Bool {
+        if case let .failed(tried) = phase { tried != url } else { false }
+    }
 
     var body: some View {
         // A ZStack: a Group would run `.task` again once the image replaced the placeholder.
@@ -374,18 +382,33 @@ struct CoverImage<Loading: View, Fallback: View>: View {
             }
         }
         // Keyed on the image, not the link: a refresh that re-signs the same
-        // photo does not start over.
-        .task(id: "\(CoverImages.key(for: url))@\(maxPixelSize ?? 0)") {
+        // photo does not start over, unless the link before had expired.
+        .onChange(of: failedOnAnotherLink) { if failedOnAnotherLink { attempt += 1 } }
+        .task(id: "\(CoverImages.key(for: url))@\(maxPixelSize ?? 0)#\(attempt)") {
+            let key = CoverImages.key(for: url)
             if let image = CoverImages.cached(url, maxPixelSize: maxPixelSize) {
                 phase = .loaded(image)
+                loadedKey = key
                 return
             }
-            phase = nil
+            // The same picture asked larger, a cover growing in place: the one
+            // on screen stays until the sharper one is there.
+            let keepsShown = loadedKey == key
+            if !keepsShown {
+                phase = nil
+                loadedKey = nil
+            }
             do {
-                phase = .loaded(try await CoverImages.load(url, maxPixelSize: maxPixelSize))
-            } catch {
+                let image = try await CoverImages.load(url, maxPixelSize: maxPixelSize)
+                // A load given up on still ends: it never covers the one that
+                // replaced it, another picture or another size.
                 guard !Task.isCancelled else { return }
-                phase = .failed
+                phase = .loaded(image)
+                loadedKey = key
+            } catch {
+                guard !Task.isCancelled, !keepsShown else { return }
+                phase = .failed(url)
+                loadedKey = nil
             }
         }
     }
@@ -400,10 +423,16 @@ struct CoverEffectImage<Fallback: View>: View {
 
     private enum Phase {
         case loaded(UIImage)
-        case failed
+        /// The link that failed: the same image signed again deserves another try.
+        case failed(URL)
     }
 
     @State private var phase: Phase?
+    @State private var attempt = 0
+
+    private var failedOnAnotherLink: Bool {
+        if case let .failed(tried) = phase { tried != url } else { false }
+    }
 
     var body: some View {
         // A ZStack, for the same reason as above.
@@ -417,12 +446,13 @@ struct CoverEffectImage<Fallback: View>: View {
                 Color.clear
             }
         }
-        .task(id: "\(CoverImages.key(for: url))@\(effect)") {
+        .onChange(of: failedOnAnotherLink) { if failedOnAnotherLink { attempt += 1 } }
+        .task(id: "\(CoverImages.key(for: url))@\(effect)#\(attempt)") {
             do {
                 phase = .loaded(try await CoverImages.load(url, effect: effect))
             } catch {
                 guard !Task.isCancelled else { return }
-                phase = .failed
+                phase = .failed(url)
             }
         }
     }

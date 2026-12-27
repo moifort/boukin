@@ -45,6 +45,7 @@ sealed interface BookMenuAction {
 fun BookActionsMenu(
     book: Book,
     offer: EditionOffer,
+    modifier: Modifier = Modifier,
     /** A book read and shared, for a reader with a friend: the menu offers to recommend it. */
     canRecommend: Boolean = false,
     onAction: (BookMenuAction) -> Unit,
@@ -77,7 +78,7 @@ fun BookActionsMenu(
         }
         add(MenuEntry.Item(L("Supprimer"), "trash", destructive = true) { confirmDelete = true })
     }
-    ToolbarMenuButton(L("Plus d'actions"), "ellipsis", entries)
+    ToolbarMenuButton(L("Plus d'actions"), "ellipsis", entries, modifier)
     if (confirmDelete) {
         ShioriAlert(
             L("Supprimer ce livre ?"),

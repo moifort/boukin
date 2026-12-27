@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.features.influencers.SocialPlatform
+import com.polyforms.shiori.features.influencers.asDomain
 import com.polyforms.shiori.shared.BookRecommendation
 import android.util.Base64
 import android.graphics.Bitmap
@@ -60,6 +62,8 @@ data class ScannedBook(
      * handle as shown, or the channel. Null on a plain cover photo, and when it was not legible.
      */
     val postedBy: String? = null,
+    /** The network it was posted on, only beside [postedBy]. Null when the screenshot did not tell. */
+    val postedOn: SocialPlatform? = null,
     val communityRating: com.polyforms.shiori.shared.CommunityRating? = null,
 ) {
     val asDraft: BookDraft
@@ -80,6 +84,7 @@ data class ScannedBook(
             series = series,
             communityRating = communityRating,
             recommendation = postedBy?.let { BookRecommendation(recommenderName = it) },
+            recommendedOn = if (postedBy == null) null else postedOn,
         )
 }
 
@@ -107,6 +112,8 @@ data class DetectedBook(
     val owned: Boolean,
     /** A published cover found by its title, nothing billed; null draws the stand-in. */
     val coverURL: String? = null,
+    /** Added without being shared with friends. */
+    val hidden: Boolean = false,
 ) {
     /** What a cover on the checklist draws: the image, else the stand-in lettered from its title and author. */
     val asCoverBook: Book
@@ -219,6 +226,7 @@ object ScanApi {
                     coverUrl = book.coverURL.present(),
                     authors = book.authors,
                     format = book.format?.graphQL.present(),
+                    hidden = Optional.present(book.hidden),
                     language = book.language?.graphQL.present(),
                     media = if (book.media.isEmpty()) Optional.Absent else Optional.present(book.media.map { it.graphQL }),
                     publisher = book.publisher.present(),
@@ -250,4 +258,5 @@ val ScannedBookRecord.asDomain: ScannedBook
         // Its ISBN tells the very edition scanned again, which joins it rather than doubling it.
         ownedCopy = ownedCopy?.let { copy -> copy.bookSummary.asBook.copy(isbn13 = copy.isbn13) },
         postedBy = postedBy,
+        postedOn = postedOn?.asDomain,
     )

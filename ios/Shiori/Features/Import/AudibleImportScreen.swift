@@ -32,7 +32,7 @@ struct AudibleImportScreen: View {
             content
                 .navigationDestination(for: Step.self) { step in
                     switch step {
-                    case .pickBooks: picker
+                    case .pickBooks: picker.discoveryTips([.hideImported])
                     }
                 }
                 .toolbar {
@@ -102,7 +102,11 @@ struct AudibleImportScreen: View {
             // plain closures, and handing them a main-actor-isolated function
             // would drop its isolation.
             isSelected: { viewModel.isSelected($0) },
+            isHidden: { viewModel.isHidden($0) },
+            sharesNothing: viewModel.sharesNothing,
             onToggle: { viewModel.toggle($0) },
+            onToggleHidden: { viewModel.toggleHidden($0) },
+            onShareNothing: { viewModel.shareNothing($0) },
             onSelectAll: { viewModel.selectAll() },
             onDeselectAll: { viewModel.deselectAll() },
             onImport: {

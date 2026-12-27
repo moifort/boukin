@@ -40,6 +40,8 @@ sealed interface MenuEntry {
         val subtitle: String? = null,
         /** Drawn but idle: a choice already made, as a SwiftUI button `.disabled`. */
         val enabled: Boolean = true,
+        /** False keeps the menu open for a second tap, as SwiftUI's `.menuActionDismissBehavior(.disabled)`. */
+        val dismisses: Boolean = true,
         val action: () -> Unit,
     ) : MenuEntry
 
@@ -84,7 +86,7 @@ fun MenuEntries(entries: List<MenuEntry>, expanded: Boolean, onDismiss: () -> Un
                     },
                     enabled = entry.enabled,
                     onClick = {
-                        onDismiss()
+                        if (entry.dismisses) onDismiss()
                         entry.action()
                     },
                 )

@@ -39,6 +39,10 @@ final class AudibleImportViewModel {
     /// The ASINs the reader ticked.
     private(set) var selected: Set<String> = []
 
+    /// The ASINs the reader keeps from friends, ticked or not: one ticked
+    /// after "Ne rien partager" is not shared either.
+    private(set) var hidden: Set<String> = []
+
     var isConnected: Bool { account != nil }
 
     /// What can still be catalogued — the titles already in the library are shown
@@ -73,12 +77,8 @@ final class AudibleImportViewModel {
         do {
             let connection = try await client.connection()
             account = connection?.account
-            books = connection?.library ?? []
+            replaceLibrary(connection?.library ?? [])
             hasReadLibrary = connection != nil
-            // Everything not already catalogued nor deleted starts ticked: a reader who
-            // opens this wants their library, and unticking a handful beats
-            // ticking three hundred.
-            selected = preselected
         } catch {
             // An expired or revoked device answers here. The connection is shown
             // as gone rather than as broken, because reconnecting is the fix.
@@ -90,6 +90,16 @@ final class AudibleImportViewModel {
             errorMessage = reportError(error)
         }
         isLoading = false
+    }
+
+    /// Everything not already catalogued nor deleted starts ticked: unticking a
+    /// handful beats ticking three hundred. While nothing is shared, a title
+    /// that arrives with this reading is not shared either.
+    private func replaceLibrary(_ library: [ImportableBook]) {
+        let sharedNothing = sharesNothing
+        books = library
+        if sharedNothing { hidden.formUnion(importable.map(\.asin)) }
+        selected = preselected
     }
 
     func startSignIn() async {
@@ -137,6 +147,19 @@ final class AudibleImportViewModel {
 
     func deselectAll() { selected = [] }
 
+    func isHidden(_ book: ImportableBook) -> Bool { hidden.contains(book.asin) }
+
+    func toggleHidden(_ book: ImportableBook) {
+        if hidden.contains(book.asin) { hidden.remove(book.asin) } else { hidden.insert(book.asin) }
+    }
+
+    /// Whether every title still to import is kept from friends.
+    var sharesNothing: Bool {
+        !importable.isEmpty && importable.allSatisfy { hidden.contains($0.asin) }
+    }
+
+    func shareNothing(_ hides: Bool) { hidden = hides ? Set(importable.map(\.asin)) : [] }
+
     /// Catalogues what was ticked. Returns the books created so the library can
     /// refresh itself without a second round trip.
     func importSelected() async -> [Book] {
@@ -145,7 +168,7 @@ final class AudibleImportViewModel {
         errorMessage = nil
         defer { isImporting = false }
         do {
-            let imported = try await client.importBooks(Array(selected))
+            let imported = try await client.importBooks(Array(selected), Array(selected.intersection(hidden)))
             importedCount = imported.count
             return imported
         } catch {
@@ -182,8 +205,7 @@ final class AudibleImportViewModel {
         do {
             let (outcome, synced, library) = try await client.syncNow()
             account = synced
-            books = library ?? []
-            selected = preselected
+            replaceLibrary(library ?? [])
             // Set last: `load()` clears it, and the library above rides the
             // sync's own answer, not a call through it.
             lastSyncOutcome = outcome
@@ -199,6 +221,7 @@ final class AudibleImportViewModel {
             account = nil
             books = []
             selected = []
+            hidden = []
             lastSyncOutcome = nil
             hasReadLibrary = false
         } catch {

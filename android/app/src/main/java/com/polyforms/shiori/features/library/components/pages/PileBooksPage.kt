@@ -100,7 +100,7 @@ fun PileBooksPage(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
         ) {
-            if (genres.size > 1) {
+            if (genres.isNotEmpty()) {
                 fullWidth("pills", contentType = "pills") {
                     Box(Modifier.padding(bottom = 8.dp)) {
                         FilterPills(genres.map { FilterPill(it.name, it.label) }, selectedGenre?.name, { id ->

@@ -1,45 +1,10 @@
-import { gunzipSync } from 'node:zlib'
-import { chunk } from 'lodash-es'
-import type { Month } from '~/domain/shared/types'
 import { config } from '~/system/config/index'
 import { signEs256 } from '~/system/es256'
 import { createLogger } from '~/system/logger'
-import { parseSalesReport, premiumTotals } from './sales-report'
-
-const API_URL = 'https://api.appstoreconnect.apple.com/v1/salesReports'
 
 const logger = createLogger('appstore-connect')
 
-// One day's report; the admin projection keeps its last figure when one does not come.
-const REPORT_TIMEOUT_MS = 20_000
-
 export namespace AppStoreConnect {
-  // What the App Store sold over the month so far, summed from its daily sales
-  // reports (the monthly report only exists once the month has closed). Returns
-  // undefined when the API key is not configured — the caller treats revenue as
-  // simply unavailable. A day with no sales has no report (404) and counts zero.
-  export const monthSales = async (
-    month: Month,
-  ): Promise<{ proceedsEur: number; grossEur: number } | undefined> => {
-    const { ascIssuerId, ascKeyId, ascPrivateKey, ascVendorNumber } = config()
-    if (!ascIssuerId || !ascKeyId || !ascPrivateKey || !ascVendorNumber) return undefined
-
-    const jwt = apiToken(ascIssuerId, ascKeyId, ascPrivateKey)
-    const totals = { proceedsEur: 0, grossEur: 0 }
-    // Bounded parallelism: a full month is ~30 requests, well within Apple's
-    // rate limit, but sequential would flirt with the function's 60s timeout.
-    for (const days of chunk(elapsedDaysOf(month), 10)) {
-      const reports = await Promise.all(days.map((day) => dailyReport(jwt, ascVendorNumber, day)))
-      for (const report of reports) {
-        if (!report) continue
-        const { proceedsEur, grossEur } = premiumTotals(parseSalesReport(report))
-        totals.proceedsEur += proceedsEur
-        totals.grossEur += grossEur
-      }
-    }
-    return totals
-  }
-
   // Shiori's record on App Store Connect, whose TestFlight testers a sign-in is checked against.
   const SHIORI_APP_ID = '6811938144'
 
@@ -78,49 +43,6 @@ export namespace AppStoreConnect {
       next = page.links?.next
     }
     return emails
-  }
-
-  // The days of the month a daily report can exist for: from the 1st through
-  // yesterday (UTC) — today's report is never ready, and a fully elapsed month
-  // contributes every day it had.
-  const elapsedDaysOf = (month: Month): string[] => {
-    const [year, monthIndex] = (month as string).split('-').map(Number) as [number, number]
-    const daysInMonth = new Date(Date.UTC(year, monthIndex, 0)).getUTCDate()
-    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
-    const days: string[] = []
-    for (let day = 1; day <= daysInMonth; day++) {
-      const date = new Date(Date.UTC(year, monthIndex - 1, day))
-      if (date > yesterday) break
-      days.push(`${month}-${String(day).padStart(2, '0')}`)
-    }
-    return days
-  }
-
-  // One day's SALES SUMMARY report, gunzipped to its TSV. Apple answers 404 for
-  // a day with no sales (and for a report not generated yet) — that is a zero,
-  // not an error. Anything else unexpected is: the caller keeps its last figure.
-  const dailyReport = async (
-    jwt: string,
-    vendorNumber: string,
-    day: string,
-  ): Promise<string | undefined> => {
-    const params = new URLSearchParams({
-      'filter[frequency]': 'DAILY',
-      'filter[reportDate]': day,
-      'filter[reportType]': 'SALES',
-      'filter[reportSubType]': 'SUMMARY',
-      'filter[vendorNumber]': vendorNumber,
-    })
-    const response = await fetch(`${API_URL}?${params}`, {
-      headers: { authorization: `Bearer ${jwt}` },
-      signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
-    })
-    if (response.status === 404) return undefined
-    if (!response.ok) {
-      logger.error('salesReports request failed', { day, status: response.status })
-      throw new Error(`App Store Connect salesReports answered ${response.status}`)
-    }
-    return gunzipSync(Buffer.from(await response.arrayBuffer())).toString('utf8')
   }
 
   // A short-lived App Store Connect API token: ES256 over the issuer and key

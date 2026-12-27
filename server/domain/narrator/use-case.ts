@@ -1,11 +1,11 @@
 import { match } from 'ts-pattern'
-import { AdminCommand } from '~/domain/admin/command'
 import {
   heartedOnly,
   inActivityOrder,
   inAuthorOrder,
   inNameOrder,
   inPageOrder,
+  inPresenceOrder,
   isPortraitWorthSeeking,
   standaloneBooksOf,
 } from '~/domain/author/business-rules'
@@ -36,9 +36,6 @@ import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import type { Language } from '~/domain/shared/language'
 import { pageAfter } from '~/domain/shared/page'
 import type { UserId } from '~/domain/shared/types'
-import { createLogger } from '~/system/logger'
-
-const logger = createLogger('narrator')
 
 /** A narrator as their page draws them: what the library says, their face,
  *  and the reader's own heart on them, apart from the hearts their recordings
@@ -108,6 +105,17 @@ export namespace NarratorUseCase {
       0,
       limit,
     )
+    return withFaces(narrators, await NarratorQuery.favoriteKeys(userId))
+  }
+
+  /** The narrators the library holds the most recordings of, as many as
+   *  `limit`, with their faces: whom Découvrir offers to heart. */
+  export const mostHeld = async (userId: UserId, limit: number): Promise<FollowedNarrator[]> => {
+    const [books, opinions] = await Promise.all([
+      BookQuery.shelf(userId),
+      SeriesOpinionQuery.all(userId),
+    ])
+    const narrators = inPresenceOrder(shelvedNarratorsOf(books, opinions)).slice(0, limit)
     return withFaces(narrators, await NarratorQuery.favoriteKeys(userId))
   }
 
@@ -248,16 +256,12 @@ export namespace NarratorUseCase {
     shelved: ShelvedNarrator<Book>,
     language: Language,
   ): Promise<Narrator> => {
-    const { narrator, usage } = await NarratorCommand.recordingsFromWeb(
+    const { narrator } = await NarratorCommand.recordingsFromWeb(
       known,
       shelved.key,
       known?.name ?? shelved.name,
       language,
     )
-    if (usage)
-      await AdminCommand.recordCatalogueUsage(usage).catch((error) =>
-        logger.warn('AI usage not recorded', { error }),
-      )
     return narrator
   }
 
@@ -298,18 +302,12 @@ export namespace NarratorUseCase {
     shelved: ShelvedNarrator<Book>,
     language: Language,
   ): Promise<Narrator> => {
-    const { narrator, usage } = await NarratorCommand.catalogueFromWeb(
+    const { narrator } = await NarratorCommand.catalogueFromWeb(
       known,
       shelved.key,
       shelved.name,
       language,
     )
-    // Telemetry: the catalogue is already built, so a failed counter write is
-    // logged rather than turned into an error the reader has to read.
-    if (usage)
-      await AdminCommand.recordCatalogueUsage(usage).catch((error) =>
-        logger.warn('AI usage not recorded', { error }),
-      )
     return narrator
   }
 }

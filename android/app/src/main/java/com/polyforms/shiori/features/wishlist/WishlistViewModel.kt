@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.shared.pills
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,9 +54,9 @@ class WishlistViewModel(private val client: WishlistClient, private val scope: C
     /** Marks the latest load: the list asked for before an edition was added never replaces the one asked for after. */
     private var generation = 0
 
-    /** The genre pills: the genres the list holds, books wished for and editions awaited alike. One alone offers none. */
+    /** The genre pills: the genres the list holds, books wished for and editions awaited alike. One alone offers none, unless picked. */
     val genres: List<BookGenre>
-        get() = wishlist.genres.takeIf { it.size > 1 } ?: emptyList()
+        get() = wishlist.genres.pills(genre)
 
     /** The list narrowed to the genre picked. */
     val shown: Wishlist get() = wishlist.narrowed(null, genre)

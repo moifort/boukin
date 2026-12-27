@@ -77,7 +77,8 @@ struct GenreInsights: Codable, Sendable {
     let longest: LongestRecord?
     let fastest: FastestRecord?
     let mostDropped: DroppedRecord?
-    /// The genres of the closed list never read, those on the pile first.
+    /// The genres never read that open on something, six at most: those on the
+    /// pile first, then those a store chart answers for.
     let unexplored: [Unexplored]
 }
 
@@ -120,14 +121,7 @@ extension GenreInsights {
             .init(genre: .travel, pileCount: 1),
             .init(genre: .romance, pileCount: 0),
             .init(genre: .humor, pileCount: 0),
-            .init(genre: .drama, pileCount: 0),
-            .init(genre: .biography, pileCount: 0),
             .init(genre: .history, pileCount: 0),
-            .init(genre: .science, pileCount: 0),
-            .init(genre: .selfHelp, pileCount: 0),
-            .init(genre: .business, pileCount: 0),
-            .init(genre: .art, pileCount: 0),
-            .init(genre: .cooking, pileCount: 0),
         ]
     )
 
@@ -143,8 +137,7 @@ extension GenreInsights {
         longest: nil,
         fastest: nil,
         mostDropped: nil,
-        unexplored: BookGenre.allCases
-            .filter { $0 != .fantasy && $0 != .other }
+        unexplored: [.scienceFiction, .horror, .crime, .romance, .historicalFiction, .literaryFiction]
             .map { .init(genre: $0, pileCount: 0) }
     )
 }

@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.news.components.organisms
 
+import com.polyforms.shiori.shared.components.molecules.AddMenuLeaving
+import com.polyforms.shiori.shared.components.molecules.Hiding
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +125,7 @@ fun NewsCardRow(items: List<NewsShelfItem>, wished: NewsWishes = NewsWishes(), o
                 flingBehavior = rememberSnapFlingBehavior(state),
             ) {
                 items(items, key = { it.id }) { item ->
-                    NewsLargeCard(item, Modifier.width(width), wished.isWished(item), wished, NewsLargeCardMetrics.height(items), onAction)
+                    NewsLargeCard(item, Modifier.width(width).animateItem(), wished.isWished(item), wished, NewsLargeCardMetrics.height(items), onAction)
                 }
             }
         }
@@ -218,8 +220,9 @@ fun NewsLargeCard(
  * The foot of a large card: "+ Ajouter", the one button every book page shares, and for a prize
  * or a discovery the closed eye. Its menu holds a section per format — the pile, the books read,
  * the wish list, the edition to await; the action chosen is said in its place, a second tap taking it
- * back. The eye turns the card black and white; a second tap, or the greyed "+ Ajouter", brings
- * the colour back.
+ * back. The eye turns the card black and white in one tap, « Masqué » draining until it leaves, in
+ * the room "+ Ajouter" gave up; a second brings the colour back. A choice made of "+ Ajouter" does
+ * the same the other way: the eye leaves, the capsule fills, then the card goes.
  */
 @Composable
 fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishes = NewsWishes(), onAction: (NewsAction) -> Unit) {
@@ -245,27 +248,33 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
         is NewsCard.Friend -> card.move.lead.wishableFormats ?: listOf(ReleaseFormat.BOOK)
         is NewsCard.Upcoming, is NewsCard.Released -> listOf(ownFormat)
     }
+    val isLeaving = wishes.isTakenHere(card)
+    val hiding = Hiding { onAction(NewsAction.Hide(card)) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        AddMenuButton(
-            bookAddMenu(
-                formats,
-                owned = false,
-                awaitable = awaitable,
-                wished = false,
-                onAdd = { status, format -> onAction(NewsAction.Add(card, status, format)) },
-                onWish = { onAction(NewsAction.Wish(card, it)) },
-                onAwait = { onAction(NewsAction.AwaitEdition(card, it)) },
-                wishable = wishable,
-            ),
-            done = done,
-            isTurnedDown = isTurnedDown,
-            onReconsider = { onAction(NewsAction.Reconsider(card)) },
-            onUndo = if (done == TakenState.Owned) null else ({ onAction(NewsAction.Undo(card, isWished)) }),
-        )
+        AddMenuLeaving(!isTurnedDown) {
+            AddMenuButton(
+                bookAddMenu(
+                    formats,
+                    owned = false,
+                    awaitable = awaitable,
+                    wished = false,
+                    onAdd = { status, format -> onAction(NewsAction.Add(card, status, format)) },
+                    onWish = { onAction(NewsAction.Wish(card, it)) },
+                    onAwait = { onAction(NewsAction.AwaitEdition(card, it)) },
+                    wishable = wishable,
+                ),
+                done = done,
+                refusals = wishes.refusals(card),
+                onUndo = if (done == TakenState.Owned) null else ({ onAction(NewsAction.Undo(card, isWished)) }),
+                leaving = if (isLeaving) hiding else null,
+            )
+        }
         if (card.isDismissable) {
-            val locked = done != null && !isTurnedDown
-            NotInterestedToggle(isTurnedDown, Modifier.graphicsLayer { alpha = if (locked) 0.45f else 1f }) { turnDown ->
-                if (!locked) onAction(if (turnDown) NewsAction.Dismiss(card) else NewsAction.Reconsider(card))
+            AddMenuLeaving(!isLeaving) {
+                val locked = done != null && !isTurnedDown
+                NotInterestedToggle(isTurnedDown, Modifier.graphicsLayer { alpha = if (locked) 0.45f else 1f }, hiding = hiding) { turnDown ->
+                    if (!locked) onAction(if (turnDown) NewsAction.Dismiss(card) else NewsAction.Reconsider(card))
+                }
             }
         }
     }
@@ -320,6 +329,6 @@ private fun initials(name: String?): String =
 private fun NewsLargeCardPreview() = PreviewSurface(dark = true) {
     val shelves = NewsFixtures.agenda().shelves
     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        (shelves.loves + shelves.series).take(3).forEach { NewsLargeCard(it, Modifier.fillMaxWidth()) {} }
+        (shelves.liked + shelves.series).take(3).forEach { NewsLargeCard(it, Modifier.fillMaxWidth()) {} }
     }
 }

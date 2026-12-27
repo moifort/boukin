@@ -39,173 +39,6 @@ input AcclaimedBookReleaseInput {
 }
 
 """
-What the bill says one day cost the project, credits (the free tier) included.
-"""
-type AdminDailyCost {
-  """The usage day, UTC, e.g. `"2026-10-03"`"""
-  day: Day!
-
-  """The Gemini API that day, tokens and grounded searches, e.g. `0.83`"""
-  geminiEur: Eur!
-
-  """Every other service of the project that day, e.g. `0.04`"""
-  infraEur: Eur!
-}
-
-"""How many sessions GA4 counted on one day."""
-type AdminDailySessions {
-  """The day, e.g. `"2026-10-03"`"""
-  day: Day!
-
-  """Sessions that day, e.g. `14`"""
-  sessions: Int!
-}
-
-"""
-The app's month, for the admin screen: what it costs (the bill, day by day), what it brings in (App Store sales), who is here and who came (accounts, subscribers), and how much the app is used (GA4 sessions).
-
-The bill, the sessions, the accounts, the subscribers and the revenue come from a projection a scheduler refreshes daily — `refreshedAt` says when, and is null until it has run once. The Gemini call counters (scans, cache hits, searches) are live.
-"""
-type AdminMetrics {
-  """
-  Scan requests served from the cover cache this month, at no cost, e.g. `4`
-  """
-  cacheHits: Int!
-
-  """
-  The catalogue steps' token consumption this month, sagas and authors alike. Runs only for a saga or an author nobody has catalogued yet, so it is the line that spikes on a new author.
-  """
-  catalogue: AiTokenUsage!
-
-  """
-  This month's bill; null while the billing export is not configured or has not answered this month.
-  """
-  costs: AdminMonthCosts
-
-  """
-  The Découvrir tab's token consumption this month: each reader's weekly suggestions, the award lists shared per genre, and the release dates of followed sagas and authors.
-  """
-  discovery: AiTokenUsage!
-
-  """
-  The web-grounded enrichment step's token consumption this month. Skipped when the cover was not recognized.
-  """
-  enrichment: AiTokenUsage!
-
-  """
-  Subscriptions that began this month, a free trial included, whether or not they are still active, e.g. `2`
-  """
-  newPremium: Int!
-
-  """Of them, how many completed it this month, e.g. `6`"""
-  newUsers: Int!
-
-  """Active Premium subscribers right now, e.g. `5`"""
-  premiumTotal: Int!
-
-  """
-  Active Premium subscribers still in their free trial, who have paid nothing yet, e.g. `2`. Counted within `premiumTotal`; 0 on metrics refreshed before trials were told apart.
-  """
-  premiumTrial: Int!
-
-  """
-  When the daily projection last ran, e.g. `"2026-09-20T04:00:00.000Z"`; null before its first run.
-  """
-  refreshedAt: DateTime
-
-  """This month's App Store gross (what customers paid), e.g. `17.9`"""
-  revenueGrossEur: Eur
-
-  """
-  This month's App Store net proceeds (what Apple pays out), e.g. `12.4`; null while the App Store Connect key is not configured or has never answered.
-  """
-  revenueProceedsEur: Eur
-
-  """Scans that really reached Gemini this month, e.g. `37`"""
-  scans: Int!
-
-  """
-  Google searches run this month, e.g. `812` — the line the Gemini bill turns on once the free monthly allowance is spent.
-  
-  Counted by the app, not billed: Gemini does not always report the searches it ran while thinking, and a grounded call that reports none is counted as one.
-  """
-  searches: Int!
-
-  """
-  This month's sessions per day, in day order; null while GA4 is not configured or has not answered this month.
-  """
-  sessions: [AdminDailySessions!]
-
-  """How many accounts completed onboarding, e.g. `42`"""
-  totalUsers: Int!
-
-  """
-  The cover-reading step's token consumption this month. Runs on every scan.
-  """
-  vision: AiTokenUsage!
-}
-
-"""
-The month's bill so far, read from the billing export: what AI Studio's Spend page shows for Gemini, and the rest of the project as infrastructure.
-
-The export runs about a day behind, so `billedThrough` is usually yesterday or the day before, and today is never in it.
-"""
-type AdminMonthCosts {
-  """
-  The last day the export has reached, e.g. `"2026-10-03"`; null before any.
-  """
-  billedThrough: Day
-
-  """
-  The projection against last month, as a ratio: `0.12` is 12 % more, `-0.3` 30 % less. Null without a projection or a previous month.
-  """
-  changeVsPreviousMonth: Float
-
-  """One entry per billed day, in day order. A day with no line is absent."""
-  days: [AdminDailyCost!]!
-
-  """The month's Gemini API bill so far, e.g. `4.12`"""
-  geminiEur: Eur!
-
-  """The month's infrastructure bill so far, e.g. `0.95`"""
-  infraEur: Eur!
-
-  """
-  Last month's whole bill, e.g. `46.8`; null when the export does not hold all of it.
-  """
-  previousMonthEur: Eur
-
-  """
-  The whole month at the daily average of the days billed so far, e.g. `52.4`; null until a first day is billed.
-  """
-  projectedEur: Eur
-
-  """Both together, e.g. `5.07`"""
-  totalEur: Eur!
-}
-
-"""
-What one Gemini step consumed this month, in tokens as the API reported them.
-
-Thinking tokens are listed apart from plain output because they bill at the output rate and are the largest line on a scan.
-"""
-type AiTokenUsage {
-  """Visible output tokens (the structured answer), e.g. `250`"""
-  outputTokens: Int!
-
-  """Input tokens (the cover photo, the prompt), e.g. `2600`"""
-  promptTokens: Int!
-
-  """
-  Google searches this step ran, billed one by one on top of the tokens, e.g. `2`. Always `0` for the cover step, which is deliberately not grounded.
-  """
-  searches: Int!
-
-  """Reasoning tokens, billed at the output rate, e.g. `1500`"""
-  thinkingTokens: Int!
-}
-
-"""
 An alert the reader can switch off; every one starts on. Each says something new for the reader: a book coming out, the month’s discoveries made, a book a friend recommends, or a friend of a friend inviting them.
 """
 enum AlertKind {
@@ -978,7 +811,7 @@ type AwaitedEdition {
   authors: [AuthorName!]! @deprecated(reason: "Read `release`, which the list and the page draw alike.")
 
   """
-  Once out, when it became one the reader could have: the latest of the day it was awaited, its day of release and the alert that announced it. What the wishlist’s « Récemment disponibles » orders it by. Null while it is not out.
+  Once out, when it became one the reader could have: the latest of the day it was awaited, its day of release and the alert that announced it. What the wishlist’s « Disponibles » orders it by. Null while it is not out.
   """
   availableSince: DateTime
 
@@ -1942,6 +1775,11 @@ type DashboardBook {
 
   """A recording's length in minutes. Null on anything but an audiobook."""
   durationMinutes: Int
+
+  """
+  Whether the book is one of the favourites. Only on the books of `readingYears` and `friendStatistics`, whose enlarged year draws a heart. Null elsewhere.
+  """
+  favorite: Boolean
   finishedAt: DateTime
   format: BookFormat!
 
@@ -2054,6 +1892,11 @@ input DetectedBookInput {
   """
   coverUrl: CoverUrl
   format: BookFormat
+
+  """
+  Whether the reader keeps this book from their friends, from the moment it is catalogued. Absent, it is shared.
+  """
+  hidden: Boolean
   language: BookLanguage
   media: [BookMedium!]
   publisher: Publisher
@@ -2279,7 +2122,7 @@ type FeedEvent {
   language: BookLanguage
 
   """
-  On a recommendation: whether it still leads the headlines — not added, wished for or turned down, and sent within thirty days. False on every other event.
+  On a recommendation: whether it still leads the headlines — not added, wished for, awaited or turned down, and sent within thirty days. False on every other event.
   """
   putForward: Boolean!
 
@@ -3227,7 +3070,7 @@ type GenreInsights {
   tasteMap: [GenreTaste!]!
 
   """
-  The genres never finished, OTHER aside, those waiting on the pile first.
+  The genres never finished that open on something, six at most, OTHER aside: those waiting on the pile first, then those whose store chart acclaims at least five books the reader does not hold. Two genres one store chart answers for are never both listed.
   """
   unexplored: [UnexploredGenre!]!
 }
@@ -3296,6 +3139,10 @@ scalar GiftMessage
 
 """What the reader decided on the preview."""
 input GoodreadsChoicesInput {
+  """
+  The keys of the rows whose book the reader does not share: catalogued hidden from friends from the start. Ignored for a row that becomes a wish or completes a book already held. Absent, every book is shared.
+  """
+  hidden: [String!]
   keepDates: Boolean!
   keepRatings: Boolean!
 
@@ -3942,7 +3789,12 @@ type LibraryShelves {
   """
   The sagas of "Coups de cœur": those the reader hearted holding a book of the view, the one shelved last first, set aside or not. Reads those catalogues in one getAll.
   """
-  lovedSeries: [FollowedSeries!]!
+  lovedSeries(
+    """
+    Only the sagas the reader may send somebody, for a list written into a message: one whose every volume is marked "do not share" left out.
+    """
+    shareable: Boolean
+  ): [FollowedSeries!]!
 
   """
   Who reads the view’s recordings, the one shelved last first, a dozen at most, with their faces: their entries in one getAll. Empty when the view holds no audiobook.
@@ -4040,9 +3892,9 @@ type Me {
   homePrompts: [HomePrompt!]!
 
   """
-  Whether this account may open the in-app admin screen (`adminMetrics`). Set by hand on the profile document, false for everyone else.
+  Whether this account may open the in-app admin screen, which is gone: always false.
   """
-  isAdmin: Boolean!
+  isAdmin: Boolean! @deprecated(reason: "The admin screen is gone: nothing replaces it.")
 
   """Convenience flag the app routes on: true once onboarding is done."""
   onboardingCompleted: Boolean!
@@ -4052,6 +3904,29 @@ type Me {
 
   """The Firebase Auth user id, also the id of the profile document."""
   userId: UserId!
+}
+
+"""
+Whom the reader could heart while they have no favourite, for Découvrir to offer the hearts in the place of the news they would bring.
+"""
+type MissingFavorites {
+  """
+  The authors the library holds the most books of, first the most held. Empty once one author has a heart, or when the library names none.
+  """
+  authors: [FollowedAuthor!]!
+
+  """
+  The cover the authors’ card is coloured by, a book of the first of them. Null when none of their books has a cover.
+  """
+  authorsCoverUrl: CoverUrl
+
+  """
+  The narrators the library holds the most recordings of, first the most held. Empty once one narrator has a heart, or when no recording names one.
+  """
+  narrators: [FollowedNarrator!]!
+
+  """The cover the narrators’ card is coloured by, as `authorsCoverUrl`."""
+  narratorsCoverUrl: CoverUrl
 }
 
 """
@@ -4077,6 +3952,14 @@ type MonthPages {
 Découvrir’s discoveries of the month: books chosen for the reader by Claude from their hearts and stars, each with why.
 """
 type MonthlyDiscoveries {
+  """
+  How many books the library still lacks for a selection to be made, read or not: ten for an empty one, 0 once it holds ten. The app counts them down on the home page.
+  """
+  booksNeeded: Int!
+
+  """How many books a library holds before a selection is made from it."""
+  booksRequired: Int!
+
   """`YYYY-MM`: the month the line is titled after."""
   month: String!
 
@@ -4502,6 +4385,11 @@ type Mutation {
   importAudibleBooks(
     """The ASINs to catalogue, from `audibleLibrary`."""
     asins: [AudibleAsin!]!
+
+    """
+    Those among `asins` the reader does not share: catalogued hidden from friends from the start. Absent, every book is shared.
+    """
+    hiddenAsins: [AudibleAsin!]
   ): [Book!]!
 
   """
@@ -4526,6 +4414,11 @@ type Mutation {
   importKindleLibrary(
     """The ASINs to catalogue, from `kindleLibrary`."""
     asins: [KindleAsin!]!
+
+    """
+    Those among `asins` the reader does not share: catalogued hidden from friends from the start. Absent, every book is shared.
+    """
+    hiddenAsins: [KindleAsin!]
   ): [Book!]!
 
   """
@@ -4981,7 +4874,7 @@ type Mutation {
   unregisterDevice(token: DeviceToken!): NotificationSettings!
 
   """
-  Correct a record the scan got wrong. Omitted fields are left alone; an optional field passed as null is cleared. BAD_USER_INPUT when `series` names a saga the reader does not hold and the book has no author to key it with, or when a reading date is in the future, is one the status does not carry, or two typed together are out of order. A typed date that contradicts a stored one is kept, and the stored ones follow it: added, started, finished stay in order.
+  Correct a record the scan got wrong. Omitted fields are left alone; an optional field passed as null is cleared. BAD_USER_INPUT when `series` names a saga the reader does not hold and the book has no author to key it with, or when a reading date is in the future, is one the status does not carry, or two typed together are out of order. A typed date that contradicts a stored one is kept, and the stored ones follow it: added, started, finished stay in order. COVER_NOT_AN_IMAGE, with nothing written, when `coverUrl` does not serve an image.
   """
   updateBook(id: BookId!, input: BookEditInput!): Book!
 
@@ -5360,16 +5253,14 @@ enum PushEnvironment {
 
 type Query {
   """
-  Découvrir’s « Populaires »: the books the store charts of the genres the reader reads most acclaim — 4.6 stars or more from at least 300 readers, the book itself, no later volume — in the app’s language, that the reader neither keeps nor turned down, one genre after the other, ten at most. Empty when the reader reads no genre enough.
-  """
-  acclaimedBooks: [AcclaimedBook!]!
-
-  """
-  The app's monthly economics: costs, revenue, users and subscribers.
+  Découvrir’s « Populaires »: the books the store charts of the genres the reader reads most acclaim — rated 4.5 stars or more by enough readers, the book itself, no later volume — in the app’s language, that the reader neither keeps nor turned down, one genre after the other, ten at most. Empty when the reader reads no genre enough.
   
-  Reserved for administrator accounts (see `me.isAdmin`); anyone else is refused with `FORBIDDEN`.
+  With a genre: the books its own chart acclaims, twenty at most, whether or not the reader reads it. Empty for a genre no chart answers for.
   """
-  adminMetrics: AdminMetrics!
+  acclaimedBooks(
+    """One genre’s chart, for its page, rather than the reader’s own genres."""
+    genre: Genre
+  ): [AcclaimedBook!]!
 
   """
   The reader's Audible connection, or null when there is none.
@@ -5421,8 +5312,15 @@ type Query {
 
   """
   The novels the latest ceremony of each literary award crowned, one section per genre the reader reads most — three at most, the most read first — in one format, with where their edition stands in the app’s language. A novel two genres’ awards crowned is in one section only: the genre whose own award crowned it, else the one read most. Empty when the reader reads no genre with awards enough.
+  
+  With a genre: its section alone, whether or not the reader reads it, or nothing.
   """
-  awardSections(format: ReleaseFormat!): [AwardSection!]!
+  awardSections(
+    format: ReleaseFormat!
+
+    """One genre’s awards, for its page, rather than the reader’s own genres."""
+    genre: Genre
+  ): [AwardSection!]!
 
   """
   One book of the reader library. Null when they do not own it.
@@ -5714,6 +5612,11 @@ type Query {
   friends: [Friend!]!
 
   """
+  The books the reader’s friends liked, hearted (`LOVED`) or given four stars or more (`FINISHED`, with their stars), the latest verdict first: ten at most, in a single page. Each story once, no friend filling the list, and never a book the reader holds or one a friend keeps to themselves.
+  """
+  friendsLiked: FeedPage!
+
+  """
   The friends’ page: what the chosen friends are reading, have liked, have finished and mean to read, each rail every chosen friend’s books together, the most recent first.
   
   No `friendIds`, or an empty list, means every friend. An id that is not a friend is left out, so a stranger’s shelf never comes through. A book marked "do not share" appears nowhere here.
@@ -5842,6 +5745,11 @@ type Query {
     """
     loved: Boolean @deprecated(reason: "The Library tab has no favourites view any more: \"Coups de cœur\" is `favorite`.")
 
+    """
+    Only the books the reader may send somebody, for a list written into a message: those marked "do not share" left out. Ordered in memory from the library scan.
+    """
+    shareable: Boolean
+
     """Keep only books in this status. Omit for the whole library."""
     status: ReadingStatus
 
@@ -5878,6 +5786,11 @@ type Query {
   Asked at each launch: an account older than its language field takes the language the app is shown in (`Accept-Language`), once. An account that holds one keeps it.
   """
   me: Me!
+
+  """
+  Whom the reader could heart among the authors and the narrators their library holds, while no author, or no narrator, has a heart: the favourites’ news stay empty until then.
+  """
+  missingFavorites: MissingFavorites!
 
   """
   The discoveries of the month: the books chosen for the reader from their hearts, stars, drops and dismissals, each with why, in one format and the app’s language.
@@ -6094,7 +6007,7 @@ type Query {
   readingYears(timeZone: TimeZone!): [ReadingYear!]!
 
   """
-  The books friends recommended to the reader that the home screen leads with, the latest first: sent within thirty days, neither added, wished for nor turned down. Every one, whatever became of it, is also in `newsFeed` as a `RECOMMENDED` event.
+  The books friends recommended to the reader that the home screen leads with, the latest first: sent within thirty days, neither added, wished for, awaited nor turned down. Every one, whatever became of it, is also in `newsFeed` as a `RECOMMENDED` event.
   """
   receivedRecommendations: [ReceivedRecommendation!]!
 
@@ -6152,6 +6065,11 @@ type Query {
   A root query rather than a field on `Series`: the catalogue holds no reference to any reader, and it must stay that way.
   """
   seriesOpinion(seriesId: SeriesId!): SeriesOpinion
+
+  """
+  The lists the reader may send a friend, the empty ones left out, and what the thumbnail of each draws. No book marked "do not share" is in them. The library is the scan the request shares; the gifts read the wishes, the releases of the latest nine, and every edition awaited with its release. Nothing calls a paid service.
+  """
+  shareLists: [ShareList!]!
 
   """
   Look up published covers for a batch of books detected on a shelf photo, in the same order as the input list (null when no free catalogue has one). Free catalogues only (BnF, Open Library, Laguna, Amazon, ePagine) — nothing billed. Called progressively while the reader reviews the checklist so detection never waits on cover sources.
@@ -6438,7 +6356,7 @@ type Release {
   state: AwaitedState!
 
   """
-  Where to get it: the recording’s page on the reader’s Audible store, which the Audible app opens on the title, once the store of its language confirmed it, nothing before; the printed edition’s page on Amazon once its ISBN is known, nothing before. Null until the edition is found.
+  Where to get it: the recording’s page on the reader’s Audible store, which the Audible app opens on the title, once the store of its language confirmed it, nothing before; the printed edition’s page on Amazon once its ISBN is known, from its watch or, once it is out, from its page’s description.
   """
   storeUrl: String
   subgenres: [Subgenre!]!
@@ -6661,6 +6579,11 @@ type ScanResult {
   Who posted the image, when it is a screenshot of a social network or a video platform: the handle as shown (`@lecturesdelea`) or the channel. Null on a plain cover photo and when it was not legible. The app offers it as the recommender.
   """
   postedBy: PersonName
+
+  """
+  The network the screenshot was posted on, which the app draws beside `postedBy`. Null without `postedBy` and when the interface did not tell.
+  """
+  postedOn: SocialPlatform
 
   """
   What readers make of the book, as Amazon rates its most rated edition — a recording as Audible’s listeners rate it. Capped at 1.5 s so a slow store never stalls a scan; new clients ask `publicRating` after opening the review.
@@ -6937,6 +6860,41 @@ input SeriesVolumeInput {
 
   """Null for an unnumbered work"""
   volume: VolumeNumber
+}
+
+"""A list the reader sends a friend, as a message. Never empty."""
+type ShareList {
+  """The nine books its thumbnail draws at most, those with a cover first."""
+  books: [SharedBook!]!
+
+  """How many books it holds, the ones not drawn included."""
+  count: Count!
+  kind: ShareListKind!
+}
+
+"""
+The lists a reader sends a friend, in the order "À partager" draws them.
+"""
+enum ShareListKind {
+  """"Idées cadeaux": the wishes, and the editions awaited that are out."""
+  GIFT_IDEAS
+
+  """"Coups de cœur", the latest shelved first."""
+  LOVED
+
+  """
+  "En 12 mois": the books read over the last twelve months, best rated first.
+  """
+  READ_LAST_YEAR
+}
+
+"""A book of a list to share, as its thumbnail draws it."""
+type SharedBook {
+  coverUrl: String
+
+  """Its own stars, never those of its saga. Null for a gift idea."""
+  rating: StarRating @deprecated(reason: "since 1.5 (2026-12-26): a list is sent as a message alone, no image draws the stars.")
+  title: BookTitle! @deprecated(reason: "since 1.5 (2026-12-26): a list is sent as a message alone, no image names its books.")
 }
 
 """

@@ -55,6 +55,10 @@ export type GoodreadsChoices = {
   keepReviews: boolean
   /** Uncertain rows the reader said are the book they already hold. */
   sameBooks: readonly string[]
+  /** The keys of the rows whose book the reader does not share. Only for a row
+   *  that becomes a book: a wish has no such mark, and a held record keeps its
+   *  own. */
+  hidden?: readonly string[]
 }
 
 /** How a row stands against the library it would join. */

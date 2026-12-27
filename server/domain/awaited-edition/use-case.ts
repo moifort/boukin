@@ -1,4 +1,3 @@
-import { AdminCommand } from '~/domain/admin/command'
 import {
   accountBehind,
   alertIsDue,
@@ -125,7 +124,7 @@ export namespace AwaitedEditionUseCase {
     appLanguage: Language,
   ): Promise<ReleaseFormat[][]> => {
     const keys = books.map((book) => editionWatchKeyOf(book, 'audiobook', appLanguage))
-    const releases = keys.length ? await ReleaseQuery.byKeys([...new Set(keys)]) : new Map()
+    const releases = keys.length ? await ReleaseQuery.sparseByKeys([...new Set(keys)]) : new Map()
     return books.map((book, index) =>
       wishableFormatsOfBook(book, appLanguage, watchOf(releases.get(keys[index]))?.found),
     )
@@ -720,18 +719,12 @@ const searchedOnTheWeb = async (
   previous: EditionWatch | undefined,
   now: Date,
 ): Promise<FoundEdition | undefined> => {
-  const { value, usage } = await generate<EditionOutput>({
+  const { value } = await generate<EditionOutput>({
     step: 'awaited-edition',
     parts: [{ text: editionPrompt(seed, todayOf(now)) }],
     responseSchema: EDITION_SCHEMA,
     grounded: true,
   })
-  if (usage)
-    try {
-      await AdminCommand.recordDiscoveryUsage(usage)
-    } catch (error) {
-      logger.warn('edition usage not recorded', { error })
-    }
   const raw = editionFrom(value)
   if (!raw) return previous?.found
   return seed.format === 'audiobook'

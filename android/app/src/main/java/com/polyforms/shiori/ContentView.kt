@@ -43,6 +43,7 @@ import com.polyforms.shiori.features.series.SeriesRequest
 import com.polyforms.shiori.features.news.NewsScreen
 import com.polyforms.shiori.shared.DataChanges
 import com.polyforms.shiori.shared.PushRegistrar
+import com.polyforms.shiori.shared.collectOnce
 import androidx.compose.runtime.LaunchedEffect
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.platform.FloatingTabBar
@@ -163,9 +164,7 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
     val player = LocalAudiblePlayer.current
     val presentation = LocalPlayerPresentation.current
     LaunchedEffect(router) {
-        MainActivity.widgetRoutes.collect { route ->
-            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-            MainActivity.widgetRoutes.resetReplayCache()
+        MainActivity.widgetRoutes.collectOnce { route ->
             router.homeRoute = null
             presentation?.isOpen = false
             when {
@@ -199,15 +198,11 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         }
         PushRegistrar.refreshRegistration()
     }
-    LaunchedEffect(Unit) { PushRegistrar.openNews.collect { router.selectedTab = TabSelection.NEWS } }
+    LaunchedEffect(Unit) { PushRegistrar.openNews.collectOnce { router.selectedTab = TabSelection.NEWS } }
     LaunchedEffect(Unit) { PushRegistrar.openLibrary.collect { router.selectedTab = TabSelection.LIBRARY } }
     var goodreadsFile by remember { mutableStateOf<android.net.Uri?>(null) }
     LaunchedEffect(Unit) {
-        MainActivity.goodreadsFiles.collect {
-            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-            MainActivity.goodreadsFiles.resetReplayCache()
-            goodreadsFile = it
-        }
+        MainActivity.goodreadsFiles.collectOnce { goodreadsFile = it }
     }
     goodreadsFile?.let { file ->
         com.polyforms.shiori.shared.platform.FullScreenCover(onDismiss = { goodreadsFile = null }) {
@@ -215,11 +210,7 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         }
     }
     LaunchedEffect(Unit) {
-        MainActivity.invitations.collect {
-            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-            MainActivity.invitations.resetReplayCache()
-            router.invitation = InvitationRequest(it)
-        }
+        MainActivity.invitations.collectOnce { router.invitation = InvitationRequest(it) }
     }
     val contentTabs = listOf(TabSelection.HOME, TabSelection.LIBRARY, TabSelection.NEWS, TabSelection.FRIENDS)
     val backdrop = com.polyforms.shiori.shared.components.styles.rememberBackdrop()

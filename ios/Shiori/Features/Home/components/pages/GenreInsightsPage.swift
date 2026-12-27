@@ -4,14 +4,17 @@ import SwiftUI
 /// years can still be loading or only hold a few years of covers.
 struct GenreInsightsPage: View {
     let insights: GenreInsights
+    /// A genre to explore tapped: its page.
+    let onExplore: (BookGenre) -> Void
     private let byGenre: [BookGenre: [Book]]
     private let byFormat: [BookFormat: [Book]]
 
     @State private var percentages = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(insights: GenreInsights, books: [Book] = []) {
+    init(insights: GenreInsights, books: [Book] = [], onExplore: @escaping (BookGenre) -> Void) {
         self.insights = insights
+        self.onExplore = onExplore
         byGenre = Dictionary(grouping: books, by: { $0.genre ?? .other })
         byFormat = Dictionary(grouping: books, by: \.format)
     }
@@ -51,7 +54,7 @@ struct GenreInsightsPage: View {
                 }
                 if !insights.unexplored.isEmpty {
                     section("À explorer") {
-                        UnexploredGenresCard(unexplored: insights.unexplored)
+                        UnexploredGenresCard(unexplored: insights.unexplored, onOpen: onExplore)
                     }
                 }
             }
@@ -115,12 +118,12 @@ struct ReadingFigures {
 
 #Preview("Library") {
     NavigationStack {
-        GenreInsightsPage(insights: .preview, books: ReadingYear.preview.flatMap(\.books))
+        GenreInsightsPage(insights: .preview, books: ReadingYear.preview.flatMap(\.books)) { _ in }
     }
 }
 
 #Preview("First book") {
     NavigationStack {
-        GenreInsightsPage(insights: .firstBook)
+        GenreInsightsPage(insights: .firstBook) { _ in }
     }
 }

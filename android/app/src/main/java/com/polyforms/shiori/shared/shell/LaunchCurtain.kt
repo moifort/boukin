@@ -1,5 +1,7 @@
 package com.polyforms.shiori.shared.shell
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -64,6 +66,9 @@ fun LaunchCurtain(fading: Boolean = false, onFaded: () -> Unit = {}) {
     }
 }
 
+/** Whether the launch curtain still hides the screen: an entrance meant to be seen waits for it to be gone. */
+val LocalIsUnderLaunchCurtain = compositionLocalOf { false }
+
 /** The curtain over the app until it is ready, shown at least two seconds, then faded; `onLifted` runs once it is gone, for what must be seen rather than hidden under it. */
 @Composable
 fun LaunchCurtainHost(ready: Boolean, onLifted: () -> Unit = {}, content: @Composable () -> Unit) {
@@ -74,7 +79,7 @@ fun LaunchCurtainHost(ready: Boolean, onLifted: () -> Unit = {}, content: @Compo
         entranceOver = true
     }
     Box(Modifier.fillMaxSize()) {
-        content()
+        CompositionLocalProvider(LocalIsUnderLaunchCurtain provides !gone) { content() }
         if (!gone) LaunchCurtain(fading = ready && entranceOver, onFaded = {
             gone = true
             onLifted()

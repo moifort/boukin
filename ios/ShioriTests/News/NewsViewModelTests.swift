@@ -114,11 +114,13 @@ struct NewsViewModelTests {
         client.opening = { limit in
             NewsOpening(
                 feed: CursorPage(FeedEvent.previews, limit: limit, after: nil, cursor: \.id),
+                liked: FeedEvent.likedPreviews,
                 upcoming: UpcomingRelease.previews,
                 yearReleases: UpcomingRelease.previews,
                 narratorNews: [.preview],
                 awards: AwardSection.previews,
-                discoveries: MonthlyDiscoveries.preview.suggestions
+                discoveries: MonthlyDiscoveries.preview.suggestions,
+                missingFavorites: .preview
             )
         }
         let viewModel = NewsViewModel(client: client, caching: false)
@@ -126,8 +128,158 @@ struct NewsViewModelTests {
         await viewModel.load()
 
         #expect(viewModel.events.count == FeedEvent.previews.count)
+        #expect(viewModel.liked == FeedEvent.likedPreviews)
         #expect(viewModel.narratorNews.count == 1)
+        #expect(viewModel.missingFavorites == .preview)
         #expect(viewModel.errorMessage == nil)
+    }
+
+    /// A client whose server offers the authors until one has a heart.
+    private func offering(hearted: Flag, _ calls: Calls = Calls()) -> NewsClient {
+        var client = NewsClient.preview
+        client.missingFavorites = {
+            var missing = MissingFavorites.preview
+            if hearted.isOn { missing.authors = PeopleToHeart() }
+            return missing
+        }
+        client.heart = { person, isHearted in
+            calls.record("\(person.key) \(isHearted)")
+            hearted.isOn = isHearted
+        }
+        return client
+    }
+
+    /// Hearted on the author's own page, elsewhere in the app.
+    @Test func offerGoesOnceAHeartIsGivenElsewhere() async {
+        let hearted = Flag()
+        let viewModel = NewsViewModel(client: offering(hearted: hearted), caching: false)
+        await viewModel.load()
+        #expect(viewModel.missingFavorites == .preview)
+
+        hearted.isOn = true
+        await viewModel.load()
+        #expect(viewModel.missingFavorites.authors.people.isEmpty)
+        #expect(viewModel.missingFavorites.narrators == MissingFavorites.preview.narrators)
+    }
+
+    /// The first heart leaves the server nobody to offer: the card stays, to
+    /// heart another, and goes on the next visit.
+    @Test func cardHeartedFromStaysUntilTheNextVisit() async {
+        let hearted = Flag()
+        let viewModel = NewsViewModel(client: offering(hearted: hearted), caching: false)
+        await viewModel.loadOnAppear()
+        let author = MissingFavorites.preview.authors.people[0]
+
+        await viewModel.heart(author, true)
+        await viewModel.load()
+        #expect(viewModel.missingFavorites == .preview)
+        #expect(viewModel.hearted == [author.id])
+
+        await viewModel.loadOnAppear()
+        #expect(viewModel.missingFavorites.authors.people.isEmpty)
+        #expect(viewModel.missingFavorites.narrators == MissingFavorites.preview.narrators)
+        #expect(viewModel.hearted.isEmpty)
+    }
+
+    /// Every heart taken back, the card is still there on the next visit.
+    @Test func cardStaysOnceItsHeartIsTakenBack() async {
+        let calls = Calls()
+        let viewModel = NewsViewModel(client: offering(hearted: Flag(), calls), caching: false)
+        await viewModel.loadOnAppear()
+        let author = MissingFavorites.preview.authors.people[0]
+
+        await viewModel.heart(author, true)
+        await viewModel.heart(author, false)
+        await viewModel.loadOnAppear()
+
+        #expect(calls.all == ["\(author.key) true", "\(author.key) false"])
+        #expect(viewModel.missingFavorites == .preview)
+    }
+
+    /// Drawn before the server answers, taken back once it refuses.
+    @Test func refusedHeartIsTakenBack() async {
+        let answers = Flag()
+        var client = offering(hearted: Flag())
+        client.heart = { _, _ in
+            while !answers.isOn { try? await Task.sleep(for: .milliseconds(5)) }
+            throw Boom()
+        }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        await viewModel.load()
+        let author = MissingFavorites.preview.authors.people[0]
+
+        async let write: Void = viewModel.heart(author, true)
+        await eventually { viewModel.hearted == [author.id] }
+        #expect(viewModel.hearted == [author.id])
+        answers.isOn = true
+        await write
+
+        #expect(viewModel.hearted.isEmpty)
+        #expect(viewModel.missingFavorites == .preview)
+    }
+
+    /// Two quick taps, both refused: no heart was ever kept.
+    @Test func twoRefusedTapsLeaveNoHeart() async {
+        let answers = Flag()
+        let calls = Calls()
+        var client = offering(hearted: Flag())
+        client.heart = { _, isHearted in
+            calls.record("\(isHearted)")
+            while !answers.isOn { try? await Task.sleep(for: .milliseconds(5)) }
+            throw Boom()
+        }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        await viewModel.load()
+        let author = MissingFavorites.preview.authors.people[0]
+
+        async let first: Void = viewModel.heart(author, true)
+        await eventually { calls.all == ["true"] }
+        async let second: Void = viewModel.heart(author, false)
+        await eventually { viewModel.hearted.isEmpty }
+        // The second waits for the first to land.
+        #expect(calls.all == ["true"])
+        answers.isOn = true
+        _ = await (first, second)
+
+        #expect(calls.all == ["true", "false"])
+        #expect(viewModel.hearted.isEmpty)
+    }
+
+    /// Refused once the reader came back: the server still offers the card.
+    @Test func heartRefusedAfterTheNextVisitKeepsTheCard() async {
+        let answers = Flag()
+        var client = offering(hearted: Flag())
+        client.heart = { _, _ in
+            while !answers.isOn { try? await Task.sleep(for: .milliseconds(5)) }
+            throw Boom()
+        }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        await viewModel.loadOnAppear()
+        let author = MissingFavorites.preview.authors.people[0]
+
+        async let write: Void = viewModel.heart(author, true)
+        await eventually { !viewModel.hearted.isEmpty }
+        await viewModel.loadOnAppear()
+        answers.isOn = true
+        await write
+
+        #expect(viewModel.missingFavorites == .preview)
+        #expect(viewModel.hearted.isEmpty)
+    }
+
+    /// Its heart taken back, the card follows the server again within the
+    /// visit: a heart given on an author's page brings the news.
+    @Test func cardWithNoHeartLeftFollowsTheServer() async {
+        let hearted = Flag()
+        let viewModel = NewsViewModel(client: offering(hearted: hearted), caching: false)
+        await viewModel.loadOnAppear()
+        let author = MissingFavorites.preview.authors.people[0]
+        await viewModel.heart(author, true)
+        await viewModel.heart(author, false)
+
+        hearted.isOn = true
+        await viewModel.load()
+        #expect(viewModel.missingFavorites.authors.people.isEmpty)
     }
 
     /// A field in error in the composed request: each section is asked alone,
@@ -142,6 +294,7 @@ struct NewsViewModelTests {
 
         #expect(viewModel.narratorNews.isEmpty)
         #expect(viewModel.events.count == FeedEvent.previews.count)
+        #expect(viewModel.liked == FeedEvent.likedPreviews)
         #expect(viewModel.releases.count == UpcomingRelease.previews.count)
     }
 
@@ -249,6 +402,112 @@ struct NewsViewModelTests {
         await viewModel.undo(card, isWished: false)
         #expect(viewModel.wished.state(of: card, isWished: false) == nil)
         #expect(deleted.all == ["book-1"])
+    }
+
+    @Test func aCardNotTakenBackInTimeLeavesAndReturnsWhenItsPageSaysSo() async {
+        let viewModel = NewsViewModel(client: .preview, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.dismiss(card)
+        viewModel.setHidden(true, card)
+        #expect(viewModel.dismissed.contains(card.key))
+        #expect(!viewModel.wished.isTurnedDown(card))
+
+        viewModel.setHidden(false, card)
+        #expect(!viewModel.dismissed.contains(card.key))
+    }
+
+    @Test func aCardWhoseBookWasTakenLeavesForGood() async {
+        let suite = "news-taken-\(UUID().uuidString)"
+        let store = SeenReleases(key: "news-taken-cards", defaults: { UserDefaults(suiteName: suite)! })
+        let viewModel = NewsViewModel(client: .preview, caching: false, leftStore: store)
+        let card = NewsCard.friend(FriendMove(lead: FeedEvent.previews[0], others: []))
+
+        await viewModel.wish(card)
+        #expect(viewModel.wished.isTakenHere(card))
+        #expect(!viewModel.dismissed.contains(card.key))
+
+        viewModel.setHidden(true, card)
+        #expect(viewModel.dismissed.contains(card.key))
+        #expect(!viewModel.wished.isTakenHere(card))
+
+        let nextLaunch = NewsViewModel(client: .preview, caching: false, leftStore: store)
+        #expect(nextLaunch.dismissed.contains(card.key))
+    }
+
+    @Test func aCardWhoseBookWasTakenLeavesOnTheNextVisit() async {
+        let viewModel = NewsViewModel(client: .preview, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.wish(card)
+        await viewModel.loadOnAppear()
+
+        #expect(viewModel.dismissed.contains(card.key))
+    }
+
+    @Test func aWishRefusedAfterItsCardLeftBringsItBack() async {
+        var client = NewsClient.preview
+        client.wishFriendBook = { _, _, _ in
+            try await Task.sleep(for: .milliseconds(900))
+            throw Boom()
+        }
+        let suite = "news-refused-\(UUID().uuidString)"
+        let store = SeenReleases(key: "news-taken-cards", defaults: { UserDefaults(suiteName: suite)! })
+        let viewModel = NewsViewModel(client: client, caching: false, leftStore: store)
+        let card = NewsCard.friend(FriendMove(lead: FeedEvent.previews[0], others: []))
+
+        let wish = Task { await viewModel.wish(card) }
+        await eventually { viewModel.wished.isTakenHere(card) }
+        viewModel.setHidden(true, card)
+        #expect(store.all == [card.key])
+        await wish.value
+
+        #expect(!viewModel.dismissed.contains(card.key))
+        #expect(store.all.isEmpty)
+        #expect(viewModel.wished.refusals(of: card) == 1)
+    }
+
+    /// The undo is said before the server answers, so the card's time cannot
+    /// run out meanwhile.
+    @Test func anAddTakenBackIsSaidAtOnceAndUndoneOnceTheServerHasIt() async {
+        let calls = Calls()
+        let answered = Flag()
+        var client = NewsClient.preview
+        client.addReleased = { _ in
+            while !answered.isOn { try await Task.sleep(for: .milliseconds(10)) }
+            calls.record("add")
+            return "book-1"
+        }
+        client.deleteBook = { calls.record($0) }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        let add = Task { await viewModel.add(card, .toRead, as: .book) }
+        await eventually { viewModel.wished.isTakenHere(card) }
+        let undo = Task { await viewModel.undo(card, isWished: false) }
+        await eventually { !viewModel.wished.isTakenHere(card) }
+        #expect(calls.all.isEmpty)
+
+        answered.isOn = true
+        await add.value
+        await undo.value
+
+        #expect(calls.all == ["add", "book-1"])
+        #expect(!viewModel.wished.isTakenHere(card))
+        #expect(!viewModel.dismissed.contains(card.key))
+    }
+
+    @Test func aCardRefusedAfterItLeftComesBack() async {
+        var client = NewsClient.preview
+        client.dismissSuggestion = { _ in throw Boom() }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        viewModel.setHidden(true, card)
+        await viewModel.dismiss(card)
+
+        #expect(!viewModel.dismissed.contains(card.key))
+        #expect(!viewModel.wished.isTurnedDown(card))
     }
 
     @Test func aCardTurnedDownStaysGreyUntilThePageComesBack() async {

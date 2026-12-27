@@ -441,22 +441,6 @@ describe('opening a saga nobody has catalogued', () => {
     })
   })
 
-  // Paid for like the third step of a scan, without a scan: the month's counters
-  // must say what the catalogue cost, and must not count a scan that never ran.
-  test('records what the catalogue call cost, as a catalogue and not a scan', async () => {
-    await addVolume('Dune', 1)
-    answers = [aCatalogue]
-
-    await openSeries()
-
-    const [usage] = [...fake.snapshot('ai-usage').values()]
-    expect(usage).toMatchObject({
-      scans: 0,
-      cacheHits: 0,
-      catalogue: { promptTokens: 10, outputTokens: 5, thinkingTokens: 20, searches: 1 },
-    })
-  })
-
   // A reader can only have the world described for sagas they read: nothing in
   // the library names it, so there is no name and no author to ask about.
   test('describes nothing for a saga the reader holds no volume of', async () => {

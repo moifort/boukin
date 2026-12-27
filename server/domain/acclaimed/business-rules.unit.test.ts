@@ -4,6 +4,7 @@ import {
   bookTitleOf,
   byAcclaim,
   chartsFor,
+  explorableChartsOf,
   isLaterVolume,
   languageOfChartedBook,
   railOf,
@@ -184,6 +185,12 @@ describe('a later volume', () => {
     'Iron Flame (The Empyrean Book 2)',
     'Dune, Tome 5 : Les Hérétiques de Dune (5)',
     'Last Ride: Expeditionary Force, Book 20',
+    'Boys of Tommen #2',
+    'NEBULAR Recueil 5',
+    'Dôme 2',
+    'Dôme 2 - Version française',
+    'Light Bringer (2 of 3) [Dramatized Adaptation]',
+    'Le Messie de Dune (2)',
   ])('is “%s”', (title) => {
     expect(isLaterVolume(title)).toBe(true)
   })
@@ -193,6 +200,15 @@ describe('a later volume', () => {
     'Fourth Wing (The Empyrean Book 1)',
     '1984',
     'Silo (Silo, Tome 1)',
+    'Binding 13',
+    'Alabama 1963',
+    'Fahrenheit 451',
+    'Catch-22',
+    'Dune (1965)',
+    'La déportation. Témoignages et itinéraires de déportés (1942-1945)',
+    'Sapiens (10 ans)',
+    'Empire of Silence (1 of 2) [Dramatized Adaptation]',
+    'Boys of Tommen #1',
   ])('is not “%s”', (title) => {
     expect(isLaterVolume(title)).toBe(false)
   })
@@ -299,4 +315,39 @@ describe('the rail', () => {
       'Eragon:fantasy',
     ])
   })
+})
+
+describe('the charts a genre may be explored through', () => {
+  const titles = ['Dune', 'Silo', 'Ubik', 'Hypérion', 'Solaris']
+  const kept = (id: string, books = titles) => ({
+    id,
+    books: books.map((title) => acclaimed(title, 4.7)),
+  })
+
+  test('are those kept in the app’s language that offer five books, one for two genres', () => {
+    expect([
+      ...explorableChartsOf(
+        [kept('fr~crime'), kept('fr~humor', titles.slice(1)), kept('en~romance')],
+        [],
+        'fr',
+      ),
+    ]).toEqual([
+      ['crime', 'fr~crime'],
+      ['thriller', 'fr~crime'],
+    ])
+  })
+
+  test('do not count the books the reader keeps', () => {
+    const shelf = [{ title: 'Dune' as BookTitle, authors: ['Author' as AuthorName] }]
+    expect(explorableChartsOf([kept('fr~crime')], shelf, 'fr').size).toBe(0)
+  })
+})
+
+test('no chart answers for a genre another one is the chart of', () => {
+  for (const language of ['fr', 'en'] as const) {
+    const genres = STORE_CHARTS.filter((chart) => chart.language === language).flatMap(
+      (chart) => chart.genres,
+    )
+    expect(new Set(genres).size).toBe(genres.length)
+  }
 })

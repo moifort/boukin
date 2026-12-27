@@ -57,6 +57,7 @@ object WishlistApi {
     }
 
     suspend fun remove(id: String) {
+        if (Showcase.isOn) return
         GraphQLClient.perform(RemoveWishMutation(id), changesLibrary = false)
         changes.tryEmit(Unit)
     }

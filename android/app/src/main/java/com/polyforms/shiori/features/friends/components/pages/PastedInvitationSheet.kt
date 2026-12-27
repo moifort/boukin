@@ -13,11 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,18 +44,7 @@ fun PastedInvitationSheet(onAction: (PastedInvitationAction) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier
-                .size(76.dp)
-                .clearAndSetSemantics {}
-                .drawBehind {
-                    val stroke = 1.5.dp.toPx()
-                    drawCircle(
-                        Color.White.copy(alpha = 0.4f),
-                        radius = size.minDimension / 2 - stroke / 2,
-                        center = Offset(size.width / 2, size.height / 2),
-                        style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
-                    )
-                },
+            Modifier.size(76.dp).clearAndSetSemantics {},
             contentAlignment = Alignment.Center,
         ) {
             Icon(Symbol("person.badge.plus"), null, Modifier.size(32.dp), tint = Shiori.colors.label)

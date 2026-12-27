@@ -54,15 +54,11 @@ struct HomeScreen: View {
     @State private var pendingFinish: Book?
     /// The friends picked under the stars, who get the book once it is read.
     @State private var finishedRecommendTo: [String] = []
-    /// The search over the reader's books, from the loupe in the corner.
-    /// The month's costs and readers, behind a toolbar button only an admin
-    /// account sees.
-    @State private var showAdmin = false
-    @Environment(\.isAdmin) private var isAdmin
     /// The Audible player, in a build that carries it.
     @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
     @Environment(\.accountAvatar) private var accountAvatar
     @Environment(\.accountFirstName) private var accountFirstName
+    @Environment(\.discoveryTips) private var discoveryTips
     /// The Audible and Kindle passes started at onboarding, still bringing the
     /// library in.
     @State private var audibleSync = AudibleBackgroundSync.shared
@@ -221,18 +217,6 @@ struct HomeScreen: View {
         } message: {
             Text(viewModel.actionError ?? "")
         }
-        .sheet(isPresented: $showAdmin) {
-            NavigationStack {
-                AdminScreen()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) {
-                                showAdmin = false
-                            }
-                        }
-                    }
-            }
-        }
     }
 
     /// The dashboard, its toolbar and its first load: the root of the stack
@@ -248,7 +232,7 @@ struct HomeScreen: View {
                 ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
                 if opensOnHero {
                     // Over the hero the bar is empty; scrolling back up
-                    // calls it, the page's name on the left and the buttons
+                    // calls it, the page's name on the left and the avatar
                     // on the right.
                     ToolbarItem(placement: .topBarLeading) {
                         ScrollBarItem(bar: bar) {
@@ -259,23 +243,9 @@ struct HomeScreen: View {
                         }
                     }
                     .sharedBackgroundVisibility(.hidden)
-                    if isAdmin {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ScrollBarItem(bar: bar) {
-                                ScrollBarButton(title: "Admin", systemImage: "shield") {
-                                    showAdmin = true
-                                }
-                                .accessibilityIdentifier("home-admin")
-                            }
-                        }
-                        .sharedBackgroundVisibility(.hidden)
-                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         ScrollBarItem(bar: bar) {
-                            HStack(spacing: 10) {
-                                ShareListsButton(look: .glass)
-                                avatarButton
-                            }
+                            avatarButton
                         }
                     }
                     .sharedBackgroundVisibility(.hidden)
@@ -286,7 +256,10 @@ struct HomeScreen: View {
             // The bar stays clear over the hero, as the TV app's does, the
             // buttons on their own glass. Called back over the rails, the page
             // blurs under it so its name sits on no rail's title.
-            .scrollBarGround(bar, always: !opensOnHero)
+            .scrollBarGround(bar, always: !opensOnHero, leavesWhole: opensOnHero)
+            // Over the hero, the page opens with its figures tucked where its
+            // empty bar stands.
+            .discoveryTips([.statistics], clearBar: opensOnHero ? HomePage.openingOffset : 0)
             // The first time only: after that, writes made anywhere
             // arrive through the change notice below.
             .task {
@@ -305,16 +278,6 @@ struct HomeScreen: View {
 
     @ToolbarContentBuilder
     private var trailingButtons: some ToolbarContent {
-        if isAdmin {
-            ToolbarItem(placement: .topBarTrailing) {
-                ToolbarIconButton(title: "Admin", systemImage: "shield") {
-                    showAdmin = true
-                }
-                .accessibilityIdentifier("home-admin")
-            }
-        }
-        ToolbarItem(placement: .topBarTrailing) { ShareListsButton() }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) { avatarButton }
             .sharedBackgroundVisibility(.hidden)
     }
@@ -423,7 +386,11 @@ struct HomeScreen: View {
     private func afterClosing(_ detail: HomeDetail) {
         switch detail {
         case .series: Task { await viewModel.load() }
-        case .discovery: Task { await viewModel.loadDiscoveries() }
+        case let .discovery(suggestion):
+            // Turned down or taken on its page: gone from the hero before it shows.
+            let choices = viewModel.discoveryChoices
+            if choices.isTurnedDown(suggestion) || choices.isTakenHere(suggestion) { viewModel.hideFromHero(.discovery(suggestion)) }
+            Task { await viewModel.loadDiscoveries() }
         // Added from its page: the hero lets it go.
         case .popular: Task { await viewModel.loadPopular() }
         // Added or wished from the friend's page: the hero lets it go.
@@ -456,6 +423,8 @@ struct HomeScreen: View {
                     discoveryChoices: viewModel.discoveryChoices,
                     onPopularChoice: viewModel.choose,
                     onTakeRecommendation: viewModel.take,
+                    onDismissRecommendation: viewModel.dismiss,
+                    onDismissPrompt: viewModel.dismiss,
                     onTakeRelease: viewModel.take,
                     listeningState: { ListeningButtonState.of($0, player: player) },
                     isDownloaded: { book in
@@ -469,7 +438,11 @@ struct HomeScreen: View {
                     case let .openBook(book): detail = .book(book)
                     case let .openWish(wish): detail = .wish(wish)
                     case .openGenres: detail = .genres
-                    case .showStatistics: detail = .statistics
+                    case .showStatistics:
+                        // Found: its bubble has nothing left to show.
+                        let tips = discoveryTips ?? .shared
+                        if tips.isWanted(.statistics) { tips.understand(.statistics) }
+                        detail = .statistics
                     case let .finishBook(book):
                         finishedRating = nil
                         pendingFinish = nil
@@ -493,11 +466,8 @@ struct HomeScreen: View {
                     case .openPrompt(.audible): openSource = .audible
                     case .openPrompt(.kindle): openSource = .kindle
                     case .openPrompt(.friends): Task { await invite() }
-                    case let .dismissPrompt(prompt): viewModel.dismiss(prompt)
-                    case let .undismissPrompt(prompt): viewModel.undismiss(prompt)
                     case let .openRecommendation(recommendation): detail = .recommendation(recommendation)
-                    case let .dismissRecommendation(recommendation, dismissed):
-                        viewModel.dismiss(recommendation, dismissed: dismissed)
+                    case let .hideFromHero(item): viewModel.hideFromHero(item)
                     }
                 }
                 .refreshable { await viewModel.load() }

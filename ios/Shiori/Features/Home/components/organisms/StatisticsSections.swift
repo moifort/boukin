@@ -23,6 +23,10 @@ struct StatisticsSections: View {
     var chartTopPadding: CGFloat = 24
     /// How tall the bars stand: a friend's page draws them shorter.
     var chartBarHeight: CGFloat = 84
+    /// The page's scroll, which follows a year enlarged or folded.
+    var scroll: ScrollViewProxy? = nil
+    /// The showcase's: the year enlarged on the first frame.
+    var shownEnlargedYear: Int? = nil
 
     struct Parts: OptionSet {
         let rawValue: Int
@@ -129,7 +133,7 @@ struct StatisticsSections: View {
                 } else if let years {
                     ReadingYearsGrid(years: years, currentYear: dashboard.currentYear, onOpen: { book in
                         onOpenBook(book)
-                    }, firstYears: firstYears)
+                    }, firstYears: firstYears, scroll: scroll, shownEnlarged: shownEnlargedYear)
                     .transition(.opacity)
                 } else {
                     ProgressView()

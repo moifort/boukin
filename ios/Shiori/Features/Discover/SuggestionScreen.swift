@@ -7,6 +7,10 @@ struct SuggestionScreen: View {
     /// The opener's own way of asking the server, the home's; nil, the page's.
     private let onChoice: ((Suggestion, DiscoveryChoice) async -> Bool)?
 
+    /// Turned down, or taken back: the list that opened it follows, out of
+    /// sight behind the page.
+    private let onTurnedDown: (Bool) -> Void
+
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
     @State private var openedFromSaga: ReleaseSagaDestination?
@@ -26,25 +30,37 @@ struct SuggestionScreen: View {
         client: DiscoverClient = .live,
         choices: DiscoveryChoices = DiscoveryChoices(),
         coverClient: ReleaseCoverClient = .live,
+        onTurnedDown: @escaping (Bool) -> Void = { _ in },
         onChoice: ((Suggestion, DiscoveryChoice) async -> Bool)? = nil
     ) {
         self.onChoice = onChoice
         self.coverClient = coverClient
+        self.onTurnedDown = onTurnedDown
         _choices = State(initialValue: choices)
         _viewModel = State(initialValue: SuggestionViewModel(suggestion: suggestion, client: client))
+    }
+
+    /// Asks the server. A refusal turned down once the page has closed by
+    /// itself still gives the book back to the list that opened it.
+    private func choose(_ suggestion: Suggestion, _ choice: DiscoveryChoice) async -> Bool {
+        let taken = await (onChoice ?? viewModel.choose)(suggestion, choice)
+        if !taken, choice == .notInterested { onTurnedDown(false) }
+        return taken
     }
 
     var body: some View {
         SuggestionPage(
             suggestion: viewModel.suggestion,
             shown: viewModel.shown,
+            storeURL: viewModel.storeURL,
             isDescribing: viewModel.isDescribing,
             sagaVolumes: viewModel.saga.volumes,
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
             choices: choices,
-            onChoice: onChoice ?? viewModel.choose
+            isCovered: choosesCover,
+            onChoice: choose
         ) { action in
             switch action {
             case .close:
@@ -69,6 +85,8 @@ struct SuggestionScreen: View {
         } message: {
             Text(viewModel.actionError ?? "")
         }
+        .onChange(of: choices.isTurnedDown(viewModel.suggestion)) { _, turnedDown in onTurnedDown(turnedDown) }
+        .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)

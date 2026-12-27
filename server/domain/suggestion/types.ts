@@ -137,4 +137,7 @@ export type MonthlyDiscoveries = {
   /** Nothing in the library rated, loved, dropped or dismissed: the model has
    *  nothing to go on, so no selection is made until the reader rates a book. */
   needsRatings: boolean
+  /** How many books the library still lacks for a selection to be made: 0 once
+   *  it holds enough. */
+  booksNeeded: number
 }

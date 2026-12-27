@@ -46,6 +46,27 @@ struct SuggestionViewModelTests {
         #expect(sent.all == ["9782352947509 664 fantasy Vaelin Al Sorna raconte."])
     }
 
+    /// The list knew no ISBN: the store comes with the description.
+    @Test func itsStoreIsTheOneItsDescriptionBrings() async {
+        let store = URL(string: "https://www.amazon.com/dp/0452273331")
+        var listed = Suggestion.preview
+        listed.release.storeURL = nil
+        listed.release.described = false
+        var client = DiscoverClient.preview
+        client.describe = { [release = listed.release] _ in
+            var release = release
+            release.storeURL = store
+            release.described = true
+            return release
+        }
+        let viewModel = SuggestionViewModel(suggestion: listed, client: client)
+        #expect(viewModel.storeURL == nil)
+
+        await viewModel.describe()
+
+        #expect(viewModel.storeURL == store)
+    }
+
     @Test func aRecordingTakesNoPrintedEditionsFacts() async {
         let sent = Calls()
         var client = DiscoverClient.preview
@@ -223,6 +244,16 @@ struct AwaitedEditionViewModelTests {
         #expect(viewModel.shown.title == Release.preview.title)
     }
 
+    /// "Pas sur Audible" waits for it: a page just opened knows of no store yet.
+    @Test func theStoreIsKnownOnceTheServerAnswered() async {
+        let viewModel = AwaitedEditionViewModel(edition: .preview, client: .preview)
+        #expect(viewModel.storeAnswer == .waiting)
+
+        await viewModel.describe()
+
+        #expect(viewModel.storeAnswer == .answered)
+    }
+
     @Test func aSpentAllowanceLeavesThePagePlain() async {
         var client = DiscoverClient.preview
         client.describe = { _ in throw APIError.domain(code: "QUOTA_EXHAUSTED", messages: []) }
@@ -232,6 +263,7 @@ struct AwaitedEditionViewModelTests {
 
         #expect(viewModel.shown.synopsis == AwaitedEdition.preview.cover.synopsis)
         #expect(viewModel.isDescribing == false)
+        #expect(viewModel.storeAnswer == .failed)
     }
 }
 
@@ -283,6 +315,7 @@ struct AwaitedEditionAdditionTests {
         let stopped = await viewModel.stopAwaiting()
 
         #expect(stopped == false)
+        #expect(viewModel.refusals == 1)
         #expect(viewModel.actionError != nil)
     }
 }
