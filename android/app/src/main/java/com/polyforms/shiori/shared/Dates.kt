@@ -63,6 +63,10 @@ object ReleaseDateText {
         return if (date.length == 10) date > day else lastDay(date) >= day
     }
 
+    /** Out within the year: its day still tells a reader something. */
+    fun isRecentDay(date: String, today: LocalDate = LocalDate.now()): Boolean =
+        date.length == 10 && !isUpcoming(date, today) && date > today.minusYears(1).toString()
+
     private fun parts(date: String): Pair<LocalDate, Int>? {
         val parts = date.split("-").mapNotNull { it.toIntOrNull() }
         val year = parts.firstOrNull() ?: return null

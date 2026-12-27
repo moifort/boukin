@@ -152,6 +152,50 @@ val BookFormat.pillLabel: String
         BookFormat.MANGA -> L("Mangas")
     }
 
+/** An author or a narrator of the library, offered to heart. */
+@Serializable
+data class PersonToHeart(
+    val kind: Kind,
+    val key: String,
+    val name: String,
+    /** Null draws their initials. */
+    val portraitURL: String? = null,
+) {
+    @Serializable
+    enum class Kind { AUTHOR, NARRATOR }
+
+    /** Somebody may both write and narrate: their two hearts are apart. */
+    val id: String get() = "${kind.name.lowercase()}-$key"
+
+    /** The monogram while no portrait is known: the first letters of the first and last words. */
+    val initials: String
+        get() {
+            val words = name.split(" ").filter { it.isNotEmpty() }
+            return listOfNotNull(words.firstOrNull(), words.drop(1).lastOrNull()).joinToString("") { it.take(1) }.uppercase()
+        }
+}
+
+/**
+ * The people one card offers to heart, those the library holds the most books of first, and the
+ * cover the card is coloured by.
+ */
+@Serializable
+data class PeopleToHeart(val people: List<PersonToHeart> = emptyList(), val coverURL: String? = null)
+
+/**
+ * Whom Découvrir offers to heart in the place of the news a heart brings: the authors while none
+ * has one, the narrators likewise. Nobody otherwise.
+ */
+@Serializable
+data class MissingFavorites(val authors: PeopleToHeart = PeopleToHeart(), val narrators: PeopleToHeart = PeopleToHeart()) {
+    val isEmpty: Boolean get() = authors.people.isEmpty() && narrators.people.isEmpty()
+
+    operator fun get(kind: PersonToHeart.Kind): PeopleToHeart = if (kind == PersonToHeart.Kind.AUTHOR) authors else narrators
+
+    fun with(kind: PersonToHeart.Kind, offered: PeopleToHeart): MissingFavorites =
+        if (kind == PersonToHeart.Kind.AUTHOR) copy(authors = offered) else copy(narrators = offered)
+}
+
 /**
  * The Actu tab's opening, asked in one request so the server reads the library once for every
  * section rather than once each.
@@ -166,4 +210,7 @@ data class NewsOpening(
     /** What the wish list rail shows, in its order. */
     val wishlistReleases: List<UpcomingRelease> = emptyList(),
     val popular: List<com.polyforms.shiori.features.discover.Suggestion> = emptyList(),
+    /** What the friends liked and the reader does not hold, in the server's order: "Ils ont aimé". */
+    val liked: List<FeedEvent> = emptyList(),
+    val missingFavorites: MissingFavorites = MissingFavorites(),
 )

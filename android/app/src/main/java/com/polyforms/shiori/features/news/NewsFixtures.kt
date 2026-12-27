@@ -56,6 +56,33 @@ object NewsFixtures {
         ),
     )
 
+    /** "Ils ont aimé": a heart, then stars from four to five. */
+    val liked = listOf(
+        FeedEvent(
+            "marc~loved~trois-corps", FeedEventKind.LOVED, hoursAgo(72), "marc", "Marc", AvatarHero.GANDALF, null, "trois-corps",
+            "Le Problème à trois corps", listOf("Liu Cixin"), BookFormat.BOOK, null, openLibrary("9780765382030"), 5.0, 0, false,
+        ),
+        FeedEvent(
+            "sophie~finished~projet-derniere-chance", FeedEventKind.FINISHED, hoursAgo(120), "sophie", "Sophie", AvatarHero.KATNISS, null,
+            "projet-derniere-chance", "Projet Dernière Chance", listOf("Andy Weir"), BookFormat.BOOK, null, openLibrary("9780593135204"), 4.0, 0, false,
+        ),
+        FeedEvent(
+            "lea~finished~dune", FeedEventKind.FINISHED, hoursAgo(216), "lea", "Léa", AvatarHero.HERMIONE, null, "dune", "Dune",
+            listOf("Frank Herbert"), BookFormat.BOOK, BookLanguage.EN, openLibrary("9780441013593"), 4.5, 0, false,
+        ),
+        FeedEvent(
+            "marc~finished~vagabond", FeedEventKind.FINISHED, hoursAgo(480), "marc", "Marc", AvatarHero.GANDALF, null, "vagabond-marc", "Vagabond",
+            listOf("Takehiko Inoue"), BookFormat.MANGA, null, openLibrary(863044), 5.0, 0, false,
+        ),
+    )
+
+    private fun people(kind: PersonToHeart.Kind, vararg names: String) = PeopleToHeart(names.map { PersonToHeart(kind, it.lowercase(), it) })
+
+    val missingFavorites = MissingFavorites(
+        authors = people(PersonToHeart.Kind.AUTHOR, "Andy Weir", "Pierce Brown", "Patrick Rothfuss", "Matt Dinniman", "Alain Damasio"),
+        narrators = people(PersonToHeart.Kind.NARRATOR, "Bernard Gabay", "Frédéric Kneip", "Kelly Marot"),
+    )
+
     val narrator = NarratorNews(
         "gabay~fondation", "bernard-gabay", "Bernard Gabay", "Fondation", listOf("Isaac Asimov"), LocalDate.now().toString(),
         amazon("2070360539"), BookFormat.AUDIOBOOK, storeURL = "https://www.audible.fr/pd/B0HNPC2DBH",
@@ -174,5 +201,6 @@ object NewsFixtures {
         wishlist = wishlist,
         suggestions = suggestions,
         awards = awards,
+        liked = if (events.isEmpty()) emptyList() else liked,
     )
 }

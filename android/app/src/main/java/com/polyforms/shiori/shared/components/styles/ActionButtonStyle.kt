@@ -162,6 +162,10 @@ fun ActionButton(
     working: Boolean = false,
     /** The working state as shown, for previews and captures; by default [rememberWorkingShown]'s timing. */
     workingShown: Boolean? = null,
+    /** Drawn over the fill and the label alike: the ink of a button that counts down. */
+    over: Modifier = Modifier,
+    /** The room beside the label, where the size's own does not suit. */
+    labelPadding: Dp? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -169,7 +173,7 @@ fun ActionButton(
     val side = height ?: size.side
     val drawn = LocalActionShape.current ?: shape
     val outline = CircleShape
-    val padding = when {
+    val padding = labelPadding ?: when {
         side < 26.dp -> 8.dp
         side < 32.dp -> 10.dp
         side < 46.dp -> 12.dp
@@ -197,6 +201,7 @@ fun ActionButton(
             )
             .actionFill(fill, outline, isRaised)
             .clickable(interaction, null, enabled = enabled && !inert, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = contentDescription) { if (!working) onClick() }
+            .then(over)
             .then(if (isBare || drawn == ActionShape.CIRCLE || contracts) Modifier else Modifier.padding(horizontal = padding)),
         horizontalArrangement = Arrangement.spacedBy(if (side >= 46.dp) 8.dp else 5.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

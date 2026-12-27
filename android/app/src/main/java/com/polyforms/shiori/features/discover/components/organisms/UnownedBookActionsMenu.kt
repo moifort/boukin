@@ -33,6 +33,8 @@ fun UnownedBookActionsMenu(
     extra: List<MenuEntry> = emptyList(),
     /** Null draws no "Retirer de la liste". */
     onRemoveFromList: (suspend () -> Unit)? = null,
+    /** « Signaler une erreur » opened, or closed. */
+    onReporting: (Boolean) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var confirmsRemoval by remember { mutableStateOf(false) }
@@ -46,7 +48,7 @@ fun UnownedBookActionsMenu(
         "ellipsis",
         extra + listOfNotNull(
             onChooseCover?.let { MenuEntry.Item(L("Couverture"), "photo", action = it) },
-            book?.let { com.polyforms.shiori.features.book.components.pages.reportEntry(it, place) },
+            book?.let { com.polyforms.shiori.features.book.components.pages.reportEntry(it, place, onReporting) },
         ) + removal,
     )
     if (confirmsRemoval && onRemoveFromList != null) {

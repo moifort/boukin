@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.news
 
+import com.polyforms.shiori.graphql.FriendsLikedQuery
+import com.polyforms.shiori.graphql.MissingFavoritesQuery
+import com.polyforms.shiori.graphql.fragment.MissingFavoritesFields
 import com.polyforms.shiori.features.discover.asPopular
 
 import com.apollographql.apollo.api.Optional
@@ -50,7 +53,21 @@ object NewsApi {
             popular = data.acclaimedBooks.map { it.acclaimedBookFields.asPopular },
             discoveries = data.monthlyDiscoveries.monthlyDiscoveriesFields.suggestions.map { it.suggestionFields.asDomain },
             wishlistReleases = data.wishlistReleases.mapNotNull { it.upcomingReleaseFields.asDomain },
+            liked = page(data.friendsLiked.newsFeedPage).items,
+            missingFavorites = data.missingFavorites.missingFavoritesFields.asDomain,
         )
+    }
+
+    /** What the friends hearted or gave four stars or more, and the reader does not hold, the latest verdict first. */
+    suspend fun friendsLiked(): List<FeedEvent> {
+        if (Showcase.isOn) return emptyList()
+        return page(GraphQLClient.fetch(FriendsLikedQuery()).friendsLiked.newsFeedPage).items
+    }
+
+    /** Whom to heart while no author, or no narrator, has one. */
+    suspend fun missingFavorites(): MissingFavorites {
+        if (Showcase.isOn) return MissingFavorites()
+        return GraphQLClient.fetch(MissingFavoritesQuery()).missingFavorites.missingFavoritesFields.asDomain
     }
 
     /** What the wish list rail shows: to come, out lately, then out already when asked for lately. */
@@ -102,6 +119,12 @@ object NewsApi {
         return GraphQLClient.fetch(YearReleasesQuery()).yearReleases.mapNotNull { it.upcomingReleaseFields.asDomain }
     }
 }
+
+private val MissingFavoritesFields.asDomain: MissingFavorites
+    get() = MissingFavorites(
+        authors = PeopleToHeart(authors.map { PersonToHeart(PersonToHeart.Kind.AUTHOR, it.key, it.name, it.portraitUrl) }, authorsCoverUrl),
+        narrators = PeopleToHeart(narrators.map { PersonToHeart(PersonToHeart.Kind.NARRATOR, it.key, it.name, it.portraitUrl) }, narratorsCoverUrl),
+    )
 
 internal val NarratorNewsFields.asNews: NarratorNews
     get() = NarratorNews(id, narratorKey, narrator, title, authors, date, coverUrl, BookFormat.AUDIOBOOK, language?.asDomain, storeUrl?.storeProductPage)

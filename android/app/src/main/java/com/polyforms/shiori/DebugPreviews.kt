@@ -372,13 +372,14 @@ fun DebugPreviews(name: String) {
             }
             "awaited-page" -> {
                 val edition = com.polyforms.shiori.features.discover.DiscoverFixtures.awaitedFromFriend
-                com.polyforms.shiori.features.discover.components.pages.AwaitedEditionPage(edition, edition.cover, isDescribing = false) {}
+                com.polyforms.shiori.features.discover.components.pages.AwaitedEditionPage(edition, edition.cover, edition.storeURL, isDescribing = false) {}
             }
             "award" -> {
                 val winner = com.polyforms.shiori.features.discover.DiscoverFixtures.awardWinner
                 com.polyforms.shiori.features.discover.components.pages.AwardWinnerPage(
                     winner,
                     winner.release.copy(publisher = "Saga Press", pageCount = 448).book("award-preview"),
+                    storeURL = winner.storeURL,
                     isDescribing = false,
                     choices = remember { DiscoveryChoices() },
                     onChoice = { _, _ -> true },
@@ -390,6 +391,7 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.discover.components.pages.SuggestionPage(
                     suggestion,
                     suggestion.cover,
+                    storeURL = suggestion.storeURL,
                     isDescribing = false,
                     choices = remember { DiscoveryChoices() },
                     onChoice = { _, _ -> true },
@@ -542,7 +544,7 @@ private fun ComponentsPreview() {
         ) {
             androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 com.polyforms.shiori.shared.components.molecules.AddMenuButton(entries, size = com.polyforms.shiori.shared.components.molecules.AddMenuSize.PAGE)
-                com.polyforms.shiori.shared.components.molecules.NotInterestedToggle(on, size = com.polyforms.shiori.shared.components.molecules.AddMenuSize.PAGE) { on = it }
+                com.polyforms.shiori.shared.components.molecules.NotInterestedToggle(on, size = com.polyforms.shiori.shared.components.molecules.AddMenuSize.PAGE, hiding = com.polyforms.shiori.shared.components.molecules.Hiding { on = false }) { on = it }
                 com.polyforms.shiori.shared.components.molecules.ActionToggle(true, "bell", "Suivre", "Ne plus suivre") {}
             }
             androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {

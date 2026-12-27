@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.discover
 
+import androidx.compose.runtime.rememberUpdatedState
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +36,9 @@ class SuggestionViewModel(val suggestion: Suggestion, private val client: Discov
 
     /** The suggestion as its list drew it, then as the server described it. */
     val shown: Book get() = describer.release.book("suggestion-${suggestion.id}")
+
+    /** Where it is ordered, which its description may only bring. */
+    val storeURL: String? get() = describer.release.storeURL
     val isDescribing: Boolean get() = describer.isDescribing
     val releaseKey: String get() = describer.release.key
 
@@ -108,18 +114,37 @@ fun SuggestionScreen(
     onChoice: (suspend (Suggestion, DiscoveryChoice) -> Boolean)? = null,
     client: DiscoverClient = DiscoverClient.live,
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
+    /** Turned down, or taken back: the list that opened it follows, out of sight behind the page. */
+    onTurnedDown: (Boolean) -> Unit = {},
 ) {
     val viewModel = remember(suggestion.id) { SuggestionViewModel(suggestion, client) }
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    // Asks the server. A refusal turned down once the page has closed by itself still gives the book
+    // back to the list that opened it.
+    val told by rememberUpdatedState(onTurnedDown)
+    val choose: suspend (Suggestion, DiscoveryChoice) -> Boolean = { item, choice ->
+        val taken = (onChoice ?: viewModel::choose)(item, choice)
+        if (!taken && choice == DiscoveryChoice.NotInterested) told(false)
+        taken
+    }
+    val isTurnedDown = choices.isTurnedDown(viewModel.suggestion)
+    var wasTurnedDown by remember { mutableStateOf(isTurnedDown) }
+    LaunchedEffect(isTurnedDown) {
+        if (wasTurnedDown != isTurnedDown) told(isTurnedDown)
+        wasTurnedDown = isTurnedDown
+    }
+    DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
     SuggestionPage(
         suggestion = viewModel.suggestion,
         shown = viewModel.shown,
+        storeURL = viewModel.storeURL,
         isDescribing = viewModel.isDescribing,
         choices = choices,
-        onChoice = onChoice ?: viewModel::choose,
+        isCovered = choosesCover,
+        onChoice = choose,
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
@@ -137,6 +162,7 @@ fun SuggestionScreen(
             is SuggestionAction.OpenSagaVolume -> viewModel.saga.open(ReleaseSaga.Destination.Volume(action.book), navigator)
             is SuggestionAction.OpenSagaLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
         }
+    }
     }
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)

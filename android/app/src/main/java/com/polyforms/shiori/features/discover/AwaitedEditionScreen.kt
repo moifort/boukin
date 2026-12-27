@@ -43,6 +43,10 @@ class AwaitedEditionViewModel(val edition: AwaitedEdition, private val client: D
 
     /** The saga the server names on the edition, which its description may only bring: its row is read again when it changes. */
     val namedSeriesId: String? get() = describer.release.series?.id
+
+    /** Where it is ordered, which its description may only bring. */
+    val storeURL: String? get() = describer.release.storeURL
+    val storeAnswer: StoreAnswer get() = describer.storeAnswer
     val isDescribing: Boolean get() = describer.isDescribing
     val releaseKey: String get() = describer.release.key
 
@@ -80,6 +84,7 @@ class AwaitedEditionViewModel(val edition: AwaitedEdition, private val client: D
         true
     } catch (error: Throwable) {
         if (isCancellation(error)) throw error
+        refusals += 1
         actionError = reportError(error)
         false
     }
@@ -161,6 +166,8 @@ fun AwaitedEditionScreen(
     AwaitedEditionPage(
         edition = viewModel.edition,
         shown = viewModel.shown,
+        storeURL = viewModel.storeURL,
+        storeAnswer = viewModel.storeAnswer,
         isDescribing = viewModel.isDescribing,
         added = viewModel.added,
         taken = viewModel.taken,

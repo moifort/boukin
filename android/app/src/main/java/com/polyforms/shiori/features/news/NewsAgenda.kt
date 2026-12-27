@@ -122,7 +122,7 @@ data class NewsAgenda(
     val popular: List<NewsCard> = emptyList(),
 ) {
     val firstDiscovery: NewsCard? get() = shelves.upcoming.firstOrNull()?.card ?: prizes.firstOrNull() ?: popular.firstOrNull()
-        ?: shelves.loves.firstOrNull()?.card ?: shelves.authors.firstOrNull()?.card ?: shelves.narrators.firstOrNull()?.card
+        ?: shelves.liked.firstOrNull()?.card ?: shelves.authors.firstOrNull()?.card ?: shelves.narrators.firstOrNull()?.card
     val isEmpty: Boolean get() = days.isEmpty() && headlines.isEmpty() && prizes.isEmpty() && popular.isEmpty() && shelves == NewsShelves.empty
 
     /** The day the page opens on: today when it holds news, else the nearest day that does. */
@@ -161,7 +161,8 @@ data class NewsAgenda(
          * @param upcoming what is announced for a day, the strip's days to come.
          * @param announced everything announced, dated or not, for the shelves; `upcoming` when null.
          * @param wishlist the wish list rail, in the server's order.
-         * @param dismissed cards turned down this session, gone at once.
+         * @param dismissed cards whose book was turned down or taken, gone at once.
+         * @param liked what the friends liked, in the server's order.
          */
         fun of(
             released: List<ReleasedItem>,
@@ -173,6 +174,7 @@ data class NewsAgenda(
             awards: List<AwardSection>,
             dismissed: Set<String> = emptySet(),
             now: Instant = Instant.now(),
+            liked: List<FeedEvent> = emptyList(),
         ): NewsAgenda {
             val today = dayOf(now)
             val since = today.minusDays(PAST_DAYS)
@@ -205,11 +207,19 @@ data class NewsAgenda(
                 today = today,
                 headlines = headlines(released, moves, upcoming, today),
                 prizes = NewsDiscoverPicks.winners(awards)
-                    .filter { it.mentions.firstOrNull()?.year == year && it.inLibrary != true }
+                    .filter { it.mentions.firstOrNull()?.year == year }
                     .map(NewsCard::Award)
                     .filter { it.key !in dismissed },
-                shelves = NewsShelves.of(released, moves, announced ?: upcoming, wishlist, today),
-                hasFriends = moves.isNotEmpty(),
+                // A book taken from its card is no news in any rail.
+                shelves = NewsShelves.of(
+                    released.filter { NewsCard.Released(it).key !in dismissed },
+                    moves,
+                    (announced ?: upcoming).filter { NewsCard.Upcoming(it).key !in dismissed },
+                    wishlist,
+                    today,
+                    liked.filter { it.bookId !in dismissed },
+                ),
+                hasFriends = moves.isNotEmpty() || liked.isNotEmpty(),
             )
         }
 
@@ -268,6 +278,8 @@ data class NewsWishes(
     private val done: Map<String, TakenState> = emptyMap(),
     /** Cards turned down from their eye this visit: black and white, until the reader comes back. */
     val turnedDown: Set<String> = emptySet(),
+    /** How many times the server refused each card's choice: its button shakes. */
+    private val refused: Map<String, Int> = emptyMap(),
 ) {
     operator fun contains(key: String): Boolean = key in added
 
@@ -287,15 +299,33 @@ data class NewsWishes(
         return if (isOwned(card)) TakenState.Owned else null
     }
 
+    /**
+     * The book taken from its card on this visit: the card is on its way out, unlike one whose
+     * edition was awaited or whose book was held already.
+     */
+    fun isTakenHere(card: NewsCard): Boolean = card.key in added || card.key in done
+
+    /** The cards of the books taken on this visit, by key. */
+    val takenHere: Set<String> get() = added + done.keys
+
+    /** The books put on a shelf from their card on this visit, by key. */
+    val shelved: Set<String> get() = done.filterValues { it is TakenState.ToRead || it is TakenState.Read }.keys
+
+    fun refusals(card: NewsCard): Int = refused[card.key] ?: 0
+
     fun isTurnedDown(card: NewsCard): Boolean = card.key in turnedDown
 
     fun take(key: String) = copy(taken = taken + key)
     fun insert(key: String) = copy(added = added + key, dropped = dropped - key)
-    fun remove(key: String) = copy(added = added - key)
     fun drop(key: String) = copy(dropped = dropped + key)
     fun restore(key: String) = copy(dropped = dropped - key)
-    fun did(state: TakenState?, key: String) = copy(done = if (state == null) done - key else done + (key to state))
+    fun did(state: TakenState, key: String) = if (state == TakenState.Wished) insert(key) else copy(done = done + (key to state))
+    fun takeBack(key: String) = copy(added = added - key, done = done - key)
+    fun refuse(key: String) = copy(refused = refused + (key to (refused[key] ?: 0) + 1))
     fun turnDown(key: String) = copy(turnedDown = turnedDown + key)
     fun reconsider(key: String) = copy(turnedDown = turnedDown - key)
     fun forgetTurnedDown() = copy(turnedDown = emptySet())
+
+    /** Nothing made of the book any more: its card left. */
+    fun forget(key: String) = takeBack(key).reconsider(key)
 }

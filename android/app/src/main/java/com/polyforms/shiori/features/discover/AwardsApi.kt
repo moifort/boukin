@@ -185,10 +185,12 @@ fun GReleaseFormat.asRelease(): ReleaseFormat = if (this == GReleaseFormat.AUDIO
 
 object AwardsApi {
     suspend fun dismiss(key: String) {
+        if (Showcase.isOn) return
         GraphQLClient.perform(DismissAwardWinnerMutation(key), changesLibrary = false)
     }
 
     suspend fun reconsider(key: String) {
+        if (Showcase.isOn) return
         GraphQLClient.perform(ReconsiderAwardWinnerMutation(key), changesLibrary = false)
     }
 

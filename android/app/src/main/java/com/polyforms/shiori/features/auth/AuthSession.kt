@@ -60,6 +60,8 @@ class AuthSession {
         com.polyforms.shiori.shared.SoftCoverWall.clear()
         RecentSearches().clear()
         RecentlyViewed().clear()
+        com.polyforms.shiori.features.home.SeenReleases().clear()
+        com.polyforms.shiori.features.home.SeenReleases.takenCards.clear()
         com.polyforms.shiori.features.search.LibrarySearchIndex.shared.forget()
     }
 

@@ -153,17 +153,17 @@ class HomeViewModelReleaseTakenTest {
         )
 
         viewModel.loadPopular()
-        assertEquals(listOf("pop-1", "pop-2"), viewModel.heroDiscoveries?.suggestions?.map { it.id })
+        assertEquals(listOf("pop-1", "pop-2"), viewModel.popular.map { it.id })
 
         // Dismissing holds the popular book on screen until releaseTaken().
         viewModel.choose(first, DiscoveryChoice.NotInterested)
         popularResponses = listOf(second)
         viewModel.loadPopular()
-        assertEquals(listOf("pop-1", "pop-2"), viewModel.heroDiscoveries?.suggestions?.map { it.id })
+        assertEquals(listOf("pop-1", "pop-2"), viewModel.popular.map { it.id })
 
         // Leaving the page releases taken popular items and reloads popular from the server.
         viewModel.releaseTaken()
-        assertEquals(listOf("pop-2"), viewModel.heroDiscoveries?.suggestions?.map { it.id })
+        assertEquals(listOf("pop-2"), viewModel.popular.map { it.id })
         assertEquals(3, popularCalls)
         assertEquals(0, discoveryCalls)
     }

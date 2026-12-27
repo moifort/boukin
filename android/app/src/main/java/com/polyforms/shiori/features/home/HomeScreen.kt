@@ -1,5 +1,10 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.DiscoveryTips
+import com.polyforms.shiori.shared.LocalDiscoveryTips
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.goodreads.GoodreadsImportMode
 import com.polyforms.shiori.features.goodreads.GoodreadsImportScreen
 import com.polyforms.shiori.features.wishlist.Wishlist
@@ -48,7 +53,6 @@ import com.polyforms.shiori.features.home.components.pages.HomePage
 import com.polyforms.shiori.features.import.AmazonImportSheet
 import com.polyforms.shiori.features.import.BackgroundSync
 import com.polyforms.shiori.features.import.ImportSource
-import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.features.onboarding.LocalAccount
 import com.polyforms.shiori.features.series.SeriesScreen
 import com.polyforms.shiori.shared.platform.AccountSettingsButton
@@ -83,6 +87,7 @@ fun HomeScreen(
     val navigator = currentNavigator
     val router = LocalAppRouter.current
     val account = LocalAccount.current
+    val tips = LocalDiscoveryTips.current ?: DiscoveryTips.shared
     var sheet by remember { mutableStateOf<HomeSheet?>(null) }
     // The Goodreads import, opened from an empty library's hero.
     var importingGoodreads by remember { mutableStateOf(false) }
@@ -129,8 +134,12 @@ fun HomeScreen(
             is HomeAction.OpenBook -> navigator.push { BookScreen(action.book.id, card = action.book) }
             is HomeAction.OpenWish -> navigator.push { WishScreen(action.wish) }
             is HomeAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name) }
-            HomeAction.ShowStatistics -> navigator.push {
-                HomeStatisticsScreen(viewModel.dashboard, { router.openLibrary(it) }, viewModel.statistics)
+            HomeAction.ShowStatistics -> {
+                // Found: its bubble has nothing left to show.
+                if (tips.isWanted(DiscoveryTip.STATISTICS)) tips.understand(DiscoveryTip.STATISTICS)
+                navigator.push {
+                    HomeStatisticsScreen(viewModel.dashboard, { router.openLibrary(it) }, viewModel.statistics)
+                }
             }
             is HomeAction.FinishBook -> sheet = HomeSheet.Finished(action.book)
             is HomeAction.RecordProgress -> sheet = HomeSheet.Progress(action.book)
@@ -149,7 +158,16 @@ fun HomeScreen(
                 is HomeRelease.Announced -> navigator.push { com.polyforms.shiori.features.news.UpcomingReleaseScreen(release.release) }
             }
             is HomeAction.OpenDiscovery -> navigator.push {
-                if (action.suggestion.chartKey == null) SuggestionScreen(action.suggestion, viewModel.discoveryChoices, viewModel::choose)
+                val choices = viewModel.discoveryChoices
+                DisposableEffect(Unit) {
+                    onDispose {
+                        // Turned down or taken on its page: gone from the hero before it shows.
+                        val suggestion = action.suggestion
+                        if (choices.isTurnedDown(suggestion) || choices.isTakenHere(suggestion)) viewModel.hideFromHero(HomeHeroItem.Discovery(suggestion))
+                        if (suggestion.chartKey == null) scope.launch { viewModel.loadDiscoveries() }
+                    }
+                }
+                if (action.suggestion.chartKey == null) SuggestionScreen(action.suggestion, choices, viewModel::choose)
                 else action.suggestion.let { pick ->
                     val release = pick.release
                     com.polyforms.shiori.features.authors.AuthorWorkScreen(
@@ -167,8 +185,6 @@ fun HomeScreen(
                 HomePrompt.KINDLE -> sheet = HomeSheet.Source(ImportSource.KINDLE)
                 HomePrompt.FRIENDS -> invite()
             }
-            is HomeAction.DismissPrompt -> viewModel.dismiss(action.prompt)
-            is HomeAction.UndismissPrompt -> viewModel.undismiss(action.prompt)
             is HomeAction.OpenRecommendation -> action.recommendation.let { recommendation ->
                 navigator.push {
                     FriendBookScreen(
@@ -182,7 +198,7 @@ fun HomeScreen(
                     DisposableEffect(Unit) { onDispose { scope.launch { viewModel.load() } } }
                 }
             }
-            is HomeAction.DismissRecommendation -> viewModel.dismiss(action.recommendation, action.dismissed)
+            is HomeAction.HideFromHero -> viewModel.hideFromHero(action.item)
         }
     }
 
@@ -216,7 +232,8 @@ fun HomeScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
+    // Over a hero the bar shows its title and its avatar at the top alone: nothing to clear.
+    DiscoveryTipHost(listOf(DiscoveryTip.STATISTICS), Modifier.background(Shiori.colors.groupedBackground)) {
         val dashboard = viewModel.dashboard
         val error = viewModel.errorMessage
         when {
@@ -224,16 +241,19 @@ fun HomeScreen(
                 dashboard,
                 viewModel.releases,
                 viewModel.hiddenReleases,
-                viewModel.heroDiscoveries,
+                viewModel.discoveries,
                 viewModel.isSearchingDiscoveries,
                 viewModel.discoveryChoices,
                 viewModel::choose,
+                popular = viewModel.popular,
                 prompt = viewModel.shownPrompt,
                 listeningState = { ListeningButtonState.of(it, player) },
                 isDownloaded = isDownloaded,
                 recommendations = viewModel.recommendations,
                 onTakeRecommendation = viewModel::take,
                 onTakeRelease = viewModel::take,
+                onDismissRecommendation = viewModel::dismiss,
+                onDismissPrompt = viewModel::dismiss,
                 wishlist = Wishlist(viewModel.wishes.wishes, viewModel.awaited),
                 heroFocus = heroFocus,
                 onRefresh = viewModel::load,

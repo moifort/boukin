@@ -157,6 +157,8 @@ private val MonthlyDiscoveriesFields.asDiscoveries: MonthlyDiscoveries
         },
         suggestions = suggestions.map { it.suggestionFields.asDomain },
         needsRatings = needsRatings,
+        booksNeeded = booksNeeded,
+        booksRequired = booksRequired,
     )
 
 private val TastePlace.asTaste: GenreInsights.Taste get() = GenreInsights.Taste(genre.asDomain, subgenre, readCount, averageRating)

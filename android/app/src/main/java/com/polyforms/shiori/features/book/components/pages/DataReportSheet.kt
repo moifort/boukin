@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -27,8 +28,15 @@ import kotlinx.coroutines.launch
 val LocalReporter = staticCompositionLocalOf<suspend (DataReport) -> String?> { { null } }
 
 @Composable
-fun reportEntry(book: Book, place: ReportPlace): MenuEntry {
+fun reportEntry(
+    book: Book,
+    place: ReportPlace,
+    /** « Signaler une erreur » opened, or closed. */
+    onReporting: (Boolean) -> Unit = {},
+): MenuEntry {
     var open by remember(book.id) { mutableStateOf(false) }
+    val told by rememberUpdatedState(onReporting)
+    LaunchedEffect(open) { told(open) }
     val reporter = LocalReporter.current
     if (open) ShioriSheet({ open = false }) { dismiss ->
         DataReportSheet(dismiss) { problem, note -> reporter(DataReport(book, place, problem, note)) }
