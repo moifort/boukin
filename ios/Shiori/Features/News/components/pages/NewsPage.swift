@@ -261,7 +261,7 @@ private struct NewsAgendaCover: View {
                         showsEditionTags: false, corner: 0, height: NewsLargeCard.height
                     )
                 } else {
-                    BookCover(book: book, width: width, showsFormatBadge: false, minHeight: NewsLargeCard.height, cornerRadius: 0)
+                    BookCover(book: book, width: width, showsAudioTag: false, minHeight: NewsLargeCard.height, cornerRadius: 0)
                 }
             }
             .clipped()

@@ -29,7 +29,7 @@ fun CoverTile(
     captionTruncatesHead: Boolean = false,
 ) {
     Column(modifier.width(width), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        BookCover(book, width, formatBadgeSize = 22.dp)
+        BookCover(book, width)
         if (caption.isNotEmpty()) {
             Text(
                 caption,

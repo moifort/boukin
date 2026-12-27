@@ -282,6 +282,7 @@ fun DebugPreviews(name: String) {
                 }
                 com.polyforms.shiori.shared.platform.NavigationStack(navigator) {}
             }
+            "covers" -> DebugPreviewGround { CoversPreview() }
             "components" -> com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) { ComponentsPreview() }
             "home-searching" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) { com.polyforms.shiori.features.home.components.organisms.HomeSearchingHero("2026-11", 214, null) }
             "generating-pill" -> com.polyforms.shiori.shared.components.molecules.GeneratingPillStages()
@@ -526,6 +527,36 @@ fun DebugPreviews(name: String) {
                 ) {}
             }
             else -> ShioriRoot()
+        }
+    }
+}
+
+/** A recording's covers at each size, with and without a photo, foreign or under a friend's pill: where its tag sits. */
+@Composable
+private fun CoversPreview() {
+    val heard = DebugFixtures.reading[1]
+    val typeset = heard.copy(id = "typeset", title = "Kaiju Battlefield Surgeon", authors = listOf("Matt Dinniman"), coverURL = null)
+    val foreign = typeset.copy(id = "foreign", title = "The Name of the Wind", language = com.polyforms.shiori.shared.BookLanguage.EN)
+    val books = listOf(heard, typeset, foreign)
+    val spaced = androidx.compose.foundation.layout.Arrangement.spacedBy(13.dp)
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.statusBarsPadding().padding(20.dp), verticalArrangement = spaced) {
+        for (width in listOf(56.dp, 76.dp)) {
+            androidx.compose.foundation.layout.Row(horizontalArrangement = spaced) {
+                books.forEach { com.polyforms.shiori.shared.components.organisms.BookCover(it, width) }
+            }
+        }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = spaced) {
+            books.forEach { com.polyforms.shiori.shared.book.PosterCover(it, "10 jours") }
+        }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = spaced) {
+            books.forEach {
+                androidx.compose.foundation.layout.Box {
+                    com.polyforms.shiori.shared.book.PosterCover(it, "Envie", clearsTopPill = true)
+                    com.polyforms.shiori.features.friends.components.organisms.FriendCoverTag(
+                        "Camille", com.polyforms.shiori.shared.account.AccountAvatar.Initials, androidx.compose.ui.Modifier.padding(6.dp),
+                    )
+                }
+            }
         }
     }
 }

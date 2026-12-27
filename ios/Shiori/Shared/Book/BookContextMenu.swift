@@ -171,7 +171,7 @@ private struct BookContextPreview: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 14) {
-            BookCover(book: book, width: 130, showsFormatBadge: false, cornerRadius: 6)
+            BookCover(book: book, width: 130, showsAudioTag: false, cornerRadius: 6)
                 .overlay(alignment: .topLeading) {
                     if book.status == .reading { BookmarkRibbon().padding(.leading, 12) }
                 }

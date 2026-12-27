@@ -95,7 +95,7 @@ fun SeriesReleaseCard(
             CoverBackdrop(volume.coverURL, Modifier.matchParentSize(), ground = Color.Transparent)
             // One height for every card of a rail, whatever its title.
             Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.width(100.dp).fillMaxHeight()) { BookCover(book, 100.dp, showsFormatBadge = false, minHeight = 150.dp, cornerRadius = 0.dp) }
+                Box(Modifier.width(100.dp).fillMaxHeight()) { BookCover(book, 100.dp, showsAudioTag = false, minHeight = 150.dp, cornerRadius = 0.dp) }
                 Column(Modifier.weight(1f).padding(vertical = 12.dp).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val room = if (volume.date == null) 0.dp else 48.dp
                     Text(place ?: "$author · ${L("Tome %lld", volume.number)}", style = Shiori.type.caption, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = room))

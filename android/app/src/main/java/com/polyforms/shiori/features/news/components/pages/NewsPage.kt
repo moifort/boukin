@@ -448,7 +448,7 @@ fun NewsAgendaLead(
         CoverBackdrop(cover.coverURL, Modifier.matchParentSize(), ground = Color.Transparent, tint = cover.coverGround(true))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.width(NewsLargeCardMetrics.coverWidth).fillMaxHeight()) {
-                BookCover(cover, NewsLargeCardMetrics.coverWidth, showsFormatBadge = false, minHeight = height, cornerRadius = 0.dp)
+                BookCover(cover, NewsLargeCardMetrics.coverWidth, showsAudioTag = false, minHeight = height, cornerRadius = 0.dp)
             }
             Column(Modifier.weight(1f).padding(top = 14.dp, bottom = 14.dp, end = 14.dp)) {
                 NewsCardEmblem(card, namesGenre)

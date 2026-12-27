@@ -163,7 +163,7 @@ struct WishlistBooksPage: View {
     /// volume a series lacks.
     private func cell(_ entry: WishlistEntry, foot: WishlistFoot) -> some View {
         GeometryReader { proxy in
-            BookCover(book: entry.cover, width: proxy.size.width, showsFormatBadge: false, cornerRadius: 0)
+            BookCover(book: entry.cover, width: proxy.size.width, showsAudioTag: false, cornerRadius: 0)
                 .saturation(entry.isUnavailable ? 0 : 1)
                 .overlay { if entry.isUnavailable { Color.black.opacity(PosterLabel.setAsideDimming) } }
         }

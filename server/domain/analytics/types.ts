@@ -32,7 +32,7 @@ export type BookCard = {
   id: BookId
   title: BookTitle
   authors: AuthorName[]
-  /** A recording's cover carries the headphones, on the dashboard as anywhere. */
+  /** A recording's cover carries the "Audio" tag, on the dashboard as anywhere. */
   format: BookFormat
   coverPath?: ObjectPath
   publishedCoverUrl?: CoverUrl

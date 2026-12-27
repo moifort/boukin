@@ -77,7 +77,7 @@ struct PileBooksPage: View {
     /// came from at its foot.
     private func cell(_ book: Book, _ caption: String) -> some View {
         GeometryReader { proxy in
-            BookCover(book: book, width: proxy.size.width, showsFormatBadge: false, cornerRadius: 0)
+            BookCover(book: book, width: proxy.size.width, showsAudioTag: false, cornerRadius: 0)
         }
         .aspectRatio(2 / 3, contentMode: .fit)
         .overlay(alignment: .bottom) {

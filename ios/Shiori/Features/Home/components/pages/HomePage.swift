@@ -659,7 +659,7 @@ struct HomePage: View {
     // MARK: - Captions
 
     /// A release drawn as a book, as Découvrir draws it: a volume with its saga
-    /// as a tag, the headphones on the cover of a recording.
+    /// as a tag, the "Audio" tag on the cover of a recording.
     static func releaseTile(_ release: HomeRelease) -> Book {
         switch release {
         case let .volume(volume): volumeTile(volume)

@@ -197,7 +197,7 @@ struct BookMosaicPage: View {
                                     BookCover(
                                         book: book,
                                         width: proxy.size.width,
-                                        showsFormatBadge: false,
+                                        showsAudioTag: false,
                                         cornerRadius: 0
                                     )
                                     .saturation(isShowingDropped ? 0 : 1)

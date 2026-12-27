@@ -95,7 +95,7 @@ fun SeriesHero(
                 Box(Modifier.fillMaxWidth().height(coverWidth * 1.5f).padding(top = 8.dp).saturation { saturation.value }, contentAlignment = Alignment.Center) {
                     fan.leading?.let { Box(Modifier.offset(x = (-78).dp, y = 14.dp).rotate(-10f).scale(0.9f)) { Dimmed(it, coverWidth, 0.6f) } }
                     fan.trailing?.let { Box(Modifier.offset(x = 78.dp, y = 14.dp).rotate(10f).scale(0.9f)) { Dimmed(it, coverWidth, 0.75f) } }
-                    fan.middle?.let { Box(Modifier.shadow(16.dp)) { BookCover(it, coverWidth, showsFormatBadge = false) } }
+                    fan.middle?.let { Box(Modifier.shadow(16.dp)) { BookCover(it, coverWidth, showsAudioTag = false) } }
                 }
                 Column(Modifier.padding(top = 22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(name, style = Shiori.type.largeTitle.copy(fontWeight = FontWeight.Black), color = heroInk(), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -118,7 +118,7 @@ fun SeriesHero(
 @Composable
 private fun Dimmed(book: Book, width: androidx.compose.ui.unit.Dp, darkness: Float) {
     Box {
-        BookCover(book, width, showsFormatBadge = false)
+        BookCover(book, width, showsAudioTag = false)
         androidx.compose.foundation.Canvas(Modifier.matchParentSize()) { drawRect(Color.Black.copy(alpha = 1f - darkness)) }
     }
 }

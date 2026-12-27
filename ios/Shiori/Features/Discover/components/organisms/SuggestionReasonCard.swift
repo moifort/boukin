@@ -69,7 +69,7 @@ struct SuggestionReasonCard: View {
     private var coverStack: some View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(covers.enumerated().reversed()), id: \.element.id) { index, reference in
-                BookCover(book: reference.cover, width: coverWidth, showsFormatBadge: false)
+                BookCover(book: reference.cover, width: coverWidth, showsAudioTag: false)
                     .shadow(color: .black.opacity(0.5), radius: 8, y: 6)
                     .rotationEffect(index == 0 ? .zero : .degrees(6))
                     .brightness(index == 0 ? 0 : -0.12)

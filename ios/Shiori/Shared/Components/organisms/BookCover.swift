@@ -12,14 +12,11 @@ import SwiftUI
 struct BookCover: View {
     let book: Book
     var width: CGFloat = 56
-    /// A recording carries a headphones pill in the cover's top corner, in every
-    /// list and on the book screen alike: nothing else on a cover says it is
-    /// listened to rather than read. Off where the corner holds something else.
-    var showsFormatBadge: Bool = true
-    /// The headphones pill's diameter. Nil follows the cover's width, which on
-    /// a shelf's larger covers draws it too big beside the title under it.
-    var formatBadgeSize: CGFloat?
-    /// Dims the cover of a volume the reader does not hold. The headphones pill
+    /// A recording wears its "Audio" tag in the cover's top corner, never an
+    /// icon. Off where the corner holds something else, and in a hero, whose
+    /// details beside the cover carry the tag.
+    var showsAudioTag: Bool = true
+    /// Dims the cover of a volume the reader does not hold. The "Audio" tag
     /// stays whole: dimmed with it, the cover showed through it.
     var coverOpacity: Double = 1
     /// Stretches the cover past its proportions, cropping the photo's sides, so
@@ -37,6 +34,9 @@ struct BookCover: View {
     /// the author move to the free band between them, centred, the author
     /// dropped when it does not fit; nil keeps the title at the top.
     var placeholderBand: EdgeInsets?
+    /// How far down from the top the stand-in's print must start, where a
+    /// poster wears its tags in the corner.
+    var placeholderHeadInset: CGFloat = 0
     /// How far up from the foot the stand-in's print must stop, where a
     /// poster melts into its blur under its own line.
     var placeholderFootInset: CGFloat = 0
@@ -48,6 +48,15 @@ struct BookCover: View {
     /// Standard trade paperback proportions, so photographed covers are cropped
     /// consistently and placeholders sit at the same size as real ones.
     private var height: CGFloat { max(width * 1.5, minHeight ?? 0) }
+    private var wearsAudioTag: Bool { showsAudioTag && book.format == .audiobook }
+    /// Smaller on a row's thumbnail, which the tag would cross from edge to edge.
+    private var tagScale: CGFloat { min(1, width / 64) }
+    private var tagMargin: CGFloat { width < 64 ? 3 : 6 }
+    /// The stand-in's title starts under the tag, which would hide its first word.
+    private var headInset: CGFloat {
+        let tagFoot = wearsAudioTag ? tagMargin + OutlinedTag.coverHeight * tagScale + 2 : 0
+        return max(width * 0.12, placeholderHeadInset, tagFoot)
+    }
     private var radius: CGFloat { cornerRadius ?? width * (isBound ? 0.02 : 0.07) }
     @Environment(\.displayScale) private var displayScale
     @Environment(\.coverMaxPixelSize) private var environmentMaxPixelSize
@@ -85,13 +94,12 @@ struct BookCover: View {
                 .strokeBorder(.separator, lineWidth: 0.5)
         )
         .opacity(coverOpacity)
-        // Overhanging the corner, as the status badges do: pinned on the cover
-        // rather than printed on it.
         .overlay(alignment: .topTrailing) {
-            if showsFormatBadge && book.format == .audiobook {
-                let size = formatBadgeSize ?? max(16, width * 0.32)
-                AudiobookBadge(size: size)
-                    .offset(x: size * 0.3, y: -size * 0.3)
+            if wearsAudioTag {
+                OutlinedTag(text: String(localized: "Audio"))
+                    .sizedForCover()
+                    .scaleEffect(tagScale, anchor: .topTrailing)
+                    .padding(tagMargin)
             }
         }
         .accessibilityHidden(true)
@@ -117,7 +125,7 @@ struct BookCover: View {
                     } else {
                         topPrint(titleSize: titleSize)
                             .padding(.horizontal, width * 0.08)
-                            .padding(.top, width * 0.12)
+                            .padding(.top, headInset)
                             .padding(.bottom, max(width * 0.12, placeholderFootInset))
                     }
                 } else {

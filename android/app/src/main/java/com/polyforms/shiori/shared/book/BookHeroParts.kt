@@ -52,11 +52,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.CoverEffect
 import com.polyforms.shiori.shared.CoverEffectImage
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.BookmarkRibbon
+import com.polyforms.shiori.shared.components.atoms.COVER_TAG_HEIGHT
 import com.polyforms.shiori.shared.components.atoms.CoverTags
+import com.polyforms.shiori.shared.components.atoms.SizedForCover
+import com.polyforms.shiori.shared.components.atoms.coverTagsAreEmpty
 import com.polyforms.shiori.shared.components.atoms.ProgressBar
 import com.polyforms.shiori.shared.components.atoms.StarSymbol
 import com.polyforms.shiori.shared.components.organisms.BookCover
@@ -280,7 +284,12 @@ fun PosterCover(
     // A line or stars sit in the foot; nothing to say there, no blur either.
     val hasFoot = caption.isNotEmpty() || rating != null || meltsFoot
     // The pill's 26 dp and its 6 dp margin; the foot's line and its 9 dp.
-    val placeholderBand = if (clearsTopPill) PlaceholderBand(top = 34.dp, bottom = if (hasFoot) 34.dp else 10.dp) else null
+    // A tag sits in the top corner, over where a stand-in's title starts.
+    val wearsTags = cornerTag != null ||
+        (showsEditionTags && !coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK))
+    // Under a pill, which would cover them: its 6 dp margin, its 26 dp and a gap.
+    val tagTop = if (clearsTopPill) 36.dp else 6.dp
+    val placeholderBand = if (clearsTopPill) PlaceholderBand(top = if (wearsTags) tagTop + COVER_TAG_HEIGHT + 3.dp else 34.dp, bottom = if (hasFoot) 34.dp else 10.dp) else null
     Box(modifier.size(width, drawnHeight).clip(shape)) {
         Box(Modifier.fillMaxSize().saturation(if (isGreyed) 0f else 1f)) {
             // Without a photo, the stand-in keeps its title and drops its author line, whose place
@@ -288,10 +297,11 @@ fun PosterCover(
             BookCover(
                 book,
                 width,
-                showsFormatBadge = false,
+                showsAudioTag = false,
                 cornerRadius = corner,
                 showsPlaceholderAuthor = placeholderBand != null,
                 placeholderBand = placeholderBand,
+                placeholderHeadInset = if (wearsTags) 6.dp + COVER_TAG_HEIGHT + 3.dp else 0.dp,
                 placeholderFootInset = if (placeholderBand == null && hasFoot) drawnHeight * 0.42f else 0.dp,
             )
         }
@@ -313,9 +323,9 @@ fun PosterCover(
             )
         }
         if (cornerTag != null) {
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { OutlinedTag(cornerTag) }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { OutlinedTag(cornerTag) } }
         } else if (showsEditionTags) {
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { CoverTags(book) }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { CoverTags(book) } }
         }
         if (marksReading) {
             Box(Modifier.align(Alignment.TopStart).padding(start = if (width < 110.dp) 10.dp else 12.dp)) {
@@ -345,14 +355,18 @@ fun PosterCover(
                     }
                 }
             } else {
-                Text(
-                    caption,
-                    style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold, shadow = shadow),
-                    color = captionColor,
-                    maxLines = captionLines,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+                // The foot kept for it is fixed: enlarged, the line would be cut and run over a
+                // stand-in's title.
+                SizedForCover {
+                    Text(
+                        caption,
+                        style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold, shadow = shadow),
+                        color = captionColor,
+                        maxLines = captionLines,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
         // The thin light rim inside the edge; none for a cover set edge to edge in a card.

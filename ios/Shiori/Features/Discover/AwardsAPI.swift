@@ -132,7 +132,7 @@ struct AwardWinner: Discovery, Hashable, Sendable, Codable {
         mentions.map { "\($0.award.shortName) \($0.year)" }.joined(separator: " · ")
     }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording's
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording's
     /// cover: on its tile and on its page alike.
     var cover: Book { release.book(id: "award-\(id)") }
 

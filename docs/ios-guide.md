@@ -650,6 +650,15 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   (https://icon-sets.iconify.design/arcticons/kindle/). The board uses the same files, under
   `project/logos/`. Amazon keeps `amazon-logo`.
 
+- **No icon on a cover.** A recording is said by its outlined « AUDIO » tag (`OutlinedTag`,
+  `CoverTags`), never by headphones: in the cover's top right corner (`BookCover.showsAudioTag`,
+  `PosterCover`), or, in a hero whose details stand beside the cover, among those details
+  (`showsAudioTag: false` on the cover). No status disc (tick, plus, clock) is pinned to a cover
+  either. What stays on one is the reader's rating, stars or heart, and what an outlined tag holds,
+  as « downloaded ». A tag or a poster's line keeps its standard size whatever the reader's text
+  size (`sizedForCover`), and a cover without a photo starts its title under the tag. Android draws the
+  same.
+
 - **Light mode is designed, not inherited** (most readers use it).
   A page's hero follows the scheme: `CoverBackdrop` is a pale wash of the cover in light (the
   page's ground under the blurred cover, then 62 % of `systemBackground` over it) and a darkened

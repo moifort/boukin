@@ -57,7 +57,7 @@ data class ReceivedRecommendation(
     val avatar: AccountAvatar
         get() = avatarHero?.let { AccountAvatar.Hero(it) } ?: avatarColor?.let { AccountAvatar.Tinted(it) } ?: AccountAvatar.Initials
 
-    /** Drawn as the Books tab draws a book, the headphones on a recording. */
+    /** Drawn as the Books tab draws a book, the "Audio" tag on a recording. */
     val cover: Book
         get() = Book(id = "recommended-$id", title = title, authors = authors, format = format, coverURL = coverURL, status = ReadingStatus.TO_READ)
 

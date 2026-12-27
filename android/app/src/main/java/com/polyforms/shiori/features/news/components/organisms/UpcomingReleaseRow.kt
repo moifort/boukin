@@ -65,7 +65,7 @@ fun UpcomingReleaseRow(release: UpcomingRelease, showsBar: Boolean = false, mont
                 contentAlignment = Alignment.Center,
             ) { Text("?", style = Shiori.type.caption.copy(fontWeight = FontWeight.SemiBold), color = Color.White) }
         } else {
-            BookCover(release.cover, 30.dp, showsFormatBadge = false)
+            BookCover(release.cover, 30.dp, showsAudioTag = false)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

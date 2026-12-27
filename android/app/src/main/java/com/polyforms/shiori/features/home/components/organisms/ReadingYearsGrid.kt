@@ -294,7 +294,7 @@ private fun YearRow(
                     year.books.forEach { book ->
                         key(book.id) {
                             Box(Modifier.clip(shape).plainClickable { onOpen(book) }.semantics { contentDescription = book.title }) {
-                                BookCover(book, tile, showsFormatBadge = false, cornerRadius = if (isEnlarged) 4.dp else 2.dp)
+                                BookCover(book, tile, showsAudioTag = false, cornerRadius = if (isEnlarged) 4.dp else 2.dp)
                                 if (isEnlarged) MosaicRating(book, Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = opening.value })
                             }
                         }

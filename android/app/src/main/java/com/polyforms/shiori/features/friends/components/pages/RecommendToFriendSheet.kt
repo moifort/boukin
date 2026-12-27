@@ -163,7 +163,7 @@ private fun Picker(book: Book, friends: List<Friend>, alreadySent: Set<String>, 
         verticalArrangement = Arrangement.spacedBy(26.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            BookCover(book, width = 52.dp, showsFormatBadge = false)
+            BookCover(book, width = 52.dp, showsAudioTag = false)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(book.title, style = Shiori.type.headline, color = colors.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(book.authorLine, style = Shiori.type.subheadline, color = colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -253,7 +253,7 @@ private fun SentConfirmation(book: Book, friends: List<Friend>) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.padding(top = 40.dp)) {
-            BookCover(book, width = 110.dp, showsFormatBadge = false, modifier = Modifier.graphicsLayer { rotationZ = -4f * progress })
+            BookCover(book, width = 110.dp, showsAudioTag = false, modifier = Modifier.graphicsLayer { rotationZ = -4f * progress })
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)

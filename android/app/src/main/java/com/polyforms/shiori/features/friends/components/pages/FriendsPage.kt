@@ -13,6 +13,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.key
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
+import com.polyforms.shiori.shared.components.atoms.CoverTags
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -284,11 +285,14 @@ private fun ReadingHero(entry: FriendsShelfEntry, owner: Friend?, index: Int, co
     val book = entry.book.book
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        BookCover(book, 108.dp, Modifier.plainClickable { send(FriendsAction.OpenBook(entry)) }, isBound = true)
+        BookCover(book, 108.dp, Modifier.plainClickable { send(FriendsAction.OpenBook(entry)) }, showsAudioTag = false, isBound = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Column(Modifier.fillMaxWidth().plainClickable { send(FriendsAction.OpenBook(entry)) }) {
-                Text(if (count == 0) L("Entre deux lectures") else if (count == 1) L("Lecture en cours") else L("En cours · %lld sur %lld", index + 1, count),
-                    style = Shiori.type.footnote, color = Shiori.colors.label, maxLines = 1)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (count == 0) L("Entre deux lectures") else if (count == 1) L("Lecture en cours") else L("En cours · %lld sur %lld", index + 1, count),
+                        style = Shiori.type.footnote, color = Shiori.colors.label, maxLines = 1)
+                    CoverTags(book, isFrosted = false)
+                }
                 Text(book.title, style = Shiori.type.title2, maxLines = 2, color = Shiori.colors.label)
                 Text(listOfNotNull(book.authorLine, book.series?.volume?.let { L("Tome %lld", it) }).joinToString(" · "),
                     style = Shiori.type.subheadline, color = Shiori.colors.secondaryLabel, maxLines = 1)

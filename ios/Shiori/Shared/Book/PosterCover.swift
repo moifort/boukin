@@ -3,7 +3,7 @@ import SwiftUI
 /// A cover as the TV app sets a poster on its shelves: dimmed a little, a
 /// thin light rim inside the edge, the cover melting into a blur at its foot
 /// where a short line sits in white, and in the top corner outlined tags for
-/// a foreign edition's language and a recording's "Audio", rather than
+/// a foreign edition's language and a recording's "Audio", never
 /// headphones. The home's pile and a book's
 /// saga draw their covers with it.
 struct PosterCover: View {
@@ -47,13 +47,18 @@ struct PosterCover: View {
     private var placeholderBand: EdgeInsets? {
         guard clearsTopPill else { return nil }
         // The pill's 26 pt and its 6 pt margin; the foot's line and its 9 pt.
-        return EdgeInsets(top: 34, leading: 0, bottom: hasFoot ? 34 : 10, trailing: 0)
+        // The tags sit between the pill and the print.
+        let top = wearsTags ? Self.tagTopUnderPill + OutlinedTag.coverHeight + 3 : 34
+        return EdgeInsets(top: top, leading: 0, bottom: hasFoot ? 34 : 10, trailing: 0)
     }
 
     /// The poster's height: its 2:3 shape, or the card's when taller.
     private var drawnHeight: CGFloat { max(width * 1.5, height ?? 0) }
 
     static let cornerRadius: CGFloat = 8
+    /// Where the corner's tags start under a pill, which would cover them:
+    /// its 6 pt margin, its 26 pt and a gap.
+    private static let tagTopUnderPill: CGFloat = 36
 
     /// The foot melts into its blur with no line of its own: the caller sets
     /// what sits there, as the statistics' genres set a figure.
@@ -61,6 +66,11 @@ struct PosterCover: View {
 
     /// A line or stars sit in the foot.
     private var hasFoot: Bool { !caption.isEmpty || rating != nil || meltsFoot }
+
+    /// A tag sits in the top corner, over where a stand-in's title starts.
+    private var wearsTags: Bool {
+        cornerTag != nil || (showsEditionTags && !CoverTags(book: book).isEmpty)
+    }
 
     var body: some View {
         cover
@@ -76,10 +86,14 @@ struct PosterCover: View {
             .overlay(alignment: .topTrailing) {
                 if let cornerTag {
                     OutlinedTag(text: cornerTag)
+                        .sizedForCover()
                         .padding(6)
+                        .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
                 } else if showsEditionTags {
                     CoverTags(book: book)
+                        .sizedForCover()
                         .padding(6)
+                        .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -103,6 +117,9 @@ struct PosterCover: View {
                             .foregroundStyle(captionColor)
                     }
                 }
+                // The foot kept for it is fixed: enlarged, the line would be
+                // cut and run over a stand-in's title.
+                .sizedForCover()
                 .shadow(color: .black.opacity(0.5), radius: 4)
                 .padding(.horizontal, 6)
                 .padding(.bottom, 9)
@@ -168,11 +185,12 @@ struct PosterCover: View {
         BookCover(
             book: book,
             width: width,
-            showsFormatBadge: false,
+            showsAudioTag: false,
             minHeight: height,
             cornerRadius: corner,
             showsPlaceholderAuthor: placeholderBand != nil,
             placeholderBand: placeholderBand,
+            placeholderHeadInset: wearsTags ? 6 + OutlinedTag.coverHeight + 3 : 0,
             placeholderFootInset: placeholderBand == nil && hasFoot ? drawnHeight * 0.42 : 0
         )
         .saturation(isGreyed ? 0 : 1)
@@ -303,6 +321,11 @@ private struct PosterStars: View {
         PosterCover(
             book: Book(id: "2", title: "L'Assassin royal : L'Apprenti assassin", authors: ["Robin Hobb"], status: .read),
             label: PosterLabel(caption: "★★★★", rating: 4),
+            clearsTopPill: true
+        )
+        PosterCover(
+            book: Book(id: "3", title: "The Name of the Wind", authors: ["Patrick Rothfuss"], format: .audiobook, status: .toRead),
+            label: PosterLabel(caption: "Envie"),
             clearsTopPill: true
         )
     }

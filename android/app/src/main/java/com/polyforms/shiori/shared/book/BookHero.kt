@@ -113,7 +113,7 @@ fun BookHero(
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
                         Box(Modifier.shadow(16.dp, ambientColor = Color.Black.copy(alpha = 0.45f)).saturation(saturation)) {
                             // No format badge: the outlined tags over the saga say it.
-                            BookCover(book, coverWidth, showsFormatBadge = false)
+                            BookCover(book, coverWidth, showsAudioTag = false)
                         }
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom)) {
                             if (overTitle != null) Box(Modifier.padding(bottom = 6.dp)) { overTitle() }

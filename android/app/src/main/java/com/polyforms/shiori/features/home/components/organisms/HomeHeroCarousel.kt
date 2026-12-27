@@ -815,7 +815,7 @@ private fun ReleaseTop(release: HomeRelease, isSeen: Boolean, onOpen: () -> Unit
 private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismissed: Boolean, onOpen: () -> Unit) {
     val saturation = animateFloatAsState(if (isDismissed) 0f else 1f, tween(600), label = "recommendationDismissed")
     Row(Modifier.plainClickable(onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        BookCover(recommendation.cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsFormatBadge = false, isBound = true)
+        BookCover(recommendation.cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsAudioTag = false, isBound = true)
         Column(Modifier.weight(1f)) {
             Row(
                 Modifier
@@ -843,6 +843,9 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 5.dp),
             )
+            if (!coverTagsAreEmpty(recommendation.cover.language, recommendation.cover.format == BookFormat.AUDIOBOOK)) {
+                Box(Modifier.padding(top = 8.dp)) { CoverTags(recommendation.cover, isFrosted = false) }
+            }
             Text(
                 L("Je te le conseille."),
                 style = Shiori.type.subheadline,
@@ -898,7 +901,7 @@ private fun PageTop(
     // Turned down from the eye: black and white, as on its page.
     val saturation = animateFloatAsState(if (isTurnedDown) 0f else 1f, tween(600), label = "coverTurnedDown")
     Row(Modifier.plainClickable(onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        BookCover(cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsFormatBadge = false, isBound = true)
+        BookCover(cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsAudioTag = false, isBound = true)
         Column(Modifier.weight(1f).padding(end = if (leavesRoom) 58.dp else 0.dp)) {
             Badge(badge)
             Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
@@ -952,12 +955,15 @@ private fun PageTop(
 private fun RateLastTop(book: Book, month: String, given: Double?, onRate: (Double) -> Unit) {
     val meta = listOfNotNull(book.authorLine, book.finishedAt?.let { PosterLabel.readOn(it, Instant.now()) }).filter { it.isNotEmpty() }.joinToString(" · ")
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        BookCover(book, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)), showsFormatBadge = false, isBound = true)
+        BookCover(book, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)), showsAudioTag = false, isBound = true)
         Column(Modifier.weight(1f)) {
             Badge(MonthlyDiscoveries.title(month))
             Text(book.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
             if (meta.isNotEmpty()) {
                 Text(meta, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+            }
+            if (!coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK)) {
+                Box(Modifier.padding(top = 8.dp)) { CoverTags(book, isFrosted = false) }
             }
             Text(L("Qu'en avez-vous pensé ?"), style = Shiori.type.subheadline, color = heroInk(0.7f), modifier = Modifier.padding(top = 8.dp))
             // Five stars, each its own 40 dp target: tapped, the stars up to it fill and the rating
