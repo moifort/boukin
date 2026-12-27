@@ -623,7 +623,7 @@ const viewsFor = async (
 ): Promise<AwaitedEditionView[]> => {
   if (editions.length === 0) return []
   const [releases, audibleOnly] = await Promise.all([
-    ReleaseQuery.byKeys(editions.map((awaited) => awaited.watchKey)),
+    ReleaseQuery.watchSummaries(editions.map((awaited) => awaited.watchKey)),
     asChosen && UserQuery.isAudibleOnly(userId),
   ])
   const today = todayOf(now)

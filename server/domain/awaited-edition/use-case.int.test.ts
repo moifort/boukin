@@ -1202,13 +1202,19 @@ describe('the editions awaited', () => {
     expect(fake.queriedDocs - queriedDocs).toBe(0)
 
     // 2. single-format awaited('book'): hits the warm awaited-editions cache (0 awaited
-    //    queries, 0 queriedDocs) and reads only the 10 book releases, not the 10 audiobook ones.
+    //    queries, 0 queriedDocs) and backfills + reads `edition-watches/current` instead of
+    //    reading 10 individual releases (steady state: 1 profile + 1 index doc = 2 docReads).
     startFakeRequest()
-    ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
+    ;[docReads, queryReads] = [fake.docReads, fake.queryReads]
     const bookViews = await AwaitedEditionUseCase.awaited(reader, 'book', now)
     expect(bookViews).toHaveLength(10)
-    // The profile (shared with the version check) beside the 10 releases.
-    expect(fake.docReads - docReads).toBe(11)
+    expect(fake.docReads - docReads).toBe(3)
+    expect(fake.queryReads - queryReads).toBe(1)
+
+    startFakeRequest()
+    ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
+    expect(await AwaitedEditionUseCase.awaited(reader, 'book', now)).toHaveLength(10)
+    expect(fake.docReads - docReads).toBe(2)
     expect(fake.queryReads - queryReads).toBe(0)
     expect(fake.queriedDocs - queriedDocs).toBe(0)
 
