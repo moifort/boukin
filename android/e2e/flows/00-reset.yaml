@@ -10,14 +10,5 @@ env:
     when:
       true: ${RESET != '0'}
     commands:
-      - runFlow:
-          file: common/sign-in.yaml
-          env:
-            ACCOUNT: "shiori.e2e.a@gmail.com"
-            NAME: "E2E-A"
-      - runFlow:
-          when:
-            visible: "Une invitation vous attend"
-          commands:
-            - tapOn: "Plus tard"
+      - runFlow: common/sign-in-a.yaml
       - runFlow: common/delete-account.yaml
