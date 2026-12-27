@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.genre.components.pages
 
+import com.polyforms.shiori.shared.platform.PullToRefreshSurface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
@@ -104,32 +105,34 @@ fun GenrePage(
         }
         return
     }
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("genre-page")) {
-        GenreBackdrop(content.backdropURL, genre.tint.color(), Modifier.backdropFrame(BackdropHeight))
-        Column(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(top = 64.dp, bottom = pageEndRoom() + 32.dp),
-            verticalArrangement = Arrangement.spacedBy(30.dp),
-        ) {
-            if (content.pile.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.testTag("genre-pile")) { NewsShelfHeader(L("Pile à lire")) { send(GenreAction.OpenPile) } }
-                    PosterRow(
-                        content.pile.map { PosterRowItem(it, PosterLabel.of(it, PosterLabel.Context.RECENT)) },
-                        onMenu = { book, action -> send(GenreAction.Menu(book, action)) },
-                    ) { send(GenreAction.OpenBook(it)) }
-                }
-            }
-            content.offers?.let { offers ->
-                if (offers.winners.isNotEmpty()) {
+    PullToRefreshSurface({ onAction(GenreAction.Refresh) }) {
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("genre-page")) {
+            GenreBackdrop(content.backdropURL, genre.tint.color(), Modifier.backdropFrame(BackdropHeight))
+            Column(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(top = 64.dp, bottom = pageEndRoom() + 32.dp),
+                verticalArrangement = Arrangement.spacedBy(30.dp),
+            ) {
+                if (content.pile.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NewsShelfHeader(L("Primés"))
-                        PosterRow(offers.winners.map { winner -> PosterRowItem(winner.cover, winner.caption) { send(GenreAction.OpenWinner(winner)) } }) {}
+                        Box(Modifier.testTag("genre-pile")) { NewsShelfHeader(L("Pile à lire")) { send(GenreAction.OpenPile) } }
+                        PosterRow(
+                            content.pile.map { PosterRowItem(it, PosterLabel.of(it, PosterLabel.Context.RECENT)) },
+                            onMenu = { book, action -> send(GenreAction.Menu(book, action)) },
+                        ) { send(GenreAction.OpenBook(it)) }
                     }
                 }
-                Column {
-                    NewsShelfHeader(if (offers.popular.isEmpty()) L("Populaires") else popularTitle())
-                    PopularCards(offers.popular, wished) { send(GenreAction.Popular(it)) }
-                    if (offers.popular.isEmpty()) PendingChartCard(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
+                content.offers?.let { offers ->
+                    if (offers.winners.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            NewsShelfHeader(L("Primés"))
+                            PosterRow(offers.winners.map { winner -> PosterRowItem(winner.cover, winner.caption) { send(GenreAction.OpenWinner(winner)) } }) {}
+                        }
+                    }
+                    Column {
+                        NewsShelfHeader(if (offers.popular.isEmpty()) L("Populaires") else popularTitle())
+                        PopularCards(offers.popular, wished) { send(GenreAction.Popular(it)) }
+                        if (offers.popular.isEmpty()) PendingChartCard(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
+                    }
                 }
             }
         }
