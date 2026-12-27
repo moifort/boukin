@@ -157,17 +157,22 @@ export namespace EntitlementUseCase {
     // The comp list by email (NITRO_PREMIUM_USER_EMAILS) and the end-to-end test
     // accounts (NITRO_TEST_USER_EMAILS, signed up again every night) are granted the
     // same way, at once rather than at the next daily check, and without asking App
-    // Store Connect. Taken off its list, an email loses the grant at the next daily
-    // check, which asks App Store Connect as for anyone.
+    // Store Connect. Test accounts are tagged `source: 'test'` so background
+    // scheduled passes (`EntitlementQuery.subscribers`) skip them and never spend
+    // paid AI calls on ephemeral test libraries. Taken off its list, an email loses
+    // the grant at the next daily check, which asks App Store Connect as for anyone.
     const { premiumUserEmails, testUserEmails } = config()
-    const comped = [...premiumUserEmails, ...testUserEmails].includes(normalizedEmail(email))
-    if (comped && grant?.active) return
+    const normalized = normalizedEmail(email)
+    const isTestAccount = testUserEmails.includes(normalized)
+    const comped = isTestAccount || premiumUserEmails.includes(normalized)
+    const source = isTestAccount ? 'test' : 'testflight'
+    if (comped && grant?.active && grant.source === source) return
     if (!comped && !needsTesterCheck(grant, now)) return
 
     const emails = comped ? [] : await currentTesterList(now)
     if (!emails || emails === 'unavailable') return
-    const isTester = comped || emails.map(normalizedEmail).includes(normalizedEmail(email))
-    await EntitlementCommand.recordTesterCheck(userId, isTester, now, grant)
+    const isTester = comped || emails.map(normalizedEmail).includes(normalized)
+    await EntitlementCommand.recordTesterCheck(userId, isTester, now, grant, source)
     if (isTester !== (grant?.active ?? false)) {
       logger.info('testflight tester grant changed', { userId, isTester })
     }

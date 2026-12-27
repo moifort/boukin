@@ -647,7 +647,7 @@ describe('a TestFlight tester signing in', () => {
     expect((await EntitlementQuery.grantOf(user('u1')))?.grantedAt).toEqual(now)
   })
 
-  test('grants an email of the comp list or of the test accounts without asking Apple', async () => {
+  test('grants an email of the comp list or of the test accounts without asking Apple, and excludes test accounts from background subscribers', async () => {
     compedEmails = ['friend@example.com']
     testEmails = ['shiori.e2e.a@gmail.com']
 
@@ -656,7 +656,23 @@ describe('a TestFlight tester signing in', () => {
 
     expect(await EntitlementQuery.planOf(user('u1'))).toBe('premium')
     expect(await EntitlementQuery.planOf(user('u2'))).toBe('premium')
+    expect(await EntitlementQuery.subscribers()).toEqual(new Set([user('u1')]))
+    expect((await EntitlementQuery.grantOf(user('u2')))?.source).toBe('test')
     expect(testerCalls).toBe(0)
+  })
+
+  test('reclassifies an existing legacy testflight grant for a test account to test on next check', async () => {
+    testerEmails = ['shiori.e2e.b@gmail.com']
+    await EntitlementUseCase.checkTestFlightTester(user('u2'), 'shiori.e2e.b@gmail.com', now)
+    expect(await EntitlementQuery.subscribers()).toEqual(new Set([user('u2')]))
+
+    testEmails = ['shiori.e2e.b@gmail.com']
+    await EntitlementUseCase.checkTestFlightTester(user('u2'), 'shiori.e2e.b@gmail.com', later(1))
+
+    startFakeRequest()
+    expect(await EntitlementQuery.planOf(user('u2'))).toBe('premium')
+    expect(await EntitlementQuery.subscribers()).toEqual(new Set())
+    expect((await EntitlementQuery.grantOf(user('u2')))?.source).toBe('test')
   })
 
   test('grants an email added to its list at once, even checked negative an hour before', async () => {
