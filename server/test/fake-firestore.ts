@@ -385,7 +385,8 @@ export const createFakeFirestore = () => {
         if (ops.length > 500)
           throw new Error(`INVALID_ARGUMENT: ${ops.length} writes in one batch, 500 at most`)
         for (const op of ops) {
-          if (op.type === 'set') docsOf(op.ref.collectionPath).set(op.ref.id, op.data)
+          if (op.type === 'set')
+            docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(undefined, op.data, false))
           else if (op.type === 'merge') {
             const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
             docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, true))

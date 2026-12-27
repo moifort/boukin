@@ -1190,26 +1190,27 @@ describe('the editions awaited', () => {
     }
     const unawaitedBookId = await stock(reader)
 
-    // 1. offerForBook on a book not awaited: 1 book docRead + 1 awaited query,
-    //    0 release docReads and 0 shelf scans (previously 20 release docReads + shelf).
+    // 1. offerForBook on a book not awaited: `stock(reader)` already warmed the
+    //    awaited-editions cache, so offerForBook pays 1 book docRead + 1 user
+    //    version docRead, 0 awaited queries, 0 release docReads, 0 shelf scans.
     startFakeRequest()
     let [docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
     const offer = await AwaitedEditionUseCase.offerForBook(reader, unawaitedBookId, 'fr', now)
     expect(offer?.awaited).toEqual([])
-    expect(fake.docReads - docReads).toBe(1)
-    expect(fake.queryReads - queryReads).toBe(1)
-    expect(fake.queriedDocs - queriedDocs).toBe(20)
+    expect(fake.docReads - docReads).toBe(2)
+    expect(fake.queryReads - queryReads).toBe(0)
+    expect(fake.queriedDocs - queriedDocs).toBe(0)
 
-    // 2. single-format awaited('book'): reads only the 10 book releases, not the 10 audiobook ones
-    //    (and skips shelf scan since none of the book editions are found).
+    // 2. single-format awaited('book'): hits the warm awaited-editions cache (0 awaited
+    //    queries, 0 queriedDocs) and reads only the 10 book releases, not the 10 audiobook ones.
     startFakeRequest()
     ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
     const bookViews = await AwaitedEditionUseCase.awaited(reader, 'book', now)
     expect(bookViews).toHaveLength(10)
-    // The profile beside the 10 releases.
+    // The profile (shared with the version check) beside the 10 releases.
     expect(fake.docReads - docReads).toBe(11)
-    expect(fake.queryReads - queryReads).toBe(1)
-    expect(fake.queriedDocs - queriedDocs).toBe(20)
+    expect(fake.queryReads - queryReads).toBe(0)
+    expect(fake.queriedDocs - queriedDocs).toBe(0)
 
     // 3. describe(id): reads 1 awaited-edition doc + 1 release doc + the profile (0 queries, previously 20+20).
     startFakeRequest()

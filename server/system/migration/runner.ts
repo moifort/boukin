@@ -1,7 +1,8 @@
 import { sortBy } from 'lodash-es'
+import { clearAwaitedCache } from '~/domain/awaited-edition/infrastructure/awaited-cache'
 import { clearLibraryCache } from '~/domain/book/infrastructure/library-cache'
 import { db } from '~/system/firebase'
-import { bumpLibraryVersions } from '~/system/library-version'
+import { bumpAwaitedVersions, bumpLibraryVersions } from '~/system/library-version'
 import { createLogger } from '~/system/logger'
 import { MigrationVersion } from '~/system/migration/primitives'
 import type { Migration, MigrationMeta } from '~/system/migration/types'
@@ -54,11 +55,13 @@ export const runMigrations = async (migrations: Migration[]) => {
     }
   } finally {
     // Migrations run directly against Firestore without going through
-    // BookRepository, so bump every reader's `libraryVersion` (even after a
-    // partial failure) and drop this instance's cache.
-    const [usersSnap, booksSnap] = await Promise.all([
+    // BookRepository / AwaitedEditionRepository, so bump every reader's
+    // `libraryVersion` and `awaitedVersion` (even after a partial failure) and
+    // drop this instance's caches.
+    const [usersSnap, booksSnap, awaitedSnap] = await Promise.all([
       firestore.collection('users').get(),
       firestore.collection('books').select('userId').get(),
+      firestore.collection('awaited-editions').select('userId').get(),
     ])
     const allUsers = new Set<string>()
     for (const doc of usersSnap.docs) allUsers.add(doc.ref.id)
@@ -66,7 +69,15 @@ export const runMigrations = async (migrations: Migration[]) => {
       const userId = (doc.data() as { userId?: unknown }).userId
       if (typeof userId === 'string') allUsers.add(userId)
     }
-    await bumpLibraryVersions(firestore, allUsers)
+    for (const doc of awaitedSnap.docs) {
+      const userId = (doc.data() as { userId?: unknown }).userId
+      if (typeof userId === 'string') allUsers.add(userId)
+    }
+    await Promise.all([
+      bumpLibraryVersions(firestore, allUsers),
+      bumpAwaitedVersions(firestore, allUsers),
+    ])
     clearLibraryCache()
+    clearAwaitedCache()
   }
 }
