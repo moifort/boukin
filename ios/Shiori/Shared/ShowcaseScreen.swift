@@ -1068,10 +1068,10 @@ struct ShowcaseScreen: View {
             // names the publisher or the platform, on one line whatever its
             // length.
             let isAudio = name == "announced-by-platform"
-            let seller = switch name {
-            case "announced-by-platform": "Lizzie"
-            case "announced-by-publisher-long": "Au diable vauvert"
-            default: "Bragelonne"
+            let (seller, publisher) = switch name {
+            case "announced-by-platform": ("Apple Books", "Lizzie")
+            case "announced-by-publisher-long": ("Au diable vauvert", "Au diable vauvert")
+            default: ("Bragelonne", "Bragelonne")
             }
             let release = {
                 var release = Self.awaitedRecording(daysAway: 15, isSold: false).release.describedForPreview
@@ -1083,7 +1083,7 @@ struct ShowcaseScreen: View {
                     release.narrators = []
                     release.durationMinutes = nil
                 }
-                release.publisher = seller
+                release.publisher = publisher
                 release.seller = Release.Seller(name: seller, url: URL(string: "https://www.lizzie.audio")!)
                 return release
             }()
@@ -1470,9 +1470,14 @@ struct ShowcaseScreen: View {
             let edition = Self.awaitedRecording(
                 daysAway: name == "awaited-preorder" ? 80 : -17, isSold: name != "awaited-unsold"
             )
+            let shown: Book = {
+                var shown = edition.cover
+                shown.publisher = "Gallmeister"
+                return shown
+            }()
             inTab(.library) { NavigationStack {
                 AwaitedEditionPage(
-                    edition: edition, shown: edition.cover, store: edition.release.store, isDescribing: false,
+                    edition: edition, shown: shown, store: edition.release.store, isDescribing: false,
                     showsClose: false
                 ) { _ in }
             } }

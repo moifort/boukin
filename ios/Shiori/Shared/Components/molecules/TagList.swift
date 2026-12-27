@@ -53,15 +53,27 @@ struct Pill: View {
 }
 
 /// Lays its children out left to right, starting a new line when the next one
-/// would overflow the proposed width.
+/// would overflow the proposed width. One wider than a whole line is offered
+/// the line, and cuts itself there if it can.
 private struct FlowLayout: Layout {
     var spacing: CGFloat
+    /// Between two lines; as between two children when nil.
+    var lineSpacing: CGFloat? = nil
+
+    private var betweenLines: CGFloat { lineSpacing ?? spacing }
+
+    private func size(of subview: LayoutSubview, within width: CGFloat) -> CGSize {
+        let size = subview.sizeThatFits(.unspecified)
+        return size.width > width ? subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = rows(for: subviews, width: proposal.width ?? .infinity)
         let width = rows.map(\.width).max() ?? 0
-        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: width, height: height)
+        let height = rows.map(\.height).reduce(0, +) + betweenLines * CGFloat(max(rows.count - 1, 0))
+        // Never past the width proposed: a word too long to be cut runs past it
+        // alone, without the others taking its room.
+        return CGSize(width: min(width, proposal.width ?? .infinity), height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -69,11 +81,11 @@ private struct FlowLayout: Layout {
         for row in rows(for: subviews, width: bounds.width) {
             var x = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = size(of: subviews[index], within: bounds.width)
                 subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
-            y += row.height + spacing
+            y += row.height + betweenLines
         }
     }
 
@@ -87,7 +99,7 @@ private struct FlowLayout: Layout {
         var rows: [Row] = []
         var current = Row()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = size(of: subviews[index], within: width)
             let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
             if needed > width, !current.indices.isEmpty {
                 rows.append(current)
@@ -112,9 +124,11 @@ private struct FlowLayout: Layout {
 /// for a list whose pills do not all look alike.
 struct PillFlow<Content: View>: View {
     var spacing: CGFloat = 6
+    /// Between two lines; as between two pills when nil.
+    var lineSpacing: CGFloat? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
-        FlowLayout(spacing: spacing) { content }
+        FlowLayout(spacing: spacing, lineSpacing: lineSpacing) { content }
     }
 }

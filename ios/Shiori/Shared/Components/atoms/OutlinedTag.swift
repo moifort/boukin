@@ -15,6 +15,9 @@ struct OutlinedTag: View {
     /// A symbol after the word, the one a smaller tag shows alone: the
     /// download arrow after "Téléchargé", so the home card's arrow reads.
     var trailingSystemImage: String? = nil
+    /// Cut with an ellipsis where the room runs out: a name of any length, a
+    /// publisher's. Every other tag is a short word, always whole.
+    var truncates = false
 
     /// White on the frosted glass, over a cover; without it, the ink of the
     /// title beside it, so the tag reads as the title does on a light hero
@@ -29,6 +32,7 @@ struct OutlinedTag: View {
                     .accessibilityHidden(true)
             }
             Text(text.localizedUppercase)
+                .lineLimit(1)
             if let trailingSystemImage {
                 Image(systemName: trailingSystemImage)
                     .imageScale(.small)
@@ -48,7 +52,7 @@ struct OutlinedTag: View {
                 }
             }
             .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(ink.opacity(0.75), lineWidth: 1) }
-            .fixedSize()
+            .fixedSize(horizontal: !truncates, vertical: true)
     }
 }
 
@@ -108,6 +112,8 @@ struct DownloadedTag: View {
         OutlinedTag(text: "Non partagé", systemImage: "eye.slash")
         OutlinedTag(text: "Guetté", systemImage: "binoculars.fill")
         DownloadedTag()
+        OutlinedTag(text: "Au diable vauvert", truncates: true)
+            .frame(maxWidth: 80)
     }
         .padding()
         .background(.gray)

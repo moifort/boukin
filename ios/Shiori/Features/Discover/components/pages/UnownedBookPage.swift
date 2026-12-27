@@ -228,11 +228,11 @@ struct UnownedBookPage: View {
             book: book,
             state: state,
             stateTag: stateTag,
+            publisherTag: publisherTag,
             storeTag: isUnsoldRecording && storeAnswer == .answered ? String(localized: "Pas sur Audible") : nil,
             isOnWishlist: awaited != nil && !isTaken,
             showsLength: false,
-            // The leaf holds no year: an older day stays in the facts.
-            releaseDate: releaseDate.flatMap { isUpcoming || ReleaseDateText.isRecentDay($0) ? $0 : nil },
+            releaseDate: shownDay,
             countdown: isUpcoming ? releaseDate.flatMap { ReleaseDateText.countdown($0) } : nil
         ) {
             // No row at all when nothing is in it: the saga then comes right
@@ -243,6 +243,20 @@ struct UnownedBookPage: View {
             }
         }
         .animation(.smooth, value: lead)
+        .animation(.smooth, value: publisherTag)
+    }
+
+    /// The day on the calendar leaf, to come or out within the year. The leaf
+    /// holds no year: an older day stays in the facts.
+    private var shownDay: String? {
+        releaseDate.flatMap { isUpcoming || ReleaseDateText.isRecentDay($0) ? $0 : nil }
+    }
+
+    /// Who publishes it, tagged while it is news: announced, dated or not, and
+    /// as long as its day is on the leaf. Nothing while no edition is
+    /// announced: the publisher known would be the original's.
+    var publisherTag: String? {
+        stateTag == nil && (isUpcoming || shownDay != nil) ? book.publisher : nil
     }
 
     private var heroButtons: some View {
