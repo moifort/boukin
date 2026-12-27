@@ -47,19 +47,26 @@ name: Liste d'envies, ajout et guet d'une traduction
     env:
       TAB: "Bibliothèque"
 - tapOn: "Liste d'envies"
-# Its posters expose no title (reported to the app): since the wishlist is sorted by where each
-# book came from (f32b579c, ported by 2e272662), the watched French edition of A's own volume is
-# under "De votre bibliothèque", the volume wished from its page under "Découvertes".
-# "Récemment ajoutés" leads since 49cadcde, every cover's foot saying "Ajouté": the rails by
-# source follow, "Découvertes" below the fold.
+# The page is cut by what can be had (c94cb18b, ported by d177a90a), a wish always under
+# "Disponibles". Where each book came from is what its cover reads out last in "Livres", below.
 - extendedWaitUntil:
-    visible: "De votre bibliothèque"
+    visible: "Disponibles"
     timeout: 20000
 - takeScreenshot: screens/liste-envies-remplie
-# « Partager » on the wish list (09b7119c): its menu of lists, then « Idées cadeaux » handed to
-# Android's share sheet, which is not Shiori's and never captured. Copying closes it.
+# « Partager » on the wish list: « Idées cadeaux », its message read first (c17a282f, ported by
+# d177a90a), then handed to Android's share sheet, which is not Shiori's and never captured.
+# Copying closes that one, back closes the message.
 - tapOn: "Partager"
-- tapOn: "Idées cadeaux"
+# The sheet's own button, under its title: drawn once the message is written.
+- extendedWaitUntil:
+    visible:
+      text: "Partager"
+      below: "Idées cadeaux"
+    timeout: 15000
+- assertVisible: "Mes idées cadeaux.*"
+- tapOn:
+    text: "Partager"
+    below: "Idées cadeaux"
 - extendedWaitUntil:
     visible:
       id: "com.android.intentresolver:id/copy"
@@ -68,12 +75,19 @@ name: Liste d'envies, ajout et guet d'une traduction
 - tapOn:
     id: "com.android.intentresolver:id/copy"
 - extendedWaitUntil:
-    visible: "Liste d'envies"
+    visible: "Idées cadeaux"
     timeout: 10000
-- scrollUntilVisible:
-    element: "Découvertes"
-    direction: DOWN
-    centerElement: true
+- back
+- extendedWaitUntil:
+    notVisible: "Idées cadeaux"
+    timeout: 10000
+# Both in "Livres": the volume wished from its page came from a discovery, the watched French
+# edition from A's own shelf.
+- tapOn: "Livres"
+- extendedWaitUntil:
+    visible: ".*, Découverte"
+    timeout: 15000
+- assertVisible: ".*, Bibliothèque"
 # Undone: the watch from the book's menu.
 - runFlow: common/open-acotar-series.yaml
 - scrollUntilVisible:
@@ -97,22 +111,28 @@ name: Liste d'envies, ajout et guet d'une traduction
     env:
       TAB: "Bibliothèque"
 - tapOn: "Liste d'envies"
-# The wish, first cover of the "Découvertes" rail, below the fold: the covers carry no title and
-# their foot no longer names the rail (49cadcde), so it is tapped under the rail's title.
-- scrollUntilVisible:
-    element: "Découvertes"
-    direction: DOWN
-    centerElement: true
-- tapOn:
-    below: "Découvertes"
-    index: 0
+# The wish, the one cover of "Livres" that came from a discovery. Its page asks before taking it
+# off the list, then closes once the server did.
+- tapOn: "Livres"
+- extendedWaitUntil:
+    visible: ".*, Découverte"
+    timeout: 15000
+- tapOn: ".*, Découverte"
 - extendedWaitUntil:
     visible: "Envie"
     timeout: 15000
 - tapOn: "Envie"
-- tapOn: "Retirer"
 - extendedWaitUntil:
-    notVisible: "Découvertes"
+    visible: "Retirer de la liste d'envies ?"
+    timeout: 10000
+- tapOn:
+    text: "Retirer"
+    below: "Retirer de la liste d'envies ?"
+- extendedWaitUntil:
+    visible: ".*, Goodreads"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: ".*, Découverte"
     timeout: 15000
 - launchApp:
     stopApp: true
@@ -121,9 +141,10 @@ name: Liste d'envies, ajout et guet d'une traduction
     env:
       TAB: "Bibliothèque"
 - tapOn: "Liste d'envies"
-# The Goodreads import's wishes stay, so only the two rails' absence is checked.
+# The Goodreads import's wishes stay: once they are drawn, neither of the two is among them.
+- tapOn: "Livres"
 - extendedWaitUntil:
-    visible: "Liste d'envies"
+    visible: ".*, Goodreads"
     timeout: 15000
-- assertNotVisible: "De votre bibliothèque"
-- assertNotVisible: "Découvertes"
+- assertNotVisible: ".*, Bibliothèque"
+- assertNotVisible: ".*, Découverte"
