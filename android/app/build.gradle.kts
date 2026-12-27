@@ -2,7 +2,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.apollo)
 }
 
 // Firebase is configured from google-services.json, which CI writes from a secret and which
@@ -129,31 +128,6 @@ if (project.findProperty("shiori.composeReports") == "true") {
     }
 }
 
-apollo {
-    service("shiori") {
-        packageName.set("com.polyforms.shiori.graphql")
-        // The schema and the operation documents are the iOS app's own: one set of queries,
-        // read by both apps, so a query changed for iOS is changed for Android too.
-        schemaFiles.from(file("../../shared/schema.graphql"))
-        srcDir(file("../../ios/Shiori/Features"))
-        // The few operations only Android sends (its store purchase sync).
-        srcDir(file("src/main/graphql"))
-        generateKotlinModels.set(true)
-        listOf(
-            "AudibleAsin", "AuthorBiography", "AuthorKey", "AuthorName", "AwaitedEditionId",
-            "BookId", "BookTitle", "CoverUrl", "DataReportNote", "DateTime", "Day", "DeviceToken", "GiftMessage",
-            "InfluencerBiography", "Isbn13",
-            "KindleAsin", "NarratorBiography", "NarratorKey", "NarratorName", "Nationality",
-            "PersonName", "PortraitUrl", "Publisher", "ReadingNote", "RecommendationComment", "RecommendationId",
-            "SeriesDescription", "SeriesId", "SeriesName", "Subgenre", "Synopsis", "TimeZone",
-            "UserId", "WishId",
-        ).forEach { mapScalarToKotlinString(it) }
-        listOf("Count", "ListeningMinutes", "PageCount", "VolumeNumber", "Year")
-            .forEach { mapScalarToKotlinInt(it) }
-        listOf("Eur", "Percentage", "StarRating").forEach { mapScalarToKotlinDouble(it) }
-    }
-}
-
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -186,7 +160,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.apollo.runtime)
+    implementation(project(":graphql"))
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
 
