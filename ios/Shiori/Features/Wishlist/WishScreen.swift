@@ -34,7 +34,7 @@ struct WishScreen: View {
         WishPage(
             wish: viewModel.wish,
             shown: viewModel.shown,
-            storeURL: viewModel.storeURL,
+            store: viewModel.store,
             isDescribing: viewModel.isDescribing,
             showsClose: closing.showsCloseButton,
             onClose: dismiss,

@@ -36,7 +36,7 @@ final class AuthorWorkViewModel {
         if book.format == .book, let drawn = work.drawnFormat { book.format = drawn }
         return book
     }
-    var storeURL: URL? { describer.release.storeURL }
+    var store: UnownedBookStore? { describer.release.store }
     /// The day of a work announced or just out; nil for one out for long.
     var releaseDate: String? { describer.release.date }
     /// Whether it is still to come: its store takes a preorder.

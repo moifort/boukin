@@ -396,7 +396,8 @@ extension Showcase {
                     title: announced.title ?? saga!.title(announced.number),
                     date: day(announced.inDays),
                     isbn13: nil,
-                    coverURL: cover(saga!.coverSlug(announced.number))
+                    coverURL: cover(saga!.coverSlug(announced.number)),
+                    announcer: announced.by
                 )
             }
         )
@@ -418,7 +419,8 @@ extension Showcase {
                         title: announced.title ?? saga.title(announced.number),
                         date: day(announced.inDays),
                         isbn13: nil,
-                        coverURL: cover(saga.coverSlug(announced.number))
+                        coverURL: cover(saga.coverSlug(announced.number)),
+                        announcer: announced.by
                     )
                 }
                 let out = saga.outDaysAgo.map { days in

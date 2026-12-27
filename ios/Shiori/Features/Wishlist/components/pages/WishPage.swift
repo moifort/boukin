@@ -9,7 +9,7 @@ struct WishPage: View {
     let wish: Wish
     /// The wish once described, as a book's page draws it.
     let shown: Book
-    let storeURL: URL?
+    let store: UnownedBookStore?
     let isDescribing: Bool
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
@@ -39,7 +39,7 @@ struct WishPage: View {
             book: shown,
             releaseDate: nil,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: wish.format == .audiobook) },
+            store: store,
             isAlerted: false,
             state: BookState(text: wish.originLine, tint: .gray),
             isOut: true,
@@ -78,7 +78,7 @@ struct WishPage: View {
         WishPage(
             wish: wish,
             shown: wish.release.book(id: wish.id),
-            storeURL: URL(string: "https://www.amazon.fr/s?k=Piranesi"),
+            store: UnownedBookStore(url: URL(string: "https://www.amazon.fr/s?k=Piranesi")!, seller: .amazon),
             isDescribing: false,
             onAdd: { _, _ in },
             onRemove: {}

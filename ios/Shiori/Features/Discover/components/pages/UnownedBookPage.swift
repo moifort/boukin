@@ -1,18 +1,37 @@
 import SwiftUI
 
 /// Where a book the reader does not hold is ordered: the recording on
-/// Audible, the printed edition on Amazon.
-struct UnownedBookStore {
+/// Audible, the printed edition on Amazon, else the platform or the publisher
+/// that has a page for it.
+struct UnownedBookStore: Hashable {
+    enum Seller: Hashable {
+        case audible, amazon
+        /// Said by its name on the button, where the two others have a logo.
+        case named(String)
+    }
+
     let url: URL
-    let isAudible: Bool
+    let seller: Seller
 
-    var logo: String { isAudible ? "audible-logo" : "amazon-logo" }
+    /// The link closing the facts, as a book's page words it. None for a
+    /// seller named: the button alone leads there.
+    var factLink: FactLink? {
+        switch seller {
+        case .audible: FactLink(id: "audible", title: "Écouter sur Audible", logo: "audible-logo", url: url)
+        case .amazon: FactLink(id: "amazon", title: "Voir sur Amazon", logo: "amazon-logo", url: url)
+        case .named: nil
+        }
+    }
+}
 
-    /// The link closing the facts, as a book's page words it.
-    var factLink: FactLink {
-        isAudible
-            ? FactLink(id: "audible", title: "Écouter sur Audible", logo: logo, url: url)
-            : FactLink(id: "amazon", title: "Voir sur Amazon", logo: logo, url: url)
+extension Release {
+    /// Where it is ordered: Audible or Amazon when they sell it, else the
+    /// seller whose page the server read.
+    var store: UnownedBookStore? {
+        if let storeURL {
+            return UnownedBookStore(url: storeURL, seller: releaseFormat == .audiobook ? .audible : .amazon)
+        }
+        return seller.map { UnownedBookStore(url: $0.url, seller: .named($0.name)) }
     }
 }
 
@@ -434,18 +453,11 @@ struct UnownedBookPage: View {
 
     /// The white button of the saga page's hero, at its content's width:
     /// "Précommander" while the book is to come, "Commander" once out, with
-    /// its store's logo.
+    /// its store's logo or, for any other seller, its name.
     private func storeButton(_ store: UnownedBookStore) -> some View {
         Link(destination: store.url) {
-            HStack(spacing: 8) {
-                Text(isUpcoming ? "Précommander" : "Commander")
-                // Both marks at the width Audible's glyph takes at this height.
-                ServiceLogo(name: store.logo, width: 26, height: 16)
-                    .accessibilityHidden(true)
-            }
-            .font(.headline)
-            .lineLimit(1)
-            .fixedSize()
+            StoreButtonLabel(seller: store.seller, isUpcoming: isUpcoming)
+                .font(.headline)
         }
         .buttonStyle(ActionButtonStyle(fill: .white, height: Self.buttonHeight, isRaised: true))
         .accessibilityIdentifier("unowned-store")
@@ -647,7 +659,7 @@ struct UnownedBookPage: View {
     private var facts: some View {
         VStack(alignment: .leading, spacing: 12) {
             RowHeader(title: "Informations")
-            FactGrid(groups: [FactGroup(tiles: leadingTiles + tiles)], links: store.map { [$0.factLink] } ?? [])
+            FactGrid(groups: [FactGroup(tiles: leadingTiles + tiles)], links: [store?.factLink].compactMap(\.self))
         }
     }
 
@@ -701,7 +713,7 @@ private struct HeroAddButton: View {
             releaseDate: Calendar.current.date(byAdding: .day, value: 79, to: .now)!
                 .formatted(.iso8601.year().month().day()),
             isDescribing: false,
-            store: UnownedBookStore(url: URL(string: "https://www.amazon.fr")!, isAudible: false),
+            store: UnownedBookStore(url: URL(string: "https://www.amazon.fr")!, seller: .amazon),
             isAlerted: true,
             isAdded: false,
             sagaName: "Dungeon Crawler Carl",
@@ -716,11 +728,25 @@ private struct HeroAddButton: View {
             book: AwaitedEdition.preview.release.describedForPreview.book(id: "awaited-preview"),
             releaseDate: AwaitedEdition.preview.date,
             isDescribing: true,
-            store: UnownedBookStore(url: URL(string: "https://www.audible.fr")!, isAudible: true),
+            store: UnownedBookStore(url: URL(string: "https://www.audible.fr")!, seller: .audible),
             isAlerted: true,
             awaited: .audiobook,
             onRemoveFromList: {},
             onChooseCover: {}
+        )
+    }
+}
+
+#Preview("Sold by its publisher") {
+    NavigationStack {
+        UnownedBookPage(
+            book: AwaitedEdition.preview.release.describedForPreview.book(id: "awaited-preview"),
+            releaseDate: Calendar.current.date(byAdding: .day, value: 15, to: .now)!
+                .formatted(.iso8601.year().month().day()),
+            isDescribing: false,
+            store: UnownedBookStore(url: URL(string: "https://www.lizzie.audio")!, seller: .named("Lizzie")),
+            isAlerted: true,
+            onToggleBell: {}
         )
     }
 }

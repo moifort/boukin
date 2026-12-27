@@ -300,12 +300,16 @@ struct NewsAgendaTests {
     }
 
     @Test func whatIsToComeRunsSoonestFirstOneVolumeASeries() {
+        var announced = followed("authorNext", .author, "2027-03")
+        announced.announcer = "Bragelonne"
+        var undated = followed("wishNext", .awaited, nil)
+        undated.announcer = "Lizzie"
         let ahead = [
-            followed("authorNext", .author, "2027-03"),
+            announced,
             followed("witcherLater", .saga, "2027-01", series: "Le Sorceleur", volume: 10),
             followed("witcherNext", .saga, "2026-11-14", series: "Le Sorceleur", volume: 9),
             followed("voice", .narrator, "2026-11-20", narrator: "Bernard Gabay"),
-            followed("wishNext", .awaited, nil),
+            undated,
             followed("gone", .awaited, "2026-11-08"),
         ]
         let upcoming = NewsAgenda(
@@ -314,7 +318,8 @@ struct NewsAgendaTests {
         ).shelves.upcoming
 
         #expect(upcoming.map(\.id) == ["upcoming-witcherNext", "upcoming-authorNext", "upcoming-wishNext"])
-        #expect(upcoming.map(\.caption) == ["", "", String(localized: "Annoncé")])
+        // Who announces it in the foot, once its day is in the corner.
+        #expect(upcoming.map(\.caption) == ["", "Bragelonne", String(localized: "Annoncé")])
         #expect(upcoming.first?.day == "2026-11-14")
     }
 

@@ -11,7 +11,7 @@ import SwiftUI
 struct AuthorWorkPage: View {
     /// The work once described, as a book's page draws it.
     let shown: Book
-    let storeURL: URL?
+    let store: UnownedBookStore?
     /// The day of a work announced or just out. Nil keeps its year alone.
     var releaseDate: String? = nil
     var isUpcoming = false
@@ -44,7 +44,7 @@ struct AuthorWorkPage: View {
             book: shown,
             releaseDate: releaseDate,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: shown.format == .audiobook) },
+            store: store,
             isAlerted: false,
             state: state,
             isOut: !isUpcoming,
@@ -83,7 +83,7 @@ struct AuthorWorkPage: View {
     NavigationStack {
         AuthorWorkPage(
             shown: AuthorWork.preview.release(author: "Stuart Turton").book(id: "work"),
-            storeURL: URL(string: "https://www.amazon.fr/dp/2355847844"),
+            store: UnownedBookStore(url: URL(string: "https://www.amazon.fr/dp/2355847844")!, seller: .amazon),
             isDescribing: false,
             showsClose: false,
             onAdd: { _, _, _ in },
@@ -98,7 +98,7 @@ struct AuthorWorkPage: View {
     NavigationStack {
         AuthorWorkPage(
             shown: recording.release(author: "Dan Simmons").book(id: "work"),
-            storeURL: URL(string: "https://www.audible.fr/pd/B0HNPC2DBH"),
+            store: UnownedBookStore(url: URL(string: "https://www.audible.fr/pd/B0HNPC2DBH")!, seller: .audible),
             releaseDate: recording.date,
             isUpcoming: true,
             isDescribing: false,
@@ -114,7 +114,7 @@ struct AuthorWorkPage: View {
     NavigationStack {
         AuthorWorkPage(
             shown: AuthorWork.preview.release(author: "Stuart Turton").book(id: "work"),
-            storeURL: nil,
+            store: nil,
             isDescribing: true,
             showsClose: false,
             onAdd: { _, _, _ in },

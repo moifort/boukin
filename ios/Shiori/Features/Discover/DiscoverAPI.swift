@@ -48,22 +48,22 @@ extension DiscoveredVolume {
         date: String?,
         isbn13: String?,
         coverURL: URL?,
-        audibleURL: URL? = nil
+        audibleURL: URL? = nil,
+        announcer: String? = nil
     ) {
-        self.init(
-            number: number,
-            release: Release(
-                key: "volume-\(number)-\(title)",
-                title: title,
-                authors: [],
-                releaseFormat: audibleURL == nil ? .book : .audiobook,
-                state: .announced,
-                date: date,
-                isbn13: isbn13,
-                coverURL: coverURL,
-                storeURL: audibleURL
-            )
+        var release = Release(
+            key: "volume-\(number)-\(title)",
+            title: title,
+            authors: [],
+            releaseFormat: audibleURL == nil ? .book : .audiobook,
+            state: .announced,
+            date: date,
+            isbn13: isbn13,
+            coverURL: coverURL,
+            storeURL: audibleURL
         )
+        release.announcer = announcer
+        self.init(number: number, release: release)
     }
 }
 

@@ -25,7 +25,7 @@ struct NarratedRecordingPage: View {
             book: book,
             releaseDate: news.date,
             isDescribing: false,
-            store: news.storeURL.map { UnownedBookStore(url: $0, isAudible: true) },
+            store: news.storeURL.map { UnownedBookStore(url: $0, seller: .audible) },
             isAlerted: false,
             isOut: true,
             isAdded: false,

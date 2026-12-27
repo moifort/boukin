@@ -37,7 +37,7 @@ struct AuthorWorkScreen: View {
     var body: some View {
         AuthorWorkPage(
             shown: viewModel.shown,
-            storeURL: viewModel.storeURL,
+            store: viewModel.store,
             releaseDate: viewModel.releaseDate,
             isUpcoming: viewModel.isUpcoming,
             isDescribing: viewModel.isDescribing,

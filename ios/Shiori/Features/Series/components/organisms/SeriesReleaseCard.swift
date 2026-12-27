@@ -4,9 +4,10 @@ import SwiftUI
 /// card: its cover edge to edge on the leading side, over the cover's own
 /// colours the title, the author and the volume's place at the top, and at
 /// the foot one white button that orders it from the store — Audible for a recording, Amazon
-/// otherwise. Under the title, side by side, the outlined tags: how long is
-/// left, "Audio" for a recording, the language when it is not the phone's, and
-/// the binoculars for an edition awaited; nothing on the cover. The day itself sits
+/// otherwise, else the seller its release names. Under the title, side by side,
+/// the outlined tags: how long is left, "Audio" for a recording, the language
+/// when it is not the phone's, and the binoculars for an edition awaited; then,
+/// in plain text, who announces it; nothing on the cover. The day itself sits
 /// in the corner as a white calendar leaf on glass. A tap elsewhere opens the
 /// volume's page, as on Découvrir. No "wait for it": the saga's bell already
 /// alerts on the day.
@@ -95,10 +96,10 @@ struct SeriesReleaseCard: View {
                 Spacer(minLength: 8)
                 // The next step at the card's foot; with no store, its room.
                 ZStack(alignment: .leading) {
-                    preorderButton((URL(string: "https://www.amazon.fr")!, "amazon-logo"))
+                    preorderButton(UnownedBookStore(url: URL(string: "https://www.amazon.fr")!, seller: .amazon))
                         .hidden()
                         .accessibilityHidden(true)
-                    if let store {
+                    if let store = volume.store(isAudio: isAudio, author: author) {
                         preorderButton(store)
                     }
                 }
@@ -146,6 +147,11 @@ struct SeriesReleaseCard: View {
                     .font(.footnote.weight(.semibold))
                     .accessibilityLabel(Text("Suivi"))
             }
+            if let announcer = volume.release.announcer {
+                // Cut short before it costs the countdown its place.
+                AnnouncerName(name: announcer)
+                    .frame(idealWidth: 48, maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
@@ -160,34 +166,28 @@ struct SeriesReleaseCard: View {
         )
     }
 
-    private func preorderButton(_ store: (url: URL, logo: String)) -> some View {
+    private func preorderButton(_ store: UnownedBookStore) -> some View {
         Link(destination: store.url) {
-            HStack(spacing: 6) {
-                Text("Précommander")
-                // Both marks at the width Audible's glyph takes at this height.
-                ServiceLogo(name: store.logo, width: 20, height: 12)
-                    .accessibilityHidden(true)
-            }
-            .font(.caption.weight(.semibold))
-            .lineLimit(1)
-            .fixedSize()
+            StoreButtonLabel(seller: store.seller, logo: CGSize(width: 20, height: 12), spacing: 6)
+                .font(.caption.weight(.semibold))
         }
         .buttonStyle(.actionPrimary)
         .controlSize(.small)
         .accessibilityIdentifier("series-release-preorder")
     }
-
-    /// Where the volume is ordered: its recording on Audible for a saga
-    /// heard, once Audible confirmed it; Amazon for anything else.
-    private var store: (url: URL, logo: String)? {
-        if isAudio {
-            return volume.audibleURL.map { ($0, "audible-logo") }
-        }
-        return volume.amazonURL(author: author).map { ($0, "amazon-logo") }
-    }
 }
 
 extension DiscoveredVolume {
+    /// Where the volume is ordered: its recording on Audible for a saga
+    /// heard, once Audible confirmed it, Amazon for anything else, and while
+    /// that store does not sell it, the seller its release names.
+    func store(isAudio: Bool, author: String) -> UnownedBookStore? {
+        let known = isAudio
+            ? audibleURL.map { UnownedBookStore(url: $0, seller: .audible) }
+            : amazonURL(author: author).map { UnownedBookStore(url: $0, seller: .amazon) }
+        return known ?? release.seller.map { UnownedBookStore(url: $0.url, seller: .named($0.name)) }
+    }
+
     /// Where the volume can be ordered on amazon.fr, tagged, as the server's
     /// `amazonUrlOf` builds a book's: the printed edition's page when its
     /// ISBN has an ISBN-10, else a search on its ISBN, which lands on it. Nil

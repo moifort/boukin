@@ -15,7 +15,7 @@ struct FriendWishPage: View {
     let friendAvatar: AccountAvatar
     /// The wish once described, as a book's page draws it.
     let shown: Book
-    let storeURL: URL?
+    let store: UnownedBookStore?
     let isDescribing: Bool
     var taken: TakenState? = nil
     var isWished = false
@@ -47,7 +47,7 @@ struct FriendWishPage: View {
             book: shown,
             releaseDate: nil,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: wish.format == .audiobook) },
+            store: store,
             isAlerted: false,
             state: state,
             isOut: true,
@@ -99,7 +99,7 @@ struct FriendWishPage: View {
             friendName: "Camille",
             friendAvatar: .initials,
             shown: Wish.previews[0].release.book(id: "wish-\(Wish.previews[0].id)"),
-            storeURL: nil,
+            store: nil,
             isDescribing: false,
             showsClose: false,
             onAdd: { _, _, _ in },

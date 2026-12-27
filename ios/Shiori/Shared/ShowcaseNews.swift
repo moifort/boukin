@@ -127,26 +127,29 @@ extension Showcase {
     /// author's saga, their own next novel, an edition awaited still undated.
     private static var newsUpcoming: [UpcomingRelease] {
         [
-            novel("silo", "Silo", "Hugh Howey", days: 8),
+            novel("silo", "Silo", "Hugh Howey", days: 8, announcer: local("Actes Sud", "Mariner Books")),
             UpcomingRelease(
                 id: "saga~dungeon-crawler-carl~6", source: .saga, format: .book,
                 title: local("L'Œil de la Veuve du Chaos", "The Eye of the Bedlam Bride"),
                 authors: ["Matt Dinniman"], date: isoDay(40), coverURL: cover("dcc-06"),
                 seriesName: "Dungeon Crawler Carl", volume: 6, author: nil, sagaRating: 5, sagaFavorite: true,
-                language: language, favoriteAuthor: true
+                language: language, favoriteAuthor: true, announcer: local("Lorestone", "Ace")
             ),
             Showcase.heroIsRecording
                 ? novel("hyperion-audio-04", local("L'Éveil d'Endymion", "The Rise of Endymion"), "Dan Simmons",
                         days: -14, hearted: true, format: .audiobook)
                 : novel("murderbot", local("Journal d'un AssaSynth", "The Murderbot Diaries"), "Martha Wells",
-                        days: Showcase.heroIsAuthor ? -3 : 34, hearted: true),
-            seriesRelease("one-piece", 114, "One Piece", "Eiichiro Oda", .manga, days: 45),
-            seriesRelease("blue-lock", 35, "Blue Lock", "Muneyuki Kaneshiro", .manga, days: 50),
+                        days: Showcase.heroIsAuthor ? -3 : 34, hearted: true,
+                        announcer: local("L'Atalante", "Tordotcom")),
+            seriesRelease("one-piece", 114, "One Piece", "Eiichiro Oda", .manga, days: 45,
+                          announcer: local("Glénat", "Viz Media")),
+            seriesRelease("blue-lock", 35, "Blue Lock", "Muneyuki Kaneshiro", .manga, days: 50,
+                          announcer: local("Pika", "Kodansha")),
             UpcomingRelease(
                 id: "awaited~hyperion-audio-04", source: .awaited, format: .audiobook,
                 title: local("L'Éveil d'Endymion", "The Rise of Endymion"), authors: ["Dan Simmons"],
                 date: nil, coverURL: cover("hyperion-audio-04"), seriesName: nil, volume: nil, author: nil,
-                sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: true
+                sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: true, announcer: "Audible"
             ),
         ]
     }
@@ -155,13 +158,14 @@ extension Showcase {
     /// favourite authors' rail only when the reader `hearted` them.
     private static func novel(
         _ slug: String, _ title: String, _ author: String, days: Int, hearted: Bool = false,
-        format: BookFormat = .book
+        format: BookFormat = .book, announcer: String? = nil
     ) -> UpcomingRelease {
         UpcomingRelease(
             id: "author~\(slug)", source: .author, format: format, title: title, authors: [author],
             date: isoDay(days), coverURL: cover(slug), seriesName: nil, volume: nil,
             author: .init(key: slug, name: author, favorite: hearted, portraitURL: nil),
-            sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: hearted
+            sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: hearted,
+            announcer: announcer
         )
     }
 
@@ -195,14 +199,15 @@ extension Showcase {
     }
 
     private static func seriesRelease(
-        _ slug: String, _ volume: Int, _ series: String, _ author: String, _ format: BookFormat, days: Int
+        _ slug: String, _ volume: Int, _ series: String, _ author: String, _ format: BookFormat, days: Int,
+        announcer: String? = nil
     ) -> UpcomingRelease {
         UpcomingRelease(
             id: "saga~\(slug)~\(volume)", source: .saga, format: format,
             title: local("\(series), tome \(volume)", "\(series), Vol. \(volume)"), authors: [author],
             date: isoDay(days), coverURL: cover("\(slug)-\(String(format: "%02d", volume))"),
             seriesName: series, volume: volume, author: nil, sagaRating: 5, sagaFavorite: true,
-            language: language
+            language: language, announcer: announcer
         )
     }
 

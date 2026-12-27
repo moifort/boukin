@@ -40,7 +40,7 @@ struct FriendWishScreen: View {
             friendName: viewModel.friendName,
             friendAvatar: friendAvatar,
             shown: viewModel.shown,
-            storeURL: viewModel.storeURL,
+            store: viewModel.store,
             isDescribing: viewModel.isDescribing,
             taken: viewModel.taken,
             isWished: viewModel.isWished,

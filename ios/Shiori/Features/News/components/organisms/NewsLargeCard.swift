@@ -62,10 +62,10 @@ struct NewsCardRow: View {
 /// side, what happened at its foot, as the covers of a rail say it; beside
 /// it the person it is shown for in a pill with a chevron, which opens them —
 /// the Amis tab narrowed to a friend, an author's or a narrator's page —
-/// then the author, the title, the outlined tags — how long is left, "Audio", a foreign
-/// language — and at the foot "+ Ajouter", or "Ajouté" for a book the
-/// reader holds already. A
-/// release's day sits in the corner as a calendar leaf.
+/// then the author, the title, the outlined tags — how long is left, "Audio",
+/// a foreign language —, who announces a release to come in plain text after
+/// them, and at the foot "+ Ajouter", or "Ajouté" for a book the reader holds
+/// already. A release's day sits in the corner as a calendar leaf.
 struct NewsLargeCard: View {
     let item: NewsShelfItem
     var isWished = false
@@ -134,9 +134,10 @@ struct NewsLargeCard: View {
                     .lineLimit(2)
                     .layoutPriority(1)
                     .padding(.trailing, day == nil ? 0 : Self.leafRoom)
-                if !tags.isEmpty {
+                if !tags.isEmpty || item.announcer != nil {
                     HStack(spacing: 6) {
                         ForEach(tags, id: \.self) { OutlinedTag(text: $0, isFrosted: false) }
+                        if let announcer = item.announcer { AnnouncerName(name: announcer) }
                     }
                     .padding(.top, 4)
                 }
@@ -167,7 +168,7 @@ struct NewsLargeCard: View {
         .animation(.smooth, value: wishes.isTurnedDown(card))
         .clipShape(.rect(cornerRadius: 18))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text([item.person, card.cover.title, item.word].compactMap(\.self).joined(separator: ", ")))
+        .accessibilityLabel(Text([item.person, card.cover.title, item.word, item.announcer].compactMap(\.self).joined(separator: ", ")))
         .accessibilityAddTraits(.isButton)
     }
 

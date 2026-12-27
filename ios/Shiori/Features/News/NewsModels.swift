@@ -118,6 +118,9 @@ struct UpcomingRelease: Identifiable, Hashable, Codable, Sendable {
     /// every list of the favourite authors' news filters on. Nil in a snapshot
     /// kept before the server said it.
     var favoriteAuthor: Bool?
+    /// Who announces it: the platform for a recording, the publishing house
+    /// for a book. Nil once out, and when nobody is known.
+    var announcer: String?
 
     /// A favourite author's, as the server tells it.
     var isFavoriteAuthor: Bool { favoriteAuthor == true }

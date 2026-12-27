@@ -93,15 +93,10 @@ struct AnnouncedVolumePage: View {
         Task { await onAction(action) }
     }
 
-    /// Where it is ordered: its recording on Audible for a saga heard, once
-    /// Audible confirmed it; Amazon for anything else.
     private var store: UnownedBookStore? {
         let series = opened.saga.series
-        let volume = DiscoveredVolume(number: opened.volume.number, release: described ?? opened.volume.release)
-        if series.isAudio {
-            return volume.audibleURL.map { UnownedBookStore(url: $0, isAudible: true) }
-        }
-        return volume.amazonURL(author: series.author ?? "").map { UnownedBookStore(url: $0, isAudible: false) }
+        return DiscoveredVolume(number: opened.volume.number, release: described ?? opened.volume.release)
+            .store(isAudio: series.isAudio, author: series.author ?? "")
     }
 
     /// Said on the detail line only when the calendar leaf in the corner does

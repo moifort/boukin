@@ -5941,6 +5941,22 @@
         }
       }
     },
+    "Commander %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commander %@"
+          }
+        }
+      }
+    },
     "Commencer" : {
       "localizations" : {
         "en" : {
@@ -16497,6 +16513,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Précommander"
+          }
+        }
+      }
+    },
+    "Précommander %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pre-order %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Précommander %@"
           }
         }
       }

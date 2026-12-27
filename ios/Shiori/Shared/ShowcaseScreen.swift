@@ -25,7 +25,7 @@ struct ShowcaseScreen: View {
         "recommendation-sheet", "recommendation-sheet-filled",
         "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
         "library-share", "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "announced-by-publisher", "announced-by-publisher-long", "announced-by-platform", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first", "genre", "genre-popular", "genre-pile",
         "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
         "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
@@ -348,7 +348,8 @@ struct ShowcaseScreen: View {
             id: "saga~dungeon-crawler-carl~6", source: .saga, format: .audiobook,
             title: Showcase.local("Dungeon Crawler Carl, tome 6", "The Butcher's Masquerade"),
             authors: ["Matt Dinniman"], date: iso, coverURL: Showcase.cover("dcc-06"),
-            seriesName: "Dungeon Crawler Carl", volume: 6, author: nil, sagaRating: nil, sagaFavorite: true
+            seriesName: "Dungeon Crawler Carl", volume: 6, author: nil, sagaRating: nil, sagaFavorite: true,
+            announcer: "Audible"
         )
         return NewsAgenda(
             days: [], today: .now, headlines: [], prizes: [],
@@ -375,7 +376,8 @@ struct ShowcaseScreen: View {
             authors: ["Liu Cixin"], date: release.date,
             coverURL: Showcase.cover(second ? "foret-sombre" : "mort-immortelle"),
             seriesName: series, volume: second ? 2 : 3, author: release.author,
-            sagaRating: release.sagaRating, sagaFavorite: release.sagaFavorite
+            sagaRating: release.sagaRating, sagaFavorite: release.sagaFavorite,
+            announcer: release.announcer == nil ? nil : Showcase.local("Actes Sud", "Tor Books")
         )
     }
 
@@ -1056,10 +1058,40 @@ struct ShowcaseScreen: View {
                     releaseDate: Calendar.current.date(byAdding: .day, value: -3, to: .now)!
                         .formatted(.iso8601.year().month().day()),
                     isDescribing: false,
-                    store: UnownedBookStore(url: URL(string: "https://www.audible.fr")!, isAudible: true),
+                    store: UnownedBookStore(url: URL(string: "https://www.audible.fr")!, seller: .audible),
                     isAlerted: false,
                     isAdded: false
                 ) {}
+            } }
+        case "announced-by-publisher", "announced-by-publisher-long", "announced-by-platform":
+            // To come and sold by neither Audible nor Amazon yet: the button
+            // names the publisher or the platform, on one line whatever its
+            // length.
+            let isAudio = name == "announced-by-platform"
+            let seller = switch name {
+            case "announced-by-platform": "Lizzie"
+            case "announced-by-publisher-long": "Au diable vauvert"
+            default: "Bragelonne"
+            }
+            let release = {
+                var release = Self.awaitedRecording(daysAway: 15, isSold: false).release.describedForPreview
+                release.format = isAudio ? .audiobook : .book
+                release.releaseFormat = isAudio ? .audiobook : .book
+                release.synopsis = "Sur la dernière île habitée du monde, un meurtre réveille le brouillard qui a emporté tout le reste."
+                release.genre = .crime
+                if !isAudio {
+                    release.narrators = []
+                    release.durationMinutes = nil
+                }
+                release.publisher = seller
+                release.seller = Release.Seller(name: seller, url: URL(string: "https://www.lizzie.audio")!)
+                return release
+            }()
+            inTab(.library) { NavigationStack {
+                UnownedBookPage(
+                    book: release.book(id: "announced-by"), releaseDate: release.date, isDescribing: false,
+                    store: release.store, isAlerted: true, onToggleBell: {}
+                )
             } }
         case "announced-volume-out":
             // A volume out that the reader lacks, as its saga's row opens it:
@@ -1425,7 +1457,7 @@ struct ShowcaseScreen: View {
                 AwaitedEditionPage(
                     edition: edition,
                     shown: shown,
-                    storeURL: edition.storeURL,
+                    store: edition.release.store,
                     isDescribing: false,
                     sagaVolumes: row.volumes,
                     sagaCurrentId: row.currentId,
@@ -1440,7 +1472,7 @@ struct ShowcaseScreen: View {
             )
             inTab(.library) { NavigationStack {
                 AwaitedEditionPage(
-                    edition: edition, shown: edition.cover, storeURL: edition.storeURL, isDescribing: false,
+                    edition: edition, shown: edition.cover, store: edition.release.store, isDescribing: false,
                     showsClose: false
                 ) { _ in }
             } }
