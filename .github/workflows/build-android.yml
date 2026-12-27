@@ -80,8 +80,8 @@ jobs:
           fi
           ./gradlew "${tasks[@]}" --profile \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
-            -Pandroid.experimental.lint.heapSize=4g \
-            -Dlint.performance.details=true
+            -Pandroid.experimental.runLintInProcess=true \
+            -Pandroid.experimental.lint.analysisPerComponent=false
           python3 -c '
           import glob, re
           p = sorted(glob.glob("build/reports/profile/*.html"))[-1]
@@ -89,8 +89,9 @@ jobs:
           m = re.search(r"id=\"tab3\"(.*?)</div>\s*<div id=\"footer\"", txt, re.S)
           sec = m.group(1) if m else txt
           rows = re.findall(r"<tr>\s*<td[^>]*>([^<]+)</td>\s*<td class=\"numeric\">([^<]+)</td>\s*<td>([^<]*)</td>", sec)
-          for name, dur, note in rows[:40]:
-              print(f"TASK {dur:>10}  {name:<45} {note}")
+          for name, dur, note in rows:
+              if name.startswith(":") and (dur.endswith("m") or "m" in dur or (dur.endswith("s") and float(dur[:-1]) >= 2.0)):
+                  print(f"TASK {dur:>10}  {name:<45} {note}")
           '
       - name: Keep the test APK
         if: steps.e2e.outputs.ready == 'true'
