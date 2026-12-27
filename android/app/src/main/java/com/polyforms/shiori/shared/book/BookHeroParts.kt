@@ -287,7 +287,9 @@ fun PosterCover(
     // A tag sits in the top corner, over where a stand-in's title starts.
     val wearsTags = cornerTag != null ||
         (showsEditionTags && !coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK))
-    val placeholderBand = if (clearsTopPill) PlaceholderBand(top = 34.dp, bottom = if (hasFoot) 34.dp else 10.dp) else null
+    // Under a pill, which would cover them: its 6 dp margin, its 26 dp and a gap.
+    val tagTop = if (clearsTopPill) 36.dp else 6.dp
+    val placeholderBand = if (clearsTopPill) PlaceholderBand(top = if (wearsTags) tagTop + COVER_TAG_HEIGHT + 3.dp else 34.dp, bottom = if (hasFoot) 34.dp else 10.dp) else null
     Box(modifier.size(width, drawnHeight).clip(shape)) {
         Box(Modifier.fillMaxSize().saturation(if (isGreyed) 0f else 1f)) {
             // Without a photo, the stand-in keeps its title and drops its author line, whose place
@@ -321,9 +323,9 @@ fun PosterCover(
             )
         }
         if (cornerTag != null) {
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { SizedForCover { OutlinedTag(cornerTag) } }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { OutlinedTag(cornerTag) } }
         } else if (showsEditionTags) {
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { SizedForCover { CoverTags(book) } }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { CoverTags(book) } }
         }
         if (marksReading) {
             Box(Modifier.align(Alignment.TopStart).padding(start = if (width < 110.dp) 10.dp else 12.dp)) {

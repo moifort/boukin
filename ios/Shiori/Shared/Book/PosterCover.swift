@@ -47,13 +47,18 @@ struct PosterCover: View {
     private var placeholderBand: EdgeInsets? {
         guard clearsTopPill else { return nil }
         // The pill's 26 pt and its 6 pt margin; the foot's line and its 9 pt.
-        return EdgeInsets(top: 34, leading: 0, bottom: hasFoot ? 34 : 10, trailing: 0)
+        // The tags sit between the pill and the print.
+        let top = wearsTags ? Self.tagTopUnderPill + OutlinedTag.coverHeight + 3 : 34
+        return EdgeInsets(top: top, leading: 0, bottom: hasFoot ? 34 : 10, trailing: 0)
     }
 
     /// The poster's height: its 2:3 shape, or the card's when taller.
     private var drawnHeight: CGFloat { max(width * 1.5, height ?? 0) }
 
     static let cornerRadius: CGFloat = 8
+    /// Where the corner's tags start under a pill, which would cover them:
+    /// its 6 pt margin, its 26 pt and a gap.
+    private static let tagTopUnderPill: CGFloat = 36
 
     /// The foot melts into its blur with no line of its own: the caller sets
     /// what sits there, as the statistics' genres set a figure.
@@ -83,10 +88,12 @@ struct PosterCover: View {
                     OutlinedTag(text: cornerTag)
                         .sizedForCover()
                         .padding(6)
+                        .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
                 } else if showsEditionTags {
                     CoverTags(book: book)
                         .sizedForCover()
                         .padding(6)
+                        .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -311,6 +318,11 @@ private struct PosterStars: View {
         PosterCover(
             book: Book(id: "2", title: "L'Assassin royal : L'Apprenti assassin", authors: ["Robin Hobb"], status: .read),
             label: PosterLabel(caption: "★★★★", rating: 4),
+            clearsTopPill: true
+        )
+        PosterCover(
+            book: Book(id: "3", title: "The Name of the Wind", authors: ["Patrick Rothfuss"], format: .audiobook, status: .toRead),
+            label: PosterLabel(caption: "Envie"),
             clearsTopPill: true
         )
     }
