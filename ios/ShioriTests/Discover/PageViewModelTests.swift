@@ -559,6 +559,29 @@ struct AddedWithoutSharingTests {
         #expect(sent.all == ["toRead true", "read false"])
     }
 
+    @Test func anEditionAwaitedFromAnAuthorsOrAFriendsPageIsGivenUpOnASecondTap() async {
+        let stopped = Calls()
+        var client = DiscoverClient.preview
+        client.stopAwaiting = { stopped.record($0) }
+        let work = AuthorWorkViewModel(
+            work: .preview, item: .wish(id: "work"), author: "Susanna Clarke", client: client
+        )
+        let wish = FriendWishViewModel(
+            wish: Wish.previews[0], friendId: "friend", friendName: "Léa", client: client
+        )
+
+        await work.awaitEdition(.audiobook)
+        await wish.awaitEdition(.audiobook)
+        #expect(work.taken == .awaited(.audiobook))
+        #expect(wish.taken == .awaited(.audiobook))
+
+        await work.undoAdd()
+        await wish.undoAdd()
+        #expect(work.taken == nil)
+        #expect(wish.taken == nil)
+        #expect(stopped.all.count == 2)
+    }
+
     @Test func aWishPutOnTheShelfIsAddedHidden() async {
         let sent = Calls()
         var client = WishlistClient.preview

@@ -593,7 +593,9 @@ struct HomeHeroCarousel: View {
                         hidden: hiddenTick(of: item.id),
                         onAdd: { status, format, hidden in take(release, .add(status, format, hidden: hidden)) },
                         onAwait: { format in take(release, .awaitEdition(format)) },
-                        onWish: { format in take(release, .wish(format)) }
+                        onWish: { format in take(release, .wish(format)) },
+                        // A recording announced is wished for as it is.
+                        language: release.draft.flatMap { $0.format == .audiobook ? nil : $0.language }
                     )
                 }
                 .accessibilityIdentifier("home-release-add")

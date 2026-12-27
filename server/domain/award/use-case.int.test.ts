@@ -315,7 +315,11 @@ describe('the award sections', () => {
       const [section] = await AwardUseCase.sections(reader, 'audiobook', 'fr', now)
       return section?.winners.find((view) => view.work.title === 'Death of the Author')
     }
-    expect(await winner()).toMatchObject({ state: 'available' })
+    // Out in French while the novel is English: awaited, so that what joins the
+    // wishlist is the French recording, never a wish for the English book heard.
+    const out = await winner()
+    expect(out).toMatchObject({ state: 'available', wishableFormats: ['book'] })
+    expect(out?.awaitableFormats).toContain('audiobook')
 
     fake.seed('users', reader, { userId: reader, audibleOnly: true })
     const waiting = await winner()

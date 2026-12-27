@@ -190,7 +190,8 @@ export const SuggestionType = builder.objectRef<SuggestionView>('Suggestion').im
       type: [ReleaseFormatEnum],
       description:
         'The formats it may be wished for in from its "+ Ajouter", each in its own section: ' +
-        'the book always, its recording once found in the app’s language, out or to come.',
+        'the book always, its recording once found in the app’s language, out or to come. A ' +
+        'book in another language has its recording awaited instead: see `awaitableFormats`.',
       resolve: (view) => view.wishableFormats,
     }),
     awaitedEditionId: t.field({

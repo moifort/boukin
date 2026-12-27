@@ -53,6 +53,8 @@ final class FriendWishViewModel {
     /// takes back.
     private var bookAdded: String?
     private var wishId: String?
+    /// The edition awaited from here, which its capsule pressed again gives up.
+    private var awaitedId: String?
 
     /// The book as it lands on the reader's side: what the page showed of it,
     /// recommended by the friend whose list it came from.
@@ -80,9 +82,22 @@ final class FriendWishViewModel {
         }
     }
 
-    /// The capsule pressed again: the book leaves the shelf.
+    /// Awaits the book's edition in the app's language, in a format.
+    func awaitEdition(_ format: ReleaseFormat) async {
+        do {
+            awaitedId = try await client.awaitEdition(draft(status: .toRead, format: wish.draft(status: .toRead).format), format, .friend).id
+            withAnimation(.snappy) { taken = .awaited(format) }
+        } catch {
+            refused(error)
+        }
+    }
+
+    /// The capsule pressed again: the book leaves the shelf, or the edition
+    /// is no longer awaited.
     func undoAdd() async {
         do {
+            if let awaitedId { try await client.stopAwaiting(awaitedId) }
+            awaitedId = nil
             if let bookAdded { try await client.deleteBook(bookAdded) }
             bookAdded = nil
             withAnimation(.snappy) { taken = nil }

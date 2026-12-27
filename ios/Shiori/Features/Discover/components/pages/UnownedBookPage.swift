@@ -425,7 +425,9 @@ struct UnownedBookPage: View {
                 // A format still to come is awaited, not wished for.
                 wishable: wishes ? (everyFormat ? ReleaseFormat.allCases.filter { $0 == format || (!awaitable.contains($0) && !book.format.isDrawn) } : [format]) : [],
                 awaitable: awaitable,
-                takesEveryFormat: everyFormat
+                takesEveryFormat: everyFormat,
+                // The page of one recording wishes for that recording.
+                language: format == .audiobook ? nil : book.language
             ),
             hidden: $hidden,
             identifier: { row, section in

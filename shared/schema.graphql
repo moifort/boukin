@@ -968,7 +968,7 @@ type AwardWinner {
   authors: [AuthorName!]! @deprecated(reason: "Read `release`, which the list and the page draw alike.")
 
   """
-  The formats its edition may be awaited in from its page, with `awaitScannedEdition`, whatever the format listed: a novel in another language translated and recorded, one in the app’s language recorded only — each left out once out, or awaited already, in that format.
+  The formats its edition may be awaited in from its page, with `awaitScannedEdition`, whatever the format listed: a novel in another language translated and recorded, one in the app’s language recorded only — each left out once it may be wished for out, or awaited already, in that format.
   """
   awaitableFormats: [ReleaseFormat!]!
 
@@ -1024,7 +1024,7 @@ type AwardWinner {
   watched: Boolean!
 
   """
-  The formats it may be wished for in from its "+ Ajouter", each in its own section: the book always, its recording once found in the app’s language, out or to come.
+  The formats it may be wished for in from its "+ Ajouter", each in its own section: the book always, its recording once found in the app’s language, out or to come. A book in another language has its recording awaited instead: see `awaitableFormats`.
   """
   wishableFormats: [ReleaseFormat!]!
 }
@@ -7066,7 +7066,7 @@ type Suggestion {
   watched: Boolean!
 
   """
-  The formats it may be wished for in from its "+ Ajouter", each in its own section: the book always, its recording once found in the app’s language, out or to come.
+  The formats it may be wished for in from its "+ Ajouter", each in its own section: the book always, its recording once found in the app’s language, out or to come. A book in another language has its recording awaited instead: see `awaitableFormats`.
   """
   wishableFormats: [ReleaseFormat!]!
 }

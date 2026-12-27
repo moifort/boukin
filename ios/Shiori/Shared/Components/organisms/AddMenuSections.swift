@@ -33,19 +33,33 @@ struct AddMenuSection: Identifiable, Equatable {
     /// `takesEveryFormat`: where the menu takes the book in any format, each
     /// section offers its own "À lire" / "Déjà lu" or "À écouter" /
     /// "Déjà écouté", the edition out or not (the user's word of 2026-12-11).
+    /// `language`: the book's. A recording joins the wish list in the app's
+    /// language, always: a wish would keep the facts of the book shown, so
+    /// the recording of a book in another language is awaited instead,
+    /// whatever the caller offers — out already, it is there at once. Nil
+    /// where the server settled it, or for a page about one recording.
     static func of(
         taken: [BookFormat],
         wishable: [ReleaseFormat],
         awaitable: [ReleaseFormat],
-        takesEveryFormat: Bool = false
+        takesEveryFormat: Bool = false,
+        language: BookLanguage? = nil,
+        app: BookLanguage? = BookLanguage.app
     ) -> [AddMenuSection] {
-        ReleaseFormat.allCases.compactMap { format in
+        let isForeign = language.map { $0 != app } ?? false
+        // The server awaits no recording of a drawn story.
+        let isDrawn = taken.contains(where: \.isDrawn)
+        return ReleaseFormat.allCases.compactMap { format in
             var section = AddMenuSection(
                 format: format,
                 taken: taken.first { ($0 == .audiobook) == (format == .audiobook) },
                 wishes: wishable.contains(format),
                 awaits: awaitable.contains(format)
             )
+            if isForeign, format == .audiobook, section.wishes {
+                section.wishes = false
+                section.awaits = !isDrawn
+            }
             guard section.taken != nil || section.wishes || section.awaits else { return nil }
             if takesEveryFormat, section.taken == nil { section.taken = format.bookFormat }
             return section

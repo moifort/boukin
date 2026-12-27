@@ -28,6 +28,8 @@ struct FriendWishPage: View {
     let onAdd: (UnownedBookAddition, BookFormat, _ hidden: Bool) async -> Void
     var onUndo: () async -> Void = {}
     let onToggleWish: () async -> Void
+    /// The recording of a book in another language, awaited in the app's.
+    var onAwait: (ReleaseFormat) async -> Void = { _ in }
     /// Its saga's volumes, this book in its place; empty draws no row.
     var sagaVolumes: [SeriesStripItem] = []
     /// The saga's catalogue is being built: covers wait in the row.
@@ -51,7 +53,7 @@ struct FriendWishPage: View {
             isAlerted: false,
             state: state,
             isOut: true,
-            isAdded: taken != nil,
+            isAdded: isAdded,
             sagaName: shown.series?.name,
             sagaVolumes: sagaVolumes,
             isCataloguingSaga: isCataloguingSaga,
@@ -65,6 +67,7 @@ struct FriendWishPage: View {
             taken: taken,
             onUndo: onUndo,
             refusals: refusals,
+            onAwait: onAwait,
             onToggleBell: {},
             onOpenSaga: onOpenSaga,
             onOpenVolume: onOpenSagaVolume,
@@ -79,6 +82,14 @@ struct FriendWishPage: View {
                     .accessibilityLabel(Text("Chez \(friendName)"))
                     .accessibilityIdentifier("friend-book-owner")
             }
+        }
+    }
+
+    /// On the shelf from here: an edition awaited is on the wish list.
+    private var isAdded: Bool {
+        switch taken {
+        case .toRead, .read: true
+        default: false
         }
     }
 

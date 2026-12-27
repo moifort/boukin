@@ -201,6 +201,7 @@ struct FriendBookPage: View {
                 awaitable: awaitable,
                 onAdd: { status, format, hidden in await onAction(.add(status, format, hidden: hidden)) },
                 wished: wished,
+                language: book.language,
                 onAwait: { format in Task { await onAction(.awaitEdition(format)) } },
                 onWish: { format in await onAction(.wish(format)) },
                 watch: EditionWatch(offered: awaitFormats, awaited: Set(awaited.map(\.format))),

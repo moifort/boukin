@@ -50,6 +50,7 @@ struct FriendWishScreen: View {
             onAdd: { await viewModel.add($0, $1, hidden: $2) },
             onUndo: viewModel.undoAdd,
             onToggleWish: viewModel.toggleWish,
+            onAwait: viewModel.awaitEdition,
             sagaVolumes: viewModel.saga.volumes,
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,

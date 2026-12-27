@@ -248,13 +248,13 @@ struct ScanReviewPage: View {
     /// « Ne pas partager » heads them, as in every "+ Ajouter": ticked, the
     /// status touched next adds the book hidden from friends.
     @ViewBuilder private var addChoices: some View {
-        let scanned: ReleaseFormat = draft.format == .audiobook ? .audiobook : .book
         AddMenuSections(
             sections: AddMenuSection.of(
                 taken: [draft.format],
-                wishable: Array(Set(wishable + [scanned])),
+                wishable: Array(Set(wishable + [draft.format == .audiobook ? .audiobook : .book])),
                 awaitable: awaitable,
-                takesEveryFormat: true
+                takesEveryFormat: true,
+                language: draft.language
             ),
             offersReading: draft.format != .audiobook,
             wanted: Set(wanted),

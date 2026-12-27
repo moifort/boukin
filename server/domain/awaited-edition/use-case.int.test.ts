@@ -1424,6 +1424,45 @@ describe('the formats a scanned book may be wished for in', () => {
     ])
     expect(fake.docReads - before).toBe(2)
   })
+
+  test('joins the wishlist in French when scanned in English, its French recording out', async () => {
+    const english = {
+      title: BookTitle('The Black Company'),
+      authors: [AuthorName('Glen Cook')],
+      language: 'en' as const,
+      format: 'book' as const,
+    }
+    const key = releaseKeyOf('The Black Company', 'Glen Cook', 'audiobook', 'fr')
+    fake.seed('releases', key, {
+      key,
+      title: 'The Black Company',
+      author: 'Glen Cook',
+      originalLanguage: 'en',
+      format: 'audiobook',
+      language: 'fr',
+      checkedAt: new Date('2026-12-01'),
+      found: { title: 'La Compagnie noire', date: '2024-12-12' },
+    })
+
+    expect(await AwaitedEditionUseCase.wishableFormatsForDraft(reader, english, 'fr')).toEqual([
+      'book',
+    ])
+    expect(AwaitedEditionUseCase.formatsForDraft(english, 'fr')).toContain('audiobook')
+    expect(
+      await AwaitedEditionUseCase.awaitScannedBook(
+        reader,
+        english,
+        'audiobook',
+        'fr',
+        new Date('2026-12-27'),
+        'scan',
+      ),
+    ).toMatchObject({
+      state: 'available',
+      language: 'fr',
+      found: { title: 'La Compagnie noire' },
+    })
+  })
 })
 
 describe('a recording out elsewhere than on Audible', () => {

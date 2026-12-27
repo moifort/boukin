@@ -18,6 +18,8 @@ struct FriendBookAddMenu: View {
     let onAdd: (CopiedStatus, BookFormat, _ hidden: Bool) async -> Void
     /// On the reader's wishlist already, from this menu.
     var wished = false
+    /// The book's language: its recording is wished for in the app's.
+    var language: BookLanguage? = nil
     let onAwait: (ReleaseFormat) -> Void
     var onWish: (ReleaseFormat) async -> Void = { _ in }
     /// What may be awaited and what is: an edition awaited is the action the
@@ -49,7 +51,8 @@ struct FriendBookAddMenu: View {
                     hidden: $hidden,
                     onAdd: onAdd,
                     onAwait: onAwait,
-                    onWish: onWish
+                    onWish: onWish,
+                    language: language
                 )
             }
             .accessibilityIdentifier("friend-book-add-menu")
@@ -122,6 +125,8 @@ struct BookAddMenuItems: View {
     /// The formats it may be wished for in; by default those it may be taken
     /// in. Empty where the wish list is a button of its own.
     var wishable: [ReleaseFormat]? = nil
+    /// The book's language: see `AddMenuSection.of`.
+    var language: BookLanguage? = nil
 
     var body: some View {
         if owned {
@@ -135,7 +140,8 @@ struct BookAddMenuItems: View {
                     taken: formats,
                     wishable: wishable ?? formats.map { $0 == .audiobook ? .audiobook : .book },
                     awaitable: awaitable,
-                    takesEveryFormat: !formats.isEmpty
+                    takesEveryFormat: !formats.isEmpty,
+                    language: language
                 ),
                 wished: wished ? Set(ReleaseFormat.allCases) : [],
                 hidden: $hidden,

@@ -60,9 +60,10 @@ export type AwardedWorkView = {
   state: AwaitedState
   /** The formats the reader may await its edition in from its page, whatever
    *  the format shown: the ones the edition can be awaited in — see
-   *  `awaitableFormatsOf` — not out and not awaited already in that format. */
+   *  `awaitableFormatsOf` — not awaited already in that format, nor out when it
+   *  may be wished for. */
   awaitableFormats: ReleaseFormat[]
-  /** The formats it may be wished for in: see `wishableFormatsOf`. */
+  /** The formats it may be wished for in: see `wishableFormatsOfBook`. */
   wishableFormats: ReleaseFormat[]
   /** The edition the reader awaits already, when they do. */
   awaitedId?: AwaitedEditionId

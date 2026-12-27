@@ -3,7 +3,7 @@ import {
   recordingToWishFor,
   stateOf,
   watchedOnAudible,
-  wishableFormatsOf,
+  wishableFormatsOfBook,
 } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import type { AwaitedEditionId } from '~/domain/awaited-edition/types'
@@ -291,13 +291,22 @@ const viewOf = (
   }
   const watch = watchAt(watchKey)
   const awaitedId = editions.awaitedByKey.get(watchKey)
-  const awaitableFormats = awaitableFormatsOf(
-    { language: work.language, format: 'book' },
+  const book = { language: work.language, format: 'book' } as const
+  const wishableFormats = wishableFormatsOfBook(
+    book,
     language,
-  ).filter((candidate) => {
+    recordingToWishFor(
+      watchOf(editions.releases.get(watchKeyOf(work, 'audiobook', language))),
+      editions.audibleOnly,
+      today,
+    ),
+  )
+  // An edition out is wished for; one that may not be is awaited all the same.
+  const awaitableFormats = awaitableFormatsOf(book, language).filter((candidate) => {
     const key = watchKeyOf(work, candidate, language)
-    const found = watchAt(key)?.found
-    return stateOf(found, candidate, today) !== 'available' && !editions.awaitedByKey.has(key)
+    if (editions.awaitedByKey.has(key)) return false
+    const isOut = stateOf(watchAt(key)?.found, candidate, today) === 'available'
+    return !isOut || !wishableFormats.includes(candidate)
   })
   return {
     work,
@@ -307,13 +316,7 @@ const viewOf = (
     ...(watch ? { watch } : {}),
     state: winnerStateOf(work, format, language, watch?.found, today),
     awaitableFormats,
-    wishableFormats: wishableFormatsOf(
-      recordingToWishFor(
-        watchOf(editions.releases.get(watchKeyOf(work, 'audiobook', language))),
-        editions.audibleOnly,
-        today,
-      ),
-    ),
+    wishableFormats,
     ...(awaitedId ? { awaitedId } : {}),
   }
 }

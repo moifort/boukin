@@ -69,6 +69,32 @@ struct AddMenuSectionTests {
         #expect(ReleaseFormat.audiobook.stopAwaitLabel == "Ne plus guetter la sortie audio")
     }
 
+    @Test func aForeignBooksRecordingIsAwaitedInTheAppsLanguage() {
+        for (taken, awaitable) in [(BookFormat.book, []), (.audiobook, [ReleaseFormat.audiobook])] {
+            let sections = AddMenuSection.of(
+                taken: [taken], wishable: [.book, .audiobook], awaitable: awaitable,
+                takesEveryFormat: true, language: .en, app: .fr
+            )
+            #expect(sections.map(\.wishRow) == [.wish, .await])
+        }
+    }
+
+    @Test func aRecordingInTheAppsLanguageIsWishedFor() {
+        for language in [BookLanguage.fr, nil] {
+            let sections = AddMenuSection.of(
+                taken: [.book], wishable: [.book, .audiobook], awaitable: [.audiobook], language: language, app: .fr
+            )
+            #expect(sections.map(\.wishRow) == [.wish, .wish])
+        }
+    }
+
+    @Test func aForeignDrawnStoryIsNeverAwaitedRecorded() {
+        let sections = AddMenuSection.of(
+            taken: [.manga, .audiobook], wishable: [.book, .audiobook], awaitable: [.book], language: .en, app: .fr
+        )
+        #expect(sections.map(\.wishRow) == [.wish, nil])
+    }
+
     @Test func aWishFromTheAudioSectionIsTheRecording() {
         var draft = BookDraft(title: "La Compagnie noire", authors: ["Glen Cook"], format: .book)
         draft.media = [.print]

@@ -707,6 +707,14 @@ describe('wishableFormatsOfBook', () => {
       ['book'],
     )
   })
+
+  test('a book in another language is never wished for heard: its recording in the app’s is awaited', () => {
+    const recording = { title: 'Vent et Vérité' as BookTitle }
+    for (const format of ['book', 'audiobook'] as const) {
+      expect(wishableFormatsOfBook({ language: 'en', format }, 'fr', recording)).toEqual(['book'])
+      expect(awaitableFormatsOf({ language: 'en', format }, 'fr')).toContain('audiobook')
+    }
+  })
 })
 
 describe('a book awaited again', () => {

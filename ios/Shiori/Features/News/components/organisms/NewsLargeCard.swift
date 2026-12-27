@@ -290,6 +290,11 @@ struct NewsCardButtons: View {
         switch card {
         case let .suggestion(suggestion): return suggestion.awaitableFormats
         case let .award(winner): return winner.awaitableFormats
+        // A friend's book in another language: its recording in the app's, or
+        // its translation when it is drawn. In the app's, its page offers it.
+        case let .friend(move):
+            guard let language = move.lead.language, language != BookLanguage.app else { return [] }
+            return move.lead.format.isDrawn ? [.book] : [.book, .audiobook]
         default: break
         }
         guard let language = card.cover.language, language.isForeign else { return [] }

@@ -58,6 +58,7 @@ mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({
 const { BookCommand } = await import('~/domain/book/command')
 const { AuthorName, BookTitle, StarRating } = await import('~/domain/shared/primitives')
 const { BookId } = await import('~/domain/book/primitives')
+const { releaseKeyOf } = await import('~/domain/release/business-rules')
 const { SuggestionUseCase } = await import('~/domain/suggestion/use-case')
 
 const reader = 'reader' as UserId
@@ -165,6 +166,33 @@ describe('the month’s discoveries', () => {
     expect(
       (fake.data('suggestion-queues', reader)?.suggestions as unknown[] | undefined)?.length,
     ).toBe(6)
+  })
+
+  test('a recording out in French is awaited for an English book, wished for a French one', async () => {
+    const english = { ...suggested('Silo', 'Hugh Howey'), language: 'en' }
+    const french = { ...suggested('Le Cercle', 'Bernard Minier'), language: 'fr' }
+    answering(english, french)
+    for (const { title, author } of [english, french]) {
+      const key = releaseKeyOf(title, author, 'audiobook', 'fr')
+      fake.seed('releases', key, {
+        key,
+        title,
+        author,
+        format: 'audiobook',
+        language: 'fr',
+        checkedAt: new Date('2026-09-01'),
+        found: { title, date: '2024-01-10', asin: 'B0ABCDEFGH' },
+      })
+    }
+
+    const { suggestions } = await look()
+    const offered = (title: string) => {
+      const view = suggestions.find(({ suggestion }) => suggestion.title === title)
+      return { wished: view?.wishableFormats, awaited: view?.awaitableFormats }
+    }
+
+    expect(offered('Silo')).toEqual({ wished: ['book'], awaited: ['book', 'audiobook'] })
+    expect(offered('Le Cercle')).toEqual({ wished: ['book', 'audiobook'], awaited: [] })
   })
 
   test('a drawn story may be awaited translated, never recorded', async () => {

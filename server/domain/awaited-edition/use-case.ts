@@ -130,10 +130,14 @@ export namespace AwaitedEditionUseCase {
     now = new Date(),
   ): Promise<ReleaseFormat[][]> => {
     const keys = books.map((book) => editionWatchKeyOf(book, 'audiobook', appLanguage))
-    const [releases, audibleOnly] = await Promise.all([
-      keys.length ? ReleaseQuery.sparseByKeys([...new Set(keys)]) : new Map<string, Release>(),
-      UserQuery.isAudibleOnly(userId),
-    ])
+    // A book in another language is never wished for heard: nothing to read.
+    const read = keys.filter((_, index) => (books[index].language ?? appLanguage) === appLanguage)
+    const [releases, audibleOnly] = read.length
+      ? await Promise.all([
+          ReleaseQuery.sparseByKeys([...new Set(read)]),
+          UserQuery.isAudibleOnly(userId),
+        ])
+      : [new Map<string, Release>(), false]
     return books.map((book, index) => {
       const watch = watchOf(releases.get(keys[index]))
       const recording = recordingToWishFor(watch, audibleOnly, todayOf(now))
