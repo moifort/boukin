@@ -266,7 +266,7 @@ struct PosterRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text([item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.tag].compactMap { $0 }.joined(separator: ", ")))
+            .accessibilityLabel(Text([item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.label.releaseDate.map(ReleaseDateText.phrase), item.tag].compactMap { $0 }.joined(separator: ", ")))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("book-tile")
             .bookContextMenu(item.book, onAction: onMenu.map { menu in { menu(item.book, $0) } })

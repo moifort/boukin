@@ -523,11 +523,11 @@ struct HomePage: View {
         if !tiles.isEmpty, !dashboard.libraryIsEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 RowHeader(title: "Prochaines sorties", style: headerStyle)
-                // A phone shelves them as the pile, the day out or "Disponible"
-                // in each cover; the open Duo keeps its tiles.
+                // A phone shelves them as the pile, the day in a calendar leaf
+                // on each cover; the open Duo keeps its tiles.
                 if isCompact {
                     PosterRow(
-                        items: tiles.map { .init(book: $0.book, caption: $0.caption, open: $0.open) }
+                        items: tiles.map { .init(book: $0.book, label: $0.label, open: $0.open) }
                     ) { _ in }
                 } else {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
@@ -590,8 +590,11 @@ struct HomePage: View {
     private struct NewsItem {
         let id: String
         let book: Book
+        /// On the open Duo's tile.
         let caption: String
         let tint: Color?
+        /// On a phone's cover.
+        let label: PosterLabel
         let open: () -> Void
     }
 
@@ -608,6 +611,7 @@ struct HomePage: View {
                     ? NewsShelves.announcedCaption(release.date, calendar: .current)
                     : String(localized: "Disponible"),
                 tint: upcoming ? .orange : .green,
+                label: release.posterLabel,
                 open: { onAction(.openRelease(release)) }
             )
         }

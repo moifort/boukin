@@ -150,6 +150,9 @@ struct ReleaseDateBadge: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
+    /// A compact leaf's height, which a cover keeps clear for its stand-in.
+    static let compactHeight: CGFloat = 36
+
     /// A compact leaf only ever sits on a rail's cover.
     private var frostsPrint: Bool { isCompact || isOnCover }
     private var corner: CGFloat { isCompact ? 8 : 10 }
@@ -169,7 +172,7 @@ struct ReleaseDateBadge: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .frame(width: isCompact ? nil : 48, height: isCompact ? 36 : 48)
+        .frame(width: isCompact ? nil : 48, height: isCompact ? Self.compactHeight : 48)
         .frame(minWidth: isCompact ? 24 : nil)
         .padding(.horizontal, isCompact ? 5 : 0)
         .accessibilityElement(children: .ignore)

@@ -29,9 +29,10 @@ struct PosterCover: View {
     var isFavorite = false
     /// The cover in black and white: a book given up on.
     var isGreyed = false
-    /// An outlined word drawn in the corner in place of "Audio": a
-    /// release's date.
+    /// An outlined word drawn in the corner in place of "Audio".
     var cornerTag: String?
+    /// A release's day as a small calendar leaf, in place of every tag.
+    var releaseDate: String?
     /// The corners' radius: square inside a card whose own corners round it.
     var corner: CGFloat = PosterCover.cornerRadius
     /// Stretched to a card's whole height rather than its 2:3 shape, as the
@@ -48,7 +49,7 @@ struct PosterCover: View {
         guard clearsTopPill else { return nil }
         // The pill's 26 pt and its 6 pt margin; the foot's line and its 9 pt.
         // The tags sit between the pill and the print.
-        let top = wearsTags ? Self.tagTopUnderPill + OutlinedTag.coverHeight + 3 : 34
+        let top = cornerHeight.map { Self.tagTopUnderPill + $0 + 3 } ?? 34
         return EdgeInsets(top: top, leading: 0, bottom: hasFoot ? 34 : 10, trailing: 0)
     }
 
@@ -67,7 +68,13 @@ struct PosterCover: View {
     /// A line or stars sit in the foot.
     private var hasFoot: Bool { !caption.isEmpty || rating != nil || meltsFoot }
 
-    /// A tag sits in the top corner, over where a stand-in's title starts.
+    /// What sits in the top corner, over where a stand-in's title starts: the
+    /// calendar leaf's height, a tag's, or nothing.
+    private var cornerHeight: CGFloat? {
+        if releaseDate != nil { return ReleaseDateBadge.compactHeight }
+        return wearsTags ? OutlinedTag.coverHeight : nil
+    }
+
     private var wearsTags: Bool {
         cornerTag != nil || (showsEditionTags && !CoverTags(book: book).isEmpty)
     }
@@ -84,7 +91,12 @@ struct PosterCover: View {
             // sharp to its edge, as a rail whose title already says it.
             .overlay { if hasFoot { footBlur } }
             .overlay(alignment: .topTrailing) {
-                if let cornerTag {
+                if let releaseDate {
+                    ReleaseDateBadge(date: releaseDate, onGlass: true, isCompact: true)
+                        .sizedForCover()
+                        .padding(6)
+                        .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
+                } else if let cornerTag {
                     OutlinedTag(text: cornerTag)
                         .sizedForCover()
                         .padding(6)
@@ -158,6 +170,7 @@ struct PosterCover: View {
         isFavorite = label.isFavorite
         isGreyed = label.isGreyed
         cornerTag = label.cornerTag
+        releaseDate = label.releaseDate
     }
 
     init(
@@ -190,7 +203,7 @@ struct PosterCover: View {
             cornerRadius: corner,
             showsPlaceholderAuthor: placeholderBand != nil,
             placeholderBand: placeholderBand,
-            placeholderHeadInset: wearsTags ? 6 + OutlinedTag.coverHeight + 3 : 0,
+            placeholderHeadInset: cornerHeight.map { 6 + $0 + 3 } ?? 0,
             placeholderFootInset: placeholderBand == nil && hasFoot ? drawnHeight * 0.42 : 0
         )
         .saturation(isGreyed ? 0 : 1)
@@ -306,6 +319,7 @@ private struct PosterStars: View {
     HStack(spacing: 13) {
         PosterCover(book: .preview, caption: "Tome 1")
         PosterCover(book: .previewFromShelf, caption: "10 jours")
+        PosterCover(book: .preview, label: PosterLabel(caption: "Pika", releaseDate: "2027-01-22"))
         PosterCover(book: Book(id: "3", title: "L'écorchée", authors: ["Donato Carrisi"], status: .toRead), caption: "Tome 2")
     }
     .padding()

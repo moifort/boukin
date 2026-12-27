@@ -889,6 +889,27 @@ enum HomeRelease: Identifiable, Codable, Sendable {
         }
     }
 
+    /// Who announces it: its house, or the store of a recording.
+    var announcer: String? {
+        switch self {
+        case let .volume(release): release.volume.release.announcer
+        case let .awaited(edition): edition.release.announcer
+        case let .announced(release): release.announcer
+        }
+    }
+
+    /// Its cover's label in "Prochaines sorties": the day in a calendar leaf,
+    /// as Découvrir's "Sorties à venir", and in the foot "Disponible" once
+    /// out, "Annoncé" with no day known, else who announces it.
+    var posterLabel: PosterLabel {
+        let caption: String = switch date {
+        case nil: String(localized: "Annoncé")
+        case let date? where !ReleaseDateText.isUpcoming(date): String(localized: "Disponible")
+        default: announcer ?? ""
+        }
+        return PosterLabel(caption: caption, releaseDate: date)
+    }
+
     /// The title of a recording, lowercased: what a narrator's news of the
     /// same recording is matched on. Nil for a book.
     var recordingTitle: String? {
