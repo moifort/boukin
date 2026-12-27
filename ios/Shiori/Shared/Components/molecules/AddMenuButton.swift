@@ -159,7 +159,7 @@ struct AddMenuButton<MenuItems: View>: View {
                 // Over the button rather than in it: white held inside a glass
                 // comes out grey.
                 if done != nil, let leaving {
-                    LeavingFill(isOn: true, direction: .fills, hiding: leaving) { label }
+                    LeavingFill(isOn: true, hiding: leaving) { label }
                 }
             }
             .overlay { tapOverlay }

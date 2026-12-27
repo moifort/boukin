@@ -1,23 +1,19 @@
 import SwiftUI
 
 /// The white that says how long is left to take a choice back, laid over the
-/// glass button that said it, the ink inverted where it passes: « Masqué »
-/// drains towards the leading edge, the choice made of "+ Ajouter" fills from
-/// it. Once the time is up, what the button belongs to leaves.
+/// glass button that said it, the ink inverted where it passes. It fills the
+/// button from its leading edge, « Masqué » as much as the choice made of
+/// "+ Ajouter". Once it is full, what the button belongs to leaves.
 ///
 /// It only moves under the reader's eyes, and starts over when they come
 /// back. Under VoiceOver or Switch Control nothing moves and nothing leaves by
-/// itself: a few seconds are too short to come back to the button.
+/// itself: a few seconds are too short to come back to the button, and
+/// `standsWhole` says how it looks meanwhile.
 struct LeavingFill<Label: View>: View {
-    enum Direction {
-        /// Whole, then gone: a book turned down.
-        case drains
-        /// Nothing, then whole: a book taken.
-        case fills
-    }
-
     let isOn: Bool
-    let direction: Direction
+    /// Where nothing counts down, the white stands whole: a toggle that is on
+    /// is white, a choice made stays on glass.
+    var standsWhole = false
     let hiding: ActionToggle.Hiding
     /// The button's own label, drawn again in the inverted ink.
     @ViewBuilder let label: Label
@@ -39,7 +35,7 @@ struct LeavingFill<Label: View>: View {
         label
             .foregroundStyle(Color(.systemBackground))
             .background(Color.primary)
-            .mask { Rectangle().scaleEffect(x: direction == .drains ? 1 - elapsed : elapsed, anchor: .leading) }
+            .mask { Rectangle().scaleEffect(x: standsWhole && isUntimed ? 1 : elapsed, anchor: .leading) }
             .opacity(isOn ? 1 : 0)
             .clipShape(.capsule)
             .allowsHitTesting(false)
@@ -48,9 +44,11 @@ struct LeavingFill<Label: View>: View {
             .task(id: runs) { await run() }
     }
 
+    private var isUntimed: Bool { isVoiceOverOn || isSwitchControlOn }
+
     /// Only under the reader's eyes: the page shown, the app in front.
     private var runs: Bool {
-        isOn && hiding.isShown && isInSight && scenePhase == .active && !isVoiceOverOn && !isSwitchControlOn
+        isOn && hiding.isShown && isInSight && scenePhase == .active && !isUntimed
     }
 
     /// Taken back, or the page left, the task is cancelled: nothing leaves.
@@ -68,15 +66,11 @@ struct LeavingFill<Label: View>: View {
 }
 
 #Preview {
-    VStack(spacing: 20) {
-        ForEach([true, false], id: \.self) { drains in
-            let label = Text(verbatim: "Masqué").font(.headline).padding(.horizontal, 16).frame(minHeight: 50)
-            label
-                .background { Color.clear.glassEffect(.regular, in: .capsule) }
-                .overlay { LeavingFill(isOn: true, direction: drains ? .drains : .fills, hiding: .init {}) { label } }
-        }
-    }
-    .padding()
-    .background(.indigo)
-    .preferredColorScheme(.dark)
+    let label = Text(verbatim: "Masqué").font(.headline).padding(.horizontal, 16).frame(minHeight: 50)
+    label
+        .background { Color.clear.glassEffect(.regular, in: .capsule) }
+        .overlay { LeavingFill(isOn: true, hiding: .init {}) { label } }
+        .padding()
+        .background(.indigo)
+        .preferredColorScheme(.dark)
 }

@@ -244,8 +244,8 @@ final class NewsViewModel {
                 errorMessage = nil
             }
             // A card whose book was just taken or turned down keeps its place
-            // while its button fills or drains, though the server no longer
-            // offers the book.
+            // while its button fills, though the server no longer offers the
+            // book.
             let taken = wished.takenHere.union(wished.turnedDown)
             if case let .success(favourites) = favourites {
                 liked = favourites.keeping(liked.filter { taken.contains($0.bookId) }, asIn: liked)
@@ -479,7 +479,7 @@ final class NewsViewModel {
     }
 
     /// "Pas intéressé" from a card's eye: black and white at once, back in
-    /// colour if the server refused. It leaves once its button has drained
+    /// colour if the server refused. It leaves once its button has filled
     /// (`setHidden`), or when the reader comes back to the page before that
     /// (`loadOnAppear`).
     func dismiss(_ card: NewsCard) async {

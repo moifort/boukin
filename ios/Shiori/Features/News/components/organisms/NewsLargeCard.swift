@@ -189,10 +189,10 @@ struct NewsLargeCard: View {
 /// Its menu offers each format the book may be taken in, the wish list, then
 /// the editions to await; the action chosen is said in its place, a second
 /// tap taking it back. A book the reader holds already says "Ajouté". The
-/// eye turns the card black and white in one tap, « Masqué » draining until
+/// eye turns the card black and white in one tap, « Masqué » filling until
 /// it leaves, in the room "+ Ajouter" gave up; a second brings the colour
-/// back. A choice made of "+ Ajouter" does the same the other way: the eye
-/// leaves, the capsule fills, then the card goes.
+/// back. A choice made of "+ Ajouter" does the same: the eye leaves, the
+/// capsule fills, then the card goes.
 struct NewsCardButtons: View {
     let card: NewsCard
     var isWished = false

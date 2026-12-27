@@ -88,8 +88,8 @@ struct GenreViewModelTests {
         #expect(viewModel.cards.wished.state(of: card, isWished: false) == .toRead(isAudio: false))
     }
 
-    /// Its eye drained: the card leaves, the others and the prizes stay.
-    @Test func aBookTurnedDownLeavesOnceItsEyeHasDrained() async {
+    /// Its eye filled: the card leaves, the others and the prizes stay.
+    @Test func aBookTurnedDownLeavesOnceItsEyeHasFilled() async {
         let books = AcclaimedBook.previews
         let viewModel = viewModel()
         await viewModel.load()

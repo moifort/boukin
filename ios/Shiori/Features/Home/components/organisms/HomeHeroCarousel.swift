@@ -285,7 +285,7 @@ struct HomeHeroCarousel: View {
     /// The stars just given on the rating page, drawn at once.
     @State private var givenRating: Double?
     /// The releases just marked seen, whose eye says « Masqué »: they leave
-    /// the line when its fill has drained, or the reader leaves the page.
+    /// the line once the white has filled it, or the reader leaves the page.
     @State private var seen: Set<HomeRelease.ID> = []
     /// The prompts just turned down, whose eye fills to say so.
     @State private var dismissedPrompts: Set<HomePrompt> = []
@@ -593,8 +593,8 @@ struct HomeHeroCarousel: View {
                 .accessibilityIdentifier("home-release-add")
                 .transition(.addMenuLeaving)
             }
-            // Pressed, it widens into « Masqué », whose fill drains until the
-            // release leaves; pressed again, the release comes back. Gone while
+            // Pressed, it widens into « Masqué », which the white fills until
+            // the release leaves; pressed again, the release comes back. Gone while
             // a choice fills beside it: the release leaves anyway.
             if !isLeaving {
                 ActionToggle(
@@ -1033,7 +1033,7 @@ struct HomeHeroCarousel: View {
                 .padding(.top, 8)
         } buttons: {
             // No GlassEffectContainer: it would draw the eye's glass over the
-            // white that drains on it.
+            // white that fills it.
             HStack(spacing: 12) {
                 Button { onPrompt(prompt) } label: {
                     Text(prompt.action)
