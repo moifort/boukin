@@ -101,6 +101,15 @@ a night, against 80 with the Maestro CLI, same flows, `junit.xml`, `commands.jso
   there an element must be read twice at the same place. A fixed sleep added to go faster makes a
   tap land on what is still sliding in: B's Google account for A's, the next row of a menu.
 - **Typed text is checked** in its field, and typed again when the keyboard dropped it.
+- **A tap waits for what takes it.** A page draws a book's author before its record is there, and the
+  name is a link only once it is: the runner taps when the element, or what holds it, says it can be
+  tapped. After three seconds it taps all the same, and `maestro.log` says so.
+- **A tap a reloading list lost** is made again when the flow says `retryTapIfNoChange: true` (Maestro's
+  own word): what was tapped is still at its place three seconds later, and so is most of the screen. Written on every tap that
+  opens a page from a cover, a volume or a row, where a second tap does no harm; never on a switch
+  nor on a button that sends or deletes. `maestro.log` says « Tapped again » each time and
+  `step-*-lost-tap-*` keeps the screen as it was before the new tap: a cover that needs it night after
+  night is a defect of the app, to be looked into.
 - **A failed step** leaves its screenshot and `step-*-failure.txt`, the app's own texts and their
   places. A tab drawn but absent from that text is out of the accessibility tree.
 - `run.sh` installs Maestro's driver when it is missing: the Maestro CLI removes it as it ends. It

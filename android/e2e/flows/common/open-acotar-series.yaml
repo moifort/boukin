@@ -12,20 +12,26 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Auteurs"
     timeout: 20000
-- tapOn: "Auteurs"
+- tapOn:
+    text: "Auteurs"
+    retryTapIfNoChange: true
 - tapOn: "A–Z"
 - scrollUntilVisible:
     element: "Sarah J. Maas"
     direction: DOWN
     timeout: 30000
-- tapOn: "Sarah J. Maas"
+- tapOn:
+    text: "Sarah J. Maas"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "SÉRIES"
     timeout: 20000
 - scrollUntilVisible:
     element: "A Court of Thorns and Roses"
     direction: DOWN
-- tapOn: "A Court of Thorns and Roses"
+- tapOn:
+    text: "A Court of Thorns and Roses"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "TOMES"
     timeout: 20000

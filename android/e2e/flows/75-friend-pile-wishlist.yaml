@@ -35,7 +35,9 @@ name: Pile, envies et statistiques de l'ami B
 - extendedWaitUntil:
     visible: "Liste d'envies"
     timeout: 10000
-- tapOn: "Liste d'envies"
+- tapOn:
+    text: "Liste d'envies"
+    retryTapIfNoChange: true
 - runFlow:
     file: common/shot.yaml
     env:

@@ -477,6 +477,15 @@ export function screenSignature(nodes: UiNode[]): string {
   return parts.join("\n");
 }
 
+const isStillThere = (node: UiNode, now: UiNode[]) =>
+  now.some((n) => n.text === node.text && n.contentDesc === node.contentDesc && sameBounds(n, node));
+
+/** Whether at least half of what was named on the screen is still at its place. */
+export function isSamePage(before: UiNode[], now: UiNode[]): boolean {
+  const named = before.filter((n) => n.text || n.contentDesc);
+  return named.filter((n) => isStillThere(n, now)).length * 2 >= named.length;
+}
+
 function sameBounds(a: UiNode | null, b: UiNode | null): boolean {
   if (!a || !b) return false;
   return (
@@ -1040,6 +1049,8 @@ export class FlowRunner {
   pendingWrites: Promise<void>[] = [];
   /** When a share sheet's Copy was last tapped: Android then floats a card over the screen's bottom. */
   copiedAt = 0;
+  /** How long what was tapped may stay before the tap is held to be lost. */
+  lostTapMs = 3000;
 
   constructor(driver: AndroidFastDriver, flowArtifactDir: string) {
     this.driver = driver;
@@ -1131,6 +1142,54 @@ export class FlowRunner {
         if (again && (sameBounds(node, again) || Date.now() >= deadline)) return again;
       } else if (Date.now() >= deadline) return null;
     }
+  }
+
+  /**
+   * What to tap, once it takes a tap: a page draws a name before its record is there, and the link
+   * under it only comes with the record. What never says it can be tapped is tapped all the same.
+   */
+  private async elementToTap(sel: string | SelectorObj, optional: boolean): Promise<UiNode | null> {
+    const deadline = Date.now() + (optional ? 0 : this.lostTapMs);
+    let target = await this.restingElement(sel, optional ? 1000 : 17000);
+    while (target && !hasEffectiveClickable(target) && Date.now() < deadline) {
+      target = (await this.restingElement(sel, 1000)) ?? target;
+    }
+    if (target && !optional && !hasEffectiveClickable(target)) {
+      console.log(`Tapped though not said to be clickable: ${this.formatSelectorForLog(sel)}`);
+    }
+    return target;
+  }
+
+  /**
+   * A list that reloads as it is tapped can lose the tap: a cover still at its place seconds after
+   * the tap that opens it is tapped again. Asked for by the flow (Maestro's `retryTapIfNoChange`),
+   * only where a second tap can do no harm: what opens a page, never a switch nor a button that sends.
+   * A volume's page shows « Tome 2 » where the series' page did: the rest of the screen has to be there too.
+   */
+  private async tapAgainWhileThere(tapped: UiNode, before: UiNode[], x: number, y: number): Promise<void> {
+    for (let again = 0; again < 2; again++) {
+      const deadline = Date.now() + this.lostTapMs;
+      while (true) {
+        const { nodes } = await this.driver.screen();
+        if (!isStillThere(tapped, nodes) || !isSamePage(before, nodes)) return;
+        if (Date.now() >= deadline) break;
+      }
+      // Shows whether the page was still there or only said to be.
+      await this.keepScreen(`step-${String(this.seq).padStart(3, "0")}-lost-tap-${again + 1}`).catch(() => {});
+      console.log(`Tapped again, the first tap was lost: "${tapped.text || tapped.contentDesc}"`);
+      await this.driver.tap(x, y);
+    }
+  }
+
+  /** Keeps the screen, and what the app shows on it as text (its own nodes only: a system sheet lists the phone's contacts and accounts). */
+  async keepScreen(name: string): Promise<void> {
+    const file = path.join(this.flowArtifactDir, "screenshots", name);
+    this.pendingWrites.push((await this.driver.screenshotTo(`${file}.png`)).saved);
+    const shown = (await this.driver.viewHierarchy())
+      .filter((n) => n.packageName === this.driver.appId && (n.text || n.contentDesc || n.resourceId))
+      .map((n) => `${n.bounds.x1},${n.bounds.y1} ${n.bounds.w}x${n.bounds.h} ${n.text || n.contentDesc || n.resourceId}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(`${file}.txt`, `${shown.join("\n")}\n`);
   }
 
   /** Waits for a text field to hold the focus: text sent before it is lost, or lands in the previous one. */
@@ -1250,10 +1309,11 @@ export class FlowRunner {
 
           let x: number;
           let y: number;
+          let tapped: UiNode | null = null;
           if (hasOnlyPoint) {
             [x, y] = parsePercentPoint(sel.point!, this.driver.width, this.driver.height);
           } else {
-            let target = await this.restingElement(sel, sel.optional ? 1000 : 17000);
+            let target = await this.elementToTap(sel, Boolean(sel.optional));
             if (!target) {
               if (sel.optional) {
                 this.record(this.toVideoMaskCommand(name, arg), "SKIPPED", ts, depth);
@@ -1274,6 +1334,7 @@ export class FlowRunner {
                 target = (await this.restingElement(sel, 3000)) ?? target;
               }
             }
+            tapped = target;
             x = target.bounds.cx;
             y = target.bounds.cy;
             if (sel.point) {
@@ -1281,10 +1342,12 @@ export class FlowRunner {
             }
           }
           const { state } = hasOnlyPoint ? await this.driver.quiet(2000) : { state: await this.driver.state() };
+          const before = arg?.retryTapIfNoChange ? (await this.driver.screen()).nodes : [];
           await this.driver.tap(x, y);
           // The next step must not read the screen this tap is about to replace. An optional tap (a
           // tab tapped again) often changes nothing.
           await this.driver.waitForChange(state, sel.optional ? 250 : 1000);
+          if (tapped && arg?.retryTapIfNoChange) await this.tapAgainWhileThere(tapped, before, x, y);
           // Android's share sheet writes the clipboard on its own time before it closes.
           if (sel.id?.includes("intentresolver:id/copy")) {
             await Bun.sleep(450);
@@ -1702,13 +1765,7 @@ async function main() {
         // The failed screen, outside takeScreenshot/, and what the app shows on it as text (the
         // app's own nodes only: a system sheet lists the phone's contacts and accounts).
         try {
-          const failed = path.join(flowDir, "screenshots", `step-${String(runner.seq).padStart(3, "0")}-failure`);
-          runner.pendingWrites.push((await driver.screenshotTo(`${failed}.png`)).saved);
-          const shown = (await driver.viewHierarchy())
-            .filter((n) => n.packageName === env.APP_ID && (n.text || n.contentDesc || n.resourceId))
-            .map((n) => `${n.bounds.x1},${n.bounds.y1} ${n.bounds.w}x${n.bounds.h} ${n.text || n.contentDesc || n.resourceId}`);
-          fs.mkdirSync(path.dirname(failed), { recursive: true });
-          fs.writeFileSync(`${failed}.txt`, `${shown.join("\n")}\n`);
+          await runner.keepScreen(`step-${String(runner.seq).padStart(3, "0")}-failure`);
         } catch {}
       } finally {
         if (Array.isArray(header.onFlowComplete)) {

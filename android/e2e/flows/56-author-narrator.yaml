@@ -13,7 +13,9 @@ name: Pages auteur et narrateur depuis une fiche
 - scrollUntilVisible:
     element: "The Unselected Journals of Emma M. Lion, Vol. 5.*"
     direction: DOWN
-- tapOn: "The Unselected Journals of Emma M. Lion, Vol. 5.*"
+- tapOn:
+    text: "The Unselected Journals of Emma M. Lion, Vol. 5.*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Informations"
     timeout: 15000
@@ -22,6 +24,7 @@ name: Pages auteur et narrateur depuis une fiche
     text: "Beth Brower"
     above: "Lu"
     index: 0
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "MOYENNE"
     timeout: 20000
@@ -48,7 +51,9 @@ name: Pages auteur et narrateur depuis une fiche
 - extendedWaitUntil:
     visible: "Lu par Pierre Forest"
     timeout: 15000
-- tapOn: "Lu par Pierre Forest"
+- tapOn:
+    text: "Lu par Pierre Forest"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Pierre Forest"
     timeout: 20000

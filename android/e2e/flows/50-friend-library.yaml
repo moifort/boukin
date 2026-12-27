@@ -48,6 +48,17 @@ name: Bibliothèque de l'ami B vue par A
 - extendedWaitUntil:
     visible: "Voir la fiche.*"
     timeout: 10000
+# A page last scrolled down leaves the tab bar folded to its round button, and it stays so on the pages
+# reached by back: touched, it opens the bar and moves nothing on the page.
+- runFlow:
+    when:
+      notVisible:
+        text: "Accueil"
+        leftOf: "Scanner"
+    commands:
+      - tapOn:
+          text: "Amis"
+          leftOf: "Scanner"
 # Home was already at its root. Its contents must be readable immediately after one
 # tab selection, without a scroll or another tap to refresh the accessibility tree.
 - tapOn:

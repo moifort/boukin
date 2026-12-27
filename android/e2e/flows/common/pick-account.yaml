@@ -3,8 +3,7 @@
 # welcome).
 appId: ${APP_ID}
 ---
-- tapOn: "Continuer avec Google"
-- tapOn: ${ACCOUNT}
+- runFlow: google-account.yaml
 - extendedWaitUntil:
     visible: "LUS EN .*|Ne ratez plus jamais le prochain tome"
     timeout: 30000

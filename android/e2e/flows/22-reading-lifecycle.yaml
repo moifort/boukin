@@ -40,7 +40,9 @@ name: Lecture suivie, terminée, abandonnée
     element: "Bel-Ami, .*"
     direction: DOWN
     centerElement: true
-- tapOn: "Bel-Ami, .*"
+- tapOn:
+    text: "Bel-Ami, .*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Commencer"
     timeout: 15000
@@ -155,7 +157,9 @@ name: Lecture suivie, terminée, abandonnée
     element: "Bel-Ami, .*"
     direction: DOWN
     centerElement: true
-- tapOn: "Bel-Ami, .*"
+- tapOn:
+    text: "Bel-Ami, .*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Commencer"
     timeout: 15000
