@@ -437,7 +437,7 @@ struct SeriesShowCard: View {
             // and an edition in another language than the phone's beside it.
             .overlay(alignment: .topTrailing) {
                 if let releaseDate {
-                    ReleaseDateBadge(date: releaseDate, onGlass: true)
+                    ReleaseDateBadge(date: releaseDate, onGlass: true, isOnCover: true)
                         .padding(8)
                 } else {
                     CoverTags(language: series.language, isAudio: series.isAudio)

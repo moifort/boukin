@@ -144,7 +144,14 @@ struct ReleaseDateBadge: View {
     /// On the corner of a rail's cover: a smaller leaf, as wide as its
     /// month needs.
     var isCompact = false
+    /// Over a cover drawn sharp rather than a card's blurred colours: the
+    /// print is frosted whole behind the day, as `OutlinedTag` does.
+    var isOnCover = false
 
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// A compact leaf only ever sits on a rail's cover.
+    private var frostsPrint: Bool { isCompact || isOnCover }
     private var corner: CGFloat { isCompact ? 8 : 10 }
     /// Always white on a cover, whose colours follow no scheme.
     private var ink: Color { isCompact ? .white : .primary }
@@ -171,11 +178,14 @@ struct ReleaseDateBadge: View {
             leaf
                 .foregroundStyle(ink)
                 .background {
-                    // A blur that lets the card's colours through, rather
-                    // than the material's full tint.
+                    // On a ground already blurred, half the material lets the
+                    // card's colours through. Over a sharp cover it is whole:
+                    // at half, the print showed through behind the day.
                     RoundedRectangle(cornerRadius: corner)
                         .fill(.ultraThinMaterial)
-                        .opacity(0.5)
+                        .opacity(frostsPrint ? 1 : 0.5)
+                        // Dark in both schemes on a cover: its ink is white.
+                        .environment(\.colorScheme, frostsPrint ? .dark : colorScheme)
                 }
                 .overlay(RoundedRectangle(cornerRadius: corner).stroke(ink, lineWidth: 1))
         } else {
