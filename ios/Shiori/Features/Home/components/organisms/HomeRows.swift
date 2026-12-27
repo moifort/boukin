@@ -80,16 +80,9 @@ struct ReadingLeadCard: View {
                 BookCover(
                     book: book,
                     width: Self.coverWidth,
-                    showsFormatBadge: false,
                     minHeight: textHeight,
                     cornerRadius: 0
                 )
-                .overlay(alignment: .topTrailing) {
-                    // Inside the corner: overhanging, the card clipped it.
-                    if book.format == .audiobook {
-                        AudiobookBadge(size: 26).padding(6)
-                    }
-                }
             }
             .buttonStyle(.plain)
             .accessibilityHidden(true)
@@ -300,7 +293,7 @@ struct CoverRow: View {
                 ForEach(items) { item in
                     Button { onOpen(item.book) } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            BookCover(book: item.book, width: coverWidth, formatBadgeSize: 18)
+                            BookCover(book: item.book, width: coverWidth)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.book.title)
                                     .font(.caption.weight(.medium))
@@ -340,7 +333,7 @@ struct NewsTile: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 10) {
-                BookCover(book: book, width: 34, showsFormatBadge: false, cornerRadius: 4)
+                BookCover(book: book, width: 34, showsAudioTag: false, cornerRadius: 4)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(book.series.flatMap { series in series.volume.map { "\(series.name) \($0)" } } ?? book.title)
                         .font(.footnote.weight(.semibold))

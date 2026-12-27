@@ -3,7 +3,7 @@ import SwiftUI
 /// A cover as the TV app sets a poster on its shelves: dimmed a little, a
 /// thin light rim inside the edge, the cover melting into a blur at its foot
 /// where a short line sits in white, and in the top corner outlined tags for
-/// a foreign edition's language and a recording's "Audio", rather than
+/// a foreign edition's language and a recording's "Audio", never
 /// headphones. The home's pile and a book's
 /// saga draw their covers with it.
 struct PosterCover: View {
@@ -168,7 +168,7 @@ struct PosterCover: View {
         BookCover(
             book: book,
             width: width,
-            showsFormatBadge: false,
+            showsAudioTag: false,
             minHeight: height,
             cornerRadius: corner,
             showsPlaceholderAuthor: placeholderBand != nil,

@@ -115,7 +115,7 @@ fun CoverPickerSheet(
                                         .border(3.dp, if (isPicked) colors.accent else Color.Transparent, RoundedCornerShape(10.dp))
                                         .padding(4.dp),
                                 ) {
-                                    BookCover(book.copy(coverURL = choice.url), 96.dp, showsFormatBadge = false)
+                                    BookCover(book.copy(coverURL = choice.url), 96.dp, showsAudioTag = false)
                                     if (choice.isCurrent) {
                                         Text(
                                             L("Actuelle"),

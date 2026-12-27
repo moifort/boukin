@@ -16,7 +16,7 @@ struct GoodreadsProgressPage: View {
             Spacer()
             HStack(spacing: -22) {
                 ForEach(Array(covers.prefix(5).enumerated()), id: \.offset) { index, book in
-                    BookCover(book: book, width: 70, showsFormatBadge: false)
+                    BookCover(book: book, width: 70, showsAudioTag: false)
                         .rotationEffect(.degrees(Double(index - 2) * 6))
                         .shadow(color: .black.opacity(0.5), radius: 9, y: 8)
                 }

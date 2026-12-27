@@ -1,20 +1,17 @@
 import SwiftUI
 
-/// The reading status pinned to a cover's corner. Icon-only, because a 56-point
-/// cover leaves no room for a word; the symbol carries the state, in one colour
-/// like every icon.
+/// The reading status as a small disc beside a row's text, where the word would
+/// repeat a verdict on every row. Never on a cover: a cover wears no icon.
 struct ReadingStatusBadge: View {
     let status: ReadingStatus
 
     var body: some View {
-        CoverBadge(systemImage: status.symbol)
+        StatusDisc(systemImage: status.symbol)
     }
 }
 
-/// A disc pinned to a cover's corner: the reading status on a volume held, and
-/// on a volume the reader lacks, whether it can be added now or comes out
-/// later — one shape, so the eye reads every corner of a strip the same way.
-struct CoverBadge: View {
+/// The disc itself.
+private struct StatusDisc: View {
     let systemImage: String
 
     var body: some View {
@@ -25,8 +22,6 @@ struct CoverBadge: View {
             // air around it rather than filling it to the rim.
             .frame(width: 18, height: 18)
             .background(Color(.label), in: Circle())
-            // A ring in the row's own background lifts the badge off whatever
-            // colour the cover happens to be under it.
             .overlay(Circle().strokeBorder(Color(.secondarySystemGroupedBackground), lineWidth: 1.5))
             .accessibilityHidden(true)
     }

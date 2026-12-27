@@ -57,7 +57,7 @@ struct SeriesReleaseCard: View {
                     BookCover(
                         book: book,
                         width: Self.coverWidth,
-                        showsFormatBadge: false,
+                        showsAudioTag: false,
                         minHeight: Self.coverHeight,
                         cornerRadius: 0
                     )

@@ -12,13 +12,9 @@ struct CoverTile: View {
     /// both ends, as a prize keeps its year.
     var captionTruncation: Text.TruncationMode = .tail
 
-    /// The headphones pill, a touch above a library row's rather than grown
-    /// with the shelf's larger cover.
-    static let formatBadgeSize: CGFloat = 22
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            BookCover(book: book, width: width, formatBadgeSize: Self.formatBadgeSize)
+            BookCover(book: book, width: width)
             // No caption at all where a shelf shows bare covers.
             if !caption.isEmpty {
                 Text(caption)

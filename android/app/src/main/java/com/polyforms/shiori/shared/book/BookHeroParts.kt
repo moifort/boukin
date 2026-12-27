@@ -288,7 +288,7 @@ fun PosterCover(
             BookCover(
                 book,
                 width,
-                showsFormatBadge = false,
+                showsAudioTag = false,
                 cornerRadius = corner,
                 showsPlaceholderAuthor = placeholderBand != null,
                 placeholderBand = placeholderBand,

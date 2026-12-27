@@ -65,7 +65,7 @@ struct Suggestion: Identifiable, Hashable, Sendable, Codable {
     var coverURL: URL? { release.coverURL }
     var storeURL: URL? { release.storeURL }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording's
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording's
     /// cover: on its tile and on its page alike.
     var cover: Book { release.book(id: "suggestion-\(id)") }
 

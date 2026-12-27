@@ -634,7 +634,7 @@ struct HomeHeroCarousel: View {
         let open = { onOpenRecommendation(recommendation) }
         return layout(id: id) {
             Button(action: open) {
-                BookCover(book: recommendation.cover, width: Self.coverWidth, showsFormatBadge: false, isBound: true)
+                BookCover(book: recommendation.cover, width: Self.coverWidth, showsAudioTag: false, isBound: true)
                     .saturation(isDismissed ? 0 : 1)
                     .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
             }
@@ -662,6 +662,8 @@ struct HomeHeroCarousel: View {
                         .foregroundStyle(Color.primary.opacity(0.85))
                         .lineLimit(2)
                         .padding(.top, 5)
+                    let tags = CoverTags(book: recommendation.cover, isFrosted: false)
+                    if !tags.isEmpty { tags.padding(.top, 8) }
                     Text("Je te le conseille.")
                         .font(.subheadline)
                         .padding(.horizontal, 12)
@@ -851,7 +853,7 @@ struct HomeHeroCarousel: View {
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
         return layout(id: id) {
-            BookCover(book: book, width: Self.coverWidth, showsFormatBadge: false, isBound: true)
+            BookCover(book: book, width: Self.coverWidth, showsAudioTag: false, isBound: true)
                 .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
         } side: {
             Text(MonthlyDiscoveries.title(month: month))
@@ -872,6 +874,8 @@ struct HomeHeroCarousel: View {
                     .lineLimit(2)
                     .padding(.top, 5)
             }
+            let tags = CoverTags(book: book, isFrosted: false)
+            if !tags.isEmpty { tags.padding(.top, 8) }
             Text("Qu'en avez-vous pensé ?")
                 .font(.subheadline)
                 .foregroundStyle(Color.primary.opacity(0.7))
@@ -1093,7 +1097,7 @@ struct HomeHeroCarousel: View {
     ) -> some View {
         layout(id: id, leafDate: leafDate) {
             Button(action: onOpen) {
-                BookCover(book: cover, width: Self.coverWidth, showsFormatBadge: false, isBound: true)
+                BookCover(book: cover, width: Self.coverWidth, showsAudioTag: false, isBound: true)
                     // Turned down from the eye: black and white, as on its page.
                     .saturation(isTurnedDown ? 0 : 1)
                     .shadow(color: .black.opacity(0.5), radius: 18, y: 12)

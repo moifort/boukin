@@ -12,14 +12,11 @@ import SwiftUI
 struct BookCover: View {
     let book: Book
     var width: CGFloat = 56
-    /// A recording carries a headphones pill in the cover's top corner, in every
-    /// list and on the book screen alike: nothing else on a cover says it is
-    /// listened to rather than read. Off where the corner holds something else.
-    var showsFormatBadge: Bool = true
-    /// The headphones pill's diameter. Nil follows the cover's width, which on
-    /// a shelf's larger covers draws it too big beside the title under it.
-    var formatBadgeSize: CGFloat?
-    /// Dims the cover of a volume the reader does not hold. The headphones pill
+    /// A recording wears its "Audio" tag in the cover's top corner, never an
+    /// icon. Off where the corner holds something else, and in a hero, whose
+    /// details beside the cover carry the tag.
+    var showsAudioTag: Bool = true
+    /// Dims the cover of a volume the reader does not hold. The "Audio" tag
     /// stays whole: dimmed with it, the cover showed through it.
     var coverOpacity: Double = 1
     /// Stretches the cover past its proportions, cropping the photo's sides, so
@@ -85,13 +82,13 @@ struct BookCover: View {
                 .strokeBorder(.separator, lineWidth: 0.5)
         )
         .opacity(coverOpacity)
-        // Overhanging the corner, as the status badges do: pinned on the cover
-        // rather than printed on it.
         .overlay(alignment: .topTrailing) {
-            if showsFormatBadge && book.format == .audiobook {
-                let size = formatBadgeSize ?? max(16, width * 0.32)
-                AudiobookBadge(size: size)
-                    .offset(x: size * 0.3, y: -size * 0.3)
+            if showsAudioTag && book.format == .audiobook {
+                // Smaller on a row's thumbnail, which it would cross from
+                // edge to edge.
+                OutlinedTag(text: String(localized: "Audio"))
+                    .scaleEffect(min(1, width / 64), anchor: .topTrailing)
+                    .padding(width < 64 ? 3 : 6)
             }
         }
         .accessibilityHidden(true)

@@ -75,7 +75,7 @@ private fun MosaicRatingPreview() = PreviewSurface {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         DebugFixtures.reading.take(4).forEach { book ->
             Box {
-                BookCover(book.copy(status = ReadingStatus.READ, rating = 4.0), 70.dp, showsFormatBadge = false, cornerRadius = 4.dp)
+                BookCover(book.copy(status = ReadingStatus.READ, rating = 4.0), 70.dp, showsAudioTag = false, cornerRadius = 4.dp)
                 MosaicRating(book.copy(status = ReadingStatus.READ, rating = 4.0), Modifier.align(Alignment.BottomCenter))
             }
         }

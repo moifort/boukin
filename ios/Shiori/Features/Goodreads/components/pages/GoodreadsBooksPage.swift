@@ -109,7 +109,7 @@ struct GoodreadsBooksPage: View {
                 .font(.title3)
                 .foregroundStyle(row.verdict == .held ? Color.secondary : Color.primary)
                 .accessibilityHidden(true)
-            BookCover(book: row.heldCover ?? row.cover, width: 32, showsFormatBadge: false)
+            BookCover(book: row.heldCover ?? row.cover, width: 32, showsAudioTag: false)
             VStack(alignment: .leading, spacing: 2) {
                 if row.verdict == .uncertain && !choices.keys.contains(row.key) {
                     Text("Peut-être déjà chez vous")

@@ -45,7 +45,7 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
-    /// Drawn as the shelves draw a book, the headphones on a recording's cover.
+    /// Drawn as the shelves draw a book, the "Audio" tag on a recording's cover.
     var cover: Book {
         Book(
             id: "wish-\(id)",

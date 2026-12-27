@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -33,11 +33,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.CoverImage
-import com.polyforms.shiori.shared.components.atoms.AudiobookBadge
+import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.components.atoms.OutlinedTag
 import com.polyforms.shiori.shared.components.styles.Shiori
 import kotlin.math.max
 import kotlin.math.min
@@ -66,8 +66,8 @@ fun Book.coverGround(dark: Boolean): Color {
 
 /**
  * A book's cover at a width, 2:3, rounded in proportion; the typographic placeholder when there
- * is no cover or it fails to load. A recording wears the headphones badge. The placeholder's sizes
- * are measured ([CoverPrint]) so no word is ever split across two lines, and a cover too small for
+ * is no cover or it fails to load. A recording wears its "Audio" tag in the top corner, never an
+ * icon; a hero turns it off, its details carry it. The placeholder's sizes are measured ([CoverPrint]) so no word is ever split across two lines, and a cover too small for
  * a legible title carries the title's initial instead.
  */
 @Composable
@@ -75,8 +75,7 @@ fun BookCover(
     book: Book,
     width: Dp = 56.dp,
     modifier: Modifier = Modifier,
-    showsFormatBadge: Boolean = true,
-    formatBadgeSize: Dp? = null,
+    showsAudioTag: Boolean = true,
     coverOpacity: Float = 1f,
     minHeight: Dp? = null,
     cornerRadius: Dp? = null,
@@ -116,10 +115,16 @@ fun BookCover(
             }
             if (isBound) BindingRelief()
         }
-        if (showsFormatBadge && book.format == BookFormat.AUDIOBOOK) {
-            val size = formatBadgeSize ?: max(16f, width.value * 0.32f).dp
-            Box(Modifier.align(Alignment.TopEnd).offset(x = size * 0.3f, y = -size * 0.3f).zIndex(1f)) {
-                AudiobookBadge(size)
+        if (showsAudioTag && book.format == BookFormat.AUDIOBOOK) {
+            // Smaller on a row's thumbnail, which it would cross from edge to edge.
+            val scale = min(1f, width.value / 64f)
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(if (width < 64.dp) 3.dp else 6.dp)
+                    .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(1f, 0f) },
+            ) {
+                OutlinedTag(L("Audio"))
             }
         }
     }

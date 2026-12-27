@@ -32,7 +32,7 @@ val DiscoveryVolume.release: Release
         )
     }
 
-/** Drawn as the Books tab draws a book, the headphones on a recording's cover: on its tile and on its page alike. */
+/** Drawn as the Books tab draws a book, the "Audio" tag on a recording's cover: on its tile and on its page alike. */
 val DiscoveryVolume.cover: Book get() = book(release)
 
 /** The volume as its page draws it, until its page described it. */

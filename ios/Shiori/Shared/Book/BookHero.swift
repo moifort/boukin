@@ -82,7 +82,7 @@ struct BookHero<Actions: View>: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .bottom, spacing: 16) {
                 // No format badge: the outlined tags over the saga say it.
-                BookCover(book: book, width: coverWidth, showsFormatBadge: false)
+                BookCover(book: book, width: coverWidth, showsAudioTag: false)
                     .saturation(isSetAside ? 0 : 1)
                     .animation(.setAside, value: isSetAside)
                     .shadow(color: .black.opacity(0.45), radius: 16, y: 10)

@@ -65,7 +65,7 @@ private struct MosaicFootMark: View {
 #Preview {
     HStack(spacing: 4) {
         ForEach(ReadingYear.preview[0].books.prefix(4)) { book in
-            BookCover(book: book, width: 70, showsFormatBadge: false, cornerRadius: 4)
+            BookCover(book: book, width: 70, showsAudioTag: false, cornerRadius: 4)
                 .overlay(alignment: .bottom) { MosaicRating(book: book) }
         }
     }

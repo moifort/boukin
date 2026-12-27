@@ -172,7 +172,7 @@ fun CoverRow(items: List<CoverRowItem>, modifier: Modifier = Modifier, coverWidt
     ) {
         items(items, key = { it.id }) { item ->
             Column(Modifier.plainClickable { onOpen(item.book) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                BookCover(item.book, coverWidth, formatBadgeSize = 18.dp)
+                BookCover(item.book, coverWidth)
                 Column(Modifier.width(coverWidth), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         item.book.title,

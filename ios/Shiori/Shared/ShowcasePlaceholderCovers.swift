@@ -22,12 +22,12 @@ struct ShowcasePlaceholderCovers: View {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(Self.books) { book in
                     HStack(alignment: .top, spacing: 8) {
-                        BookCover(book: book, width: 108, showsFormatBadge: false)
+                        BookCover(book: book, width: 108, showsAudioTag: false)
                         PosterCover(book: book, caption: String(localized: "Tome 1"), width: 102)
-                        BookCover(book: book, width: 77, showsFormatBadge: false, cornerRadius: 0)
+                        BookCover(book: book, width: 77, showsAudioTag: false, cornerRadius: 0)
                         VStack(spacing: 8) {
                             BookCover(book: book, width: 56)
-                            BookCover(book: book, width: 34, showsFormatBadge: false)
+                            BookCover(book: book, width: 34, showsAudioTag: false)
                         }
                     }
                 }

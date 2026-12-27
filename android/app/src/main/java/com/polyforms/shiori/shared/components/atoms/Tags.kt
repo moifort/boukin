@@ -33,18 +33,6 @@ import androidx.compose.foundation.layout.Column
 import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 
-/** A headphones disc on a cover: the book is a recording. */
-@Composable
-fun AudiobookBadge(size: Dp = 18.dp) {
-    val colors = Shiori.colors
-    Box(
-        Modifier.size(size).background(if (colors.isDark) colors.label.copy(alpha = 0.85f) else colors.gray, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Symbol("headphones"), L("Livre audio"), Modifier.size(size * 0.58f), tint = colors.background)
-    }
-}
-
 /** Binoculars beside a book followed for its release. */
 @Composable
 fun AwaitedMark() {
@@ -148,16 +136,9 @@ val ReadingStatus.tint: Color
         ReadingStatus.DROPPED -> Shiori.colors.red
     }
 
-/** A status disc on a cover's corner. */
+/** The reading status as a small disc beside a row's text. Never on a cover, which wears no icon. */
 @Composable
-fun ReadingStatusBadge(status: ReadingStatus) = CoverBadge(status.symbol)
-
-/**
- * A badge pinned to a cover's corner, in one colour like every icon: the symbol carries the state.
- * `tint` is kept for the callers that still pass one, and ignored.
- */
-@Composable
-fun CoverBadge(symbol: String, @Suppress("UNUSED_PARAMETER") tint: Color? = null) {
+fun ReadingStatusBadge(status: ReadingStatus) {
     Box(
         Modifier
             .size(18.dp)
@@ -165,7 +146,7 @@ fun CoverBadge(symbol: String, @Suppress("UNUSED_PARAMETER") tint: Color? = null
             .border(1.5.dp, Shiori.colors.secondaryGroupedBackground, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Symbol(symbol), null, Modifier.size(9.dp), tint = Shiori.colors.background)
+        Icon(Symbol(status.symbol), null, Modifier.size(9.dp), tint = Shiori.colors.background)
     }
 }
 
@@ -211,13 +192,11 @@ fun ShelfFilterLabel(symbol: String, title: String) {
 private fun TagsPreview() = PreviewSurface {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AudiobookBadge()
             AwaitedMark()
             OutlinedTag("EN")
             OutlinedTag(L("Guetté"), symbol = "binoculars.fill")
             DownloadedTag()
             LanguageTag(com.polyforms.shiori.shared.BookLanguage.EN)
-            CoverBadge("heart.fill", Shiori.colors.red)
         }
         CoverTags(DebugFixtures.reading[1])
         ProgressBar(0.4)

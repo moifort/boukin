@@ -225,7 +225,7 @@ struct ReadingYearsGrid: View {
                 ForEach(year.books) { book in
                     Button { if isTap { onOpen(book) } } label: {
                         BookCover(
-                            book: book, width: tile, showsFormatBadge: false, cornerRadius: isEnlarged ? 4 : 2
+                            book: book, width: tile, showsAudioTag: false, cornerRadius: isEnlarged ? 4 : 2
                         )
                         .overlay(alignment: .bottom) {
                             if isEnlarged {

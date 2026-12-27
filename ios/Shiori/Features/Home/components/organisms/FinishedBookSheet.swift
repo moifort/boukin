@@ -53,7 +53,7 @@ struct FinishedBookSheet: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            BookCover(book: book, width: 116, showsFormatBadge: false)
+            BookCover(book: book, width: 116, showsAudioTag: false)
                 .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
                 .padding(.top, 4)
             Text("Lecture terminée")

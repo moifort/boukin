@@ -132,7 +132,7 @@ private fun CoverStack(covers: List<SuggestionReference>) {
                     .rotate(if (front) 0f else 6f)
                     .shadow(5.dp),
             ) {
-                BookCover(reference.cover, COVER_WIDTH, showsFormatBadge = false)
+                BookCover(reference.cover, COVER_WIDTH, showsAudioTag = false)
                 // A touch darker behind, as iOS's brightness −0.12.
                 if (!front) Box(Modifier.size(COVER_WIDTH, COVER_WIDTH * 1.5f).background(Color.Black.copy(alpha = 0.12f)))
             }

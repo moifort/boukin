@@ -43,7 +43,7 @@ struct FeedEvent: Identifiable, Hashable, Codable, Sendable {
         return .initials
     }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording.
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording.
     var cover: Book {
         Book(id: "feed-\(id)", title: title, authors: authors, format: format, coverURL: coverURL, status: .toRead)
     }
