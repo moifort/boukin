@@ -322,4 +322,10 @@ describe('authorsFrom', () => {
     expect(authorsFrom(['Frank Herbert', '', '  '])).toEqual([AuthorName('Frank Herbert')])
     expect(authorsFrom(undefined)).toEqual([])
   })
+
+  test('drops a preface writer the model read as an author', () => {
+    expect(authorsFrom(['Frank Herbert', 'Brian Herbert (préface)'])).toEqual([
+      AuthorName('Frank Herbert'),
+    ])
+  })
 })

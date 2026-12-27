@@ -232,6 +232,15 @@ describe('who a title is credited to', () => {
     expect(importable?.authors.map(String)).toEqual(['Andrzej Sapkowski'])
   })
 
+  test('drops the writer of an introduction, who is not an author of the book', () => {
+    const importable = importableFrom(
+      anItem({ authors: ['Walter Isaacson - introduction', 'Steve Jobs'] }),
+      noneOwned,
+    )
+
+    expect(importable?.authors.map(String)).toEqual(['Steve Jobs'])
+  })
+
   // A title Audible credits to its translator alone would otherwise lose its
   // author line AND its place in a saga, which is keyed on the first author.
   test('keeps the translator, stripped, when nobody else is credited', () => {

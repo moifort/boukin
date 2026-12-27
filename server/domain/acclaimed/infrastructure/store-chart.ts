@@ -2,6 +2,7 @@ import { bookTitleOf } from '~/domain/acclaimed/business-rules'
 import type { ChartedBook, StoreChart } from '~/domain/acclaimed/types'
 import type { BookLanguage, Genre } from '~/domain/book/types'
 import { isNotTheBook } from '~/domain/public-rating/business-rules'
+import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import { createLogger } from '~/system/logger'
 import { fetchJson } from '~/utils/fetch'
 import { slugify } from '~/utils/slug'
@@ -231,8 +232,9 @@ export const audibleBooksOf = (
     if (gathersVolumes(product.series)) return []
     if (chart && !matchesAudibleChartGenre(chart, product.category_ladders)) return []
     const title = product.title?.trim()
-    const rawAuthor = product.authors?.[0]?.name?.trim()
-    const author = rawAuthor?.replace(/\s*[-–—]\s*(?:traducteur|translator)$/i, '').trim()
+    const author = authorsAmongCredits(
+      (product.authors ?? []).flatMap((credit) => (credit.name ? [credit.name] : [])),
+    )[0]
     const overall = product.rating?.overall_distribution
     const stars = Number(overall?.display_average_rating ?? 0)
     const count = Number(overall?.num_ratings ?? 0)
