@@ -159,10 +159,11 @@ describe('re-opening the most frequent screens', () => {
     expect(again.queriedDocs).toBe(0)
     // Includes the reader's hearted authors, once a request, for the releases'
     // `favoriteAuthor`; skips the popular/dismissal/opinion scans when no chart
-    // or monthly queue applies, and reads the year's saga volumes off the
-    // Découvrir projections instead of re-reading every catalogue and watch.
+    // or monthly queue applies, serves awaited editions from the warm cache,
+    // and reads the year's saga volumes off the Découvrir projections instead
+    // of re-reading every catalogue and watch.
     // The opinions are scanned while nobody has a heart, to rank whom to offer.
-    expect(again.queryReads).toBe(7)
+    expect(again.queryReads).toBe(6)
     // Twelve of them the portraits of the authors offered to heart, none having one.
     expect(again.docReads).toBe(18)
   })
@@ -185,14 +186,21 @@ describe('re-opening the most frequent screens', () => {
       { title: BookTitle('Piranesi'), authors: [AuthorName('Susanna Clarke')], format: 'book' },
       { kind: 'discovery' },
     )
-    fake.seed('awaited-editions', 'awaited', {
-      id: 'awaited',
+    const { AwaitedEditionCommand } = await import('~/domain/awaited-edition/command')
+    const { AwaitedEditionId } = await import('~/domain/awaited-edition/primitives')
+    await AwaitedEditionCommand.save({
+      id: AwaitedEditionId('awaited'),
       userId: reader,
       format: 'book',
       language: 'fr',
       watchKey: 'awaited',
       awaitedAt: new Date('2026-01-10T00:00:00.000Z'),
-      source: { ownerId: reader, title: 'Awaited', authors: ['Brandon Sanderson'], language: 'en' },
+      source: {
+        ownerId: reader,
+        title: BookTitle('Awaited'),
+        authors: [AuthorName('Brandon Sanderson')],
+        language: 'en',
+      },
     })
     fake.seed('releases', 'awaited', {
       key: 'awaited',
@@ -208,10 +216,10 @@ describe('re-opening the most frequent screens', () => {
 
     expect(first.data).toMatchObject({ shareLists: [{ kind: 'GIFT_IDEAS', count: 2 }, {}, {}] })
     expect(again.data).toEqual(first.data)
-    expect(again.queriedDocs).toBe(2)
-    // Two more queries, the wishes and the awaited editions; the library and
-    // the saga opinions are the ones the rails read.
-    expect(again.queryReads).toBe(6)
+    // Awaited editions hit the warm cache on the second request; only the wish is queried.
+    expect(again.queriedDocs).toBe(1)
+    // One more query, the wishes; the awaited editions, library and saga opinions are cached/shared.
+    expect(again.queryReads).toBe(5)
     // Two more documents, the wish's release and the edition's.
     expect(again.docReads).toBe(27)
   })
@@ -313,7 +321,7 @@ describe('re-opening the most frequent screens', () => {
     const againSides = await measure('DiscoverSides', { withAwards: true, awardsFormat: 'BOOK' })
     expect(againSides.data).toEqual(firstSides.data)
     expect(againSides.queriedDocs).toBe(0)
-    expect(againSides.queryReads).toBe(3)
+    expect(againSides.queryReads).toBe(2)
     expect(againSides.docReads).toBe(1)
 
     const firstAuthors = await measure('MyAuthorsPage', { limit: 30 })

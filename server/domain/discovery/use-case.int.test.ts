@@ -152,6 +152,7 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 const { BookUseCase } = await import('~/domain/book/use-case')
 const { ReleaseCommand } = await import('~/domain/release/command')
 const { ReleaseQuery } = await import('~/domain/release/query')
+const { clearAwaitedCache } = await import('~/domain/awaited-edition/infrastructure/awaited-cache')
 const { DiscoveryUseCase } = await import('~/domain/discovery/use-case')
 const { AuthorCommand } = await import('~/domain/author/command')
 const { NewsUseCase } = await import('~/domain/news/use-case')
@@ -212,6 +213,7 @@ const awaits = (
   // Awaited in a request of its own, after the one that shelved the books:
   // a book's arrival reads the list, and a request keeps what it read.
   startFakeRequest()
+  clearAwaitedCache()
   fake.seed('awaited-editions', `${reader}--${watchKey}`, {
     id: `${reader}--${watchKey}`,
     userId: reader,
@@ -934,7 +936,7 @@ describe('the Découvrir tab', () => {
     // record, the saga's catalogue, its watch, the author's watch and their
     // catalogue for the portrait, and the single `release-keys/current` index
     // (skipping the two absent work releases).
-    expect(fake.queryReads - before.queries).toBe(4)
+    expect(fake.queryReads - before.queries).toBe(3)
     expect(fake.docReads - before.docs).toBe(9)
   })
 })

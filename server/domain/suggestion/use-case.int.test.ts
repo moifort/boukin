@@ -326,7 +326,7 @@ describe('the month’s discoveries', () => {
     // library is served from the cross-request cache; Découvrir's other
     // sections share the last four); the queue one get, the watches and
     // descriptions getAlls.
-    expect(fake.queryReads - before).toBe(6)
+    expect(fake.queryReads - before).toBe(5)
   })
 
   test('leaves out a book turned down in « Populaires » or the prizes', async () => {
@@ -412,6 +412,9 @@ describe('the month’s discoveries', () => {
       watchKey: 'silo--hugh-howey--book--fr',
       format: 'book',
     })
+    const { clearAwaitedCache } =
+      await import('~/domain/awaited-edition/infrastructure/awaited-cache')
+    clearAwaitedCache()
     startFakeRequest()
 
     expect(titles(await look())).toEqual(['Hypérion', 'Ilium', 'Seveneves', 'Expiration'])
