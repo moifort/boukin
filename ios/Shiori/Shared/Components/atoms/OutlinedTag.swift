@@ -58,8 +58,9 @@ extension OutlinedTag {
 }
 
 extension View {
-    /// Holds a corner's tags at their standard size: a cover does not grow
-    /// with the reader's text, and larger tags would run past its edge.
+    /// Holds a corner's tags, or a poster's line, at their standard size: a
+    /// cover does not grow with the reader's text, and they would run past
+    /// its edge or over its title.
     func sizedForCover() -> some View {
         dynamicTypeSize(...DynamicTypeSize.large)
     }

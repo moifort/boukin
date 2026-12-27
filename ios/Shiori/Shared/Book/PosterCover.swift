@@ -117,6 +117,9 @@ struct PosterCover: View {
                             .foregroundStyle(captionColor)
                     }
                 }
+                // The foot kept for it is fixed: enlarged, the line would be
+                // cut and run over a stand-in's title.
+                .sizedForCover()
                 .shadow(color: .black.opacity(0.5), radius: 4)
                 .padding(.horizontal, 6)
                 .padding(.bottom, 9)

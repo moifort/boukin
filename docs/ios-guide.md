@@ -649,8 +649,8 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   `PosterCover`), or, in a hero whose details stand beside the cover, among those details
   (`showsAudioTag: false` on the cover). No status disc (tick, plus, clock) is pinned to a cover
   either. What stays on one is the reader's rating, stars or heart, and what an outlined tag holds,
-  as « downloaded ». A tag on a cover keeps its standard size whatever the reader's text size
-  (`sizedForCover`), and a cover without a photo starts its title under the tag. Android draws the
+  as « downloaded ». A tag or a poster's line keeps its standard size whatever the reader's text
+  size (`sizedForCover`), and a cover without a photo starts its title under the tag. Android draws the
   same.
 
 - **Light mode is designed, not inherited** (most readers use it).

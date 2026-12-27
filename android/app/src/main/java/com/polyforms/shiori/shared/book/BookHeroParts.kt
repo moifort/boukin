@@ -355,14 +355,18 @@ fun PosterCover(
                     }
                 }
             } else {
-                Text(
-                    caption,
-                    style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold, shadow = shadow),
-                    color = captionColor,
-                    maxLines = captionLines,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+                // The foot kept for it is fixed: enlarged, the line would be cut and run over a
+                // stand-in's title.
+                SizedForCover {
+                    Text(
+                        caption,
+                        style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold, shadow = shadow),
+                        color = captionColor,
+                        maxLines = captionLines,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
         // The thin light rim inside the edge; none for a cover set edge to edge in a card.
