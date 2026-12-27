@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.graphql.AwaitBookEditionMutation
 import com.polyforms.shiori.graphql.AwaitFriendBookEditionMutation
 import com.polyforms.shiori.graphql.AwaitScannedEditionMutation
@@ -223,6 +224,12 @@ data class AwaitedEdition(
 /** What a book's page offers to await: the formats the server can watch, those already awaited. */
 data class EditionOffer(val formats: List<ReleaseFormat> = emptyList(), val awaited: List<AwaitedEdition> = emptyList()) {
     val awaitable: List<ReleaseFormat> get() = formats.filter { f -> awaited.none { it.format == f } }
+
+    /** The bubbles that show the menu watching for them, awaited already or not; none for an edition that came out since. */
+    val tips: List<DiscoveryTip>
+        get() = formats
+            .filter { f -> awaited.none { it.format == f && it.state == AwaitedState.AVAILABLE } }
+            .map { if (it == ReleaseFormat.AUDIOBOOK) DiscoveryTip.AWAIT_AUDIO else DiscoveryTip.AWAIT_TRANSLATION }
 }
 
 val AwaitedEditionFields.asDomain: AwaitedEdition

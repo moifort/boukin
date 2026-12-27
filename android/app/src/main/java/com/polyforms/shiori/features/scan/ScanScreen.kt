@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
+import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.features.scan.components.organisms.CameraBarTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -145,22 +147,24 @@ fun ScanScreen(
                 }
                 ScanViewModel.Step.ANALYZING -> ScanAnalyzingPage()
                 ScanViewModel.Step.REVIEW -> viewModel.draft?.let { draft ->
-                    ScanReviewPage(
-                        draft,
-                        viewModel.ownedCopy,
-                        viewModel.isSaving,
-                        viewModel.awaitable,
-                        viewModel::subgenres,
-                        viewModel::vocabulary,
-                        sagaVolumes = viewModel.sagaVolumes,
-                        isCataloguingSaga = viewModel.isCataloguingSaga,
-                        wishable = viewModel.wishable,
-                        wanted = viewModel.wanted,
-                        loadRating = com.polyforms.shiori.features.book.CommunityRatingSources.named,
-                        onClose = onDismiss,
-                    ) { action ->
-                        perform(action, viewModel, ::confirm) { lacking ->
-                            navigator.push { ScanVolumeScreen(lacking, draft, client, perform = ::perform) }
+                    DiscoveryTipHost(listOf(DiscoveryTip.HIDE_SCANNED)) {
+                        ScanReviewPage(
+                            draft,
+                            viewModel.ownedCopy,
+                            viewModel.isSaving,
+                            viewModel.awaitable,
+                            viewModel::subgenres,
+                            viewModel::vocabulary,
+                            sagaVolumes = viewModel.sagaVolumes,
+                            isCataloguingSaga = viewModel.isCataloguingSaga,
+                            wishable = viewModel.wishable,
+                            wanted = viewModel.wanted,
+                            loadRating = com.polyforms.shiori.features.book.CommunityRatingSources.named,
+                            onClose = onDismiss,
+                        ) { action ->
+                            perform(action, viewModel, ::confirm) { lacking ->
+                                navigator.push { ScanVolumeScreen(lacking, draft, client, perform = ::perform) }
+                            }
                         }
                     }
                 }

@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.news
 
+import com.polyforms.shiori.features.authors.AuthorsApi
+import com.polyforms.shiori.features.narrators.NarratorsApi
 import com.polyforms.shiori.features.book.BookAddition
 import com.polyforms.shiori.features.book.BookApi
 import com.polyforms.shiori.features.book.BookDraft
@@ -64,6 +66,15 @@ interface NewsClient {
      */
     val opening: (suspend (limit: Int) -> NewsOpening)? get() = null
 
+    /** What the friends liked, asked alone when the opening fails. */
+    suspend fun friendsLiked(): List<FeedEvent> = emptyList()
+
+    /** Whom to heart, asked alone when the opening fails. */
+    suspend fun missingFavorites(): MissingFavorites = MissingFavorites()
+
+    /** The heart of an author or a narrator, given or taken back. */
+    suspend fun heart(person: PersonToHeart, isHearted: Boolean) {}
+
     /** What the wish list rail shows, asked alone when the opening fails. */
     suspend fun wishlistReleases(): List<UpcomingRelease> = emptyList()
 
@@ -82,7 +93,7 @@ interface NewsClient {
     /** "Pas intéressé" on a prize's winner. */
     suspend fun dismissWinner(key: String) {}
 
-    /** The eye pressed again on a discovery, or its greyed "+ Ajouter". */
+    /** The eye pressed again on a discovery, in time. */
     suspend fun reconsiderSuggestion(id: String) {}
     suspend fun reconsiderWinner(key: String) {}
 
@@ -115,6 +126,14 @@ interface NewsClient {
             override suspend fun awards() = AwardsApi.sections(ReleaseFormat.BOOK)
             override suspend fun discoveries() = SuggestionsApi.monthly(ReleaseFormat.BOOK, lookUp = false).suggestions
             override val opening: (suspend (Int) -> NewsOpening) = { NewsApi.opening(it) }
+            override suspend fun friendsLiked() = NewsApi.friendsLiked()
+            override suspend fun missingFavorites() = NewsApi.missingFavorites()
+            override suspend fun heart(person: PersonToHeart, isHearted: Boolean) {
+                when (person.kind) {
+                    PersonToHeart.Kind.AUTHOR -> AuthorsApi.setFavorite(person.key, isHearted)
+                    PersonToHeart.Kind.NARRATOR -> NarratorsApi.setFavorite(person.key, isHearted)
+                }
+            }
             override suspend fun wishlistReleases() = NewsApi.wishlistReleases()
             override suspend fun wishDiscovery(draft: BookDraft, origin: Wish.Origin) = WishlistApi.wish(draft, origin).id
             override suspend fun removeWish(wishId: String) = WishlistApi.remove(wishId)
@@ -140,6 +159,7 @@ interface NewsClient {
             override suspend fun alertsSilenced() = false
             override suspend fun awards() = NewsFixtures.awards
             override suspend fun discoveries() = NewsFixtures.suggestions
+            override suspend fun friendsLiked() = NewsFixtures.liked
             override suspend fun wishlistReleases() = NewsFixtures.wishlist
         }
     }

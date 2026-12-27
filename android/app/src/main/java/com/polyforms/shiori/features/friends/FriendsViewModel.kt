@@ -33,7 +33,8 @@ internal fun friendPageCache(id: String) = SnapshotCache("friend-page-$id", 1, F
 class FriendsViewModel(private val client: FriendsClient, private val scope: CoroutineScope, private val caching: Boolean = true) {
     private val friendsCache = if (caching) friendsSnapshot else null
 
-    var friends by mutableStateOf(friendsCache?.read() ?: emptyList())
+    /** The friend active last first. */
+    var friends by mutableStateOf((friendsCache?.read() ?: emptyList()).latestActiveFirst)
         private set
 
     /** The friend picked. Null means every friend. */
@@ -88,7 +89,7 @@ class FriendsViewModel(private val client: FriendsClient, private val scope: Cor
         val pick = selected
         try {
             val (newFriends, newShelf) = coroutineScope {
-                val fetchedFriends = async { client.friends() }
+                val fetchedFriends = async { client.friends().latestActiveFirst }
                 val fetchedShelf = async { client.friendsShelf(listOfNotNull(pick)) }
                 fetchedFriends.await() to fetchedShelf.await()
             }

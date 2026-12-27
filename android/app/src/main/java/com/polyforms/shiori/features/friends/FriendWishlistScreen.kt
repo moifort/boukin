@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.shared.pills
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,7 +80,7 @@ fun FriendWishlistScreen(
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         WishlistBooksPage(
             filtered.narrowed(null, genre).months(),
-            if (genres.size > 1) genres else emptyList(),
+            genres.pills(genre),
             genre,
             dropsWishes = false,
             // Said once the list is read: while it loads, the spinner.
@@ -98,7 +99,7 @@ fun FriendWishlistScreen(
                     navigator.push { FriendWishScreen(entry.wish, friendId, friendName, friendAvatar) }
                 }
                 // A friend's list holds no edition awaited, and is never the reader's to drop.
-                is WishlistBooksAction.Drop, is WishlistBooksAction.SelectAvailable, is WishlistBooksAction.SelectOrder, is WishlistBooksAction.OpenAccount -> Unit
+                is WishlistBooksAction.Drop, is WishlistBooksAction.SelectAvailability, is WishlistBooksAction.SelectOrder, is WishlistBooksAction.OpenAccount -> Unit
             }
         }
         ScrollAwayBar(

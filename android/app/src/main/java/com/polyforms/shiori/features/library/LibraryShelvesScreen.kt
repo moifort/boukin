@@ -1,5 +1,12 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.features.wishlist.WishlistApi
+import com.polyforms.shiori.features.wishlist.WishlistClient
+import com.polyforms.shiori.features.discover.AwaitedApi
+import com.polyforms.shiori.shared.platform.ReloadsOnNotice
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.polyforms.shiori.shared.L
@@ -38,8 +45,14 @@ fun LibraryShelvesScreen(
     fun open(destination: LibraryDestination) = navigator.push { LibraryDestinationScreen(destination, client) }
     val quick = rememberBookQuickActions(client, ::open)
 
+    // The list whose message the share sheet shows.
+    var sharing by remember { mutableStateOf<ShareList?>(null) }
+
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
     ReloadsOnDataChange { viewModel.load() }
+    // "Idées cadeaux" counts the wishes and the editions out.
+    ReloadsOnNotice(WishlistApi.didChange) { viewModel.load() }
+    ReloadsOnNotice(AwaitedApi.didChange) { viewModel.load() }
     LaunchedEffect(libraryRequest) {
         val asked = libraryRequest ?: return@LaunchedEffect
         onRequestTaken()
@@ -84,12 +97,14 @@ fun LibraryShelvesScreen(
                         genres = viewModel.shelves.genres.map { it.genre },
                     ),
                 )
+                is LibraryShelvesAction.Share -> sharing = action.list
                 is LibraryShelvesAction.SelectFormat -> viewModel.select(action.format)
                 is LibraryShelvesAction.Menu -> quick(action.book, action.action)
                 LibraryShelvesAction.Refresh -> viewModel.load()
             }
         }
-        // The tab's root carries "Partager" and the avatar, as the home does.
-        ScrollAwayBar(L("Bibliothèque"), bar, trailing = { ShareListsButton() })
+        // The tab's root carries the avatar, as the home does.
+        ScrollAwayBar(L("Bibliothèque"), bar)
     }
+    sharing?.let { ShareListScreen(it, { sharing = null }, ShareListClient.of(client, WishlistClient.live)) }
 }

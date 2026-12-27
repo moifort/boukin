@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.goodreads
 
+import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.graphql.GoodreadsImportQuery
 import com.polyforms.shiori.graphql.ImportGoodreadsExportMutation
 import com.polyforms.shiori.graphql.PreviewGoodreadsExportMutation
@@ -42,6 +43,7 @@ object GoodreadsApi {
     /** Writes the ticked rows from a second read of the same file. */
     suspend fun importExport(csv: String, choices: GoodreadsChoices): GoodreadsImportOutcome {
         val input = GoodreadsChoicesInput(
+            hidden = Optional.present(choices.hiddenKeys.sorted()),
             keys = choices.keys.sorted(),
             toRead = if (choices.toRead == GoodreadsChoices.ToRead.PILE) GoodreadsToRead.PILE else GoodreadsToRead.WISHLIST,
             keepRatings = choices.keepRatings,

@@ -88,6 +88,12 @@ enum class BookMedium {
     }
 }
 
+/**
+ * The genres offered as pills: one alone narrows nothing and is not offered, unless a genre is
+ * picked, which must stay possible to take off.
+ */
+fun List<BookGenre>.pills(picked: BookGenre?): List<BookGenre> = if (size > 1 || picked != null) this else emptyList()
+
 /** What a book is about, from the closed list the server holds. */
 @Serializable
 enum class BookGenre {

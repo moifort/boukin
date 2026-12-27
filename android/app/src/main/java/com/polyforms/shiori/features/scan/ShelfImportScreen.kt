@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.components.atoms.ShareLockButton
+import com.polyforms.shiori.shared.components.molecules.ImportOptionsMenu
 import com.polyforms.shiori.shared.components.atoms.WholeWordsText
 import com.polyforms.shiori.features.scan.components.organisms.SpineCrop
 import com.polyforms.shiori.features.scan.components.organisms.CameraBarTitle
@@ -27,8 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -102,6 +104,9 @@ class ShelfImportViewModel(private val client: ScanClient) {
     private var jpeg: ByteArray? = null
     private val crops = mutableMapOf<Int, ImageBitmap?>()
 
+    /** What a new photo ticks, and what "Tout sélectionner" ticks again: the books read, but those the reader has already. */
+    private val tickable: Set<Int> get() = books.filter { !it.owned && it.isNamed }.map { it.id }.toSet()
+
     suspend fun detect(jpeg: ByteArray) {
         this.jpeg = jpeg
         photo = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) }
@@ -111,7 +116,7 @@ class ShelfImportViewModel(private val client: ScanClient) {
         try {
             books = client.detectShelf(jpeg)
             track(AnalyticsEvent.ShelfDetected(books.size))
-            ticked = books.filter { !it.owned && it.isNamed }.map { it.id }.toSet()
+            ticked = tickable
             step = if (books.isEmpty()) Step.NO_RESULT else Step.CHECKLIST
         } catch (error: Throwable) {
             if (isCancellation(error)) throw error
@@ -142,15 +147,54 @@ class ShelfImportViewModel(private val client: ScanClient) {
 
     fun toggle(id: Int) {
         if (books.firstOrNull { it.id == id }?.isNamed != true) return
-        ticked = if (id in ticked) ticked - id else ticked + id
+        if (id in ticked) ticked = ticked - id else tick(id)
+    }
+
+    /**
+     * Ticks a book the photo did not propose. While nothing is shared, it is not shared either: its
+     * lock was not there to close.
+     */
+    private fun tick(id: Int) {
+        if (sharesNothing) books = books.map { if (it.id == id) it.copy(hidden = true) else it }
+        ticked = ticked + id
+    }
+
+    fun tickAll() {
+        ticked = tickable
+    }
+
+    fun untickAll() {
+        ticked = emptySet()
+    }
+
+    /** Keeps a book from friends, or shares it again. */
+    fun toggleHidden(id: Int) {
+        books = books.map { if (it.id == id) it.copy(hidden = !it.hidden) else it }
+    }
+
+    /**
+     * Whether every book to add is kept from friends: a spine not read yet or a book already owned
+     * only counts once ticked. A photo with nothing else is judged whole.
+     */
+    val sharesNothing: Boolean
+        get() {
+            val toAdd = tickable + ticked
+            val judged = if (toAdd.isEmpty()) books else books.filter { it.id in toAdd }
+            return judged.isNotEmpty() && judged.all { it.hidden }
+        }
+
+    /** Locks the whole photo, the unticked included: one ticked afterwards is not shared either. */
+    fun shareNothing(hidden: Boolean) {
+        books = books.map { it.copy(hidden = hidden) }
     }
 
     /** A spine read wrong, or not at all, named by hand: it is then ticked. */
     fun correct(id: Int, title: String, authors: List<String>) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
+        // Before the title: named, the book would count in `sharesNothing`.
+        tick(id)
         books = books.map { if (it.id == id) it.copy(title = trimmed, authors = authors, coverURL = null) else it }
-        ticked = ticked + id
     }
 
     suspend fun loadCovers(candidates: List<DetectedBook>) {
@@ -162,8 +206,9 @@ class ShelfImportViewModel(private val client: ScanClient) {
                 reportError(error)
                 continue
             }
-            val covers = batch.zip(urls).toMap()
-            books = books.map { book -> covers[book]?.let { book.copy(coverURL = it) } ?: book }
+            // By what the search asked: a lock closed meanwhile keeps the cover, a title corrected does not.
+            val covers = batch.zip(urls).associate { (asked, url) -> Triple(asked.id, asked.title, asked.authors) to url }
+            books = books.map { book -> covers[Triple(book.id, book.title, book.authors)]?.let { book.copy(coverURL = it) } ?: book }
         }
     }
 
@@ -243,9 +288,11 @@ fun ShelfImportScreen(
                 }
                 // The AI at work: Siri's orb on a dark page, with the one thing happening said under it.
                 ShelfImportViewModel.Step.DETECTING -> com.polyforms.shiori.features.scan.components.organisms.AIWaitPage(L("Analyse de l'étagère"))
-                ShelfImportViewModel.Step.CHECKLIST -> ShelfChecklistPage(viewModel) {
-                    viewModel.addTicked()
-                    onDismiss()
+                ShelfImportViewModel.Step.CHECKLIST -> DiscoveryTipHost(listOf(DiscoveryTip.HIDE_IMPORTED)) {
+                    ShelfChecklistPage(viewModel) {
+                        viewModel.addTicked()
+                        onDismiss()
+                    }
                 }
                 ShelfImportViewModel.Step.NO_RESULT -> com.polyforms.shiori.features.scan.components.organisms.ScanNoResultPage(
                     L("Photographiez les tranches de face, bien éclairées, ou posez les couvertures à plat sans qu'elles se chevauchent."),
@@ -273,7 +320,8 @@ fun ShelfImportScreen(
  * nothing, so the button only counts the books.
  *
  * The tick of a row ticks; the rest of a row opens the correction sheet, so a tap meant to tick
- * never opens a sheet.
+ * never opens a sheet. A ticked row carries a lock beside its tick: closed, the book is added without
+ * being shared with friends.
  */
 @Composable
 private fun ShelfChecklistPage(viewModel: ShelfImportViewModel, onAddTicked: () -> Unit) {
@@ -285,6 +333,11 @@ private fun ShelfChecklistPage(viewModel: ShelfImportViewModel, onAddTicked: () 
     var correcting by remember { mutableStateOf<DetectedBook?>(null) }
     val ticked = viewModel.ticked
     val books = viewModel.books
+    // The row whose lock the bubble shows: the first ticked, kept once known, so the bubble never
+    // jumps from one row to the next.
+    var tipRow by remember { mutableStateOf<Int?>(null) }
+    val firstTicked = books.firstOrNull { it.id in ticked }?.id
+    LaunchedEffect(firstTicked) { if (tipRow == null) tipRow = firstTicked }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(top = 72.dp, bottom = 140.dp)) {
             item(key = "title") {
@@ -333,6 +386,7 @@ private fun ShelfChecklistPage(viewModel: ShelfImportViewModel, onAddTicked: () 
                                 modifier = Modifier.background(colors.tertiaryFill, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
                             )
                         }
+                        if (isTicked) ShareLockButton(book.hidden, showsTip = book.id == tipRow) { viewModel.toggleHidden(book.id) }
                         Icon(
                             Symbol(if (isTicked) "checkmark.circle.fill" else "circle"),
                             if (isTicked) L("Décocher") else L("Cocher"),
@@ -346,6 +400,14 @@ private fun ShelfChecklistPage(viewModel: ShelfImportViewModel, onAddTicked: () 
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(colors.groupedBackground).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             ShioriButton(L("Ajouter %lld livres", ticked.size), large = true, fillWidth = true, enabled = ticked.isNotEmpty()) { onAddTicked() }
+        }
+        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)) {
+            ImportOptionsMenu(
+                sharesNothing = viewModel.sharesNothing,
+                onSelectAll = viewModel::tickAll,
+                onDeselectAll = viewModel::untickAll,
+                onShareNothing = viewModel::shareNothing,
+            )
         }
     }
     correcting?.let { book -> DetectedBookSheet(book, viewModel.crop(book), { correcting = null }) { title, authors ->

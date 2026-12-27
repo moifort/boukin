@@ -81,7 +81,7 @@ data class Wish(
 
 /**
  * Everything the reader would like and does not hold: the books wished for and the editions
- * awaited, cut into the sections the list draws — one per way a book came onto it.
+ * awaited, cut into the sections the list draws.
  */
 @Serializable
 data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<AwaitedEdition> = emptyList()) {
@@ -89,30 +89,15 @@ data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<Awai
 
     /**
      * The last books that came onto the list, whatever they are: wished for or awaited, out or not,
-     * however long ago, the latest first. An edition out may sit here and in "Récemment
-     * disponibles" both: the reader asked for this rail unfiltered.
+     * however long ago, the latest first: the home's rail.
      */
     val recentlyAdded: List<WishlistEntry> get() = entries.take(RECENTLY_ADDED_LIMIT)
-
-    /**
-     * The editions awaited that are out, the one the reader could have last first, whenever that
-     * was: a book wished for was always to be had, and is not among them.
-     */
-    val recentlyAvailable: List<AwaitedEdition>
-        get() = released.sortedByDescending { it.availableSince ?: Instant.MIN }.take(RECENTLY_AVAILABLE_LIMIT)
 
     /** The editions awaited that are out. */
     val released: List<AwaitedEdition> get() = awaited.filter { it.state == AwaitedState.AVAILABLE }
 
-    /** The editions awaited still to come: the ones announced for a day, the soonest first, then the others as the server ordered them. */
-    val pending: List<AwaitedEdition>
-        get() {
-            val waiting = awaited.filter { it.state != AwaitedState.AVAILABLE }
-            return waiting.filter { it.announcedDate != null }.sortedBy { it.date ?: "" } + waiting.filter { it.announcedDate == null }
-        }
-
-    /** The books wished for from one origin, the latest first as the server sends them. */
-    fun wishes(from: Wish.Origin): List<Wish> = wishes.filter { it.origin == from }
+    /** Whether it holds a book a friend can buy now: "Idées cadeaux" is then a list to send. */
+    val hasGiftIdeas: Boolean get() = wishes.isNotEmpty() || released.isNotEmpty()
 
     /** The genres on the list, as the pills offer them: alphabetical. */
     val genres: List<BookGenre>
@@ -124,19 +109,9 @@ data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<Awai
         awaited.filter { (format == null || it.cover.format == format) && (genre == null || it.genre == genre) },
     )
 
-    /** What can be had now, for the pile's rail: the editions out, then every book wished for. */
-    val availableNow: List<Book> get() = released.map { it.cover } + wishes.map { it.cover }
-
-    fun caption(book: Book): String = wishes.firstOrNull { it.cover.id == book.id }?.originCaption ?: L("Guetté")
-    fun wish(book: Book): Wish? = wishes.firstOrNull { it.cover.id == book.id }
-    fun edition(book: Book): AwaitedEdition? = awaited.firstOrNull { it.cover.id == book.id }
-
     companion object {
-        /** How many covers "Récemment ajoutés" holds at most. */
+        /** How many covers the home's rail holds at most. */
         const val RECENTLY_ADDED_LIMIT = 10
-
-        /** How many covers "Récemment disponibles" holds at most. */
-        const val RECENTLY_AVAILABLE_LIMIT = 10
 
         /** Bump the version whenever `Wishlist` changes shape. */
         val cache get() = SnapshotCache("wishlist", 3, serializer())
@@ -161,7 +136,7 @@ sealed interface WishlistEntry {
         }
 }
 
-/** When it came onto the list, as "Récemment ajoutés" files it: the day it was awaited. */
+/** When it came onto the list, as "Livres" files it: the day it was awaited. */
 val AwaitedEdition.addedAt: Instant? get() = awaitedAt
 
 /** Its genre, the source book's or its description's: what the pills narrow the list by. */

@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.book
 
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.discoveryTipTarget
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.friends.FriendScreen
 import com.polyforms.shiori.features.influencers.Recommender
 import com.polyforms.shiori.features.influencers.RecommenderPortrait
@@ -85,6 +88,9 @@ import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.shared.platform.ShioriAlert
 import com.polyforms.shiori.shared.platform.currentNavigator
 import kotlinx.coroutines.launch
+
+/** The bubbles a book's page may show, the first whose button is there. */
+private val BookTips = listOf(DiscoveryTip.LISTEN, DiscoveryTip.AWAIT_TRANSLATION, DiscoveryTip.AWAIT_AUDIO)
 
 /** One of the reader's books, pushed from anywhere: its page, its sheets, its writes. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -173,7 +179,7 @@ fun BookScreen(
     }
     ReloadsOnWideChange { viewModel.refresh() }
 
-    Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
+    DiscoveryTipHost(BookTips, Modifier.background(Shiori.colors.groupedBackground)) {
         val book = viewModel.book
         when {
             book != null -> {
@@ -282,7 +288,7 @@ fun BookScreen(
                     }
                 }
                 // The menu edits, shares and deletes the whole record: not over the row's worth the page opened on.
-                if (!viewModel.isPartial) BookActionsMenu(current, viewModel.offer, canRecommend = canRecommend(current)) { action ->
+                if (!viewModel.isPartial) BookActionsMenu(current, viewModel.offer, Modifier.discoveryTipTarget(viewModel.offer.tips), canRecommend = canRecommend(current)) { action ->
                     when (action) {
                         BookMenuAction.Edit -> sheet = Sheet.Edit
                         BookMenuAction.ChooseCover -> sheet = Sheet.Cover

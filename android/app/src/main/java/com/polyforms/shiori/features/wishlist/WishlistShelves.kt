@@ -17,8 +17,8 @@ import java.time.Instant
 import java.util.Locale
 
 /**
- * Where a book of the wishlist came from, as the list files it in a rail and the "Livres" page's
- * menu narrows it: the wish's origin, or for an edition awaited, the page it was awaited from — the
+ * Where a book of the wishlist came from, as the "Livres" page's menu narrows it and its covers say
+ * it: the wish's origin, or for an edition awaited, the page it was awaited from — the
  * reader's own shelf, a friend's, a scan.
  */
 enum class WishlistSource {
@@ -114,9 +114,9 @@ val WishlistEntry.seriesName: String?
     }
 
 /**
- * At its foot in one rail of the list, and in the "Livres" mosaic under its own way in: what that
- * way in wants to know of it — the time since it was added, the friend, the award, the author, else
- * the genre —, the header saying the rest. An edition announced says its release day everywhere,
+ * At its foot in one rail of the list — since when it can be had or was added —, and in the "Livres"
+ * mosaic under its own way in: what that way in wants to know of it, the friend, the award, the
+ * author, else the genre. An edition announced says its release day everywhere,
  * in plain white like every foot; one not to be had yet says what its
  * neighbours say, the grey telling the rest.
  */
@@ -125,8 +125,9 @@ fun WishlistEntry.foot(rail: WishlistRail, now: Instant = Instant.now()): Wishli
     if (date != null) return WishlistFoot(ReleaseDateText.short(date))
     val listedDay = listedAt?.let { DateText.dayMonthShort(DateText.local(it)) } ?: ""
     val text = when (rail) {
-        WishlistRail.Recent -> addedAt?.let { PosterLabel.added(it, now) } ?: listedDay
-        WishlistRail.Available -> (this as? WishlistEntry.OfEdition)?.edition?.availableSince?.let { PosterLabel.since(it, now) } ?: listedDay
+        is WishlistRail.Availability ->
+            if (rail.availability == WishlistAvailability.AVAILABLE) hadSince?.let { PosterLabel.since(it, now) } ?: listedDay
+            else addedAt?.let { PosterLabel.added(it, now) } ?: listedDay
         WishlistRail.Recommended, WishlistRail.Recommender -> genre?.shortLabel ?: listedDay
         is WishlistRail.Source -> when (rail.source) {
             WishlistSource.FRIEND -> friendName?.let(PileSection::firstName) ?: listedDay
@@ -138,7 +139,7 @@ fun WishlistEntry.foot(rail: WishlistRail, now: Instant = Instant.now()): Wishli
     return WishlistFoot(text)
 }
 
-/** At its foot in the "Livres" mosaic: what the rail of its own way in says, whatever the page is narrowed to — one rule for both. */
+/** At its foot in the "Livres" mosaic: what its own way in says, whatever the page is narrowed to. */
 val WishlistEntry.mosaicFoot: WishlistFoot get() = foot(WishlistRail.Source(source))
 
 /**
@@ -159,6 +160,17 @@ private val WishlistEntry.listedAt: Instant?
         is WishlistEntry.OfWish -> wish.wishedAt
         is WishlistEntry.OfEdition -> edition.awaitedAt
     }
+
+/**
+ * Since when the reader could have it: the day an edition came out for them, the day a book was
+ * wished for, which was always to be had.
+ */
+val WishlistEntry.hadSince: Instant?
+    get() = (this as? WishlistEntry.OfEdition)?.edition?.let { it.availableSince ?: it.addedAt } ?: addedAt
+
+/** What files a dated edition by its release: a month or a year alone comes after every day it holds. */
+val WishlistEntry.releaseOrder: String
+    get() = ((this as? WishlistEntry.OfEdition)?.edition?.date ?: "") + "~"
 
 /** The friend it came from, whole name. */
 private val WishlistEntry.friendName: String?
@@ -189,9 +201,9 @@ private val WishlistEntry.footAuthors: List<String>
 val WishlistEntry.isUnavailable: Boolean
     get() = (this as? WishlistEntry.OfEdition)?.edition?.isUnavailable ?: false
 
-/** To be had now: a wish, or an edition out. What "Disponibles" keeps. */
-val WishlistEntry.isAvailable: Boolean
-    get() = (this as? WishlistEntry.OfEdition)?.edition?.state?.let { it == AwaitedState.AVAILABLE } ?: true
+/** Whether it can be had: the page's sections, and what a header or "Disponibles" narrows "Livres" to. A wish always can. */
+val WishlistEntry.availability: WishlistAvailability
+    get() = (this as? WishlistEntry.OfEdition)?.edition?.availability ?: WishlistAvailability.AVAILABLE
 
 /**
  * Where it was awaited from: the origin the server kept, as a wish's files it — a friend's shelf,
@@ -207,7 +219,14 @@ val AwaitedEdition.source: WishlistSource
     }
 
 /** Not out and not dated: nothing to get, no day to wait for. */
-val AwaitedEdition.isUnavailable: Boolean get() = state != AwaitedState.AVAILABLE && announcedDate == null
+val AwaitedEdition.isUnavailable: Boolean get() = availability == WishlistAvailability.UNDATED
+
+val AwaitedEdition.availability: WishlistAvailability
+    get() = when {
+        state == AwaitedState.AVAILABLE -> WishlistAvailability.AVAILABLE
+        announcedDate != null -> WishlistAvailability.DATED
+        else -> WishlistAvailability.UNDATED
+    }
 
 /**
  * Where it stands while it is not out, as TalkBack reads it beside a cover: the day it comes, or
@@ -220,13 +239,30 @@ val AwaitedEdition.wishlistCaption: String?
         return announcedDate?.let(ReleaseDateText::short) ?: L("Indisponible")
     }
 
+/** Whether a book of the wishlist can be had: what the page is cut by. */
+enum class WishlistAvailability {
+    /** Out, or a book wished for. */
+    AVAILABLE,
+
+    /** Announced for a day. */
+    DATED,
+
+    /** Neither out nor dated. */
+    UNDATED;
+
+    /** Its section's title, and the chip "Livres" wears when opened from it. */
+    val label: String
+        get() = when (this) {
+            AVAILABLE -> L("Disponibles")
+            DATED -> L("À paraître")
+            UNDATED -> L("Pas encore sortis")
+        }
+}
+
 /** A rail of the wishlist page, which decides what a cover's foot says. */
 sealed interface WishlistRail {
-    /** "Récemment ajoutés". */
-    data object Recent : WishlistRail
-
-    /** "Récemment disponibles". */
-    data object Available : WishlistRail
+    /** What can be had, since when; what is announced, its day; what is not out, since when it is on the list. */
+    data class Availability(val availability: WishlistAvailability) : WishlistRail
 
     /** "Conseillés": the recommender in a pill across the top, the genre at the foot. */
     data object Recommended : WishlistRail
@@ -234,7 +270,7 @@ sealed interface WishlistRail {
     /** A recommender's section of "Livres" sorted by "Conseillé par": the header names them, the foot says the genre. */
     data object Recommender : WishlistRail
 
-    /** One way in's rail. */
+    /** One way in, as a cover of the "Livres" mosaic says it. */
     data class Source(val source: WishlistSource) : WishlistRail
 }
 
@@ -269,7 +305,7 @@ data class WishlistSeries(val name: String, val entries: List<WishlistEntry>) {
 data class WishlistMonth(
     val title: String,
     val entries: List<WishlistEntry>,
-    /** What its covers say at their foot; null, what their way in's rail says. */
+    /** What its covers say at their foot; null, what their way in says. */
     val rail: WishlistRail? = null,
     /** The account whose influencer page the section's title opens: a recommender met on a screenshot. Null draws a plain title. */
     val account: String? = null,
@@ -313,23 +349,42 @@ fun Wishlist.narrowed(source: WishlistSource?): Wishlist {
     return Wishlist(wishes.filter { it.origin.source == source }, awaited.filter { it.source == source })
 }
 
-/**
- * The list narrowed to what can be had now — every wish, the editions out —, as the "Disponibles"
- * pill asks; false keeps it whole.
- */
-fun Wishlist.narrowed(available: Boolean): Wishlist =
-    if (available) Wishlist(wishes, awaited.filter { it.state == com.polyforms.shiori.features.discover.AwaitedState.AVAILABLE }) else this
+/** The list narrowed to what can be had now, what is announced or what is not out; null keeps it whole. */
+fun Wishlist.narrowed(availability: WishlistAvailability?): Wishlist {
+    availability ?: return this
+    return Wishlist(
+        if (availability == WishlistAvailability.AVAILABLE) wishes else emptyList(),
+        awaited.filter { it.availability == availability },
+    )
+}
+
+/** How many covers a rail of the page holds at most: its header opens the rest. */
+const val WISHLIST_RAIL_LIMIT = 20
+
+/** One section of the page: what the reader could have last first, what comes soonest first, what is not out the latest added first. */
+fun Wishlist.rail(availability: WishlistAvailability): List<WishlistEntry> {
+    val entries = narrowed(availability).entries
+    val ordered = when (availability) {
+        WishlistAvailability.AVAILABLE -> entries.sortedByDescending { it.hadSince ?: Instant.MIN }
+        WishlistAvailability.DATED -> entries.sortedBy { it.releaseOrder }
+        WishlistAvailability.UNDATED -> entries
+    }
+    return ordered.take(WISHLIST_RAIL_LIMIT)
+}
+
+/** "Conseillés" on the page, the latest added first. */
+val Wishlist.recommendedRail: List<WishlistEntry> get() = recommended.take(WISHLIST_RAIL_LIMIT)
 
 /** The list narrowed to one saga. */
 fun Wishlist.narrowed(series: String): Wishlist =
     Wishlist(wishes.filter { it.seriesName == series }, awaited.filter { it.release.series?.name == series })
 
-/** The books someone recommended, the latest added first: the "Conseillés" rail. */
+/** The books someone recommended, the latest added first. */
 val Wishlist.recommended: List<WishlistEntry> get() = entries.filter { it.recommendedBy != null }
 
 /**
  * The covers under whoever recommended them, the one recommended to last first, each the latest
- * added first; the rest last under "Sans conseil", saying what their way in's rail says.
+ * added first; the rest last under "Sans conseil", saying what their way in says.
  */
 fun Wishlist.recommenders(): List<WishlistMonth> {
     val (named, rest) = entries.partition { it.recommendedBy != null }
@@ -353,8 +408,7 @@ val Wishlist.series: List<WishlistSeries>
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
 /**
- * The covers by month added, the latest first, as every rail orders them; those with no date last.
- * One not to be had yet keeps its place and is greyed: "Disponibles" is what leaves it out.
+ * The covers by month added, the latest first; those with no date last. One not to be had yet keeps its place and is greyed: "Disponibles" is what leaves it out.
  */
 fun Wishlist.months(): List<WishlistMonth> {
     val months = mutableListOf<WishlistMonth>()

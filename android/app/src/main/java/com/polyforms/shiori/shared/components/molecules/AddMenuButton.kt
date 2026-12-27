@@ -1,7 +1,13 @@
 package com.polyforms.shiori.shared.components.molecules
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -21,7 +27,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -121,8 +126,9 @@ enum class AddMenuSize(val height: Dp) { CARD(28.dp), PAGE(50.dp) }
  * choice went through, it turns to glass and says what was done, with the icon of the entry
  * chosen; a second tap asks first, then undoes it and gives "+ Ajouter" back.
  *
- * Turned down (the closed eye beside it), the button greys but stays live: a tap takes the
- * refusal back rather than opening the menu. Nothing it sends needs an answer: the caller says the
+ * Where the choice takes the book away (`leaving`), the capsule fills to say how long is left to take
+ * it back, which a tap then does at once. Turned down (the closed eye beside it), the button leaves
+ * the row: the caller no longer draws it. Nothing it sends needs an answer: the caller says the
  * choice at once and sends it behind, without a ring; refused, the button goes back and shakes.
  */
 @Composable
@@ -133,14 +139,17 @@ fun AddMenuButton(
     isRound: Boolean = false,
     done: TakenState? = null,
     isDisabled: Boolean = false,
-    isTurnedDown: Boolean = false,
-    onReconsider: () -> Unit = {},
     refusals: Int = 0,
     onUndo: (() -> Unit)? = null,
     /** "+ Ajouter" in words on glass rather than white: beside a white call to action it does not lead, as on the home's hero beside "Découvrir". */
     isGlass: Boolean = false,
     /** Once a choice was made, its icon alone on a round glass button, its words left to TalkBack: where the row has no room to say them. */
     saysDoneByIcon: Boolean = false,
+    /**
+     * Set once a choice made here takes the book away: what leaves when the ink has filled the
+     * capsule. Null where nothing leaves, a book's own page or what the server says of the book.
+     */
+    leaving: Hiding? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var confirmsUndo by remember { mutableStateOf(false) }
@@ -152,26 +161,27 @@ fun AddMenuButton(
     }
     val height = size.height
     Box(modifier.refusalShake(refusals)) {
-        val iconOnly = addIconOnly(done != null, isRound, saysDoneByIcon)
+        val iconOnly = addIconOnly(done != null, isRound, leaving?.let { !it.showsWord } ?: saysDoneByIcon)
+        val isLeaving = done != null && leaving != null
         val white = done == null && !isRound && !isGlass
         ActionButton(
             onClick = {
                 when {
+                    // Counting down, the tap is the way back itself: no dialog, which would outlast
+                    // the time it asks about.
+                    isLeaving -> onUndo?.invoke()
                     done != null -> confirmsUndo = true
-                    isTurnedDown -> onReconsider()
                     else -> expanded = true
                 }
-            },
-            modifier = Modifier.graphicsLayer {
-                alpha = if (done == null && isTurnedDown) 0.45f else 1f
             },
             fill = if (white) ActionFill.WHITE else ActionFill.GLASS,
             shape = if (iconOnly) ActionShape.CIRCLE else ActionShape.CAPSULE,
             height = height,
             isRaised = white && size == AddMenuSize.PAGE,
-            enabled = done != null || isTurnedDown || !isDisabled,
+            enabled = done != null || !isDisabled,
             inert = done != null && onUndo == null,
             contentDescription = done?.accessibilityTitle ?: L("Ajouter"),
+            over = Modifier.leavingFill(isLeaving, LeavingDirection.FILLS, leaving),
         ) {
             AnimatedContent(done, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "choice") { choice ->
                 var shown by remember { mutableIntStateOf(0) }
@@ -190,11 +200,33 @@ fun AddMenuButton(
 }
 
 /**
- * The barred eye beside "+ Ajouter": one tap turns the book down, its cover going black and
- * white, and the eye turns white; a second tap takes the refusal back.
+ * One of a row's two buttons, "+ Ajouter" or the closed eye, which leaves it while the other counts
+ * down: shrunk towards its leading edge as it fades.
  */
 @Composable
-fun NotInterestedToggle(isOn: Boolean, modifier: Modifier = Modifier, size: AddMenuSize = AddMenuSize.CARD, onToggle: suspend (Boolean) -> Unit) {
+fun RowScope.AddMenuLeaving(isShown: Boolean, content: @Composable () -> Unit) {
+    val origin = TransformOrigin(0f, 0.5f)
+    AnimatedVisibility(
+        isShown,
+        enter = scaleIn(initialScale = 0.6f, transformOrigin = origin) + fadeIn() + expandHorizontally(clip = false),
+        exit = scaleOut(targetScale = 0.6f, transformOrigin = origin) + fadeOut() + shrinkHorizontally(clip = false),
+        label = "addMenuLeaving",
+    ) { content() }
+}
+
+/**
+ * The barred eye beside "+ Ajouter": one tap turns the book down, its cover going black and
+ * white, and the eye widens into « Masqué », which drains; a second tap takes the refusal back.
+ */
+@Composable
+fun NotInterestedToggle(
+    isOn: Boolean,
+    modifier: Modifier = Modifier,
+    size: AddMenuSize = AddMenuSize.CARD,
+    /** Not taken back in time: what leaves with the book. */
+    hiding: Hiding,
+    onToggle: suspend (Boolean) -> Unit,
+) {
     ActionToggle(
         isOn = isOn,
         symbol = "eye.slash",
@@ -203,6 +235,7 @@ fun NotInterestedToggle(isOn: Boolean, modifier: Modifier = Modifier, size: AddM
         modifier = modifier,
         size = size.height,
         gesture = IconGesture.BLINK,
+        hiding = hiding,
         onToggle = onToggle,
     )
 }
@@ -217,8 +250,8 @@ private fun AddMenuButtonPreview() = PreviewSurface(dark = true) {
         AddMenuButton(entries, size = AddMenuSize.PAGE)
         AddMenuButton(entries, size = AddMenuSize.PAGE, done = TakenState.ToRead(isAudio = true), onUndo = {})
         AddMenuButton(entries, size = AddMenuSize.PAGE, done = TakenState.Awaited(ReleaseFormat.BOOK), onUndo = {})
-        AddMenuButton(entries, size = AddMenuSize.PAGE, isTurnedDown = true)
+        AddMenuButton(entries, size = AddMenuSize.PAGE, done = TakenState.Wished, onUndo = {}, leaving = Hiding {})
         AddMenuButton(emptyList(), done = TakenState.Owned)
-        NotInterestedToggle(false) {}
+        NotInterestedToggle(false, hiding = Hiding {}) {}
     }
 }

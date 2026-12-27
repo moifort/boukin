@@ -93,6 +93,18 @@ data class GenreInsights(
     @Serializable data class Unexplored(val genre: BookGenre, val pileCount: Int)
 }
 
+/** How far a shelf just begun is from the month's selection, which takes a few books. */
+data class SelectionGoal(
+    /** `YYYY-MM`. */
+    val month: String,
+    val held: Int,
+    val required: Int,
+) {
+    companion object {
+        val preview = SelectionGoal(month = "2026-12", held = 7, required = 10)
+    }
+}
+
 /** The wishlist's latest books, as the home shows them under the pile, and how many the list holds. */
 data class LatestWishes(val wishes: List<Wish> = emptyList(), val count: Int = 0)
 

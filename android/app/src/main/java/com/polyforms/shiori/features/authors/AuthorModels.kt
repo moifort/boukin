@@ -14,6 +14,7 @@ import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.series.SeriesProposal
 import com.polyforms.shiori.features.series.cardCoverURL
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.FollowedSeries
 import com.polyforms.shiori.shared.InstantSerializer
@@ -131,6 +132,9 @@ data class AuthorPage(
             .firstOrNull { it != null } ?: author.portraitURL
 
     val facts: PersonFacts get() = PersonFacts(nationality, birthYear, deathYear, biography)
+
+    /** Whether the reader kept a book of theirs: the heart's bubble waits for one. */
+    val keepsABook: Boolean get() = (books + sagas.flatMap { it.volumes }).any { it.status != ReadingStatus.DROPPED }
 }
 
 /** An author's page to push: their key and the name to show while it loads. */

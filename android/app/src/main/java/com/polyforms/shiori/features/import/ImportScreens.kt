@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.import
 
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
+import com.polyforms.shiori.shared.DiscoveryTip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +47,7 @@ private fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(sour
                     onSyncNow = { scope.launch { viewModel.syncNow() } },
                     onPickBooks = {
                         navigator.push {
-                            Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
+                            DiscoveryTipHost(listOf(DiscoveryTip.HIDE_IMPORTED), Modifier.background(Shiori.colors.groupedBackground)) {
                                 ImportLibraryPage(
                                     source,
                                     viewModel.books,
@@ -54,9 +56,13 @@ private fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(sour
                                     viewModel.selected.size,
                                     viewModel.canImport,
                                     viewModel::isSelected,
+                                    viewModel::isHidden,
+                                    viewModel.sharesNothing,
                                     viewModel::toggle,
+                                    viewModel::toggleHidden,
                                     viewModel::selectAll,
                                     viewModel::deselectAll,
+                                    viewModel::shareNothing,
                                 ) {
                                     val imported = viewModel.importSelected()
                                     if (imported.isNotEmpty()) {
