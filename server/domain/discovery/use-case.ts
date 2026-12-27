@@ -57,6 +57,7 @@ import {
   sagasByAuthorOf,
   sagasToListOnAudible,
   sagaWatchOnAudible,
+  sagaWatchWithoutOtherSellers,
   shownVolumeOf,
   staleKeysOf,
   todayOf,
@@ -114,6 +115,7 @@ import {
   lookUpAllNarrators,
   withCover,
   withoutAsin,
+  withSeller as withSellerOf,
 } from '~/domain/discovery/web-lookups'
 import { EntitlementQuery } from '~/domain/entitlement/query'
 import { shelvedNarratorsOf } from '~/domain/narrator/business-rules'
@@ -202,12 +204,16 @@ export namespace DiscoveryUseCase {
    *  ASIN only once Audible's catalogue answers for it, with Audible's release
    *  day and cover. */
   export const confirmedRecording = <
-    Found extends Pick<FoundVolume, 'asin' | 'title' | 'date' | 'coverUrl'>,
+    Found extends Pick<FoundVolume, 'asin' | 'title' | 'date' | 'coverUrl' | 'publisher'>,
   >(
     found: Found,
     known: Found | undefined,
     language: BookLanguage,
   ): Promise<Found> => confirmedOnAudible(found, known, language)
+
+  /** An edition the web named with where it is ordered, sought as the release
+   *  watches seek theirs. */
+  export const withSeller = withSellerOf
 
   /** A printed edition the web named, kept as the release watches keep theirs:
    *  dated as Amazon dates its ISBN, an ISBN Amazon does not know dropped, and
@@ -1251,7 +1257,8 @@ const discoveryOf = async (
     if (!isDiscoverable(series)) return []
     if (formatOf(series.saga) !== format) return []
     followedCount += 1
-    const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
+    const known = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
+    const watch = known && library.audibleOnly ? sagaWatchWithoutOtherSellers(known) : known
     if (watch) {
       const outThisYear = yearVolumesOf(watch, series.catalogue, today).filter(isSold)
       if (outThisYear.length > 0) {

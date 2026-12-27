@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { amazonDateOf, amazonEditionFrom, volumesFrom, worksFrom } from '~/domain/discovery/parsing'
+import {
+  amazonDateOf,
+  amazonEditionFrom,
+  houseNameOf,
+  volumesFrom,
+  worksFrom,
+} from '~/domain/discovery/parsing'
 
 /** The book details carousel as an Amazon product page draws it. */
 const page = (date: string, language: string) =>
@@ -23,6 +29,48 @@ describe('a work’s format', () => {
       { title: 'Roman' },
       { title: 'Inconnu' },
     ] as never)
+  })
+})
+
+describe('who announces an edition', () => {
+  test('is the house and the page the model names, unread', () => {
+    const [volume] = volumesFrom([
+      {
+        number: 4,
+        title: 'Carl 4',
+        publisher: 'Éditions Lorestone',
+        seller: 'Kobo',
+        page: 'https://www.kobo.com/fr/fr/ebook/carl-4',
+      },
+    ])
+
+    expect(volume?.publisher as string).toBe('Lorestone')
+    expect(volume?.namedSeller as object).toEqual({
+      name: 'Kobo',
+      page: 'https://www.kobo.com/fr/fr/ebook/carl-4',
+    })
+    expect(volume?.seller).toBeUndefined()
+  })
+
+  test('is nobody without a name, nor from an address that is none', () => {
+    const [work] = worksFrom([
+      { title: 'Roman', publisher: '', seller: 'Kobo', page: 'kobo.com/carl' },
+    ])
+
+    expect(work && 'publisher' in work).toBe(false)
+    expect(work && 'namedSeller' in work).toBe(false)
+  })
+
+  test('is named as its readers name it', () => {
+    expect(houseNameOf('Éditions Bragelonne')).toBe('Bragelonne')
+    expect(houseNameOf('Bragelonne Éditions')).toBe('Bragelonne')
+    expect(houseNameOf('Les Éditions de Minuit')).toBe('Les Éditions de Minuit')
+    expect(houseNameOf("Éditions de l'Olivier")).toBe("Éditions de l'Olivier")
+    expect(houseNameOf('Éditions  du Seuil')).toBe('Éditions  du Seuil')
+    expect(houseNameOf("Éditions d'Orbestier")).toBe("Éditions d'Orbestier")
+    // A house whose own name starts like « de » or « du ».
+    expect(houseNameOf('Éditions Delcourt')).toBe('Delcourt')
+    expect(houseNameOf('Éditions Dunod')).toBe('Dunod')
   })
 })
 

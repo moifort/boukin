@@ -86,6 +86,9 @@ export type UpcomingRelease = {
   narrator?: NarratorName
   /** The edition's language, when the watch that announced it knows it. */
   language?: BookLanguage
+  /** Who announced a work of an author or a recording of a narrator: a volume
+   *  and an awaited edition have theirs on their release. */
+  announcer?: string
   /** What the server knows of a saga's volume or an awaited edition before
    *  its description: the key of its shared release. */
   shown?: ReleaseShown

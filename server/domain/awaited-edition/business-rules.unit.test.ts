@@ -634,9 +634,18 @@ describe('a recording out that Audible never confirmed', () => {
     const ahead = { ...found, date: '2027-01-02' as ReleaseDate }
 
     expect(foundOnAudible(sold, 'audiobook', today)).toBe(sold)
-    expect(foundOnAudible(ahead, 'audiobook', today)).toBe(ahead)
+    expect(foundOnAudible(ahead, 'audiobook', today)).toEqual(ahead)
     expect(foundOnAudible(found, 'book', today)).toBe(found)
     expect(foundOnAudible(undefined, 'audiobook', today)).toBeUndefined()
+  })
+
+  test('still to come, keeps its day and is ordered from no other seller', () => {
+    const ahead = { title: 'La Panthère' as BookTitle, date: '2027-01-02' as ReleaseDate }
+    const seller = { name: 'Lizzie', pages: { fr: 'https://www.lizzie.audio/a' } } as never
+    const shown: object | undefined = foundOnAudible({ ...ahead, seller }, 'audiobook', today)
+
+    expect(shown).toEqual(ahead)
+    expect(foundOnAudible({ ...ahead, seller }, 'book', today)).toEqual({ ...ahead, seller })
   })
 })
 

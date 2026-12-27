@@ -13,6 +13,7 @@ import type {
   NarratorNews,
   UpcomingRelease,
 } from '~/domain/news/types'
+import { releaseAnnouncerOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import { builder } from '~/domain/shared/graphql/builder'
 import { AvatarColorEnum, AvatarHeroEnum } from '~/domain/user/infrastructure/graphql/enums'
@@ -205,6 +206,14 @@ export const UpcomingReleaseType = builder.objectRef<UpcomingRelease>('UpcomingR
       nullable: true,
       description: 'The edition’s language. Null when the watch that announced it names none.',
       resolve: (release) => release.language ?? null,
+    }),
+    announcer: t.string({
+      nullable: true,
+      description:
+        'Who announced it, as its cover names them while it is still to come: « Audible », ' +
+        'another platform, or its publishing house. Null once out, and when nobody is known.',
+      resolve: (release) =>
+        (release.release ? releaseAnnouncerOf(release.release) : release.announcer) ?? null,
     }),
   }),
 })

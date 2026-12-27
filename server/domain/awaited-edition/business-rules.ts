@@ -164,15 +164,20 @@ export const isOutUnconfirmed = (
   !isConfirmed(watch.found, watch.format)
 
 /** An edition found, as a reader who wants Audible alone is shown it: a
- *  recording out that Audible never confirmed loses its day, and so reads as
- *  announced with none until Audible sells it. Anything else is as found. */
-export const foundOnAudible = <Found extends Pick<FoundEdition, 'asin' | 'date' | 'title'>>(
+ *  recording Audible never confirmed is ordered from no other seller, and once
+ *  out loses its day, and so reads as announced with none until Audible sells
+ *  it. Anything else is as found. */
+export const foundOnAudible = <
+  Found extends Pick<FoundEdition, 'asin' | 'date' | 'title' | 'seller'>,
+>(
   found: Found | undefined,
   format: ReleaseFormat,
   today: string,
 ): Found | undefined => {
-  if (!found || !isOutUnconfirmed({ found, format }, today)) return found
-  const { date: _elsewhere, ...undated } = found
+  if (!found || isConfirmed(found, format)) return found
+  const { seller: _elsewhere, ...unsold } = found
+  if (!isOutUnconfirmed({ found, format }, today)) return unsold as Found
+  const { date: _outElsewhere, ...undated } = unsold
   return undated as Found
 }
 
@@ -188,7 +193,7 @@ export const watchedOnAudible = (watch: EditionWatch, today: string): EditionWat
  *  the day the recording came out. */
 export const releaseOnAudible = (view: ReleaseView, today: string): ReleaseView => {
   const found = foundOnAudible(view.found, view.releaseFormat, today)
-  if (found === view.found) return view
+  if (found?.date === view.found?.date) return { ...view, ...(found ? { found } : {}) }
   const { date: _elsewhere, ...undated } = view
   return { ...undated, found, state: 'announced' }
 }

@@ -1,3 +1,4 @@
+import type { Brand } from 'ts-brand'
 import type { AudibleAsin } from '~/domain/audible/types'
 import type { AuthorKey } from '~/domain/author/types'
 import type { FollowedAuthor } from '~/domain/author/use-case'
@@ -45,6 +46,35 @@ export type WatchedSaga = {
   furthest?: { number: VolumeNumber; addedAt: Date }
 }
 
+/** What the shop or the house selling an edition is called, short enough for a
+ *  button: « Kobo », « Lizzie », « Bragelonne ». */
+export type SellerName = Brand<string, 'SellerName'>
+
+/** The page of one edition there, over https on the public web. */
+export type SellerPage = Brand<string, 'SellerPage'>
+
+/** Where an edition is ordered when neither Audible nor Amazon is known to sell
+ *  it: Apple Books, another platform, or the house that publishes it. Its page
+ *  by the language of the reader sent there: Apple sells by country, and a page
+ *  of its American store is closed to a French account. */
+export type Seller = { name: SellerName; pages: Partial<Record<Language, SellerPage>> }
+
+/** The seller a model named, before its page was read: its address is as often
+ *  made up as real, and never kept as it is. */
+export type NamedSeller = { name?: SellerName; page: SellerPage }
+
+/** What tells an edition apart when a shop is asked for it. */
+export type EditionSought = {
+  author?: string
+  format: ReleaseFormat
+  language: BookLanguage
+  /** The day it is asked, `YYYY-MM-DD`. */
+  today: string
+}
+
+/** An edition as a model's answer names it, its seller not checked yet. */
+export type WithNamedSeller<Found> = Found & { namedSeller?: NamedSeller }
+
 /** One volume of a saga as the web found it in one language, out or announced. */
 export type FoundVolume = {
   number: VolumeNumber
@@ -58,6 +88,9 @@ export type FoundVolume = {
   asin?: AudibleAsin
   /** The publisher's cover, found by the ISBN. */
   coverUrl?: CoverUrl
+  /** The house that brings it out: for a recording, its audio publisher. */
+  publisher?: Publisher
+  seller?: Seller
 }
 
 /** The saga a volume shown is of: what its release is named by. */
@@ -185,6 +218,9 @@ export type FoundWork = {
    *  for it. */
   asin?: AudibleAsin
   coverUrl?: CoverUrl
+  /** The house that brings it out: for a recording, its audio publisher. */
+  publisher?: Publisher
+  seller?: Seller
   /** The saga it belongs to, as the web names it: what tells a new standalone
    *  from the next volume of a saga the reader already follows. */
   seriesName?: SeriesName

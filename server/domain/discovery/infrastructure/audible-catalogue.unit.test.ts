@@ -71,6 +71,14 @@ describe('audibleProductTitled', () => {
     expect(await sold(readings)).toMatchObject({ asin: 'B00YMWX7J8', releaseDate: '2015-06-01' })
   })
 
+  test('names the house that recorded it, never the one of a placeholder', async () => {
+    const [first] = readings
+    const by = (publisher_name: string) => sold([{ ...first, publisher_name }])
+
+    expect(await by('Audiolib')).toMatchObject({ publisher: 'Audiolib' })
+    expect(await by('ZZZ - Series Advisor Placeholder')).not.toHaveProperty('publisher')
+  })
+
   test('is the reading out nearest to the day announced', async () => {
     const near = [read('B0AAAAAAA2', '2024-10-20', 'Une autre'), ...readings]
     expect(await sold(near, { announcedFor: '2024-12-01' })).toMatchObject({ asin: 'B0DL6J2CV5' })

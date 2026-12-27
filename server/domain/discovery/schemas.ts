@@ -1,4 +1,19 @@
 import { DRAWN_FORMATS } from '~/domain/book/types'
+
+/** Who brings an edition out and where it is ordered, asked in every look at
+ *  what is announced: see `announcerLines`. */
+export const ANNOUNCER_PROPERTIES = {
+  publisher: { type: 'string', nullable: true },
+  seller: { type: 'string', nullable: true },
+  page: { type: 'string', nullable: true },
+} as const
+
+export type AnnouncerOutput = {
+  publisher?: string | null
+  seller?: string | null
+  page?: string | null
+}
+
 export const RELEASES_SCHEMA = {
   type: 'object',
   properties: {
@@ -12,6 +27,7 @@ export const RELEASES_SCHEMA = {
           date: { type: 'string', nullable: true },
           isbn13: { type: 'string', nullable: true },
           asin: { type: 'string', nullable: true },
+          ...ANNOUNCER_PROPERTIES,
         },
         required: ['number', 'title'],
       },
@@ -26,7 +42,7 @@ export type VolumeOutput = {
   date?: string | null
   isbn13?: string | null
   asin?: string | null
-}
+} & AnnouncerOutput
 
 export type ReleasesOutput = { volumes?: VolumeOutput[] }
 
@@ -42,6 +58,7 @@ export const AUTHOR_RELEASES_SCHEMA = {
           date: { type: 'string', nullable: true },
           isbn13: { type: 'string', nullable: true },
           asin: { type: 'string', nullable: true },
+          ...ANNOUNCER_PROPERTIES,
           series: { type: 'string', nullable: true },
           volume: { type: 'integer', nullable: true },
           format: { type: 'string', enum: ['book', ...DRAWN_FORMATS], nullable: true },
@@ -61,6 +78,6 @@ export type WorkOutput = {
   series?: string | null
   volume?: number | null
   format?: string | null
-}
+} & AnnouncerOutput
 
 export type AuthorReleasesOutput = { works?: WorkOutput[] }

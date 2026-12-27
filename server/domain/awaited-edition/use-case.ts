@@ -49,7 +49,7 @@ import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
 import type { BookFormat, BookId, BookView, RecommenderKey } from '~/domain/book/types'
 import { todayOf } from '~/domain/discovery/business-rules'
-import type { ReleaseFormat } from '~/domain/discovery/types'
+import type { ReleaseFormat, WithNamedSeller } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { EntitlementQuery } from '~/domain/entitlement/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
@@ -74,6 +74,7 @@ import type { WishOriginKind } from '~/domain/wish/types'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
+import { slugify } from '~/utils/slug'
 
 const logger = createLogger('awaited-edition')
 
@@ -717,10 +718,18 @@ const lookUp = async (
     previous && isOutUnconfirmed(previous, todayOf(now))
       ? previous.found
       : await searchedOnTheWeb(seed, previous, now)
-  const found =
+  const listed =
     audio && !searched?.asin
       ? ((await onAudibleByTitle(seed, searched, translated)) ?? searched)
       : searched
+  const found =
+    listed &&
+    (await DiscoveryUseCase.withSeller(listed, previous?.found, {
+      author: seed.author,
+      format: seed.format,
+      language: seed.language,
+      today: todayOf(now),
+    }))
   const foundAt = foundAtOf(previous, found, now)
   const watch: EditionWatch = {
     ...seed,
@@ -738,18 +747,23 @@ const searchedOnTheWeb = async (
   seed: ReleaseIdentity,
   previous: EditionWatch | undefined,
   now: Date,
-): Promise<FoundEdition | undefined> => {
+): Promise<WithNamedSeller<FoundEdition> | undefined> => {
   const { value } = await generate<EditionOutput>({
     step: 'awaited-edition',
     parts: [{ text: editionPrompt(seed, todayOf(now)) }],
     responseSchema: EDITION_SCHEMA,
     grounded: true,
   })
+  const known = previous?.found
   const raw = editionFrom(value)
-  if (!raw) return previous?.found
+  if (!raw) return known
+  // The web names the house one week and not the next.
+  const publisher =
+    raw.publisher ?? (known && slugify(known.title) === slugify(raw.title) && known.publisher)
+  const edition = { ...raw, ...(publisher ? { publisher } : {}) }
   return seed.format === 'audiobook'
-    ? DiscoveryUseCase.confirmedRecording(raw, previous?.found, seed.language)
-    : DiscoveryUseCase.confirmedPrinting(raw, previous?.found, seed.language)
+    ? DiscoveryUseCase.confirmedRecording(edition, known, seed.language)
+    : DiscoveryUseCase.confirmedPrinting(edition, known, seed.language)
 }
 
 /** The recording Audible's catalogue sells under one of the titles it may
@@ -758,9 +772,9 @@ const searchedOnTheWeb = async (
  *  no author to tell it from a namesake. */
 const onAudibleByTitle = async (
   seed: ReleaseIdentity,
-  found: FoundEdition | undefined,
+  found: WithNamedSeller<FoundEdition> | undefined,
   translated: TranslatedEdition | undefined,
-): Promise<FoundEdition | undefined> => {
+): Promise<WithNamedSeller<FoundEdition> | undefined> => {
   if (!seed.author) return undefined
   for (const title of audibleTitlesOf(seed, found, translated)) {
     const recording = await DiscoveryUseCase.recordingTitled(title, seed.author, seed.language)
@@ -776,6 +790,9 @@ const onAudibleByTitle = async (
         : {}),
       ...((recording.coverUrl ?? found?.coverUrl)
         ? { coverUrl: recording.coverUrl ?? found?.coverUrl }
+        : {}),
+      ...((recording.publisher ?? found?.publisher)
+        ? { publisher: recording.publisher ?? found?.publisher }
         : {}),
     }
   }

@@ -95,6 +95,20 @@ mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
       : 'unknown',
   audibleSeriesOf: async () => 'unknown',
 }))
+/** What Apple Books sells by title, and the sellers' pages a look read: other
+ *  editions are sold by nobody but Audible and Amazon. */
+let onAppleBooks: Record<string, unknown> = {}
+let sellerPages: Record<string, unknown> = {}
+const pagesRead: string[] = []
+mock.module('~/domain/discovery/infrastructure/apple-books', () => ({
+  soldOnAppleBooks: async ({ title }: { title: string }) => onAppleBooks[title],
+}))
+mock.module('~/domain/discovery/infrastructure/seller-pages', () => ({
+  sellerOf: async ({ page }: { page: string }) => {
+    pagesRead.push(page)
+    return sellerPages[page] ?? 'unknown'
+  },
+}))
 mock.module('~/domain/discovery/infrastructure/amazon-catalogue', () => ({
   amazonEditionOf: async () => ({ releaseDate: '2027-03-12' }),
 }))
@@ -160,6 +174,9 @@ beforeEach(() => {
   capped = false
   freeSearches = true
   catalogueAsked.length = 0
+  onAppleBooks = {}
+  sellerPages = {}
+  pagesRead.length = 0
 })
 
 describe('awaiting a book of one’s own', () => {
@@ -227,6 +244,81 @@ describe('awaiting a book of one’s own', () => {
       state: 'available',
       found: { asin: 'B0FRSTORE1', date: '2026-09-25', coverUrl: 'https://audible/cover.jpg' },
     })
+  })
+
+  test('names where a recording Audible does not sell is ordered, once its page is read', async () => {
+    const page = 'https://www.lizzie.audio/vent-et-verite'
+    const lizzie = { name: 'Lizzie', pages: { fr: page, en: page } }
+    const announced = { found: true, title: 'Vent et vérité', date: '2027-03-12' }
+    answers = { 'Wind and Truth': { ...announced, publisher: 'Lizzie', seller: 'Lizzie', page } }
+    sellerPages = { [page]: lizzie }
+
+    const view = await AwaitedEditionUseCase.awaitOwnBook(
+      reader,
+      await stock(reader),
+      'audiobook',
+      'fr',
+      now,
+    )
+
+    expect(typeof view === 'object' && view.found).toEqual({
+      title: 'Vent et vérité',
+      date: '2027-03-12',
+      publisher: 'Lizzie',
+      seller: lizzie,
+    } as never)
+  })
+
+  test('keeps the house and the seller known when a later answer names neither', async () => {
+    const page = 'https://www.lizzie.audio/vent-et-verite'
+    const lizzie = { name: 'Lizzie', pages: { fr: page, en: page } }
+    const announced = { found: true, title: 'Vent et vérité', date: '2027-03-12' }
+    answers = { 'Wind and Truth': { ...announced, publisher: 'Lizzie', seller: 'Lizzie', page } }
+    sellerPages = { [page]: lizzie }
+    await AwaitedEditionUseCase.awaitOwnBook(reader, await stock(reader), 'audiobook', 'fr', now)
+
+    asked.length = 0
+    answers = { 'Wind and Truth': announced }
+    startFakeRequest()
+    await AwaitedEditionUseCase.watchDue(new Date('2026-12-26T08:00:00Z'))
+    startFakeRequest()
+
+    expect(asked).not.toEqual([])
+    const [view] = await AwaitedEditionUseCase.awaited(reader, 'audiobook', now)
+    expect(view?.found).toMatchObject({ publisher: 'Lizzie', seller: lizzie } as never)
+  })
+
+  test('names who sells a recording out for long that Audible still does not', async () => {
+    const { asin: _, ...elsewhere } = recorded
+    const kobo = { name: 'Kobo', pages: { fr: 'https://www.kobo.com/fr/audiobook/vent' } }
+    answers = { 'Wind and Truth': { ...elsewhere, date: '2025-01-15' } }
+    onAppleBooks = { 'Vent et vérité': kobo }
+
+    const view = await AwaitedEditionUseCase.awaitOwnBook(
+      reader,
+      await stock(reader),
+      'audiobook',
+      'fr',
+      now,
+    )
+
+    expect(typeof view === 'object' && (view.found?.seller as object)).toEqual(kobo)
+  })
+
+  test('orders a recording from Audible alone once it sells it', async () => {
+    const page = 'https://www.lizzie.audio/vent-et-verite'
+    answers = { 'Wind and Truth': { ...recorded, seller: 'Lizzie', page } }
+
+    const view = await AwaitedEditionUseCase.awaitOwnBook(
+      reader,
+      await stock(reader),
+      'audiobook',
+      'fr',
+      now,
+    )
+
+    expect(typeof view === 'object' && view.found?.seller).toBeUndefined()
+    expect(pagesRead).toEqual([])
   })
 
   test('never pushes an edition already out when it was awaited', async () => {

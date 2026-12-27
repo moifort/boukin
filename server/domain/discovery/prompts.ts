@@ -10,6 +10,24 @@ const frenchNames = new Intl.DisplayNames(['fr'], { type: 'language' })
  *  language's French name, as the system spells it — « serbe », « croate ». */
 export const languageNameOf = (language: BookLanguage) => frenchNames.of(language) ?? language
 
+/** Who brings the edition out and the page it is ordered from, asked in the
+ *  same grounded answer as its date and its ISBN. The page is only what the
+ *  model says: it is read before it is kept (`withSeller`). `announcedOnly`
+ *  asks it of what is still to come alone, where a whole saga is listed. */
+export const announcerLines = (language: BookLanguage, audio: boolean, announcedOnly = false) => {
+  const edition = languageNameOf(language)
+  const publisher = audio
+    ? `l'éditeur audio de cet enregistrement en ${edition} (par exemple Lizzie, Audiolib ou Audible Studios), sous son nom court et usuel`
+    : `la maison d'édition de cette édition en ${edition}, sous son nom court et usuel (par exemple Bragelonne, sans « Éditions »)`
+  const page = audio
+    ? "de CE livre audio chez son éditeur audio ou sur une plateforme d'écoute autre qu'Audible (Kobo, Spotify…)"
+    : "de CE livre chez sa maison d'édition, à défaut chez un libraire en ligne"
+  const elsewhere = audio ? 'Audible, Amazon ni Apple' : 'Amazon ni Apple'
+  return `- publisher : ${publisher}, sinon null.
+- page : ${announcedOnly ? 'pour un tome annoncé seulement, ' : ''}l'adresse exacte de la page ${page}, relevée dans tes résultats de recherche, sinon null. Jamais ${elsewhere}, un article, un réseau social, un catalogue de lecteurs, une page d'accueil ou de recherche. N'invente jamais une adresse.
+- seller : le nom court et usuel du site de cette page (par exemple ${audio ? 'Kobo' : 'Fnac'}), sinon null.`
+}
+
 /** Every volume, out or announced, of one saga in one language and one
  *  format: its printed books for a saga read, its recordings for a saga heard.
  *  Given the furthest volume an earlier look found out, only the volumes after
@@ -51,6 +69,7 @@ Renseigne volumes : ${entries}, la première édition en ${language} seulement. 
 - asin : l'identifiant Audible de l'enregistrement (dix caractères, par exemple B0DM67WR2V), lu dans l'adresse de sa page sur ${store}, sinon null. N'invente jamais un ASIN.`
       : ''
   }
+${announcerLines(saga.language, audio, true)}
 
 Ne liste que des tomes confirmés par une source (éditeur, libraire, Audible, annonce de l'auteur ou du traducteur). ${none} N'invente rien.`
 }
@@ -76,6 +95,7 @@ Renseigne works : une entrée par livre, la première édition en ${language} se
 - asin : l'identifiant Audible de l'enregistrement (dix caractères, par exemple B0DM67WR2V), lu dans l'adresse de sa page sur ${store}, sinon null. N'invente jamais un ASIN.`
       : ''
   }
+${announcerLines(author.language, audio)}
 - series : le nom de la série dont il est un tome, tel que l'éditeur l'écrit en ${language}, sinon null.
 - volume : son numéro dans cette série, sinon null.${
     audio

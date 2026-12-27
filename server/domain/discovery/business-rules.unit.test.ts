@@ -5,6 +5,7 @@ import type { AuthorKey } from '~/domain/author/types'
 import type { Book, BookLanguage, CoverUrl } from '~/domain/book/types'
 import {
   alertOf,
+  announcerOf,
   authorReleasesOf,
   authorWatchIsStale,
   digestOf,
@@ -1148,6 +1149,24 @@ describe('the releases of authors and narrators', () => {
       'Coming, Matt Dinniman, en décembre',
       'La Voix, lu par Léo Audouy, le 15 janvier 2027',
     ])
+  })
+})
+
+describe('who announced an edition', () => {
+  const lizzie = { name: 'Lizzie', pages: {} } as never
+  const house = 'Bragelonne' as never
+
+  test('is Audible for a recording it lists, else the platform, else the house', () => {
+    const asin = 'B0DM67WR2V' as never
+    expect(announcerOf({ asin, seller: lizzie, publisher: house }, 'audiobook')).toBe('Audible')
+    expect(announcerOf({ seller: lizzie, publisher: house }, 'audiobook')).toBe('Lizzie')
+    expect(announcerOf({ publisher: house }, 'audiobook')).toBe('Bragelonne')
+    expect(announcerOf({}, 'audiobook')).toBeUndefined()
+  })
+
+  test('is the house of a printed book, else who sells it', () => {
+    expect(announcerOf({ seller: lizzie, publisher: house }, 'book')).toBe('Bragelonne')
+    expect(announcerOf({ seller: lizzie }, 'book')).toBe('Lizzie')
   })
 })
 

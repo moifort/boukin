@@ -6329,6 +6329,11 @@ A book the reader does not hold — an edition awaited, an award winner, a disco
 """
 type Release {
   """
+  Who announced it, as its cover names them while it is still to come: « Audible », another platform, or its publishing house. Null once out, and when nobody is known.
+  """
+  announcer: String
+
+  """
   The key of each author, in the order of `authors`: what opens their page, folded as the author pages are keyed.
   """
   authorKeys: [AuthorKey!]!
@@ -6377,6 +6382,11 @@ type Release {
   pageCount: PageCount
   publisher: Publisher
   releaseFormat: ReleaseFormat!
+
+  """
+  Where to order it when `storeUrl` has nothing: another platform, or the house that publishes it. Null as soon as Audible or Amazon sells it, and while no page of it was found.
+  """
+  seller: ReleaseSeller
   series: ReleaseSeries
   state: AwaitedState!
 
@@ -6462,6 +6472,15 @@ input ReleaseItemInput {
   sagaVolume: SagaVolumeReleaseInput
   suggestion: SuggestionReleaseInput
   wishId: WishId
+}
+
+"""A platform or a publishing house a release is ordered from."""
+type ReleaseSeller {
+  """Its name, as the button that opens it says it: « Kobo », « Lizzie »."""
+  name: String!
+
+  """The book’s own page there, read before it was kept."""
+  url: String!
 }
 
 """The saga a release is a volume of."""
@@ -7148,6 +7167,11 @@ type UnexploredGenre {
 
 """One book announced, merged from the reader’s follows."""
 type UpcomingRelease {
+  """
+  Who announced it, as its cover names them while it is still to come: « Audible », another platform, or its publishing house. Null once out, and when nobody is known.
+  """
+  announcer: String
+
   """Set on a work of an author the reader holds."""
   author: UpcomingReleaseAuthor
   authors: [AuthorName!]!
