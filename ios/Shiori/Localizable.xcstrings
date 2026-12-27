@@ -705,38 +705,6 @@
         }
       }
     },
-    "%@, %lld séries" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$lld series"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, %2$lld séries"
-          }
-        }
-      }
-    },
-    "%@, 1 série" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, 1 series"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, 1 série"
-          }
-        }
-      }
-    },
     "%@, dont %@" : {
       "localizations" : {
         "en" : {
@@ -14145,22 +14113,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Note des lecteurs : %1$@ sur 5, %2$lld notes"
-          }
-        }
-      }
-    },
-    "Note moyenne %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Average rating %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note moyenne %@"
           }
         }
       }

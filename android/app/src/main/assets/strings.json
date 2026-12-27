@@ -146,13 +146,6 @@
   "fr": "%1$@, %2$@, à paraître",
   "en": "%1$@, %2$@, coming soon"
  },
- "%@, %lld séries": {
-  "fr": "%1$@, %2$lld séries",
-  "en": "%1$@, %2$lld series"
- },
- "%@, 1 série": {
-  "en": "%@, 1 series"
- },
  "%@, dont %@": {
   "fr": "%1$@, dont %2$@",
   "en": "%1$@, including %2$@"
@@ -820,6 +813,9 @@
  },
  "Audible refuse la lecture": {
   "en": "Audible won't play this title"
+ },
+ "Audible uniquement": {
+  "en": "Audible only"
  },
  "Audio": {
   "en": "Audio"
@@ -2703,9 +2699,6 @@
   "fr": "Note des lecteurs : %1$@ sur 5, %2$lld notes",
   "en": "Readers' rating: %1$@ out of 5, %2$lld ratings"
  },
- "Note moyenne %@": {
-  "en": "Average rating %@"
- },
  "Noter": {
   "en": "Rate"
  },
@@ -3055,6 +3048,9 @@
  },
  "Pour le mettre à jour, importez un nouvel export depuis les réglages.": {
   "en": "To update it, import a new export from the settings."
+ },
+ "Pour les livres audio disponibles": {
+  "en": "For available audiobooks"
  },
  "Pourquoi ce conseil ?": {
   "en": "Why this recommendation?"
