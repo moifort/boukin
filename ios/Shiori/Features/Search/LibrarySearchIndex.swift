@@ -82,10 +82,14 @@ final class LibrarySearchIndex {
         let old = fetchedAt.map { now().timeIntervalSince($0) > Self.freshFor } ?? true
         guard !isReady || stale || old else { return }
         if let refreshing { return await refreshing.value }
-        let task = Task { await refresh() }
+        let task = Task {
+            await refresh()
+            // Cleared here: whoever waits on the task may resume before the
+            // one that started it.
+            refreshing = nil
+        }
         refreshing = task
         await task.value
-        refreshing = nil
     }
 
     /// Mark the index out of date: the next opening fetches it again.

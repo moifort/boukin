@@ -169,11 +169,13 @@ final class HomeViewModel {
                 reloadAsked = false
                 await refresh()
             } while reloadAsked
+            // Cleared here, in one go with the last check: whoever waits on the
+            // task may resume before the one that started it.
+            loading = nil
+            isLoading = false
         }
         loading = task
         await task.value
-        loading = nil
-        isLoading = false
     }
 
     private func refresh() async {
