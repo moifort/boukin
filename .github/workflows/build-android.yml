@@ -72,11 +72,21 @@ jobs:
           E2E_READY: ${{ steps.e2e.outputs.ready }}
         run: |
           set -euo pipefail
-          tasks=(:app:lintDebug :app:testDebugUnitTest :app:assembleDebug)
+          tasks=(:app:lintDebug :app:testDebugUnitTest)
           if [ "$E2E_READY" = "true" ]; then
             tasks+=(:app:assembleE2e)
+          else
+            tasks+=(:app:assembleDebug)
           fi
-          ./gradlew "${tasks[@]}"
+          ./gradlew "${tasks[@]}" --profile -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+          python3 -c '
+          import glob, re
+          p = sorted(glob.glob("build/reports/profile/*.html"))[-1]
+          txt = open(p).read()
+          rows = re.findall(r"<tr>\s*<td[^>]*>([^<]+)</td>\s*<td class=\"numeric\">([^<]+)</td>", txt)
+          for name, dur in rows[:35]:
+              print(f"PROFILE {dur:>10}  {name}")
+          '
       - name: Keep the test APK
         if: steps.e2e.outputs.ready == 'true'
         uses: actions/upload-artifact@v7
