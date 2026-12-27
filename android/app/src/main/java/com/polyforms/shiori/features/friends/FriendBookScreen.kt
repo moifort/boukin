@@ -1,10 +1,10 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.series.SeriesOpening
 import com.polyforms.shiori.features.book.FriendOpinions
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -290,7 +290,7 @@ fun FriendBookScreen(
     // Once the book names its saga, the cache's or the server's.
     LaunchedEffect(viewModel.entry?.book?.series?.id) { viewModel.loadSagaVolumes() }
 
-    Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
+    DiscoveryTipHost(if (viewModel.isPartial) emptyList() else listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD), Modifier.background(Shiori.colors.groupedBackground)) {
         var choosing by remember(bookId) { mutableStateOf(false) }
         val entry = viewModel.entry
         if (choosing && entry != null) com.polyforms.shiori.features.discover.ReleaseCoverPicker(

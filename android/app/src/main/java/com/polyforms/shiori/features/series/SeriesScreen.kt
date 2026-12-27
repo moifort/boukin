@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.series
 
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.series.components.pages.AnnexVolumePage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -70,7 +72,7 @@ fun SeriesScreen(
         viewModel.loadReleases()
     }
 
-    Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
+    DiscoveryTipHost(listOf(DiscoveryTip.SERIES), Modifier.background(Shiori.colors.groupedBackground)) {
         SeriesPage(
             series = viewModel.series,
             owned = viewModel.owned,

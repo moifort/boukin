@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.friends.components.organisms
 
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.discoveryTipTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,7 +60,9 @@ fun FriendBookAddMenu(
     }
     AddMenuButton(
         bookAddMenu(formats, false, awaitable, wished, onAdd, onWish, onAwait),
-        modifier,
+        modifier.discoveryTipTarget(
+            if (done == null && ReleaseFormat.AUDIOBOOK in awaitable && BookFormat.AUDIOBOOK !in formats) listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD) else emptyList(),
+        ),
         size = AddMenuSize.PAGE,
         done = done,
         isDisabled = formats.isEmpty() && awaitable.isEmpty(),

@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import com.polyforms.shiori.shared.DiscoveryTip
+import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.features.book.FriendOpinion
 import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.components.styles.actionForeground
@@ -287,18 +289,20 @@ fun BookPage(
                 when {
                     // The play button stands for the status: the edit form changes a status set
                     // by mistake.
-                    listening != null -> HeroButton(
-                        listening.title,
-                        listening.symbol,
-                        prominent = true,
-                        menu = if (onQueueNext != null && listening.isQueueable) {
-                            listOf(MenuEntry.Item(L("À la suite"), "text.line.first.and.arrowtriangle.forward") { onQueueNext() })
-                        } else {
-                            emptyList()
-                        },
-                        height = HERO_BUTTON_HEIGHT,
-                        onClick = onListen,
-                    )
+                    listening != null -> Box(Modifier.discoveryTipTarget(listOf(DiscoveryTip.LISTEN))) {
+                        HeroButton(
+                            listening.title,
+                            listening.symbol,
+                            prominent = true,
+                            menu = if (onQueueNext != null && listening.isQueueable) {
+                                listOf(MenuEntry.Item(L("À la suite"), "text.line.first.and.arrowtriangle.forward") { onQueueNext() })
+                            } else {
+                                emptyList()
+                            },
+                            height = HERO_BUTTON_HEIGHT,
+                            onClick = onListen,
+                        )
+                    }
                     book.tracksPages -> HeroButton(L("Progression"), "bookmark.fill", prominent = true, menu = statusEntries, height = HERO_BUTTON_HEIGHT, onClick = onOpenProgress)
                     step != null -> HeroButton(step.title, step.symbol, prominent = true, menu = statusEntries, height = HERO_BUTTON_HEIGHT) { onSetStatus(step.status) }
                     else -> HeroButton(book.status.label, book.status.symbol, prominent = true, menu = statusEntries, menuOnTap = true, height = HERO_BUTTON_HEIGHT) {}
