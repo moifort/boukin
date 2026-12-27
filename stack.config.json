@@ -1,5 +1,5 @@
 {
-  "stacks": ["backend", "ios", "android", "ai", "paid", "admin", "e2e", "site"],
+  "stacks": ["backend", "ios", "android", "ai", "paid", "e2e", "site"],
   "placeholders": {
     "AI_DAILY_ALERT": "3 euros",
     "APPLE_TEAM_ID": "46C337T7YN",
