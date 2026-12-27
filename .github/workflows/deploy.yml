@@ -23,7 +23,10 @@ permissions:
   id-token: write   # required for Workload Identity Federation
 
 jobs:
-  # Nothing reaches production on red backend tests.
+  # Nothing reaches production on red backend tests. The Nitro bundle and container
+  # image build in parallel with the tests (pushing only an unreferenced commit-SHA
+  # tag); Sentry release, Cloud Run rollout, Terraform and migrations wait for all
+  # three test suites and the build to pass.
   unit:
     uses: ./.github/workflows/test-unit.yml
   int:
@@ -31,9 +34,115 @@ jobs:
   feat:
     uses: ./.github/workflows/test-feat.yml
 
+  build:
+    name: 🏗️ Build server image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.docker.outputs.digest }}
+    env:
+      # Secrets cannot appear in a step's `if`: the job says whether one is set.
+      HAS_SENTRY_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the build secrets are set
+        env:
+          GCP_WIF_PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
+          GCP_DEPLOY_SA: ${{ secrets.GCP_DEPLOY_SA }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          missing=0
+          for name in GCP_WIF_PROVIDER GCP_DEPLOY_SA GCP_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - name: Authenticate to Google Cloud (workload identity)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+
+      - name: Build the Nitro bundle (bun preset)
+        env:
+          SENTRY_RELEASE: shiori-node@${{ github.sha }}
+        run: |
+          # bun install runs `prepare` (`generate:assets && nitro prepare`) once.
+          bun install --frozen-lockfile
+          bunx nitro build
+
+      - name: Check the build floor is on the App Store
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: bun scripts/deprecations.ts check-floor
+
+      - name: Cache sentry-cli
+        if: env.HAS_SENTRY_TOKEN == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/sentry-cli
+          key: sentry-cli-3.8.2-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Inject Sentry debug IDs and stage source maps
+        run: |
+          set -euo pipefail
+          if [ "$HAS_SENTRY_TOKEN" = "true" ]; then
+            SENTRY_BIN="$HOME/.local/share/sentry-cli/sentry-cli"
+            if [ ! -x "$SENTRY_BIN" ]; then
+              mkdir -p "$(dirname "$SENTRY_BIN")"
+              curl -sL https://sentry.io/get-cli/ | SENTRY_CLI_VERSION=3.8.2 INSTALL_DIR="$(dirname "$SENTRY_BIN")" bash
+            fi
+            "$SENTRY_BIN" sourcemaps inject .output/server
+            tar -C .output/server -cf - . | zstd -T0 -1 -q -o "$RUNNER_TEMP/sentry-server.tar.zst"
+          else
+            echo "::warning::SENTRY_AUTH_TOKEN is unset — deploying without source maps"
+          fi
+          find .output/server -name '*.map' -delete
+
+      - name: Upload staged source maps
+        if: env.HAS_SENTRY_TOKEN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sentry-sourcemaps
+          path: ${{ runner.temp }}/sentry-server.tar.zst
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Authenticate Docker to Artifact Registry
+        run: |
+          set -euo pipefail
+          gcloud auth print-access-token \
+            | docker login -u oauth2accesstoken --password-stdin https://europe-west3-docker.pkg.dev
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Read the Bun version
+        id: bun-version
+        run: echo "version=$(tr -d '[:space:]' < .bun-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the Cloud Run container image
+        id: docker
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: BUN_VERSION=${{ steps.bun-version.outputs.version }}
+          push: true
+          tags: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server:${{ github.sha }}
+
   deploy:
     name: 🚀 Backend
-    needs: [unit, int, feat]
+    needs: [unit, int, feat, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Serialize deploys so Terraform state locks and Cloud Run revisions never race,
@@ -41,6 +150,8 @@ jobs:
     concurrency:
       group: deploy
       cancel-in-progress: false
+    env:
+      HAS_SENTRY_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,34 +184,21 @@ jobs:
           done
           exit "$missing"
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-
       - name: Authenticate to Google Cloud (workload identity)
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_DEPLOY_SA }}
 
-      - name: Build the Nitro bundle (bun preset)
-        env:
-          SENTRY_RELEASE: shiori-node@${{ github.sha }}
-        run: |
-          bun install --frozen-lockfile
-          bun run generate:assets
-          bunx nitro prepare
-          bun run generate:graphql
-          bun run build
-
-      - name: Check the build floor is on the App Store
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: bun scripts/deprecations.ts check-floor
+      - name: Download staged source maps
+        if: env.HAS_SENTRY_TOKEN == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: sentry-sourcemaps
+          path: ${{ runner.temp }}/sentry-sourcemaps
 
       - name: Cache sentry-cli
+        if: env.HAS_SENTRY_TOKEN == 'true'
         uses: actions/cache@v6
         with:
           path: ~/.local/share/sentry-cli
@@ -120,41 +218,16 @@ jobs:
               mkdir -p "$(dirname "$SENTRY_BIN")"
               curl -sL https://sentry.io/get-cli/ | SENTRY_CLI_VERSION=3.8.2 INSTALL_DIR="$(dirname "$SENTRY_BIN")" bash
             fi
+            mkdir -p "$RUNNER_TEMP/sentry-server"
+            zstd -d -T0 -q -c "$RUNNER_TEMP/sentry-sourcemaps/sentry-server.tar.zst" \
+              | tar -xf - -C "$RUNNER_TEMP/sentry-server"
             "$SENTRY_BIN" releases new "$SENTRY_RELEASE"
-            "$SENTRY_BIN" sourcemaps inject .output/server
-            "$SENTRY_BIN" sourcemaps upload --release "$SENTRY_RELEASE" .output/server
+            "$SENTRY_BIN" sourcemaps upload --release "$SENTRY_RELEASE" "$RUNNER_TEMP/sentry-server"
             "$SENTRY_BIN" releases set-commits "$SENTRY_RELEASE" --local --ignore-missing
             "$SENTRY_BIN" releases finalize "$SENTRY_RELEASE"
           else
             echo "::warning::SENTRY_AUTH_TOKEN is unset — deploying without source maps"
           fi
-          find .output/server -name '*.map' -delete
-
-      - name: Authenticate Docker to Artifact Registry
-        run: |
-          set -euo pipefail
-          gcloud auth print-access-token \
-            | docker login -u oauth2accesstoken --password-stdin https://europe-west3-docker.pkg.dev
-
-      - uses: docker/setup-buildx-action@v4
-
-      - name: Read the Bun version
-        id: bun-version
-        run: echo "version=$(tr -d '[:space:]' < .bun-version)" >> "$GITHUB_OUTPUT"
-
-      - name: Build and push the Cloud Run container image
-        id: docker
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64
-          build-args: BUN_VERSION=${{ steps.bun-version.outputs.version }}
-          push: true
-          tags: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server:${{ github.sha }}
-          # GitHub Actions cache avoids pulling the ~125 MB buildx cache out of
-          # Artifact Registry over the public internet on every deploy.
-          cache-from: type=gha,scope=docker-server
-          cache-to: type=gha,scope=docker-server,mode=max
 
       # Run Terraform only when infra/firestore/workflow changed, on manual dispatch,
       # or if the legacy Cloud Functions Gen 2 wrapper still needs detaching.
@@ -250,7 +323,7 @@ jobs:
         working-directory: infra
         env:
           TF_PLUGIN_CACHE_DIR: /home/runner/.terraform.d/plugin-cache
-          SERVER_IMAGE: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server@${{ steps.docker.outputs.digest }}
+          SERVER_IMAGE: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server@${{ needs.build.outputs.digest }}
         run: |
           set -euo pipefail
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
@@ -261,7 +334,7 @@ jobs:
         if: steps.plan-mode.outputs.need_tf != 'true'
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          SERVER_IMAGE: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server@${{ steps.docker.outputs.digest }}
+          SERVER_IMAGE: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server@${{ needs.build.outputs.digest }}
         run: |
           set -euo pipefail
           gcloud run services update shiori-server \
