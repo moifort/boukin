@@ -8,6 +8,7 @@ import {
   translationsIn,
 } from '~/domain/scan/infrastructure/bnf'
 import * as dnsOverHttps from '~/utils/dns-over-https'
+import { withTimeoutsRemembered } from '~/utils/timed-out-sources'
 
 const field = (tag: string, subfields: Record<string, string>) =>
   `<mxc:datafield tag="${tag}" ind1=" " ind2=" ">${Object.entries(subfields)
@@ -204,6 +205,36 @@ describe('bnfEditionsOf', () => {
 
     expect(await bnfEditionsOf(book)).toEqual([])
     expect(reports).not.toHaveBeenCalled()
+  })
+
+  // On 2026-12-26 a scan waited five seconds on the BnF to describe the book,
+  // then five more for its cover.
+  test('waits on a slow catalogue once per lookup, and asks it again at the next', async () => {
+    const reached = catalogueThrows(new DOMException('timed out', 'TimeoutError'))
+    const lookUp = () =>
+      withTimeoutsRemembered(async () => {
+        await bnfEditionsOf(book)
+        return bnfEditionsOf(book)
+      })
+
+    expect(await lookUp()).toEqual([])
+    expect(reached).toHaveBeenCalledTimes(1)
+    await lookUp()
+    expect(reached).toHaveBeenCalledTimes(2)
+  })
+
+  test('asks again within a lookup when the catalogue answered nothing or refused', async () => {
+    const reached = catalogueThrows(new Error('connect ECONNREFUSED 194.199.8.30:443'))
+    reported()
+    reached.mockImplementationOnce(async () => new Response(answer()))
+
+    await withTimeoutsRemembered(async () => {
+      await bnfEditionsOf(book)
+      await bnfEditionsOf(book)
+      await bnfEditionsOf(book)
+    })
+
+    expect(reached).toHaveBeenCalledTimes(3)
   })
 
   test('reports the catalogue failing for any other reason', async () => {

@@ -7,6 +7,7 @@ import {
   searchOpenLibrary,
 } from '~/system/open-library'
 import { isTimeout, USER_AGENT } from '~/utils/fetch'
+import { hasTimedOut, rememberTimeout } from '~/utils/timed-out-sources'
 
 const logger = createLogger('open-library')
 
@@ -99,6 +100,7 @@ type IsbnAnswer = { docs?: { isbn?: string[] }[] }
  *
  *  Never throws: a failed search is a book without a cover, not a failed add. */
 export const openLibraryIsbnsOf = async (book: PrintedBook): Promise<string[]> => {
+  if (hasTimedOut('open-library-search')) return []
   const title = book.volume ? `${book.title} ${book.volume}` : book.title
   const narrow = { title, author: book.author }
   const broad = { q: `title:(${title}) author:(${book.author})` }
@@ -106,8 +108,10 @@ export const openLibraryIsbnsOf = async (book: PrintedBook): Promise<string[]> =
     const first = await isbnsFound(narrow, book.language)
     return first.length > 0 ? first : await isbnsFound(broad, book.language)
   } catch (error) {
-    if (isTimeout(error)) logger.info('Open Library ISBN search timed out', { title: book.title })
-    else logger.warn('Open Library ISBN search failed', { error, title: book.title })
+    if (isTimeout(error)) {
+      rememberTimeout('open-library-search')
+      logger.info('Open Library ISBN search timed out', { title: book.title })
+    } else logger.warn('Open Library ISBN search failed', { error, title: book.title })
     return []
   }
 }
@@ -144,6 +148,7 @@ type WorkAnswer = {
  *  ranks them. For a book known by title, author and language alone, whose
  *  match the caller checks rather than trusts. Never throws. */
 export const openLibraryWorksOf = async (book: PrintedBook): Promise<OpenLibraryWork[]> => {
+  if (hasTimedOut('open-library-search')) return []
   const title = book.volume ? `${book.title} ${book.volume}` : book.title
   try {
     const answer = await searchOpenLibrary<WorkAnswer>(
@@ -170,8 +175,10 @@ export const openLibraryWorksOf = async (book: PrintedBook): Promise<OpenLibrary
         : [],
     )
   } catch (error) {
-    if (isTimeout(error)) logger.info('Open Library work search timed out', { title: book.title })
-    else logger.warn('Open Library work search failed', { error, title: book.title })
+    if (isTimeout(error)) {
+      rememberTimeout('open-library-search')
+      logger.info('Open Library work search timed out', { title: book.title })
+    } else logger.warn('Open Library work search failed', { error, title: book.title })
     return []
   }
 }

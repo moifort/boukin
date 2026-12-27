@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { ScanResult } from '~/domain/scan/types'
 import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
+import { hasTimedOut, rememberTimeout } from '~/utils/timed-out-sources'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 mock.module('~/system/config', () => ({ config: () => ({ googleApiKey: 'test-key' }) }))
@@ -62,11 +63,15 @@ mock.module('~/domain/author/infrastructure/open-library', () => ({
  *  so a French edition goes to the grounded step as it always did. */
 let bnfEditions: unknown[] = []
 const bnfLookups: unknown[] = []
+/** The catalogue runs out of time, as the real client remembers it. */
+let bnfIsSlow = false
 mock.module('~/domain/scan/infrastructure/bnf', () => ({
   bnfTranslationsOf: async () => [],
   bnfEditionsOf: async (book: unknown) => {
+    if (hasTimedOut('bnf')) return []
     bnfLookups.push(book)
-    return bnfEditions
+    if (bnfIsSlow) rememberTimeout('bnf')
+    return bnfIsSlow ? [] : bnfEditions
   },
 }))
 
@@ -154,6 +159,7 @@ beforeEach(() => {
   titleLookups.length = 0
   bnfEditions = []
   bnfLookups.length = 0
+  bnfIsSlow = false
 })
 
 describe('scanning a cover', () => {
@@ -167,6 +173,19 @@ describe('scanning a cover', () => {
     expect(String(result.isbn13)).toBe('9782352943556')
     expect(String(result.series?.name)).toBe('Chronique du tueur de roi')
     expect(calls).toEqual(['vision', 'enrichment'])
+  })
+
+  test('waits on a slow BnF once, and asks it again at the next scan', async () => {
+    bnfIsSlow = true
+    const withoutIsbn = { ...anEnrichment, isbn13: null }
+    const frenchCover = { ...aCover, language: 'fr' }
+    answers = [frenchCover, withoutIsbn, frenchCover, withoutIsbn]
+
+    await ScanCommand.scanWithCache(image, 'fr')
+    expect(bnfLookups).toHaveLength(1)
+
+    await ScanCommand.scanWithCache(Buffer.from('another cover photo'), 'fr')
+    expect(bnfLookups).toHaveLength(2)
   })
 
   // The review shows neither page, and a reader who never opens them never
