@@ -7,6 +7,7 @@ struct ShioriApp: App {
     @UIApplicationDelegateAdaptor(ShioriAppDelegate.self) private var appDelegate
 
     init() {
+        if Self.hostsUnitTests { return }
         #if DEBUG
         // Before anything reads them: a showcase run on the reader's iPhone
         // must leave their defaults as it found them.
