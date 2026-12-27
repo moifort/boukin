@@ -52,11 +52,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.CoverEffect
 import com.polyforms.shiori.shared.CoverEffectImage
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.BookmarkRibbon
+import com.polyforms.shiori.shared.components.atoms.COVER_TAG_HEIGHT
 import com.polyforms.shiori.shared.components.atoms.CoverTags
+import com.polyforms.shiori.shared.components.atoms.SizedForCover
+import com.polyforms.shiori.shared.components.atoms.coverTagsAreEmpty
 import com.polyforms.shiori.shared.components.atoms.ProgressBar
 import com.polyforms.shiori.shared.components.atoms.StarSymbol
 import com.polyforms.shiori.shared.components.organisms.BookCover
@@ -280,6 +284,9 @@ fun PosterCover(
     // A line or stars sit in the foot; nothing to say there, no blur either.
     val hasFoot = caption.isNotEmpty() || rating != null || meltsFoot
     // The pill's 26 dp and its 6 dp margin; the foot's line and its 9 dp.
+    // A tag sits in the top corner, over where a stand-in's title starts.
+    val wearsTags = cornerTag != null ||
+        (showsEditionTags && !coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK))
     val placeholderBand = if (clearsTopPill) PlaceholderBand(top = 34.dp, bottom = if (hasFoot) 34.dp else 10.dp) else null
     Box(modifier.size(width, drawnHeight).clip(shape)) {
         Box(Modifier.fillMaxSize().saturation(if (isGreyed) 0f else 1f)) {
@@ -292,6 +299,7 @@ fun PosterCover(
                 cornerRadius = corner,
                 showsPlaceholderAuthor = placeholderBand != null,
                 placeholderBand = placeholderBand,
+                placeholderHeadInset = if (wearsTags) 6.dp + COVER_TAG_HEIGHT + 3.dp else 0.dp,
                 placeholderFootInset = if (placeholderBand == null && hasFoot) drawnHeight * 0.42f else 0.dp,
             )
         }
@@ -313,9 +321,9 @@ fun PosterCover(
             )
         }
         if (cornerTag != null) {
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { OutlinedTag(cornerTag) }
+            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { SizedForCover { OutlinedTag(cornerTag) } }
         } else if (showsEditionTags) {
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { CoverTags(book) }
+            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { SizedForCover { CoverTags(book) } }
         }
         if (marksReading) {
             Box(Modifier.align(Alignment.TopStart).padding(start = if (width < 110.dp) 10.dp else 12.dp)) {

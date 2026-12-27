@@ -37,7 +37,9 @@ import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.CoverImage
 import com.polyforms.shiori.shared.L
+import com.polyforms.shiori.shared.components.atoms.COVER_TAG_HEIGHT
 import com.polyforms.shiori.shared.components.atoms.OutlinedTag
+import com.polyforms.shiori.shared.components.atoms.SizedForCover
 import com.polyforms.shiori.shared.components.styles.Shiori
 import kotlin.math.max
 import kotlin.math.min
@@ -87,6 +89,8 @@ fun BookCover(
      * centred, the author dropped when it does not fit; null keeps the title at the top.
      */
     placeholderBand: PlaceholderBand? = null,
+    /** How far down from the top the stand-in's print must start, where a poster wears its tags in the corner. */
+    placeholderHeadInset: Dp = 0.dp,
     /** How far up from the foot the stand-in's print must stop, where a poster melts into its blur under its own line. */
     placeholderFootInset: Dp = 0.dp,
 ) {
@@ -94,6 +98,13 @@ fun BookCover(
     val radius = cornerRadius ?: (width * if (isBound) 0.02f else 0.07f)
     val shape = RoundedCornerShape(radius)
     val colors = Shiori.colors
+    val wearsAudioTag = showsAudioTag && book.format == BookFormat.AUDIOBOOK
+    // Smaller on a row's thumbnail, which the tag would cross from edge to edge.
+    val tagScale = min(1f, width.value / 64f)
+    val tagMargin = if (width < 64.dp) 3.dp else 6.dp
+    // The stand-in's title starts under the tag, which would hide its first word.
+    val tagFoot = if (wearsAudioTag) tagMargin + COVER_TAG_HEIGHT * tagScale + 2.dp else 0.dp
+    val headInset = maxOf(width * 0.12f, placeholderHeadInset, tagFoot)
     Box(modifier.size(width, height)) {
         Box(
             Modifier
@@ -108,23 +119,21 @@ fun BookCover(
                     url,
                     Modifier.fillMaxSize(),
                     loading = { Box(Modifier.fillMaxSize().background(colors.quaternaryLabel)) },
-                    fallback = { CoverPlaceholder(book, width, showsPlaceholderAuthor, placeholderBand, placeholderFootInset) },
+                    fallback = { CoverPlaceholder(book, width, showsPlaceholderAuthor, placeholderBand, headInset, placeholderFootInset) },
                 )
             } else {
-                CoverPlaceholder(book, width, showsPlaceholderAuthor, placeholderBand, placeholderFootInset)
+                CoverPlaceholder(book, width, showsPlaceholderAuthor, placeholderBand, headInset, placeholderFootInset)
             }
             if (isBound) BindingRelief()
         }
-        if (showsAudioTag && book.format == BookFormat.AUDIOBOOK) {
-            // Smaller on a row's thumbnail, which it would cross from edge to edge.
-            val scale = min(1f, width.value / 64f)
+        if (wearsAudioTag) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(if (width < 64.dp) 3.dp else 6.dp)
-                    .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(1f, 0f) },
+                    .padding(tagMargin)
+                    .graphicsLayer { scaleX = tagScale; scaleY = tagScale; transformOrigin = TransformOrigin(1f, 0f) },
             ) {
-                OutlinedTag(L("Audio"))
+                SizedForCover { OutlinedTag(L("Audio")) }
             }
         }
     }
@@ -215,7 +224,7 @@ object CoverPrint {
 }
 
 @Composable
-private fun CoverPlaceholder(book: Book, width: Dp, showsAuthor: Boolean, band: PlaceholderBand?, footInset: Dp) {
+private fun CoverPlaceholder(book: Book, width: Dp, showsAuthor: Boolean, band: PlaceholderBand?, headInset: Dp, footInset: Dp) {
     val authorLine = book.authors.joinToString(", ")
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -259,7 +268,7 @@ private fun CoverPlaceholder(book: Book, width: Dp, showsAuthor: Boolean, band: 
         } else Column(
             Modifier.fillMaxSize()
                 .padding(horizontal = width * 0.08f)
-                .padding(top = width * 0.12f, bottom = maxOf(width * 0.12f, footInset)),
+                .padding(top = headInset, bottom = maxOf(width * 0.12f, footInset)),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(width * 0.06f),
         ) {

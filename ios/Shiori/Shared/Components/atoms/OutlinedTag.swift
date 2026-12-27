@@ -52,6 +52,19 @@ struct OutlinedTag: View {
     }
 }
 
+extension OutlinedTag {
+    /// The tag's height on a cover, once its size is held there.
+    static let coverHeight: CGFloat = 16
+}
+
+extension View {
+    /// Holds a corner's tags at their standard size: a cover does not grow
+    /// with the reader's text, and larger tags would run past its edge.
+    func sizedForCover() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.large)
+    }
+}
+
 /// A recording kept on the iPhone, as a symbol in the same outline, after
 /// its "Audio": the home's card has no room for the word.
 struct DownloadedTag: View {

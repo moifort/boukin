@@ -62,6 +62,11 @@ struct PosterCover: View {
     /// A line or stars sit in the foot.
     private var hasFoot: Bool { !caption.isEmpty || rating != nil || meltsFoot }
 
+    /// A tag sits in the top corner, over where a stand-in's title starts.
+    private var wearsTags: Bool {
+        cornerTag != nil || (showsEditionTags && !CoverTags(book: book).isEmpty)
+    }
+
     var body: some View {
         cover
             // Dimmed a little, as the TV app's posters are: a white cover no
@@ -76,9 +81,11 @@ struct PosterCover: View {
             .overlay(alignment: .topTrailing) {
                 if let cornerTag {
                     OutlinedTag(text: cornerTag)
+                        .sizedForCover()
                         .padding(6)
                 } else if showsEditionTags {
                     CoverTags(book: book)
+                        .sizedForCover()
                         .padding(6)
                 }
             }
@@ -173,6 +180,7 @@ struct PosterCover: View {
             cornerRadius: corner,
             showsPlaceholderAuthor: placeholderBand != nil,
             placeholderBand: placeholderBand,
+            placeholderHeadInset: wearsTags ? 6 + OutlinedTag.coverHeight + 3 : 0,
             placeholderFootInset: placeholderBand == nil && hasFoot ? drawnHeight * 0.42 : 0
         )
         .saturation(isGreyed ? 0 : 1)

@@ -14,10 +14,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.shared.Book
@@ -67,6 +70,22 @@ fun OutlinedTag(
         Text(text.uppercase(), style = Shiori.type.caption2.copy(fontWeight = FontWeight.Bold), color = color)
         if (trailingSymbol != null) Icon(Symbol(trailingSymbol), null, Modifier.size(9.dp), tint = color)
     }
+}
+
+/** A tag's height on a cover, once its size is held there. */
+val COVER_TAG_HEIGHT = 16.dp
+
+/**
+ * Holds a corner's tags at their standard size: a cover does not grow with the reader's text, and
+ * larger tags would run past its edge.
+ */
+@Composable
+fun SizedForCover(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, minOf(density.fontScale, 1f)),
+        content = content,
+    )
 }
 
 /**

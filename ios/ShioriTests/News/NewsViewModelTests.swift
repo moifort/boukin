@@ -446,9 +446,11 @@ struct NewsViewModelTests {
     }
 
     @Test func aWishRefusedAfterItsCardLeftBringsItBack() async {
+        // The server answers when told to: a delay would race a loaded machine.
+        let (answers, answer) = AsyncStream<Void>.makeStream()
         var client = NewsClient.preview
         client.wishFriendBook = { _, _, _ in
-            try await Task.sleep(for: .milliseconds(900))
+            for await _ in answers { break }
             throw Boom()
         }
         let suite = "news-refused-\(UUID().uuidString)"
@@ -460,6 +462,7 @@ struct NewsViewModelTests {
         await eventually { viewModel.wished.isTakenHere(card) }
         viewModel.setHidden(true, card)
         #expect(store.all == [card.key])
+        answer.yield()
         await wish.value
 
         #expect(!viewModel.dismissed.contains(card.key))

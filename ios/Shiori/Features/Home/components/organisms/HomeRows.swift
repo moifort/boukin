@@ -80,6 +80,7 @@ struct ReadingLeadCard: View {
                 BookCover(
                     book: book,
                     width: Self.coverWidth,
+                    showsAudioTag: false,
                     minHeight: textHeight,
                     cornerRadius: 0
                 )
@@ -105,6 +106,8 @@ struct ReadingLeadCard: View {
                         Text(caption)
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.75))
+                        let tags = CoverTags(book: book, isFrosted: false)
+                        if !tags.isEmpty { tags.padding(.top, 2) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
@@ -434,6 +437,7 @@ struct SeriesShowCard: View {
                         .padding(8)
                 } else {
                     CoverTags(language: series.language, isAudio: series.isAudio)
+                        .sizedForCover()
                         .padding(10)
                 }
             }

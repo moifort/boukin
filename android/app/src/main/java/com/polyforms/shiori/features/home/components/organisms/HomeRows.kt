@@ -55,6 +55,7 @@ import com.polyforms.shiori.shared.book.PosterCover
 import com.polyforms.shiori.shared.book.PosterLabel
 import com.polyforms.shiori.shared.book.BookContextMenuBox
 import com.polyforms.shiori.shared.components.atoms.CoverTags
+import com.polyforms.shiori.shared.components.atoms.SizedForCover
 import com.polyforms.shiori.shared.components.atoms.ProgressBar
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import com.polyforms.shiori.shared.components.styles.Shiori
@@ -298,7 +299,7 @@ fun SeriesShowCard(
         if (releaseDate != null) {
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { ReleaseDateBadge(releaseDate, onGlass = true) }
         } else {
-            Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { CoverTags(series.language, series.isAudio) }
+            Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { SizedForCover { CoverTags(series.language, series.isAudio) } }
         }
     }
 }

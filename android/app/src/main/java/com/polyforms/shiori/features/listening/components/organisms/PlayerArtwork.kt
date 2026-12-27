@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -22,18 +20,15 @@ import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.listening.ListeningTitlePreview
 import com.polyforms.shiori.shared.CoverImage
 import com.polyforms.shiori.shared.components.styles.Shiori
-import com.polyforms.shiori.shared.components.styles.Symbol
 
 /**
- * An audiobook's square cover, as the player draws it, or a neutral square with headphones while
- * it loads or when there is none. Round in the accessory, where it follows the capsule's curve.
+ * An audiobook's square cover, as the player draws it, or a plain neutral square while it loads
+ * or when there is none, never an icon. Round in the accessory, where it follows the capsule's curve.
  */
 @Composable
 fun PlayerArtwork(url: String?, size: Dp, modifier: Modifier = Modifier, cornerRadius: Dp = 8.dp, isRound: Boolean = false) {
     val placeholder: @Composable () -> Unit = {
-        Box(Modifier.fillMaxSize().background(Shiori.colors.quaternaryLabel), contentAlignment = Alignment.Center) {
-            Icon(Symbol("headphones"), null, Modifier.size(size * 0.4f), tint = Shiori.colors.secondaryLabel)
-        }
+        Box(Modifier.fillMaxSize().background(Shiori.colors.quaternaryLabel))
     }
     Box(
         modifier

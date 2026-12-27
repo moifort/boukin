@@ -34,6 +34,9 @@ struct BookCover: View {
     /// the author move to the free band between them, centred, the author
     /// dropped when it does not fit; nil keeps the title at the top.
     var placeholderBand: EdgeInsets?
+    /// How far down from the top the stand-in's print must start, where a
+    /// poster wears its tags in the corner.
+    var placeholderHeadInset: CGFloat = 0
     /// How far up from the foot the stand-in's print must stop, where a
     /// poster melts into its blur under its own line.
     var placeholderFootInset: CGFloat = 0
@@ -45,6 +48,15 @@ struct BookCover: View {
     /// Standard trade paperback proportions, so photographed covers are cropped
     /// consistently and placeholders sit at the same size as real ones.
     private var height: CGFloat { max(width * 1.5, minHeight ?? 0) }
+    private var wearsAudioTag: Bool { showsAudioTag && book.format == .audiobook }
+    /// Smaller on a row's thumbnail, which the tag would cross from edge to edge.
+    private var tagScale: CGFloat { min(1, width / 64) }
+    private var tagMargin: CGFloat { width < 64 ? 3 : 6 }
+    /// The stand-in's title starts under the tag, which would hide its first word.
+    private var headInset: CGFloat {
+        let tagFoot = wearsAudioTag ? tagMargin + OutlinedTag.coverHeight * tagScale + 2 : 0
+        return max(width * 0.12, placeholderHeadInset, tagFoot)
+    }
     private var radius: CGFloat { cornerRadius ?? width * (isBound ? 0.02 : 0.07) }
     @Environment(\.displayScale) private var displayScale
     @Environment(\.coverMaxPixelSize) private var environmentMaxPixelSize
@@ -83,12 +95,11 @@ struct BookCover: View {
         )
         .opacity(coverOpacity)
         .overlay(alignment: .topTrailing) {
-            if showsAudioTag && book.format == .audiobook {
-                // Smaller on a row's thumbnail, which it would cross from
-                // edge to edge.
+            if wearsAudioTag {
                 OutlinedTag(text: String(localized: "Audio"))
-                    .scaleEffect(min(1, width / 64), anchor: .topTrailing)
-                    .padding(width < 64 ? 3 : 6)
+                    .sizedForCover()
+                    .scaleEffect(tagScale, anchor: .topTrailing)
+                    .padding(tagMargin)
             }
         }
         .accessibilityHidden(true)
@@ -114,7 +125,7 @@ struct BookCover: View {
                     } else {
                         topPrint(titleSize: titleSize)
                             .padding(.horizontal, width * 0.08)
-                            .padding(.top, width * 0.12)
+                            .padding(.top, headInset)
                             .padding(.bottom, max(width * 0.12, placeholderFootInset))
                     }
                 } else {
