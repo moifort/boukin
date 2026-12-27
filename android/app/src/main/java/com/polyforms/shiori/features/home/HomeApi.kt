@@ -91,7 +91,7 @@ object HomeApi {
             ReadingYear(
                 year = year.year,
                 count = year.count,
-                books = year.books.map { book -> book.dashboardBookCard.asBook(ReadingStatus.READ).copy(genre = book.genre?.asDomain) },
+                books = year.books.map { book -> book.dashboardBookCard.asBook(ReadingStatus.READ).copy(genre = book.genre?.asDomain, favorite = book.favorite == true) },
             )
         }
     }
@@ -226,7 +226,13 @@ object HomeFixtures {
     val readingYears: List<ReadingYear> by lazy {
         val shelf = com.polyforms.shiori.DebugFixtures.reading + com.polyforms.shiori.DebugFixtures.toRead
         fun books(count: Int, year: Int) = (0 until count).map { index ->
-            shelf[index % shelf.size].copy(id = "$year-$index", status = ReadingStatus.READ)
+            // A heart, stars or nothing: the feet of a year enlarged.
+            shelf[index % shelf.size].copy(
+                id = "$year-$index",
+                status = ReadingStatus.READ,
+                favorite = index % 5 == 0,
+                rating = if (index % 4 == 3) null else index % 3 + 2.5,
+            )
         }
         listOf(2026 to 18, 2025 to 16, 2024 to 21, 2023 to 14, 2022 to 12).map { (year, count) -> ReadingYear(year, count, books(count, year)) }
     }

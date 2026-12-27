@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home.components.pages
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -118,12 +119,13 @@ fun StatisticsPage(
     val booksRead = years?.flatMap { it.books } ?: emptyList()
     // Drawn dark in either appearance, as iOS forces the dark scheme on it.
     ShioriTheme(dark = true) {
+        val scroll = rememberScrollState()
         Column(
-            Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom() + 32.dp),
+            Modifier.fillMaxSize().background(Color.Black).verticalScroll(scroll).padding(bottom = pageEndRoom() + 32.dp),
         ) {
             // The wall runs up under the status bar and the back button's glass.
             StatisticsWall(booksRead.mapNotNull { it.coverURL }) { Hero(dashboard, hasRead, friend, onAction) }
-            StatisticsSections(dashboard, years, { onAction(StatisticsAction.OpenBook(it)) }, onOpenGenres = if (friend == null) ({ onAction(StatisticsAction.OpenGenres) }) else null)
+            StatisticsSections(dashboard, years, { onAction(StatisticsAction.OpenBook(it)) }, onOpenGenres = if (friend == null) ({ onAction(StatisticsAction.OpenGenres) }) else null, scroll = scroll)
         }
     }
 }
@@ -149,6 +151,10 @@ fun StatisticsSections(
     parts: Set<StatisticsPart> = StatisticsPart.entries.toSet(),
     /** Optional initial year limit for a friend’s page. */
     firstYears: Int? = null,
+    /** The page's scroll, which follows a year enlarged or folded. */
+    scroll: ScrollState? = null,
+    /** The previews': the year enlarged on the first frame. */
+    shownEnlargedYear: Int? = null,
 ) {
     val hasRead = dashboard.readCount > 0
     val booksRead = years?.flatMap { it.books } ?: emptyList()
@@ -180,11 +186,12 @@ fun StatisticsSections(
                     years == null -> YearsState.LOADING
                     else -> YearsState.SHOWN
                 }
-                AnimatedContent(state, Modifier.padding(horizontal = 20.dp), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "years") { shown ->
+                AnimatedContent(state, Modifier.padding(horizontal = 20.dp), // The years size themselves as one is enlarged: a second animation over it would lag behind.
+                    transitionSpec = { fadeIn() togetherWith fadeOut() using null }, label = "years") { shown ->
                     when (shown) {
                         YearsState.PLACEHOLDER -> ReadingYearsPlaceholder(dashboard.currentYear)
                         YearsState.LOADING -> Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-                        YearsState.SHOWN -> ReadingYearsGrid(years ?: emptyList(), dashboard.currentYear, firstYears = firstYears) { onOpenBook(it) }
+                        YearsState.SHOWN -> ReadingYearsGrid(years ?: emptyList(), dashboard.currentYear, firstYears = firstYears, scroll = scroll, shownEnlarged = shownEnlargedYear) { onOpenBook(it) }
                     }
                 }
             }

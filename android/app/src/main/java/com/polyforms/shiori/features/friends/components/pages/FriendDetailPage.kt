@@ -94,6 +94,8 @@ fun FriendDetailPage(
     errorMessage: String?,
     /** The people they share with, the reader aside; empty draws no rail. */
     friendsOfFriend: List<FriendOfFriend> = emptyList(),
+    /** The previews': the year enlarged on the first frame. */
+    shownEnlargedYear: Int? = null,
     onAction: suspend (FriendAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -104,7 +106,7 @@ fun FriendDetailPage(
     ShioriTheme(dark = true) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             when {
-                friend != null -> Content(friend, avatar, backdropURL, statistics, friendsOfFriend, ::send)
+                friend != null -> Content(friend, avatar, backdropURL, statistics, friendsOfFriend, shownEnlargedYear, ::send)
                 // Opened from an avatar: the hero is there on the first frame.
                 isLoading -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Portrait(avatar, name)
@@ -132,10 +134,12 @@ private fun Content(
     backdropURL: String?,
     statistics: FriendStatistics?,
     friendsOfFriend: List<FriendOfFriend>,
+    shownEnlargedYear: Int?,
     send: (FriendAction) -> Unit,
 ) {
+    val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom() + 32.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = pageEndRoom() + 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -167,7 +171,7 @@ private fun Content(
         statistics?.let {
             // Show four years before « Voir plus » unfolds the rest.
             Box(Modifier.padding(top = 10.dp)) {
-                StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.YEARS), firstYears = 4)
+                StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.YEARS), firstYears = 4, scroll = scroll, shownEnlargedYear = shownEnlargedYear)
             }
         }
     }

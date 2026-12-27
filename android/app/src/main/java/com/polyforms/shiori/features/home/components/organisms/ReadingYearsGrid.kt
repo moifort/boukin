@@ -1,7 +1,41 @@
 package com.polyforms.shiori.features.home.components.organisms
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import com.polyforms.shiori.features.library.components.organisms.MosaicRating
+import com.polyforms.shiori.shared.components.styles.reduceMotion
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -19,8 +53,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +86,9 @@ import com.polyforms.shiori.shared.grouped
 /** The grid's measures, shared with its placeholder. */
 object ReadingYearsLayout {
     const val COLUMNS = 9
+
+    /** The covers to a row of the year enlarged, as in « Livres ». */
+    const val ENLARGED_COLUMNS = 5
     val spacing = 4.dp
 
     /** About the covers a page of years holds before « Voir plus ». */
@@ -78,7 +113,30 @@ object ReadingYearsLayout {
         }
         return years.size
     }
+
+    /**
+     * Whether the page must scroll back to a year's header as it is toggled: a later year, drawn
+     * above, folds and pulls everything up, or the header is already off the screen.
+     */
+    fun needsReveal(toggling: Int, enlarged: Int?, headerOnScreen: Boolean): Boolean =
+        !headerOnScreen || (enlarged != null && enlarged > toggling)
+
+    /** The height of `count` covers of `tile`, `columns` to a row. */
+    fun gridHeight(count: Int, columns: Int, tile: Float, gap: Float): Float {
+        val rows = (count + columns - 1) / columns
+        return if (rows == 0) 0f else rows * tile * 1.5f + (rows - 1) * gap
+    }
 }
+
+/** What the status bar and the page's floating buttons cover at the top. */
+private val BarsHeight = 110.dp
+
+/** The figure's column beside the covers, and the gap between them. */
+private val FigureWidth = 60.dp
+private val FigureGap = 12.dp
+
+/** A year enlarged or folded, and the page that follows it: the same spring, so neither runs ahead. */
+private val enlargeSpring = spring(dampingRatio = 0.92f, stiffness = 160f, visibilityThreshold = 0.0005f)
 
 /**
  * Every year read as the covers of its books, nine to a row, the latest year first: the figure
@@ -88,6 +146,9 @@ object ReadingYearsLayout {
  * Each year shows all its books; the years are added, the latest first, while the covers already
  * shown stay under eighty: the year that starts below the line is shown whole, past it if need be.
  * « Voir plus » adds the next years by the same measure.
+ *
+ * A year's figure enlarges its covers in place, five to a row across the width with their heart or
+ * stars, and folds them back; so do two fingers spread or pinched on them. One year at a time.
  *
  * Plain thumbnails, decoded at the size they are drawn: a few dozen of them cost no more to
  * scroll than a library row.
@@ -99,51 +160,246 @@ fun ReadingYearsGrid(
     modifier: Modifier = Modifier,
     /** Optional initial year limit. « Voir plus » then reveals all remaining years. */
     firstYears: Int? = null,
+    /** The page's scroll, brought back to a year whose header would leave the screen as it is enlarged or folded. */
+    scroll: ScrollState? = null,
+    /** The previews': the year enlarged on the first frame. */
+    shownEnlarged: Int? = null,
     onOpen: (Book) -> Unit,
 ) {
-    CompositionLocalProvider(LocalCoverMaxPixelSize provides 120) {
-        BoxWithConstraints(modifier.fillMaxWidth()) {
-            val grid = maxWidth - 72.dp
-            val tile = maxOf(0.dp, (grid - ReadingYearsLayout.spacing * (ReadingYearsLayout.COLUMNS - 1)) / ReadingYearsLayout.COLUMNS)
-            var pages by rememberSaveable { mutableIntStateOf(1) }
-            val shown = ReadingYearsLayout.shownCount(years, pages, firstYears)
-            Column(Modifier.animateContentSize(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                years.take(shown).forEach { year -> key(year.year) { YearRow(year, year.year == currentYear, tile, onOpen) } }
-                if (shown < years.size) {
-                    ActionButton({ pages += 1 }, Modifier.padding(start = 72.dp).offset(y = (-8).dp), fill = ActionFill.GLASS, height = 32.dp) {
-                        Text(L("Voir plus"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = LocalContentColor.current, maxLines = 1)
-                        Icon(Symbol("chevron.down"), null, Modifier.size(11.dp).graphicsLayer { alpha = 0.7f }, tint = LocalContentColor.current)
+    var enlarged by rememberSaveable { mutableStateOf(shownEnlarged) }
+    val headers = remember { mutableMapOf<Int, LayoutCoordinates>() }
+    val scope = rememberCoroutineScope()
+    val still = reduceMotion()
+    val bars = with(LocalDensity.current) { BarsHeight.toPx() }
+
+    /**
+     * Enlarges `year` or folds it back; the one enlarged before folds. The page follows when the
+     * year's header would leave the screen: the covers above it folding, or its own from far down.
+     */
+    fun toggle(year: Int) {
+        val header = headers[year]?.takeIf { it.isAttached }
+        val page = header?.findRootCoordinates()?.size?.height?.toFloat() ?: 0f
+        val top = header?.positionInRoot()?.y ?: 0f
+        val onScreen = header == null || (top >= bars && top + header.size.height <= page)
+        val reveals = ReadingYearsLayout.needsReveal(year, enlarged, onScreen)
+        enlarged = if (enlarged == year) null else year
+        if (!reveals || scroll == null || header == null) return
+        val target = (page - header.size.height) * 0.18f
+        fun gap(wanted: Float) = headers[year]?.takeIf { it.isAttached }?.let { it.positionInRoot().y - wanted } ?: 0f
+        scope.launch {
+            // Each frame puts the header where it should be by now, whatever the covers above it became.
+            scroll.scroll {
+                if (!still) animate(0f, 1f, animationSpec = enlargeSpring) { done, _ -> scrollBy(gap(top + (target - top) * done)) }
+                repeat(2) {
+                    withFrameNanos {}
+                    scrollBy(gap(target))
+                }
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val width = maxWidth
+        var pages by rememberSaveable { mutableIntStateOf(1) }
+        val shown = ReadingYearsLayout.shownCount(years, pages, firstYears)
+        // The years « Voir plus » adds rise into place; those the page opened on are there.
+        val opened = remember { shown }
+        val rise = with(LocalDensity.current) { 12.dp.roundToPx() }
+        Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            years.take(shown).forEachIndexed { index, year ->
+                key(year.year) {
+                    val visible = remember { MutableTransitionState(still || index < opened).apply { targetState = true } }
+                    AnimatedVisibility(visible, enter = fadeIn() + slideInVertically { rise }, exit = ExitTransition.None) {
+                        YearRow(
+                            year,
+                            isCurrent = year.year == currentYear,
+                            isEnlarged = enlarged == year.year,
+                            width = width,
+                            still = still,
+                            onHeader = { headers[year.year] = it },
+                            onToggle = { toggle(year.year) },
+                            onOpen = onOpen,
+                        )
                     }
+                }
+            }
+            if (shown < years.size) {
+                ActionButton({ pages += 1 }, Modifier.padding(start = 72.dp).offset(y = (-8).dp), fill = ActionFill.GLASS, height = 32.dp) {
+                    Text(L("Voir plus"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = LocalContentColor.current, maxLines = 1)
+                    Icon(Symbol("chevron.down"), null, Modifier.size(11.dp).graphicsLayer { alpha = 0.7f }, tint = LocalContentColor.current)
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private fun between(from: Float, to: Float, done: Float): Float = from + (to - from) * done
+
+/**
+ * Two fingers spread enlarge the year, pinched they fold it, once a gesture. Beside the scroll and
+ * the covers' taps, never in their place: heard first, and only kept from them once a second finger
+ * is down, so a finger left behind as the pinch ends neither opens a book nor scrolls.
+ */
+private fun Modifier.yearPinch(isEnlarged: () -> Boolean, onToggle: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var zoom = 1f
+        var isPinching = false
+        var answered = false
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.changes.count { it.pressed } >= 2) isPinching = true
+            if (isPinching) {
+                zoom *= event.calculateZoom()
+                if (!answered && (if (isEnlarged()) zoom < 0.85f else zoom > 1.15f)) {
+                    answered = true
+                    onToggle()
+                }
+                event.changes.forEach { it.consume() }
+            }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
+/**
+ * A year: its figure beside its covers, or over them once they take the width. Each cover is laid
+ * out once, at the size it goes to, and only drawn between its two places on the way there.
+ */
 @Composable
-private fun YearRow(year: ReadingYear, isCurrent: Boolean, tile: androidx.compose.ui.unit.Dp, onOpen: (Book) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        YearFigure(year.count, year.year, isCurrent, Modifier.width(60.dp))
-        Column(Modifier.graphicsLayer { alpha = if (isCurrent) 1f else 0.8f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(ReadingYearsLayout.spacing),
-                verticalArrangement = Arrangement.spacedBy(ReadingYearsLayout.spacing),
-                maxItemsInEachRow = ReadingYearsLayout.COLUMNS,
-            ) {
-                year.books.forEach { book ->
-                    BookCover(
-                        book,
-                        tile,
-                        Modifier.plainClickable { onOpen(book) }.semantics { contentDescription = book.title },
-                        showsFormatBadge = false,
-                        cornerRadius = 2.dp,
-                    )
+private fun YearRow(
+    year: ReadingYear,
+    isCurrent: Boolean,
+    isEnlarged: Boolean,
+    width: Dp,
+    still: Boolean,
+    onHeader: (LayoutCoordinates) -> Unit,
+    onToggle: () -> Unit,
+    onOpen: (Book) -> Unit,
+) {
+    fun tileOf(columns: Int, room: Dp) = maxOf(0.dp, (room - ReadingYearsLayout.spacing * (columns - 1)) / columns)
+    val foldedTile = tileOf(ReadingYearsLayout.COLUMNS, width - FigureWidth - FigureGap)
+    val enlargedTile = tileOf(ReadingYearsLayout.ENLARGED_COLUMNS, width)
+    val tile = if (isEnlarged) enlargedTile else foldedTile
+    val shape = RoundedCornerShape(if (isEnlarged) 4.dp else 2.dp)
+    val opening = animateFloatAsState(if (isEnlarged) 1f else 0f, if (still) snap() else enlargeSpring, label = "enlarged")
+    val latestEnlarged by rememberUpdatedState(isEnlarged)
+    val latestToggle by rememberUpdatedState(onToggle)
+    val more = year.count - year.books.size
+    Layout(
+        contents = listOf(
+            { YearHeader(year, isCurrent, isEnlarged, width, onHeader, onToggle) },
+            {
+                // Small thumbnails while folded; enlarged, the size they are drawn at.
+                CompositionLocalProvider(LocalCoverMaxPixelSize provides if (isEnlarged) null else 120) {
+                    year.books.forEach { book ->
+                        key(book.id) {
+                            Box(Modifier.clip(shape).plainClickable { onOpen(book) }.semantics { contentDescription = book.title }) {
+                                BookCover(book, tile, showsFormatBadge = false, cornerRadius = if (isEnlarged) 4.dp else 2.dp)
+                                if (isEnlarged) MosaicRating(book, Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = opening.value })
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                if (more > 0) {
+                    Text(if (more == 1) L("et 1 autre") else L("et %lld autres", more), style = Shiori.type.caption, color = Color.White.copy(alpha = 0.6f))
+                }
+            },
+        ),
+        modifier = Modifier.fillMaxWidth().yearPinch({ latestEnlarged }) { latestToggle() },
+    ) { (headers, covers, notes), constraints ->
+        val free = constraints.copy(minWidth = 0, minHeight = 0)
+        val header = headers.first().measure(free)
+        val placed = covers.map { it.measure(free) }
+        val note = notes.firstOrNull()?.measure(free)
+        val done = opening.value.coerceIn(0f, 1f)
+        val gap = ReadingYearsLayout.spacing.toPx()
+        val folded = foldedTile.toPx()
+        val large = enlargedTile.toPx()
+        val left = (FigureWidth + FigureGap).toPx()
+        val underHeader = header.height + 12.dp.toPx()
+        val foldedHeight = ReadingYearsLayout.gridHeight(placed.size, ReadingYearsLayout.COLUMNS, folded, gap)
+        val largeHeight = underHeader + ReadingYearsLayout.gridHeight(placed.size, ReadingYearsLayout.ENLARGED_COLUMNS, large, gap)
+        val covering = between(foldedHeight, largeHeight, done)
+        val noted = if (note == null) 0f else 6.dp.toPx() + note.height
+        val height = maxOf(covering + noted + between(0f, 10.dp.toPx(), done), header.height.toFloat())
+        layout(constraints.maxWidth, height.roundToInt()) {
+            val dimmed = if (isCurrent) 1f else between(0.8f, 1f, done)
+            header.placeRelative(0, 0)
+            placed.forEachIndexed { index, cover ->
+                val fromX = left + (index % ReadingYearsLayout.COLUMNS) * (folded + gap)
+                val fromY = (index / ReadingYearsLayout.COLUMNS) * (folded * 1.5f + gap)
+                val toX = (index % ReadingYearsLayout.ENLARGED_COLUMNS) * (large + gap)
+                val toY = underHeader + (index / ReadingYearsLayout.ENLARGED_COLUMNS) * (large * 1.5f + gap)
+                val size = if (cover.width == 0) 1f else between(folded, large, done) / cover.width
+                cover.placeRelativeWithLayer(between(fromX, toX, done).roundToInt(), between(fromY, toY, done).roundToInt()) {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = size
+                    scaleY = size
+                    alpha = dimmed
                 }
             }
-            val more = year.count - year.books.size
-            if (more > 0) {
-                Text(if (more == 1) L("et 1 autre") else L("et %lld autres", more), style = Shiori.type.caption, color = Color.White.copy(alpha = 0.6f))
+            note?.placeRelativeWithLayer(between(left, 0f, done).roundToInt(), (covering + 6.dp.toPx()).roundToInt()) { alpha = dimmed }
+        }
+    }
+}
+
+/** The year's figure, which enlarges its covers in place and folds them. */
+@Composable
+private fun YearHeader(
+    year: ReadingYear,
+    isCurrent: Boolean,
+    isEnlarged: Boolean,
+    width: Dp,
+    onPlaced: (LayoutCoordinates) -> Unit,
+    onToggle: () -> Unit,
+) {
+    val turn by animateFloatAsState(if (isEnlarged) 180f else 0f, label = "chevron")
+    val density = LocalDensity.current
+    // Beside the covers the figure has 60 points, whatever the text size.
+    val fitted = if (isEnlarged) density else Density(density.density, minOf(density.fontScale, 1.35f))
+    val figure: @Composable () -> Unit = {
+        Text(
+            year.count.grouped(),
+            style = (if (isCurrent || isEnlarged) Shiori.type.title else Shiori.type.title2).copy(fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"),
+            color = Color.White,
+            maxLines = 1,
+        )
+    }
+    val name: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                year.year.toString(),
+                style = (if (isEnlarged) Shiori.type.subheadline else Shiori.type.caption).copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp),
+                color = Color.White.copy(alpha = 0.7f),
+                maxLines = 1,
+            )
+            Icon(Symbol("chevron.down"), null, Modifier.size(10.dp).graphicsLayer { rotationZ = turn }, tint = Color.White.copy(alpha = 0.7f))
+        }
+    }
+    CompositionLocalProvider(LocalDensity provides fitted) {
+        Box(
+            Modifier
+                .width(if (isEnlarged) width else FigureWidth)
+                .onGloballyPositioned(onPlaced)
+                .plainClickable(
+                    onClickLabel = if (isEnlarged) L("Réduit les couvertures de l’année") else L("Agrandit les couvertures de l’année"),
+                    onClick = onToggle,
+                )
+                .testTag("statistics-year-${year.year}")
+                .semantics(mergeDescendants = true) {},
+        ) {
+            if (isEnlarged) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.alignByBaseline()) { figure() }
+                    name(Modifier.alignByBaseline())
+                }
+            } else {
+                Column {
+                    figure()
+                    name(Modifier)
+                }
             }
         }
     }
@@ -173,7 +429,7 @@ fun ReadingYearsPlaceholder(currentYear: Int, modifier: Modifier = Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(ReadingYearsLayout.spacing)) {
                 repeat(ReadingYearsLayout.COLUMNS) {
-                    androidx.compose.foundation.layout.Box(
+                    Box(
                         Modifier.weight(1f).aspectRatio(2f / 3f).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(2.dp)),
                     )
                 }
@@ -189,5 +445,13 @@ private fun ReadingYearsGridPreview() = PreviewSurface(dark = true) {
     Column(Modifier.background(Color.Black).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         ReadingYearsGrid(HomeFixtures.readingYears, 2026) {}
         ReadingYearsPlaceholder(2026)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ReadingYearsGridEnlargedPreview() = PreviewSurface(dark = true) {
+    Box(Modifier.background(Color.Black).padding(20.dp)) {
+        ReadingYearsGrid(HomeFixtures.readingYears, 2026, shownEnlarged = 2025) {}
     }
 }
