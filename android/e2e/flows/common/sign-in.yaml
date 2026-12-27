@@ -9,8 +9,7 @@ appId: ${APP_ID}
 - launchApp:
     permissions:
       all: allow
-- tapOn: "Continuer avec Google"
-- tapOn: ${ACCOUNT}
+- runFlow: google-account.yaml
 # A new account is asked once to share its profile with the app.
 - extendedWaitUntil:
     visible: "Accepter et partager|C'est le prénom.*|LUS EN .*|Ne ratez plus jamais le prochain tome"

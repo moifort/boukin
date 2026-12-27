@@ -1,0 +1,29 @@
+# From the sign-in screen, ${ACCOUNT} tapped in Google's picker, until the app opens. Google can
+# leave its answer hanging, the app's button turning with no error, when a sign-in otherwise takes four to
+# seven seconds: after twenty the app is relaunched, and the account picked once more if the
+# sign-in did not end behind. The caller says what it expects to find next.
+appId: ${APP_ID}
+env:
+  OPENED: "Accepter et partager|C'est le prénom.*|LUS EN .*|Ne ratez plus jamais le prochain tome|Une invitation vous attend"
+---
+- tapOn: "Continuer avec Google"
+- tapOn: ${ACCOUNT}
+- extendedWaitUntil:
+    visible: ${OPENED}
+    timeout: 20000
+    optional: true
+- runFlow:
+    when:
+      notVisible: ${OPENED}
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: "${OPENED}|Continuer avec Google"
+          timeout: 30000
+      - runFlow:
+          when:
+            visible: "Continuer avec Google"
+          commands:
+            - tapOn: "Continuer avec Google"
+            - tapOn: ${ACCOUNT}
