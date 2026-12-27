@@ -229,6 +229,34 @@ describe('releaseViewOf', () => {
     expect(view.described).toBe(false)
   })
 
+  test('names the house of a recording only where Audible or its watch did', () => {
+    const publisherOf = (
+      overrides: Partial<ReleaseShown>,
+      narrators: string[],
+      durationMinutes?: number,
+    ) =>
+      releaseViewOf(
+        shown(overrides),
+        {
+          descriptions: {
+            fr: {
+              ...kept(),
+              description: { ...description, narrators, durationMinutes } as ReleaseDescription,
+            },
+          },
+        },
+        'fr',
+        now,
+      ).publisher as string | undefined
+    const found = { title: 'La Fille dans le brouillard', publisher: 'Lizzie' } as never
+
+    expect(publisherOf({}, ['Alberto Angrisano'])).toBe('Longanesi')
+    expect(publisherOf({}, [], 455)).toBe('Longanesi')
+    expect(publisherOf({}, [])).toBeUndefined()
+    expect(publisherOf({ found }, [])).toBe('Lizzie')
+    expect(publisherOf({ releaseFormat: 'book' }, [])).toBe('Longanesi')
+  })
+
   test('keeps a complete description for good, however old', () => {
     const old = kept(new Date(now.getTime() - 400 * DAY))
     const view = releaseViewOf(shown(), { descriptions: { fr: old } }, 'fr', now)

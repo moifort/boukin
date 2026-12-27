@@ -86,7 +86,8 @@ export namespace ReleaseUseCase {
     const kept = keptDescriptionOf(release, seed, appLanguage)
     if (release && kept && isDescriptionFresh(kept, now, seed.releasedOn))
       return { release, described: false }
-    const edition = seed.language
+    // An edition once found names no language of its own: the one it was sought in.
+    const edition = seed.language ?? identity.language
     const [described, heard, coverServed] = await Promise.all([
       ScanUseCase.describeShown(userId, releaseEditionOf(seed), appLanguage, {
         watchedIsbn13: seed.isbn13,

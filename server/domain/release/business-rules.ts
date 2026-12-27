@@ -159,7 +159,10 @@ export const releaseViewOf = (
     (book?.series ? { name: book.series.name, volume: book.series.volume } : undefined) ??
     release?.series
   const author = seed.authors[0] ?? book?.authors[0]
-  const publisher = found?.publisher ?? book?.publisher
+  // A recording's description names its own house only where Audible described
+  // it, its narrators or running time with it: the model names the printed book's.
+  const onAudible = !!described?.narrators?.length || !!described?.durationMinutes
+  const publisher = found?.publisher ?? (!heard || onAudible ? book?.publisher : undefined)
   const series =
     named && seriesOfEdition(named, author, heard ? 'audiobook' : seed.format, shown.language)
   return {

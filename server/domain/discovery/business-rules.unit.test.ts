@@ -1426,6 +1426,17 @@ describe('releaseDescriptionOf', () => {
     expect(releaseDescriptionOf(seed, answered, undefined, previous).book.series).toBe(series)
   })
 
+  test('gives a recording the house Audible names, never the one the model does', () => {
+    const printed = { ...(answered as object), publisher: 'Actes Sud' } as never
+    const houseOf = (format: string, recording?: object) =>
+      releaseDescriptionOf({ ...(seed as object), format } as never, printed, recording as never)
+        .book.publisher as string | undefined
+
+    expect(houseOf('book')).toBe('Actes Sud')
+    expect(houseOf('audiobook')).toBeUndefined()
+    expect(houseOf('audiobook', { publisher: 'Audiolib' })).toBe('Audiolib')
+  })
+
   test('takes the saga the new description names over the old one', () => {
     const named = { ...(answered as object), series } as never
     const older = {

@@ -1174,6 +1174,7 @@ describe("taking a friend's printed book as an audiobook", () => {
     authors: [{ name: 'Dan Simmons' }],
     narrators: [{ name: 'Jean-Christophe Lebert' }],
     runtime_length_min: 1260,
+    publisher_name: 'Audiolib',
   }
 
   const printedBook = async () => {
@@ -1194,11 +1195,12 @@ describe("taking a friend's printed book as an audiobook", () => {
     expect((await audio(bookId)).data?.friendBookAudio).toBe('AVAILABLE')
 
     const copied = await as(bob)(
-      `mutation { addFriendBook(userId: "alice", bookId: "${bookId}", status: TO_READ, format: AUDIOBOOK) { format narrators durationMinutes } }`,
+      `mutation { addFriendBook(userId: "alice", bookId: "${bookId}", status: TO_READ, format: AUDIOBOOK) { format publisher narrators durationMinutes } }`,
     )
     expect(copied.errors).toBeUndefined()
     expect(copied.data?.addFriendBook).toEqual({
       format: 'AUDIOBOOK',
+      publisher: 'Audiolib',
       narrators: ['Jean-Christophe Lebert'],
       durationMinutes: 1260,
     })

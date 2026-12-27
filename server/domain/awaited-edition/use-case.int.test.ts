@@ -81,10 +81,12 @@ mock.module('~/system/gemini', () => ({
 /** What Audible's catalogue sells by title, and every title it was asked. */
 let titled: Record<string, unknown> = {}
 const titledAsked: string[] = []
+/** The recordings Audible describes, by title. */
+let editions: Record<string, unknown> = {}
 /** Audible confirms one recording, under the ASIN its French store sells it. */
 mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
   audibleNarratedBy: async () => [],
-  audibleEditionOf: async () => 'unknown',
+  audibleEditionOf: async (title: string) => editions[title] ?? 'unknown',
   audibleProductTitled: async (title: string) => {
     titledAsked.push(title)
     return titled[title] ?? 'unknown'
@@ -171,6 +173,7 @@ beforeEach(() => {
   answers = {}
   titled = {}
   titledAsked.length = 0
+  editions = {}
   capped = false
   freeSearches = true
   catalogueAsked.length = 0
@@ -1496,6 +1499,19 @@ describe('a recording out elsewhere than on Audible', () => {
     expect(page).toMatchObject({ state: 'announced' })
     expect((page as { date?: string }).date).toBeUndefined()
     expect(fake.data('releases', key)?.found).toMatchObject({ date: '2024-12-12' })
+  })
+
+  test('opens on who reads it and its own house, as Audible knows them', async () => {
+    out()
+    editions = {
+      'La Compagnie noire': { narrators: ['Emmanuel Dekoninck'], publisher: 'Audiolib' },
+    }
+    startFakeRequest()
+
+    const id = `${reader}--${key}` as never
+    const page = await AwaitedEditionUseCase.describe(reader, id, 'fr', now)
+
+    expect(page).toMatchObject({ narrators: ['Emmanuel Dekoninck'], publisher: 'Audiolib' })
   })
 
   test('is awaited rather than wished for by them', async () => {
