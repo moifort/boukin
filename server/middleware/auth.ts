@@ -2,7 +2,7 @@ import type { DecodedIdToken } from 'firebase-admin/auth'
 import { createError, defineEventHandler, getHeader } from 'h3'
 import { UserId } from '~/domain/shared/primitives'
 import { admitAdminCaller } from '~/system/auth/google-id-token'
-import { isSignInAllowed } from '~/system/auth/password-sign-in'
+import { confirmedEmailOf, isSignInAllowed } from '~/system/auth/password-sign-in'
 import { config } from '~/system/config'
 import * as firebase from '~/system/firebase'
 import { createLogger } from '~/system/logger'
@@ -108,9 +108,10 @@ export default defineEventHandler(async (event) => {
   })
   if (!allowed) throw createError({ statusCode: 401, statusMessage: 'Sign-in method not allowed' })
   event.context.userId = UserId(decoded.uid)
-  // The sign-in's email, when the provider gave one (Apple's may be a relay): what
-  // tells a TestFlight tester's account apart.
-  if (decoded.email) event.context.userEmail = decoded.email
+  // The sign-in's email, once confirmed (Apple's may be a relay): what tells a
+  // TestFlight tester's account apart.
+  const email = confirmedEmailOf(decoded)
+  if (email) event.context.userEmail = email
 })
 
 declare module 'h3' {
