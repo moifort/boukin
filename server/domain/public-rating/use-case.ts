@@ -44,14 +44,18 @@ export namespace PublicRatingUseCase {
     const key = ratingKeyOf(book)
     const kept = await repository.findBy(key)
     if (kept && isLookupFresh(kept, now)) return kept.rating
-    const lookup = await lookedUp(key, book, now)
+    const lookup = await lookedUp(book, now)
     // A store that could not be asked keeps the rating known before, if any.
     const saved: RatingLookup = lookup.unreachable ? { ...lookup, rating: kept?.rating } : lookup
     await repository.save(saved)
     return saved.rating
   }
 
-  const lookedUp = async (key: string, book: RatedBook, now: Date): Promise<RatingLookup> => {
+  /** What the sources answer of a book now, nothing read nor kept: what
+   *  `ratingOf` saves, and what the nightly catch-up of missing ratings
+   *  (`scripts/missing-ratings.ts`) asks again. */
+  export const lookedUp = async (book: RatedBook, now: Date): Promise<RatingLookup> => {
+    const key = ratingKeyOf(book)
     const words = searchWordsOf(book)
     // Whether a source that might rate the book could not be asked.
     let missed = false
