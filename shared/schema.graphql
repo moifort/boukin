@@ -4158,12 +4158,12 @@ type Mutation {
   ): String!
 
   """
-  Await one of the reader’s own books in the language of the app, in one format: translated into print, or recorded. Look it up on the web at once when nobody did — one grounded call, about ten seconds — so the answer says whether it is announced or already out. Awaiting it twice answers the first. Once the month’s free searches are spent the search is taken from the reader’s web-search allowance, as a scan’s is; with nothing left the edition is awaited all the same, silently, and its search waits for the month the allowance renews. Fails with `BAD_USER_INPUT` for a format the book’s page does not offer, and `TOO_MANY_AWAITED` past a hundred editions. `NOT_FOUND` for a book that is not theirs.
+  Await one of the reader’s own books in the language of the app, in one format: translated into print, or recorded. Look it up on the web at once when nobody did — one grounded call, about ten seconds — so the answer says whether it is announced or already out. Awaiting it twice answers the first. Once the month’s free searches are spent the search is taken from the reader’s web-search allowance, as a scan’s is; with nothing left the edition is awaited all the same, silently, and its search waits for the month the allowance renews. A hundred editions not out yet are searched for at once: one past them is awaited too, and searched for once another comes out or is no longer awaited. Fails with `BAD_USER_INPUT` for a format the book’s page does not offer. `NOT_FOUND` for a book that is not theirs.
   """
   awaitBookEdition(bookId: BookId!, format: ReleaseFormat!): AwaitedEdition!
 
   """
-  Await a friend's book in the language of the app, in one format: translated into print, or recorded. Look it up on the web at once when nobody did — one grounded call, about ten seconds — so the answer says whether it is announced or already out. Awaiting it twice answers the first. Once the month’s free searches are spent the search is taken from the reader’s web-search allowance, as a scan’s is; with nothing left the edition is awaited all the same, silently, and its search waits for the month the allowance renews. Fails with `BAD_USER_INPUT` for a format the book’s page does not offer, and `TOO_MANY_AWAITED` past a hundred editions. `NOT_FOUND` for a stranger, a missing book or one marked "do not share".
+  Await a friend's book in the language of the app, in one format: translated into print, or recorded. Look it up on the web at once when nobody did — one grounded call, about ten seconds — so the answer says whether it is announced or already out. Awaiting it twice answers the first. Once the month’s free searches are spent the search is taken from the reader’s web-search allowance, as a scan’s is; with nothing left the edition is awaited all the same, silently, and its search waits for the month the allowance renews. A hundred editions not out yet are searched for at once: one past them is awaited too, and searched for once another comes out or is no longer awaited. Fails with `BAD_USER_INPUT` for a format the book’s page does not offer. `NOT_FOUND` for a stranger, a missing book or one marked "do not share".
   """
   awaitFriendBookEdition(
     bookId: BookId!
@@ -4174,7 +4174,7 @@ type Mutation {
   ): AwaitedEdition!
 
   """
-  Await a book a scan proposed, from its review, without adding it to the library: in the language of the app, translated into print or recorded. Look it up on the web at once when nobody did — one grounded call, about ten seconds — so the answer says whether it is announced or already out. Awaiting it twice answers the first. Once the month’s free searches are spent the search is taken from the reader’s web-search allowance, as a scan’s is; with nothing left the edition is awaited all the same, silently, and its search waits for the month the allowance renews. Fails with `BAD_USER_INPUT` for a format the book’s page does not offer, and `TOO_MANY_AWAITED` past a hundred editions.
+  Await a book a scan proposed, from its review, without adding it to the library: in the language of the app, translated into print or recorded. Look it up on the web at once when nobody did — one grounded call, about ten seconds — so the answer says whether it is announced or already out. Awaiting it twice answers the first. Once the month’s free searches are spent the search is taken from the reader’s web-search allowance, as a scan’s is; with nothing left the edition is awaited all the same, silently, and its search waits for the month the allowance renews. A hundred editions not out yet are searched for at once: one past them is awaited too, and searched for once another comes out or is no longer awaited. Fails with `BAD_USER_INPUT` for a format the book’s page does not offer.
   """
   awaitScannedEdition(
     book: ScannedBookInput!
@@ -4964,7 +4964,7 @@ type Mutation {
   updateBook(id: BookId!, input: BookEditInput!): Book!
 
   """
-  Wish for a book seen in Découvrir, among an award’s winners or an author’s works, or scanned and not added. Wishing for it twice answers the first wish, from wherever it came. Fails with `ALREADY_IN_LIBRARY` when the library holds the story, and `TOO_MANY_WISHES` past five hundred. A friend’s book goes through `wishFriendBook`: `BAD_USER_INPUT` for the `FRIEND` origin here.
+  Wish for a book seen in Découvrir, among an award’s winners or an author’s works, or scanned and not added. Wishing for it twice answers the first wish, from wherever it came. Fails with `ALREADY_IN_LIBRARY` when the library holds the story. A friend’s book goes through `wishFriendBook`: `BAD_USER_INPUT` for the `FRIEND` origin here.
   """
   wishBook(
     book: WishedBookInput!
@@ -4982,7 +4982,7 @@ type Mutation {
   ): Wish!
 
   """
-  Wish for a book seen on a friend’s shelf. Only the friend and the book are named: the server re-reads the book and keeps its catalogue facts, never what the friend made of it, nor their photo of the cover. Wishing for it twice answers the first wish, from wherever it came. Fails with `ALREADY_IN_LIBRARY` when the library holds the story, and `TOO_MANY_WISHES` past five hundred. `NOT_FOUND` for a stranger, a missing book or one marked "do not share".
+  Wish for a book seen on a friend’s shelf. Only the friend and the book are named: the server re-reads the book and keeps its catalogue facts, never what the friend made of it, nor their photo of the cover. Wishing for it twice answers the first wish, from wherever it came. Fails with `ALREADY_IN_LIBRARY` when the library holds the story. `NOT_FOUND` for a stranger, a missing book or one marked "do not share".
   """
   wishFriendBook(
     bookId: BookId!

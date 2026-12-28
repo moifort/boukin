@@ -35,9 +35,10 @@ import { slugify } from '~/utils/slug'
  *  or confirmed: every two weeks, as the saga watch did until 2026-10-20. */
 const EDITION_WATCH_EVERY_MS = 14 * 86_400_000
 
-/** How many editions one reader may await: each one is a grounded call every
- *  two weeks. */
-export const MAX_AWAITED = 100
+/** How many editions not out yet the web is searched for on one reader's
+ *  behalf: each one is a grounded call every two weeks. A reader awaits as many
+ *  as they like; the ones past it wait for room, unsearched. */
+export const MAX_SEARCHED = 100
 
 /** How late an alert may still go out for an edition the morning pass missed:
  *  one already out when its two-weekly look finds it, a week of margin on top. */
@@ -440,6 +441,31 @@ export const isNoLongerAwaited = (
   books: Parameters<typeof isHeld>[2],
   today: string,
 ): boolean => view.found?.date !== today && isHeld(view, view.found, books)
+
+/** The editions of one reader the web is not searched for yet, `MAX_SEARCHED`
+ *  others being searched already. An edition out takes no room and never waits
+ *  for any. The ones looked up already keep theirs, so a new await never stops
+ *  a search under way; then the first awaited goes first, as an edition comes
+ *  out or is no longer awaited. */
+export const waitingForRoomOf = (
+  editions: readonly Pick<AwaitedEdition, 'id' | 'watchKey' | 'format' | 'awaitedAt'>[],
+  watches: ReadonlyMap<string, Pick<EditionWatch, 'checkedAt' | 'found'>>,
+  today: string,
+): Set<AwaitedEdition['id']> =>
+  new Set(
+    editions
+      .filter(
+        ({ watchKey, format }) =>
+          stateOf(watches.get(watchKey)?.found, format, today) !== 'available',
+      )
+      .sort(
+        (left, right) =>
+          Number(watches.has(right.watchKey)) - Number(watches.has(left.watchKey)) ||
+          left.awaitedAt.getTime() - right.awaitedAt.getTime(),
+      )
+      .slice(MAX_SEARCHED)
+      .map(({ id }) => id),
+  )
 
 /** The watches the hourly pass looks up: the ones never looked up first, then
  *  the ones two weeks old, each once however many readers await it. An edition

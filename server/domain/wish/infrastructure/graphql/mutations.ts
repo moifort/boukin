@@ -22,14 +22,12 @@ const wishOrError = (outcome: WishOutcome) =>
     .with('in-library', () =>
       domainError('ALREADY_IN_LIBRARY', 'That book is already in your library'),
     )
-    .with('too-many', () => domainError('TOO_MANY_WISHES', 'Too many books wished for'))
     .with({ id: P.string }, (wish) => wish)
     .exhaustive()
 
 const WISH_DESCRIPTION =
   'Wishing for it twice answers the first wish, from wherever it came. Fails with ' +
-  '`ALREADY_IN_LIBRARY` when the library holds the story, and `TOO_MANY_WISHES` past ' +
-  'five hundred.'
+  '`ALREADY_IN_LIBRARY` when the library holds the story.'
 
 const WishedBookInput = builder.inputType('WishedBookInput', {
   description: 'A book as the page the reader wishes for it from shows it.',

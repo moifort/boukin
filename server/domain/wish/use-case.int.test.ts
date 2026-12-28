@@ -30,6 +30,21 @@ const wish = (title: string, now: Date) =>
   )
 
 describe('the wishlist', () => {
+  test('never refuses a wish, however many it holds', async () => {
+    for (let index = 0; index < 500; index++)
+      fake.seed('wishes', `bob--${index}`, {
+        id: `bob--${index}`,
+        userId: bob,
+        title: `Envie ${index}`,
+        authors: ['Autrice'],
+        format: 'book',
+        origin: { kind: 'goodreads' },
+        wishedAt: new Date('2026-10-01'),
+      })
+
+    expect(await wish('Piranesi', new Date('2026-11-01'))).toMatchObject({ title: 'Piranesi' })
+  })
+
   test('lists the latest wish first', async () => {
     await wish('Piranesi', new Date('2026-11-01'))
     await wish('Jonathan Strange', new Date('2026-11-02'))

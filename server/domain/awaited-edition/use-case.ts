@@ -16,7 +16,7 @@ import {
   isNoLongerAwaited,
   isOutUnconfirmed,
   lookupDeferredUntilOf,
-  MAX_AWAITED,
+  MAX_SEARCHED,
   PASS_CLOCK_MARGIN_MS,
   PASS_REBUILT_EVERY_MS,
   passCandidatesOf,
@@ -27,6 +27,7 @@ import {
   releaseIdentityOf,
   releaseShownOf,
   viewOf,
+  waitingForRoomOf,
   wantedFormatsOf,
   wishableFormatsOfBook,
 } from '~/domain/awaited-edition/business-rules'
@@ -87,7 +88,7 @@ const CALLS_AT_ONCE = 5
  *  have their turn: the two share one function run. */
 const SCHEDULED_BUDGET_MS = 40_000
 
-export type AwaitOutcome = AwaitedEditionView | 'not-found' | 'not-awaitable' | 'too-many'
+export type AwaitOutcome = AwaitedEditionView | 'not-found' | 'not-awaitable'
 
 export namespace AwaitedEditionUseCase {
   /** What the page of one of the reader's own books offers. Null for a book
@@ -317,11 +318,20 @@ export namespace AwaitedEditionUseCase {
       const again = await AwaitedEditionCommand.save(reawaitedOf(known, source, now, origin))
       return (await named(userId, [viewOf(again, watches.get(watchKey), today, audibleOnly)]))[0]
     }
-    if (already.length >= MAX_AWAITED) return 'too-many'
     // The first web search of an edition nobody looked up is the reader's to
     // pay once searches are paid, as a scan is: taken from their allowance, or,
-    // with nothing left, put off to the month it renews.
-    const lookup = watches.has(watchKey) ? undefined : await ScanUseCase.webLookupOf(userId)
+    // with nothing left, put off to the month it renews. With no room among
+    // the editions searched for, it is left to the hourly pass, and takes
+    // nothing from the allowance; with none left, that pass waits for it too.
+    const searched = watches.has(watchKey)
+    const [lookup, waiting] = searched
+      ? [undefined, false]
+      : await Promise.all([
+          ScanUseCase.webLookupOf(userId),
+          waitingForRoom(userId, today, { id, watchKey, format, awaitedAt: now }).then((ids) =>
+            ids.has(id),
+          ),
+        ])
     const saved = await AwaitedEditionCommand.save({
       id,
       userId,
@@ -343,7 +353,7 @@ export namespace AwaitedEditionUseCase {
     const releases = await ReleaseQuery.byKeys([watchKey])
     const [awaited = saved] = await correctedLanguages([saved], releases)
     let watch = watches.get(watchKey)
-    if (!watch && (lookup?.mode === 'free' || lookup?.mode === 'metered'))
+    if (!watch && !waiting && (lookup?.mode === 'free' || lookup?.mode === 'metered'))
       try {
         const translated = releases.get(watchKey)?.translation?.edition
         const search = () => lookUp(releaseIdentityOf(awaited), undefined, now, translated)
@@ -440,7 +450,8 @@ export namespace AwaitedEditionUseCase {
 
   /** The hourly pass's share: every edition anybody awaits whose watch was
    *  never looked up, then every one two weeks old, until the budget is spent;
-   *  whatever is not reached goes first next hour. A refusal for want of
+   *  whatever is not reached goes first next hour. An edition past what one
+   *  reader is searched for waits for room (`waitingForRoomOf`). A refusal for want of
    *  Gemini credit ends the pass the same way: every edition after it would be
    *  refused too, each its own Sentry event. */
   export const watchDue = async (
@@ -461,9 +472,10 @@ export namespace AwaitedEditionUseCase {
     ])
     const lookedUp = new Set<string>()
     // Looked up for subscribers only: there is no free plan.
-    const due = dueWatchesOf(all, watches, now, todayOf(now)).filter((awaited) =>
-      subscribers.has(awaited.userId),
-    )
+    const today = todayOf(now)
+    const served = all.filter((awaited) => subscribers.has(awaited.userId))
+    const searchable = await withRoom(dueWatchesOf(served, watches, now, today), served, today)
+    const due = dueWatchesOf(searchable, watches, now, today)
     let watched = 0
     let failed = 0
     let refusal: unknown
@@ -556,6 +568,40 @@ export namespace AwaitedEditionUseCase {
     }
     return { readers: reached.size }
   }
+}
+
+/** The reader's editions that wait for room among the ones searched for,
+ *  `joining` counted with them: see `waitingForRoomOf`. Their releases are
+ *  read only for a reader who awaits enough for any to wait. */
+const waitingForRoom = async (
+  userId: UserId,
+  today: string,
+  joining?: Pick<AwaitedEdition, 'id' | 'watchKey' | 'format' | 'awaitedAt'>,
+): Promise<Set<AwaitedEditionId>> => {
+  const awaited = await AwaitedEditionQuery.byUser(userId)
+  const editions = joining ? [...awaited, joining] : awaited
+  if (editions.length <= MAX_SEARCHED) return new Set()
+  const watches = await ReleaseQuery.watchSummaries(editions.map(({ watchKey }) => watchKey))
+  return waitingForRoomOf(editions, watches, today)
+}
+
+/** The editions awaited under the keys due that have room among the ones their
+ *  reader is searched for. An edition one reader has no room for is searched
+ *  all the same for another who has. */
+const withRoom = async (
+  due: readonly AwaitedEdition[],
+  awaited: readonly AwaitedEdition[],
+  today: string,
+): Promise<AwaitedEdition[]> => {
+  const keys = new Set(due.map(({ watchKey }) => watchKey))
+  const concerned = awaited.filter(({ watchKey }) => keys.has(watchKey))
+  const readers = [...new Set(concerned.map(({ userId }) => userId))]
+  const waiting = new Set(
+    (await Promise.all(readers.map((userId) => waitingForRoom(userId, today)))).flatMap((ids) => [
+      ...ids,
+    ]),
+  )
+  return concerned.filter(({ id }) => !waiting.has(id))
 }
 
 /** The editions the hourly pass decides on, read by what can be due rather

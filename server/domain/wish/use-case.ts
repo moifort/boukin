@@ -10,7 +10,6 @@ import type { UserId } from '~/domain/shared/types'
 import {
   accountBehind,
   isHeld,
-  MAX_WISHES,
   newestFirst,
   releaseIdentityOf,
   releaseShownOf,
@@ -21,7 +20,7 @@ import { WishCommand } from '~/domain/wish/command'
 import { WishQuery } from '~/domain/wish/query'
 import type { Wish, WishedBook, WishId, WishOrigin } from '~/domain/wish/types'
 
-export type WishOutcome = Wish | 'in-library' | 'too-many'
+export type WishOutcome = Wish | 'in-library'
 
 export namespace WishUseCase {
   /** Wish for a book the reader came across — a friend's, a discovery, a
@@ -42,7 +41,6 @@ export namespace WishUseCase {
     const id = wishIdOf(userId, book)
     const known = all.find((wish) => wish.id === id)
     if (known) return WishCommand.save(rewishedOf(known, book, origin, now))
-    if (all.length >= MAX_WISHES) return 'too-many'
     return WishCommand.save({ ...book, id, userId, origin, wishedAt: now })
   }
 

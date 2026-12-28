@@ -1365,6 +1365,118 @@ describe("the hourly pass's reads", () => {
   })
 })
 
+describe('awaiting more editions than are searched for', () => {
+  const longAgo = new Date('2026-08-01T08:00:00Z')
+  const keyOf = (index: number) => `book-${index}--audiobook--fr`
+  const awaitedOf = (index: number) =>
+    fake.seed('awaited-editions', `${reader}--${keyOf(index)}`, {
+      id: `${reader}--${keyOf(index)}`,
+      userId: reader,
+      format: 'audiobook',
+      language: 'fr',
+      source: {
+        ownerId: reader,
+        title: `Book ${index}`,
+        authors: ['Brandon Sanderson'],
+        language: 'en',
+      },
+      watchKey: keyOf(index),
+      awaitedAt: new Date(longAgo.getTime() + index),
+    })
+  const watchOf = (index: number, found?: Record<string, unknown>) =>
+    fake.seed('releases', keyOf(index), {
+      key: keyOf(index),
+      title: `Book ${index}`,
+      author: 'Brandon Sanderson',
+      originalLanguage: 'en',
+      format: 'audiobook',
+      language: 'fr',
+      checkedAt: now,
+      ...(found ? { found } : {}),
+    })
+  /** A hundred editions looked up today, the first `out` of them out. */
+  const full = (out = 0) => {
+    for (let index = 0; index < 100; index++) {
+      awaitedOf(index)
+      watchOf(
+        index,
+        index < out
+          ? { title: `Livre ${index}`, date: '2026-09-01', asin: 'B0FRSTORE1' }
+          : undefined,
+      )
+    }
+  }
+  const gardens = {
+    title: BookTitle('Gardens of the Moon'),
+    authors: [AuthorName('Steven Erikson')],
+    language: 'en' as const,
+    format: 'book' as const,
+  }
+  const awaitGardens = () =>
+    AwaitedEditionUseCase.awaitScannedBook(reader, gardens, 'audiobook', 'fr', now)
+
+  test('is kept without a search, then searched once an edition leaves', async () => {
+    full()
+
+    expect(await awaitGardens()).toMatchObject({ state: 'unannounced', watched: false })
+    startFakeRequest()
+    await AwaitedEditionUseCase.watchDue(now)
+    expect(asked).toEqual([])
+    expect(await AwaitedEditionQuery.byUser(reader)).toHaveLength(101)
+
+    await AwaitedEditionUseCase.stopAwaiting(reader, `${reader}--${keyOf(7)}` as never)
+    startFakeRequest()
+    await AwaitedEditionUseCase.watchDue(now)
+    expect(asked).toEqual(['Gardens of the Moon (audio)'])
+  })
+
+  test('is searched at once when some of the hundred are out', async () => {
+    full(1)
+
+    await awaitGardens()
+
+    expect(asked).toEqual(['Gardens of the Moon (audio)'])
+  })
+
+  test('takes nothing from the allowance, and waits for it to renew when it is spent', async () => {
+    const month = new Date().toISOString().slice(0, 7)
+    const quota = `${reader}~${month}`
+    freeSearches = false
+    fake.seed('ai-quotas', quota, { userId: reader, month, scans: 30 })
+    full()
+
+    await awaitGardens()
+
+    expect((fake.data('ai-quotas', quota) as { scans: number }).scans).toBe(30)
+    await AwaitedEditionUseCase.stopAwaiting(reader, `${reader}--${keyOf(7)}` as never)
+    startFakeRequest()
+    await AwaitedEditionUseCase.watchDue(now)
+    expect(asked).toEqual([])
+  })
+
+  test('is searched by the hourly pass for a reader who has room, though another has none', async () => {
+    full()
+    const { id } = (await awaitGardens()) as { id: string }
+    const awaited = fake.data('awaited-editions', id) as Record<string, unknown>
+    const theirs = id.replace(reader, other)
+    fake.seed('awaited-editions', theirs, { ...awaited, id: theirs, userId: other })
+    startFakeRequest()
+
+    await AwaitedEditionUseCase.watchDue(now)
+
+    expect(asked).toEqual(['Gardens of the Moon (audio)'])
+  })
+
+  test('is searched for another reader who has room', async () => {
+    full()
+    await awaitGardens()
+
+    await AwaitedEditionUseCase.awaitScannedBook(other, gardens, 'audiobook', 'fr', now)
+
+    expect(asked).toEqual(['Gardens of the Moon (audio)'])
+  })
+})
+
 describe('a book nobody here holds', () => {
   const lacking = {
     title: BookTitle('La Huitième Couleur'),

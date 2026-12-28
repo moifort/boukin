@@ -11,7 +11,7 @@ import { SeriesPlacementInput } from '~/domain/book/infrastructure/graphql/input
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import { SocialPlatformEnum } from '~/domain/influencer/infrastructure/graphql/enums'
 import { builder } from '~/domain/shared/graphql/builder'
-import { badUserInput, domainError, notFound } from '~/domain/shared/graphql/errors'
+import { badUserInput, notFound } from '~/domain/shared/graphql/errors'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
 import { WishOriginEnum } from '~/domain/wish/infrastructure/graphql/types'
 
@@ -20,7 +20,6 @@ export const awaitedOrError = (outcome: AwaitOutcome) =>
   match(outcome)
     .with('not-found', () => notFound('No such book'))
     .with('not-awaitable', () => badUserInput('This book cannot be awaited in that format'))
-    .with('too-many', () => domainError('TOO_MANY_AWAITED', 'Too many editions awaited'))
     .with({ id: P.string }, (view) => view)
     .exhaustive()
 
@@ -30,8 +29,9 @@ export const AWAIT_DESCRIPTION =
   'it twice answers the first. Once the month’s free searches are spent the search is ' +
   'taken from the reader’s web-search allowance, as a scan’s is; with nothing left the ' +
   'edition is awaited all the same, silently, and its search waits for the month the ' +
-  'allowance renews. Fails with `BAD_USER_INPUT` for a format the book’s ' +
-  'page does not offer, and `TOO_MANY_AWAITED` past a hundred editions.'
+  'allowance renews. A hundred editions not out yet are searched for at once: one ' +
+  'past them is awaited too, and searched for once another comes out or is no longer ' +
+  'awaited. Fails with `BAD_USER_INPUT` for a format the book’s page does not offer.'
 
 /** A book a scan proposed, as its review shows it. */
 export const ScannedBookInput = builder.inputType('ScannedBookInput', {

@@ -15,12 +15,14 @@ import {
   isHeld,
   isOutUnconfirmed,
   lookupDeferredUntilOf,
+  MAX_SEARCHED,
   passStateUnchanged,
   reawaitedOf,
   releaseShownOf,
   seenAtOf,
   stateOf,
   storeUrlOf,
+  waitingForRoomOf,
   wantedFormatsOf,
   wishableFormatsOf,
   wishableFormatsOfBook,
@@ -773,5 +775,46 @@ describe('the formats a scanned book is wanted in already', () => {
     expect(wantedFormatsOf({ format: 'audiobook' }, [{ format: 'audiobook' }])).toEqual([
       'audiobook',
     ])
+  })
+})
+
+describe('waitingForRoomOf', () => {
+  const day = (index: number) => new Date(Date.UTC(2026, 0, 1 + index))
+  const editionAt = (index: number) =>
+    awaited({
+      id: `reader--${index}` as AwaitedEdition['id'],
+      watchKey: `key-${index}`,
+      awaitedAt: day(index),
+    })
+  const many = (count: number) => Array.from({ length: count }, (_, index) => editionAt(index))
+
+  test('leaves nobody waiting up to the ceiling', () => {
+    expect(waitingForRoomOf(many(MAX_SEARCHED), new Map(), '2026-12-28').size).toBe(0)
+  })
+
+  test('makes the last awaited wait, whatever the order they are read in', () => {
+    const editions = many(MAX_SEARCHED + 2).reverse()
+
+    expect([...waitingForRoomOf(editions, new Map(), '2026-12-28')].sort()).toEqual([
+      `reader--${MAX_SEARCHED}`,
+      `reader--${MAX_SEARCHED + 1}`,
+    ] as AwaitedEdition['id'][])
+  })
+
+  test('keeps the room of an edition searched already, though awaited last', () => {
+    const watches = new Map([[`key-${MAX_SEARCHED}`, { checkedAt: day(0) }]])
+
+    expect([...waitingForRoomOf(many(MAX_SEARCHED + 1), watches, '2026-12-28')]).toEqual([
+      `reader--${MAX_SEARCHED - 1}`,
+    ] as AwaitedEdition['id'][])
+  })
+
+  test('gives no room to an edition out, but keeps it for one announced', () => {
+    const watchOf = (date: string) =>
+      new Map([['key-0', { checkedAt: day(0), found: found({ date: date as ReleaseDate }) }]])
+    const editions = many(MAX_SEARCHED + 1)
+
+    expect(waitingForRoomOf(editions, watchOf('2026-12-28'), '2026-12-28').size).toBe(0)
+    expect(waitingForRoomOf(editions, watchOf('2026-12-29'), '2026-12-28').size).toBe(1)
   })
 })
