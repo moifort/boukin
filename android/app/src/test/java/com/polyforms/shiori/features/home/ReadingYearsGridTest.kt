@@ -55,6 +55,13 @@ class ReadingYearsGridTest {
     }
 
     @Test
+    fun `the second tap of a double tap is not one`() {
+        assertFalse(ReadingYearsLayout.isTap(now = 1_200, lastChange = 1_000))
+        assertFalse(ReadingYearsLayout.isTap(now = 1_350, lastChange = 1_000))
+        assertTrue(ReadingYearsLayout.isTap(now = 1_351, lastChange = 1_000))
+    }
+
+    @Test
     fun `a year is as tall as its rows and the gaps between them`() {
         assertEquals(0f, ReadingYearsLayout.gridHeight(0, 5, 40f, 6f), 0f)
         assertEquals(60f, ReadingYearsLayout.gridHeight(5, 5, 40f, 6f), 0f)

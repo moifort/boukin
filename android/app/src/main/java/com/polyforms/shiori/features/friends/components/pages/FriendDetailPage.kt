@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import androidx.compose.runtime.remember
+import com.polyforms.shiori.features.home.components.organisms.foldsEnlargedYearOnTap
+import com.polyforms.shiori.features.home.components.organisms.EnlargedYearPageTaps
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -138,8 +141,9 @@ private fun Content(
     send: (FriendAction) -> Unit,
 ) {
     val scroll = rememberScrollState()
+    val taps = remember { EnlargedYearPageTaps() }
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = pageEndRoom() + 32.dp),
+        Modifier.fillMaxSize().foldsEnlargedYearOnTap(taps).verticalScroll(scroll).padding(bottom = pageEndRoom() + 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -171,7 +175,7 @@ private fun Content(
         statistics?.let {
             // Show four years before « Voir plus » unfolds the rest.
             Box(Modifier.padding(top = 10.dp)) {
-                StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.YEARS), firstYears = 4, scroll = scroll, shownEnlargedYear = shownEnlargedYear)
+                StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.YEARS), firstYears = 4, scroll = scroll, pageTaps = taps, shownEnlargedYear = shownEnlargedYear)
             }
         }
     }
