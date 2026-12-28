@@ -1,5 +1,7 @@
 package com.polyforms.shiori.shared.components.molecules
 
+import com.polyforms.shiori.shared.components.atoms.OutlinedTag
+import com.polyforms.shiori.shared.components.styles.ultraThinDark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +22,6 @@ import com.polyforms.shiori.shared.components.styles.Shiori
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 
 /**
@@ -29,7 +30,16 @@ import com.polyforms.shiori.PreviewSurface
  * beside it, black in light mode.
  */
 @Composable
-fun ReleaseDateBadge(date: String, onGlass: Boolean = false, ink: Color = Color.White) {
+fun ReleaseDateBadge(
+    date: String,
+    onGlass: Boolean = false,
+    ink: Color = Color.White,
+    /**
+     * Over a cover drawn sharp rather than a card's blurred colours: the print is veiled dark behind
+     * the day, as [OutlinedTag] does, where a pale glass let it show through.
+     */
+    isOnCover: Boolean = false,
+) {
     val parts = date.split("-").mapNotNull { it.toIntOrNull() }
     fun month(n: Int) = if (onGlass) ReleaseDateText.clippedMonths.getOrElse(n - 1) { "" } else ReleaseDateText.shortMonth(n)
     val top = when (parts.size) {
@@ -49,7 +59,7 @@ fun ReleaseDateBadge(date: String, onGlass: Boolean = false, ink: Color = Color.
             .size(48.dp)
             .semantics { contentDescription = ReleaseDateText.phrase(date) }
             .then(
-                if (onGlass) Modifier.background(Color.White.copy(alpha = 0.15f), shape).border(1.dp, ink, shape)
+                if (onGlass) Modifier.then(if (isOnCover) Modifier.ultraThinDark(shape) else Modifier.background(Color.White.copy(alpha = 0.15f), shape)).border(1.dp, ink, shape)
                 else Modifier.border(1.dp, colors.quaternaryLabel, shape),
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -75,5 +85,10 @@ fun ReleaseDateBadge(date: String, onGlass: Boolean = false, ink: Color = Color.
 @Preview(showBackground = true)
 @Composable
 private fun ReleaseDateBadgePreview() = PreviewSurface {
-    Row(Modifier.padding(16.dp)) { ReleaseDateBadge(java.time.LocalDate.now().plusDays(4).toString()) }
+    val day = java.time.LocalDate.now().plusDays(4).toString()
+    Row(Modifier.background(Color.Gray).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ReleaseDateBadge(day)
+        ReleaseDateBadge(day, onGlass = true)
+        ReleaseDateBadge(day, onGlass = true, isOnCover = true)
+    }
 }
