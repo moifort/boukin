@@ -221,7 +221,7 @@ fun UnownedBookPage(
     var hidden by remember { mutableStateOf(false) }
     val hiddenTick = HiddenTick(hidden) { hidden = it }
     // To come, unless its store says it is out: an edition out may carry no date, or only its year.
-    val isUpcoming = isOut?.let { !it } ?: (releaseDate?.let { ReleaseDateText.isUpcoming(it) } ?: true)
+    val isUpcoming = isReleaseUpcoming(releaseDate, isOut)
     // The "+", once the book is out, or while it is to come where the page asks for the wish list
     // alone (its menu still takes every format when `onAddInFormat` is given): whether it is on the
     // pile already.
@@ -336,11 +336,11 @@ fun UnownedBookPage(
                 book,
                 state = state,
                 stateTag = stateTag,
+                publisherTag = publisherTagOf(book.publisher, releaseDate, isOut, stateTag),
                 storeTag = if (isUnsoldRecording && storeAnswer == StoreAnswer.ANSWERED) L("Pas sur Audible") else null,
                 isOnWishlist = awaited != null && !isTaken,
                 showsLength = false,
-                // The day pinned in the corner, to come or out within the year.
-                releaseDate = releaseDate?.takeIf { isUpcoming || ReleaseDateText.isRecentDay(it) },
+                releaseDate = leafDay(releaseDate, isUpcoming),
                 countdown = if (isUpcoming) releaseDate?.let { ReleaseDateText.countdown(it) } else null,
             ) {
                 // No row at all when nothing is in it: an edition awaited and not announced, with no store yet, leaves the saga right under the hero.
@@ -490,6 +490,21 @@ internal fun unownedAddSections(
         awaitable = awaitable,
         takesEveryFormat = everyFormat,
     )
+}
+
+private fun isReleaseUpcoming(date: String?, isOut: Boolean?): Boolean =
+    isOut?.let { !it } ?: (date?.let { ReleaseDateText.isUpcoming(it) } ?: true)
+
+/** The day on the calendar leaf, to come or out within the year. The leaf holds no year: an older day stays in the facts. */
+private fun leafDay(date: String?, isUpcoming: Boolean): String? = date?.takeIf { isUpcoming || ReleaseDateText.isRecentDay(it) }
+
+/**
+ * Who publishes it, tagged while it is news: announced, dated or not, and as long as its day is on
+ * the leaf. Nothing while no edition is announced: the publisher known would be the original's.
+ */
+internal fun publisherTagOf(publisher: String?, date: String?, isOut: Boolean?, stateTag: String?): String? {
+    val isUpcoming = isReleaseUpcoming(date, isOut)
+    return publisher?.takeIf { stateTag == null && (isUpcoming || leafDay(date, isUpcoming) != null) }
 }
 
 private enum class Lead { STORE, SEARCH, AWAITED, ADD, BELL }
