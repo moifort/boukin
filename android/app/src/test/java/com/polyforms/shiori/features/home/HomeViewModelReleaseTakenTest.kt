@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.home
 
+import kotlinx.coroutines.yield
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.CompletableDeferred
 import com.polyforms.shiori.features.friends.ReceivedRecommendation
 import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
 import java.net.UnknownHostException
@@ -124,6 +128,68 @@ class HomeViewModelReleaseTakenTest {
         assertTrue(viewModel.take(awaited, null))
         assertEquals(listOf("stop ${edition.id}"), calls)
         assertFalse(viewModel.take(news(null), RecommendationTake.Wish(ReleaseFormat.BOOK)))
+    }
+
+    @Test
+    fun `a reload asked during a load waits for it and asks again`() = runBlocking {
+        var asked = 0
+        val answered = CompletableDeferred<Unit>()
+        val base = client()
+        val viewModel = HomeViewModel(
+            object : HomeClient by base {
+                override suspend fun dashboard(): Dashboard {
+                    asked += 1
+                    answered.await()
+                    return base.dashboard()
+                }
+            },
+            scope = this,
+            caching = false,
+        )
+        val onReturn = launch { viewModel.load() }
+        while (asked == 0) yield()
+        // Whoever resumes first finds the load over.
+        val pull = launch {
+            viewModel.load()
+            assertFalse(viewModel.isLoading)
+        }
+        yield()
+        answered.complete(Unit)
+        pull.join()
+        onReturn.join()
+
+        assertEquals(2, asked)
+        assertFalse(viewModel.isLoading)
+    }
+
+    @Test
+    fun `a load outlives whoever started it`() = runBlocking {
+        var asked = 0
+        val answered = CompletableDeferred<Unit>()
+        val base = client()
+        val viewModel = HomeViewModel(
+            object : HomeClient by base {
+                override suspend fun dashboard(): Dashboard {
+                    asked += 1
+                    answered.await()
+                    return base.dashboard()
+                }
+            },
+            scope = this,
+            caching = false,
+        )
+        val left = launch { viewModel.load() }
+        while (asked == 0) yield()
+        left.cancelAndJoin()
+
+        // Still on its way: asked again, it is joined rather than doubled.
+        assertTrue(viewModel.isLoading)
+        val back = launch { viewModel.load() }
+        yield()
+        assertEquals(1, asked)
+        answered.complete(Unit)
+        back.join()
+        assertEquals(2, asked)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home
 
+import kotlinx.coroutines.CoroutineStart
 import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
 import com.polyforms.shiori.shared.keeping
 import com.polyforms.shiori.features.friends.CopiedStatus
@@ -158,19 +159,23 @@ class HomeViewModel(
             return
         }
         isLoading = true
-        val task = scope.async {
-            do {
-                reloadAsked = false
-                refresh()
-            } while (reloadAsked)
+        // Lazy: known as the load on its way before its first line runs.
+        val task = scope.async(start = CoroutineStart.LAZY) {
+            try {
+                do {
+                    reloadAsked = false
+                    refresh()
+                } while (reloadAsked)
+            } finally {
+                // Cleared here, in one go with the last check: whoever waits on the task may resume
+                // before the one that started it, and the one that started it may leave first.
+                loading = null
+                isLoading = false
+            }
         }
         loading = task
-        try {
-            task.await()
-        } finally {
-            loading = null
-            isLoading = false
-        }
+        task.start()
+        task.await()
     }
 
     private suspend fun refresh() = coroutineScope {
