@@ -53,6 +53,8 @@ final class BookViewModel {
 
     /// What the page offers to await in the app's language, and what it awaits.
     private(set) var offer = EditionOffer()
+    /// Sent to a friend from its page: the hero's paper plane fills.
+    var hasRecommended = false
     /// The volumes of its saga, held or lacking, for the row on its page.
     /// How many volumes of the saga the reader holds, as the row has them.
     var ownedVolumeCount: Int {

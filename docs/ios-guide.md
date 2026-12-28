@@ -159,6 +159,12 @@ the reader home.
   the detail column draw a Close button, a pushed screen leaves it to Back. A screen reads it
   for both the button and its own `dismiss()`; a plain `navigationDestination` or link marks
   its destination `.closesAsPushed()`.
+- **A book page can be put away** (`Features/Book/BookPageDesk.swift`): its cover floats over the
+  app and a tap takes the page up again, three at most. A new book page puts
+  `PutAwayToolbarItem()` first of its trailing buttons, and its screen applies
+  `.putsAway(id, cover:)` right on the page, before the screens it pushes, handing over a screen
+  built anew around the same view model: never a copy of `self`, whose environment stays the old
+  one's. Whatever the opener's model holds for that page must outlive the page's pop.
 - **Sheets are for tasks** — editing, rating, a note, a scan, the search, the settings, an
   alert's options — and for nothing a reader merely opens.
 

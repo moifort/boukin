@@ -21189,6 +21189,22 @@
         }
       }
     },
+    "Voir la fiche (livre)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir la fiche"
+          }
+        }
+      }
+    },
     "Voir la fiche de %@" : {
       "localizations" : {
         "en" : {

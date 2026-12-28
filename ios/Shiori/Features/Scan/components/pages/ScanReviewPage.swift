@@ -418,7 +418,7 @@ struct ScanReviewPage: View {
         .toolbar {
             ToolbarItemGroup(placement: .confirmingAction) {
                 if leadsScan {
-                    ToolbarIconButton(title: "Réduire la fiche", systemImage: "pip") {
+                    ToolbarIconButton(title: "Réduire la fiche", systemImage: PutAwayToolbarItem.symbol) {
                         Task { await onAction(.putAway) }
                     }
                     .accessibilityIdentifier("review-put-away")

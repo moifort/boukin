@@ -36,6 +36,8 @@ final class ScanSession: Identifiable {
     /// The review waits as a floating cover: a refusal met meanwhile is kept
     /// for the reader's return.
     var isPutAway = false
+    /// When it last came to the front, which orders the floating covers.
+    var frontedAt = Date.now
     /// Set as the pass begins, so taking it up again analyses nothing twice.
     @ObservationIgnored var hasBegun = false
     @ObservationIgnored private var edits: ScanReviewEdits?

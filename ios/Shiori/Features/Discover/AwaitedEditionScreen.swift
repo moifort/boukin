@@ -36,6 +36,17 @@ struct AwaitedEditionScreen: View {
         _viewModel = State(initialValue: AwaitedEditionViewModel(edition: edition, client: client))
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        // Its opener may be gone by then: the page gives the edition up itself.
+        onStop = nil
+        coverClient = page.coverClient
+        _portrait = State(initialValue: page.portrait)
+        _viewModel = State(initialValue: page.viewModel)
+    }
+
     var body: some View {
         AwaitedEditionPage(
             edition: viewModel.edition,
@@ -79,6 +90,7 @@ struct AwaitedEditionScreen: View {
                 openedRecommender = recommender.resolved(among: Recommender.friendsKept)
             }
         }
+        .putsAway("awaited-\(viewModel.edition.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .opensRecommender($openedRecommender, portrait: portrait)
         .task { await portrait.load(name: viewModel.edition.recommender?.accountName) }
         .task { known?.recognize([viewModel.edition.recommendedBy]) }

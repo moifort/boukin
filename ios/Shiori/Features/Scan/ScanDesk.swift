@@ -71,6 +71,7 @@ final class ScanDesk {
         guard let session = open, session.id == id else { return false }
         if session.isReviewing {
             session.isPutAway = true
+            session.frontedAt = .now
             paused.insert(session, at: 0)
         }
         open = nil
@@ -82,6 +83,7 @@ final class ScanDesk {
         guard open == nil, let index = paused.firstIndex(where: { $0.id == id }) else { return }
         let session = paused.remove(at: index)
         session.isPutAway = false
+        session.frontedAt = .now
         open = session
     }
 

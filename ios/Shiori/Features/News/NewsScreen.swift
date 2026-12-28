@@ -16,6 +16,8 @@ struct NewsScreen: View {
         self.onShowFriend = onShowFriend
     }
 
+    @Environment(BookPageDesk.self) private var pages: BookPageDesk?
+
     var body: some View {
         DetailSplit(item: $detail) {
             NewsPage(
@@ -30,19 +32,19 @@ struct NewsScreen: View {
             .pushesPlayerBook()
             // Left for another tab or a page pushed over it: the books taken
             // leave while out of sight.
-            .onDisappear { viewModel.leaveTaken(but: openedRecording) }
+            .onDisappear { viewModel.leaveTaken(but: isRecordingOpen) }
         } detail: { detail in
             detailContent(detail)
         }
-        .task { await viewModel.loadOnAppear() }
+        .task { await viewModel.loadOnAppear(but: isRecordingOpen) }
         .reloadsOnDataChange { await viewModel.load() }
         .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
     }
 
-    /// The recording's page acts through this screen's model.
-    private var openedRecording: String? {
-        if case let .recording(card, _) = detail { return card.key }
-        return nil
+    /// The recording's page acts through this screen's model, put away too.
+    private func isRecordingOpen(_ key: String) -> Bool {
+        if case let .recording(card, _) = detail, card.key == key { return true }
+        return pages?.holds("page-recording-\(key)") == true
     }
 
     @ViewBuilder
@@ -74,8 +76,7 @@ struct NewsScreen: View {
             NarratedRecordingScreen(
                 card: card,
                 news: news,
-                isWished: viewModel.wished.contains(card.key),
-                wishes: viewModel.wished,
+                wishes: { viewModel.wished },
                 onAction: handle
             )
         }

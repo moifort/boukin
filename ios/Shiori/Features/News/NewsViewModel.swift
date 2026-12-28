@@ -205,13 +205,13 @@ final class NewsViewModel {
 
     /// Each visit lights the rings of who moved since the last one, and lets
     /// the cards turned down or taken on the last one go.
-    func loadOnAppear() async {
+    func loadOnAppear(but isOpen: (String) -> Bool = { _ in false }) async {
         markFriendsSeen()
         if !wished.turnedDown.isEmpty {
             dismissed.formUnion(wished.turnedDown)
             wished.forgetTurnedDown()
         }
-        leaveTaken()
+        leaveTaken(but: isOpen)
         // The cards touched on the last visit go, and the server is asked
         // whether their news, or they again, take the place.
         let hadCards = !heldCards.isEmpty
@@ -526,8 +526,8 @@ final class NewsViewModel {
 
     /// The page left: the cards of the books taken go with the visit, but the
     /// one whose own page opened, which still says and undoes the choice.
-    func leaveTaken(but opened: String? = nil) {
-        for key in wished.takenHere where key != opened {
+    func leaveTaken(but isOpen: (String) -> Bool) {
+        for key in wished.takenHere where !isOpen(key) {
             leave(key)
             dismissed.insert(key)
         }

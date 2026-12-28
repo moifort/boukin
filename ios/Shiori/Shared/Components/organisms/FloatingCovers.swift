@@ -20,6 +20,9 @@ struct FloatingCovers: View {
         let cover: Book
         let caption: String
         var mark: Mark = .none
+        /// Off, the line is only said by VoiceOver: a page put away is its
+        /// cover alone, as a video in picture in picture.
+        var showsCaption = true
         /// Whether a swipe takes it away.
         var isDismissable = true
     }
@@ -70,7 +73,7 @@ private struct FloatingCover: View {
             PosterCover(
                 book: item.cover,
                 label: PosterLabel(
-                    caption: item.caption,
+                    caption: item.showsCaption ? item.caption : "",
                     dimming: item.mark == .none ? 0.12 : 0.4,
                     captionLines: item.mark == .added ? 2 : 1
                 ),
@@ -164,6 +167,10 @@ private struct ZoomSource: ViewModifier {
     }
     HStack(spacing: 24) {
         FloatingCovers(items: [item("a", "À vérifier", .none)], onTap: { _ in }, onDismiss: { _ in })
+        FloatingCovers(
+            items: [.init(id: "f", cover: .preview, caption: "Voir la fiche", showsCaption: false)],
+            onTap: { _ in }, onDismiss: { _ in }
+        )
         FloatingCovers(items: [item("b", "Dans la bibliothèque", .added)], onTap: { _ in }, onDismiss: { _ in })
         FloatingCovers(
             items: [item("c", "Réessayer", .failed), item("d", "Recherche…", .working), item("e", "À vérifier", .none)],

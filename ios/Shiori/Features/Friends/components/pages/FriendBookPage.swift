@@ -106,6 +106,7 @@ struct FriendBookPage: View {
         .heroBarEdge()
         .background(Color(.systemGroupedBackground))
         .toolbar {
+            PutAwayToolbarItem(standsApart: true)
             // Whose book it is, in the bar beside the close button rather than
             // over the cover: the bar's own glass, at its buttons' height.
             ToolbarItem(placement: .topBarTrailing) {

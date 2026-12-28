@@ -75,6 +75,7 @@ struct SuggestionPage: View {
                     ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) { act(.close) }
                 }
             }
+            PutAwayToolbarItem()
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(
                     onChooseCover: { act(.chooseCover) },

@@ -34,6 +34,16 @@ struct FriendWishScreen: View {
         ))
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        coverClient = page.coverClient
+        friendAvatar = page.friendAvatar
+        friendId = page.friendId
+        _viewModel = State(initialValue: page.viewModel)
+    }
+
     var body: some View {
         FriendWishPage(
             wish: viewModel.wish,
@@ -62,6 +72,7 @@ struct FriendWishScreen: View {
             },
             onChooseCover: { choosesCover = true }
         )
+        .putsAway("friend-wish-\(friendId)-\(viewModel.wish.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .pushesDetail(item: $openFriend) { friend in
             FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
         }

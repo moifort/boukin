@@ -188,6 +188,7 @@ struct UnownedBookPage: View {
                     ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onClose)
                 }
             }
+            PutAwayToolbarItem()
             // Always there: « Signaler une erreur » holds for every book page.
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(

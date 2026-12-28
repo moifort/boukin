@@ -6,8 +6,8 @@ import SwiftUI
 struct NarratedRecordingScreen: View {
     let card: NewsCard
     let news: NarratorNews
-    var isWished = false
-    var wishes: NewsWishes = []
+    /// Read as the page draws: put away, it still follows what is wished.
+    var wishes: () -> NewsWishes = { [] }
     var coverClient: ReleaseCoverClient = .live
     let onAction: (NewsAction) async -> Void
 
@@ -15,16 +15,26 @@ struct NarratedRecordingScreen: View {
     /// The cover picked here, drawn at once.
     @State private var drawnCover: URL?
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private var asItStands: Self {
+        var page = Self(card: card, news: news, wishes: wishes, coverClient: coverClient, onAction: onAction)
+        page._drawnCover = State(initialValue: drawnCover)
+        return page
+    }
+
     var body: some View {
         NarratedRecordingPage(
             card: card,
             news: news,
-            isWished: isWished,
-            wishes: wishes,
+            isWished: wishes().contains(card.key),
+            wishes: wishes(),
             onChooseCover: { choosesCover = true },
             drawnCover: drawnCover,
             onAction: onAction
         )
+        .putsAway("recording-\(card.key)", cover: recording) { asItStands }
         .editionCoverPicker(
             isPresented: $choosesCover,
             book: recording,

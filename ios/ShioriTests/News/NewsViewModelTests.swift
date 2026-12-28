@@ -498,6 +498,17 @@ struct NewsViewModelTests {
         #expect(viewModel.dismissed.contains(card.key))
     }
 
+    @Test func aCardWhosePageIsPutAwayStaysTakenOnTheNextVisit() async {
+        let viewModel = NewsViewModel(client: .preview, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.wish(card)
+        await viewModel.loadOnAppear(but: { $0 == card.key })
+
+        #expect(viewModel.wished.isTakenHere(card))
+        #expect(!viewModel.dismissed.contains(card.key))
+    }
+
     @Test func aWishRefusedAfterItsCardLeftBringsItBack() async {
         // The server answers when told to: a delay would race a loaded machine.
         let (answers, answer) = AsyncStream<Void>.makeStream()
