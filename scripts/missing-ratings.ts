@@ -44,6 +44,7 @@ const response = await fetch(
 )
 if (!response.ok) throw new Error(`books: Firestore answered ${response.status}`)
 const rows = (await response.json()) as Row[]
+if (rows.some(({ error }) => error)) throw new Error('books: Firestore stopped before the end')
 
 type Missing = { book: RatedBook; isbns: Set<string>; holders: number }
 const missing = new Map<string, Missing>()
@@ -82,7 +83,7 @@ const byIsbn = async ({
     const results = await searchGoodreads(isbn)
     if (results === 'unreachable') return results
     const [edition] = writtenBy(results, book.author)
-    if (edition) return { stars: edition.stars, count: edition.count }
+    if (edition) return { stars: edition.stars, count: edition.count, source: 'goodreads' }
   }
   return undefined
 }

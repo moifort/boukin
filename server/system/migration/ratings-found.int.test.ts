@@ -5,8 +5,8 @@ mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
 const { writeRatingsFound } = await import('~/system/migration/ratings-found')
 
-const found = { stars: 4.5, count: 1_200_000 }
-const heard = { stars: 4.9, count: 319_399 }
+const found = { stars: 4.5, count: 1_200_000, source: 'goodreads' as const }
+const heard = { stars: 4.9, count: 319_399, source: 'audible' as const }
 const kept = { stars: 4.7, count: 290_159 }
 const key = 'project-hail-mary--andy-weir--en'
 const hailMary = { title: 'Project Hail Mary', authors: ['Andy Weir'], language: 'en' }

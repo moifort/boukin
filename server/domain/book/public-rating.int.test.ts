@@ -46,14 +46,17 @@ describe("a book's public rating", () => {
     expect(await BookUseCase.publicRatingOf(reader, book.id)).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
     expect(await BookUseCase.publicRatingOf(reader, book.id)).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
     expect((await BookQuery.byId(reader, book.id))?.publicRating).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
     // Goodreads' two searches, then Amazon's.
     expect(fetched).toHaveBeenCalledTimes(3)
@@ -68,7 +71,7 @@ describe("a book's public rating", () => {
 
     const book = await BookUseCase.add(reader, { ...hailMary, format: 'book' })
 
-    expect(book.publicRating).toEqual({ stars: 4.7, count: 290_159 })
+    expect(book.publicRating).toEqual({ stars: 4.7, count: 290_159, source: 'amazon' })
   })
 
   test('is never asked of a store when a book is added', async () => {

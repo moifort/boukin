@@ -25,6 +25,7 @@ import type {
   PublicRating,
   RatedBook,
   RatingLookup,
+  RatingSource,
   SearchedBook,
 } from '~/domain/public-rating/types'
 
@@ -60,7 +61,10 @@ export namespace PublicRatingUseCase {
     // Whether a source that might rate the book could not be asked.
     let missed = false
     // The first source to rate the book, asked one after the other.
-    const firstRating = async (searches: (() => Promise<SearchedBook[] | 'unreachable'>)[]) => {
+    const firstRating = async (
+      source: RatingSource,
+      searches: (() => Promise<SearchedBook[] | 'unreachable'>)[],
+    ): Promise<PublicRating | undefined> => {
       for (const search of searches) {
         const results = await search()
         if (results === 'unreachable') {
@@ -68,13 +72,14 @@ export namespace PublicRatingUseCase {
           continue
         }
         const rating = mostRatedOf(results, book.title)
-        if (rating) return rating
+        if (rating) return { ...rating, source }
       }
       return undefined
     }
 
     const listeners = book.audio
       ? await firstRating(
+          'audible',
           [...new Set([audibleOf(book.language), FALLBACK_AUDIBLE])].flatMap((domain) =>
             words.map((each) => () => searchAudible(domain, each, book.language)),
           ),
@@ -82,10 +87,11 @@ export namespace PublicRatingUseCase {
       : undefined
     if (listeners) return { key, lookedUpAt: now, rating: listeners }
 
-    const goodreads = await firstRating([() => onGoodreads(book)])
+    const goodreads = await firstRating('goodreads', [() => onGoodreads(book)])
     if (goodreads && isRatedByEnough(goodreads)) return { key, lookedUpAt: now, rating: goodreads }
 
     const amazon = await firstRating(
+      'amazon',
       [...new Set([storeOf(book.language), FALLBACK_STORE])].flatMap((store) =>
         words.map((each) => () => searchAmazon(store, each)),
       ),

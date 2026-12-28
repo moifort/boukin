@@ -7,7 +7,11 @@ import type { BookLanguage } from '~/domain/book/types'
 export type PublicRating = {
   stars: number
   count: number
+  /** Whose readers rated it: what its line shows the logo of. */
+  source?: RatingSource
 }
+
+export type RatingSource = 'goodreads' | 'amazon' | 'audible'
 
 /** One book as a search names it: its title and first author, in the language
  *  whose store is asked. The original's when the page knows it, so a

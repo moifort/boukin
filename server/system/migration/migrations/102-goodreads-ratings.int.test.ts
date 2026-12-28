@@ -12,7 +12,7 @@ mock.module('~/system/migration/migrations/102-goodreads-ratings.data', () => ({
 const { goodreadsRatings } = await import('~/system/migration/migrations/102-goodreads-ratings')
 
 const amazon = { stars: 4.7, count: 290_159 }
-const goodreads = { stars: 4.5, count: 1_200_000 }
+const goodreads = { stars: 4.5, count: 1_200_000, source: 'goodreads' }
 const hailMary = { title: 'Project Hail Mary', authors: ['Andy Weir'], language: 'en' }
 
 let fake = resetFakeFirestore()
@@ -56,19 +56,50 @@ describe('migration 102: Goodreads ratings', () => {
     )
   })
 
-  test('leaves Amazon’s where Goodreads rates no such book', async () => {
+  test('signs Amazon’s where Goodreads rates no such book', async () => {
     book('g', { title: 'Gaston', authors: ['Franquin'], language: 'fr', publicRating: amazon })
     lookup('gaston--franquin--fr', amazon)
 
-    expect(await migrate()).toEqual({ ok: true, transformed: 0 })
+    expect(await migrate()).toEqual({ ok: true, transformed: 2 })
 
-    expect(fake.data('books', 'g')?.publicRating).toEqual(amazon)
-    expect(fake.data('public-ratings', 'gaston--franquin--fr')?.rating).toEqual(amazon)
+    const signed = { ...amazon, source: 'amazon' }
+    expect(fake.data('books', 'g')?.publicRating).toEqual(signed)
+    expect(fake.data('public-ratings', 'gaston--franquin--fr')?.rating).toEqual(signed)
   })
 
-  test('leaves a recording its listeners’ rating', async () => {
+  test('leaves an imported recording its listeners’ rating, signed by Audible', async () => {
+    const heard = { stars: 4.9, count: 319_399 }
+    book('r', { ...hailMary, format: 'audiobook', audibleAsin: 'B08G9PRS1K', publicRating: heard })
+
+    expect(await migrate()).toEqual({ ok: true, transformed: 1 })
+
+    expect(fake.data('books', 'r')?.publicRating).toEqual({ ...heard, source: 'audible' })
+  })
+
+  test('forgets the rating of any other recording, whose source nothing tells', async () => {
     book('r', { ...hailMary, format: 'audiobook', publicRating: amazon })
     lookup('project-hail-mary--andy-weir--en--audio', amazon)
+
+    expect(await migrate()).toEqual({ ok: true, transformed: 2 })
+
+    expect(fake.data('books', 'r')).not.toHaveProperty('publicRating')
+    expect(fake.data('public-ratings', 'project-hail-mary--andy-weir--en--audio')).toBeNull()
+  })
+
+  test('forgets that nobody rated a recording Goodreads was never asked of', async () => {
+    lookup('artemis--andy-weir--en--audio')
+
+    await migrate()
+
+    expect(fake.data('public-ratings', 'artemis--andy-weir--en--audio')).toBeNull()
+  })
+
+  test('leaves the ratings that name their source, found since the deploy', async () => {
+    const found = { stars: 4.2, count: 900, source: 'goodreads' }
+    book('n', { title: 'Artemis', authors: ['Andy Weir'], language: 'en', publicRating: found })
+    book('r', { ...hailMary, format: 'audiobook', publicRating: found })
+    lookup('artemis--andy-weir--en', found)
+    lookup('project-hail-mary--andy-weir--en--audio', found)
 
     expect(await migrate()).toEqual({ ok: true, transformed: 0 })
   })
@@ -104,6 +135,10 @@ describe('migration 102: Goodreads ratings', () => {
   test('a second run writes nothing', async () => {
     book('a', { ...hailMary, publicRating: amazon })
     book('n', { title: 'Artemis', authors: ['Andy Weir'], language: 'en', publicRating: amazon })
+    book('g', { title: 'Gaston', authors: ['Franquin'], language: 'fr', publicRating: amazon })
+    book('r', { ...hailMary, format: 'audiobook', audibleAsin: 'B1', publicRating: amazon })
+    lookup('project-hail-mary--andy-weir--en', amazon)
+    lookup('gaston--franquin--fr', amazon)
     lookup('artemis--andy-weir--en', amazon)
     await migrate()
 

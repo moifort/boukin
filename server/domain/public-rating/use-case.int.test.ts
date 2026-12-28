@@ -62,6 +62,7 @@ describe('what readers make of a book', () => {
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
       stars: 4.5,
       count: 1_200_000,
+      source: 'goodreads',
     })
     expect(fetched.mock.calls.map(([url]) => new URL(String(url)).hostname)).toEqual([
       'www.goodreads.com',
@@ -78,6 +79,7 @@ describe('what readers make of a book', () => {
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
   })
 
@@ -97,6 +99,7 @@ describe('what readers make of a book', () => {
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
       stars: 4.5,
       count: 1_200_000,
+      source: 'goodreads',
     })
   })
 
@@ -124,11 +127,16 @@ describe('what readers make of a book', () => {
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
 
     resetFakeFirestore()
     stores({ 'goodreads.com': few, 'amazon.com': page('Artemis', '4.2', '429') })
-    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({ stars: 3, count: 2 })
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+      stars: 3,
+      count: 2,
+      source: 'goodreads',
+    })
   })
 
   test('is the most rated edition the store of its language lists', async () => {
@@ -137,6 +145,7 @@ describe('what readers make of a book', () => {
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
   })
 
@@ -157,7 +166,7 @@ describe('what readers make of a book', () => {
         { title: 'Gagner la guerre', author: 'Jean-Philippe Jaworski', language: 'fr' },
         day(1),
       ),
-    ).toEqual({ stars: 4.6, count: 1_615 })
+    ).toEqual({ stars: 4.6, count: 1_615, source: 'amazon' })
   })
 
   // A store that could not be asked says nothing of the book: it is asked
@@ -173,6 +182,7 @@ describe('what readers make of a book', () => {
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(2))).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
   })
 
@@ -213,11 +223,13 @@ describe('what readers make of a book', () => {
       expect(await PublicRatingUseCase.ratingOf(recording, day(1))).toEqual({
         stars: 4.9,
         count: 319_399,
+        source: 'audible',
       })
       // The book keeps Amazon's readers: two questions, two lookups.
       expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
         stars: 4.7,
         count: 290_159,
+        source: 'amazon',
       })
     })
 
@@ -238,7 +250,7 @@ describe('what readers make of a book', () => {
         day(1),
       )
 
-      expect(rating).toEqual({ stars: 4.9, count: 319_399 })
+      expect(rating).toEqual({ stars: 4.9, count: 319_399, source: 'audible' })
       expect(searched).toEqual([
         'Project Hail Mary: A Novel Andy Weir',
         'Project Hail Mary Andy Weir',
@@ -251,7 +263,11 @@ describe('what readers make of a book', () => {
         'goodreads.com': goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000]),
       })
 
-      expect((await PublicRatingUseCase.ratingOf(recording, day(1)))?.count).toBe(1_200_000)
+      expect(await PublicRatingUseCase.ratingOf(recording, day(1))).toEqual({
+        stars: 4.5,
+        count: 1_200_000,
+        source: 'goodreads',
+      })
     })
 
     test('is Amazon’s readers when neither Audible nor Goodreads answers for it', async () => {
@@ -263,6 +279,7 @@ describe('what readers make of a book', () => {
       expect(await PublicRatingUseCase.ratingOf(recording, day(1))).toEqual({
         stars: 4.7,
         count: 290_159,
+        source: 'amazon',
       })
     })
   })
