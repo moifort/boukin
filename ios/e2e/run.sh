@@ -218,8 +218,10 @@ log "Maestro exit $status"
 if [ $showcase = 0 ] && [ $explicit_flows = 0 ]; then
   maestro --device "$udid" test "$REPO/ios/e2e/flows/end" -e APP_ID=$APP_ID -e RESET=1 \
     --format junit --output "$RUN/junit-end.xml" --test-output-dir "$RUN/artifacts" \
-    >>"$RUN/maestro.log" 2>&1 || status=1
-  log "A deleted: exit $status"
+    >>"$RUN/maestro.log" 2>&1
+  end_status=$?
+  log "A deleted: exit $end_status"
+  [ $end_status -ne 0 ] && status=1
 fi
 crashes_after=$(ls ~/Library/Logs/DiagnosticReports/SpringBoard-*.ips 2>/dev/null | wc -l)
 [ "$crashes_after" -gt "$crashes_before" ] && log "warning: SpringBoard crashed during the run"
