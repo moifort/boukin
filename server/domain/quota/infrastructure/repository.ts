@@ -28,7 +28,7 @@ const cacheKey = (userId: UserId, month: QuotaMonth) => `quota:${userId}:${month
 const creditCacheKey = (userId: UserId) => `quota:credit:${userId}`
 
 // Memoized for the request: the scan checks the quota before calling Gemini and
-// records it after, and both must share the same single read.
+// takes it, and both must share the same single read.
 export const findBy = (userId: UserId, month: QuotaMonth): Promise<Quota> =>
   memoizedPerRequest(cacheKey(userId, month), async () => {
     const doc = await quotas().doc(quotaDocId(userId, month)).get()
@@ -62,6 +62,26 @@ export const spendOne = async (
   evictFromRequestCache(cacheKey(userId, month))
   evictFromRequestCache(creditCacheKey(userId))
   return debit
+}
+
+// Return one scan to the counter it was taken from. Increments, so a scan spent meanwhile
+// stands.
+export const handBackOne = async (
+  userId: UserId,
+  month: QuotaMonth,
+  debit: ScanDebit,
+): Promise<void> => {
+  const { FieldValue } = await import('firebase-admin/firestore')
+  if (debit.on === 'monthly')
+    await quotas()
+      .doc(quotaDocId(userId, month))
+      .set({ scans: FieldValue.increment(-1) }, { merge: true })
+  if (debit.on === 'credit')
+    await credits()
+      .doc(userId)
+      .set({ scans: FieldValue.increment(1) }, { merge: true })
+  evictFromRequestCache(cacheKey(userId, month))
+  evictFromRequestCache(creditCacheKey(userId))
 }
 
 // The scans the account was granted. Memoized for the same reason as the month's
