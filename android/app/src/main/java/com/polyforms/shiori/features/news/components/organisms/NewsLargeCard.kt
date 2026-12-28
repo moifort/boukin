@@ -220,9 +220,9 @@ fun NewsLargeCard(
  * The foot of a large card: "+ Ajouter", the one button every book page shares, and for a prize
  * or a discovery the closed eye. Its menu holds a section per format — the pile, the books read,
  * the wish list, the edition to await; the action chosen is said in its place, a second tap taking it
- * back. The eye turns the card black and white in one tap, « Masqué » draining until it leaves, in
+ * back. The eye turns the card black and white in one tap, « Masqué » filling until it leaves, in
  * the room "+ Ajouter" gave up; a second brings the colour back. A choice made of "+ Ajouter" does
- * the same the other way: the eye leaves, the capsule fills, then the card goes.
+ * the same: the eye leaves, the capsule fills, then the card goes.
  */
 @Composable
 fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishes = NewsWishes(), onAction: (NewsAction) -> Unit) {

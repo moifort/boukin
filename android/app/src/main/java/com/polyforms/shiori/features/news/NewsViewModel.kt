@@ -263,8 +263,8 @@ class NewsViewModel(
             moreOnServer = it.hasMore
             errorMessage = null
         }
-        // A card whose book was just taken or turned down keeps its place while its button fills or
-        // drains, though the server no longer offers the book.
+        // A card whose book was just taken or turned down keeps its place while its button
+        // fills, though the server no longer offers the book.
         val touched = wished.takenHere + wished.turnedDown
         fun <T> List<T>.keepingTouched(shown: List<T>, id: (T) -> String, key: (T) -> String): List<T> =
             keeping(shown.filter { key(it) in touched }, asIn = shown, id = id)
@@ -422,7 +422,7 @@ class NewsViewModel(
 
     /**
      * "Pas intéressé" from a card's eye: black and white at once, back in colour if refused. It
-     * leaves once its button has drained ([setHidden]), or when the reader comes back to the page
+     * leaves once its button has filled ([setHidden]), or when the reader comes back to the page
      * before that ([loadOnAppear]).
      */
     suspend fun dismiss(card: NewsCard) {

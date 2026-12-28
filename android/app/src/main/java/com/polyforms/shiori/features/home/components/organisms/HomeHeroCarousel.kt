@@ -740,7 +740,7 @@ private fun RowScope.ReleaseButtons(
             leaving = if (isLeaving) hiding else null,
         )
     }
-    // Pressed, it widens into « Masqué », whose fill drains until the release leaves; pressed again,
+    // Pressed, it widens into « Masqué », which the ink fills until the release leaves; pressed again,
     // the release comes back. Gone while a choice fills beside it: the release leaves anyway.
     AddMenuLeaving(!isLeaving) {
         ActionToggle(
