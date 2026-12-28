@@ -80,6 +80,7 @@ const shared = new Set([
   'public-ratings',
   'release-descriptions',
   'release-keys',
+  'release-summaries',
   'releases',
   'saga-watches',
   'scan-cache',

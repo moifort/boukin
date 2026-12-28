@@ -923,8 +923,8 @@ describe('the Découvrir tab', () => {
   test('works the tab out with a handful of documents when nothing is projected', async () => {
     await stock(reader)
     await DiscoveryUseCase.watchDueSagas(now)
-    // Warm `release-keys/current` once so the counts below reflect steady state.
-    await ReleaseQuery.sparseByKeys(['warm-1', 'warm-2'])
+    // Warm `release-summaries/current` once so the counts below reflect steady state.
+    await ReleaseQuery.viewOverlays(['warm-1', 'warm-2'])
     startFakeRequest()
     const before = { docs: fake.docReads, queries: fake.queryReads }
 

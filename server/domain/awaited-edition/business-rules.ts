@@ -203,6 +203,16 @@ export const watchedOnAudible = (watch: EditionWatch, today: string): EditionWat
   found: foundOnAudible(watch.found, watch.format, today),
 })
 
+/** A compact watch summary as a reader who wants Audible alone is shown it. */
+export const watchSummaryOnAudible = (
+  watch: Pick<EditionWatch, 'checkedAt' | 'found' | 'foundAt'>,
+  format: ReleaseFormat,
+  today: string,
+): Pick<EditionWatch, 'checkedAt' | 'found' | 'foundAt'> => ({
+  ...watch,
+  found: foundOnAudible(watch.found, format, today),
+})
+
 /** A release as a reader who wants Audible alone is shown it: see
  *  `foundOnAudible`. Applied to the view, once its description was judged by
  *  the day the recording came out. */
@@ -216,7 +226,7 @@ export const releaseOnAudible = (view: ReleaseView, today: string): ReleaseView 
 /** The recording a reader may wish for: none out elsewhere alone for the one
  *  who wants Audible alone, who awaits it instead. */
 export const recordingToWishFor = (
-  watch: EditionWatch | undefined,
+  watch: Pick<EditionWatch, 'found' | 'format'> | undefined,
   audibleOnly: boolean,
   today: string,
 ): FoundEdition | undefined =>

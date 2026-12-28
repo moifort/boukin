@@ -79,6 +79,15 @@ export type WatchSummary = {
   foundAt?: Date
 }
 
+/** The overlay fields `releaseViewOf` reads from a shared `releases` document
+ *  to render any list or card (`descriptions`, `chosenCover`, `translation`,
+ *  `series`), stored together in `release-overlays/current` so list screens
+ *  read one compact document instead of dozens to hundreds of `releases`. */
+export type ReleaseOverlay = Pick<
+  Release,
+  'descriptions' | 'chosenCover' | 'translation' | 'series'
+>
+
 /** The book as a catalogue lists it in a reader's language: the title its
  *  translation was published under, the cover of one of its printings, and
  *  the name its saga carries in that language. */

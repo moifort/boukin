@@ -107,7 +107,7 @@ export namespace WishUseCase {
   // A cover picked for its release is drawn on the wish too, as on its page.
   const asDrawn = async (wishes: Wish[], appLanguage: Language): Promise<Wish[]> => {
     const keyOf = (wish: Wish) => releaseIdentityOf(wish, appLanguage).key
-    const releases = await ReleaseQuery.sparseByKeys(wishes.map(keyOf))
+    const releases = await ReleaseQuery.viewOverlays(wishes.map(keyOf))
     return wishes.map((wish) => {
       const release = releases.get(keyOf(wish))
       const chosen = release?.chosenCover
