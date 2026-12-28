@@ -62,6 +62,25 @@ describe('the flows', () => {
     },
   )
 
+  // A page still sliding in shows its menu's button before the button takes a tap.
+  test.each(files.map((file) => [relative(FLOWS, file), file]))(
+    "%s waits for what the page shows between a tap and its menu's",
+    (_, file) => {
+      const { header, commands } = parse(file)
+      const steps = everyCommand([
+        ...(header.onFlowStart ?? []),
+        ...commands,
+        ...(header.onFlowComplete ?? []),
+      ]).filter(({ name }) => name !== 'takeScreenshot')
+      const isMenu = ({ name, value }: Used) => name === 'tapOn' && value === "Plus d'actions"
+      const unwaited = steps.filter((step, index) => {
+        const before = steps[index - 1]
+        return isMenu(step) && before && ['tapOn', 'back'].includes(before.name)
+      })
+      expect(unwaited).toEqual([])
+    },
+  )
+
   test('every journey is in the order once, and the order names nothing else', () => {
     const config = Bun.YAML.parse(readFileSync(join(FLOWS, 'config.yaml'), 'utf8')) as {
       executionOrder: { flowsOrder: string[] }
