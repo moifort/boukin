@@ -74,6 +74,7 @@ import type { WishOriginKind } from '~/domain/wish/types'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
+import { isSubscriptionRequired } from '~/system/subscriber-gate'
 import { slugify } from '~/utils/slug'
 
 const logger = createLogger('awaited-edition')
@@ -347,7 +348,9 @@ export namespace AwaitedEditionUseCase {
         watch = await lookUp(releaseIdentityOf(awaited), undefined, now, translated)
         if (lookup.mode === 'metered') await QuotaCommand.record(userId, lookup.plan)
       } catch (error) {
-        logger.warn('edition lookup failed', { error, watchKey })
+        // Refused by the gate, the edition stays awaited and nobody looked it up yet.
+        if (!isSubscriptionRequired(error))
+          logger.warn('edition lookup failed', { error, watchKey })
       }
     const [view] = await named(userId, [viewOf(awaited, watch, today, audibleOnly)])
     if (view.state !== 'available') return view

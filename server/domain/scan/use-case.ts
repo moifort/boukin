@@ -28,7 +28,7 @@ import type { BookTitle as BookTitleValue, PersonName, Plan, UserId } from '~/do
 import { freeSearchesLeft } from '~/system/gemini/free-searches'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
-import { isSubscriptionRequired } from '~/system/subscriber-gate'
+import { isSubscriptionRequired, isTestAccountRefused } from '~/system/subscriber-gate'
 import { mapWithAtMostInFlight } from '~/utils/concurrency'
 import { slugify } from '~/utils/slug'
 
@@ -399,8 +399,8 @@ const metered = async (
   }
 }
 
-/** A failed model call, reported: an error for Sentry, except a refusal for want of
- *  Premium, which is the gate working and is logged as information. */
+/** A failed model call, reported: an error for Sentry, except a refusal of the
+ *  subscriber gate, which is the gate working and is logged as information. */
 const reportFailure = (message: string, error: unknown, userId: UserId) => {
   if (isSubscriptionRequired(error)) logger.info('paid call refused', { userId, reason: message })
   else logger.error(message, { error, userId })
@@ -409,7 +409,7 @@ const reportFailure = (message: string, error: unknown, userId: UserId) => {
 /** What a reader is told of a model call that threw. Still logged by the
  *  caller: an empty credit is ours to top up, and Sentry is where we hear it. */
 const failureOf = (error: unknown, fallback: string): ModelFailure =>
-  isSpendCapReached(error)
+  isSpendCapReached(error) || isTestAccountRefused(error)
     ? 'ai-unavailable'
     : isSubscriptionRequired(error)
       ? 'premium-required'

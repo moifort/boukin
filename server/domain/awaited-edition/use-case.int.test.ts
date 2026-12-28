@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
+import * as Sentry from '@sentry/bun'
 import type { BookId } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
 import { SpendCapReached } from '~/system/gemini/spend-cap'
+import { TestAccountRefused } from '~/system/subscriber-gate'
 import {
   fakeDb,
   type FakeFirestore,
@@ -61,6 +63,8 @@ const prompts: string[] = []
 let answers: Record<string, unknown> = {}
 /** Set, every call is asked and refused: the Gemini credit is spent. */
 let capped = false
+/** Set, the gate refuses the caller, a test account. */
+let refused = false
 /** Whether the month's free Google searches last: other suites stub it too. */
 let freeSearches = true
 mock.module('~/system/gemini/free-searches', () => ({ freeSearchesLeft: async () => freeSearches }))
@@ -70,6 +74,7 @@ mock.module('~/system/gemini', () => ({
     const title = parts[0]?.text.match(/« ([^»]+) »/)?.[1] ?? '?'
     asked.push(`${title} (${parts[0]?.text.includes('livre audio') ? 'audio' : 'livre'})`)
     prompts.push(parts[0]?.text ?? '')
+    if (refused) throw new TestAccountRefused()
     if (capped) throw new SpendCapReached('prepaid-credits')
     return {
       usage: { promptTokens: 1, outputTokens: 1, thinkingTokens: 0, searches: 1 },
@@ -175,6 +180,7 @@ beforeEach(() => {
   titledAsked.length = 0
   editions = {}
   capped = false
+  refused = false
   freeSearches = true
   catalogueAsked.length = 0
   onAppleBooks = {}
@@ -204,6 +210,28 @@ describe('awaiting a book of one’s own', () => {
       watched: true,
       found: { title: 'Vent et vérité', date: '2027-03-12' },
     })
+  })
+
+  test('is kept for a test account the search is refused to, and searched for the next reader', async () => {
+    const reported = spyOn(Sentry, 'captureException')
+    refused = true
+    const view = await AwaitedEditionUseCase.awaitOwnBook(
+      reader,
+      await stock(reader),
+      'book',
+      'fr',
+      now,
+    )
+
+    expect(view).toMatchObject({ format: 'book', watched: false })
+    expect(fake.snapshot('awaited-editions').size).toBe(1)
+    expect(reported).not.toHaveBeenCalled()
+    reported.mockRestore()
+
+    refused = false
+    asked.length = 0
+    await AwaitedEditionUseCase.awaitOwnBook(other, await stock(other), 'book', 'fr', now)
+    expect(asked).toEqual(['Wind and Truth (livre)'])
   })
 
   test('pays the web once for every reader awaiting the same edition', async () => {
