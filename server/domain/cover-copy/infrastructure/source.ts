@@ -52,6 +52,8 @@ export const imageAt = async (
 export const sourceAnswerOf = async (url: SourceUrl): Promise<SourceAnswer> => {
   try {
     const head = await asked(url, 'HEAD', CHECK_TIMEOUT_MS)
+    // Asked too fast: a second request would only make it worse.
+    if (head?.status === 429) return 'unsure'
     const response = head && !head.ok ? await asked(url, 'GET', CHECK_TIMEOUT_MS) : head
     await response?.body?.cancel()
     if (response?.status === 429) return 'unsure'

@@ -36,6 +36,11 @@ export const copyBehind = (serverUrl: string, url: string): CoverCopyIdType | un
   return /^[0-9a-f]{32}$/.test(id) ? CoverCopyId(id) : undefined
 }
 
+/** Whether a source is asked for one image at a time: Wikimedia answers 429 to
+ *  four requests at once from Cloud Run, on whichever of its hosts. */
+export const isAskedSlowly = (url: string): boolean =>
+  `.${new URL(url).hostname}`.endsWith('.wikimedia.org')
+
 export const isLost = (copy: Pick<CoverCopy, 'failingSince'>, now: Date): boolean =>
   copy.failingSince !== undefined && now.getTime() - copy.failingSince.getTime() >= LOST_AFTER_MS
 
