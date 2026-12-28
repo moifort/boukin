@@ -48,7 +48,7 @@ import com.polyforms.shiori.features.news.NewsPersonTarget
 import com.polyforms.shiori.features.news.NewsShelfItem
 import com.polyforms.shiori.features.news.NewsWishes
 import com.polyforms.shiori.features.news.components.pages.NewsAction
-import com.polyforms.shiori.features.series.components.pages.takenAs
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReleaseDateText

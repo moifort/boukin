@@ -98,7 +98,13 @@ class SeriesViewModel(
     /** The heart as tapped, drawn before the server answers; dropped once it did, the opinion then saying the same, or what it was if refused. */
     private var favoriteAhead by mutableStateOf<Boolean?>(null)
     val isFollowed: Boolean get() = followedAhead ?: opinion?.follows(language) ?: true
-    val takenFormat: BookFormat get() = owned.firstOrNull()?.format ?: if (series?.isAudio == true) BookFormat.AUDIOBOOK else BookFormat.BOOK
+
+    /**
+     * What the saga is read as: the format of the volumes held — a manga stays a manga, whatever an
+     * import took its other volumes for — else a recording for a saga heard, a book otherwise.
+     */
+    val takenFormat: BookFormat
+        get() = (owned.firstOrNull { it.format.isDrawn } ?: owned.firstOrNull())?.format ?: if (series?.isAudio == true) BookFormat.AUDIOBOOK else BookFormat.BOOK
     val highestOwnedVolume: Int get() = owned.mapNotNull { it.series?.volume }.maxOrNull() ?: 0
     val isGenerating: Boolean get() = isCataloguing || isLookingUpReleases
     val name: String get() = series?.name ?: owned.firstOrNull()?.series?.name ?: proposal?.name ?: ""
@@ -378,6 +384,7 @@ class SeriesViewModel(
                 state = null,
                 genre = owned.firstOrNull()?.genre,
                 ownedCount = owned.size,
+                openedFormat = takenFormat,
             )
             return SagaDiscovery(followed, releases ?: SagaReleases(true, null))
         }

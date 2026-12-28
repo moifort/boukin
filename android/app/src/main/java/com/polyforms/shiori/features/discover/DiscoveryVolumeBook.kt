@@ -39,7 +39,11 @@ val DiscoveryVolume.cover: Book get() = book(release)
 val DiscoveryVolume.book: Book get() = book(release)
 
 /** A release of this volume as drawn: the list's, or the server's answer once its page described it. */
-fun DiscoveryVolume.book(of: Release): Book = of.book("release-${saga.series.id}-${volume.number}")
+fun DiscoveryVolume.book(of: Release): Book {
+    val book = of.book("release-${saga.series.id}-${volume.number}")
+    // The release watch only tells a book from a recording: the saga says when its volumes are drawn.
+    return if (book.format == BookFormat.BOOK) book.copy(format = saga.series.format) else book
+}
 
 /**
  * What adding it to the pile sends: the page as shown, described or not, filed in its saga at its

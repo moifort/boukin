@@ -37,7 +37,7 @@ import com.polyforms.shiori.shared.components.molecules.AddMenuSize
 import com.polyforms.shiori.shared.components.molecules.NotInterestedToggle
 import com.polyforms.shiori.shared.components.molecules.TakenState
 import com.polyforms.shiori.features.friends.components.organisms.bookAddMenu
-import com.polyforms.shiori.features.series.components.pages.takenAs
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView

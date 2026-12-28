@@ -50,9 +50,6 @@ import java.util.Optional
 /** What the server says the reader made of it already: an edition awaited. */
 val Discovery.serverMark: DiscoveryMark? get() = if (awaitedEditionId == null) null else DiscoveryMark.Awaited(format)
 
-/** The formats it may be taken in: the book and its recording, whatever the format it is listed in. */
-val Discovery.takenFormats: List<BookFormat> get() = listOf(BookFormat.BOOK, BookFormat.AUDIOBOOK)
-
 /**
  * The draft with what its page showed once described: the summary, the genre, the saga, and — for
  * the format the page described — the ISBN, pages and publisher. What the draft says already

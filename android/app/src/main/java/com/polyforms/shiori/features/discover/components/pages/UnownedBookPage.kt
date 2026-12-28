@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.discover.StoreAnswer
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
@@ -442,12 +443,14 @@ internal fun unownedAddSections(
     return AddMenuSection.of(
         taken = when {
             !canTake -> emptyList()
-            everyFormat -> listOf(book, if (audio) BookFormat.BOOK else BookFormat.AUDIOBOOK)
+            // Every format the book exists in where the menu takes them all: a drawn story has no recording.
+            everyFormat -> book.takenAs
             else -> listOf(book)
         },
         wishable = when {
             !wishes -> emptyList()
-            everyFormat -> ReleaseFormat.entries.filter { it == own || it !in awaitable }
+            // A format still to come is awaited, not wished for.
+            everyFormat -> ReleaseFormat.entries.filter { it == own || (it !in awaitable && !book.isDrawn) }
             else -> listOf(own)
         },
         awaitable = awaitable,

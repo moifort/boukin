@@ -63,6 +63,7 @@ sealed interface UpcomingReleaseDestination {
                         language = release.language,
                         format = if (isHeard) ReleaseFormat.AUDIOBOOK else null,
                         date = release.date,
+                        drawnFormat = release.format.takeIf { it.isDrawn },
                     ),
                     author,
                 )

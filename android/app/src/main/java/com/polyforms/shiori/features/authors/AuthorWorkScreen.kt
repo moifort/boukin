@@ -43,7 +43,11 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
     /** The work as the rail drew it, then as the server described it. */
     val releaseKey get() = describer.release.key
     fun drawCover(url: String) = describer.drawCover(url)
-    val shown: Book get() = describer.release.book("work-${work.id}")
+    val shown: Book
+        get() {
+            val book = describer.release.book("work-${work.id}")
+            return if (book.format == BookFormat.BOOK && work.drawnFormat != null) book.copy(format = work.drawnFormat) else book
+        }
     val storeURL: String? get() = describer.release.storeURL
 
     /** The day of a work announced or just out; null for one out for long. */

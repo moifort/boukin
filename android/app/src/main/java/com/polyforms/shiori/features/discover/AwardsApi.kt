@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.graphql.AwardSectionsQuery
 import com.polyforms.shiori.graphql.DismissAwardWinnerMutation
@@ -26,6 +27,8 @@ interface Discovery {
     val format: ReleaseFormat
     /** The formats its edition may be awaited in. */
     val awaitableFormats: List<ReleaseFormat>
+    /** The formats it may be taken in: the book and its recording, whatever the format it is listed in. */
+    val takenFormats: List<BookFormat> get() = BookFormat.BOOK.takenAs
     /** The formats it may be wished for in: the book, and its recording once the server knows it exists. */
     val wishableFormats: List<ReleaseFormat>
     /** The edition the reader awaits already in `format`, when they do. */

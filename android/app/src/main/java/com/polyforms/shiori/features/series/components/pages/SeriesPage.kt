@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.shared.components.styles.actionFill
@@ -120,9 +121,6 @@ sealed interface SeriesAction {
     /** A recording with nothing out: the same saga, read. */
     data object OpenPrinted : SeriesAction
 }
-
-/** The formats a volume can be added in: the saga's own (paper when heard), and audio. */
-val BookFormat.takenAs: List<BookFormat> get() = listOf(if (this == BookFormat.AUDIOBOOK) BookFormat.BOOK else this, BookFormat.AUDIOBOOK)
 
 /**
  * A saga's page: the fanned hero, its progress and rating, the next release, the volumes. The
