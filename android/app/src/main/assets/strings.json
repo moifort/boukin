@@ -1147,6 +1147,9 @@
  "Commander": {
   "en": "Order"
  },
+ "Commander %@": {
+  "en": "Order %@"
+ },
  "Commencer": {
   "en": "Get started"
  },
@@ -3138,6 +3141,9 @@
  },
  "Précommander": {
   "en": "Pre-order"
+ },
+ "Précommander %@": {
+  "en": "Pre-order %@"
  },
  "Préféré": {
   "en": "Favorite"

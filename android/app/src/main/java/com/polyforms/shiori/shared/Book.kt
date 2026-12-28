@@ -62,6 +62,13 @@ enum class BookFormat {
             COMIC -> "bolt"
             MANGA -> "character.book.closed.ja"
         }
+
+    /** An album, a comic or a manga: next to never recorded, so no menu offers its audio unless a recording is known. */
+    val isDrawn: Boolean
+        get() = when (this) {
+            BANDE_DESSINEE, COMIC, MANGA -> true
+            BOOK, AUDIOBOOK -> false
+        }
 }
 
 /** Where a read book is held: on paper, on a screen, or both — one record either way. */
@@ -623,6 +630,8 @@ data class DiscoveredVolume(
     val audibleURL: String? = null,
     /** The volume as every list and its page draw it, as the server built it; null on a fixture or an older snapshot. */
     val release: com.polyforms.shiori.features.discover.Release? = null,
+    /** The list's word for a volume out with no date known: a date tells by itself. */
+    val isOut: Boolean = false,
 ) {
     val id: Int get() = number
 }
@@ -647,8 +656,17 @@ data class FollowedSeries(
     val announced: DiscoveredVolume? = null,
     /** The key of `author`'s page, as the server folds it. Null without an author, and in a list kept before the server said it. */
     val authorKey: String? = null,
+    /** The format of the book the saga was opened from, where the row carries no volumes to read it off. */
+    val openedFormat: BookFormat? = null,
 ) {
     val id: String get() = seriesId
+
+    /**
+     * What a volume of it is: a recording for a saga heard; else one volume known as drawn tells
+     * for all, the others most often being an import that could not tell.
+     */
+    val format: BookFormat
+        get() = if (isAudio) BookFormat.AUDIOBOOK else (listOfNotNull(openedFormat) + volumes.map { it.format }).firstOrNull { it.isDrawn } ?: BookFormat.BOOK
 }
 
 /**

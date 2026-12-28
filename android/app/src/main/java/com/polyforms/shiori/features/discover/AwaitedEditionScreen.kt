@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +47,7 @@ class AwaitedEditionViewModel(val edition: AwaitedEdition, private val client: D
     val namedSeriesId: String? get() = describer.release.series?.id
 
     /** Where it is ordered, which its description may only bring. */
-    val storeURL: String? get() = describer.release.storeURL
+    val store: UnownedBookStore? get() = describer.release.store
     val storeAnswer: StoreAnswer get() = describer.storeAnswer
     val isDescribing: Boolean get() = describer.isDescribing
     val releaseKey: String get() = describer.release.key
@@ -90,10 +92,10 @@ class AwaitedEditionViewModel(val edition: AwaitedEdition, private val client: D
     }
 
     /** Onto the pile as shown, or read already. */
-    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE) {
+    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE, hidden: Boolean = false) {
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish()
         try {
-            var draft = edition.draft(shown)
+            var draft = edition.draft(shown).copy(hidden = hidden)
             if (addition == UnownedBookAddition.READ) draft = draft.copy(status = ReadingStatus.READ)
             bookAdded = client.addSuggestion(draft)
             val isAudio = edition.format == ReleaseFormat.AUDIOBOOK
@@ -166,7 +168,7 @@ fun AwaitedEditionScreen(
     AwaitedEditionPage(
         edition = viewModel.edition,
         shown = viewModel.shown,
-        storeURL = viewModel.storeURL,
+        store = viewModel.store,
         storeAnswer = viewModel.storeAnswer,
         isDescribing = viewModel.isDescribing,
         added = viewModel.added,
@@ -180,7 +182,7 @@ fun AwaitedEditionScreen(
     ) { action ->
         when (action) {
             AwaitedEditionAction.Close -> navigator.pop()
-            is AwaitedEditionAction.Add -> viewModel.add(action.addition)
+            is AwaitedEditionAction.Add -> viewModel.add(action.addition, action.hidden)
             AwaitedEditionAction.UndoAdd -> viewModel.undoAdd()
             AwaitedEditionAction.StopAwaiting -> if (onStop != null) {
                 onStop()

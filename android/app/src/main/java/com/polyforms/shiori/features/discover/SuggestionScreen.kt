@@ -66,9 +66,9 @@ class SuggestionViewModel(val suggestion: Suggestion, private val client: Discov
     /** A choice from the page's "+" or eye, the page staying open on it. Says whether the server took it. */
     suspend fun choose(suggestion: Suggestion, choice: DiscoveryChoice): Boolean = try {
         when (choice) {
-            is DiscoveryChoice.Add -> bookAdded = client.addSuggestion(suggestion.shelfDraft(ReadingStatus.TO_READ).taken(choice.format, ReadingStatus.TO_READ).filled(shown))
+            is DiscoveryChoice.Add -> bookAdded = client.addSuggestion(suggestion.shelfDraft(ReadingStatus.TO_READ).taken(choice.format, ReadingStatus.TO_READ, choice.hidden).filled(shown))
             is DiscoveryChoice.Await -> awaitedIds[choice.format] = client.awaitEdition(suggestion.draft, choice.format, Wish.Origin.DISCOVERY).id
-            is DiscoveryChoice.AlreadyRead -> bookRead = client.addSuggestion(suggestion.shelfDraft(ReadingStatus.READ).taken(choice.format, ReadingStatus.READ).filled(shown))
+            is DiscoveryChoice.AlreadyRead -> bookRead = client.addSuggestion(suggestion.shelfDraft(ReadingStatus.READ).taken(choice.format, ReadingStatus.READ, choice.hidden).filled(shown))
             is DiscoveryChoice.Wish -> wishId = client.wish(suggestion.shelfDraft(ReadingStatus.TO_READ).wished(choice.format).filled(shown), Wish.Origin.DISCOVERY, null)
             DiscoveryChoice.Unwish -> {
                 wishId?.let { client.removeWish(it) }

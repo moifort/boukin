@@ -101,7 +101,7 @@ fun FriendLibraryScreen(
                 is BookShelfAction.SelectGenre -> Unit
                 is BookShelfAction.Menu -> when (val quick = action.action) {
                     BookQuickAction.Take -> scope.launch {
-                        model.take(action.book.id) { client.addBook(friendId, action.book.id, CopiedStatus.TO_READ, action.book.format) }
+                        model.take(action.book.id) { client.addBook(friendId, action.book.id, CopiedStatus.TO_READ, action.book.format, hidden = false) }
                     }
                     // The saga as a friend's saga opens: where the friend stands on it.
                     is BookQuickAction.OpenSeries -> navigator.push { SeriesScreen(quick.id, friend = SeriesFriend(friendId, friendName)) }

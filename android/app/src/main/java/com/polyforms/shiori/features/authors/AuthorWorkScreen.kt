@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -43,8 +45,12 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
     /** The work as the rail drew it, then as the server described it. */
     val releaseKey get() = describer.release.key
     fun drawCover(url: String) = describer.drawCover(url)
-    val shown: Book get() = describer.release.book("work-${work.id}")
-    val storeURL: String? get() = describer.release.storeURL
+    val shown: Book
+        get() {
+            val book = describer.release.book("work-${work.id}")
+            return if (book.format == BookFormat.BOOK && work.drawnFormat != null) book.copy(format = work.drawnFormat) else book
+        }
+    val store: UnownedBookStore? get() = describer.release.store
 
     /** The day of a work announced or just out; null for one out for long. */
     val releaseDate: String? get() = describer.release.date
@@ -78,7 +84,11 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
         private set
     private var bookAdded: String? = null
     private var wishId: String? = null
+
+    /** The edition awaited from here, which its capsule pressed again gives up. */
+    private var awaitedId: String? = null
     private val isAudio get() = work.format == ReleaseFormat.AUDIOBOOK
+    private val wishOrigin get() = if (item is ReleaseItem.AcclaimedBook) Wish.Origin.DISCOVERY else Wish.Origin.AUTHOR
 
     /** The book as it lands on the reader's side: what the page showed of it, found on its author's or narrator's page. */
     private fun draft(status: ReadingStatus, selected: BookFormat): BookDraft {
@@ -99,12 +109,12 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
         ).filled(shown)
     }
 
-    suspend fun add(addition: UnownedBookAddition, selected: BookFormat) {
+    suspend fun add(addition: UnownedBookAddition, selected: BookFormat, hidden: Boolean = false) {
         val isAudio = selected == BookFormat.AUDIOBOOK
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val read = addition == UnownedBookAddition.READ
         try {
-            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected))
+            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected).copy(hidden = hidden))
             changedLibrary = true
             taken = if (read) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)
         } catch (error: Throwable) {
@@ -112,8 +122,21 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
         }
     }
 
+    /** Awaits the book's edition in the app's language, in a format. */
+    suspend fun awaitEdition(format: ReleaseFormat) {
+        try {
+            awaitedId = client.awaitEdition(draft(ReadingStatus.TO_READ, shown.format), format, wishOrigin).id
+            taken = TakenState.Awaited(format)
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    /** The capsule pressed again: the book leaves the shelf, or the edition is no longer awaited. */
     suspend fun undoAdd() {
         try {
+            awaitedId?.let { client.stopAwaiting(it) }
+            awaitedId = null
             bookAdded?.let { client.deleteBook(it) }
             bookAdded = null
             taken = null
@@ -130,7 +153,7 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
                 wishId = null
                 isWished = false
             } else {
-                wishId = client.wish(draft(ReadingStatus.TO_READ, selected), if (item is ReleaseItem.AcclaimedBook) Wish.Origin.DISCOVERY else Wish.Origin.AUTHOR, author)
+                wishId = client.wish(draft(ReadingStatus.TO_READ, selected), wishOrigin, author)
                 isWished = true
             }
         } catch (error: Throwable) {
@@ -171,7 +194,7 @@ fun AuthorWorkScreen(
     AuthorWorkPage(
         onChooseCover = { pickingCover = true },
         shown = viewModel.shown,
-        storeURL = viewModel.storeURL,
+        store = viewModel.store,
         releaseDate = viewModel.releaseDate,
         isUpcoming = viewModel.isUpcoming,
         isDescribing = viewModel.isDescribing,
@@ -181,6 +204,7 @@ fun AuthorWorkScreen(
         onAdd = viewModel::add,
         onUndo = viewModel::undoAdd,
         onToggleWish = { viewModel.toggleWish() },
+        onAwait = viewModel::awaitEdition,
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,

@@ -48,7 +48,7 @@ fun FollowedSeries.target(of: NextVolume): UpNextTarget = when (of) {
         UpNextTarget.Volume(
             DiscoveryVolume(
                 SagaDiscovery(this, SagaReleases(watched = true, next = null)),
-                DiscoveredVolume(number, of.title, of.date, null, of.coverURL),
+                DiscoveredVolume(number, of.title, of.date, null, of.coverURL, isOut = true),
             ),
         )
     } ?: UpNextTarget.Series(this)

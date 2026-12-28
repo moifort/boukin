@@ -24,7 +24,7 @@ class NewsViewModelTest {
         override suspend fun upcoming() = emptyList<UpcomingRelease>()
         override suspend fun yearReleases() = emptyList<UpcomingRelease>()
         override suspend fun narratorNews() = emptyList<NarratorNews>()
-        override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat) =
+        override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean) =
             onAddFriendBook(friendId, bookId, status, format)
         override suspend fun wishFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = "wish-friend"
         override suspend fun awaitFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = "edition-friend"

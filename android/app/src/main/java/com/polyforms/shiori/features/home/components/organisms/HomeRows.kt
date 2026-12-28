@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -109,7 +108,7 @@ fun PosterRow(
     fun Poster(item: PosterRowItem) {
         val open = { item.tap(onOpen) }
         val drop = item.dropWished ?: onDropWished?.let { drop -> { drop(item.book) } }
-        val description = listOfNotNull(item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.tag).joinToString(", ")
+        val description = listOfNotNull(item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.label.releaseDate?.let(ReleaseDateText::phrase), item.tag).filter { it.isNotBlank() }.joinToString(", ")
 
         @Composable
         fun Cover() {
@@ -297,7 +296,7 @@ fun SeriesShowCard(
             )
         }
         if (releaseDate != null) {
-            Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { ReleaseDateBadge(releaseDate, onGlass = true) }
+            Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { ReleaseDateBadge(releaseDate, onGlass = true, isOnCover = true) }
         } else {
             Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { SizedForCover { CoverTags(series.language, series.isAudio) } }
         }

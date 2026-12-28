@@ -140,8 +140,8 @@ sealed interface NewsAction {
     /** A card's capsule pressed: what its "+ Ajouter" did is taken back. */
     data class Undo(val card: NewsCard, val isWished: Boolean) : NewsAction
 
-    /** The "+" of a large card: onto the pile or among the books read, in the format given. */
-    data class Add(val card: NewsCard, val status: CopiedStatus, val format: BookFormat) : NewsAction
+    /** The "+" of a large card: onto the pile or among the books read, in the format given, hidden from friends or not. */
+    data class Add(val card: NewsCard, val status: CopiedStatus, val format: BookFormat, val hidden: Boolean) : NewsAction
 
     /** The "+" of a large card: the edition in the phone's language awaited. */
     data class AwaitEdition(val card: NewsCard, val format: ReleaseFormat) : NewsAction

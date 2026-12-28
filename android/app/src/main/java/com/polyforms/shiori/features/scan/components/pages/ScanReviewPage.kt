@@ -1,18 +1,16 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.shared.book.FactLogo
 import com.polyforms.shiori.shared.components.styles.ActionFill
 import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import com.polyforms.shiori.shared.platform.pageEndRoom
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -312,19 +310,17 @@ fun ScanReviewPage(
     // adds the book hidden from friends, who never see it in between. The menu stays open for that
     // second tap.
     val scanned = if (draft.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
-    val addChoices = listOf(
-        MenuEntry.Item(L("Ne pas partager"), "lock", checked = draft.hidden, enabled = canSave, dismisses = false) { draft = draft.copy(hidden = !draft.hidden) },
-        MenuEntry.Divider,
-    ) + addMenuEntries(
+    val addChoices = addMenuEntries(
         AddMenuSection.of(
             taken = listOf(draft.format),
             wishable = (wishable + scanned).distinct(),
             awaitable = awaitable,
             takesEveryFormat = true,
+            language = draft.language,
         ),
+        HiddenTick(draft.hidden) { draft = draft.copy(hidden = it) },
         offersReading = draft.format != BookFormat.AUDIOBOOK,
         wanted = wanted.toSet(),
-        allowsWishes = !draft.hidden,
     ) { row, section ->
         val taken = if (section.taken == draft.format) null else section.taken
         when (row) {

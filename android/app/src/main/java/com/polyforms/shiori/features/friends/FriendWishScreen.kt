@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.discover.ReleaseFormat
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +45,7 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
     val releaseKey get() = describer.release.key
     fun drawCover(url: String) = describer.drawCover(url)
     val shown: Book get() = describer.release.book("wish-${wish.id}")
-    val storeURL: String? get() = describer.release.storeURL
+    val store: UnownedBookStore? get() = describer.release.store
     val isDescribing: Boolean get() = describer.isDescribing
 
     suspend fun describe() = describer.describe()
@@ -74,26 +77,41 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
     private var bookAdded: String? = null
     private var wishId: String? = null
 
+    /** The edition awaited from here, which its capsule pressed again gives up. */
+    private var awaitedId: String? = null
+
     /** The book as it lands on the reader's side: what the page showed of it, recommended by the friend whose list it came from. */
     private fun draft(status: ReadingStatus, selected: BookFormat): BookDraft =
         wish.draft(status).filled(shown).carried(selected).copy(origin = BookOrigin(BookOrigin.Kind.FRIEND, friendName = friendName))
 
     /** "+": on the pile or among the books read; "Liste d'envies" wishes it. */
-    suspend fun add(addition: UnownedBookAddition, selected: BookFormat) {
+    suspend fun add(addition: UnownedBookAddition, selected: BookFormat, hidden: Boolean = false) {
         val isAudio = selected == BookFormat.AUDIOBOOK
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val read = addition == UnownedBookAddition.READ
         try {
-            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected))
+            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected).copy(hidden = hidden))
             taken = if (read) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)
         } catch (error: Throwable) {
             refused(error)
         }
     }
 
-    /** The capsule pressed again: the book leaves the shelf. */
+    /** Awaits the book's edition in the app's language, in a format. */
+    suspend fun awaitEdition(format: ReleaseFormat) {
+        try {
+            awaitedId = client.awaitEdition(draft(ReadingStatus.TO_READ, wish.draft(ReadingStatus.TO_READ).format), format, Wish.Origin.FRIEND).id
+            taken = TakenState.Awaited(format)
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    /** The capsule pressed again: the book leaves the shelf, or the edition is no longer awaited. */
     suspend fun undoAdd() {
         try {
+            awaitedId?.let { client.stopAwaiting(it) }
+            awaitedId = null
             bookAdded?.let { client.deleteBook(it) }
             bookAdded = null
             taken = null
@@ -152,7 +170,7 @@ fun FriendWishScreen(
         friendName = viewModel.friendName,
         friendAvatar = friendAvatar,
         shown = viewModel.shown,
-        storeURL = viewModel.storeURL,
+        store = viewModel.store,
         isDescribing = viewModel.isDescribing,
         taken = viewModel.taken,
         isWished = viewModel.isWished,
@@ -160,6 +178,7 @@ fun FriendWishScreen(
         onAdd = viewModel::add,
         onUndo = viewModel::undoAdd,
         onToggleWish = { viewModel.toggleWish() },
+        onAwait = viewModel::awaitEdition,
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,

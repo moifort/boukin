@@ -22,8 +22,13 @@ data class PosterLabel(
     val isFavorite: Boolean = false,
     val dimming: Double = 0.12,
     val isGreyed: Boolean = false,
-    /** An outlined word in the top corner in place of "Audio": a release's date. */
+    /** An outlined word in the top corner in place of "Audio": the language of a work not held. */
     val cornerTag: String? = null,
+    /**
+     * A release's day, `YYYY-MM-DD` or looser: a small calendar leaf in the top corner in place of the
+     * tags, the line then free for who announces it or whom it is announced for.
+     */
+    val releaseDate: String? = null,
     /** What TalkBack says after the line that the cover's look says without words: "Indisponible" for a greyed edition of the wishlist. */
     val spokenState: String? = null,
     /** How many lines the caption may take: a discovery's reason is a whole title, on two. */

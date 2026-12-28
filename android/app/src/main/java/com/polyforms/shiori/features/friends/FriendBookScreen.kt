@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.series.SeriesOpening
@@ -25,7 +26,6 @@ import com.polyforms.shiori.features.friends.components.pages.FriendBookPage
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.series.SeriesFriend
 import com.polyforms.shiori.features.series.SeriesScreen
-import com.polyforms.shiori.features.series.components.pages.takenAs
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
@@ -119,7 +119,10 @@ class FriendBookViewModel(
     /** The wish made here, which "Envies" tapped again takes back. */
     private var wishId: String? = null
 
-    /** Whether Audible sells it: until it answers, the reader may still take it heard. */
+    /**
+     * Whether Audible sells it: until it answers, the reader may still take it heard — save a drawn
+     * story, taken heard only once Audible is known to sell it.
+     */
     var audio by mutableStateOf<AudioAvailability?>(null)
         private set
     var offer by mutableStateOf(EditionOffer())
@@ -202,8 +205,8 @@ class FriendBookViewModel(
     }
 
     /** Onto the reader's shelf, in the format they take it in. True once it is. */
-    suspend fun add(status: CopiedStatus, format: BookFormat): Boolean = try {
-        client.addBook(friendId, bookId, status, format)
+    suspend fun add(status: CopiedStatus, format: BookFormat, hidden: Boolean = false): Boolean = try {
+        client.addBook(friendId, bookId, status, format, hidden)
         added = status
         true
     } catch (error: Throwable) {
@@ -287,6 +290,12 @@ fun FriendBookScreen(
     LaunchedEffect(Unit) { viewModel.loadAudio() }
     LaunchedEffect(Unit) { viewModel.loadOffer() }
     LaunchedEffect(Unit) { viewModel.loadOpinions() }
+    // "Audible uniquement" switched, an import: what may be had or awaited may have changed.
+    ReloadsOnWideChange {
+        viewModel.load()
+        viewModel.loadAudio()
+        viewModel.loadOffer()
+    }
     // Once the book names its saga, the cache's or the server's.
     LaunchedEffect(viewModel.entry?.book?.series?.id) { viewModel.loadSagaVolumes() }
 
@@ -304,7 +313,7 @@ fun FriendBookScreen(
                 friendName,
                 viewModel.added,
                 viewModel.offer.awaited,
-                formats = entry.book.format.takenAs.filter { it != BookFormat.AUDIOBOOK || viewModel.audio != AudioAvailability.UNAVAILABLE },
+                formats = entry.book.format.takenAs(viewModel.audio),
                 awaitable = viewModel.offer.awaitable,
                 awaitFormats = viewModel.offer.formats,
                 wished = viewModel.wished,
@@ -330,7 +339,7 @@ fun FriendBookScreen(
                         FriendScreen(action.opinion.friendId, action.opinion.friendName, action.opinion.avatar)
                     }
                     is FriendBookAction.StopAwaiting -> viewModel.stopAwaiting(action.edition)
-                    is FriendBookAction.Add -> if (viewModel.add(action.status, action.format)) onAdded()
+                    is FriendBookAction.Add -> if (viewModel.add(action.status, action.format, action.hidden)) onAdded()
                     is FriendBookAction.AwaitEdition -> viewModel.awaitEdition(action.format)
                     is FriendBookAction.Wish -> viewModel.wish(action.format)
                 }

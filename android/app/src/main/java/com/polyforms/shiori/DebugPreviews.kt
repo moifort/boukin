@@ -1,5 +1,6 @@
 package com.polyforms.shiori
 
+import com.polyforms.shiori.features.discover.components.pages.store
 import com.polyforms.shiori.shared.components.molecules.GeneratingPillHost
 import com.polyforms.shiori.shared.components.styles.backdropSource
 import com.polyforms.shiori.shared.platform.ScreenBar
@@ -40,7 +41,6 @@ import com.polyforms.shiori.features.listening.components.pages.PlayerPage
 import com.polyforms.shiori.features.listening.components.pages.PlayerPageItem
 import com.polyforms.shiori.features.listening.preview
 import com.polyforms.shiori.shared.platform.NavigationStack
-import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.features.discover.book
 import com.polyforms.shiori.features.discover.describedForPreview
 import com.polyforms.shiori.features.discover.release
@@ -204,7 +204,7 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.goodreads.components.pages.GoodreadsSourcePage(com.polyforms.shiori.features.goodreads.GoodreadsFixtures.summary, false, {}, {})
             }
             "settings" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
-                com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, com.polyforms.shiori.shared.NotificationAuthorization.AUTHORIZED, com.polyforms.shiori.features.settings.LibraryExportState.READY, "1.0", "1") {}
+                com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, com.polyforms.shiori.shared.NotificationAuthorization.AUTHORIZED, false, com.polyforms.shiori.features.settings.LibraryExportState.READY, "1.0", "1") {}
             }
             "friends" -> FriendsPreview(null)
             "friends-one" -> FriendsPreview("sophie")
@@ -373,7 +373,7 @@ fun DebugPreviews(name: String) {
             }
             "awaited-page" -> {
                 val edition = com.polyforms.shiori.features.discover.DiscoverFixtures.awaitedFromFriend
-                com.polyforms.shiori.features.discover.components.pages.AwaitedEditionPage(edition, edition.cover, edition.storeURL, isDescribing = false) {}
+                com.polyforms.shiori.features.discover.components.pages.AwaitedEditionPage(edition, edition.cover, edition.release.store, isDescribing = false) {}
             }
             "award" -> {
                 val winner = com.polyforms.shiori.features.discover.DiscoverFixtures.awardWinner
@@ -403,9 +403,9 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.wishlist.components.pages.WishPage(
                     wish,
                     wish.wishRelease.book("wish-${wish.id}"),
-                    "https://www.amazon.fr/s?k=Hyperion",
+                    com.polyforms.shiori.features.discover.components.pages.UnownedBookStore("https://www.amazon.fr/s?k=Hyperion", com.polyforms.shiori.features.discover.components.pages.UnownedBookStore.Seller.Amazon),
                     isDescribing = false,
-                    onAdd = {},
+                    onAdd = { _, _ -> },
                     onRemove = {},
                     onChooseCover = {},
                 )

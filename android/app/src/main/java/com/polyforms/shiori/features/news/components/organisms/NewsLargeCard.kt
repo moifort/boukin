@@ -1,5 +1,11 @@
 package com.polyforms.shiori.features.news.components.organisms
 
+import com.polyforms.shiori.shared.BookLanguage
+import com.polyforms.shiori.shared.components.atoms.AnnouncerName
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.shared.components.molecules.AddMenuLeaving
 import com.polyforms.shiori.shared.components.molecules.Hiding
 import androidx.compose.animation.core.animateFloatAsState
@@ -48,7 +54,7 @@ import com.polyforms.shiori.features.news.NewsPersonTarget
 import com.polyforms.shiori.features.news.NewsShelfItem
 import com.polyforms.shiori.features.news.NewsWishes
 import com.polyforms.shiori.features.news.components.pages.NewsAction
-import com.polyforms.shiori.features.series.components.pages.takenAs
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReleaseDateText
@@ -135,8 +141,8 @@ fun NewsCardRow(items: List<NewsShelfItem>, wished: NewsWishes = NewsWishes(), o
 /**
  * One book of a short shelf, large: its cover edge to edge on the leading side, what happened at
  * its foot; beside it the person it is shown for in a pill with a chevron, which opens them, then
- * the author, the title, the outlined tags — how long is left, "Audio", a foreign language — and
- * at the foot "+ Ajouter", or "Ajouté" for a book the reader holds already. A release's day sits
+ * the author, the title, the outlined tags — how long is left, "Audio", a foreign language —, who
+ * announces a release to come in plain text after them, and at the foot "+ Ajouter", or "Ajouté" for a book the reader holds already. A release's day sits
  * in the corner as a calendar leaf.
  */
 @Composable
@@ -159,7 +165,7 @@ fun NewsLargeCard(
         leaf?.let { ReleaseDateText.countdown(it) }?.let(::add)
         cover.language?.takeIf { it.isForeign }?.let { add(it.code) }
     }
-    val description = listOfNotNull(item.person, cover.title, item.word).joinToString(", ")
+    val description = listOfNotNull(item.person, cover.title, item.word, item.announcer).joinToString(", ")
     DarkCards {
         Box(
             modifier
@@ -202,9 +208,11 @@ fun NewsLargeCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (tags.isNotEmpty()) {
-                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val announcer = item.announcer
+                    if (tags.isNotEmpty() || announcer != null) {
+                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             tags.forEach { OutlinedTag(it, isFrosted = false) }
+                            announcer?.let { AnnouncerName(it, Modifier.weight(1f, fill = false)) }
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -220,9 +228,9 @@ fun NewsLargeCard(
  * The foot of a large card: "+ Ajouter", the one button every book page shares, and for a prize
  * or a discovery the closed eye. Its menu holds a section per format — the pile, the books read,
  * the wish list, the edition to await; the action chosen is said in its place, a second tap taking it
- * back. The eye turns the card black and white in one tap, « Masqué » draining until it leaves, in
+ * back. The eye turns the card black and white in one tap, « Masqué » filling until it leaves, in
  * the room "+ Ajouter" gave up; a second brings the colour back. A choice made of "+ Ajouter" does
- * the same the other way: the eye leaves, the capsule fills, then the card goes.
+ * the same: the eye leaves, the capsule fills, then the card goes.
  */
 @Composable
 fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishes = NewsWishes(), onAction: (NewsAction) -> Unit) {
@@ -237,6 +245,7 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
     val awaitable = when (card) {
         is NewsCard.Discovery -> card.suggestion.awaitableFormats
         is NewsCard.Award -> card.winner.awaitableFormats
+        is NewsCard.Friend -> friendAwaitableFormats(card.move.lead.language, card.move.lead.format)
         else -> if (card.cover.language?.isForeign == true) listOf(if (card.cover.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK) else emptyList()
     }
     // The formats the book may be wished for in, as the server found them for a discovery, a prize
@@ -249,6 +258,8 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
         is NewsCard.Upcoming, is NewsCard.Released -> listOf(ownFormat)
     }
     val isLeaving = wishes.isTakenHere(card)
+    // « Ne pas partager », back off once the choice is taken back.
+    var hidden by remember(card.key) { mutableStateOf(false) }
     val hiding = Hiding { onAction(NewsAction.Hide(card)) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         AddMenuLeaving(!isTurnedDown) {
@@ -258,14 +269,18 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
                     owned = false,
                     awaitable = awaitable,
                     wished = false,
-                    onAdd = { status, format -> onAction(NewsAction.Add(card, status, format)) },
+                    hidden = HiddenTick(hidden) { hidden = it },
+                    onAdd = { status, format, isHidden -> onAction(NewsAction.Add(card, status, format, isHidden)) },
                     onWish = { onAction(NewsAction.Wish(card, it)) },
                     onAwait = { onAction(NewsAction.AwaitEdition(card, it)) },
                     wishable = wishable,
                 ),
                 done = done,
                 refusals = wishes.refusals(card),
-                onUndo = if (done == TakenState.Owned) null else ({ onAction(NewsAction.Undo(card, isWished)) }),
+                onUndo = if (done == TakenState.Owned) null else ({
+                    hidden = false
+                    onAction(NewsAction.Undo(card, isWished))
+                }),
                 leaving = if (isLeaving) hiding else null,
             )
         }
@@ -278,6 +293,16 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
             }
         }
     }
+}
+
+/**
+ * What a friend's book in another language offers to await: its recording in the app's, or its
+ * translation when it is drawn. In the app's language, its page offers it.
+ */
+internal fun friendAwaitableFormats(language: BookLanguage?, format: BookFormat, app: BookLanguage? = BookLanguage.app): List<ReleaseFormat> = when {
+    language == null || language == app -> emptyList()
+    format.isDrawn -> listOf(ReleaseFormat.BOOK)
+    else -> listOf(ReleaseFormat.BOOK, ReleaseFormat.AUDIOBOOK)
 }
 
 /**

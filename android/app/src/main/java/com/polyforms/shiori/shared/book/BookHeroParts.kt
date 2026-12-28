@@ -1,5 +1,7 @@
 package com.polyforms.shiori.shared.book
 
+import com.polyforms.shiori.shared.components.molecules.ReleaseDateBadge
+import com.polyforms.shiori.shared.components.molecules.COMPACT_LEAF_HEIGHT
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.components.styles.heroInk
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -40,8 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -262,8 +261,10 @@ fun PosterCover(
     /** A heart drawn in place of the stars: a favourite. */
     isFavorite: Boolean = false,
     isGreyed: Boolean = false,
-    /** An outlined word drawn in the corner in place of "Audio": a release's date. */
+    /** An outlined word drawn in the corner in place of "Audio". */
     cornerTag: String? = null,
+    /** A release's day as a small calendar leaf, in place of every tag. */
+    releaseDate: String? = null,
     /** The corners' radius: square inside a card whose own corners round it. */
     corner: Dp = 8.dp,
     /** Stretched to a card's whole height rather than its 2:3 shape; null keeps the poster's. */
@@ -273,7 +274,7 @@ fun PosterCover(
     /**
      * A pill sits across the top: a friend's face and name, a person's pill. A cover without a
      * photo then prints its title and author in the band between that pill and the foot, where
-     * they stay readable.
+     * they stay readable. "Audio" is not said there: the pill takes its corner.
      */
     clearsTopPill: Boolean = false,
     /** How many lines the caption may take, centred. */
@@ -285,11 +286,19 @@ fun PosterCover(
     val hasFoot = caption.isNotEmpty() || rating != null || meltsFoot
     // The pill's 26 dp and its 6 dp margin; the foot's line and its 9 dp.
     // A tag sits in the top corner, over where a stand-in's title starts.
-    val wearsTags = cornerTag != null ||
-        (showsEditionTags && !coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK))
+    // Under a pill the corner is taken, and "Audio" gives way to it: set below, it hid the title. A
+    // foreign edition's language stays.
+    val saysAudio = book.format == BookFormat.AUDIOBOOK && !clearsTopPill
+    val wearsTags = cornerTag != null || (showsEditionTags && !coverTagsAreEmpty(book.language, saysAudio))
+    // What sits in the top corner: the calendar leaf's height, a tag's, or nothing.
+    val cornerHeight = when {
+        releaseDate != null -> COMPACT_LEAF_HEIGHT
+        wearsTags -> COVER_TAG_HEIGHT
+        else -> null
+    }
     // Under a pill, which would cover them: its 6 dp margin, its 26 dp and a gap.
     val tagTop = if (clearsTopPill) 36.dp else 6.dp
-    val placeholderBand = if (clearsTopPill) PlaceholderBand(top = if (wearsTags) tagTop + COVER_TAG_HEIGHT + 3.dp else 34.dp, bottom = if (hasFoot) 34.dp else 10.dp) else null
+    val placeholderBand = if (clearsTopPill) PlaceholderBand(top = cornerHeight?.let { tagTop + it + 3.dp } ?: 34.dp, bottom = if (hasFoot) 34.dp else 10.dp) else null
     Box(modifier.size(width, drawnHeight).clip(shape)) {
         Box(Modifier.fillMaxSize().saturation(if (isGreyed) 0f else 1f)) {
             // Without a photo, the stand-in keeps its title and drops its author line, whose place
@@ -301,7 +310,7 @@ fun PosterCover(
                 cornerRadius = corner,
                 showsPlaceholderAuthor = placeholderBand != null,
                 placeholderBand = placeholderBand,
-                placeholderHeadInset = if (wearsTags) 6.dp + COVER_TAG_HEIGHT + 3.dp else 0.dp,
+                placeholderHeadInset = cornerHeight?.let { 6.dp + it + 3.dp } ?: 0.dp,
                 placeholderFootInset = if (placeholderBand == null && hasFoot) drawnHeight * 0.42f else 0.dp,
             )
         }
@@ -322,10 +331,12 @@ fun PosterCover(
                 ),
             )
         }
-        if (cornerTag != null) {
+        if (releaseDate != null) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { ReleaseDateBadge(releaseDate, onGlass = true, isCompact = true) } }
+        } else if (cornerTag != null) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { OutlinedTag(cornerTag) } }
         } else if (showsEditionTags) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { CoverTags(book) } }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { CoverTags(book.language, saysAudio) } }
         }
         if (marksReading) {
             Box(Modifier.align(Alignment.TopStart).padding(start = if (width < 110.dp) 10.dp else 12.dp)) {
@@ -397,6 +408,7 @@ fun PosterCover(
         isFavorite = label.isFavorite,
         isGreyed = label.isGreyed,
         cornerTag = label.cornerTag,
+        releaseDate = label.releaseDate,
         corner = corner,
         height = height,
         clearsTopPill = clearsTopPill,
