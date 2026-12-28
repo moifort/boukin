@@ -51,7 +51,7 @@ The e2e build signs the test readers in by **Firebase email and password** inste
     suites shared A, and the iOS reset deleted it under the running Android suite (26 flows
     failed). `run.sh` refuses to start if a flow names Android's A, and
     `common/delete-account.yaml` deletes only a profile named `E2E-iOS`.
-  - The iOS reader must be in `TEST_USER_EMAILS` (the repository variable the Deploy
+  - The iOS reader must be in `TEST_USER_EMAILS` (the repository secret the Deploy
     workflow hands the server): Premium, and let in by the password guard.
 - **The passwords** live in `~/Code/.shiori-e2e.env` (mode 600, never in the repository).
   `run.sh` writes them into `ios/Shiori/Shared/E2ESecrets.swift` (gitignored) before the
