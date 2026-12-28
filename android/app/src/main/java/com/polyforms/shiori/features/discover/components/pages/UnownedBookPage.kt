@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.discover.StoreAnswer
 import com.polyforms.shiori.shared.DiscoveryTip
@@ -140,9 +141,10 @@ fun UnownedBookPage(
     currentVolumeId: String? = null,
     /** What the "+" offers: one, it adds at once; more, it opens a menu. */
     additions: List<UnownedBookAddition> = listOf(UnownedBookAddition.PILE),
-    onAdd: suspend (UnownedBookAddition) -> Unit = {},
+    /** The choice made, and whether « Ne pas partager » was ticked over it. */
+    onAdd: suspend (UnownedBookAddition, Boolean) -> Unit = { _, _ -> },
     onEditionCover: ((String) -> Unit)? = null,
-    onAddInFormat: (suspend (UnownedBookAddition, BookFormat) -> Unit)? = null,
+    onAddInFormat: (suspend (UnownedBookAddition, BookFormat, Boolean) -> Unit)? = null,
     /**
      * Whether the book is on the wishlist, once it is out: "+ Ajouter" then offers it and says
      * "Envie" once there. Null draws the "+" alone.
@@ -193,6 +195,9 @@ fun UnownedBookPage(
     // A choice is on its way: a second tap does nothing until it settled.
     var isSending by remember { mutableStateOf(false) }
     var rings by remember { mutableIntStateOf(0) }
+    // « Ne pas partager », at the head of the menus that take the book, back off once the choice is taken back.
+    var hidden by remember { mutableStateOf(false) }
+    val hiddenTick = HiddenTick(hidden) { hidden = it }
     // To come, unless its store says it is out: an edition out may carry no date, or only its year.
     val isUpcoming = isOut?.let { !it } ?: (releaseDate?.let { ReleaseDateText.isUpcoming(it) } ?: true)
     // The "+", once the book is out, or while it is to come where the page asks for the wish list
@@ -239,9 +244,9 @@ fun UnownedBookPage(
         }
     }
 
-    fun add(addition: UnownedBookAddition, selected: BookFormat) {
+    fun add(addition: UnownedBookAddition, selected: BookFormat, isHidden: Boolean = false) {
         suspend fun submit() {
-            if (onAddInFormat == null) onAdd(addition) else onAddInFormat(addition, selected)
+            if (onAddInFormat == null) onAdd(addition, isHidden) else onAddInFormat(addition, selected, isHidden)
         }
         val audio = selected == BookFormat.AUDIOBOOK
         when (addition) {
@@ -268,8 +273,10 @@ fun UnownedBookPage(
     val shelfEntries = if (!isTaken && offeredAddition != null && UnownedBookAddition.PILE in additions && onAddInFormat == null && (awaited != null || isWished == true)) {
         val isAudio = book.format == BookFormat.AUDIOBOOK
         listOfNotNull(
-            MenuEntry.Item(if (isAudio) L("À écouter") else L("À lire"), if (isAudio) "headphones" else "book") { add(UnownedBookAddition.PILE, book.format) },
-            if (UnownedBookAddition.READ in additions) MenuEntry.Item(if (isAudio) L("Déjà écouté") else L("Déjà lu"), "checkmark") { add(UnownedBookAddition.READ, book.format) } else null,
+            hiddenTick.entry,
+            MenuEntry.Divider,
+            MenuEntry.Item(if (isAudio) L("À écouter") else L("À lire"), if (isAudio) "headphones" else "book") { add(UnownedBookAddition.PILE, book.format, hidden) },
+            if (UnownedBookAddition.READ in additions) MenuEntry.Item(if (isAudio) L("Déjà écouté") else L("Déjà lu"), "checkmark") { add(UnownedBookAddition.READ, book.format, hidden) } else null,
         )
     } else {
         emptyList()
@@ -286,11 +293,11 @@ fun UnownedBookPage(
         val sections = unownedAddSections(
             book.format, UnownedBookAddition.PILE in additions, wishes, awaitable, onAddInFormat != null,
         )
-        return addMenuEntries(sections) { row, section ->
+        return addMenuEntries(sections, hiddenTick) { row, section ->
             val selected = if (onAddInFormat == null) book.format else section.taken ?: section.format.bookFormat
             when (row) {
-                AddMenuRow.TAKE -> add(UnownedBookAddition.PILE, selected)
-                AddMenuRow.READ, AddMenuRow.READING -> add(UnownedBookAddition.READ, selected)
+                AddMenuRow.TAKE -> add(UnownedBookAddition.PILE, selected, hidden)
+                AddMenuRow.READ, AddMenuRow.READING -> add(UnownedBookAddition.READ, selected, hidden)
                 AddMenuRow.WISH -> if (isWished != null && onAddInFormat == null) {
                     send(java.util.Optional.of<TakenState>(TakenState.Wished)) { onToggleWish() }
                 } else {
@@ -338,6 +345,7 @@ fun UnownedBookPage(
                                     saysDoneByIcon = saysAwaitedByIcon,
                                     done = drawnTaken ?: TakenState.Awaited(awaited),
                                     onUndo = {
+                                        hidden = false
                                         if (isTaken) send(java.util.Optional.empty<TakenState>()) { onUndo() } else removeFromList()
                                     },
                                 )
@@ -358,6 +366,7 @@ fun UnownedBookPage(
                                     isRound = store != null,
                                     done = done,
                                     onUndo = {
+                                        hidden = false
                                         if (taken == null && isWished) {
                                             send(java.util.Optional.empty<TakenState>()) { onToggleWish() }
                                         } else {

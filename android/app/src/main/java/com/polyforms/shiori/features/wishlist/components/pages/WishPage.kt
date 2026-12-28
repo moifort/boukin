@@ -34,7 +34,7 @@ fun WishPage(
     shown: Book,
     storeURL: String?,
     isDescribing: Boolean,
-    onAdd: suspend (ReadingStatus) -> Unit,
+    onAdd: suspend (ReadingStatus, Boolean) -> Unit,
     onRemove: suspend () -> Unit,
     /** Another cover picked for the book, for every reader. */
     onChooseCover: (() -> Unit)? = null,
@@ -68,7 +68,7 @@ fun WishPage(
         isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = { addition -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ) },
+        onAdd = { addition, hidden -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ, hidden) },
         // The book is on the list: "+ Ajouter" says "Envie", and a tap on it asks before taking it off.
         isWished = true,
         onToggleWish = onRemove,
@@ -87,5 +87,5 @@ fun WishPage(
 @Composable
 private fun WishPagePreview() = PreviewSurface {
     val wish = WishlistFixtures.wishes[0]
-    WishPage(wish, wish.release.book(wish.id), "https://www.amazon.fr/s?k=Piranesi", isDescribing = false, onAdd = {}, onRemove = {})
+    WishPage(wish, wish.release.book(wish.id), "https://www.amazon.fr/s?k=Piranesi", isDescribing = false, onAdd = { _, _ -> }, onRemove = {})
 }

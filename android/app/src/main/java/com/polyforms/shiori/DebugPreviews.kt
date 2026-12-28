@@ -405,7 +405,7 @@ fun DebugPreviews(name: String) {
                     wish.wishRelease.book("wish-${wish.id}"),
                     "https://www.amazon.fr/s?k=Hyperion",
                     isDescribing = false,
-                    onAdd = {},
+                    onAdd = { _, _ -> },
                     onRemove = {},
                     onChooseCover = {},
                 )

@@ -102,7 +102,7 @@ sealed interface FriendBookAction {
     /** The page of whichever friend speaks among the comments. */
     data class OpenCommenter(val opinion: FriendOpinion) : FriendBookAction
     data class StopAwaiting(val edition: AwaitedEdition) : FriendBookAction
-    data class Add(val status: CopiedStatus, val format: BookFormat) : FriendBookAction
+    data class Add(val status: CopiedStatus, val format: BookFormat, val hidden: Boolean) : FriendBookAction
     data class AwaitEdition(val format: ReleaseFormat) : FriendBookAction
     /** Onto the reader's wishlist, in the format chosen. */
     data class Wish(val format: ReleaseFormat) : FriendBookAction
@@ -161,7 +161,7 @@ fun FriendBookPage(
                     formats,
                     owned,
                     awaitable,
-                    onAdd = { status, format -> act(FriendBookAction.Add(status, format)) },
+                    onAdd = { status, format, hidden -> act(FriendBookAction.Add(status, format, hidden)) },
                     onAwait = { act(FriendBookAction.AwaitEdition(it)) },
                     wished = wished,
                     onWish = { format -> act(FriendBookAction.Wish(format)) },

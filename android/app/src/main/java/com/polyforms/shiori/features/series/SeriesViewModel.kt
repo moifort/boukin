@@ -299,13 +299,13 @@ class SeriesViewModel(
     suspend fun subgenres(): List<String> = runCatching { client.subgenres() }.getOrDefault(emptyList())
 
     /** Adds a volume the reader lacks: a recording from Audible when it can, else looked up. */
-    suspend fun add(volume: Volume, author: String, format: BookFormat? = null, status: ReadingStatus = ReadingStatus.TO_READ) {
+    suspend fun add(volume: Volume, author: String, format: BookFormat? = null, status: ReadingStatus = ReadingStatus.TO_READ, hidden: Boolean = false) {
         addingTitle = volume.title
         try {
             val chosen = format ?: takenFormat
             val number = volume.number
             if (chosen == BookFormat.AUDIOBOOK && volume.kind == VolumeKind.MAIN && number != null) {
-                val heard = addHeard(number, status)
+                val heard = addHeard(number, status, hidden)
                 if (heard != null) {
                     owned = owned + heard
                     return
@@ -313,7 +313,7 @@ class SeriesViewModel(
             }
             val media = owned.firstOrNull { it.format != BookFormat.AUDIOBOOK }?.media?.ifEmpty { null } ?: listOf(BookMedium.PRINT)
             val membership = SeriesMembership(seriesId, series?.name ?: owned.firstOrNull()?.series?.name ?: volume.title, volume.number, volume.kind)
-            val draft = BookDraft(title = volume.title, authors = listOf(author), format = chosen, media = media, series = membership, language = language, status = status)
+            val draft = BookDraft(title = volume.title, authors = listOf(author), format = chosen, media = media, series = membership, language = language, status = status, hidden = hidden)
             val lookUp = if (series?.isProvisional == true) null else BookAddition.LookUp.Volume(volume.title, author, membership, chosen, media, language)
             owned = owned + client.addBook(draft, lookUp)
         } catch (error: Exception) {
@@ -323,9 +323,9 @@ class SeriesViewModel(
         }
     }
 
-    private suspend fun addHeard(number: Int, status: ReadingStatus): Book? {
+    private suspend fun addHeard(number: Int, status: ReadingStatus, hidden: Boolean): Book? {
         var heard = try {
-            client.addAudibleVolume(seriesId, number)
+            client.addAudibleVolume(seriesId, number, hidden)
         } catch (error: Exception) {
             val code = (error as? ApiError)?.domainCode
             if (code != "NOT_FOUND" && code != "AUDIBLE_NOT_CONNECTED") reportError(error)

@@ -79,12 +79,12 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
         wish.draft(status).filled(shown).carried(selected).copy(origin = BookOrigin(BookOrigin.Kind.FRIEND, friendName = friendName))
 
     /** "+": on the pile or among the books read; "Liste d'envies" wishes it. */
-    suspend fun add(addition: UnownedBookAddition, selected: BookFormat) {
+    suspend fun add(addition: UnownedBookAddition, selected: BookFormat, hidden: Boolean = false) {
         val isAudio = selected == BookFormat.AUDIOBOOK
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val read = addition == UnownedBookAddition.READ
         try {
-            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected))
+            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected).copy(hidden = hidden))
             taken = if (read) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)
         } catch (error: Throwable) {
             refused(error)

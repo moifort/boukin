@@ -44,7 +44,7 @@ fun FriendWishPage(
     isWished: Boolean = false,
     refusals: Int = 0,
     onChooseCover: (() -> Unit)? = null,
-    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat) -> Unit,
+    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat, Boolean) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
     /** Its saga's volumes, this book in its place; empty draws no row. */
@@ -106,7 +106,7 @@ private fun FriendWishPagePreview() = PreviewSurface {
         wish.release.book("wish-${wish.id}"),
         storeURL = null,
         isDescribing = false,
-        onAdd = { _, _ -> },
+        onAdd = { _, _, _ -> },
         onToggleWish = {},
     )
 }

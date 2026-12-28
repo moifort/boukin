@@ -33,7 +33,7 @@ interface FriendsClient {
     suspend fun sagaPage(friendId: String, state: SeriesState?, loved: Boolean, after: String?): Pair<List<FriendSaga>, Boolean>
     suspend fun book(friendId: String, bookId: String): FriendBook?
     suspend fun audio(friendId: String, bookId: String): AudioAvailability?
-    suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat)
+    suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean)
     suspend fun offer(friendId: String, bookId: String): EditionOffer?
     suspend fun awaitEdition(friendId: String, bookId: String, format: ReleaseFormat): AwaitedEdition
     suspend fun stopAwaiting(editionId: String)
@@ -74,8 +74,8 @@ interface FriendsClient {
                 FriendsApi.sagaPage(friendId, state, loved, after)
             override suspend fun book(friendId: String, bookId: String) = FriendsApi.book(friendId, bookId)
             override suspend fun audio(friendId: String, bookId: String) = FriendsApi.audio(friendId, bookId)
-            override suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat) {
-                FriendsApi.addBook(friendId, bookId, status, format)
+            override suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean) {
+                FriendsApi.addBook(friendId, bookId, status, format, hidden)
             }
             override suspend fun offer(friendId: String, bookId: String) = AwaitedApi.offer(friendId, bookId)
             override suspend fun awaitEdition(friendId: String, bookId: String, format: ReleaseFormat) = AwaitedApi.awaitEdition(friendId, bookId, format)

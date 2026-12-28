@@ -90,10 +90,10 @@ class AwaitedEditionViewModel(val edition: AwaitedEdition, private val client: D
     }
 
     /** Onto the pile as shown, or read already. */
-    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE) {
+    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE, hidden: Boolean = false) {
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish()
         try {
-            var draft = edition.draft(shown)
+            var draft = edition.draft(shown).copy(hidden = hidden)
             if (addition == UnownedBookAddition.READ) draft = draft.copy(status = ReadingStatus.READ)
             bookAdded = client.addSuggestion(draft)
             val isAudio = edition.format == ReleaseFormat.AUDIOBOOK
@@ -180,7 +180,7 @@ fun AwaitedEditionScreen(
     ) { action ->
         when (action) {
             AwaitedEditionAction.Close -> navigator.pop()
-            is AwaitedEditionAction.Add -> viewModel.add(action.addition)
+            is AwaitedEditionAction.Add -> viewModel.add(action.addition, action.hidden)
             AwaitedEditionAction.UndoAdd -> viewModel.undoAdd()
             AwaitedEditionAction.StopAwaiting -> if (onStop != null) {
                 onStop()

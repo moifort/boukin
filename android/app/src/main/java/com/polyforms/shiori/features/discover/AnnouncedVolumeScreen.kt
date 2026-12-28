@@ -141,13 +141,13 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
      * recording is best put on the pile through the reader's Audible account; without one, or when
      * Audible sells none, it is added from its page, as a printed volume is.
      */
-    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE, selected: BookFormat = shown.format) {
+    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE, selected: BookFormat = shown.format, hidden: Boolean = false) {
         val series = opened.saga.series
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val state = if (addition == UnownedBookAddition.READ) TakenState.Read(selected == BookFormat.AUDIOBOOK) else TakenState.ToRead(selected == BookFormat.AUDIOBOOK)
         if (addition == UnownedBookAddition.PILE && selected == BookFormat.AUDIOBOOK) {
             try {
-                bookAdded = client.addAudibleVolume(series.seriesId, opened.volume.number)
+                bookAdded = client.addAudibleVolume(series.seriesId, opened.volume.number, hidden)
                 took(state)
                 return
             } catch (error: Throwable) {
@@ -157,7 +157,7 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
             }
         }
         try {
-            var draft = opened.draft(shown).carried(selected)
+            var draft = opened.draft(shown).carried(selected).copy(hidden = hidden)
             if (addition == UnownedBookAddition.READ) draft = draft.copy(status = ReadingStatus.READ)
             bookAdded = client.addSuggestion(draft)
             took(state)
@@ -282,7 +282,7 @@ fun AnnouncedVolumeScreen(
         when (action) {
             AnnouncedVolumeAction.Close -> navigator.pop()
             AnnouncedVolumeAction.ChooseCover -> choosesCover = true
-            is AnnouncedVolumeAction.Add -> viewModel.add(action.addition, action.format)
+            is AnnouncedVolumeAction.Add -> viewModel.add(action.addition, action.format, action.hidden)
             AnnouncedVolumeAction.UndoAdd -> viewModel.undoAdd()
             AnnouncedVolumeAction.ToggleWish -> viewModel.toggleWish()
             is AnnouncedVolumeAction.AwaitEdition -> viewModel.awaitEdition(action.format)

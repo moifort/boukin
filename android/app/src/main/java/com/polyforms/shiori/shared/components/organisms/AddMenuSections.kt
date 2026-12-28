@@ -78,6 +78,13 @@ enum class AddMenuRow {
     AWAIT,
 }
 
+/** « Ne pas partager » as a menu heads with it: whether the book goes in hidden from friends, and what a tap makes of it. */
+data class HiddenTick(val isOn: Boolean, val onChange: (Boolean) -> Unit) {
+    /** The row, its tick at the end. The menu stays open: the status comes next. */
+    val entry: MenuEntry
+        get() = MenuEntry.Item(L("Ne pas partager"), "lock", checked = isOn, dismisses = false) { onChange(!isOn) }
+}
+
 /** The book's format this edition stands for. */
 val ReleaseFormat.bookFormat: BookFormat get() = if (this == ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else BookFormat.BOOK
 
@@ -87,17 +94,25 @@ val ReleaseFormat.bookFormat: BookFormat get() = if (this == ReleaseFormat.AUDIO
  * book, a book's page, a scan — so they all read the same. A row says nothing of the format: its
  * section's title does. [offersReading] adds "En cours" to the book's section (the scan, whose
  * book is in hand); [wished] are the formats already on the wish list, their row ticked and idle.
- * [allowsWishes] is false while the book is being added without being shared: friends see the wishes,
- * so a wish cannot keep that promise and its row is idle. The iOS `AddMenuSections`.
+ * « Ne pas partager » heads the menu wherever it takes a book: ticked, the status touched next adds
+ * the book hidden from friends, who never see it in between, and the menu stays open for that second
+ * tap. While it is ticked the wish rows of the formats taken are idle: friends see the wishes, so a
+ * wish cannot keep that promise. A menu that only wishes or awaits has no tick. The iOS
+ * `AddMenuSections`.
  */
 fun addMenuEntries(
     sections: List<AddMenuSection>,
+    hidden: HiddenTick,
     offersReading: Boolean = false,
     wished: Set<ReleaseFormat> = emptySet(),
     wanted: Set<ReleaseFormat> = emptySet(),
-    allowsWishes: Boolean = true,
     onChoose: (AddMenuRow, AddMenuSection) -> Unit,
 ): List<MenuEntry> = buildList {
+    val takesTheBook = sections.any { it.taken != null }
+    if (takesTheBook) {
+        add(hidden.entry)
+        add(MenuEntry.Divider)
+    }
     sections.forEachIndexed { index, section ->
         if (index > 0) add(MenuEntry.Divider)
         add(MenuEntry.Header(section.format.bookFormat.label))
@@ -122,7 +137,7 @@ fun addMenuEntries(
                         else -> "bookmark"
                     },
                     subtitle = if (alreadyWanted) L("Déjà dans vos envies") else null,
-                    enabled = !isWished && allowsWishes,
+                    enabled = !isWished && !(hidden.isOn && takesTheBook),
                 ) { onChoose(wishRow, section) },
             )
         }

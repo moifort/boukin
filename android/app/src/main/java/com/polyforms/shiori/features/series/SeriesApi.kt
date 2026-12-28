@@ -90,8 +90,8 @@ object SeriesApi {
         return data.correctSeries?.seriesCatalogue?.asSeries
     }
 
-    suspend fun addAudibleVolume(seriesId: String, volume: Int): Book =
-        GraphQLClient.perform(AddAudibleSeriesVolumeMutation(seriesId, volume), DataChange.SeriesChange(seriesId))
+    suspend fun addAudibleVolume(seriesId: String, volume: Int, hidden: Boolean): Book =
+        GraphQLClient.perform(AddAudibleSeriesVolumeMutation(seriesId, volume, Optional.present(hidden)), DataChange.SeriesChange(seriesId))
             .addAudibleSeriesVolume.bookDetail.asBook
 
     suspend fun mySeriesPage(limit: Int, after: String?): CursorPage<FollowedSeries> {

@@ -103,12 +103,12 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
         ).filled(shown)
     }
 
-    suspend fun add(addition: UnownedBookAddition, selected: BookFormat) {
+    suspend fun add(addition: UnownedBookAddition, selected: BookFormat, hidden: Boolean = false) {
         val isAudio = selected == BookFormat.AUDIOBOOK
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val read = addition == UnownedBookAddition.READ
         try {
-            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected))
+            bookAdded = client.addSuggestion(draft(if (read) ReadingStatus.READ else ReadingStatus.TO_READ, selected).copy(hidden = hidden))
             changedLibrary = true
             taken = if (read) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)
         } catch (error: Throwable) {

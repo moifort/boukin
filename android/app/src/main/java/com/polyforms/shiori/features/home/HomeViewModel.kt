@@ -223,7 +223,7 @@ class HomeViewModel(
         try {
             when (choice) {
                 is RecommendationTake.Add ->
-                    recommendationTakes[recommendation.id] = choice to client.addRecommended(friendId, bookId, choice.status, choice.format)
+                    recommendationTakes[recommendation.id] = choice to client.addRecommended(friendId, bookId, choice.status, choice.format, choice.hidden)
                 is RecommendationTake.Wish ->
                     recommendationTakes[recommendation.id] = choice to client.wishRecommended(friendId, bookId, choice.format)
                 is RecommendationTake.AwaitEdition ->
@@ -265,7 +265,7 @@ class HomeViewModel(
                 val draft = release.draft ?: return false
                 releaseTakes[release.id] = choice to when (choice) {
                     is RecommendationTake.Add ->
-                        client.addBook(draft.taken(choice.format, if (choice.status == CopiedStatus.READ) ReadingStatus.READ else ReadingStatus.TO_READ))
+                        client.addBook(draft.taken(choice.format, if (choice.status == CopiedStatus.READ) ReadingStatus.READ else ReadingStatus.TO_READ, choice.hidden))
                     is RecommendationTake.Wish -> client.wish(draft.wished(choice.format))
                     is RecommendationTake.AwaitEdition -> client.awaitEdition(draft, choice.format)
                 }
@@ -552,9 +552,9 @@ class HomeViewModel(
         hold(suggestion)
         return try {
             when (choice) {
-                is DiscoveryChoice.Add -> booksAdded[suggestion.id] = client.addBook(suggestion.shelfDraft(ReadingStatus.TO_READ).taken(choice.format, ReadingStatus.TO_READ))
+                is DiscoveryChoice.Add -> booksAdded[suggestion.id] = client.addBook(suggestion.shelfDraft(ReadingStatus.TO_READ).taken(choice.format, ReadingStatus.TO_READ, choice.hidden))
                 is DiscoveryChoice.Await -> awaitedIds.getOrPut(suggestion.id) { mutableMapOf() }[choice.format] = client.awaitEdition(suggestion.draft, choice.format)
-                is DiscoveryChoice.AlreadyRead -> booksRead[suggestion.id] = client.addBook(suggestion.shelfDraft(ReadingStatus.READ).taken(choice.format, ReadingStatus.READ))
+                is DiscoveryChoice.AlreadyRead -> booksRead[suggestion.id] = client.addBook(suggestion.shelfDraft(ReadingStatus.READ).taken(choice.format, ReadingStatus.READ, choice.hidden))
                 is DiscoveryChoice.Wish -> wishIds[suggestion.id] = client.wish(suggestion.shelfDraft(ReadingStatus.TO_READ).wished(choice.format))
                 DiscoveryChoice.Unwish -> {
                     wishIds[suggestion.id]?.let { client.removeWish(it) }

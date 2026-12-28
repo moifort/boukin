@@ -46,7 +46,7 @@ class WishViewModel(val wish: Wish, private val client: WishlistClient, discover
     suspend fun loadSaga() = saga.load(shown)
 
     /** Onto the shelf: the wish then goes on its own. Says whether it went. */
-    suspend fun add(status: ReadingStatus): Boolean = act { client.addBook(wish.draft(status)) }
+    suspend fun add(status: ReadingStatus, hidden: Boolean = false): Boolean = act { client.addBook(wish.draft(status).copy(hidden = hidden)) }
 
     /** Off the list. Says whether it went. */
     suspend fun remove(): Boolean = act { client.remove(wish.id) }

@@ -34,7 +34,7 @@ fun AuthorWorkPage(
     isWished: Boolean = false,
     refusals: Int = 0,
     onChooseCover: (() -> Unit)? = null,
-    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat) -> Unit,
+    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat, Boolean) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
     /** Its saga's volumes, this book in its place; empty draws no row. */
@@ -84,7 +84,7 @@ fun AuthorWorkPage(
 @Composable
 private fun AuthorWorkPagePreview() = PreviewSurface {
     val work = DebugFixtures.authorPage.booksNotHeld[0]
-    AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), storeURL = "https://www.amazon.fr", isDescribing = false, onAdd = { _, _ -> }, onToggleWish = {})
+    AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), storeURL = "https://www.amazon.fr", isDescribing = false, onAdd = { _, _, _ -> }, onToggleWish = {})
 }
 
 @Preview(showBackground = true)
@@ -97,7 +97,7 @@ private fun AuthorWorkPageUpcomingRecordingPreview() = PreviewSurface {
         releaseDate = recording.date,
         isUpcoming = true,
         isDescribing = false,
-        onAdd = { _, _ -> },
+        onAdd = { _, _, _ -> },
         onToggleWish = {},
     )
 }

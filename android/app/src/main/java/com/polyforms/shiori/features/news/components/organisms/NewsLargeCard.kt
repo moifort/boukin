@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.news.components.organisms
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.shared.components.molecules.AddMenuLeaving
 import com.polyforms.shiori.shared.components.molecules.Hiding
 import androidx.compose.animation.core.animateFloatAsState
@@ -249,6 +253,8 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
         is NewsCard.Upcoming, is NewsCard.Released -> listOf(ownFormat)
     }
     val isLeaving = wishes.isTakenHere(card)
+    // « Ne pas partager », back off once the choice is taken back.
+    var hidden by remember(card.key) { mutableStateOf(false) }
     val hiding = Hiding { onAction(NewsAction.Hide(card)) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         AddMenuLeaving(!isTurnedDown) {
@@ -258,14 +264,18 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
                     owned = false,
                     awaitable = awaitable,
                     wished = false,
-                    onAdd = { status, format -> onAction(NewsAction.Add(card, status, format)) },
+                    hidden = HiddenTick(hidden) { hidden = it },
+                    onAdd = { status, format, isHidden -> onAction(NewsAction.Add(card, status, format, isHidden)) },
                     onWish = { onAction(NewsAction.Wish(card, it)) },
                     onAwait = { onAction(NewsAction.AwaitEdition(card, it)) },
                     wishable = wishable,
                 ),
                 done = done,
                 refusals = wishes.refusals(card),
-                onUndo = if (done == TakenState.Owned) null else ({ onAction(NewsAction.Undo(card, isWished)) }),
+                onUndo = if (done == TakenState.Owned) null else ({
+                    hidden = false
+                    onAction(NewsAction.Undo(card, isWished))
+                }),
                 leaving = if (isLeaving) hiding else null,
             )
         }

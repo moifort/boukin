@@ -109,7 +109,7 @@ class HomeViewModelReleaseTakenTest {
         val viewModel = HomeViewModel(client(calls = calls), scope = this, caching = false)
         val release = news("Platform Decay")
 
-        assertTrue(viewModel.take(release, RecommendationTake.Add(CopiedStatus.READ, BookFormat.AUDIOBOOK)))
+        assertTrue(viewModel.take(release, RecommendationTake.Add(CopiedStatus.READ, BookFormat.AUDIOBOOK, hidden = true)))
         assertTrue(viewModel.take(release, null))
         assertTrue(viewModel.take(release, RecommendationTake.Wish(ReleaseFormat.BOOK)))
         assertTrue(viewModel.take(release, null))

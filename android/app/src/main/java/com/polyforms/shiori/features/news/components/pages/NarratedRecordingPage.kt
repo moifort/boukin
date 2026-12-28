@@ -44,10 +44,10 @@ fun NarratedRecordingPage(
         isOut = true,
         isAdded = false,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAddInFormat = { addition, format ->
+        onAddInFormat = { addition, format, hidden ->
             if (addition == UnownedBookAddition.WISHLIST) {
                 onAction(NewsAction.Wish(card, if (format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK))
-            } else onAction(NewsAction.Add(card, if (addition == UnownedBookAddition.READ) CopiedStatus.READ else CopiedStatus.TO_READ, format))
+            } else onAction(NewsAction.Add(card, if (addition == UnownedBookAddition.READ) CopiedStatus.READ else CopiedStatus.TO_READ, format, hidden))
         },
         isWished = isWished,
         onToggleWish = { onAction(if (isWished) NewsAction.Unwish(card) else NewsAction.Wish(card, ReleaseFormat.AUDIOBOOK)) },

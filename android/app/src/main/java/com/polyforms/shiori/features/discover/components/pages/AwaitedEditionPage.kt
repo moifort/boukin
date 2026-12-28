@@ -28,7 +28,7 @@ sealed interface AwaitedEditionAction {
     data object Close : AwaitedEditionAction
 
     /** On the pile, filed in the saga of the reader's copy, or read already. */
-    data class Add(val addition: UnownedBookAddition) : AwaitedEditionAction
+    data class Add(val addition: UnownedBookAddition, val hidden: Boolean) : AwaitedEditionAction
 
     /** The capsule pressed again: off the shelf. */
     data object UndoAdd : AwaitedEditionAction
@@ -109,7 +109,7 @@ fun AwaitedEditionPage(
         isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId ?: edition.bookId,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = { onAction(AwaitedEditionAction.Add(it)) },
+        onAdd = { addition, hidden -> onAction(AwaitedEditionAction.Add(addition, hidden)) },
         taken = taken,
         onUndo = { onAction(AwaitedEditionAction.UndoAdd) },
         refusals = refusals,

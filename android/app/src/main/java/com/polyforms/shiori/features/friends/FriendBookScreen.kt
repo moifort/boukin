@@ -205,8 +205,8 @@ class FriendBookViewModel(
     }
 
     /** Onto the reader's shelf, in the format they take it in. True once it is. */
-    suspend fun add(status: CopiedStatus, format: BookFormat): Boolean = try {
-        client.addBook(friendId, bookId, status, format)
+    suspend fun add(status: CopiedStatus, format: BookFormat, hidden: Boolean = false): Boolean = try {
+        client.addBook(friendId, bookId, status, format, hidden)
         added = status
         true
     } catch (error: Throwable) {
@@ -339,7 +339,7 @@ fun FriendBookScreen(
                         FriendScreen(action.opinion.friendId, action.opinion.friendName, action.opinion.avatar)
                     }
                     is FriendBookAction.StopAwaiting -> viewModel.stopAwaiting(action.edition)
-                    is FriendBookAction.Add -> if (viewModel.add(action.status, action.format)) onAdded()
+                    is FriendBookAction.Add -> if (viewModel.add(action.status, action.format, action.hidden)) onAdded()
                     is FriendBookAction.AwaitEdition -> viewModel.awaitEdition(action.format)
                     is FriendBookAction.Wish -> viewModel.wish(action.format)
                 }
