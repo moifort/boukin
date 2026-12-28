@@ -1,7 +1,8 @@
 import type { Brand } from 'ts-brand'
-import type { AwaitedEditionId, AwaitedState, EditionWatch } from '~/domain/awaited-edition/types'
+import type { AwaitedEditionId, AwaitedState } from '~/domain/awaited-edition/types'
 import type { BookLanguage, CoverUrl, Genre } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
+import type { WatchSummary } from '~/domain/release/types'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 
 /** The awards Découvrir lists the winners of: novel categories only. */
@@ -83,7 +84,7 @@ export type AwardedWorkView = {
   format: ReleaseFormat
   language: BookLanguage
   watchKey: string
-  watch?: EditionWatch
+  watch?: WatchSummary
   state: AwaitedState
   /** The formats the reader may await its edition in from its page, whatever
    *  the format shown: the ones the edition can be awaited in — see

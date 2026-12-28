@@ -449,8 +449,8 @@ describe('Découvrir opening', () => {
       now,
     )
     if (typeof awaited === 'string') throw new Error(awaited)
-    // Warm `release-keys/current` once so the measurements below reflect steady state.
-    await ReleaseQuery.sparseByKeys(['warm-1', 'warm-2'])
+    // Warm `release-summaries/current` once so the measurements below reflect steady state.
+    await ReleaseQuery.watchSummaries(['warm-1', 'warm-2'])
   }
 
   test('one after the other, the cross-request cache scans the library once', async () => {

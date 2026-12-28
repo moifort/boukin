@@ -57,13 +57,14 @@ import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { EntitlementQuery } from '~/domain/entitlement/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import { QuotaCommand } from '~/domain/quota/command'
-import { correctedOriginalLanguage, watchOf } from '~/domain/release/business-rules'
+import { correctedOriginalLanguage } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type {
   Release,
   ReleaseIdentity,
   ReleaseView,
   TranslatedEdition,
+  WatchSummary,
 } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import { ScanUseCase } from '~/domain/scan/use-case'
@@ -135,15 +136,19 @@ export namespace AwaitedEditionUseCase {
     const keys = books.map((book) => editionWatchKeyOf(book, 'audiobook', appLanguage))
     // A book in another language is never wished for heard: nothing to read.
     const read = keys.filter((_, index) => (books[index].language ?? appLanguage) === appLanguage)
-    const [releases, audibleOnly] = read.length
+    const [watches, audibleOnly] = read.length
       ? await Promise.all([
-          ReleaseQuery.sparseByKeys([...new Set(read)]),
+          ReleaseQuery.watchSummaries([...new Set(read)]),
           UserQuery.isAudibleOnly(userId),
         ])
-      : [new Map<string, Release>(), false]
+      : [new Map<string, WatchSummary>(), false]
     return books.map((book, index) => {
-      const watch = watchOf(releases.get(keys[index]))
-      const recording = recordingToWishFor(watch, audibleOnly, todayOf(now))
+      const summary = watches.get(keys[index])
+      const recording = recordingToWishFor(
+        summary ? { found: summary.found, format: 'audiobook' } : undefined,
+        audibleOnly,
+        todayOf(now),
+      )
       return wishableFormatsOfBook(book, appLanguage, recording)
     })
   }

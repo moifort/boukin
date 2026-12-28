@@ -4,7 +4,7 @@ import {
   editionWatchKeyOf,
   recordingToWishFor,
   stateOf,
-  watchedOnAudible,
+  watchSummaryOnAudible,
   wishableFormatsOfBook,
 } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
@@ -19,7 +19,6 @@ import { EntitlementQuery } from '~/domain/entitlement/query'
 import { wantsAlert } from '~/domain/notification/business-rules'
 import { NotificationQuery } from '~/domain/notification/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
-import { watchOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseIdentity, ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
@@ -468,14 +467,14 @@ const viewsOf = async (
   const keys = suggestions.flatMap((suggestion) =>
     RELEASE_FORMATS.map((candidate) => watchKeyOf(suggestion, candidate, appLanguage)),
   )
-  const [releases, audibleOnly] = await Promise.all([
-    ReleaseQuery.sparseByKeys(keys),
+  const [watches, audibleOnly] = await Promise.all([
+    ReleaseQuery.watchSummaries(keys),
     !context.asFound && UserQuery.isAudibleOnly(context.userId),
   ])
   const today = todayOf(now)
-  const watchAt = (key: string) => {
-    const watch = watchOf(releases.get(key))
-    return watch && audibleOnly ? watchedOnAudible(watch, today) : watch
+  const watchAt = (key: string, candidate: ReleaseFormat) => {
+    const watch = watches.get(key)
+    return watch && audibleOnly ? watchSummaryOnAudible(watch, candidate, today) : watch
   }
   const awaitedByKey = new Map(context.awaited.map((edition) => [edition.watchKey, edition.id]))
   // The covers of the books cited, signed once for every row: a photo's URL
@@ -496,14 +495,15 @@ const viewsOf = async (
   )
   return suggestions.map((suggestion) => {
     const watchKey = watchKeyOf(suggestion, format, appLanguage)
-    const watch = watchAt(watchKey)
+    const watch = watchAt(watchKey, format)
     const awaitedId = awaitedByKey.get(watchKey)
     const book = { language: suggestion.language, format: bookFormatOf(suggestion) }
+    const audioWatch = watches.get(watchKeyOf(suggestion, 'audiobook', appLanguage))
     const wishableFormats = wishableFormatsOfBook(
       book,
       appLanguage,
       recordingToWishFor(
-        watchOf(releases.get(watchKeyOf(suggestion, 'audiobook', appLanguage))),
+        audioWatch ? { found: audioWatch.found, format: 'audiobook' } : undefined,
         audibleOnly,
         today,
       ),
@@ -519,7 +519,7 @@ const viewsOf = async (
       awaitableFormats: awaitableFormatsOf(book, appLanguage).filter((candidate) => {
         const key = watchKeyOf(suggestion, candidate, appLanguage)
         if (awaitedByKey.has(key)) return false
-        const isOut = stateOf(watchAt(key)?.found, candidate, today) === 'available'
+        const isOut = stateOf(watchAt(key, candidate)?.found, candidate, today) === 'available'
         return !isOut || !wishableFormats.includes(candidate)
       }),
       wishableFormats,

@@ -1219,7 +1219,7 @@ const watchesOf = async (library: Library, format: ReleaseFormat) => {
 const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[]> => {
   const awaited = await AwaitedEditionQuery.byUser(userId)
   const [releases, audibleOnly] = await Promise.all([
-    ReleaseQuery.byKeys(awaited.map((edition) => edition.watchKey)),
+    ReleaseQuery.watchSummaries(awaited.map((edition) => edition.watchKey)),
     UserQuery.isAudibleOnly(userId),
   ])
   const today = todayOf(now)
@@ -1404,10 +1404,22 @@ const withListedCovers = async <
       editions.map((edition) => keyOf(row, work, edition)),
     ),
   )
-  const [kept, catalogues] = await Promise.all([
-    ReleaseQuery.sparseByKeys([...new Set(keys)]),
+  const uniqueKeys = [...new Set(keys)]
+  const [overlays, summaries, catalogues] = await Promise.all([
+    ReleaseQuery.viewOverlays(uniqueKeys),
+    ReleaseQuery.watchSummaries(uniqueKeys),
     AuthorQuery.byKeys(worked.map((row) => row.author.key)),
   ])
+  const releaseOf = (key: string) => {
+    const overlay = overlays.get(key)
+    const summary = summaries.get(key)
+    if (!overlay && !summary) return undefined
+    return {
+      ...(overlay?.chosenCover ? { chosenCover: overlay.chosenCover } : {}),
+      ...(overlay?.descriptions ? { descriptions: overlay.descriptions } : {}),
+      ...(summary?.found ? { found: summary.found } : {}),
+    }
+  }
   const authors = new Map(catalogues.map((author) => [author.key, author]))
   const covered = (row: Row, work: FoundWork): FoundWork => {
     const author = authors.get(row.author.key)
@@ -1416,13 +1428,13 @@ const withListedCovers = async <
     )?.[1]
     const recorded =
       format === 'audiobook'
-        ? listedCoverOf(kept.get(keyOf(row, work, format)), work.coverUrl, {
+        ? listedCoverOf(releaseOf(keyOf(row, work, format)), work.coverUrl, {
             language: row.language,
           })
         : undefined
     const coverUrl =
       recorded ??
-      listedCoverOf(kept.get(keyOf(row, work, 'book')), work.coverUrl, {
+      listedCoverOf(releaseOf(keyOf(row, work, 'book')), work.coverUrl, {
         listed: bibliography && offeredWorkOf(bibliography, work.title),
         language: row.language,
       })

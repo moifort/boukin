@@ -21,7 +21,7 @@ import type { FeedEvent, FeedEventKind, NarratorNews, UpcomingRelease } from '~/
 import { isPutForward } from '~/domain/recommendation/business-rules'
 import type { ReceivedRecommendation } from '~/domain/recommendation/types'
 import { releaseViewOf } from '~/domain/release/business-rules'
-import type { Release } from '~/domain/release/types'
+import type { ReleaseOverlay } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { dayMinus } from '~/domain/shared/release-date'
 import { slugify } from '~/utils/slug'
@@ -387,7 +387,7 @@ export const withFavoriteAuthorsOf = (
  *  releases under their keys. */
 export const withReleaseViewsOf = (
   releases: readonly UpcomingRelease[],
-  kept: ReadonlyMap<string, Release>,
+  kept: ReadonlyMap<string, ReleaseOverlay>,
   appLanguage: Language,
   now: Date,
 ): UpcomingRelease[] =>
