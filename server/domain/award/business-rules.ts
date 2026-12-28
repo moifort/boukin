@@ -25,7 +25,6 @@ import type { Book, BookLanguage, Genre } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import type { ReleaseIdentity, ReleaseShown } from '~/domain/release/types'
-import type { Language } from '~/domain/shared/language'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 
 /** The awards each genre is shown, the genre's own first. Hugo and Nebula crown
@@ -237,15 +236,6 @@ export const readersChoiceFor = (
     )
     .toSorted((left, right) => rankOf(left) - rankOf(right))
 }
-
-/** Whether wanting a work means awaiting its edition in the app's language, in
- *  print as heard, rather than wishing for the one crowned: a book of the
- *  readers' vote, for a reader of another language than the vote's. */
-export const isAwaitedInTheAppsLanguage = (
-  work: Pick<AwardedWork, 'mentions' | 'language'>,
-  appLanguage: Language,
-): boolean =>
-  work.language !== appLanguage && work.mentions.some(({ award }) => award === 'goodreads')
 
 /** The section a work is shown in, among the reader's genres ranked: the first
  *  whose own award crowned it — one no other of those genres shows — else the

@@ -90,7 +90,8 @@ export type AwardedWorkView = {
    *  `awaitableFormatsOf` — not awaited already in that format, nor out when it
    *  may be wished for. */
   awaitableFormats: ReleaseFormat[]
-  /** The formats it may be wished for in: see `wishableFormatsOfBook`. */
+  /** The formats it may be wished for in: see `wishableFormatsOfBook`. None
+   *  for a novel in another language than the app's, which is awaited. */
   wishableFormats: ReleaseFormat[]
   /** The edition the reader awaits already, when they do. */
   awaitedId?: AwaitedEditionId

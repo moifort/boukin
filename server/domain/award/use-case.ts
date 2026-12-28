@@ -10,7 +10,6 @@ import type { AwaitedEditionId } from '~/domain/awaited-edition/types'
 import {
   AWARDS_BY_GENRE,
   genresOf,
-  isAwaitedInTheAppsLanguage,
   isHeld,
   isInLibrary,
   latestWinnersOf,
@@ -343,19 +342,21 @@ const viewOf = (
   const watch = watchAt(watchKey)
   const awaitedId = editions.awaitedByKey.get(watchKey)
   const book = { language: work.language, format: 'book' } as const
-  // The readers' vote is taken in English alone: to a reader of another
-  // language, wanting one of its books is awaiting it in theirs, printed too.
-  const wishableFormats = isAwaitedInTheAppsLanguage(work, language)
-    ? []
-    : wishableFormatsOfBook(
-        book,
-        language,
-        recordingToWishFor(
-          watchOf(editions.releases.get(watchKeyOf(work, 'audiobook', language))),
-          editions.audibleOnly,
-          today,
-        ),
-      )
+  // A card shows the book as it won; wanting it is wanting it in the app's
+  // language, so one crowned in another is awaited, printed as heard, and
+  // never wished for.
+  const wishableFormats =
+    work.language !== language
+      ? []
+      : wishableFormatsOfBook(
+          book,
+          language,
+          recordingToWishFor(
+            watchOf(editions.releases.get(watchKeyOf(work, 'audiobook', language))),
+            editions.audibleOnly,
+            today,
+          ),
+        )
   // An edition out is wished for; one that may not be is awaited all the same.
   const awaitableFormats = awaitableFormatsOf(book, language).filter((candidate) => {
     const key = watchKeyOf(work, candidate, language)
