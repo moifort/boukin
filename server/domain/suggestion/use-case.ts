@@ -28,6 +28,7 @@ import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import {
+  ASKED_COUNT,
   bookFormatOf,
   booksNeededOf,
   discoveriesAlertOf,
@@ -418,6 +419,8 @@ const generated = async (
   try {
     const prompt = suggestionsPrompt(digest, readerProfileOf(books), appLanguage)
     const answered = suggestionsOf(await ask(prompt))
+    // What the paid call gave, beside the tokens it is logged with.
+    logger.info('discoveries read', { asked: ASKED_COUNT, obtained: answered.length })
     const covered: Suggestion[] = []
     for (let start = 0; start < answered.length; start += LOOKUPS_AT_ONCE) {
       covered.push(
