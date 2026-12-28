@@ -727,6 +727,17 @@ describe('a TestFlight tester signing in', () => {
     expect(fake.snapshot('premium-grants').size).toBe(0)
   })
 
+  test('takes the grant back once the sign-in names no email', async () => {
+    testerEmails = ['reader@example.com']
+    await EntitlementUseCase.checkTestFlightTester(user('u1'), 'reader@example.com', now)
+
+    await EntitlementUseCase.checkTestFlightTester(user('u1'), undefined, later(1))
+
+    startFakeRequest()
+    expect(await EntitlementQuery.planOf(user('u1'))).toBe('free')
+    expect(testerCalls).toBe(1)
+  })
+
   test('keeps the last answer when App Store Connect fails', async () => {
     testerEmails = ['reader@example.com']
     await EntitlementUseCase.checkTestFlightTester(user('u1'), 'reader@example.com', now)
