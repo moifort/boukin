@@ -8,7 +8,6 @@ import SwiftUI
 struct NewsScreen: View {
     @State private var viewModel: NewsViewModel
     @State private var detail: NewsDetail?
-    @State private var showsAlerts = false
     /// A friend's pill: the Amis tab, narrowed to that friend.
     private let onShowFriend: (String) -> Void
 
@@ -26,15 +25,8 @@ struct NewsScreen: View {
                 hearted: viewModel.hearted,
                 isLoading: viewModel.isLoading,
                 errorMessage: viewModel.errorMessage,
-                alertsSilenced: viewModel.alertsSilenced,
                 onAction: handle
             )
-            .sheet(isPresented: $showsAlerts, onDismiss: { Task { await viewModel.loadAlerts() } }) {
-                NavigationStack {
-                    NotificationSettingsScreen(onDone: { showsAlerts = false })
-                }
-                .presentationDetents([.medium, .large])
-            }
             .pushesPlayerBook()
             // Left for another tab or a page pushed over it: the books taken
             // leave while out of sight.
@@ -105,7 +97,6 @@ struct NewsScreen: View {
         case let .openPerson(.author(author)): open(.author(author))
         case let .openPerson(.narrator(narrator)): open(.narrator(narrator))
         case let .heart(person, isHearted): await viewModel.heart(person, isHearted)
-        case .openAlerts: showsAlerts = true
         case .refresh: await viewModel.load()
         }
     }

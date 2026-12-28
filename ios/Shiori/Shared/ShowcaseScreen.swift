@@ -1569,14 +1569,14 @@ struct ShowcaseScreen: View {
             inTab(.news) { NavigationStack {
                 NewsPage(
                     agenda: Self.seriesHeadline, isLoading: false, errorMessage: nil,
-                    alertsSilenced: false, onAction: { _ in }
+                    onAction: { _ in }
                 )
             } }
         case "news-full":
             inTab(.news) { NavigationStack {
                 NewsPage(
                     agenda: Self.newsAgenda,
-                    isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
+                    isLoading: false, errorMessage: nil, onAction: { _ in }
                 )
             } }
         case "news-no-favorites":
@@ -1585,7 +1585,7 @@ struct ShowcaseScreen: View {
                     agenda: Self.newsAgendaWithoutFavorites,
                     missingFavorites: Showcase.missingFavorites,
                     hearted: Showcase.heartedFromCard,
-                    isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
+                    isLoading: false, errorMessage: nil, onAction: { _ in }
                 )
             } }
         case "goodreads-done":

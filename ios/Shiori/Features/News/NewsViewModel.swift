@@ -74,7 +74,6 @@ final class NewsViewModel {
     /// drops a discovery or a popular book by itself.
     private let leftStore: SeenReleases?
     private(set) var awaited: Set<String> = []
-    private(set) var alertsSilenced = false
 
     /// The pill chosen; nil is "Tout".
     var format: BookFormat?
@@ -229,8 +228,6 @@ final class NewsViewModel {
         isLoading = !hasLoaded
         isLoadingMore = false
         defer { if token == generation { isLoading = false } }
-        let client = client
-        async let silenced = client.alertsSilenced()
         let (first, favourites, dated, voices, year, winners, discoveries, wishlist, charts, missing) = await fetchOpening()
         guard token == generation else { return }
         // Over news already on screen, what changed slides into place rather
@@ -290,7 +287,6 @@ final class NewsViewModel {
         if case let .failure(error) = missing, !isCancellation(error) { reportError(error) }
         hasLoaded = true
         if case .success = first { saveSnapshot() }
-        alertsSilenced = await silenced
     }
 
     private func keepingTaken(_ found: [AwardSection], _ taken: Set<String>) -> [AwardSection] {
@@ -329,10 +325,6 @@ final class NewsViewModel {
     }
 
     // MARK: - Actions
-
-    func loadAlerts() async {
-        alertsSilenced = await client.alertsSilenced()
-    }
 
     /// The rings keep what they showed until the next visit.
     private func markFriendsSeen(now: Date = .now) {

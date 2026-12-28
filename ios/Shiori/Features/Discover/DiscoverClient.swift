@@ -35,9 +35,6 @@ struct DiscoverClient: Sendable {
     var reconsiderWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
     /// A saga's recording through the reader's Audible account.
     var addAudibleVolume: @Sendable (_ seriesId: String, _ volume: Int, _ hidden: Bool) async throws -> String
-    /// Whether nothing can reach the reader: the system said no, or every
-    /// alert is off.
-    var alertsSilenced: @Sendable () async -> Bool
     /// The volumes of a saga, held or lacking, for the row on a book to
     /// come's page. None by default: a preview that draws no saga leaves it.
     var sagaVolumes: @Sendable (_ seriesId: String, BookLanguage?) async throws -> [SeriesStripItem] = { _, _ in [] }
@@ -72,14 +69,6 @@ extension DiscoverClient {
             track(.bookAdded(source: .discover))
             return book.id
         },
-        alertsSilenced: {
-            // The system already blocks every alert: no need to ask the server.
-            if await PushRegistrar.shared.authorizationStatus() == .denied {
-                return true
-            }
-            let settings = try? await NotificationsAPI.settings()
-            return settings?.enabled.isEmpty ?? false
-        },
         sagaVolumes: { try await BookAPI.sagaVolumes(seriesId: $0, language: $1) },
         cataloguedSagaVolumes: { try await BookAPI.cataloguedSagaVolumes(seriesId: $0, language: $1, proposal: $2) },
         setSagaFollowed: { _ = try await SeriesAPI.setFollowed(seriesId: $0, followed: $1) },
@@ -95,7 +84,6 @@ extension DiscoverClient {
         dismissSuggestion: { _, _ in },
         describe: { _ in .preview },
         addBook: { _ in },
-        addAudibleVolume: { _, _, _ in "" },
-        alertsSilenced: { false }
+        addAudibleVolume: { _, _, _ in "" }
     )
 }

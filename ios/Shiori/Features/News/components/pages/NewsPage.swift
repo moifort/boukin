@@ -32,7 +32,6 @@ enum NewsAction {
     /// A heart given, or taken back, on a portrait of "Auteurs préférés" or
     /// "Narrateurs préférés" while they have none.
     case heart(PersonToHeart, Bool)
-    case openAlerts
     case refresh
 }
 
@@ -51,7 +50,6 @@ struct NewsPage: View {
     var hearted: Set<String> = []
     let isLoading: Bool
     let errorMessage: String?
-    let alertsSilenced: Bool
     let onAction: (NewsAction) async -> Void
 
     private func heart(_ person: PersonToHeart, _ isHearted: Bool) async {
@@ -65,14 +63,9 @@ struct NewsPage: View {
     var body: some View {
         content
             .navigationTitle("Découvrir")
-            // The home's bar: the name on the left, the buttons on the right,
-            // sent away together by scrolling down.
+            // The home's bar: the name on the left, the settings on the
+            // right, sent away together by scrolling down.
             .scrollAwayBar(String(localized: "Découvrir")) {
-                ScrollBarButton(
-                    title: "Notifications",
-                    systemImage: alertsSilenced ? "bell.slash" : "bell"
-                ) { act(.openAlerts) }
-                .accessibilityIdentifier("discover-alerts")
                 AccountSettingsButton()
             }
     }
@@ -585,7 +578,6 @@ private struct NewsPagePreview: View {
                 missingFavorites: missingFavorites,
                 isLoading: isLoading,
                 errorMessage: errorMessage,
-                alertsSilenced: false,
                 onAction: { _ in }
             )
         }
