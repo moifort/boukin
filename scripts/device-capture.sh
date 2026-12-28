@@ -269,16 +269,21 @@ files_json=$(mktemp)
 xcrun devicectl device info files -q --device "$DEVICE_ID" \
   --domain-type appDataContainer --domain-identifier "$BUNDLE_ID" \
   --subdirectory "$COVERS_ON_DEVICE" -j "$files_json" >/dev/null 2>&1 || true
-on_device=$(bun -e '
+# By name, not by count: another branch's covers may stand on the phone, and hide
+# that this one's are missing.
+on_mac=$(find docs/screenshots/covers -name '*.jpg' | wc -l | tr -d ' ')
+missing=$(find docs/screenshots/covers -name '*.jpg' | bun -e '
+  const names = (await Bun.stdin.text()).trim().split("\n")
+  let held = []
   try {
-    const { result } = JSON.parse(await Bun.file(process.argv[1]).text())
-    console.log((result.files ?? []).filter((f) => f.name?.endsWith(".jpg") || f.relativePath?.endsWith(".jpg")).length)
-  } catch { console.log(0) }
+    held = JSON.parse(await Bun.file(process.argv[1]).text()).result.files ?? []
+  } catch {}
+  const known = new Set(held.map((file) => file.relativePath ?? file.name))
+  console.log(names.filter((name) => !known.has(name.replace("docs/screenshots/covers/", ""))).length)
 ' "$files_json")
 rm -f "$files_json"
-on_mac=$(find docs/screenshots/covers -name '*.jpg' | wc -l | tr -d ' ')
-if [ "$on_device" -lt "$on_mac" ]; then
-  step "Copying the showcase covers ($on_mac files)"
+if [ "$missing" -gt 0 ]; then
+  step "Copying the showcase covers ($on_mac files, $missing missing)"
   t=$(date +%s)
   xcrun devicectl device copy to -q --device "$DEVICE_ID" \
     --domain-type appDataContainer --domain-identifier "$BUNDLE_ID" \
