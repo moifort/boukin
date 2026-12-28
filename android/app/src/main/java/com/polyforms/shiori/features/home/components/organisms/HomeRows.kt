@@ -108,7 +108,7 @@ fun PosterRow(
     fun Poster(item: PosterRowItem) {
         val open = { item.tap(onOpen) }
         val drop = item.dropWished ?: onDropWished?.let { drop -> { drop(item.book) } }
-        val description = listOfNotNull(item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.label.releaseDate?.let(ReleaseDateText::phrase), item.tag).joinToString(", ")
+        val description = listOfNotNull(item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.label.releaseDate?.let(ReleaseDateText::phrase), item.tag).filter { it.isNotBlank() }.joinToString(", ")
 
         @Composable
         fun Cover() {

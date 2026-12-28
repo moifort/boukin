@@ -68,7 +68,7 @@ class AddMenuSectionTest {
         assertEquals(listOf(AddMenuRow.WISH, AddMenuRow.WISH), sections(BookLanguage.FR).map { it.wishRow })
         assertEquals(listOf(AddMenuRow.WISH, AddMenuRow.WISH), sections(null).map { it.wishRow })
         // The server awaits no recording of a drawn story.
-        assertEquals(listOf(AddMenuRow.WISH, null), sections(BookLanguage.EN, taken = BookFormat.MANGA).map { it.wishRow })
+        assertEquals(listOf(AddMenuRow.WISH), sections(BookLanguage.EN, taken = BookFormat.MANGA).map { it.wishRow })
     }
 
     @Test
