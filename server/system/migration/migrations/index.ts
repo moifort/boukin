@@ -103,6 +103,7 @@ import { booksCaughtUpOnDecember27 } from '~/system/migration/migrations/098-boo
 import { missingFaces } from '~/system/migration/migrations/099-missing-faces'
 import { moreNarratorFaces } from '~/system/migration/migrations/100-more-narrator-faces'
 import { sharedScreenshotsSayTheirNetwork } from '~/system/migration/migrations/101-shared-screenshots-say-their-network'
+import { goodreadsRatings } from '~/system/migration/migrations/102-goodreads-ratings'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -203,4 +204,5 @@ export const migrations: Migration[] = [
   missingFaces,
   moreNarratorFaces,
   sharedScreenshotsSayTheirNetwork,
+  goodreadsRatings,
 ]

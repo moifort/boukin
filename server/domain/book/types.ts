@@ -524,7 +524,7 @@ export type Book = {
   status: ReadingStatus
   rating?: StarRating
   /** What readers make of the book, written once: Audible's rating for a
-   *  recording an Audible import brought, Amazon's most rated edition for any
+   *  recording an Audible import brought, Goodreads' or else Amazon's for any
    *  other, found when the book is scanned or its page first opens. Absent
    *  until then, and on a book no store rates. */
   publicRating?: PublicRating

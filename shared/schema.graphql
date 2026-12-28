@@ -1164,7 +1164,7 @@ type Book {
   pageCount: PageCount
 
   """
-  What readers make of the book, as its record holds it: Audible’s rating for a recording an Audible import brought, Amazon’s most rated edition for any other. Null until found — ask `bookPublicRating` once the page is open — and on a book no store rates.
+  What readers make of the book, as its record holds it: Audible’s rating for a recording an Audible import brought, Goodreads’ or else Amazon’s for any other. Null until found — ask `bookPublicRating` once the page is open — and on a book no store rates.
   """
   publicRating: PublicRating
   publisher: Publisher
@@ -5266,7 +5266,7 @@ input ProposedSagaInput {
 }
 
 """
-What readers make of a book, as Amazon rates the most rated edition a search of its title and author lists — every format of an edition pooled, as Amazon pools them. About the book, never the reader: the same on a recording and on the printed edition.
+What readers make of a book, as Goodreads’ readers rate it, every edition and translation pooled; as Amazon rates its most rated edition when Goodreads does not. A recording is rated by Audible’s listeners. About the book, never the reader.
 """
 type PublicRating {
   """How many readers rated it: what the average stands on."""
@@ -5385,7 +5385,7 @@ type Query {
   bookEditionOffer(bookId: BookId!): EditionOffer
 
   """
-  What readers make of a book of the library, for the line under its author: what its record holds, else looked up once — Amazon’s search for its title, first author and language, about a second, four at most — and written on the record for good. Asked by the page once open, so the page never waits on a store. Null when the reader does not own the book, or no store rates it.
+  What readers make of a book of the library, for the line under its author: what its record holds, else looked up once — Goodreads’ search for its title and first author, Amazon’s when it rates no such book — and written on the record for good. Asked by the page once open, so the page never waits on a store. Null when the reader does not own the book, or no store rates it.
   """
   bookPublicRating(id: BookId!): PublicRating
 
@@ -5999,13 +5999,13 @@ type Query {
   """
   What readers make of a book, for the line under its author on its page. Named by title, first author and language rather than by a record, so a book the reader does not hold — a wish, a suggestion, a scan being checked — is rated as well as one of theirs. Give the original title and language when the page knows them: a translation then shows what the book's own readers think.
   
-  Looked up once for every reader and kept for good; the first reader to open a book waits for Amazon's search, about a second, four at most. Null when no store rated a book of that title, or none could be asked: the page then draws no line.
+  Looked up once for every reader and kept for good; the first reader to open a book waits for Goodreads' search, under a second, and for Amazon's when it rates no such book. Null when neither does, or none could be asked: the page then draws no line.
   """
   publicRating(
     author: AuthorName
 
     """
-    AUDIOBOOK asks Audible’s listeners, Amazon’s readers standing in when Audible sells no such recording. Any other, or none, asks Amazon.
+    AUDIOBOOK asks Audible’s listeners, the book’s readers standing in when Audible sells no such recording. Any other, or none, asks Goodreads, then Amazon.
     """
     format: BookFormat
     language: BookLanguage!
@@ -6645,7 +6645,7 @@ type ScanResult {
   postedOn: SocialPlatform
 
   """
-  What readers make of the book, as Amazon rates its most rated edition — a recording as Audible’s listeners rate it. Capped at 1.5 s so a slow store never stalls a scan; new clients ask `publicRating` after opening the review.
+  What readers make of the book, as Goodreads’ readers rate it, or else Amazon’s — a recording as Audible’s listeners rate it. Capped at 1.5 s so a slow store never stalls a scan; new clients ask `publicRating` after opening the review.
   """
   publicRating: PublicRating @deprecated(reason: "Load the community rating asynchronously via `publicRating` once the review opens so scans never wait on store searches.")
   publisher: Publisher

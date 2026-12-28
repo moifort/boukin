@@ -143,7 +143,7 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
       deprecationReason:
         'Load the community rating asynchronously via `publicRating` once the review opens so scans never wait on store searches.',
       description:
-        'What readers make of the book, as Amazon rates its most rated edition — a ' +
+        'What readers make of the book, as Goodreads’ readers rate it, or else Amazon’s — a ' +
         'recording as Audible’s listeners rate it. Capped at 1.5 s so a slow store ' +
         'never stalls a scan; new clients ask `publicRating` after opening the review.',
       resolve: async (result) => {

@@ -13,6 +13,7 @@ const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 const reader = 'reader-1' as UserId
 const now = new Date('2026-12-19T10:00:00Z')
 
+/** Amazon's page whoever is asked: no list of books to Goodreads' search. */
 const amazon = () =>
   spyOn(globalThis, 'fetch').mockImplementation(
     (async () =>
@@ -54,7 +55,8 @@ describe("a book's public rating", () => {
       stars: 4.7,
       count: 290_159,
     })
-    expect(fetched).toHaveBeenCalledTimes(1)
+    // Goodreads' two searches, then Amazon's.
+    expect(fetched).toHaveBeenCalledTimes(3)
   })
 
   test('is the one the scan found, carried onto the book added after it', async () => {

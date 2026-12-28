@@ -1,8 +1,13 @@
 import {
+  goodreadsWordsOf,
   isLookupFresh,
+  isRatedByEnough,
   mostRatedOf,
+  namedInFull,
   ratingKeyOf,
+  recognisedBy,
   searchWordsOf,
+  writtenBy,
 } from '~/domain/public-rating/business-rules'
 import {
   FALLBACK_STORE,
@@ -14,18 +19,24 @@ import {
   FALLBACK_AUDIBLE,
   searchAudible,
 } from '~/domain/public-rating/infrastructure/audible-search'
+import { searchGoodreads } from '~/domain/public-rating/infrastructure/goodreads-search'
 import * as repository from '~/domain/public-rating/infrastructure/repository'
-import type { PublicRating, RatedBook, RatingLookup } from '~/domain/public-rating/types'
+import type {
+  PublicRating,
+  RatedBook,
+  RatingLookup,
+  SearchedBook,
+} from '~/domain/public-rating/types'
 
 export namespace PublicRatingUseCase {
-  /** What readers make of a book, as Amazon rates its most rated edition — a
-   *  recording as Audible's listeners rate it, Amazon's readers standing in
-   *  when Audible sells none of that title: read
-   *  off the shared lookup while it is fresh, the store asked otherwise — that
-   *  of the book's language first, amazon.com after when it turned the search
-   *  away or rated nothing of that title, each searched with the whole title,
-   *  then with its main title when it carries a subtitle. Free: a store's search page, no
-   *  model. Undefined when no store rated it. */
+  /** What readers make of a book, as Goodreads' readers rate it — a recording
+   *  as Audible's listeners do, the book's readers standing in when Audible
+   *  sells none of that title: read off the shared lookup while it is fresh,
+   *  the sources asked otherwise. Amazon stands in when Goodreads rates no such
+   *  book of that author, by too few readers, or could not be asked: the store
+   *  of the book's language first, amazon.com after, each searched with the
+   *  whole title, then with its main title when it carries a subtitle. Free:
+   *  public search pages, no model. Undefined when nobody rated it. */
   export const ratingOf = async (
     book: RatedBook,
     now = new Date(),
@@ -41,26 +52,54 @@ export namespace PublicRatingUseCase {
   }
 
   const lookedUp = async (key: string, book: RatedBook, now: Date): Promise<RatingLookup> => {
-    // Each store with the whole title first, then with its main title alone.
     const words = searchWordsOf(book)
-    const searches = [
-      ...(book.audio
-        ? [...new Set([audibleOf(book.language), FALLBACK_AUDIBLE])].flatMap((domain) =>
+    // Whether a source that might rate the book could not be asked.
+    let missed = false
+    // The first source to rate the book, asked one after the other.
+    const firstRating = async (searches: (() => Promise<SearchedBook[] | 'unreachable'>)[]) => {
+      for (const search of searches) {
+        const results = await search()
+        if (results === 'unreachable') {
+          missed = true
+          continue
+        }
+        const rating = mostRatedOf(results, book.title)
+        if (rating) return rating
+      }
+      return undefined
+    }
+
+    const listeners = book.audio
+      ? await firstRating(
+          [...new Set([audibleOf(book.language), FALLBACK_AUDIBLE])].flatMap((domain) =>
             words.map((each) => () => searchAudible(domain, each, book.language)),
-          )
-        : []),
-      ...[...new Set([storeOf(book.language), FALLBACK_STORE])].flatMap((store) =>
+          ),
+        )
+      : undefined
+    if (listeners) return { key, lookedUpAt: now, rating: listeners }
+
+    const goodreads = await firstRating([() => onGoodreads(book)])
+    if (goodreads && isRatedByEnough(goodreads)) return { key, lookedUpAt: now, rating: goodreads }
+
+    const amazon = await firstRating(
+      [...new Set([storeOf(book.language), FALLBACK_STORE])].flatMap((store) =>
         words.map((each) => () => searchAmazon(store, each)),
       ),
-    ]
-    let reached = false
-    for (const search of searches) {
-      const results = await search()
-      if (results === 'unreachable') continue
-      reached = true
-      const rating = mostRatedOf(results, book.title)
-      if (rating) return { key, lookedUpAt: now, rating }
-    }
-    return reached ? { key, lookedUpAt: now } : { key, lookedUpAt: now, unreachable: true }
+    )
+    const rating = amazon ?? goodreads
+    if (rating) return { key, lookedUpAt: now, rating }
+    return { key, lookedUpAt: now, ...(missed ? { unreachable: true } : {}) }
+  }
+
+  /** The books of that author Goodreads finds, its searches asked at once and
+   *  put together. None without an author to recognise: a study guide could not
+   *  be told from the book. Unreachable as soon as one search is: the others
+   *  may have met another volume, or the study guides alone. */
+  const onGoodreads = async (book: RatedBook): Promise<SearchedBook[] | 'unreachable'> => {
+    if (!recognisedBy(book.author)) return []
+    const answers = await Promise.all(goodreadsWordsOf(book).map(searchGoodreads))
+    const found = answers.flatMap((answer) => (answer === 'unreachable' ? [] : answer))
+    if (answers.includes('unreachable')) return 'unreachable'
+    return namedInFull(writtenBy(found, book.author), book.title)
   }
 }

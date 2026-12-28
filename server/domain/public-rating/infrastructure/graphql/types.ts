@@ -3,9 +3,9 @@ import { builder } from '~/domain/shared/graphql/builder'
 
 export const PublicRatingType = builder.objectRef<PublicRating>('PublicRating').implement({
   description:
-    'What readers make of a book, as Amazon rates the most rated edition a search of its ' +
-    'title and author lists — every format of an edition pooled, as Amazon pools them. ' +
-    'About the book, never the reader: the same on a recording and on the printed edition.',
+    'What readers make of a book, as Goodreads’ readers rate it, every edition and ' +
+    'translation pooled; as Amazon rates its most rated edition when Goodreads does not. ' +
+    'A recording is rated by Audible’s listeners. About the book, never the reader.',
   fields: (t) => ({
     stars: t.float({
       description: 'The average, out of five, to one decimal: 4.7.',
