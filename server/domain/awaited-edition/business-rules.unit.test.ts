@@ -738,10 +738,11 @@ describe('a book awaited again', () => {
       notifiedAt: new Date('2026-12-01'),
     })
 
-    const again = reawaitedOf(known, scanned, now, 'scan')
+    const again = reawaitedOf(known, scanned, now, { kind: 'scan', sharedOn: 'tiktok' })
 
     expect(again.awaitedAt).toEqual(now)
     expect(again.origin).toBe('scan')
+    expect(again.sharedOn).toBe('tiktok')
     expect(again.source.ownerId).toBe('reader' as UserId)
     expect(again.source.bookId).toBeUndefined()
     expect(again.source.recommenderName).toBe('Altharic' as never)
@@ -751,8 +752,13 @@ describe('a book awaited again', () => {
   })
 
   test('awaited again from a shelf, drops the origin a scan left', () => {
-    const again = reawaitedOf(awaited({ origin: 'scan' }), awaited().source, now)
+    const again = reawaitedOf(
+      awaited({ origin: 'scan', sharedOn: 'tiktok' }),
+      awaited().source,
+      now,
+    )
     expect(again.origin).toBeUndefined()
+    expect(again.sharedOn).toBeUndefined()
     expect(again.source.bookId).toBe('b1' as never)
   })
 })

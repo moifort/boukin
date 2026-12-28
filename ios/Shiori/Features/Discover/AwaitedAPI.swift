@@ -53,6 +53,8 @@ struct AwaitedEdition: Identifiable, Hashable, Codable, Sendable {
     /// Découvrir, an award, an author, a scan. Nil for one awaited from the
     /// reader's own shelf, or from no shelf before the server kept it.
     var origin: Wish.Origin? = nil
+    /// Where the scan it was awaited from was shared from, as on a wish.
+    var sharedOn: SocialPlatform? = nil
     /// Whether the reader hearted one of its authors, as the server says:
     /// the edition is then a favourite author's news too.
     var favoriteAuthor: Bool? = nil
@@ -463,7 +465,8 @@ enum AwaitedAPI {
             mutation: ShioriGraphQL.AwaitScannedEditionMutation(
                 book: scannedInput(draft),
                 format: .case(format.graphQL),
-                origin: .some(.case(origin.graphQL))
+                origin: .some(.case(origin.graphQL)),
+                sharedOn: GraphQLHelpers.graphQLNullable(draft.sharedOn.map { .case($0.graphQL) })
             ),
             requestTimeout: awaitTimeout,
             changesLibrary: false
@@ -554,6 +557,7 @@ extension AwaitedEdition {
                 case nil: nil
                 }
             },
+            sharedOn: fields.sharedOn?.asDomain,
             favoriteAuthor: fields.favoriteAuthor
         )
     }

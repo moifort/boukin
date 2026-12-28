@@ -154,6 +154,33 @@ struct ScanViewModelTests {
         #expect(draft.recommendedOn == nil)
     }
 
+    @Test func whatWasSharedSaysSoEvenWithNoNetworkRead() async {
+        var client = ScanClient.preview
+        let shared = ScanViewModel(origin: .share, opensCamera: false, client: client)
+        await shared.capture(Data())
+        #expect(shared.draft?.sharedOn == .other)
+
+        let photographed = ScanViewModel(client: client)
+        await photographed.capture(Data())
+        #expect(photographed.draft?.sharedOn == nil)
+
+        // A cover photographed after a share is a scan.
+        shared.retake()
+        await shared.capture(Data())
+        #expect(shared.draft?.sharedOn == nil)
+
+        // The network read wins, its account legible or not.
+        client.scan = { _ in
+            var scanned = ScannedBook.preview
+            scanned.postedOn = .tiktok
+            return scanned
+        }
+        let screenshot = ScanViewModel(origin: .share, opensCamera: false, client: client)
+        await screenshot.capture(Data())
+        #expect(screenshot.draft?.sharedOn == .tiktok)
+        #expect(screenshot.draft?.recommendedOn == nil)
+    }
+
     @Test func refusedAddSaysSo() async {
         var client = ScanClient.preview
         client.add = { _ in throw Boom() }

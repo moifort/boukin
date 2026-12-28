@@ -101,6 +101,34 @@ describe('wishing for a book', () => {
     expect((await wishlist(bob)).wishes).toHaveLength(1)
   })
 
+  test('says the network a shared screenshot came from, for a scan alone', async () => {
+    const wishFrom = (origin: string) =>
+      as(bob)(
+        `mutation ($book: WishedBookInput!) {
+          wishBook(book: $book, origin: ${origin}, sharedOn: OTHER) { origin sharedOn }
+        }`,
+        { book: piranesi },
+      )
+
+    expect((await wishFrom('SCAN')).data).toEqual({
+      wishBook: { origin: 'SCAN', sharedOn: 'OTHER' },
+    })
+    // Read back by its reader, and never told to a friend.
+    await befriend()
+    const readBack = await as(bob)('{ wishlist { wishes { origin sharedOn } } }')
+    expect(readBack.data).toEqual({ wishlist: { wishes: [{ origin: 'SCAN', sharedOn: 'OTHER' }] } })
+    const seenByAlice = await as(alice)(
+      'query ($userId: UserId!) { friendWishes(userId: $userId) { origin sharedOn } }',
+      { userId: bob },
+    )
+    expect(seenByAlice.errors).toBeUndefined()
+    expect(seenByAlice.data).toEqual({ friendWishes: [{ origin: 'SCAN', sharedOn: null }] })
+
+    expect((await wishFrom('DISCOVERY')).data).toEqual({
+      wishBook: { origin: 'DISCOVERY', sharedOn: null },
+    })
+  })
+
   test('refuses a story the library holds', async () => {
     await shelve(bob, 'Piranesi', 'Susanna Clarke')
 

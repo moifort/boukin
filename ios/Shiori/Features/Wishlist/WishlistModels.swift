@@ -27,6 +27,9 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
     let originLabel: String?
     let friendId: String?
     let wishedAt: Date
+    /// For a scan, the network its screenshot was posted on, `other` for what
+    /// was shared to the app from anywhere else. Nil for a cover photographed.
+    var sharedOn: SocialPlatform? = nil
 
     /// Who recommended it: the friend it was seen at, else whom the scan's
     /// review named, as the account that posted a shared screenshot.
@@ -36,7 +39,7 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
 
     /// Under its cover in the pile and beside "Liste d'envies" on its page:
     /// where it came from — the friend's whole name, "Auteur", else the word
-    /// its source has for one book ("Découverte", the award, "Scanné").
+    /// its source has for one book ("Découverte", the award, "TikTok").
     var originCaption: String {
         switch origin {
         case .friend: originLabel ?? sourceCaption
@@ -79,7 +82,7 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
         case .friend: BookOrigin(.friend, friendName: originLabel)
         case .discovery, .award: BookOrigin(.discover)
         case .author: BookOrigin(.author)
-        case .scan: BookOrigin(.scan)
+        case .scan: BookOrigin(sharedOn == nil ? .scan : .share)
         case .goodreads: BookOrigin(.goodreads)
         }
     }
@@ -89,7 +92,7 @@ extension SnapshotCache where Value == Wishlist {
     /// The one wishlist snapshot, shared by the wishlist screen and the pile's
     /// rail: whichever loaded last leaves it for the other to open on. Bump
     /// the version whenever `Wishlist` changes shape.
-    static var wishlist: SnapshotCache<Wishlist> { SnapshotCache("wishlist", version: 3) }
+    static var wishlist: SnapshotCache<Wishlist> { SnapshotCache("wishlist", version: 4) }
 }
 
 /// Everything the reader would like and does not hold: the books wished for

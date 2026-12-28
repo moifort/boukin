@@ -32,8 +32,8 @@ struct ScannedBook {
     /// a video platform: the handle as shown, or the channel. Nil on a plain
     /// cover photo, and when it was not legible.
     var postedBy: String?
-    /// The network it was posted on, only beside `postedBy`. Nil when the
-    /// screenshot did not tell.
+    /// The network it was posted on, known even when who posted it was not
+    /// legible. Nil on a plain cover photo.
     var postedOn: SocialPlatform?
     /// What readers make of the book, as the scan found it. Nil when no
     /// store rates it.
@@ -66,6 +66,7 @@ struct ScannedBook {
             series: series,
             recommendation: postedBy.map { BookRecommendation(recommenderName: $0) },
             recommendedOn: postedBy == nil ? nil : postedOn,
+            sharedOn: postedOn,
             communityRating: communityRating
         )
     }
@@ -229,7 +230,7 @@ extension ScannedBook {
                 return book
             },
             postedBy: result.postedBy,
-            postedOn: result.postedOn?.value.map(SocialPlatform.init(_:))
+            postedOn: result.postedOn?.asDomain
         )
     }
 }

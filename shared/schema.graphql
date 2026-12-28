@@ -866,6 +866,11 @@ type AwaitedEdition {
   seenAt: DateTime
 
   """
+  As a wish’s `sharedOn`: where the scan it was awaited from was shared from.
+  """
+  sharedOn: SocialPlatform
+
+  """
   The book it was awaited from, on its owner’s shelf. Null for one awaited from a scan’s review without being added to the library.
   """
   sourceBookId: BookId
@@ -4129,6 +4134,11 @@ type Mutation {
     Where the book was awaited from — Découvrir, an award, an author’s news, a scan —, which files it on the wishlist as a wish from there is. `FRIEND` and `GOODREADS` are refused: a friend’s book is awaited with `awaitFriendBookEdition`.
     """
     origin: WishOrigin
+
+    """
+    For the `SCAN` origin, the network the scan’s `postedOn` read, or `OTHER` for what was shared to the app without one. Ignored for any other origin.
+    """
+    sharedOn: SocialPlatform
   ): AwaitedEdition!
 
   """
@@ -4914,6 +4924,11 @@ type Mutation {
     What the cover labels it with: the award’s name, say; for a scan, who recommended it, as the account that posted a shared screenshot, which the book takes on arrival.
     """
     originLabel: String
+
+    """
+    For the `SCAN` origin, the network the scan’s `postedOn` read, or `OTHER` for what was shared to the app without one. Ignored for any other origin.
+    """
+    sharedOn: SocialPlatform
   ): Wish!
 
   """
@@ -6625,7 +6640,7 @@ type ScanResult {
   postedBy: PersonName
 
   """
-  The network the screenshot was posted on, which the app draws beside `postedBy`. Null without `postedBy` and when the interface did not tell.
+  The network the screenshot was posted on, which the app draws beside `postedBy` and hands back as `sharedOn`. Given even when `postedBy` was not legible; null on a plain cover photo.
   """
   postedOn: SocialPlatform
 
@@ -7350,6 +7365,11 @@ type Wish {
   """
   originLabel: String
   seriesName: SeriesName
+
+  """
+  For a scan, the network its screenshot was posted on, which the cover says in place of "scanned"; `OTHER` for a page or an image shared to the app from anywhere else. Null for a cover the reader photographed, and any other origin.
+  """
+  sharedOn: SocialPlatform
   title: BookTitle!
   volume: VolumeNumber
   wishedAt: DateTime!

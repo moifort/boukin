@@ -64,7 +64,7 @@ extension ScanClient {
         shelfCovers: { try await ShelfAPI.covers(for: $0) },
         addDetectedBatch: { try await ShelfAPI.addBatch($0) },
         // Who posted a shared screenshot is kept as the wish's source.
-        wish: { try await WishlistAPI.wish($0, origin: .scan, label: $0.recommendation?.recommenderName) },
+        wish: { try await WishlistAPI.wish($0, origin: .scan, label: $0.recommendation?.recommenderName, sharedOn: $0.sharedOn) },
         sagaVolumes: { try await BookAPI.sagaVolumes(seriesId: $0, language: $1) },
         cataloguedSagaVolumes: { try await BookAPI.cataloguedSagaVolumes(seriesId: $0, language: $1, proposal: $2) },
         publicRating: { title, author, language, format in

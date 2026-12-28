@@ -71,7 +71,8 @@ export const VISION_SCHEMA = {
       type: 'string',
       enum: [...SOCIAL_PLATFORMS],
       nullable: true,
-      description: 'Le réseau social de la capture, reconnu à son interface ; null sans postedBy',
+      description:
+        'Le réseau social de la capture, reconnu à son interface ; null pour une simple photo',
     },
   },
   required: ['recognized', 'title', 'authors'],

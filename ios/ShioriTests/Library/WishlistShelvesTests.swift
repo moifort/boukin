@@ -283,6 +283,26 @@ struct WishlistShelvesTests {
         #expect(WishlistSource.award.caption(award: "Prix Hugo") == "Prix Hugo")
     }
 
+    @Test func aSharedScreenshotSaysItsNetwork() {
+        var shared = edition("shared", state: .unannounced, bookId: nil)
+        #expect(WishlistEntry.edition(shared).homeFoot == String(localized: "Scanné"))
+        shared.sharedOn = .tiktok
+        #expect(WishlistEntry.edition(shared).homeFoot == "TikTok")
+        shared.sharedOn = .other
+        #expect(WishlistEntry.edition(shared).homeFoot == String(localized: "Partagé"))
+
+        var wish = Wish(
+            id: "wish", title: "Dune", authors: [], format: .book, language: nil, seriesName: nil,
+            volume: nil, coverURL: nil, isbn13: nil, origin: .scan, originLabel: "@lecturesdelea",
+            friendId: nil, wishedAt: .now
+        )
+        #expect(wish.originCaption == String(localized: "Scanné"))
+        #expect(wish.bookOrigin.kind == .scan)
+        wish.sharedOn = .instagram
+        #expect(wish.originCaption == "Instagram")
+        #expect(wish.bookOrigin.kind == .share)
+    }
+
     @Test func anEditionStaysAtTheDayItWasAwaited() {
         let seen = Date(timeIntervalSince1970: 5_000)
         #expect(edition("seen", state: .announced, seenAt: seen).addedAt == Date(timeIntervalSince1970: 1_000))

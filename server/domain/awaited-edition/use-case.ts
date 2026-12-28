@@ -6,7 +6,9 @@ import {
   alertSinceOf,
   audibleTitlesOf,
   awaitableFormatsOf,
+  awaitedFrom,
   awaitedIdOf,
+  type AwaitOrigin,
   dueWatchesOf,
   editionWatchKeyOf,
   foundAtOf,
@@ -70,7 +72,6 @@ import { SuggestionQuery } from '~/domain/suggestion/query'
 import { UserQuery } from '~/domain/user/query'
 import { wishIdOf } from '~/domain/wish/business-rules'
 import { WishQuery } from '~/domain/wish/query'
-import type { WishOriginKind } from '~/domain/wish/types'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
@@ -278,7 +279,7 @@ export namespace AwaitedEditionUseCase {
     format: ReleaseFormat,
     appLanguage: Language,
     now = new Date(),
-    origin?: WishOriginKind,
+    origin?: AwaitOrigin,
   ): Promise<AwaitOutcome> => {
     if (!awaitableFormatsOf(scanned, appLanguage).includes(format)) return 'not-awaitable'
     const source: AwaitedSource = {
@@ -301,7 +302,7 @@ export namespace AwaitedEditionUseCase {
     format: ReleaseFormat,
     appLanguage: Language,
     now: Date,
-    origin?: WishOriginKind,
+    origin?: AwaitOrigin,
   ): Promise<AwaitOutcome> => {
     const watchKey = editionWatchKeyOf(source, format, appLanguage)
     const id = awaitedIdOf(userId, watchKey)
@@ -329,7 +330,7 @@ export namespace AwaitedEditionUseCase {
       source: await withCatalogueCover(source),
       watchKey,
       awaitedAt: now,
-      ...(origin ? { origin } : {}),
+      ...awaitedFrom(origin),
       ...(lookup?.mode === 'catalogue-only'
         ? { lookupDeferredUntil: lookupDeferredUntilOf(now) }
         : {}),

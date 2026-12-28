@@ -15141,6 +15141,22 @@
         }
       }
     },
+    "Partagé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagé"
+          }
+        }
+      }
+    },
     "Partenaire Amazon" : {
       "localizations" : {
         "en" : {

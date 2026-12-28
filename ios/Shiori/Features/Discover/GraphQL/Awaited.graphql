@@ -75,8 +75,9 @@ mutation AwaitScannedEdition(
   $book: ScannedBookInput!
   $format: ReleaseFormat!
   $origin: WishOrigin
+  $sharedOn: SocialPlatform
 ) {
-  awaitScannedEdition(book: $book, format: $format, origin: $origin) {
+  awaitScannedEdition(book: $book, format: $format, origin: $origin, sharedOn: $sharedOn) {
     ...AwaitedEditionFields
   }
 }
@@ -114,5 +115,6 @@ fragment AwaitedEditionFields on AwaitedEdition {
   ownerId
   recommendedBy
   origin
+  sharedOn
   favoriteAuthor
 }

@@ -58,7 +58,8 @@ final class ScanViewModel {
 
     private let client: ScanClient
     /// How a book saved here reached the library: a scan, a typed title, a share.
-    private let origin: BookOrigin.Kind
+    /// The camera taken up after a share makes it a scan.
+    private var origin: BookOrigin.Kind
     /// Where the pass begins, and what stays drawn behind the paywall.
     private var firstStep: Step
 
@@ -86,7 +87,7 @@ final class ScanViewModel {
                 return
             }
             track(.scanSucceeded)
-            draft = scanned.asDraft
+            draft = proposal(from: scanned)
             ownedCopy = scanned.ownedCopy
             communityRating = scanned.communityRating
             step = .review
@@ -99,6 +100,14 @@ final class ScanViewModel {
             failure = reportError(error)
             step = .failed
         }
+    }
+
+    /// The scan's draft, saying it was shared to the app when it was and no
+    /// network was read off it.
+    private func proposal(from scanned: ScannedBook) -> BookDraft {
+        var draft = scanned.asDraft
+        if origin == .share, draft.sharedOn == nil { draft.sharedOn = .other }
+        return draft
     }
 
     /// The photo handed over is no image the phone can read: said as a cover
@@ -122,7 +131,7 @@ final class ScanViewModel {
                 return
             }
             track(.scanSucceeded)
-            draft = scanned.asDraft
+            draft = proposal(from: scanned)
             ownedCopy = scanned.ownedCopy
             communityRating = scanned.communityRating
             step = .review
@@ -152,7 +161,7 @@ final class ScanViewModel {
                 return
             }
             track(.scanSucceeded)
-            draft = scanned.asDraft
+            draft = proposal(from: scanned)
             ownedCopy = scanned.ownedCopy
             communityRating = scanned.communityRating
             step = .review
@@ -376,6 +385,7 @@ final class ScanViewModel {
         ownedCopy = nil
         communityRating = nil
         sagaVolumes = []
+        origin = .scan
         firstStep = .camera
         step = .camera
     }

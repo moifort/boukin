@@ -168,6 +168,13 @@ describe('a screenshot from a social network', () => {
     })
   })
 
+  test('records nobody when the network alone could be read', async () => {
+    answers = [{ ...aCover, postedBy: null, postedOn: 'tiktok' }, anEnrichment]
+    await ScanUseCase.scanCover(reader, image, 'fr')
+
+    expect(fake.snapshot('influencer-sightings').size).toBe(0)
+  })
+
   test('records nobody for a photo of a cover', async () => {
     answers = [aCover, anEnrichment]
     await ScanUseCase.scanCover(reader, image, 'fr')

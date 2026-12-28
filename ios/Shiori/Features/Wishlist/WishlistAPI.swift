@@ -29,7 +29,7 @@ enum WishlistAPI {
     /// Wishes for a book seen in Découvrir, among an award's winners or an
     /// author's works, or scanned and not added.
     @discardableResult
-    static func wish(_ draft: BookDraft, origin: Wish.Origin, label: String? = nil) async throws -> Wish {
+    static func wish(_ draft: BookDraft, origin: Wish.Origin, label: String? = nil, sharedOn: SocialPlatform? = nil) async throws -> Wish {
         #if DEBUG
         // The showcase reaches no server: any wish answers.
         if Showcase.isOn, let wish = Wishlist.preview.wishes.first { return wish }
@@ -56,7 +56,8 @@ enum WishlistAPI {
             mutation: ShioriGraphQL.WishBookMutation(
                 book: book,
                 origin: .case(origin.graphQL),
-                originLabel: GraphQLHelpers.graphQLNullable(label)
+                originLabel: GraphQLHelpers.graphQLNullable(label),
+                sharedOn: GraphQLHelpers.graphQLNullable(sharedOn.map { .case($0.graphQL) })
             ),
             changesLibrary: false
         )
@@ -140,7 +141,8 @@ extension Wish {
             origin: origin,
             originLabel: fields.originLabel,
             friendId: fields.friendId,
-            wishedAt: GraphQLHelpers.parseISO8601(fields.wishedAt) ?? .now
+            wishedAt: GraphQLHelpers.parseISO8601(fields.wishedAt) ?? .now,
+            sharedOn: fields.sharedOn?.asDomain
         )
     }
 }

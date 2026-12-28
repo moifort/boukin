@@ -1,5 +1,6 @@
 import type { Brand } from 'ts-brand'
 import type { BookFormat, BookLanguage, CoverUrl, Genre, Isbn13 } from '~/domain/book/types'
+import type { SocialPlatform } from '~/domain/influencer/types'
 import type { SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 
@@ -16,6 +17,10 @@ export type WishOrigin = {
   label?: string
   /** The friend it was seen at. */
   friendId?: UserId
+  /** For a scan, the network its screenshot was posted on, `other` for a page or
+   *  an image shared to the app from anywhere else. Absent for a cover the
+   *  reader photographed. */
+  sharedOn?: SocialPlatform
 }
 
 /** A book the reader does not hold yet and would like to, shown to their

@@ -79,13 +79,14 @@ export const coverReadingFrom = (value: VisionOutput): ScanResult => {
   }
 }
 
-/** Who posted a screenshot and where: the network only beside the account, and
- *  only one the app knows, else `other`. */
+/** Who posted a screenshot and where: only a network the app knows, else `other`.
+ *  With no legible account, a network recognized is kept and `other` is not: on a
+ *  plain photo nothing else would tell a network from a guess. */
 const postedFrom = (value: VisionOutput): Pick<ScanResult, 'postedBy' | 'postedOn'> => {
   const postedBy = optional(value.postedBy?.trim(), PersonName)
-  if (!postedBy) return {}
   const known = SOCIAL_PLATFORMS.find((platform) => platform === value.postedOn)
   const postedOn: SocialPlatform | undefined = known ?? (value.postedOn ? 'other' : undefined)
+  if (!postedBy) return known && known !== 'other' ? { postedOn: known } : {}
   return { postedBy, ...(postedOn ? { postedOn } : {}) }
 }
 

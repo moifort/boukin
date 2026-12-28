@@ -504,6 +504,11 @@ struct BookDraft {
     /// The network the shared screenshot was posted on, drawn beside whoever
     /// posted it. Never sent: the server read it and kept it with the account.
     var recommendedOn: SocialPlatform?
+    /// Where the scan was shared from: the network its screenshot was posted
+    /// on, whoever is then said to recommend it, `other` for anything else
+    /// shared to the app. Nil for a cover photographed. Kept on the wish or
+    /// the edition awaited, whose cover says it.
+    var sharedOn: SocialPlatform?
     /// What readers make of the book, as the scan found it: shown on the
     /// review, never sent — the server writes the rating it keeps.
     var communityRating: CommunityRating?

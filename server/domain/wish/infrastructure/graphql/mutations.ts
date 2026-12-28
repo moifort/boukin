@@ -9,6 +9,7 @@ import {
 import { SeriesPlacementInput } from '~/domain/book/infrastructure/graphql/inputs'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import { FriendshipUseCase } from '~/domain/friendship/use-case'
+import { SocialPlatformEnum } from '~/domain/influencer/infrastructure/graphql/enums'
 import { builder } from '~/domain/shared/graphql/builder'
 import { badUserInput, domainError, notFound } from '~/domain/shared/graphql/errors'
 import { UserQuery } from '~/domain/user/query'
@@ -60,8 +61,15 @@ builder.mutationFields((t) => ({
           'What the cover labels it with: the award’s name, say; for a scan, who recommended ' +
           'it, as the account that posted a shared screenshot, which the book takes on arrival.',
       }),
+      sharedOn: t.arg({
+        type: SocialPlatformEnum,
+        required: false,
+        description:
+          'For the `SCAN` origin, the network the scan’s `postedOn` read, or `OTHER` for what ' +
+          'was shared to the app without one. Ignored for any other origin.',
+      }),
     },
-    resolve: async (_root, { book, origin, originLabel }, context) => {
+    resolve: async (_root, { book, origin, originLabel, sharedOn }, context) => {
       if (origin === 'friend') return badUserInput('Wish for a friend’s book with wishFriendBook')
       return wishOrError(
         await WishUseCase.wish(
@@ -83,7 +91,11 @@ builder.mutationFields((t) => ({
             ...(book.isbn13 ? { isbn13: book.isbn13 } : {}),
             ...(book.genre ? { genre: book.genre } : {}),
           },
-          { kind: origin, ...(originLabel ? { label: originLabel.slice(0, 80) } : {}) },
+          {
+            kind: origin,
+            ...(originLabel ? { label: originLabel.slice(0, 80) } : {}),
+            ...(origin === 'scan' && sharedOn ? { sharedOn } : {}),
+          },
         ),
       )
     },

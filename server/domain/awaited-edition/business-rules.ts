@@ -28,7 +28,7 @@ import { AMAZON_FR_ASSOCIATE_TAG, AMAZON_STORES } from '~/domain/shared/amazon-s
 import type { Language } from '~/domain/shared/language'
 import { dayMinus, lastDayOf } from '~/domain/shared/release-date'
 import type { BookTitle, PersonName, UserId } from '~/domain/shared/types'
-import type { Wish, WishOriginKind } from '~/domain/wish/types'
+import type { Wish, WishOrigin } from '~/domain/wish/types'
 import { slugify } from '~/utils/slug'
 
 /** How often the web is searched again for an edition awaited and not yet out
@@ -64,6 +64,16 @@ export const wantedFormatsOf = (
   return (['book', 'audiobook'] as const).filter((format) => formats.has(format))
 }
 
+/** Where a book on no shelf is awaited from: as a wish's origin, its label kept
+ *  with the source. */
+export type AwaitOrigin = Pick<WishOrigin, 'kind' | 'sharedOn'>
+
+/** What an awaited edition keeps of it. */
+export const awaitedFrom = (origin?: AwaitOrigin): Pick<AwaitedEdition, 'origin' | 'sharedOn'> => ({
+  ...(origin ? { origin: origin.kind } : {}),
+  ...(origin?.sharedOn ? { sharedOn: origin.sharedOn } : {}),
+})
+
 /** The edition a book awaited again turns into: the one awaited, brought to
  *  the top of the wishlist on the day it was asked again and credited to
  *  where it came from this time — the friend whose book it is, or whom a
@@ -73,7 +83,7 @@ export const reawaitedOf = (
   known: AwaitedEdition,
   source: AwaitedSource,
   now: Date,
-  origin?: WishOriginKind,
+  origin?: AwaitOrigin,
 ): AwaitedEdition => {
   const {
     bookId: _bookId,
@@ -82,12 +92,12 @@ export const reawaitedOf = (
     recommenderName: _recommenderName,
     ...kept
   } = known.source
-  const { origin: _origin, ...rest } = known
+  const { origin: _origin, sharedOn: _sharedOn, ...rest } = known
   return {
     ...rest,
     source: { ...kept, ...source },
     awaitedAt: now,
-    ...(origin ? { origin } : {}),
+    ...awaitedFrom(origin),
   }
 }
 

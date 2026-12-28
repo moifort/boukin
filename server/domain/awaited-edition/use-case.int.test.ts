@@ -841,7 +841,7 @@ describe('an edition awaited from a scan that named who recommended it', () => {
       'audiobook',
       'fr',
       now,
-      'scan',
+      { kind: 'scan' },
     )
 
     const [listed] = await AwaitedEditionUseCase.awaited(reader, 'audiobook', now)
@@ -852,14 +852,9 @@ describe('an edition awaited from a scan that named who recommended it', () => {
 
   test('reaches the library recommended by them', async () => {
     answers = { 'Wind and Truth': recorded }
-    await AwaitedEditionUseCase.awaitScannedBook(
-      reader,
-      recommended,
-      'audiobook',
-      'fr',
-      now,
-      'scan',
-    )
+    await AwaitedEditionUseCase.awaitScannedBook(reader, recommended, 'audiobook', 'fr', now, {
+      kind: 'scan',
+    })
 
     const book = await BookUseCase.add(reader, {
       title: BookTitle('Vent et vérité'),
@@ -1402,14 +1397,9 @@ describe('a book nobody here holds', () => {
   })
 
   test('once awaited, its page knows it, and no other reader’s', async () => {
-    await AwaitedEditionUseCase.awaitScannedBook(
-      reader,
-      lacking,
-      'audiobook',
-      'fr',
-      now,
-      'discovery',
-    )
+    await AwaitedEditionUseCase.awaitScannedBook(reader, lacking, 'audiobook', 'fr', now, {
+      kind: 'discovery',
+    })
     startFakeRequest()
 
     const offer = await AwaitedEditionUseCase.offerForDraft(reader, lacking, 'fr', now)
@@ -1490,7 +1480,7 @@ describe('the formats a scanned book may be wished for in', () => {
         'audiobook',
         'fr',
         new Date('2026-12-27'),
-        'scan',
+        { kind: 'scan' },
       ),
     ).toMatchObject({
       state: 'available',

@@ -311,6 +311,27 @@ describe('awaiting a book from a scan, without adding it', () => {
     expect(awaited.filter((edition) => edition.origin === null)).toHaveLength(1)
   })
 
+  test('says the network a shared screenshot came from, until awaited from elsewhere', async () => {
+    const awaitFrom = (from: string) =>
+      as(bob)(
+        `mutation ($book: ScannedBookInput!) {
+          awaitScannedEdition(book: $book, format: AUDIOBOOK, ${from}) { origin sharedOn }
+        }`,
+        { book: scanned },
+      )
+    const listed = async () => (await as(bob)('{ wishlist { awaited { sharedOn } } }')).data
+
+    expect((await awaitFrom('origin: SCAN, sharedOn: TIKTOK')).data).toEqual({
+      awaitScannedEdition: { origin: 'SCAN', sharedOn: 'TIKTOK' },
+    })
+    expect(await listed()).toEqual({ wishlist: { awaited: [{ sharedOn: 'TIKTOK' }] } })
+
+    expect((await awaitFrom('origin: DISCOVERY, sharedOn: TIKTOK')).data).toEqual({
+      awaitScannedEdition: { origin: 'DISCOVERY', sharedOn: null },
+    })
+    expect(await listed()).toEqual({ wishlist: { awaited: [{ sharedOn: null }] } })
+  })
+
   test('refuses a friend’s origin, awaited with its own mutation', async () => {
     const result = await as(bob)(
       `mutation ($book: ScannedBookInput!) {

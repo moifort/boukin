@@ -403,6 +403,8 @@ struct ShowcaseScreen: View {
                 origin: origin, originLabel: label, friendId: label, wishedAt: Showcase.daysAgo(days)
             )
             wish.genre = genres[slug]
+            // Two screenshots shared from TikTok, and a page from anywhere else.
+            if origin == .scan { wish.sharedOn = label == nil ? .other : .tiktok }
             return wish
         }
         func awaited(

@@ -5,6 +5,7 @@ import {
   BookLanguageEnum,
   GenreEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
+import { SocialPlatformEnum } from '~/domain/influencer/infrastructure/graphql/enums'
 import { builder } from '~/domain/shared/graphql/builder'
 import type { Wish } from '~/domain/wish/types'
 
@@ -74,6 +75,15 @@ export const WishType = builder.objectRef<Wish>('Wish').implement({
       description: 'The friend it was seen at, for a wish from a friend’s shelf.',
       resolve: (wish) => wish.origin.friendId ?? null,
     }),
+    sharedOn: t.field({
+      type: SocialPlatformEnum,
+      nullable: true,
+      description:
+        'For a scan, the network its screenshot was posted on, which the cover says in place ' +
+        'of "scanned"; `OTHER` for a page or an image shared to the app from anywhere else. ' +
+        'Null for a cover the reader photographed, and any other origin.',
+      resolve: (wish) => wish.origin.sharedOn ?? null,
+    }),
     wishedAt: t.field({ type: 'DateTime', resolve: (wish) => wish.wishedAt }),
   }),
 })
@@ -129,5 +139,11 @@ builder.objectFields(AwaitedEditionType, (t) => ({
       'its origin was kept.',
     resolve: (view, _args, { userId }) =>
       view.source.ownerId !== userId ? 'friend' : (view.origin ?? null),
+  }),
+  sharedOn: t.field({
+    type: SocialPlatformEnum,
+    nullable: true,
+    description: 'As a wish’s `sharedOn`: where the scan it was awaited from was shared from.',
+    resolve: (view) => view.sharedOn ?? null,
   }),
 }))
