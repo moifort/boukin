@@ -9,7 +9,7 @@ import { logBootSteps, recordBootStep, resetBootClock } from '~/system/boot-mark
 import { createLogger } from '~/system/logger'
 import { startReadMeter } from '~/system/read-meter'
 import { ensureDomainsInstrumented, ensureSentry } from '~/system/sentry/runtime'
-import { isSubscriptionRequired } from '~/system/subscriber-gate'
+import { isSubscriptionRequired, isTestAccountRefused } from '~/system/subscriber-gate'
 import { clientBuildOf, userAgentOf } from '~/utils/client-build'
 
 const logger = createLogger('graphql')
@@ -37,13 +37,17 @@ const sentryErrorCapture: ApolloServerPlugin<GraphQLContext> = {
 }
 
 // The code an error reaches the app with: the resolver's own, `PREMIUM_REQUIRED` for a paid
-// call the subscriber gate refused deep inside a resolver, `INTERNAL_SERVER_ERROR` otherwise.
+// call the subscriber gate refused deep inside a resolver (`AI_UNAVAILABLE` to a test
+// account), `INTERNAL_SERVER_ERROR` otherwise.
 const codeOf = (error: GraphQLError): string =>
   isSubscriptionRequired(error.originalError)
-    ? 'PREMIUM_REQUIRED'
+    ? refusalCodeOf(error.originalError)
     : typeof error.extensions?.code === 'string'
       ? error.extensions.code
       : 'INTERNAL_SERVER_ERROR'
+
+const refusalCodeOf = (refusal: unknown) =>
+  isTestAccountRefused(refusal) ? 'AI_UNAVAILABLE' : 'PREMIUM_REQUIRED'
 
 /** The operations this instance is serving right now. */
 let inFlight = 0
@@ -109,13 +113,15 @@ export const createApolloServer = async (): Promise<ApolloServer<GraphQLContext>
     // Pin to the compile-time flag so prod never returns stack traces to a client.
     includeStacktraceInErrorResponses: import.meta.dev,
     // A paid call the subscriber gate refused inside a resolver that does not map it reaches
-    // the app as `PREMIUM_REQUIRED`, never as an internal error.
+    // the app as that refusal, never as an internal error.
     formatError: (formatted, error) =>
       isSubscriptionRequired(unwrapResolverError(error))
         ? {
             ...formatted,
-            message: 'This needs an active subscription',
-            extensions: { code: 'PREMIUM_REQUIRED' },
+            message: isTestAccountRefused(unwrapResolverError(error))
+              ? 'Test accounts make no paid model call'
+              : 'This needs an active subscription',
+            extensions: { code: refusalCodeOf(unwrapResolverError(error)) },
           }
         : formatted,
   })

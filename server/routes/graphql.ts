@@ -3,6 +3,8 @@ import { EntitlementQuery } from '~/domain/entitlement/query'
 import { EntitlementUseCase } from '~/domain/entitlement/use-case'
 import type { UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
+import { isTestReader } from '~/system/auth/password-sign-in'
+import { config } from '~/system/config'
 import type { SubscriberGateContext } from '~/system/subscriber-gate'
 import { gzippedFor } from '~/utils/compression'
 
@@ -19,8 +21,10 @@ export default defineEventHandler(async (event) => {
   // instance for a few minutes, so the requests of an opening do not each wait on it.
   await EntitlementUseCase.settleTestFlightTester(userId, event.context.userEmail)
   // No free plan: the paid model calls this request makes need its caller to be Premium.
-  ;(event.context as SubscriberGateContext)._isSubscriber = async () =>
-    (await EntitlementQuery.planOf(userId)) === 'premium'
+  // A test account, Premium as it is, makes none.
+  const gate = event.context as SubscriberGateContext
+  gate._isSubscriber = async () => (await EntitlementQuery.planOf(userId)) === 'premium'
+  gate._isTestAccount = isTestReader(event.context.userEmail, config().testUserEmails)
   // No loader set: a book carries its series name and volume number, so grouping
   // a library reads no catalogue document. The request cache in the repositories
   // covers the rest.

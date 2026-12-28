@@ -181,4 +181,8 @@ Two flows scan, and neither pays: `20-book-journey` and `30-scan` read Android's
 (`android/e2e/assets/cover.jpg`), which `run.sh` adds to the simulator's photo library before
 every run. The app re-encodes it (1000 px, JPEG 0.7) to the same bytes every night, so the server's scan cache answers: the first iOS scan, on 2026-12-02,
 was the only Gemini call (two `[scan] gemini usage` lines in the logs, none on the next run).
-The other flows open the accounts' own pages or read what the server already holds; the showcase flows call no server at all. Every night after the first: €0.
+The other flows open the accounts' own pages or read what the server already holds; the showcase flows call no server at all.
+
+The server refuses the test accounts every paid model call (`server/system/subscriber-gate.ts`), so a
+night costs €0 whatever a flow opens. **A new `cover.jpg`, or another encoding of it, must first be
+scanned by an account that is not a test one**: the scan would otherwise fail, never paid.
