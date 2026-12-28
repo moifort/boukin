@@ -70,13 +70,10 @@ name: Livre terminé et conseillé depuis la Bibliothèque
     timeout: 15000
 - takeScreenshot: screens/conseiller-deja-conseille
 - tapOn: "Annuler"
-- tapOn: "Plus d'actions"
-- tapOn: "Supprimer"
-- runFlow:
-    when:
-      visible: "Supprimer"
-    commands:
-      - tapOn: "Supprimer"
+- extendedWaitUntil:
+    notVisible: "Déjà conseillé"
+    timeout: 10000
+- runFlow: common/delete-open-book.yaml
 - extendedWaitUntil:
     notVisible: "Bel-Ami.*"
     timeout: 15000

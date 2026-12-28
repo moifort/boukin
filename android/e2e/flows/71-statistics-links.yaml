@@ -75,13 +75,10 @@ name: Statistiques, pile et livre d'une année
 - tapOn:
     text: "Bel-Ami.*"
     retryTapIfNoChange: true
-- tapOn: "Plus d'actions"
-- tapOn: "Supprimer"
-- runFlow:
-    when:
-      visible: "Supprimer"
-    commands:
-      - tapOn: "Supprimer"
+- extendedWaitUntil:
+    visible: "Commencer"
+    timeout: 15000
+- runFlow: common/delete-open-book.yaml
 - extendedWaitUntil:
     notVisible: "Bel-Ami.*"
     timeout: 15000
