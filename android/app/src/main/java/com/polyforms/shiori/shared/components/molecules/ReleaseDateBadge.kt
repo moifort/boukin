@@ -1,5 +1,8 @@
 package com.polyforms.shiori.shared.components.molecules
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
 import com.polyforms.shiori.shared.components.atoms.OutlinedTag
 import com.polyforms.shiori.shared.components.styles.ultraThinDark
 import androidx.compose.foundation.background
@@ -24,6 +27,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import com.polyforms.shiori.PreviewSurface
 
+/** A compact leaf's height, which a cover keeps clear for its stand-in. */
+val COMPACT_LEAF_HEIGHT = 36.dp
+
 /**
  * A release date as a calendar leaf: day over month, month over year, or the year alone. Over a
  * card's own colours it stands on glass, in white; over a page's hero it takes the ink of the text
@@ -39,6 +45,8 @@ fun ReleaseDateBadge(
      * the day, as [OutlinedTag] does, where a pale glass let it show through.
      */
     isOnCover: Boolean = false,
+    /** On the corner of a rail's cover: a smaller leaf, as wide as its month needs, always over a sharp cover. */
+    isCompact: Boolean = false,
 ) {
     val parts = date.split("-").mapNotNull { it.toIntOrNull() }
     fun month(n: Int) = if (onGlass) ReleaseDateText.clippedMonths.getOrElse(n - 1) { "" } else ReleaseDateText.shortMonth(n)
@@ -53,28 +61,37 @@ fun ReleaseDateBadge(
         else -> null
     }
     val colors = Shiori.colors
-    val shape = RoundedCornerShape(if (onGlass) 10.dp else 8.dp)
+    val shape = RoundedCornerShape(if (onGlass && !isCompact) 10.dp else 8.dp)
     Column(
         Modifier
-            .size(48.dp)
+            .then(if (isCompact) Modifier.height(COMPACT_LEAF_HEIGHT).widthIn(min = 34.dp) else Modifier.size(48.dp))
             .semantics { contentDescription = ReleaseDateText.phrase(date) }
             .then(
-                if (onGlass) Modifier.then(if (isOnCover) Modifier.ultraThinDark(shape) else Modifier.background(Color.White.copy(alpha = 0.15f), shape)).border(1.dp, ink, shape)
+                if (onGlass) Modifier.then(if (isOnCover || isCompact) Modifier.ultraThinDark(shape) else Modifier.background(Color.White.copy(alpha = 0.15f), shape)).border(1.dp, ink, shape)
                 else Modifier.border(1.dp, colors.quaternaryLabel, shape),
-            ),
+            )
+            .padding(horizontal = if (isCompact) 5.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (onGlass) 1.dp else 0.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(if (onGlass && !isCompact) 1.dp else 0.dp, Alignment.CenterVertically),
     ) {
         Text(
             top,
-            style = if (onGlass) Shiori.type.headline.copy(fontWeight = FontWeight.Bold) else Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold),
+            style = when {
+                isCompact -> Shiori.type.subheadline.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp)
+                onGlass -> Shiori.type.headline.copy(fontWeight = FontWeight.Bold)
+                else -> Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold)
+            },
             color = if (onGlass) ink else colors.label,
             maxLines = 1,
         )
         if (bottom != null) {
             Text(
                 bottom,
-                style = if (onGlass) Shiori.type.caption2.copy(fontWeight = FontWeight.SemiBold) else Shiori.type.caption2,
+                style = when {
+                    isCompact -> Shiori.type.caption2.copy(fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold)
+                    onGlass -> Shiori.type.caption2.copy(fontWeight = FontWeight.SemiBold)
+                    else -> Shiori.type.caption2
+                },
                 color = if (onGlass) ink.copy(alpha = 0.75f) else colors.secondaryLabel,
                 maxLines = 1,
             )
@@ -90,5 +107,6 @@ private fun ReleaseDateBadgePreview() = PreviewSurface {
         ReleaseDateBadge(day)
         ReleaseDateBadge(day, onGlass = true)
         ReleaseDateBadge(day, onGlass = true, isOnCover = true)
+        ReleaseDateBadge(day, onGlass = true, isCompact = true)
     }
 }

@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.shared.book.PosterLabel
+import com.polyforms.shiori.shared.L
 import android.content.Context
 import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.discover.AuthorDiscovery
@@ -42,6 +44,29 @@ sealed interface HomeRelease {
      * hearted author's. Null while the server has not said the key.
      */
     val authorPage: AuthorDestination?
+
+    /** Who announces it: its house, or the store of a recording. */
+    val announcer: String?
+        get() = when (this) {
+            is Volume -> release.volume.release?.announcer
+            is Awaited -> edition.release.announcer
+            is Announced -> release.announcer
+        }
+
+    /**
+     * Its cover's label in "Prochaines sorties": the day in a calendar leaf, as Découvrir's "Sorties à
+     * venir", and in the foot "Disponible" once out, "Annoncé" with no day known, else who announces it.
+     */
+    val posterLabel: PosterLabel
+        get() {
+            val date = date
+            val caption = when {
+                date == null -> L("Annoncé")
+                !ReleaseDateText.isUpcoming(date) -> L("Disponible")
+                else -> announcer ?: ""
+            }
+            return PosterLabel(caption, releaseDate = date)
+        }
 
     @Serializable
     data class Volume(val release: DiscoveryVolume) : HomeRelease {
