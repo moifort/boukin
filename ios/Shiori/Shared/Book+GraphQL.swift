@@ -140,6 +140,18 @@ extension GraphQLEnum where T == ShioriGraphQL.Genre {
     }
 }
 
+extension GraphQLEnum where T == ShioriGraphQL.RatingSource {
+    /// An unrecognized source reads as none: the rating is drawn without a logo.
+    var asDomain: CommunityRating.Source? {
+        guard case let .case(value) = self else { return nil }
+        return switch value {
+        case .goodreads: .goodreads
+        case .amazon: .amazon
+        case .audible: .audible
+        }
+    }
+}
+
 extension GraphQLEnum where T == ShioriGraphQL.BookLanguage {
     /// An unrecognized language reads as none at all. It is a language this
     /// client cannot name or draw a flag for, and guessing would shelve the book
@@ -217,7 +229,7 @@ extension ShioriGraphQL.BookDetail {
             listeningProgress: listeningProgress.map { Int($0) },
             audibleURL: audibleUrl.flatMap(URL.init(string:))?.storeProductPage,
             audibleAsin: audibleAsin,
-            communityRating: publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) },
+            communityRating: publicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) },
             amazonURL: URL(string: amazonUrl)?.storeProductPage,
             isbn13: isbn13,
             language: language?.asDomain,

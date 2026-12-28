@@ -30,7 +30,7 @@ enum BookAPI {
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.BookPublicRatingQuery(id: bookId)
         )
-        return data.bookPublicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+        return data.bookPublicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) }
     }
 
     /// What readers make of any book, named by its title, first author and
@@ -50,7 +50,7 @@ enum BookAPI {
                 format: .some(LibraryAPI.graphQLFormat(book.format))
             )
         )
-        return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+        return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) }
     }
 
     /// What the reader's friends said of the story this book tells, and the

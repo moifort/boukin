@@ -654,7 +654,9 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   PNG app icon or a hand-drawn mark in their place, and never a new copy: the sources are
   Simple Icons' `audible` (https://simpleicons.org/?q=audible) and Iconify's `arcticons:kindle`
   (https://icon-sets.iconify.design/arcticons/kindle/). The board uses the same files, under
-  `project/logos/`. Amazon keeps `amazon-logo`.
+  `project/logos/`. Amazon keeps `amazon-logo`. The line of what readers make of a book
+  (`CommunityRatingLine`) opens on its source's logo; Goodreads' « g » stands there in a rounded
+  square, `goodreads-badge`, since alone it reads as a letter.
 
 - **No icon on a cover.** A recording is said by its outlined « AUDIO » tag (`OutlinedTag`,
   `CoverTags`), never by headphones: in the cover's top right corner (`BookCover.showsAudioTag`,

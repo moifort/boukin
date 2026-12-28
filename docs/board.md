@@ -120,7 +120,8 @@ The services' logos are files, never redrawn: `project/logos/audible.svg` and
 `audible-logo` and `kindle-logo` ([ios-guide.md](ios-guide.md#design-conventions)). An
 artboard inlines their paths in white, at the size the screen draws them. Amazon has no SVG:
 `project/logos/amazon.png` is the same image as the iOS asset `amazon-logo`, drawn in the box
-the screen gives it. A mark is sized by its drawn glyph, as `ServiceLogo` does on iOS, never by
+the screen gives it. The line of what readers make of a book draws Goodreads as
+`project/logos/goodreads-carre.svg`, the iOS asset `goodreads-badge`. A mark is sized by its drawn glyph, as `ServiceLogo` does on iOS, never by
 the padded box of its file.
 
 ## File budget
