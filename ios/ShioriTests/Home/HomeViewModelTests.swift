@@ -94,6 +94,29 @@ struct HomeViewModelTests {
         #expect(lined.first?.id == "announced-out")
     }
 
+    /// The rail reads as one line of days: the ones out, oldest first, then
+    /// what is to come, soonest first.
+    @Test func releasesLineUpByDay() {
+        let work = { (id: String, date: String) in
+            UpcomingRelease(
+                id: id, source: .author, format: .book, title: id, authors: ["Martha Wells"], date: date,
+                coverURL: nil, seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
+                favoriteAuthor: true
+            )
+        }
+        let lined = HomeViewModel.withFavouriteAuthorsNews(
+            [],
+            announced: [
+                work("dec-24", "2026-12-24"), work("dec-11", "2026-12-11"), work("jan-07", "2999-01-07"),
+                work("dec-03", "2026-12-03"), work("jan-02", "2999-01-02"),
+            ],
+            today: "2026-12-28", since: "2026-11-28"
+        )
+        #expect(lined.map(\.id) == [
+            "announced-dec-03", "announced-dec-11", "announced-dec-24", "announced-jan-02", "announced-jan-07",
+        ])
+    }
+
     /// A hearted narrator's recording out lately leads the line, as its alert
     /// told; one still to come, or out before the window, stays Actualités'.
     @Test func narratorsRecordingOutLatelyLeads() {
