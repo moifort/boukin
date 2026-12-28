@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.features.discover.isOutUndated
 import com.polyforms.shiori.features.discover.Release
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,9 +88,10 @@ fun AnnouncedVolumePage(
     val volume = described?.let { opened.volume.copy(isbn13 = it.isbn13 ?: opened.volume.isbn13, audibleURL = it.storeURL, release = it) }
         ?: opened.volume
     val store = volume.store(series.isAudio, series.author ?: "")
-    // Said on the detail line only when the calendar leaf does not say it: once added, once out, or with no date yet.
+    // Said on the detail line only when the calendar leaf does not say it: once added, once out, or announced with no date yet.
     val state = when {
         added -> BookState.addedToPile
+        opened.isOutUndated -> null
         opened.volume.date?.let { ReleaseDateText.isUpcoming(it) } == true -> null
         else -> BookState.release(opened.volume.date)
     }
@@ -101,6 +103,7 @@ fun AnnouncedVolumePage(
         onToggleBell = { act(AnnouncedVolumeAction.ToggleFollowed) },
         isDescribing = isDescribing,
         state = state,
+        isOut = if (opened.isOutUndated) true else null,
         isAdded = added,
         sagaName = series.name,
         sagaVolumes = sagaVolumes,

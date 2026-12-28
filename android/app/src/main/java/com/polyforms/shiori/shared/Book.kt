@@ -630,6 +630,8 @@ data class DiscoveredVolume(
     val audibleURL: String? = null,
     /** The volume as every list and its page draw it, as the server built it; null on a fixture or an older snapshot. */
     val release: com.polyforms.shiori.features.discover.Release? = null,
+    /** The list's word for a volume out with no date known: a date tells by itself. */
+    val isOut: Boolean = false,
 ) {
     val id: Int get() = number
 }

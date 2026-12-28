@@ -362,12 +362,14 @@ class SeriesViewModel(
         val number = volume.number ?: return null
         val release = language?.let { volume.release(it) }
         val edition = language?.let { volume.edition(it) }
+        val datedUpTo = series?.let { it.spine.datedUpTo(language, it.catalogedAt) }
         return DiscoveredVolume(
             number,
             release?.title ?: edition?.title ?: volume.title,
             release?.date ?: volume.publishedIn?.toString(),
             null,
             release?.coverURL ?: edition?.coverURL,
+            isOut = !volume.isForthcoming(LocalDate.now().year, language, datedUpTo),
         )
     }
 

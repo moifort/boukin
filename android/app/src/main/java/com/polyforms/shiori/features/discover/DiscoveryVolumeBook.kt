@@ -22,7 +22,7 @@ val DiscoveryVolume.release: Release
             title = volume.title,
             authors = listOfNotNull(series.author),
             releaseFormat = if (series.isAudio) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK,
-            state = if (volume.date?.let(ReleaseDateText::isUpcoming) != false) AwaitedState.ANNOUNCED else AwaitedState.AVAILABLE,
+            state = if (volume.date?.let(ReleaseDateText::isUpcoming) ?: !volume.isOut) AwaitedState.ANNOUNCED else AwaitedState.AVAILABLE,
             language = series.language,
             date = volume.date,
             isbn13 = volume.isbn13,
@@ -31,6 +31,9 @@ val DiscoveryVolume.release: Release
             series = SeriesMembership(series.seriesId, series.name, volume.number, VolumeKind.MAIN),
         )
     }
+
+/** Out by the saga's word, on a day nobody knows: never drawn as announced. */
+val DiscoveryVolume.isOutUndated: Boolean get() = volume.date == null && release.state == AwaitedState.AVAILABLE
 
 /** Drawn as the Books tab draws a book, the "Audio" tag on a recording's cover: on its tile and on its page alike. */
 val DiscoveryVolume.cover: Book get() = book(release)
