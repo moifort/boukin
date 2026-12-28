@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
 import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
@@ -76,6 +77,9 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
     private var bookAdded: String? = null
     private var wishId: String? = null
 
+    /** The edition awaited from here, which its capsule pressed again gives up. */
+    private var awaitedId: String? = null
+
     /** The book as it lands on the reader's side: what the page showed of it, recommended by the friend whose list it came from. */
     private fun draft(status: ReadingStatus, selected: BookFormat): BookDraft =
         wish.draft(status).filled(shown).carried(selected).copy(origin = BookOrigin(BookOrigin.Kind.FRIEND, friendName = friendName))
@@ -93,9 +97,21 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
         }
     }
 
-    /** The capsule pressed again: the book leaves the shelf. */
+    /** Awaits the book's edition in the app's language, in a format. */
+    suspend fun awaitEdition(format: ReleaseFormat) {
+        try {
+            awaitedId = client.awaitEdition(draft(ReadingStatus.TO_READ, wish.draft(ReadingStatus.TO_READ).format), format, Wish.Origin.FRIEND).id
+            taken = TakenState.Awaited(format)
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    /** The capsule pressed again: the book leaves the shelf, or the edition is no longer awaited. */
     suspend fun undoAdd() {
         try {
+            awaitedId?.let { client.stopAwaiting(it) }
+            awaitedId = null
             bookAdded?.let { client.deleteBook(it) }
             bookAdded = null
             taken = null
@@ -162,6 +178,7 @@ fun FriendWishScreen(
         onAdd = viewModel::add,
         onUndo = viewModel::undoAdd,
         onToggleWish = { viewModel.toggleWish() },
+        onAwait = viewModel::awaitEdition,
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,

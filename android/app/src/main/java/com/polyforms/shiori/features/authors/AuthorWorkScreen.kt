@@ -84,7 +84,11 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
         private set
     private var bookAdded: String? = null
     private var wishId: String? = null
+
+    /** The edition awaited from here, which its capsule pressed again gives up. */
+    private var awaitedId: String? = null
     private val isAudio get() = work.format == ReleaseFormat.AUDIOBOOK
+    private val wishOrigin get() = if (item is ReleaseItem.AcclaimedBook) Wish.Origin.DISCOVERY else Wish.Origin.AUTHOR
 
     /** The book as it lands on the reader's side: what the page showed of it, found on its author's or narrator's page. */
     private fun draft(status: ReadingStatus, selected: BookFormat): BookDraft {
@@ -118,8 +122,21 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
         }
     }
 
+    /** Awaits the book's edition in the app's language, in a format. */
+    suspend fun awaitEdition(format: ReleaseFormat) {
+        try {
+            awaitedId = client.awaitEdition(draft(ReadingStatus.TO_READ, shown.format), format, wishOrigin).id
+            taken = TakenState.Awaited(format)
+        } catch (error: Throwable) {
+            refused(error)
+        }
+    }
+
+    /** The capsule pressed again: the book leaves the shelf, or the edition is no longer awaited. */
     suspend fun undoAdd() {
         try {
+            awaitedId?.let { client.stopAwaiting(it) }
+            awaitedId = null
             bookAdded?.let { client.deleteBook(it) }
             bookAdded = null
             taken = null
@@ -136,7 +153,7 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
                 wishId = null
                 isWished = false
             } else {
-                wishId = client.wish(draft(ReadingStatus.TO_READ, selected), if (item is ReleaseItem.AcclaimedBook) Wish.Origin.DISCOVERY else Wish.Origin.AUTHOR, author)
+                wishId = client.wish(draft(ReadingStatus.TO_READ, selected), wishOrigin, author)
                 isWished = true
             }
         } catch (error: Throwable) {
@@ -187,6 +204,7 @@ fun AuthorWorkScreen(
         onAdd = viewModel::add,
         onUndo = viewModel::undoAdd,
         onToggleWish = { viewModel.toggleWish() },
+        onAwait = viewModel::awaitEdition,
         sagaVolumes = viewModel.saga.volumes,
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,

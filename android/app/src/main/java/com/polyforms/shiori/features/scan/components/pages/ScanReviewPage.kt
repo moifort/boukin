@@ -7,13 +7,10 @@ import com.polyforms.shiori.shared.book.FactLogo
 import com.polyforms.shiori.shared.components.styles.ActionFill
 import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import com.polyforms.shiori.shared.platform.pageEndRoom
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -319,6 +316,7 @@ fun ScanReviewPage(
             wishable = (wishable + scanned).distinct(),
             awaitable = awaitable,
             takesEveryFormat = true,
+            language = draft.language,
         ),
         HiddenTick(draft.hidden) { draft = draft.copy(hidden = it) },
         offersReading = draft.format != BookFormat.AUDIOBOOK,

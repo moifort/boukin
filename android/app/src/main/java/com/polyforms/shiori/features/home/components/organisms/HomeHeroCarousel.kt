@@ -740,6 +740,8 @@ private fun RowScope.ReleaseButtons(
                 onAdd = { status, format, isHidden -> onTake(RecommendationTake.Add(status, format, isHidden)) },
                 onWish = { format -> onTake(RecommendationTake.Wish(format)) },
                 onAwait = { format -> onTake(RecommendationTake.AwaitEdition(format)) },
+                // A recording announced is wished for as it is.
+                language = release.draft?.takeIf { it.format != BookFormat.AUDIOBOOK }?.language,
             ),
             Modifier.testTag("home-release-add"),
             size = AddMenuSize.PAGE,

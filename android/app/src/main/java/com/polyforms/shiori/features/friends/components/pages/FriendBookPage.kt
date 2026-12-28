@@ -29,7 +29,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
@@ -47,7 +46,6 @@ import com.polyforms.shiori.shared.account.AccountAvatar
 import androidx.compose.runtime.key
 import com.polyforms.shiori.features.friends.components.organisms.FriendBookAddMenu
 import com.polyforms.shiori.shared.components.molecules.EditionWatch
-import com.polyforms.shiori.shared.components.styles.glassOnDark
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.shape.CircleShape
@@ -165,6 +163,7 @@ fun FriendBookPage(
                     onAwait = { act(FriendBookAction.AwaitEdition(it)) },
                     wished = wished,
                     onWish = { format -> act(FriendBookAction.Wish(format)) },
+                    language = book.language,
                     watch = EditionWatch(awaitFormats, awaited.map { it.format }.toSet()),
                     onStopAwaiting = { format -> awaited.firstOrNull { it.format == format }?.let { act(FriendBookAction.StopAwaiting(it)) } },
                 )

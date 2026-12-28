@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends.components.organisms
 
+import com.polyforms.shiori.shared.BookLanguage
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,13 +54,15 @@ fun FriendBookAddMenu(
     watch: EditionWatch? = null,
     /** The capsule of an edition awaited pressed: it is given up. */
     onStopAwaiting: (ReleaseFormat) -> Unit = {},
+    /** The book's language: its recording is wished for in the app's. */
+    language: BookLanguage? = null,
 ) {
     // « Ne pas partager », back off once the choice is taken back.
     var hidden by remember { mutableStateOf(false) }
     val tick = HiddenTick(hidden) { hidden = it }
     if (owned) {
         // "✓ Ajouté" on glass, which still opens the editions left to await, and takes no tap once none is.
-        OwnedCapsule(modifier, AddMenuSize.PAGE, if (awaitable.isEmpty()) emptyList() else bookAddMenu(formats, true, awaitable, wished, tick, onAdd, onWish, onAwait))
+        OwnedCapsule(modifier, AddMenuSize.PAGE, if (awaitable.isEmpty()) emptyList() else bookAddMenu(formats, true, awaitable, wished, tick, onAdd, onWish, onAwait, language = language))
         return
     }
     val done: TakenState? = when {
@@ -67,7 +70,7 @@ fun FriendBookAddMenu(
         else -> watch?.offered?.firstOrNull { it in watch.awaited }?.let { TakenState.Awaited(it) }
     }
     AddMenuButton(
-        bookAddMenu(formats, false, awaitable, wished, tick, onAdd, onWish, onAwait),
+        bookAddMenu(formats, false, awaitable, wished, tick, onAdd, onWish, onAwait, language = language),
         modifier.discoveryTipTarget(
             if (done == null && ReleaseFormat.AUDIOBOOK in awaitable && BookFormat.AUDIOBOOK !in formats) listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD) else emptyList(),
         ),
@@ -104,6 +107,8 @@ fun bookAddMenu(
     onWish: (ReleaseFormat) -> Unit,
     onAwait: (ReleaseFormat) -> Unit,
     wishable: List<ReleaseFormat>? = null,
+    /** The book's language: see [AddMenuSection.of]. */
+    language: BookLanguage? = null,
 ): List<MenuEntry> {
     if (owned) return awaitable.map { format -> MenuEntry.Item(format.awaitLabel, "binoculars") { onAwait(format) } }
     val sections = AddMenuSection.of(
@@ -111,6 +116,7 @@ fun bookAddMenu(
         wishable = wishable ?: formats.map { if (it == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK },
         awaitable = awaitable,
         takesEveryFormat = formats.isNotEmpty(),
+        language = language,
     )
     return addMenuEntries(sections, hidden, wished = if (wished) ReleaseFormat.entries.toSet() else emptySet()) { row, section ->
         val taken = section.taken ?: section.format.bookFormat

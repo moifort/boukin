@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.components.organisms
 
+import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
@@ -45,23 +46,38 @@ data class AddMenuSection(
          * "Ajouter aux envies". [takesEveryFormat]: where the menu takes the book in any format,
          * each section offers its own "À lire" / "Déjà lu" or "À écouter" / "Déjà écouté", the
          * edition out or not (the user's word of 2026-12-11).
+         * [language]: the book's. A recording joins the wish list in the app's language, always: a
+         * wish would keep the facts of the book shown, so the recording of a book in another
+         * language is awaited instead, whatever the caller offers — out already, it is there at
+         * once. Null where the server settled it, or for a page about one recording.
          */
         fun of(
             taken: List<BookFormat>,
             wishable: List<ReleaseFormat>,
             awaitable: List<ReleaseFormat>,
             takesEveryFormat: Boolean = false,
-        ): List<AddMenuSection> =
-            ReleaseFormat.entries.mapNotNull { format ->
-                val section = AddMenuSection(
+            language: BookLanguage? = null,
+            app: BookLanguage? = BookLanguage.app,
+        ): List<AddMenuSection> {
+            val isForeign = language != null && language != app
+            // The server awaits no recording of a drawn story.
+            val isDrawn = taken.any { it.isDrawn }
+            return ReleaseFormat.entries.mapNotNull { format ->
+                val offered = AddMenuSection(
                     format = format,
                     taken = taken.firstOrNull { (it == BookFormat.AUDIOBOOK) == (format == ReleaseFormat.AUDIOBOOK) },
                     wishes = format in wishable,
                     awaits = format in awaitable,
                 )
+                val section = if (isForeign && format == ReleaseFormat.AUDIOBOOK && offered.wishes) {
+                    offered.copy(wishes = false, awaits = !isDrawn)
+                } else {
+                    offered
+                }
                 if (section.taken == null && !section.wishes && !section.awaits) return@mapNotNull null
                 if (takesEveryFormat && section.taken == null) section.copy(taken = format.bookFormat) else section
             }
+        }
     }
 }
 

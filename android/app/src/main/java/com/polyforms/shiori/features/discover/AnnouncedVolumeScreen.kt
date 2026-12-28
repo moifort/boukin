@@ -145,7 +145,7 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
         val series = opened.saga.series
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val state = if (addition == UnownedBookAddition.READ) TakenState.Read(selected == BookFormat.AUDIOBOOK) else TakenState.ToRead(selected == BookFormat.AUDIOBOOK)
-        if (addition == UnownedBookAddition.PILE && selected == BookFormat.AUDIOBOOK) {
+        if (addition == UnownedBookAddition.PILE && selected == BookFormat.AUDIOBOOK && series.isAudio) {
             try {
                 bookAdded = client.addAudibleVolume(series.seriesId, opened.volume.number, hidden)
                 took(state)

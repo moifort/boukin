@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.features.discover.components.organisms.StoreButtonLabel
 import com.polyforms.shiori.features.discover.Release
 import com.polyforms.shiori.shared.components.organisms.HiddenTick
@@ -313,7 +314,7 @@ fun UnownedBookPage(
     // for, then each edition the server says may be awaited, in its format's section.
     fun menuEntries(wishes: Boolean): List<MenuEntry> {
         val sections = unownedAddSections(
-            book.format, UnownedBookAddition.PILE in additions, wishes, awaitable, onAddInFormat != null,
+            book.format, UnownedBookAddition.PILE in additions, wishes, awaitable, onAddInFormat != null, book.language,
         )
         return addMenuEntries(sections, hiddenTick) { row, section ->
             val selected = if (onAddInFormat == null) book.format else section.taken ?: section.format.bookFormat
@@ -471,6 +472,7 @@ internal fun unownedAddSections(
     wishes: Boolean,
     awaitable: List<ReleaseFormat>,
     everyFormat: Boolean,
+    language: BookLanguage? = null,
 ): List<AddMenuSection> {
     val audio = book == BookFormat.AUDIOBOOK
     val own = if (audio) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
@@ -489,6 +491,8 @@ internal fun unownedAddSections(
         },
         awaitable = awaitable,
         takesEveryFormat = everyFormat,
+        // The page of one recording wishes for that recording.
+        language = language.takeIf { !audio },
     )
 }
 

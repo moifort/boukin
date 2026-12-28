@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import com.polyforms.shiori.features.discover.ReleaseFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +48,8 @@ fun FriendWishPage(
     onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat, Boolean) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
+    /** The recording of a book in another language, awaited in the app's. */
+    onAwait: suspend (ReleaseFormat) -> Unit = {},
     /** Its saga's volumes, this book in its place; empty draws no row. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
     /** The saga's catalogue is being built: covers wait in the row. */
@@ -75,7 +78,8 @@ fun FriendWishPage(
         isDescribing = isDescribing,
         state = state,
         isOut = true,
-        isAdded = taken != null,
+        // On the shelf from here: an edition awaited is on the wish list.
+        isAdded = taken is TakenState.ToRead || taken is TakenState.Read,
         sagaName = shown.series?.name,
         sagaVolumes = sagaVolumes,
         isCataloguingSaga = isCataloguingSaga,
@@ -87,6 +91,7 @@ fun FriendWishPage(
         taken = taken,
         onUndo = onUndo,
         refusals = refusals,
+        onAwait = onAwait,
         onOpenSaga = onOpenSaga,
         onOpenVolume = onOpenSagaVolume,
         onOpenLacking = onOpenSagaLacking,

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.news.components.organisms
 
+import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.shared.components.atoms.AnnouncerName
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -244,6 +245,7 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
     val awaitable = when (card) {
         is NewsCard.Discovery -> card.suggestion.awaitableFormats
         is NewsCard.Award -> card.winner.awaitableFormats
+        is NewsCard.Friend -> friendAwaitableFormats(card.move.lead.language, card.move.lead.format)
         else -> if (card.cover.language?.isForeign == true) listOf(if (card.cover.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK) else emptyList()
     }
     // The formats the book may be wished for in, as the server found them for a discovery, a prize
@@ -291,6 +293,16 @@ fun NewsCardButtons(card: NewsCard, isWished: Boolean = false, wishes: NewsWishe
             }
         }
     }
+}
+
+/**
+ * What a friend's book in another language offers to await: its recording in the app's, or its
+ * translation when it is drawn. In the app's language, its page offers it.
+ */
+internal fun friendAwaitableFormats(language: BookLanguage?, format: BookFormat, app: BookLanguage? = BookLanguage.app): List<ReleaseFormat> = when {
+    language == null || language == app -> emptyList()
+    format.isDrawn -> listOf(ReleaseFormat.BOOK)
+    else -> listOf(ReleaseFormat.BOOK, ReleaseFormat.AUDIOBOOK)
 }
 
 /**
