@@ -179,13 +179,14 @@ describe("the home's opening", () => {
 })
 
 describe("the Actu tab's opening", () => {
-  test('reads the library once, in one request rather than six', async () => {
+  test('reads the library once, in one request rather than seven', async () => {
     const separate = [
       await request('NewsFeed', { limit: 20 }),
       await request('UpcomingReleases'),
       await request('YearReleases'),
       await request('NarratorNews'),
       await request('AwardSections', { format: 'BOOK' }),
+      await request('ReadersChoice', { format: 'BOOK' }),
       await request('MonthlyDiscoveries', { format: 'BOOK', lookUp: false }),
     ]
     const opening = await request('NewsOpening', { limit: 20 })
@@ -212,8 +213,9 @@ describe("the Actu tab's opening", () => {
     // tab adds only the reader's discovery record and the month's discoveries
     // queue over the two projections, the library change and the profile. No
     // author has a heart yet: the portraits of the twelve offered to heart are
-    // read too, and no longer once one has.
-    expect(byReference(opening)).toBe(18)
+    // read too, and no longer once one has. The readers' vote adds two indexes,
+    // whatever its length: the releases known and the covers picked.
+    expect(byReference(opening)).toBe(20)
     expect(byReference(releases)).toBe(5)
   })
 })

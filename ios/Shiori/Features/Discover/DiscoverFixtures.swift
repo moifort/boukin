@@ -175,6 +175,39 @@ extension AwardWinner {
     )
 }
 
+extension AwardWinner {
+    /// What Goodreads' readers voted for in 2026, for a reader of horror.
+    static let readersChoicePreviews: [AwardWinner] = [
+        .voted("Kiss Slay Replay", by: "Rachel Harrison", [.horror], cover: "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/39/68/76/39687657-f93d-f767-c508-2d26f0e812c4/9798217188581.d.jpg/600x600bb.jpg"),
+        .voted("Mad Mabel", by: "Sally Hepworth", [.mysteryThriller], cover: "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/20/be/b6/20beb6c3-8be8-779f-b6d8-74ec78bd3ce9/9781250284556.jpg/600x600bb.jpg"),
+        .voted("Yesteryear", by: "Caro Claire Burke", [.fiction, .debutNovel], cover: "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/83/35/a9/8335a977-61f3-2f2c-22e2-a0551cf8707f/9780593804223.d.jpg/600x600bb.jpg"),
+        .voted("The Night We Met", by: "Abby Jimenez", [.romance], cover: "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/c8/db/cb/c8dbcba3-48ff-a065-24bc-440b89a85e71/9781538759233.jpg/600x600bb.jpg"),
+    ]
+
+    /// An English winner of the readers' vote nobody awaited yet.
+    private static func voted(
+        _ title: String, by author: String, _ categories: [ReadersChoiceCategory], cover: String
+    ) -> AwardWinner {
+        AwardWinner(
+            id: "voted-\(title)",
+            format: .book,
+            title: title,
+            originalTitle: title,
+            originalLanguage: .en,
+            authors: [author],
+            mentions: categories.map { AwardMention(award: .goodreads, year: 2026, category: $0) },
+            state: .unannounced,
+            watched: false,
+            date: nil,
+            coverURL: URL(string: cover),
+            storeURL: nil,
+            awaitableFormats: [.book, .audiobook],
+            awaitedEditionId: nil,
+            key: "voted-\(title)"
+        )
+    }
+}
+
 extension AwardSection {
     static let previews = [
         AwardSection(genre: .fantasy, winners: [.preview]),

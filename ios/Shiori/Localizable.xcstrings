@@ -7589,6 +7589,22 @@
         }
       }
     },
+    "Document" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nonfiction"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document"
+          }
+        }
+      }
+    },
     "Don Quichotte" : {
       "localizations" : {
         "en" : {
@@ -8625,6 +8641,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fantasy Urbaine, Roman Initiatique, Dark Fantasy, et une ligne de plus"
+          }
+        }
+      }
+    },
+    "Fantasy jeunesse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YA fantasy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fantasy jeunesse"
           }
         }
       }
@@ -13493,6 +13525,22 @@
         }
       }
     },
+    "Mémoires" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mémoires"
+          }
+        }
+      }
+    },
     "Même livre" : {
       "localizations" : {
         "en" : {
@@ -16069,6 +16117,22 @@
         }
       }
     },
+    "Premier roman" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debut novel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premier roman"
+          }
+        }
+      }
+    },
     "Premium" : {
       "localizations" : {
         "en" : {
@@ -17621,6 +17685,22 @@
         }
       }
     },
+    "Roman" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiction"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roman"
+          }
+        }
+      }
+    },
     "Roman historique" : {
       "localizations" : {
         "en" : {
@@ -17637,6 +17717,22 @@
         }
       }
     },
+    "Roman jeunesse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YA fiction"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roman jeunesse"
+          }
+        }
+      }
+    },
     "Romance" : {
       "localizations" : {
         "en" : {
@@ -17649,6 +17745,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Romance"
+          }
+        }
+      }
+    },
+    "Romantasy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Romantasy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Romantasy"
           }
         }
       }

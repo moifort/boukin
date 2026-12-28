@@ -4,13 +4,15 @@ import {
   genresOf,
   isHeld,
   isInLibrary,
+  readersChoiceFor,
+  readersChoiceWorksOf,
   sectionGenreOf,
   watchKeyOf,
   winnerStateOf,
   worksOf,
 } from '~/domain/award/business-rules'
 import { AwardWorkKey } from '~/domain/award/primitives'
-import { AWARDS } from '~/domain/award/types'
+import { AWARDS, READERS_CHOICE_CATEGORIES } from '~/domain/award/types'
 import { WINNERS } from '~/domain/award/winners'
 import type { Book } from '~/domain/book/types'
 import { ReleaseDate } from '~/domain/series/primitives'
@@ -191,5 +193,54 @@ describe('where a winner’s edition stands', () => {
         today,
       ),
     ).toBe('available')
+  })
+})
+
+describe('the readers’ vote', () => {
+  const works = readersChoiceWorksOf()
+  const held = (genre: Book['genre'], author: string, series?: string) => ({
+    ...read(genre),
+    authors: [AuthorName(author)],
+    ...(series ? { series: { name: series } as NonNullable<Book['series']> } : {}),
+  })
+  const titles = (books: Parameters<typeof readersChoiceFor>[1]) =>
+    readersChoiceFor(works, books).map((work) => String(work.title))
+
+  test('crowns one book a category, a book crowned twice listed once', () => {
+    const categories = works.flatMap((work) =>
+      work.mentions.flatMap((mention) => (mention.award === 'goodreads' ? [mention.category] : [])),
+    )
+    expect(categories.toSorted()).toEqual([...READERS_CHOICE_CATEGORIES].toSorted())
+    expect(new Set(works.map((work) => work.key)).size).toBe(works.length)
+  })
+
+  test('puts the genres the reader reads most first, the others in the vote’s order', () => {
+    const shown = titles([
+      held('horror', 'Stephen King'),
+      held('horror', 'Shirley Jackson'),
+      held('crime', 'Agatha Christie'),
+    ])
+    expect(shown.slice(0, 4)).toEqual([
+      'Kiss Slay Replay',
+      'Mad Mabel',
+      'Yesteryear',
+      'The Calamity Club',
+    ])
+  })
+
+  test('gives no sequel to who dropped its author’s series', () => {
+    const dropped = { ...held('fantasy', 'Rebecca Yarros', 'Fourth Wing'), status: 'dropped' }
+    expect(titles([dropped as ReturnType<typeof held>])).not.toContain('Threshing Day')
+  })
+
+  test('gives a sequel only to who holds a series of its author’s, whatever its language', () => {
+    expect(titles([])).not.toContain('A Parade of Horribles')
+    expect(titles([])).toContain('The Midnight Train')
+    expect(titles([held('science-fiction', 'Matt Dinniman')])).not.toContain(
+      'A Parade of Horribles',
+    )
+    const follower = titles([held('science-fiction', 'Matt Dinniman', 'Carl le Donjon')])
+    expect(follower[0]).toBe('A Parade of Horribles')
+    expect(follower).not.toContain('Threshing Day')
   })
 })

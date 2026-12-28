@@ -110,7 +110,7 @@ struct NewsPage: View {
     /// days, the friends' other moves — does not fill it.
     private var isBlank: Bool {
         let shelves = agenda.shelves
-        return agenda.prizes.isEmpty && agenda.acclaimed.isEmpty && shelves.upcoming.isEmpty && shelves.liked.isEmpty
+        return agenda.prizes.isEmpty && agenda.readersChoice.isEmpty && agenda.acclaimed.isEmpty && shelves.upcoming.isEmpty && shelves.liked.isEmpty
             && shelves.authors.isEmpty && shelves.narrators.isEmpty && missingFavorites.isEmpty
     }
 
@@ -118,11 +118,11 @@ struct NewsPage: View {
     /// rail shown.
     private var backdropCard: NewsCard? {
         let shelves = agenda.shelves
-        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? agenda.acclaimed.first ?? shelves.liked.first?.card
+        return shelves.upcoming.first?.card ?? agenda.prizes.first ?? agenda.readersChoice.first ?? agenda.acclaimed.first ?? shelves.liked.first?.card
             ?? shelves.authors.first?.card ?? shelves.narrators.first?.card
     }
 
-    /// What is to come, the prizes, what the store charts acclaim, the
+    /// What is to come, the prizes, the readers' vote, what the store charts acclaim, the
     /// friends' favourites, then the favourite authors and narrators, each
     /// left out when it holds nothing.
     @ViewBuilder
@@ -135,6 +135,13 @@ struct NewsPage: View {
         }
         if !agenda.prizes.isEmpty {
             NewsPrizesSlider(cards: agenda.prizes, wished: wished, onAction: onAction)
+        }
+        if case let .award(first) = agenda.readersChoice.first, let year = first.mentions.first?.year {
+            NewsPrizesSlider(
+                title: LocalizedStringKey(NewsCardText.readersChoiceTitle(year: year)), cards: agenda.readersChoice,
+                wished: wished, onAction: onAction
+            )
+            .accessibilityIdentifier("discover-readers-choice")
         }
         if !agenda.acclaimed.isEmpty {
             NewsPrizesSlider(
@@ -528,6 +535,11 @@ enum NewsCardText {
         return day.formatted(.dateTime.day().month(.abbreviated))
     }
 
+    /// The readers' vote by its own name and year, in any language.
+    static func readersChoiceTitle(year: Int) -> String {
+        "\(LiteraryAward.goodreads.name) \(year)"
+    }
+
     /// The popular rail's title, the month its charts were read in:
     /// "Populaires de décembre", "Populaires d'avril".
     static func popularTitle(now: Date = .now, locale: Locale = .current) -> String {
@@ -567,6 +579,7 @@ private struct NewsPagePreview: View {
             announced: UpcomingRelease.previews,
             suggestions: MonthlyDiscoveries.preview.suggestions,
             awards: AwardSection.previews,
+            readersChoice: AwardWinner.readersChoicePreviews,
             acclaimed: AcclaimedBook.previews
         )
     }

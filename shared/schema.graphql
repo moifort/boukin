@@ -915,6 +915,11 @@ enum Award {
   """The Prix Goncourt, crowning a French novel."""
   GONCOURT
 
+  """
+  The Goodreads Choice Awards, voted by the site’s readers: given by `readersChoice` alone.
+  """
+  GOODREADS
+
   """The Hugo Award for Best Novel."""
   HUGO
 
@@ -933,14 +938,59 @@ enum Award {
 
 """What an award crowns."""
 enum AwardCategory {
+  """Audiobook, voted by Goodreads’ readers."""
+  AUDIOBOOK
+
+  """Debut novel, voted by Goodreads’ readers."""
+  DEBUT_NOVEL
+
+  """Fantasy, voted by Goodreads’ readers."""
+  FANTASY
+
   """Best fantasy novel."""
   FANTASY_NOVEL
+
+  """Fiction, voted by Goodreads’ readers."""
+  FICTION
+
+  """Historical fiction, voted by Goodreads’ readers."""
+  HISTORICAL_FICTION
+
+  """History and biography, voted by Goodreads’ readers."""
+  HISTORY_BIOGRAPHY
+
+  """Horror, voted by Goodreads’ readers."""
+  HORROR
+
+  """Memoir, voted by Goodreads’ readers."""
+  MEMOIR
+
+  """Mystery and thriller, voted by Goodreads’ readers."""
+  MYSTERY_THRILLER
+
+  """Nonfiction, voted by Goodreads’ readers."""
+  NONFICTION
 
   """Best novel."""
   NOVEL
 
+  """Romance, voted by Goodreads’ readers."""
+  ROMANCE
+
+  """Romantasy, voted by Goodreads’ readers."""
+  ROMANTASY
+
+  """Science fiction, voted by Goodreads’ readers."""
+  SCIENCE_FICTION
+
   """Best science fiction novel."""
   SCIENCE_FICTION_NOVEL
+
+  """Young adult fantasy and science fiction, voted by Goodreads’ readers."""
+  YOUNG_ADULT_FANTASY
+
+  """Young adult fiction, voted by Goodreads’ readers."""
+  YOUNG_ADULT_FICTION
 }
 
 """One prize a novel won."""
@@ -6033,6 +6083,11 @@ type Query {
   ```
   """
   quota: Quota!
+
+  """
+  The books Goodreads’ readers voted for at the latest Choice Awards, one per category, that the reader neither holds in that format nor turned down: the genres they read most first. A sequel is given only to a reader who holds a series of its author’s. Turned down with `dismissAwardWinner`, described as any award winner.
+  """
+  readersChoice(format: ReleaseFormat!): [AwardWinner!]!
 
   """
   The years the signed-in reader finished books in, the latest first, each with the covers of its books: what the statistics page draws. Read from the library on each call, so ask it from that page only, never with the home.

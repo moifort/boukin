@@ -27,6 +27,8 @@ struct NewsClient: Sendable {
     var awaitReleased: @Sendable (BookDraft, ReleaseFormat, Wish.Origin) async throws -> String
     /// The prizes' winners in print, as Découvrir lists them.
     var awards: @Sendable () async throws -> [AwardSection] = { [] }
+    /// What Goodreads' readers voted for, asked alone when the opening fails.
+    var readersChoice: @Sendable () async throws -> [AwardWinner] = { [] }
     /// The month's discoveries already chosen: read, never asked for, so
     /// opening the tab never sets the model to work.
     var discoveries: @Sendable () async throws -> [Suggestion] = { [] }
@@ -83,6 +85,7 @@ extension NewsClient {
         wishReleased: { draft in try await WishlistAPI.wish(draft, origin: .discovery).id },
         awaitReleased: { draft, format, origin in try await AwaitedAPI.awaitScanned(draft, format: format, origin: origin).id },
         awards: { try await AwardsAPI.sections(format: .book) },
+        readersChoice: { try await AwardsAPI.readersChoice(format: .book) },
         discoveries: { try await SuggestionsAPI.monthly(format: .book, lookUp: false).suggestions },
         opening: { try await NewsAPI.opening(limit: $0) },
         friendsLiked: { try await NewsAPI.friendsLiked() },
@@ -121,6 +124,7 @@ extension NewsClient {
         wishReleased: { _ in "preview-wish" },
         awaitReleased: { _, _, _ in "preview-edition" },
         awards: { AwardSection.previews },
+        readersChoice: { AwardWinner.readersChoicePreviews },
         discoveries: { MonthlyDiscoveries.preview.suggestions },
         friendsLiked: { FeedEvent.likedPreviews },
         wishlistReleases: { UpcomingRelease.wishlistPreviews },

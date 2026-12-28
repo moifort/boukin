@@ -172,10 +172,10 @@ struct AwardWinnerPage: View {
 
     /// The prizes it won, then what the first crowns. Several take the width.
     private var prizeTiles: [FactTile] {
-        guard let first = winner.mentions.first else { return [] }
+        guard !winner.mentions.isEmpty else { return [] }
         return [
             FactTile(id: "prize", title: "Prix", value: winner.mentionsLine, isWide: winner.mentions.count > 1),
-            FactTile(id: "category", title: "Catégorie", value: first.award.categoryName),
+            FactTile(id: "category", title: "Catégorie", value: winner.categoriesLine, isWide: winner.mentions.count > 1),
         ]
     }
 

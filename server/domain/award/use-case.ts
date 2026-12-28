@@ -10,11 +10,14 @@ import type { AwaitedEditionId } from '~/domain/awaited-edition/types'
 import {
   AWARDS_BY_GENRE,
   genresOf,
+  isAwaitedInTheAppsLanguage,
   isHeld,
   isInLibrary,
   latestWinnersOf,
   latestYearsOf,
   MAX_AWARD_SECTIONS,
+  readersChoiceFor,
+  readersChoiceWorksOf,
   RECENT_COUNT,
   releaseIdentityOf,
   releaseShownOf,
@@ -86,6 +89,30 @@ export namespace AwardUseCase {
   ): Promise<AwardSection[]> =>
     AWARDS_BY_GENRE[genre] ? sectionsOf(userId, () => [genre], format, appLanguage, now) : []
 
+  /** The books Goodreads' readers voted for at the latest Choice Awards that
+   *  the reader neither holds in that format nor turned down, the genres they
+   *  read most first: Découvrir's rail of that name. Nothing is looked up. */
+  export const readersChoice = async (
+    userId: UserId,
+    format: ReleaseFormat,
+    appLanguage: Language,
+    now = new Date(),
+  ): Promise<AwardedWorkView[]> => {
+    const [books, dismissed] = await Promise.all([
+      BookQuery.shelf(userId),
+      AwardQuery.dismissedKeys(userId),
+    ])
+    return offeredOf(
+      readersChoiceFor(readersChoiceWorksOf(), books),
+      userId,
+      books,
+      dismissed,
+      format,
+      appLanguage,
+      now,
+    )
+  }
+
   /** Describe one winner's edition for its page, as its release, in one
    *  format and the app's language: `not-found` for a novel no ceremony
    *  crowned lately. */
@@ -96,7 +123,9 @@ export namespace AwardUseCase {
     appLanguage: Language,
     now = new Date(),
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
-    const work = (await latestWorksOf(AWARDS)).find((candidate) => candidate.key === key)
+    const ofKey = (candidate: AwardedWork) => candidate.key === key
+    // The readers' vote first: it is in the code, and carries its covers.
+    const work = readersChoiceWorksOf().find(ofKey) ?? (await latestWorksOf(AWARDS)).find(ofKey)
     if (!work) return 'not-found'
     const editions = await editionsOf([work], userId, appLanguage)
     // Described as it was found: its day says whether a description still serves.
@@ -180,7 +209,15 @@ export namespace AwardUseCase {
     // up once in French, free, so a French reader reads it by its French title.
     try {
       await ReleaseUseCase.translate(
-        translationIdentitiesOf(await latestWorksOf(AWARDS)),
+        translationIdentitiesOf([
+          // A novel a jury crowned too is looked up once.
+          ...new Map(
+            [...(await latestWorksOf(AWARDS)), ...readersChoiceWorksOf()].map((work) => [
+              work.key,
+              work,
+            ]),
+          ).values(),
+        ]),
         now,
         wikidataFrenchTitles,
       )
@@ -210,13 +247,7 @@ const sectionsOf = async (
   const works = await latestWorksOf([
     ...new Set(genres.flatMap((genre) => AWARDS_BY_GENRE[genre] ?? [])),
   ])
-  const editions = await editionsOf(works, userId, appLanguage)
-  const today = todayOf(now)
-  const shown = works.flatMap((work) => {
-    const base = viewOf(work, format, appLanguage, editions, today)
-    const view = { ...base, inLibrary: isInLibrary(work, base.watch?.found, books) }
-    return dismissed.has(work.key) || isHeld(work, format, view.watch?.found, books) ? [] : [view]
-  })
+  const shown = await offeredOf(works, userId, books, dismissed, format, appLanguage, now)
   const picked = genres.map((genre) => ({
     genre,
     winners: shown
@@ -224,6 +255,26 @@ const sectionsOf = async (
       .slice(0, RECENT_COUNT),
   }))
   return picked.filter((section) => section.winners.length > 0)
+}
+
+/** These works as the reader is shown them, in their order, less the ones they
+ *  hold in that format or turned down. */
+const offeredOf = async (
+  works: readonly AwardedWork[],
+  userId: UserId,
+  books: readonly Book[],
+  dismissed: ReadonlySet<AwardWorkKey>,
+  format: ReleaseFormat,
+  appLanguage: Language,
+  now: Date,
+): Promise<AwardedWorkView[]> => {
+  const editions = await editionsOf(works, userId, appLanguage)
+  const today = todayOf(now)
+  return works.flatMap((work) => {
+    const base = viewOf(work, format, appLanguage, editions, today)
+    const view = { ...base, inLibrary: isInLibrary(work, base.watch?.found, books) }
+    return dismissed.has(work.key) || isHeld(work, format, view.watch?.found, books) ? [] : [view]
+  })
 }
 
 /** The releases of these works in French, in every format, whose translation
@@ -292,15 +343,19 @@ const viewOf = (
   const watch = watchAt(watchKey)
   const awaitedId = editions.awaitedByKey.get(watchKey)
   const book = { language: work.language, format: 'book' } as const
-  const wishableFormats = wishableFormatsOfBook(
-    book,
-    language,
-    recordingToWishFor(
-      watchOf(editions.releases.get(watchKeyOf(work, 'audiobook', language))),
-      editions.audibleOnly,
-      today,
-    ),
-  )
+  // The readers' vote is taken in English alone: to a reader of another
+  // language, wanting one of its books is awaiting it in theirs, printed too.
+  const wishableFormats = isAwaitedInTheAppsLanguage(work, language)
+    ? []
+    : wishableFormatsOfBook(
+        book,
+        language,
+        recordingToWishFor(
+          watchOf(editions.releases.get(watchKeyOf(work, 'audiobook', language))),
+          editions.audibleOnly,
+          today,
+        ),
+      )
   // An edition out is wished for; one that may not be is awaited all the same.
   const awaitableFormats = awaitableFormatsOf(book, language).filter((candidate) => {
     const key = watchKeyOf(work, candidate, language)
