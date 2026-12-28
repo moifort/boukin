@@ -119,6 +119,7 @@ struct FriendBookScreen: View {
             await viewModel.load()
             await viewModel.loadAudio()
             await viewModel.loadOffer()
+            await viewModel.loadSagaVolumes()
         }
         // Offered as Découvrir offers a friend's loved author: the reader may
         // hold nothing of theirs, and the page then lists it all to add.

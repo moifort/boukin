@@ -54,7 +54,7 @@ struct AwardWinnerScreen: View {
             storeURL: viewModel.storeURL,
             others: others.filter { $0.id != viewModel.winner.id },
             isDescribing: viewModel.isDescribing,
-            sagaVolumes: viewModel.saga.volumes,
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
@@ -83,6 +83,7 @@ struct AwardWinnerScreen: View {
         .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .reloadsOnWideChange { await viewModel.saga.refresh() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .releaseCoverPicker(
             isPresented: $choosesCover,

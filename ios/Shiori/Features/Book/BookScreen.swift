@@ -440,7 +440,13 @@ struct BookScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: .shioriAwaitedEditionsDidChange)) { _ in
             Task { await viewModel.loadOffer() }
         }
-        .reloadsOnWideChange { await viewModel.refresh() }
+        // The editions awaited and the saga's row too: a cover picked on one
+        // of their pages is drawn on the way back.
+        .reloadsOnWideChange {
+            await viewModel.refresh()
+            await viewModel.loadOffer()
+            await viewModel.refreshSagaVolumes()
+        }
     }
 
     /// Who recommended the book and who gave it.

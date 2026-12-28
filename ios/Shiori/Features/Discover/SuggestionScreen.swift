@@ -54,7 +54,7 @@ struct SuggestionScreen: View {
             shown: viewModel.shown,
             storeURL: viewModel.storeURL,
             isDescribing: viewModel.isDescribing,
-            sagaVolumes: viewModel.saga.volumes,
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
@@ -89,6 +89,7 @@ struct SuggestionScreen: View {
         .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .reloadsOnWideChange { await viewModel.saga.refresh() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .releaseCoverPicker(
             isPresented: $choosesCover,

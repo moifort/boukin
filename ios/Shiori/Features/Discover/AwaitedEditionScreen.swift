@@ -46,7 +46,7 @@ struct AwaitedEditionScreen: View {
             added: viewModel.added,
             taken: viewModel.taken,
             refusals: viewModel.refusals,
-            sagaVolumes: viewModel.saga.volumes,
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
@@ -91,7 +91,10 @@ struct AwaitedEditionScreen: View {
             onChosen: viewModel.drawCover
         )
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
-        .reloadsOnWideChange { await viewModel.loadSaga() }
+        .reloadsOnWideChange {
+            await viewModel.loadSaga()
+            await viewModel.saga.refresh()
+        }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .alert(
             "Action impossible",

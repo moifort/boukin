@@ -169,6 +169,16 @@ final class BookViewModel {
         withAnimation(.snappy) { sagaVolumes = built }
     }
 
+    /// The saga's row read again after a change, off the stored catalogue
+    /// alone: a change notice pays for no model call. A failure keeps the row.
+    func refreshSagaVolumes() async {
+        guard let book, let series = book.series, !isCataloguingSaga,
+              let volumes = try? await client.sagaVolumes(series.id, book.language),
+              self.book?.series?.id == series.id, !isCataloguingSaga
+        else { return }
+        withAnimation(.snappy) { sagaVolumes = volumes }
+    }
+
     /// The friends' words on the story, after the book: the page draws
     /// without them, and a failure leaves the conversation as it was.
     func loadFriendOpinions() async {

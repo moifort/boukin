@@ -20,6 +20,8 @@ struct FriendSeriesListScreen: View {
     @State private var status: SeriesStatusFilter = .all
     @State private var format: BookFormat?
     @State private var openSaga: SeriesDestinationID?
+    /// Marks the latest load: an earlier one never lands over it.
+    @State private var generation = 0
 
     /// The most pages asked for, as the reader's own sagas.
     private static let maxPages = 10
@@ -65,9 +67,13 @@ struct FriendSeriesListScreen: View {
             SeriesScreen(seriesId: saga.id, friend: SeriesFriend(id: friendId, name: friendName))
         }
         .task { await load() }
+        // A cover picked on a page opened from here is drawn on the way back.
+        .reloadsOnWideChange { await load() }
     }
 
     private func load() async {
+        generation += 1
+        let requested = generation
         errorMessage = nil
         do {
             var all: [FriendSaga] = []
@@ -78,6 +84,7 @@ struct FriendSeriesListScreen: View {
                 guard page.hasMore, let last = page.sagas.last else { break }
                 after = last.id
             }
+            guard requested == generation else { return }
             let fetched = all.map(FollowedSeries.init(friendSaga:))
             // Over cards on screen the new ones slide in; a first fill is not animated.
             withAnimation(sagas.isEmpty ? nil : .smooth) {
@@ -87,7 +94,7 @@ struct FriendSeriesListScreen: View {
             let cache = cache
             Task.detached { cache.write(fetched) }
         } catch {
-            guard !isCancellation(error) else { return }
+            guard !isCancellation(error), requested == generation else { return }
             // Over cards on screen a failure says nothing; it is still reported.
             let message = reportError(error)
             if !loaded { errorMessage = message }

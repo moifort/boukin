@@ -67,6 +67,8 @@ struct FriendLibraryScreen: View {
             await model.loadOnAppear(query: query, fetch: fetch)
             noteFormats()
         }
+        // A cover picked on a book's page is drawn on the way back.
+        .reloadsOnWideChange { await model.reload(query: query, fetch: fetch) }
         // Pushed, as a book opens from the reader's own library.
         .pushesDetail(item: $openBook) { book in
             FriendBookScreen(
