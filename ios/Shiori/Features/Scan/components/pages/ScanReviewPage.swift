@@ -426,14 +426,14 @@ struct ScanReviewPage: View {
 
     // MARK: - Hero
 
-    /// "Ajouter" white, as the book's page sets its next step, every way in
-    /// under its menu.
+    /// "Ajouter" white, at the size of the book page's own buttons, every way
+    /// in under its menu.
     private var heroButtons: some View {
         HStack(spacing: 8) {
             Menu {
                 addChoices
             } label: {
-                ReviewButtonLabel(title: "Ajouter", systemImage: "plus", showsMenu: true, isWorking: working == .book)
+                ReviewButtonLabel(title: "Ajouter", systemImage: "plus", isWorking: working == .book)
             }
             .menuStyle(.button)
             .buttonStyle(.actionPrimary)
@@ -441,8 +441,8 @@ struct ScanReviewPage: View {
             .accessibilityIdentifier("review-hero-add")
             .discoveryTipTarget(canSave ? [.hideScanned] : [])
         }
-        .font(.subheadline.weight(.semibold))
-        .controlSize(.regular)
+        .font(.headline)
+        .controlSize(.large)
         .fixedSize()
     }
 
@@ -569,18 +569,16 @@ struct ScanReviewPage: View {
     }
 }
 
-/// A hero button's label, as the book's page sets its own: the symbol at the
-/// text's size six points from it, a small chevron after the words where the
-/// button opens a menu, one height whatever the symbol.
 /// Which hero button is at work, drawn under its spinner.
 private enum HeroWork: Equatable {
     case book
 }
 
+/// A hero button's label, as the book's page sets its own: the symbol at the
+/// text's size six points from it, one height whatever the symbol.
 private struct ReviewButtonLabel: View {
     let title: LocalizedStringKey
     let systemImage: String
-    var showsMenu = false
     var isWorking = false
 
     var body: some View {
@@ -596,11 +594,6 @@ private struct ReviewButtonLabel: View {
             .frame(width: 20)
             .accessibilityHidden(true)
             Text(title)
-            if showsMenu {
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .accessibilityHidden(true)
-            }
         }
         .lineLimit(1)
         .fixedSize()
