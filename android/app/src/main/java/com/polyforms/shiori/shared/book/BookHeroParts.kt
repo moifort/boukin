@@ -274,7 +274,7 @@ fun PosterCover(
     /**
      * A pill sits across the top: a friend's face and name, a person's pill. A cover without a
      * photo then prints its title and author in the band between that pill and the foot, where
-     * they stay readable.
+     * they stay readable. "Audio" is not said there: the pill takes its corner.
      */
     clearsTopPill: Boolean = false,
     /** How many lines the caption may take, centred. */
@@ -286,8 +286,10 @@ fun PosterCover(
     val hasFoot = caption.isNotEmpty() || rating != null || meltsFoot
     // The pill's 26 dp and its 6 dp margin; the foot's line and its 9 dp.
     // A tag sits in the top corner, over where a stand-in's title starts.
-    val wearsTags = cornerTag != null ||
-        (showsEditionTags && !coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK))
+    // Under a pill the corner is taken, and "Audio" gives way to it: set below, it hid the title. A
+    // foreign edition's language stays.
+    val saysAudio = book.format == BookFormat.AUDIOBOOK && !clearsTopPill
+    val wearsTags = cornerTag != null || (showsEditionTags && !coverTagsAreEmpty(book.language, saysAudio))
     // What sits in the top corner: the calendar leaf's height, a tag's, or nothing.
     val cornerHeight = when {
         releaseDate != null -> COMPACT_LEAF_HEIGHT
@@ -334,7 +336,7 @@ fun PosterCover(
         } else if (cornerTag != null) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { OutlinedTag(cornerTag) } }
         } else if (showsEditionTags) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { CoverTags(book) } }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = tagTop, end = 6.dp)) { SizedForCover { CoverTags(book.language, saysAudio) } }
         }
         if (marksReading) {
             Box(Modifier.align(Alignment.TopStart).padding(start = if (width < 110.dp) 10.dp else 12.dp)) {
