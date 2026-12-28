@@ -5,9 +5,12 @@
 # impersonated by GitHub Actions through the existing Workload Identity pool.
 
 resource "google_storage_bucket" "ci_cache" {
-  project                     = google_project.this.project_id
-  name                        = "${google_project.this.project_id}-ci-cache"
-  location                    = local.bucket_location
+  project = google_project.this.project_id
+  name    = "${google_project.this.project_id}-ci-cache"
+  # Regional rather than multi-region EU: an ephemeral 14-day build cache needs
+  # no cross-region redundancy, and EU multi-region bills inter-region
+  # replication on every CI upload plus higher Standard storage and Class A rates.
+  location                    = var.region
   force_destroy               = true
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"
