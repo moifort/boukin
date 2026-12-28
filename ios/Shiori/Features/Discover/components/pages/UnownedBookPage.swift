@@ -230,7 +230,6 @@ struct UnownedBookPage: View {
             stateTag: stateTag,
             publisherTag: publisherTag,
             storeTag: isUnsoldRecording && storeAnswer == .answered ? String(localized: "Pas sur Audible") : nil,
-            isOnWishlist: awaited != nil && !isTaken,
             showsLength: false,
             releaseDate: shownDay,
             countdown: isUpcoming ? releaseDate.flatMap { ReleaseDateText.countdown($0) } : nil

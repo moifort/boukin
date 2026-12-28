@@ -23,7 +23,7 @@ struct ShowcaseScreen: View {
         "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
         "recommendation-sheet", "recommendation-sheet-filled",
-        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
+        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "wish", "wish-discovery", "pile", "pile-books", "pile-series",
         "library-share", "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "announced-by-publisher", "announced-by-publisher-long", "announced-by-platform", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first", "genre", "genre-popular", "genre-pile",
@@ -1202,6 +1202,17 @@ struct ShowcaseScreen: View {
                     availability: name == "wishlist-undated" ? .undated : nil
                 )
             } }
+        case "wish", "wish-discovery":
+            // A cover of "Liste d'envies" opened: recommended by a friend, who
+            // speaks under "Commentaires", or found in Découvrir.
+            if let wish = Wish.previews.first(where: { ($0.recommendedBy == nil) == (name == "wish-discovery") }) {
+                inTab(.library) { NavigationStack {
+                    WishPage(
+                        wish: wish, shown: wish.release.book(id: wish.id), store: nil, isDescribing: false,
+                        showsClose: false, onAdd: { _, _ in }, onRemove: {}, recommenderAvatar: Self.camille.avatar
+                    )
+                } }
+            }
         case "wishlist-series":
             inTab(.library) { NavigationStack {
                 WishlistSeriesPage(

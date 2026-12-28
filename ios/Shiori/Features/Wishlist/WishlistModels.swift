@@ -37,7 +37,7 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
         origin == .friend || origin == .scan ? originLabel : nil
     }
 
-    /// Under its cover in the pile and beside "Liste d'envies" on its page:
+    /// Under its cover in the pile and under its author on its page:
     /// where it came from — the friend's whole name, "Auteur", else the word
     /// its source has for one book ("Découverte", the award, "TikTok").
     var originCaption: String {
