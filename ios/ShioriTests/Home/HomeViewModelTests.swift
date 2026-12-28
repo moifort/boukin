@@ -80,9 +80,9 @@ struct HomeViewModelTests {
         #expect(lined.map(\.id) == ["announced-by-author"])
     }
 
-    /// A work out lately, which the morning alert told, leads the line: the
-    /// alert's tap opens the home.
-    @Test func favouriteAuthorsWorkOutLatelyLeads() {
+    /// A work out lately, which the morning alert told, joins the ones out
+    /// by its day: the alert's tap opens the home.
+    @Test func favouriteAuthorsWorkOutLatelyJoinsTheOnesOut() {
         let out = UpcomingRelease(
             id: "out", source: .author, format: .book, title: "Out", authors: ["Martha Wells"], date: "2026-12-10",
             coverURL: nil, seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
@@ -91,7 +91,7 @@ struct HomeViewModelTests {
         let lined = HomeViewModel.withFavouriteAuthorsNews(
             [.volume(.preview)], announced: [out], today: "2026-12-11", since: "2026-11-11"
         )
-        #expect(lined.first?.id == "announced-out")
+        #expect(lined.map(\.id) == [HomeRelease.volume(.preview).id, "announced-out"])
     }
 
     /// The rail reads as one line of days: the ones out, oldest first, then
@@ -117,9 +117,9 @@ struct HomeViewModelTests {
         ])
     }
 
-    /// A hearted narrator's recording out lately leads the line, as its alert
+    /// A hearted narrator's recording out lately joins the line, as its alert
     /// told; one still to come, or out before the window, stays Actualités'.
-    @Test func narratorsRecordingOutLatelyLeads() {
+    @Test func narratorsRecordingOutLatelyJoinsTheLine() {
         let news = { (id: String, date: String) in
             HomeReleaseSources.narratorsNews(NarratorNews(
                 id: "kneip~\(id)", narratorKey: "kneip", narrator: "Frédéric Kneip", title: id,
@@ -131,7 +131,7 @@ struct HomeViewModelTests {
             announced: [news("out", "2026-12-10"), news("old", "2026-10-01"), news("soon", "2099-01-01")],
             today: "2026-12-11", since: "2026-11-11"
         )
-        #expect(lined.first?.id == "announced-narrator~kneip~out")
+        #expect(lined.map(\.id) == [HomeRelease.volume(.preview).id, "announced-narrator~kneip~out"])
         #expect(!lined.contains { $0.id.hasSuffix("old") || $0.id.hasSuffix("soon") })
     }
 
