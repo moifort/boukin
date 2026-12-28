@@ -181,7 +181,7 @@ struct ShowcaseScreen: View {
     /// sheet's `.task` had already filled the first.
     @State private var subscriptions = SubscriptionStore()
     /// The volume opened from the review's row.
-    @State private var reviewVolume: DiscoveryVolume?
+    @State private var reviewVolume: ScanVolumeSession?
 
     /// Five showcase covers standing on a dark shelf, the photo a shelf scan
     /// starts from; the boxes of `shelfBooks` frame them.
@@ -491,11 +491,13 @@ struct ShowcaseScreen: View {
         page.defaultScrollAnchor(Self.anchor)
     }
 
-    /// The review's saga, after `-showcase-review cataloguing|held|held-edition|later|shared|wanted`:
+    /// The review's saga, after
+    /// `-showcase-review cataloguing|held|held-edition|held-kindle|held-reading|held-wanted|later|shared|wanted`:
     /// its catalogue being built, a book the reader holds already (another
-    /// edition, or the very one by its ISBN), a later volume scanned, or a
-    /// screenshot shared from TikTok, its poster offered as the recommender,
-    /// or a book whose recording is on the wishlist already.
+    /// edition, the very one by its ISBN, on their Kindle, under way, or read
+    /// with its recording wished for), a later volume scanned, or a screenshot
+    /// shared from TikTok, its poster offered as the recommender, or a book
+    /// whose recording is on the wishlist already.
     private static var reviewState: String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-showcase-review"), index + 1 < arguments.count
@@ -792,28 +794,23 @@ struct ShowcaseScreen: View {
                 ScanReviewPage(
                     draft: Self.reviewState == "later" ? ReviewShowcase.later
                         : Self.reviewState == "shared" ? ReviewShowcase.shared : ReviewShowcase.scanned,
-                    ownedCopy: Self.reviewState == "held" || Self.reviewState == "held-edition"
-                        ? Book(
-                            id: "kkc-1", title: "Le Nom du vent", authors: ["Patrick Rothfuss"],
-                            isbn13: Self.reviewState == "held-edition" ? ReviewShowcase.scanned.isbn13 : nil,
-                            status: .read
-                        )
-                        : nil,
+                    ownedCopy: ReviewShowcase.copy(Self.reviewState),
                     isSaving: false, awaitable: [.audiobook],
-                    wanted: Self.reviewState == "wanted" ? [.audiobook] : [],
+                    wanted: Self.reviewState == "wanted" || Self.reviewState == "held-wanted"
+                        ? [.wish(ReviewShowcase.wish)] : [],
                     // While the catalogue is built, the scanned book and covers waiting.
                     sagaVolumes: Self.reviewState == "cataloguing" ? [] : ReviewShowcase.volumes,
                     isCataloguingSaga: Self.reviewState == "cataloguing"
                 ) { action in
-                    await ReviewShowcase.perform(action) { reviewVolume = $0 }
+                    await ReviewShowcase.perform(action) {
+                        reviewVolume = ScanVolumeSession(
+                            lacking: $0, of: ReviewShowcase.scanned,
+                            client: ReviewShowcase.client, discover: ReviewShowcase.discover
+                        )
+                    }
                 }
-                .pushesDetail(item: $reviewVolume) { lacking in
-                    ScanVolumeScreen(
-                        lacking: lacking,
-                        of: ReviewShowcase.scanned,
-                        client: ReviewShowcase.client,
-                        discover: ReviewShowcase.discover
-                    ) { action, model, open in
+                .pushesDetail(item: $reviewVolume) { volume in
+                    ScanVolumeScreen(volume: volume) { action, model, open in
                         if case let .languageOrFormatChanged(language, _) = action {
                             await model.loadSagaVolumes(language: language)
                         } else {
@@ -1728,7 +1725,7 @@ private struct ShowcasePlayer: View {
 /// The scan review as the showcase draws it: its row opens a volume's own
 /// review, and an addition stays at work under its spinner.
 @MainActor
-private enum ReviewShowcase {
+enum ReviewShowcase {
     static let scanned: BookDraft = {
         var draft = BookDraft(
             title: "Le Nom du vent", authors: ["Patrick Rothfuss"], publisher: "Bragelonne",
@@ -1762,6 +1759,35 @@ private enum ReviewShowcase {
         return draft
     }()
 
+    /// The reader's own copy, in the state asked for.
+    static func copy(_ state: String?) -> Book? {
+        guard let state, state.hasPrefix("held") else { return nil }
+        var copy = Book(id: "kkc-1", title: "Le Nom du vent", authors: ["Patrick Rothfuss"], status: .read)
+        copy.coverURL = Showcase.cover("nom-du-vent")
+        copy.rating = 5
+        copy.finishedAt = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 14))
+        switch state {
+        case "held-edition": copy.isbn13 = scanned.isbn13
+        case "held-kindle":
+            copy.media = [.digital]
+            copy.status = .toRead
+            copy.addedAt = wish.wishedAt
+        case "held-reading":
+            copy.status = .reading
+            copy.pageProgress = 46
+        default: break
+        }
+        return copy
+    }
+
+    /// Its recording, wished for.
+    static let wish = Wish(
+        id: "kkc-1", title: "Le Nom du vent", authors: ["Patrick Rothfuss"], format: .audiobook, language: .fr,
+        seriesName: "Chronique du tueur de roi", volume: 1, coverURL: Showcase.cover("nom-du-vent"), isbn13: nil,
+        origin: .scan, originLabel: nil, friendId: nil,
+        wishedAt: Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 12)) ?? .now
+    )
+
     nonisolated static let volumes: [SeriesStripItem] = [
         .missing(key: "kkc-1", number: 1, title: "Le Nom du vent", forthcoming: false, coverURL: Showcase.cover("nom-du-vent")),
         .missing(
@@ -1773,6 +1799,15 @@ private enum ReviewShowcase {
     static let client: ScanClient = {
         var client = ScanClient.preview
         client.sagaVolumes = { _, _ in volumes }
+        client.awaitableFormats = { _, _ in [.audiobook] }
+        client.holdings = { _, _, _ in
+            await MainActor.run {
+                let state = UserDefaults.standard.string(forKey: "showcase-review")
+                return DraftHoldings(ownedCopy: copy(state), wanted: state == "wanted" || state == "held-wanted" ? [.wish(wish)] : [])
+            }
+        }
+        client.add = { draft in await MainActor.run { draft.asReviewedBook } }
+        client.wish = { _ in await MainActor.run { wish } }
         return client
     }()
 

@@ -98,6 +98,9 @@ fragment ScannedBookRecord on ScanResult {
   ownedCopy {
     ...BookSummary
     isbn13
+    # Since when, for its card.
+    addedAt
+    finishedAt
   }
 }
 

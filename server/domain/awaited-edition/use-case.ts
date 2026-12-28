@@ -173,6 +173,24 @@ export namespace AwaitedEditionUseCase {
     )
   }
 
+  /** The editions of a book not added yet — the one a scan proposes — the
+   *  reader awaits already, as the wishlist draws them: the review opens their
+   *  page. Reads the releases of those editions alone; looks nothing up. */
+  export const awaitedOfDraft = async (
+    userId: UserId,
+    draft: Pick<ScannedBook, 'title' | 'authors'>,
+    appLanguage: Language,
+    now = new Date(),
+  ): Promise<AwaitedEditionView[]> => {
+    const ids = new Set(
+      (['book', 'audiobook'] as const).map((format) =>
+        awaitedIdOf(userId, editionWatchKeyOf(draft, format, appLanguage)),
+      ),
+    )
+    const mine = (await AwaitedEditionQuery.byUser(userId)).filter((awaited) => ids.has(awaited.id))
+    return inShelfOrder(await viewsFor(userId, mine, now), now)
+  }
+
   /** What the page of a book nobody here holds offers — a volume a saga
    *  lacks, a wish —: the formats its edition in the app's language may be
    *  awaited in, and the ones the reader awaits already, known by the edition

@@ -2080,6 +2080,22 @@ enum DismissalReason {
 }
 
 """
+What the reader already keeps of a book not added yet, the one a scan proposes: the copy on their shelf, their wish for it, the editions of it they await. The review says so and opens each on its own page.
+"""
+type DraftHoldings {
+  """Its editions awaited in the app’s language, one a format at most."""
+  awaited: [AwaitedEdition!]!
+
+  """
+  The record on the shelf, known as the scan’s `ownedCopy` is: the same title and first author, or the same ISBN. The earliest when there are several.
+  """
+  ownedCopy: Book
+
+  """Their wish for it. Null once the library holds the story."""
+  wish: Wish
+}
+
+"""
 A book as a page draws it — a book of the library, a friend’s, a recording, a saga’s annex volume — enough to name its edition.
 """
 input EditionInput {
@@ -5489,9 +5505,14 @@ type Query {
   draftEditionOffer(book: ScannedBookInput!): EditionOffer!
 
   """
+  What the reader already keeps of a book not added yet, the one a scan proposes. Asked as the review opens, and again when it is taken up after a walk through the app. Read off the reader’s own documents: no web lookup.
+  """
+  draftHoldings(author: AuthorName!, isbn13: Isbn13, title: BookTitle!): DraftHoldings!
+
+  """
   The formats a book not added yet — the one a scan proposes — is wanted in already: wished for, or its edition in the app’s language awaited. The review says so. Reads the reader’s wishes and awaited editions; never looks anything up.
   """
-  draftWantedFormats(author: AuthorName!, title: BookTitle!): [ReleaseFormat!]!
+  draftWantedFormats(author: AuthorName!, title: BookTitle!): [ReleaseFormat!]! @deprecated(reason: "since 1.5 (2026-12-28): use draftHoldings, whose wish and awaited editions say their format")
 
   """
   The formats a book not added yet — the one a scan proposes — may be wished for in: the book, and its recording in the app’s language once the release watch found it. Reads what the watch stored; never looks anything up.

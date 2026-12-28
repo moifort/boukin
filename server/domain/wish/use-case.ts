@@ -59,6 +59,19 @@ export namespace WishUseCase {
   export const wishes = async (userId: UserId, appLanguage: Language): Promise<Wish[]> =>
     (await latestWishes(userId, appLanguage)).wishes
 
+  /** The wish for a book not added yet — the one a scan proposes —, as the
+   *  wishlist draws it. Undefined when the reader made none, or holds the
+   *  story by now. */
+  export const wishOfDraft = async (
+    userId: UserId,
+    draft: Pick<WishedBook, 'title' | 'authors'>,
+    appLanguage: Language,
+  ): Promise<Wish | undefined> => {
+    const wish = await WishQuery.byId(userId, wishIdOf(userId, draft))
+    if (!wish || isHeld(wish, await BookQuery.shelfKeys(userId))) return undefined
+    return (await asDrawn([wish], appLanguage))[0]
+  }
+
   /** The wishes a scan's review named a recommender for — the account that
    *  posted the screenshot —, the latest first, one account's alone when
    *  `recommender` names it. Nothing more is read for a reader with none. */
@@ -88,27 +101,28 @@ export namespace WishUseCase {
     const shelfKeys = await BookQuery.shelfKeys(userId)
     const wished = newestFirst(all.filter((wish) => !isHeld(wish, shelfKeys)))
     const shown = first === undefined ? wished : wished.slice(0, first)
-    // A cover picked for its release is drawn on the wish too, as on its page.
+    return { count: wished.length, wishes: await asDrawn(shown, appLanguage) }
+  }
+
+  // A cover picked for its release is drawn on the wish too, as on its page.
+  const asDrawn = async (wishes: Wish[], appLanguage: Language): Promise<Wish[]> => {
     const keyOf = (wish: Wish) => releaseIdentityOf(wish, appLanguage).key
-    const releases = await ReleaseQuery.sparseByKeys(shown.map(keyOf))
-    return {
-      count: wished.length,
-      wishes: shown.map((wish) => {
-        const release = releases.get(keyOf(wish))
-        const chosen = release?.chosenCover
-        // A wish kept no genre when its page had none: its description's, if
-        // it was described, narrows the list all the same.
-        const genre =
-          wish.genre ??
-          keptDescriptionOf(release, releaseShownOf(wish, appLanguage).seed, appLanguage)
-            ?.description.book.genre
-        return {
-          ...wish,
-          ...(chosen ? { coverUrl: chosen.url } : {}),
-          ...(genre ? { genre } : {}),
-        }
-      }),
-    }
+    const releases = await ReleaseQuery.sparseByKeys(wishes.map(keyOf))
+    return wishes.map((wish) => {
+      const release = releases.get(keyOf(wish))
+      const chosen = release?.chosenCover
+      // A wish kept no genre when its page had none: its description's, if
+      // it was described, narrows the list all the same.
+      const genre =
+        wish.genre ??
+        keptDescriptionOf(release, releaseShownOf(wish, appLanguage).seed, appLanguage)?.description
+          .book.genre
+      return {
+        ...wish,
+        ...(chosen ? { coverUrl: chosen.url } : {}),
+        ...(genre ? { genre } : {}),
+      }
+    })
   }
 
   /** Describe a wish for its page, as a discovery is: the shared release of

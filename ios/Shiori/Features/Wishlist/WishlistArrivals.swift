@@ -18,17 +18,19 @@ struct WishlistArrival: Identifiable, Equatable, Sendable {
     /// What is drawn until the server answers: the scanned cover.
     let edition: AwaitedEdition
     var state: State
-
-    var id: String { edition.id }
+    /// The scan's own when one sent it: its page shrinks into this very cover.
+    let id: String
 
     /// Whether a swipe takes the cover away: not while the request is out.
     var isDismissable: Bool { state != .searching }
 
-    init(draft: BookDraft, format: ReleaseFormat, state: State = .searching) {
+    init(draft: BookDraft, format: ReleaseFormat, scan: String? = nil, state: State = .searching) {
         self.draft = draft
         self.format = format
         self.state = state
-        edition = .pending(format: format, of: draft)
+        let edition = AwaitedEdition.pending(format: format, of: draft)
+        self.edition = edition
+        id = scan ?? edition.id
     }
 
     /// The same book asked for in the same format: a second tap while the
@@ -73,12 +75,14 @@ final class WishlistArrivals {
     /// Why one sent again failed once more, said in an alert.
     var retryError: String?
 
-    func add(_ draft: BookDraft, format: ReleaseFormat) async {
-        let arrival = WishlistArrival(draft: draft, format: format)
+    func add(_ draft: BookDraft, format: ReleaseFormat, from scan: String? = nil, onShown: () -> Void = {}) async {
+        let arrival = WishlistArrival(draft: draft, format: format, scan: scan)
         if let known = items.first(where: { $0.isSame(as: arrival) }) {
+            onShown()
             return await retry(known.id)
         }
         withAnimation(.smooth) { items.insert(arrival, at: landedCount) }
+        onShown()
         await send(arrival) { _ in }
     }
 

@@ -276,6 +276,83 @@ struct ScanViewModelTests {
         #expect(viewModel.awaitable == [.audiobook])
     }
 
+    /// A client whose saga nobody catalogued yet, recording what is asked.
+    private func cataloguing(_ calls: Calls, wait: @escaping @Sendable () async -> Void = {}) -> ScanClient {
+        var client = ScanClient.preview
+        client.scan = { _ in
+            ScannedBook(
+                recognized: true, title: "Tome 2", authors: ["A"],
+                series: SeriesMembership(id: "s", name: "Saga", volume: 2, kind: .main)
+            )
+        }
+        client.sagaVolumes = { _, _ in [] }
+        client.cataloguedSagaVolumes = { _, _, _ in
+            calls.record("catalogue")
+            await wait()
+            return []
+        }
+        return client
+    }
+
+    @Test func theSameEditionReopenedHasNoCatalogueBuiltAgain() async {
+        let calls = Calls()
+        let viewModel = ScanViewModel(client: cataloguing(calls))
+        await viewModel.capture(Data([1]))
+
+        await viewModel.loadReview(language: .en, format: .book)
+        await viewModel.loadReview(language: .en, format: .book)
+        #expect(calls.all.count == 1)
+
+        await viewModel.loadReview(language: .fr, format: .book)
+        #expect(calls.all.count == 2)
+    }
+
+    // The page's task is cancelled as the review is put away.
+    @Test func aReviewPutAwayDuringTheCatalogueNeverPaysItTwice() async {
+        let calls = Calls(), gate = AsyncStream.makeStream(of: Void.self)
+        let viewModel = ScanViewModel(client: cataloguing(calls) { for await _ in gate.stream {} })
+        await viewModel.capture(Data([1]))
+
+        let page = Task { await viewModel.loadReview(language: .en, format: .book) }
+        await eventually { !calls.all.isEmpty }
+        page.cancel()
+        let resumed = Task { await viewModel.loadReview(language: .en, format: .book) }
+        gate.continuation.finish()
+        await page.value
+        await resumed.value
+
+        #expect(calls.all.count == 1)
+    }
+
+    @Test func whatTheReaderKeepsIsAskedForTheBookAsCorrected() async {
+        let fails = Flag(), calls = Calls()
+        var client = ScanClient.preview
+        client.holdings = { title, _, _ in
+            calls.record(title)
+            if fails.isOn { throw Boom() }
+            return title == "Dune" ? DraftHoldings(ownedCopy: .preview, wanted: [.wish(Wish.previews[0])]) : DraftHoldings()
+        }
+        let viewModel = ScanViewModel(client: client)
+        await viewModel.capture(Data([1]))
+        var draft = BookDraft(title: "Dune", authors: ["Frank Herbert"])
+
+        await viewModel.loadHoldings(of: draft)
+        #expect(viewModel.ownedCopy == .preview)
+        #expect(viewModel.wanted == [.wish(Wish.previews[0])])
+
+        // A failure keeps what was known.
+        fails.isOn = true
+        await viewModel.loadHoldings(of: draft)
+        #expect(viewModel.ownedCopy == .preview)
+
+        fails.isOn = false
+        draft.title = "Dune Messiah"
+        await viewModel.loadHoldings(of: draft)
+        #expect(viewModel.ownedCopy == nil)
+        #expect(viewModel.wanted.isEmpty)
+        #expect(calls.all == ["Dune", "Dune", "Dune Messiah"])
+    }
+
     @Test func publicRatingLoadsAsynchronouslyOnReview() async {
         let rating = CommunityRating(stars: 4.6, count: 1200)
         var client = ScanClient.preview

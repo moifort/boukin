@@ -70,34 +70,9 @@ struct Confirmation: Identifiable, Equatable {
     /// How long the HUD holds before it fades.
     static let holdDuration: Duration = .seconds(1.6)
 
-    /// The book went onto the shelf, whatever its status.
-    static var addedToLibrary: Confirmation {
-        Confirmation(symbol: "book", label: "Ajouté à la bibliothèque")
-    }
-
-    /// The book went onto the wishlist.
-    static var addedToWishlist: Confirmation {
-        Confirmation(symbol: "bookmark", label: "Ajouté à la liste d'envies")
-    }
-
     /// The app opened on what it last showed, the server out of reach.
     static var offline: Confirmation {
         Confirmation(symbol: "wifi.slash", label: "Hors ligne")
-    }
-}
-
-#Preview("Bibliothèque") {
-    ZStack {
-        LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-        ConfirmationHUD(symbol: Confirmation.addedToLibrary.symbol, label: Confirmation.addedToLibrary.label)
-    }
-}
-
-#Preview("Envies") {
-    ZStack {
-        Color.black.ignoresSafeArea()
-        ConfirmationHUD(symbol: Confirmation.addedToWishlist.symbol, label: Confirmation.addedToWishlist.label)
     }
 }
 

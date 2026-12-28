@@ -272,6 +272,30 @@ describe('awaiting a book from a scan, without adding it', () => {
     expect((await as(alice)(WANTED)).data?.draftWantedFormats).toEqual([])
   })
 
+  test('says what the reader keeps of the scan’s book, for its review to open', async () => {
+    await as(bob)(AWAIT_SCANNED, { book: scanned })
+    await as(bob)(
+      `mutation { wishBook(book: { title: "Wind and Truth", authors: ["Brandon Sanderson"], format: BOOK }, origin: DISCOVERY) { id } }`,
+    )
+    const HOLDINGS = `query { draftHoldings(title: "Wind and Truth", author: "Brandon Sanderson") {
+      ownedCopy { title } wish { title format } awaited { title format state }
+    } }`
+
+    const kept = await as(bob)(HOLDINGS)
+
+    expect(kept.errors).toBeUndefined()
+    expect(kept.data?.draftHoldings).toEqual({
+      ownedCopy: null,
+      wish: { title: 'Wind and Truth', format: 'BOOK' },
+      awaited: [{ title: 'Vent et vérité', format: 'AUDIOBOOK', state: 'AVAILABLE' }],
+    })
+    expect((await as(alice)(HOLDINGS)).data?.draftHoldings).toEqual({
+      ownedCopy: null,
+      wish: null,
+      awaited: [],
+    })
+  })
+
   test('draws it in the wishlist with the catalogue’s cover when it brings none', async () => {
     // 2026-12-06: awaited from Découvrir, whose page drew Open Library's cover.
     await as(bob)(AWAIT_SCANNED, {

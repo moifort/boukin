@@ -152,6 +152,13 @@ enum WishlistEntry: Identifiable, Hashable {
         case let .edition(edition): edition.addedAt
         }
     }
+
+    var format: ReleaseFormat {
+        switch self {
+        case let .wish(wish): wish.format == .audiobook ? .audiobook : .book
+        case let .edition(edition): edition.format
+        }
+    }
 }
 
 extension AwaitedEdition {

@@ -27,6 +27,13 @@ export const findAllByUser = (userId: UserId): Promise<Wish[]> =>
     { shareInFlight: true },
   )
 
+/** One wish of the reader by its document id, for one read whatever the
+ *  length of their list. */
+export const findById = async (userId: UserId, id: WishId): Promise<Wish | undefined> => {
+  const stored = (await wishes().doc(id).get()).data()
+  return stored?.userId === userId ? stored : undefined
+}
+
 /** Every cover the wishlists draw, for the nightly pass that copies them. */
 export const findCoverUrls = async (): Promise<CoverUrl[]> =>
   (await wishes().select('coverUrl').get()).docs.flatMap(

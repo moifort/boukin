@@ -21,9 +21,9 @@ struct ScanClient: Sendable {
     /// The formats a book not added yet may be wished for in: the book, and
     /// its recording once the release watch found it.
     var wishableFormats: @Sendable (_ title: String, _ author: String, BookLanguage, BookFormat) async throws -> [ReleaseFormat] = { _, _, _, _ in [.book] }
-    /// The formats a book not added yet is wanted in already: wished for,
-    /// or its edition awaited. None by default.
-    var wantedFormats: @Sendable (_ title: String, _ author: String) async throws -> [ReleaseFormat] = { _, _ in [] }
+    /// What the reader keeps already of a book not added yet: their copy,
+    /// their wish, the editions awaited. Nothing by default.
+    var holdings: @Sendable (_ title: String, _ author: String, _ isbn13: String?) async throws -> DraftHoldings = { _, _, _ in DraftHoldings() }
     var vocabulary: @Sendable () async throws -> BookVocabulary
     var subgenres: @Sendable () async throws -> [String]
     var detectShelf: @Sendable (_ jpeg: Data) async throws -> [DetectedBook]
@@ -32,7 +32,7 @@ struct ScanClient: Sendable {
     /// Saves every ticked shelf book in one batch; spends nothing.
     var addDetectedBatch: @Sendable ([DetectedBook]) async throws -> [Book]
     /// Onto the wishlist rather than the shelf: the scan is then over.
-    var wish: @Sendable (BookDraft) async throws -> Void = { _ in }
+    var wish: @Sendable (BookDraft) async throws -> Wish = { _ in throw CancellationError() }
     /// The volumes of the scanned book's saga, held or lacking, for the row
     /// the review draws as a book's page does. None by default.
     var sagaVolumes: @Sendable (_ seriesId: String, BookLanguage?) async throws -> [SeriesStripItem] = { _, _ in [] }
@@ -57,7 +57,7 @@ extension ScanClient {
         recommend: { try await BookAPI.setRecommendation(id: $0, recommendation: $1) },
         awaitableFormats: { try await AwaitedAPI.formats(language: $0, format: $1) },
         wishableFormats: { try await AwaitedAPI.wishableFormats(title: $0, author: $1, language: $2, format: $3) },
-        wantedFormats: { try await AwaitedAPI.wantedFormats(title: $0, author: $1) },
+        holdings: { try await ScanAPI.holdings(title: $0, author: $1, isbn13: $2) },
         vocabulary: { try await BookAPI.vocabulary() },
         subgenres: { try await BookAPI.subgenres() },
         detectShelf: { try await ShelfAPI.detect(jpeg: $0) },
@@ -108,12 +108,12 @@ extension ScanClient {
         },
         awaitableFormats: { _, _ in [.audiobook] },
         wishableFormats: { _, _, _, _ in [.book, .audiobook] },
-        wantedFormats: { _, _ in [.audiobook] },
         vocabulary: { ([], []) },
         subgenres: { [] },
         detectShelf: { _ in ShelfImportFixtures.books },
         shelfCovers: { $0.map(\.coverURL) },
-        addDetectedBatch: { $0.map { _ in .preview } }
+        addDetectedBatch: { $0.map { _ in .preview } },
+        wish: { _ in Wish.previews[0] }
     )
 }
 

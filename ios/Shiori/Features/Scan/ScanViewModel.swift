@@ -43,10 +43,22 @@ final class ScanViewModel {
     /// The formats the book under review may be wished for in, and so taken
     /// in from its "+": the book, and its recording once the server found it.
     private(set) var wishable: [ReleaseFormat] = []
-    /// The formats the book under review is wanted in already: wished for,
-    /// or its edition awaited. The review says so; wishing again brings it to
-    /// the top of the wishlist.
-    private(set) var wanted: [ReleaseFormat] = []
+    /// The wish the reader made for the book under review, and the editions
+    /// of it they await. The review says so; wishing again brings it to the
+    /// top of the wishlist.
+    private(set) var wanted: [WishlistEntry] = []
+    /// The language and format everything under the review was asked for: a
+    /// review taken up again on them asks nothing again.
+    private var loadedEdition: Edition?
+    /// Its loading, the model's own rather than the page's: put away while the
+    /// saga's catalogue is built, the review never has it built, and paid,
+    /// twice.
+    private var loading: Task<Void, Never>?
+
+    private struct Edition: Equatable {
+        let language: BookLanguage?
+        let format: BookFormat
+    }
     /// The scanned book's saga, every volume of it, as its page will list them.
     private(set) var sagaVolumes: [SeriesStripItem] = []
     /// Whether the saga's catalogue is being built, the first time anyone
@@ -250,28 +262,43 @@ final class ScanViewModel {
         }
     }
 
-    /// Puts the book on the wishlist rather than the shelf. Says whether the
-    /// server took it: the review stays open otherwise, its error said.
-    func wish(_ draft: BookDraft) async -> Bool {
+    /// Puts the book on the wishlist rather than the shelf. Nil when the
+    /// server refused it: the review stays open, its error said.
+    func wish(_ draft: BookDraft) async -> Wish? {
         isSaving = true
         defer { isSaving = false }
         do {
-            try await client.wish(draft)
-            return true
+            return try await client.wish(draft)
         } catch {
             self.error = reportError(error)
-            return false
+            return nil
         }
+    }
+
+    /// Everything the review draws under the book, for its language and
+    /// format. Taken up again on the same ones, nothing is asked: the saga's
+    /// catalogue is a paid call the first time.
+    func loadReview(language: BookLanguage?, format: BookFormat) async {
+        let edition = Edition(language: language, format: format)
+        if edition != loadedEdition {
+            loadedEdition = edition
+            loading?.cancel()
+            loading = Task {
+                async let awaitable: Void = loadAwaitable(language: language, format: format)
+                async let saga: Void = loadSagaVolumes(language: language)
+                async let rating: Void = loadPublicRating(language: language, format: format)
+                _ = await (awaitable, saga, rating)
+            }
+        }
+        await loading?.value
     }
 
     /// Asked again whenever the language or the format is corrected: a book
     /// switched to the app's language is left only its recording to await. A
     /// failure leaves the offer out — the book's page makes it once added.
     func loadAwaitable(language: BookLanguage?, format: BookFormat) async {
-        async let wanted: Void = loadWanted()
         guard let language else {
             awaitable = []
-            await wanted
             return
         }
         async let wishable: Void = loadWishable(language: language, format: format)
@@ -281,20 +308,22 @@ final class ScanViewModel {
             _ = reportError(error)
         }
         await wishable
-        await wanted
     }
 
-    /// Asked with the awaitable editions. A failure says nothing: the wish
-    /// still goes through.
-    private func loadWanted() async {
-        guard let draft, !draft.title.isEmpty, let author = draft.authors.first else {
-            wanted = []
-            return
-        }
+    /// What the reader keeps of the book as they corrected it: asked again
+    /// each time the review is taken up. A failure says nothing and keeps what
+    /// was known.
+    func loadHoldings(of draft: BookDraft) async {
+        guard !draft.title.isEmpty, let author = draft.authors.first else { return }
         do {
-            wanted = try await client.wantedFormats(draft.title, author)
+            let holdings = try await client.holdings(draft.title, author, draft.isbn13)
+            // Corrected again meanwhile: that answer is for another book.
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth) {
+                ownedCopy = holdings.ownedCopy
+                wanted = holdings.wanted
+            }
         } catch {
-            wanted = []
             _ = reportError(error)
         }
     }
@@ -383,6 +412,9 @@ final class ScanViewModel {
         failure = nil
         draft = nil
         ownedCopy = nil
+        wanted = []
+        loadedEdition = nil
+        loading?.cancel()
         communityRating = nil
         sagaVolumes = []
         origin = .scan

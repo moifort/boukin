@@ -5,6 +5,8 @@ import {
   BookLanguageEnum,
   GenreEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
+import { BookType } from '~/domain/book/infrastructure/graphql/types'
+import type { BookView } from '~/domain/book/types'
 import { SocialPlatformEnum } from '~/domain/influencer/infrastructure/graphql/enums'
 import { builder } from '~/domain/shared/graphql/builder'
 import type { Wish } from '~/domain/wish/types'
@@ -123,6 +125,36 @@ export const WishlistType = builder.objectRef<WishlistView>('Wishlist').implemen
         'Every edition awaited, in both formats: the ones out first, then the ones ' +
         'announced, the soonest first, then the ones not announced.',
       resolve: (list) => list.awaited,
+    }),
+  }),
+})
+
+type DraftHoldingsView = { ownedCopy?: BookView; wish?: Wish; awaited: AwaitedEditionView[] }
+
+export const DraftHoldingsType = builder.objectRef<DraftHoldingsView>('DraftHoldings').implement({
+  description:
+    'What the reader already keeps of a book not added yet, the one a scan proposes: the ' +
+    'copy on their shelf, their wish for it, the editions of it they await. The review ' +
+    'says so and opens each on its own page.',
+  fields: (t) => ({
+    ownedCopy: t.field({
+      type: BookType,
+      nullable: true,
+      description:
+        'The record on the shelf, known as the scan’s `ownedCopy` is: the same title and ' +
+        'first author, or the same ISBN. The earliest when there are several.',
+      resolve: (holdings) => holdings.ownedCopy ?? null,
+    }),
+    wish: t.field({
+      type: WishType,
+      nullable: true,
+      description: 'Their wish for it. Null once the library holds the story.',
+      resolve: (holdings) => holdings.wish ?? null,
+    }),
+    awaited: t.field({
+      type: [AwaitedEditionType],
+      description: 'Its editions awaited in the app’s language, one a format at most.',
+      resolve: (holdings) => holdings.awaited,
     }),
   }),
 })

@@ -90,6 +90,32 @@ struct TitleCandidate: Identifiable, Hashable {
 }
 
 enum ScanAPI {
+    /// What the reader keeps already of a book a scan proposes. Reads their
+    /// own documents alone, so the review asks again each time it is taken up.
+    static func holdings(title: String, author: String, isbn13: String?) async throws -> DraftHoldings {
+        #if DEBUG
+        if Showcase.isOn { return DraftHoldings() }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.DraftHoldingsQuery(
+                title: title, author: author, isbn13: GraphQLHelpers.graphQLNullable(isbn13)
+            )
+        )
+        let holdings = data.draftHoldings
+        return DraftHoldings(
+            ownedCopy: holdings.ownedCopy.map { copy in
+                var book = copy.fragments.bookSummary.asBook
+                book.isbn13 = copy.isbn13
+                book.addedAt = GraphQLHelpers.parseISO8601(copy.addedAt)
+                book.finishedAt = copy.finishedAt.flatMap(GraphQLHelpers.parseISO8601)
+                return book
+            },
+            wanted: (holdings.wish.map { [.wish(Wish(fields: $0.fragments.wishFields))] } ?? [])
+                + holdings.awaited.map { .edition(AwaitedEdition(fields: $0.fragments.awaitedEditionFields)) }
+        )
+    }
+
     /// How long the app waits for a scan: the function's own ceiling
     /// (`timeout_seconds` in infra/function.tf) plus a margin, so a request that
     /// runs over receives the server's 504 instead of both sides giving up at the
@@ -227,6 +253,8 @@ extension ScannedBook {
             ownedCopy: result.ownedCopy.map { copy in
                 var book = copy.fragments.bookSummary.asBook
                 book.isbn13 = copy.isbn13
+                book.addedAt = GraphQLHelpers.parseISO8601(copy.addedAt)
+                book.finishedAt = copy.finishedAt.flatMap(GraphQLHelpers.parseISO8601)
                 return book
             },
             postedBy: result.postedBy,

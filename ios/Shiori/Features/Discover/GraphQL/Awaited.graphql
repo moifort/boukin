@@ -36,9 +36,31 @@ query DraftWishableFormats(
 }
 
 # The formats a book not added yet is wanted in already: wished for, or its
-# edition awaited. The scan's review says so on its "+ Ajouter".
+# edition awaited. Android's review asks it; iOS asks DraftHoldings, which
+# says the same and brings what to open.
 query DraftWantedFormats($title: BookTitle!, $author: AuthorName!) {
   draftWantedFormats(title: $title, author: $author)
+}
+
+# What the reader already keeps of a book not added yet: their copy, their
+# wish, the editions awaited. The scan's review draws a card for each, which
+# opens its page.
+query DraftHoldings($title: BookTitle!, $author: AuthorName!, $isbn13: Isbn13) {
+  draftHoldings(title: $title, author: $author, isbn13: $isbn13) {
+    ownedCopy {
+      ...BookSummary
+      isbn13
+      # Since when, for its card.
+      addedAt
+      finishedAt
+    }
+    wish {
+      ...WishFields
+    }
+    awaited {
+      ...AwaitedEditionFields
+    }
+  }
 }
 
 query DraftEditionFormats($language: BookLanguage!, $format: BookFormat!) {
