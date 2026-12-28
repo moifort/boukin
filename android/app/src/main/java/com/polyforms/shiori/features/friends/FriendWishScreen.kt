@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +44,7 @@ class FriendWishViewModel(val wish: Wish, friendId: String, val friendName: Stri
     val releaseKey get() = describer.release.key
     fun drawCover(url: String) = describer.drawCover(url)
     val shown: Book get() = describer.release.book("wish-${wish.id}")
-    val storeURL: String? get() = describer.release.storeURL
+    val store: UnownedBookStore? get() = describer.release.store
     val isDescribing: Boolean get() = describer.isDescribing
 
     suspend fun describe() = describer.describe()
@@ -152,7 +154,7 @@ fun FriendWishScreen(
         friendName = viewModel.friendName,
         friendAvatar = friendAvatar,
         shown = viewModel.shown,
-        storeURL = viewModel.storeURL,
+        store = viewModel.store,
         isDescribing = viewModel.isDescribing,
         taken = viewModel.taken,
         isWished = viewModel.isWished,

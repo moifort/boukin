@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,7 +28,7 @@ class WishViewModel(val wish: Wish, private val client: WishlistClient, discover
 
     /** The wish as the list drew it, then as the server described it. */
     val shown: Book get() = describer.release.book("wish-${wish.id}")
-    val storeURL: String? get() = describer.release.storeURL
+    val store: UnownedBookStore? get() = describer.release.store
     val isDescribing: Boolean get() = describer.isDescribing
     val releaseKey: String get() = describer.release.key
 

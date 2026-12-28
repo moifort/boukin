@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.features.discover.components.organisms.StoreButtonLabel
+import com.polyforms.shiori.features.discover.Release
 import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.discover.StoreAnswer
@@ -11,7 +13,6 @@ import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import com.polyforms.shiori.features.discover.ReleaseFormat
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -85,14 +85,36 @@ import com.polyforms.shiori.shared.platform.ScreenBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Where a book the reader does not hold is ordered: the recording on Audible, the printed edition on Amazon. */
-data class UnownedBookStore(val url: String, val isAudible: Boolean) {
-    val logo: Int get() = if (isAudible) R.drawable.audible_logo else R.drawable.amazon_logo
+/**
+ * Where a book the reader does not hold is ordered: the recording on Audible, the printed edition on
+ * Amazon, else the platform or the publisher that has a page for it.
+ */
+data class UnownedBookStore(val url: String, val seller: Seller) {
+    sealed interface Seller {
+        data object Audible : Seller
+        data object Amazon : Seller
 
-    /** The link closing the facts, as a book's page words it. */
-    val factLink: FactLink
-        get() = if (isAudible) FactLink("audible", L("Écouter sur Audible"), logo, url) else FactLink("amazon", L("Voir sur Amazon"), logo, url)
+        /** Said by its name on the button, where the two others have a logo. */
+        data class Named(val name: String) : Seller
+    }
+
+    /** The link closing the facts, as a book's page words it. None for a seller named: the button alone leads there. */
+    val factLink: FactLink?
+        get() = when (seller) {
+            Seller.Audible -> FactLink("audible", L("Écouter sur Audible"), R.drawable.audible_logo, url)
+            Seller.Amazon -> FactLink("amazon", L("Voir sur Amazon"), R.drawable.amazon_logo, url)
+            is Seller.Named -> null
+        }
 }
+
+/** Where it is ordered: Audible or Amazon when they sell it, else the seller whose page the server read. */
+val Release.store: UnownedBookStore?
+    get() {
+        storeURL?.let {
+            return UnownedBookStore(it, if (releaseFormat == ReleaseFormat.AUDIOBOOK) UnownedBookStore.Seller.Audible else UnownedBookStore.Seller.Amazon)
+        }
+        return seller?.let { UnownedBookStore(it.url, UnownedBookStore.Seller.Named(it.name)) }
+    }
 
 /** What the "+" of a book not in the library makes of it: on the pile, read already, or on the wishlist. */
 enum class UnownedBookAddition { PILE, READ, WISHLIST }
@@ -326,7 +348,10 @@ fun UnownedBookPage(
                     @Composable
                     fun HeroRow(saysAwaitedByIcon: Boolean) {
                         Row(Modifier.refusalShake(refusals), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (store != null) StoreButton(store, isUpcoming) else if (isUnsoldRecording) SearchButton(book)
+                            if (store != null) {
+                                // A long name gives way to what stands beside it, never the other way round.
+                                StoreButton(store, isUpcoming, if (store.seller is UnownedBookStore.Seller.Named) Modifier.weight(1f, fill = false) else Modifier)
+                            } else if (isUnsoldRecording) SearchButton(book)
                             if (addedAlone != null) {
                                 HeroAddButton(
                                     title = if (addedAlone) L("Ajouté") else L("Ajouter"),
@@ -471,15 +496,13 @@ private enum class Lead { STORE, SEARCH, AWAITED, ADD, BELL }
 
 /**
  * The white button of the saga page's hero, at its content's width: "Précommander" while the book
- * is to come, "Commander" once out, with its store's logo.
+ * is to come, "Commander" once out, with its store's logo or, for any other seller, its name.
  */
 @Composable
-private fun StoreButton(store: UnownedBookStore, isUpcoming: Boolean) {
+private fun StoreButton(store: UnownedBookStore, isUpcoming: Boolean, modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
-    ActionButton(onClick = { uri.openUri(store.url) }, height = ButtonHeight, isRaised = true) {
-        Text(if (isUpcoming) L("Précommander") else L("Commander"), style = actionLabelStyle(ButtonHeight), color = LocalContentColor.current, maxLines = 1)
-        // Both marks at the width Audible's mark takes at this height.
-        Image(painterResource(store.logo), null, Modifier.width(26.dp).height(16.dp))
+    ActionButton(onClick = { uri.openUri(store.url) }, modifier = modifier, height = ButtonHeight, isRaised = true) {
+        StoreButtonLabel(store.seller, actionLabelStyle(ButtonHeight), isUpcoming)
     }
 }
 
@@ -582,7 +605,7 @@ private fun UnownedBookPageAnnouncedPreview() = PreviewSurface {
     UnownedBookPage(
         DebugFixtures.reading[2].copy(title = "Frieren 16"),
         releaseDate = DebugFixtures.announcedVolume.date,
-        store = UnownedBookStore("https://www.amazon.fr", isAudible = false),
+        store = UnownedBookStore("https://www.amazon.fr", UnownedBookStore.Seller.Amazon),
         isAlerted = true,
         onToggleBell = {},
         isAdded = false,
@@ -596,7 +619,7 @@ private fun UnownedBookPageAwaitedPreview() = PreviewSurface {
     UnownedBookPage(
         DebugFixtures.discoverAwaited[0].cover,
         releaseDate = DebugFixtures.discoverAwaited[0].date,
-        store = UnownedBookStore("https://www.audible.fr", isAudible = true),
+        store = UnownedBookStore("https://www.audible.fr", UnownedBookStore.Seller.Audible),
         isAlerted = true,
         isDescribing = true,
         awaited = ReleaseFormat.AUDIOBOOK,

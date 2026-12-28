@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.news.components.organisms
 
+import com.polyforms.shiori.shared.components.atoms.AnnouncerName
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -139,8 +140,8 @@ fun NewsCardRow(items: List<NewsShelfItem>, wished: NewsWishes = NewsWishes(), o
 /**
  * One book of a short shelf, large: its cover edge to edge on the leading side, what happened at
  * its foot; beside it the person it is shown for in a pill with a chevron, which opens them, then
- * the author, the title, the outlined tags — how long is left, "Audio", a foreign language — and
- * at the foot "+ Ajouter", or "Ajouté" for a book the reader holds already. A release's day sits
+ * the author, the title, the outlined tags — how long is left, "Audio", a foreign language —, who
+ * announces a release to come in plain text after them, and at the foot "+ Ajouter", or "Ajouté" for a book the reader holds already. A release's day sits
  * in the corner as a calendar leaf.
  */
 @Composable
@@ -163,7 +164,7 @@ fun NewsLargeCard(
         leaf?.let { ReleaseDateText.countdown(it) }?.let(::add)
         cover.language?.takeIf { it.isForeign }?.let { add(it.code) }
     }
-    val description = listOfNotNull(item.person, cover.title, item.word).joinToString(", ")
+    val description = listOfNotNull(item.person, cover.title, item.word, item.announcer).joinToString(", ")
     DarkCards {
         Box(
             modifier
@@ -206,9 +207,11 @@ fun NewsLargeCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (tags.isNotEmpty()) {
-                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val announcer = item.announcer
+                    if (tags.isNotEmpty() || announcer != null) {
+                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             tags.forEach { OutlinedTag(it, isFrosted = false) }
+                            announcer?.let { AnnouncerName(it, Modifier.weight(1f, fill = false)) }
                         }
                     }
                     Spacer(Modifier.weight(1f))

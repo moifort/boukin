@@ -39,7 +39,7 @@ fun NarratedRecordingPage(
         book = book.copy(coverURL = selectedCover ?: book.coverURL),
         onEditionCover = { selectedCover = it },
         releaseDate = news.date,
-        store = news.storeURL?.let { UnownedBookStore(it, isAudible = true) },
+        store = news.storeURL?.let { UnownedBookStore(it, UnownedBookStore.Seller.Audible) },
         isAlerted = false,
         isOut = true,
         isAdded = false,

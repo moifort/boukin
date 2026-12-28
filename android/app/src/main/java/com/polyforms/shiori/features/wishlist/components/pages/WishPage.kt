@@ -13,7 +13,6 @@ import com.polyforms.shiori.features.wishlist.WishlistFixtures
 import com.polyforms.shiori.features.wishlist.originLine
 import com.polyforms.shiori.features.wishlist.release
 import com.polyforms.shiori.shared.Book
-import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.ReadingStatus
@@ -32,7 +31,7 @@ fun WishPage(
     wish: Wish,
     /** The wish once described, as a book's page draws it. */
     shown: Book,
-    storeURL: String?,
+    store: UnownedBookStore?,
     isDescribing: Boolean,
     onAdd: suspend (ReadingStatus, Boolean) -> Unit,
     onRemove: suspend () -> Unit,
@@ -56,7 +55,7 @@ fun WishPage(
     UnownedBookPage(
         book = shown,
         releaseDate = null,
-        store = storeURL?.let { UnownedBookStore(it, isAudible = wish.format == BookFormat.AUDIOBOOK) },
+        store = store,
         isAlerted = false,
         onToggleBell = {},
         isDescribing = isDescribing,
@@ -87,5 +86,5 @@ fun WishPage(
 @Composable
 private fun WishPagePreview() = PreviewSurface {
     val wish = WishlistFixtures.wishes[0]
-    WishPage(wish, wish.release.book(wish.id), "https://www.amazon.fr/s?k=Piranesi", isDescribing = false, onAdd = { _, _ -> }, onRemove = {})
+    WishPage(wish, wish.release.book(wish.id), UnownedBookStore("https://www.amazon.fr/s?k=Piranesi", UnownedBookStore.Seller.Amazon), isDescribing = false, onAdd = { _, _ -> }, onRemove = {})
 }

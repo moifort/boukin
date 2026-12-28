@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +50,7 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
             val book = describer.release.book("work-${work.id}")
             return if (book.format == BookFormat.BOOK && work.drawnFormat != null) book.copy(format = work.drawnFormat) else book
         }
-    val storeURL: String? get() = describer.release.storeURL
+    val store: UnownedBookStore? get() = describer.release.store
 
     /** The day of a work announced or just out; null for one out for long. */
     val releaseDate: String? get() = describer.release.date
@@ -175,7 +177,7 @@ fun AuthorWorkScreen(
     AuthorWorkPage(
         onChooseCover = { pickingCover = true },
         shown = viewModel.shown,
-        storeURL = viewModel.storeURL,
+        store = viewModel.store,
         releaseDate = viewModel.releaseDate,
         isUpcoming = viewModel.isUpcoming,
         isDescribing = viewModel.isDescribing,

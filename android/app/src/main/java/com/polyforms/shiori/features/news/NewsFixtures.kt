@@ -93,7 +93,7 @@ object NewsFixtures {
     /** The favourite author's announcement. */
     val authorRelease = UpcomingRelease(
         "saga~red-rising~6", ReleaseSource.SAGA, BookFormat.BOOK, "Light Bringer", listOf("Pierce Brown"), isoDay(48), openLibrary(15157697),
-        "Red Rising", 6, pierce, 5.0, true, favoriteAuthor = true,
+        "Red Rising", 6, pierce, 5.0, true, favoriteAuthor = true, announcer = "Del Rey",
     )
 
     /** Out lately among what the reader follows. */
@@ -116,15 +116,15 @@ object NewsFixtures {
         authorRelease,
         UpcomingRelease(
             "author~piranesi", ReleaseSource.AUTHOR, BookFormat.BOOK, "Piranesi", listOf("Susanna Clarke"), isoThisMonth(4), openLibrary("9781635575637"),
-            null, null, UpcomingRelease.AuthorRef("susanna-clarke", "Susanna Clarke", true, null), null, false, favoriteAuthor = true,
+            null, null, UpcomingRelease.AuthorRef("susanna-clarke", "Susanna Clarke", true, null), null, false, favoriteAuthor = true, announcer = "Bloomsbury",
         ),
         UpcomingRelease(
             "saga~berserk~43", ReleaseSource.SAGA, BookFormat.MANGA, "Berserk, tome 43", listOf("Kentaro Miura"), isoThisMonth(4), openLibrary(15166261),
-            "Berserk", 43, null, null, true, favoriteAuthor = true,
+            "Berserk", 43, null, null, true, favoriteAuthor = true, announcer = "Glénat",
         ),
         UpcomingRelease(
             "awaited~seul-sur-mars", ReleaseSource.AWAITED, BookFormat.AUDIOBOOK, "Seul sur Mars", listOf("Andy Weir"), isoThisMonth(20),
-            openLibrary("9780553418026"), null, null, null, null, false,
+            openLibrary("9780553418026"), null, null, null, null, false, announcer = "Lizzie",
         ),
         UpcomingRelease(
             "saga~expanse~10", ReleaseSource.SAGA, BookFormat.BOOK, "The Expanse, tome 10", listOf("James S. A. Corey"), isoMonth(8),
@@ -148,7 +148,7 @@ object NewsFixtures {
     val wishlist = listOf(
         UpcomingRelease(
             "awaited~fourth-wing-4", ReleaseSource.AWAITED, BookFormat.BOOK, "Fourth Wing, tome 4", listOf("Rebecca Yarros"), isoDay(14),
-            openLibrary("9781649374042"), "Fourth Wing", 4, null, null, false,
+            openLibrary("9781649374042"), "Fourth Wing", 4, null, null, false, announcer = "Hugo Roman",
         ),
         UpcomingRelease(
             "awaited~terminus-etoiles", ReleaseSource.AWAITED, BookFormat.AUDIOBOOK, "Terminus Étoiles", listOf("Alfred Bester"), isoDay(15),

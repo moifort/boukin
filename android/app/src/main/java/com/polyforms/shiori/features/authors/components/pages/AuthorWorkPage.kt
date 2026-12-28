@@ -25,7 +25,7 @@ import com.polyforms.shiori.shared.components.molecules.TakenState
 fun AuthorWorkPage(
     /** The work once described, as a book's page draws it. */
     shown: Book,
-    storeURL: String?,
+    store: UnownedBookStore?,
     /** The day of a work announced or just out. Null keeps its year alone. */
     releaseDate: String? = null,
     isUpcoming: Boolean = false,
@@ -57,7 +57,7 @@ fun AuthorWorkPage(
         book = shown,
         onChooseCover = onChooseCover,
         releaseDate = releaseDate,
-        store = storeURL?.let { UnownedBookStore(it, isAudible = shown.format == BookFormat.AUDIOBOOK) },
+        store = store,
         isAlerted = false,
         isDescribing = isDescribing,
         state = state,
@@ -84,7 +84,7 @@ fun AuthorWorkPage(
 @Composable
 private fun AuthorWorkPagePreview() = PreviewSurface {
     val work = DebugFixtures.authorPage.booksNotHeld[0]
-    AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), storeURL = "https://www.amazon.fr", isDescribing = false, onAdd = { _, _, _ -> }, onToggleWish = {})
+    AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), store = UnownedBookStore("https://www.amazon.fr", UnownedBookStore.Seller.Amazon), isDescribing = false, onAdd = { _, _, _ -> }, onToggleWish = {})
 }
 
 @Preview(showBackground = true)
@@ -93,7 +93,7 @@ private fun AuthorWorkPageUpcomingRecordingPreview() = PreviewSurface {
     val recording = DebugFixtures.recordingToCome
     AuthorWorkPage(
         recording.release("Dan Simmons").book("work"),
-        storeURL = "https://www.audible.fr/pd/B0HNPC2DBH",
+        store = UnownedBookStore("https://www.audible.fr/pd/B0HNPC2DBH", UnownedBookStore.Seller.Audible),
         releaseDate = recording.date,
         isUpcoming = true,
         isDescribing = false,

@@ -44,7 +44,7 @@ fun WishScreen(
     WishPage(
         wish = viewModel.wish,
         shown = viewModel.shown,
-        storeURL = viewModel.storeURL,
+        store = viewModel.store,
         isDescribing = viewModel.isDescribing,
         onAdd = { status, hidden -> if (viewModel.add(status, hidden)) navigator.pop() },
         onRemove = { if (viewModel.remove()) navigator.pop() },

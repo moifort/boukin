@@ -9,7 +9,7 @@ import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.DiscoveryVolume
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.book
-import com.polyforms.shiori.features.series.components.organisms.amazonURL
+import com.polyforms.shiori.features.series.components.organisms.store
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.ReleaseDateText
@@ -84,14 +84,9 @@ fun AnnouncedVolumePage(
         scope.launch { onAction(action) }
     }
     val series = opened.saga.series
-    // Where it is ordered: its recording on Audible for a saga heard, once Audible confirmed it; Amazon for anything else.
-    val volume = described?.let { opened.volume.copy(isbn13 = it.isbn13 ?: opened.volume.isbn13, audibleURL = it.storeURL) }
+    val volume = described?.let { opened.volume.copy(isbn13 = it.isbn13 ?: opened.volume.isbn13, audibleURL = it.storeURL, release = it) }
         ?: opened.volume
-    val store = if (series.isAudio) {
-        volume.audibleURL?.let { UnownedBookStore(it, isAudible = true) }
-    } else {
-        volume.amazonURL(series.author ?: "")?.let { UnownedBookStore(it, isAudible = false) }
-    }
+    val store = volume.store(series.isAudio, series.author ?: "")
     // Said on the detail line only when the calendar leaf does not say it: once added, once out, or with no date yet.
     val state = when {
         added -> BookState.addedToPile

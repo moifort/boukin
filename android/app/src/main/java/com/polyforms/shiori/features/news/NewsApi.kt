@@ -148,5 +148,6 @@ val UpcomingReleaseFields.asDomain: UpcomingRelease?
             narrator = narrator,
             language = language?.asDomain,
             favoriteAuthor = favoriteAuthor,
+            announcer = announcer,
         )
     }
