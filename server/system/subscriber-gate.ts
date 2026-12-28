@@ -7,6 +7,9 @@
 // The end-to-end runs' test accounts are Premium, yet refused here too: they play against
 // production every night, sign up afresh and replay, and each paid call was billed for a
 // screen nobody reads. They still read whatever is already kept for every reader.
+//
+// Each call that leaves is then taken from the account's day (`takePaidCall`), before it is
+// sent: requests served side by side share one count.
 
 import { eventContextOrUndefined } from '~/system/event-context'
 
@@ -14,6 +17,8 @@ import { eventContextOrUndefined } from '~/system/event-context'
 export type SubscriberGateContext = {
   _isSubscriber?: () => Promise<boolean>
   _isTestAccount?: boolean
+  /** Counts one paid call against the account's day; false once the day is spent. */
+  _takePaidCall?: () => Promise<boolean>
 }
 
 /** A paid model call refused because the caller holds no Premium. Grouped as one issue,
@@ -36,10 +41,24 @@ export class TestAccountRefused extends SubscriptionRequired {
   }
 }
 
+/** A paid model call refused because the account made its day's worth of them. The caller is
+ *  Premium: the app hears the AI is unavailable, and what was asked waits for tomorrow. */
+export class DailyCallsSpent extends SubscriptionRequired {
+  constructor() {
+    super('The day’s model calls of this account are spent')
+    this.name = 'DailyCallsSpent'
+  }
+}
+
 export const isTestAccountRefused = (error: unknown): error is TestAccountRefused =>
   error instanceof TestAccountRefused
 
-/** Whether the gate refused the call, for either reason. */
+/** Whether a Premium caller was refused: told as the AI being unavailable, never as a
+ *  subscription to take. */
+export const isRefusedThoughPremium = (error: unknown): boolean =>
+  isTestAccountRefused(error) || error instanceof DailyCallsSpent
+
+/** Whether the gate refused the call, for any reason. */
 export const isSubscriptionRequired = (error: unknown): error is SubscriptionRequired =>
   error instanceof SubscriptionRequired
 
@@ -51,4 +70,13 @@ export const requireSubscriber = async (
   if (context?._isTestAccount) throw new TestAccountRefused()
   const isSubscriber = context?._isSubscriber
   if (isSubscriber && !(await isSubscriber())) throw new SubscriptionRequired()
+}
+
+/** Counts the paid model call about to be sent, and throws `DailyCallsSpent` when the
+ *  request's caller has none left today. Outside a request nothing is counted. */
+export const takePaidCall = async (
+  context: SubscriberGateContext | undefined = eventContextOrUndefined<SubscriberGateContext>(),
+): Promise<void> => {
+  const take = context?._takePaidCall
+  if (take && !(await take())) throw new DailyCallsSpent()
 }

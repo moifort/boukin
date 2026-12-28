@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  isRefusedThoughPremium,
   isSubscriptionRequired,
   isTestAccountRefused,
   requireSubscriber,
+  takePaidCall,
 } from '~/system/subscriber-gate'
 
 describe('the paid model calls of a request', () => {
@@ -32,5 +34,24 @@ describe('the paid model calls of a request', () => {
   test('are let through outside a request, where the passes choose their readers', async () => {
     await requireSubscriber({})
     await requireSubscriber(undefined)
+  })
+})
+
+describe('the paid model calls of an account’s day', () => {
+  test('are each counted, and refused as the AI being unavailable once spent', async () => {
+    let left = 1
+    const context = { _takePaidCall: async () => left-- > 0 }
+
+    await takePaidCall(context)
+    const refusal = await takePaidCall(context).catch((error) => error)
+
+    expect(isRefusedThoughPremium(refusal)).toBe(true)
+    expect(isTestAccountRefused(refusal)).toBe(false)
+    expect(isSubscriptionRequired(refusal)).toBe(true)
+  })
+
+  test('are not counted outside a request', async () => {
+    await takePaidCall({})
+    await takePaidCall(undefined)
   })
 })

@@ -6,7 +6,7 @@ import * as repository from '~/system/gemini/repository'
 import { SpendCapReached } from '~/system/gemini/spend-cap'
 import { type AiStepUsage, freeSearchesSpent, summedUsage } from '~/system/gemini/usage'
 import { createLogger } from '~/system/logger'
-import { requireSubscriber } from '~/system/subscriber-gate'
+import { isSubscriptionRequired, requireSubscriber, takePaidCall } from '~/system/subscriber-gate'
 
 /** The model every scan step calls.
  *
@@ -106,6 +106,7 @@ export const generate = async <T>(
         responseSchema: options.responseSchema,
       })
     } catch (error) {
+      if (isSubscriptionRequired(error)) throw error
       // Credit spent or Claude down: Gemini answers, billed, rather than nobody.
       logger.warn('Claude search failed, Gemini asked instead', { error, step: options.step })
     }
@@ -213,6 +214,7 @@ const spendCapOf = (error: unknown): SpendCapReached['spent'] | undefined => {
  *  as the issue's title — which is where a query-string key was leaked. */
 const requested = async (options: GenerateOptions): Promise<GeminiResponse> => {
   if (Date.now() < pausedUntil) throw new SpendCapReached(pausedOn)
+  await takePaidCall()
   const { googleApiKey } = config()
   const url = apiUrlOf(options.model ?? GEMINI_MODEL)
   const call = () =>

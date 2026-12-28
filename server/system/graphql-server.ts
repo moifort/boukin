@@ -9,7 +9,11 @@ import { logBootSteps, recordBootStep, resetBootClock } from '~/system/boot-mark
 import { createLogger } from '~/system/logger'
 import { startReadMeter } from '~/system/read-meter'
 import { ensureDomainsInstrumented, ensureSentry } from '~/system/sentry/runtime'
-import { isSubscriptionRequired, isTestAccountRefused } from '~/system/subscriber-gate'
+import {
+  isRefusedThoughPremium,
+  isSubscriptionRequired,
+  isTestAccountRefused,
+} from '~/system/subscriber-gate'
 import { clientBuildOf, userAgentOf } from '~/utils/client-build'
 
 const logger = createLogger('graphql')
@@ -38,7 +42,7 @@ const sentryErrorCapture: ApolloServerPlugin<GraphQLContext> = {
 
 // The code an error reaches the app with: the resolver's own, `PREMIUM_REQUIRED` for a paid
 // call the subscriber gate refused deep inside a resolver (`AI_UNAVAILABLE` to a test
-// account), `INTERNAL_SERVER_ERROR` otherwise.
+// account, or to one whose day of calls is spent), `INTERNAL_SERVER_ERROR` otherwise.
 const codeOf = (error: GraphQLError): string =>
   isSubscriptionRequired(error.originalError)
     ? refusalCodeOf(error.originalError)
@@ -47,7 +51,7 @@ const codeOf = (error: GraphQLError): string =>
       : 'INTERNAL_SERVER_ERROR'
 
 const refusalCodeOf = (refusal: unknown) =>
-  isTestAccountRefused(refusal) ? 'AI_UNAVAILABLE' : 'PREMIUM_REQUIRED'
+  isRefusedThoughPremium(refusal) ? 'AI_UNAVAILABLE' : 'PREMIUM_REQUIRED'
 
 /** The operations this instance is serving right now. */
 let inFlight = 0
@@ -120,7 +124,9 @@ export const createApolloServer = async (): Promise<ApolloServer<GraphQLContext>
             ...formatted,
             message: isTestAccountRefused(unwrapResolverError(error))
               ? 'Test accounts make no paid model call'
-              : 'This needs an active subscription',
+              : isRefusedThoughPremium(unwrapResolverError(error))
+                ? 'No more lookups today'
+                : 'This needs an active subscription',
             extensions: { code: refusalCodeOf(unwrapResolverError(error)) },
           }
         : formatted,

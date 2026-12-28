@@ -28,7 +28,7 @@ import type { BookTitle as BookTitleValue, PersonName, Plan, UserId } from '~/do
 import { freeSearchesLeft } from '~/system/gemini/free-searches'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
-import { isSubscriptionRequired, isTestAccountRefused } from '~/system/subscriber-gate'
+import { isRefusedThoughPremium, isSubscriptionRequired } from '~/system/subscriber-gate'
 import { mapWithAtMostInFlight } from '~/utils/concurrency'
 import { slugify } from '~/utils/slug'
 
@@ -409,7 +409,7 @@ const reportFailure = (message: string, error: unknown, userId: UserId) => {
 /** What a reader is told of a model call that threw. Still logged by the
  *  caller: an empty credit is ours to top up, and Sentry is where we hear it. */
 const failureOf = (error: unknown, fallback: string): ModelFailure =>
-  isSpendCapReached(error) || isTestAccountRefused(error)
+  isSpendCapReached(error) || isRefusedThoughPremium(error)
     ? 'ai-unavailable'
     : isSubscriptionRequired(error)
       ? 'premium-required'

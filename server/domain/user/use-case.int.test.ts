@@ -33,6 +33,7 @@ const perReader: Record<string, (userId: UserId) => string> = {
   'premium-grants': (userId) => userId,
   'ai-quotas': (userId) => `${userId}~2026-11`,
   'ai-credits': (userId) => userId,
+  'ai-account-days': (userId) => `${userId}~2026-11-28`,
   'audible-connections': (userId) => userId,
   'kindle-connections': (userId) => userId,
   'goodreads-imports': (userId) => userId,

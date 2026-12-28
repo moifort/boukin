@@ -1,6 +1,7 @@
 import { type ApolloServer, HeaderMap } from '@apollo/server'
 import { EntitlementQuery } from '~/domain/entitlement/query'
 import { EntitlementUseCase } from '~/domain/entitlement/use-case'
+import { QuotaCommand } from '~/domain/quota/command'
 import type { UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
 import { isTestReader } from '~/system/auth/password-sign-in'
@@ -25,6 +26,7 @@ export default defineEventHandler(async (event) => {
   const gate = event.context as SubscriberGateContext
   gate._isSubscriber = async () => (await EntitlementQuery.planOf(userId)) === 'premium'
   gate._isTestAccount = isTestReader(event.context.userEmail, config().testUserEmails)
+  gate._takePaidCall = () => QuotaCommand.takeDailyCall(userId)
   // No loader set: a book carries its series name and volume number, so grouping
   // a library reads no catalogue document. The request cache in the repositories
   // covers the rest.
