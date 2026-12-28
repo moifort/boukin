@@ -67,6 +67,7 @@ builder.queryFields((t) => ({
     },
     resolve: async (_root, { title, author, language, format }, context) =>
       AwaitedEditionUseCase.wishableFormatsForDraft(
+        context.userId,
         { title, authors: [author], language, format: heldAs(format).format ?? 'book' },
         await languageOfReader(context),
       ),

@@ -34,7 +34,7 @@ final class AwaitedEditionViewModel {
     /// only bring: its row is read again when it changes.
     var namedSeriesId: String? { describer.release.series?.id }
     /// Where it is ordered, which its description may only bring.
-    var storeURL: URL? { describer.release.storeURL }
+    var store: UnownedBookStore? { describer.release.store }
     var storeAnswer: StoreAnswer { describer.storeAnswer }
     var isDescribing: Bool { describer.isDescribing }
     /// The release the page shows: its cover is picked for every reader.
@@ -85,8 +85,9 @@ final class AwaitedEditionViewModel {
         }
     }
 
-    /// Onto the pile as shown, or read already.
-    func add(_ addition: UnownedBookAddition = .pile) async {
+    /// Onto the pile as shown, or read already; kept from friends from its
+    /// first write when `hidden`.
+    func add(_ addition: UnownedBookAddition = .pile, hidden: Bool = false) async {
         if addition == .wishlist {
             await toggleWish()
             return
@@ -94,6 +95,7 @@ final class AwaitedEditionViewModel {
         do {
             var draft = edition.draft(from: shown)
             if addition == .read { draft.status = .read }
+            draft.hidden = hidden
             bookAdded = try await client.addSuggestion(draft)
             let isAudio = edition.format == .audiobook
             taken = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio)

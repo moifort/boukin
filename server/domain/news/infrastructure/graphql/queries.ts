@@ -11,14 +11,17 @@ import { NewsUseCase } from '~/domain/news/use-case'
 import { builder } from '~/domain/shared/graphql/builder'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
 import type { Language } from '~/domain/shared/language'
+import type { UserId } from '~/domain/shared/types'
 
 /** The events with the formats each book may be wished for in, worked out for
  *  all of them in one read. */
 const withWishableFormats = async (
+  userId: UserId,
   events: readonly FeedEvent[],
   language: Language,
 ): Promise<FeedEvent[]> => {
   const wishable = await AwaitedEditionUseCase.wishableFormatsForBooks(
+    userId,
     events.map((event) => event.book),
     language,
   )
@@ -47,7 +50,7 @@ builder.queryFields((t) => ({
         ),
         languageOfReader(context),
       ])
-      return { ...page, events: await withWishableFormats(page.events, language) }
+      return { ...page, events: await withWishableFormats(context.userId, page.events, language) }
     },
   }),
 
@@ -63,7 +66,7 @@ builder.queryFields((t) => ({
         NewsUseCase.friendsLiked(context.userId),
         languageOfReader(context),
       ])
-      return { events: await withWishableFormats(events, language) }
+      return { events: await withWishableFormats(context.userId, events, language) }
     },
   }),
 

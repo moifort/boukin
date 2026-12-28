@@ -1,7 +1,7 @@
 # A book's cover changed on A: A Court of Mist and Fury, whose ISBN gives the picker its
 # candidates (the current one, Amazon, Open Library, the web, other editions), all looked up
-# without a model. The Open Library one is chosen, then the Amazon one back, so the night ends
-# with the cover it started with.
+# without a model. Another than Amazon's is chosen, whichever of the outside catalogues answered,
+# then the Amazon one back, so the night ends with the cover it started with.
 appId: ${APP_ID}
 name: Couverture d'un livre changée
 ---
@@ -9,18 +9,20 @@ name: Couverture d'un livre changée
 - scrollUntilVisible:
     element: "Tome 2"
     direction: DOWN
-- tapOn: "Tome 2"
+- tapOn:
+    text: "Tome 2"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "A Court of Thorns and Roses · Tome 2"
     timeout: 15000
 - tapOn: "Plus d'actions"
 - tapOn: "Couverture"
 - extendedWaitUntil:
-    visible: "Open Library"
+    visible: "Open Library|Web"
     timeout: 30000
 - assertVisible: "Actuelle"
 - takeScreenshot: screens/couverture-choix
-- tapOn: "Open Library"
+- tapOn: "Open Library|Web"
 - tapOn: "Choisir cette couverture"
 - extendedWaitUntil:
     notVisible: "Choisir cette couverture"

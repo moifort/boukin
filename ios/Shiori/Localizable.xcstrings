@@ -705,38 +705,6 @@
         }
       }
     },
-    "%@, %lld séries" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$lld series"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, %2$lld séries"
-          }
-        }
-      }
-    },
-    "%@, 1 série" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, 1 series"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, 1 série"
-          }
-        }
-      }
-    },
     "%@, dont %@" : {
       "localizations" : {
         "en" : {
@@ -4181,6 +4149,22 @@
         }
       }
     },
+    "Audible uniquement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audible only"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audible uniquement"
+          }
+        }
+      }
+    },
     "Audio" : {
       "localizations" : {
         "en" : {
@@ -5921,6 +5905,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Commander"
+          }
+        }
+      }
+    },
+    "Commander %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commander %@"
           }
         }
       }
@@ -14133,22 +14133,6 @@
         }
       }
     },
-    "Note moyenne %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Average rating %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note moyenne %@"
-          }
-        }
-      }
-    },
     "Noter" : {
       "localizations" : {
         "en" : {
@@ -16005,6 +15989,22 @@
         }
       }
     },
+    "Pour les livres audio disponibles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For available audiobooks"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour les livres audio disponibles"
+          }
+        }
+      }
+    },
     "Pourquoi ce conseil ?" : {
       "localizations" : {
         "en" : {
@@ -16465,6 +16465,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Précommander"
+          }
+        }
+      }
+    },
+    "Précommander %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pre-order %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Précommander %@"
           }
         }
       }

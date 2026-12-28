@@ -124,9 +124,10 @@ final class SeriesViewModel {
     private var followCallsInFlight = 0
 
     /// What the saga is read as: the format of the volumes held — a manga
-    /// stays a manga — else a recording for a saga heard, a book otherwise.
+    /// stays a manga, whatever an import took its other volumes for — else a
+    /// recording for a saga heard, a book otherwise.
     var takenFormat: BookFormat {
-        owned.first?.format ?? (series?.isAudio == true ? .audiobook : .book)
+        (owned.first(where: \.format.isDrawn) ?? owned.first)?.format ?? (series?.isAudio == true ? .audiobook : .book)
     }
 
     /// The highest number among the volumes the reader holds: where the count
@@ -394,12 +395,17 @@ final class SeriesViewModel {
     /// account. Otherwise — no account, a recording Audible does not sell, a
     /// book — the volume is looked up as the volume it is, which spends a
     /// scan, and added with what the catalogue knows when the lookup cannot run.
-    func add(_ volume: Volume, author: String, as format: BookFormat? = nil, status: ReadingStatus = .toRead) async {
+    /// `hidden`: « Ne pas partager » was ticked, the volume is kept from
+    /// friends from its first write.
+    func add(
+        _ volume: Volume, author: String, as format: BookFormat? = nil, status: ReadingStatus = .toRead,
+        hidden: Bool = false
+    ) async {
         addingTitle = volume.title
         defer { addingTitle = nil }
         let format = format ?? takenFormat
         if format == .audiobook, volume.kind == .main, let number = volume.number,
-           let heard = await addHeard(number: number, status: status) {
+           let heard = await addHeard(number: number, status: status, hidden: hidden) {
             owned.append(heard)
             return
         }
@@ -419,6 +425,7 @@ final class SeriesViewModel {
         draft.series = membership
         draft.language = edition
         draft.status = status
+        draft.hidden = hidden
         // A provisional volume is titled after its saga and has no title to
         // look up: it is added bare, at its number, and described later.
         let lookUp: BookAddition.LookUp? = series?.isProvisional == true
@@ -441,10 +448,10 @@ final class SeriesViewModel {
     /// Audible's record of a volume, moved to the books read when it was
     /// heard already; nil when Audible could not give it, and the volume is
     /// then added as a book is.
-    private func addHeard(number: Int, status: ReadingStatus) async -> Book? {
+    private func addHeard(number: Int, status: ReadingStatus, hidden: Bool) async -> Book? {
         var heard: Book
         do {
-            heard = try await client.addAudibleVolume(seriesId, number)
+            heard = try await client.addAudibleVolume(seriesId, number, hidden)
         } catch {
             let code = (error as? APIError)?.domainCode
             if code != "NOT_FOUND" && code != "AUDIBLE_NOT_CONNECTED" { _ = reportError(error) }
@@ -491,12 +498,18 @@ final class SeriesViewModel {
         guard volume.kind == .main, let number = volume.number else { return nil }
         let release = language.flatMap { volume.release(in: $0) }
         let edition = language.flatMap { volume.edition(in: $0) }
+        let forthcoming = volume.isForthcoming(
+            asOf: Calendar.current.component(.year, from: .now),
+            in: language,
+            datedUpTo: series.flatMap { $0.spine.datedUpTo(in: language, catalogedAt: $0.catalogedAt) }
+        )
         return DiscoveredVolume(
             number: number,
             title: release?.title ?? edition?.title ?? volume.title,
             date: release?.date ?? volume.publishedIn.map(String.init),
             isbn13: nil,
-            coverURL: release?.coverURL ?? edition?.coverURL
+            coverURL: release?.coverURL ?? edition?.coverURL,
+            isOut: !forthcoming
         )
     }
 
@@ -511,7 +524,8 @@ final class SeriesViewModel {
             language: language,
             state: nil,
             genre: owned.first?.genre,
-            ownedCount: owned.count
+            ownedCount: owned.count,
+            openedFormat: takenFormat
         )
         return SagaDiscovery(series: followed, releases: releases ?? SagaReleases(watched: true, next: nil))
     }

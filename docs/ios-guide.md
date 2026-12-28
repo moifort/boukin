@@ -596,17 +596,23 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   off, white on. Never a slashed variant for the off state. It turns over at once, and shakes
   back if the server refuses. VoiceOver says the action.
   Every eye takes away what it belongs to, so "+ Ajouter" leaves and it widens into « Masqué »
-  (`ActionToggle.Hiding`): the white fill drains over the glass for 5 s, a second tap takes it
+  (`ActionToggle.Hiding`): the white fills it from the leading edge in 5 s, a second tap takes it
   back, and then the hero's page or the large card leaves its line, a book's own page closes. It
-  drains only while in sight, no sheet over it, never under VoiceOver or Switch Control; leaving
+  fills only while in sight, no sheet over it, never under VoiceOver or Switch Control; leaving
   the tab drops the book at once. Refused by the server, even after it left, the book comes back. A new eye passes `hiding`.
-  A choice made of "+ Ajouter" does the same on the hero and on a large card, the other way:
-  the eye leaves, the capsule says the choice in words and the white fills it from the leading
-  edge (`AddMenuButton(leaving:)`, `LeavingFill`), then the page or the card goes. A second tap
-  undoes it at once, without the dialog. Adding fills, hiding drains, never the reverse. Only a
-  choice made here counts down, never what the server already said of the book; the row stays
-  on screen through the reload its own write sets off (`keeping(_:asIn:)`). A book's own page
-  keeps the dialog and closes on nothing.
+  A choice made of "+ Ajouter" does the same on the hero and on a large card: the eye leaves, the
+  capsule says the choice in words and the white fills it from the leading edge
+  (`AddMenuButton(leaving:)`, `LeavingFill`), then the page or the card goes. A second tap undoes
+  it at once, without the dialog. Adding and hiding fill alike, always from the leading edge, never
+  the reverse. Only a choice made here counts down, never what the server already said of the book;
+  the row stays on screen through the reload its own write sets off (`keeping(_:asIn:)`). A book's
+  own page keeps the dialog and closes on nothing.
+- **Every menu that adds a book offers « Ne pas partager »**, at its head
+  (`AddMenuSections`, which draws `AddHiddenToggle` wherever the book may be taken). Ticked, the
+  menu stays open, the wishes go idle (friends see the wish list) and the status touched next
+  adds the book hidden by its first write, never by a second one. The tick lives outside the
+  menu, in the view that opens it, and travels with the choice down to the mutation: a new way
+  of adding a book takes a `hidden` value and sends it.
 - **A button that needs no answer acts at once**. Adding to a list,
   watching (« Guetter »), marking read, a favourite, a recommendation taken: the done state is
   drawn on the tap (after the menu folds, ≈450 ms), the request leaves behind it, and a refusal
@@ -643,6 +649,18 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   Simple Icons' `audible` (https://simpleicons.org/?q=audible) and Iconify's `arcticons:kindle`
   (https://icon-sets.iconify.design/arcticons/kindle/). The board uses the same files, under
   `project/logos/`. Amazon keeps `amazon-logo`.
+
+- **No icon on a cover.** A recording is said by its outlined « AUDIO » tag (`OutlinedTag`,
+  `CoverTags`), never by headphones: in the cover's top right corner (`BookCover.showsAudioTag`,
+  `PosterCover`), or, in a hero whose details stand beside the cover, among those details
+  (`showsAudioTag: false` on the cover). Where something else holds the top of a poster (a friend's
+  pill, a release's calendar leaf), « AUDIO » gives way: it is not drawn at all, neither under it nor
+  in the foot, whose line stays. A foreign edition's language keeps its tag under the pill, except
+  on the rails of the Amis tab, where it gives way too. No status disc (tick, plus,
+  clock) is pinned to a cover either. What stays on one is the reader's rating, stars or heart, and
+  what an outlined tag holds, as « downloaded ». A tag or a poster's line keeps its standard size
+  whatever the reader's text size (`sizedForCover`), and a cover without a photo starts its title
+  under the tag. Android draws the same.
 
 - **Light mode is designed, not inherited** (most readers use it).
   A page's hero follows the scheme: `CoverBackdrop` is a pale wash of the cover in light (the

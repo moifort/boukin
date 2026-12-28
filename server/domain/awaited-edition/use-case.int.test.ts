@@ -81,10 +81,12 @@ mock.module('~/system/gemini', () => ({
 /** What Audible's catalogue sells by title, and every title it was asked. */
 let titled: Record<string, unknown> = {}
 const titledAsked: string[] = []
+/** The recordings Audible describes, by title. */
+let editions: Record<string, unknown> = {}
 /** Audible confirms one recording, under the ASIN its French store sells it. */
 mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
   audibleNarratedBy: async () => [],
-  audibleEditionOf: async () => 'unknown',
+  audibleEditionOf: async (title: string) => editions[title] ?? 'unknown',
   audibleProductTitled: async (title: string) => {
     titledAsked.push(title)
     return titled[title] ?? 'unknown'
@@ -94,6 +96,20 @@ mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
       ? { asin: 'B0FRSTORE1', releaseDate: '2026-09-25', coverUrl: 'https://audible/cover.jpg' }
       : 'unknown',
   audibleSeriesOf: async () => 'unknown',
+}))
+/** What Apple Books sells by title, and the sellers' pages a look read: other
+ *  editions are sold by nobody but Audible and Amazon. */
+let onAppleBooks: Record<string, unknown> = {}
+let sellerPages: Record<string, unknown> = {}
+const pagesRead: string[] = []
+mock.module('~/domain/discovery/infrastructure/apple-books', () => ({
+  soldOnAppleBooks: async ({ title }: { title: string }) => onAppleBooks[title],
+}))
+mock.module('~/domain/discovery/infrastructure/seller-pages', () => ({
+  sellerOf: async ({ page }: { page: string }) => {
+    pagesRead.push(page)
+    return sellerPages[page] ?? 'unknown'
+  },
 }))
 mock.module('~/domain/discovery/infrastructure/amazon-catalogue', () => ({
   amazonEditionOf: async () => ({ releaseDate: '2027-03-12' }),
@@ -124,8 +140,9 @@ const { ReleaseQuery } = await import('~/domain/release/query')
 const reader = 'reader' as UserId
 const other = 'other' as UserId
 const now = new Date('2026-09-26T08:00:00Z')
-// What awaiting an edition the web was searched for already reads.
-const KNOWN_DOCS = 1
+// What awaiting an edition the web was searched for already reads: its
+// release and the profile.
+const KNOWN_DOCS = 2
 const KNOWN_QUERIES = 1
 let fake: FakeFirestore
 
@@ -156,9 +173,13 @@ beforeEach(() => {
   answers = {}
   titled = {}
   titledAsked.length = 0
+  editions = {}
   capped = false
   freeSearches = true
   catalogueAsked.length = 0
+  onAppleBooks = {}
+  sellerPages = {}
+  pagesRead.length = 0
 })
 
 describe('awaiting a book of one’s own', () => {
@@ -226,6 +247,81 @@ describe('awaiting a book of one’s own', () => {
       state: 'available',
       found: { asin: 'B0FRSTORE1', date: '2026-09-25', coverUrl: 'https://audible/cover.jpg' },
     })
+  })
+
+  test('names where a recording Audible does not sell is ordered, once its page is read', async () => {
+    const page = 'https://www.lizzie.audio/vent-et-verite'
+    const lizzie = { name: 'Lizzie', pages: { fr: page, en: page } }
+    const announced = { found: true, title: 'Vent et vérité', date: '2027-03-12' }
+    answers = { 'Wind and Truth': { ...announced, publisher: 'Lizzie', seller: 'Lizzie', page } }
+    sellerPages = { [page]: lizzie }
+
+    const view = await AwaitedEditionUseCase.awaitOwnBook(
+      reader,
+      await stock(reader),
+      'audiobook',
+      'fr',
+      now,
+    )
+
+    expect(typeof view === 'object' && view.found).toEqual({
+      title: 'Vent et vérité',
+      date: '2027-03-12',
+      publisher: 'Lizzie',
+      seller: lizzie,
+    } as never)
+  })
+
+  test('keeps the house and the seller known when a later answer names neither', async () => {
+    const page = 'https://www.lizzie.audio/vent-et-verite'
+    const lizzie = { name: 'Lizzie', pages: { fr: page, en: page } }
+    const announced = { found: true, title: 'Vent et vérité', date: '2027-03-12' }
+    answers = { 'Wind and Truth': { ...announced, publisher: 'Lizzie', seller: 'Lizzie', page } }
+    sellerPages = { [page]: lizzie }
+    await AwaitedEditionUseCase.awaitOwnBook(reader, await stock(reader), 'audiobook', 'fr', now)
+
+    asked.length = 0
+    answers = { 'Wind and Truth': announced }
+    startFakeRequest()
+    await AwaitedEditionUseCase.watchDue(new Date('2026-12-26T08:00:00Z'))
+    startFakeRequest()
+
+    expect(asked).not.toEqual([])
+    const [view] = await AwaitedEditionUseCase.awaited(reader, 'audiobook', now)
+    expect(view?.found).toMatchObject({ publisher: 'Lizzie', seller: lizzie } as never)
+  })
+
+  test('names who sells a recording out for long that Audible still does not', async () => {
+    const { asin: _, ...elsewhere } = recorded
+    const kobo = { name: 'Kobo', pages: { fr: 'https://www.kobo.com/fr/audiobook/vent' } }
+    answers = { 'Wind and Truth': { ...elsewhere, date: '2025-01-15' } }
+    onAppleBooks = { 'Vent et vérité': kobo }
+
+    const view = await AwaitedEditionUseCase.awaitOwnBook(
+      reader,
+      await stock(reader),
+      'audiobook',
+      'fr',
+      now,
+    )
+
+    expect(typeof view === 'object' && (view.found?.seller as object)).toEqual(kobo)
+  })
+
+  test('orders a recording from Audible alone once it sells it', async () => {
+    const page = 'https://www.lizzie.audio/vent-et-verite'
+    answers = { 'Wind and Truth': { ...recorded, seller: 'Lizzie', page } }
+
+    const view = await AwaitedEditionUseCase.awaitOwnBook(
+      reader,
+      await stock(reader),
+      'audiobook',
+      'fr',
+      now,
+    )
+
+    expect(typeof view === 'object' && view.found?.seller).toBeUndefined()
+    expect(pagesRead).toEqual([])
   })
 
   test('never pushes an edition already out when it was awaited', async () => {
@@ -337,6 +433,18 @@ describe('awaiting once the month’s free searches are spent', () => {
 
     expect(asked).toEqual(['Wind and Truth (audio)'])
     expect(scansSpent(other)).toBe(1)
+  })
+
+  test('are refused recorded for a drawn story, and nothing is searched', async () => {
+    const manga = { ...scanned, format: 'manga' as const }
+
+    expect(
+      await AwaitedEditionUseCase.awaitScannedBook(reader, manga, 'audiobook', 'fr', now),
+    ).toBe('not-awaitable')
+    expect(asked).toEqual([])
+    expect((await AwaitedEditionUseCase.offerForDraft(reader, manga, 'fr', now)).formats).toEqual([
+      'book',
+    ])
   })
 
   test('are never searched for a reader without Premium', async () => {
@@ -956,7 +1064,8 @@ describe('the editions awaited', () => {
 
     expect(views.map((view) => view.state)).toEqual(['unannounced'])
     expect(fake.queryReads - queryReads).toBe(1)
-    expect(fake.docReads - docReads).toBe(1)
+    // Its release and the profile.
+    expect(fake.docReads - docReads).toBe(2)
   })
 
   test('draw what their page described, in the list and on the page alike', async () => {
@@ -1081,32 +1190,40 @@ describe('the editions awaited', () => {
     }
     const unawaitedBookId = await stock(reader)
 
-    // 1. offerForBook on a book not awaited: 1 book docRead + 1 awaited query,
-    //    0 release docReads and 0 shelf scans (previously 20 release docReads + shelf).
+    // 1. offerForBook on a book not awaited: `stock(reader)` already warmed the
+    //    awaited-editions cache, so offerForBook pays 1 book docRead + 1 user
+    //    version docRead, 0 awaited queries, 0 release docReads, 0 shelf scans.
     startFakeRequest()
     let [docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
     const offer = await AwaitedEditionUseCase.offerForBook(reader, unawaitedBookId, 'fr', now)
     expect(offer?.awaited).toEqual([])
-    expect(fake.docReads - docReads).toBe(1)
-    expect(fake.queryReads - queryReads).toBe(1)
-    expect(fake.queriedDocs - queriedDocs).toBe(20)
+    expect(fake.docReads - docReads).toBe(2)
+    expect(fake.queryReads - queryReads).toBe(0)
+    expect(fake.queriedDocs - queriedDocs).toBe(0)
 
-    // 2. single-format awaited('book'): reads only the 10 book releases, not the 10 audiobook ones
-    //    (and skips shelf scan since none of the book editions are found).
+    // 2. single-format awaited('book'): hits the warm awaited-editions cache (0 awaited
+    //    queries, 0 queriedDocs) and backfills + reads `edition-watches/current` instead of
+    //    reading 10 individual releases (steady state: 1 profile + 1 index doc = 2 docReads).
     startFakeRequest()
-    ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
+    ;[docReads, queryReads] = [fake.docReads, fake.queryReads]
     const bookViews = await AwaitedEditionUseCase.awaited(reader, 'book', now)
     expect(bookViews).toHaveLength(10)
-    expect(fake.docReads - docReads).toBe(10)
+    expect(fake.docReads - docReads).toBe(3)
     expect(fake.queryReads - queryReads).toBe(1)
-    expect(fake.queriedDocs - queriedDocs).toBe(20)
 
-    // 3. describe(id): reads 1 awaited-edition doc + 1 release doc (0 queries, previously 20+20).
+    startFakeRequest()
+    ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
+    expect(await AwaitedEditionUseCase.awaited(reader, 'book', now)).toHaveLength(10)
+    expect(fake.docReads - docReads).toBe(2)
+    expect(fake.queryReads - queryReads).toBe(0)
+    expect(fake.queriedDocs - queriedDocs).toBe(0)
+
+    // 3. describe(id): reads 1 awaited-edition doc + 1 release doc + the profile (0 queries, previously 20+20).
     startFakeRequest()
     ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
     const described = await AwaitedEditionUseCase.describe(reader, bookIds[0] as never, 'fr', now)
     expect(typeof described).toBe('object')
-    expect(fake.docReads - docReads).toBe(2)
+    expect(fake.docReads - docReads).toBe(3)
     expect(fake.queryReads - queryReads).toBe(0)
     expect(fake.queriedDocs - queriedDocs).toBe(0)
 
@@ -1288,7 +1405,9 @@ describe('the formats a scanned book may be wished for in', () => {
   }
 
   test('is the book alone while the watch found no recording', async () => {
-    expect(await AwaitedEditionUseCase.wishableFormatsForDraft(draft, 'fr')).toEqual(['book'])
+    expect(await AwaitedEditionUseCase.wishableFormatsForDraft(reader, draft, 'fr')).toEqual([
+      'book',
+    ])
   })
 
   test('takes in the recording the watch found, in one read', async () => {
@@ -1305,11 +1424,150 @@ describe('the formats a scanned book may be wished for in', () => {
     startFakeRequest()
     const before = fake.docReads
 
-    expect(await AwaitedEditionUseCase.wishableFormatsForDraft(draft, 'fr')).toEqual([
+    // The release and the profile.
+    expect(await AwaitedEditionUseCase.wishableFormatsForDraft(reader, draft, 'fr')).toEqual([
       'book',
       'audiobook',
     ])
-    expect(fake.docReads - before).toBe(1)
+    expect(fake.docReads - before).toBe(2)
+  })
+
+  test('joins the wishlist in French when scanned in English, its French recording out', async () => {
+    const english = {
+      title: BookTitle('The Black Company'),
+      authors: [AuthorName('Glen Cook')],
+      language: 'en' as const,
+      format: 'book' as const,
+    }
+    const key = releaseKeyOf('The Black Company', 'Glen Cook', 'audiobook', 'fr')
+    fake.seed('releases', key, {
+      key,
+      title: 'The Black Company',
+      author: 'Glen Cook',
+      originalLanguage: 'en',
+      format: 'audiobook',
+      language: 'fr',
+      checkedAt: new Date('2026-12-01'),
+      found: { title: 'La Compagnie noire', date: '2024-12-12' },
+    })
+
+    expect(await AwaitedEditionUseCase.wishableFormatsForDraft(reader, english, 'fr')).toEqual([
+      'book',
+    ])
+    expect(AwaitedEditionUseCase.formatsForDraft(english, 'fr')).toContain('audiobook')
+    expect(
+      await AwaitedEditionUseCase.awaitScannedBook(
+        reader,
+        english,
+        'audiobook',
+        'fr',
+        new Date('2026-12-27'),
+        'scan',
+      ),
+    ).toMatchObject({
+      state: 'available',
+      language: 'fr',
+      found: { title: 'La Compagnie noire' },
+    })
+  })
+})
+
+describe('a recording out elsewhere than on Audible', () => {
+  const key = releaseKeyOf('La Compagnie noire', 'Glen Cook', 'audiobook', 'fr')
+  const draft = {
+    title: BookTitle('La Compagnie noire'),
+    authors: [AuthorName('Glen Cook')],
+    language: 'fr' as const,
+    format: 'book' as const,
+  }
+  const out = (asin?: string) => {
+    fake.seed('releases', key, {
+      key,
+      title: 'La Compagnie noire',
+      author: 'Glen Cook',
+      format: 'audiobook',
+      language: 'fr',
+      checkedAt: now,
+      found: { title: 'La Compagnie noire', date: '2024-12-12', ...(asin ? { asin } : {}) },
+    })
+    fake.seed('awaited-editions', `${reader}--${key}`, {
+      id: `${reader}--${key}`,
+      userId: reader,
+      format: 'audiobook',
+      language: 'fr',
+      source: {
+        ownerId: reader,
+        title: 'La Compagnie noire',
+        authors: ['Glen Cook'],
+        language: 'fr',
+      },
+      watchKey: key,
+      awaitedAt: new Date('2026-09-01T08:00:00Z'),
+    })
+  }
+  const audibleOnly = () => fake.seed('users', reader, { userId: reader, audibleOnly: true })
+  const listed = async () => {
+    startFakeRequest()
+    return (await AwaitedEditionUseCase.awaited(reader, 'audiobook', now))[0]
+  }
+
+  test('is available, unless the reader wants Audible alone: then announced, with no day', async () => {
+    out()
+    expect(await listed()).toMatchObject({ state: 'available', found: { date: '2024-12-12' } })
+
+    audibleOnly()
+    const waiting = await listed()
+
+    expect(waiting?.state).toBe('announced')
+    expect(waiting?.found?.date).toBeUndefined()
+    expect(waiting?.found?.title).toBe(BookTitle('La Compagnie noire'))
+  })
+
+  test('is available to them once Audible sells it', async () => {
+    out('B0COMPAGNI')
+    audibleOnly()
+
+    expect(await listed()).toMatchObject({ state: 'available', found: { date: '2024-12-12' } })
+  })
+
+  test('opens on a page that says what the list says, and leaves the shared record whole', async () => {
+    out()
+    audibleOnly()
+    startFakeRequest()
+
+    const page = await AwaitedEditionUseCase.describe(
+      reader,
+      `${reader}--${key}` as never,
+      'fr',
+      now,
+    )
+
+    expect(page).toMatchObject({ state: 'announced' })
+    expect((page as { date?: string }).date).toBeUndefined()
+    expect(fake.data('releases', key)?.found).toMatchObject({ date: '2024-12-12' })
+  })
+
+  test('opens on who reads it and its own house, as Audible knows them', async () => {
+    out()
+    editions = {
+      'La Compagnie noire': { narrators: ['Emmanuel Dekoninck'], publisher: 'Audiolib' },
+    }
+    startFakeRequest()
+
+    const id = `${reader}--${key}` as never
+    const page = await AwaitedEditionUseCase.describe(reader, id, 'fr', now)
+
+    expect(page).toMatchObject({ narrators: ['Emmanuel Dekoninck'], publisher: 'Audiolib' })
+  })
+
+  test('is awaited rather than wished for by them', async () => {
+    out()
+    audibleOnly()
+    startFakeRequest()
+
+    expect(await AwaitedEditionUseCase.wishableFormatsForDraft(reader, draft, 'fr')).toEqual([
+      'book',
+    ])
   })
 })
 

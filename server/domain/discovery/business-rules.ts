@@ -815,6 +815,8 @@ export const volumeShownOf = (volume: ShownVolume, today: string): ReleaseShown 
     ...(volume.isbn13 ? { isbn13: volume.isbn13 } : {}),
     ...(volume.asin ? { asin: volume.asin } : {}),
     ...(volume.coverUrl ? { coverUrl: volume.coverUrl } : {}),
+    ...(volume.publisher ? { publisher: volume.publisher } : {}),
+    ...(volume.seller ? { seller: volume.seller } : {}),
   }
   return {
     key: volumeReleaseKeyOf(volume),
@@ -887,6 +889,69 @@ const isAvailable = (
   volume: Pick<FoundVolume, 'asin' | 'isbn13'>,
   format: ReleaseFormat,
 ): boolean => (format === 'audiobook' ? volume.asin !== undefined : volume.isbn13 !== undefined)
+
+/** Whether a recording found is out but Audible never confirmed it: sold
+ *  elsewhere alone, and so nothing for a reader who wants Audible alone. */
+export const isRecordingSoldElsewhere = (
+  recording: Pick<FoundVolume, 'asin' | 'date'>,
+  today: string,
+): boolean => recording.asin === undefined && !isUpcoming(recording.date, today)
+
+/** Recordings with no other seller to order them from, for a reader who wants
+ *  Audible alone. */
+const withoutOtherSellers = <Recording extends FoundWork | FoundVolume>(
+  recordings: readonly Recording[],
+): Recording[] =>
+  recordings.map((recording) => {
+    const { seller: _elsewhere, ...known } = recording
+    return known as Recording
+  })
+
+/** A saga's watch as a reader who wants Audible alone is told of it: no volume
+ *  names another seller. Every volume stays, unlike `sagaWatchOnAudible`: the
+ *  catalogue would give back the ones left out. */
+export const sagaWatchWithoutOtherSellers = (watch: SagaWatch): SagaWatch =>
+  formatOf(watch.seriesId) === 'audiobook'
+    ? { ...watch, volumes: withoutOtherSellers(watch.volumes) }
+    : watch
+
+/** The recordings a reader who wants Audible alone is shown: none sold
+ *  elsewhere, and one still to come with no other seller to order it from. */
+const recordingsOnAudible = <Recording extends FoundWork | FoundVolume>(
+  recordings: readonly Recording[],
+  today: string,
+): Recording[] =>
+  withoutOtherSellers(recordings.filter((recording) => !isRecordingSoldElsewhere(recording, today)))
+
+/** Who announced an edition, as its cover names it: Audible for a recording it
+ *  lists, else the platform that sells it, else the house that brings it out; the
+ *  house first for a printed book, which every shop sells. */
+export const announcerOf = (
+  found: Pick<FoundVolume, 'asin' | 'publisher' | 'seller'>,
+  format: ReleaseFormat,
+): string | undefined => {
+  if (format === 'book') return found.publisher ?? found.seller?.name
+  return found.asin ? 'Audible' : (found.seller?.name ?? found.publisher)
+}
+
+/** The author watches without their recordings sold elsewhere than on Audible. */
+export const authorWatchOnAudible = (watch: AuthorWatch, today: string): AuthorWatch =>
+  watch.format === 'audiobook'
+    ? { ...watch, works: recordingsOnAudible(watch.works, today) }
+    : watch
+
+/** A narrator's watch without the recordings sold elsewhere than on Audible. */
+export const narratorWatchOnAudible = (watch: NarratorWatch, today: string): NarratorWatch => ({
+  ...watch,
+  works: watch.works.filter((work) => !isRecordingSoldElsewhere(work, today)),
+})
+
+/** A saga's watch without the volumes sold elsewhere than on Audible, when it
+ *  is a saga heard. */
+export const sagaWatchOnAudible = (watch: SagaWatch, today: string): SagaWatch =>
+  formatOf(watch.seriesId) === 'audiobook'
+    ? { ...watch, volumes: recordingsOnAudible(watch.volumes, today) }
+    : watch
 
 /** The volumes the saga brought out in the last month that the reader does not
  *  hold and can have now, the newest first: out on a known day — a month
@@ -1383,8 +1448,8 @@ export const digestOf = (
 // MARK: - A fresh look
 
 /** What a fresh search found, laid over the last one: a volume found again
- *  takes what was found of it now, keeping the cover and the confirmed ASIN
- *  the new answer lacks; a volume missed this time stays — a search that misses
+ *  takes what was found of it now, keeping the cover, the publisher and the
+ *  confirmed ASIN the new answer lacks; a volume missed this time stays — a search that misses
  *  a volume does not unmake it — and one edition listed under two numbers is
  *  kept under the first. */
 export const mergedVolumes = (
@@ -1398,6 +1463,7 @@ export const mergedVolumes = (
       ...volume,
       ...(volume.coverUrl || !known?.coverUrl ? {} : { coverUrl: known.coverUrl }),
       ...(volume.asin || !known?.asin ? {} : { asin: known.asin }),
+      ...(volume.publisher || !known?.publisher ? {} : { publisher: known.publisher }),
     })
   }
   return withoutRepeatedEditions([...merged.values()])
@@ -1409,8 +1475,8 @@ const KEPT_DAYS = 365
 
 /** What a fresh search of an author found, laid over the last one, as
  *  `mergedVolumes` does for a saga but matched on the folded title: a work
- *  found again takes what was found of it now, keeping the cover and the
- *  confirmed ASIN the new answer lacks; a work missed this time stays while it
+ *  found again takes what was found of it now, keeping the cover, the publisher
+ *  and the confirmed ASIN the new answer lacks; a work missed this time stays while it
  *  is less than a year old. */
 export const mergedWorks = <Work extends FoundWork>(
   previous: readonly Work[],
@@ -1429,6 +1495,7 @@ export const mergedWorks = <Work extends FoundWork>(
       ...work,
       ...(work.coverUrl || !known?.coverUrl ? {} : { coverUrl: known.coverUrl }),
       ...(work.asin || !known?.asin ? {} : { asin: known.asin }),
+      ...(work.publisher || !known?.publisher ? {} : { publisher: known.publisher }),
     })
   }
   return [...merged.values()].sort((left, right) =>
@@ -1470,8 +1537,9 @@ export const releaseEditionOf = (seed: ReleaseSeed): ScanResult => ({
  *  format, edition, saga and cover — whatever the model says. A saga the
  *  description it replaces named stays when the new one names none: a
  *  second answer that misses it does not take it from every reader. Audible's facts
- *  about its own recording win over the model's; the model's summary wins over
- *  Audible's blurb, which is marketing copy. */
+ *  about its own recording win over the model's, and its house is the only one a
+ *  recording takes: the model names the printed book's. The model's summary wins
+ *  over Audible's blurb, which is marketing copy. */
 export const releaseDescriptionOf = (
   seed: ReleaseSeed,
   described: ScanResult,
@@ -1483,7 +1551,7 @@ export const releaseDescriptionOf = (
   const language = seed.language ?? described.language
   const isbn13 = heard ? undefined : (seed.isbn13 ?? described.isbn13)
   const coverUrl = seed.coverUrl ?? recording?.coverUrl ?? described.coverUrl
-  const publisher = recording?.publisher ?? described.publisher
+  const publisher = recording?.publisher ?? (heard ? undefined : described.publisher)
   const synopsis = described.synopsis ?? recording?.synopsis
   const pageCount = heard ? undefined : described.pageCount
   return {

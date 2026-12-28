@@ -212,7 +212,8 @@ enum NewsAPI {
             sagaFavorite: row.sagaFavorite,
             narrator: row.narrator,
             language: row.language?.asDomain,
-            favoriteAuthor: row.favoriteAuthor
+            favoriteAuthor: row.favoriteAuthor,
+            announcer: row.announcer
         )
     }
 }

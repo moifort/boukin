@@ -283,4 +283,38 @@ describe('chosen covers index read budget', () => {
     expect(fake.docReads - readsAfter.docReads).toBe(3)
     expect(fake.queryReads - readsAfter.queryReads).toBe(0)
   })
+
+  test('new releases kept side by side share the index write, and every one shows', async () => {
+    const fake = resetFakeFirestore()
+    startFakeRequest()
+    // Builds `release-keys/current`.
+    await ReleaseQuery.sparseByKeys(['absent-1', 'absent-2'])
+    const identities = Array.from({ length: 8 }, (_, index) => ({
+      key: releaseKeyOf(`Tome ${index}`, 'Frank Herbert', 'book', 'fr'),
+      title: BookTitle(`Tome ${index}`),
+      author: AuthorName('Frank Herbert'),
+      originalLanguage: 'en' as const,
+      format: 'book' as const,
+      language: 'fr' as const,
+    }))
+    const before = fake.transactions.length
+
+    await Promise.all(identities.map((identity) => ReleaseCommand.keep(identity)))
+
+    const indexWrites = fake.transactions
+      .slice(before)
+      .flat()
+      .filter((write) => write.ref.collectionPath === 'release-keys')
+    expect(indexWrites.length).toBeGreaterThan(0)
+    expect(indexWrites.length).toBeLessThanOrEqual(2)
+    startFakeRequest()
+    const shown = await ReleaseQuery.sparseByKeys(identities.map((identity) => identity.key))
+    expect(shown.size).toBe(8)
+
+    // One already kept never reads the index.
+    startFakeRequest()
+    const readsBefore = fake.docReads
+    await ReleaseCommand.keep(identities[0])
+    expect(fake.docReads - readsBefore).toBe(1)
+  })
 })

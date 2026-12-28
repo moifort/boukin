@@ -44,6 +44,7 @@ struct StatisticsPage: View {
                 }
                 .padding(.bottom, 32)
                 .animation(reduceMotion ? nil : .smooth, value: years)
+                .foldsEnlargedYearOnTap()
             }
         }
         // The wall runs up under the status bar and the back button's glass.

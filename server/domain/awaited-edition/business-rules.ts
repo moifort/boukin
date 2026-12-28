@@ -11,7 +11,7 @@ import type {
   EditionWatch,
   FoundEdition,
 } from '~/domain/awaited-edition/types'
-import { isbn10Of, shelfKeyOf } from '~/domain/book/business-rules'
+import { drawnFormatOf, isbn10Of, shelfKeyOf } from '~/domain/book/business-rules'
 import type { Book, BookFormat, BookLanguage } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat } from '~/domain/discovery/types'
@@ -21,6 +21,7 @@ import type {
   Release,
   ReleaseIdentity,
   ReleaseShown,
+  ReleaseView,
   TranslatedEdition,
 } from '~/domain/release/types'
 import { AMAZON_FR_ASSOCIATE_TAG, AMAZON_STORES } from '~/domain/shared/amazon-stores'
@@ -94,12 +95,16 @@ export const reawaitedOf = (
  *  book in another language may be awaited translated, and recorded; a printed
  *  book in the app's language only recorded — a book that names no language is
  *  taken to be in it, as everywhere else. Whether a store sells it already does
- *  not matter: one out when it is awaited is shown out, with its link. */
+ *  not matter: one out when it is awaited is shown out, with its link. A drawn
+ *  story — an album, a comic, a manga — is never awaited recorded: next to none
+ *  ever is, and each await pays a web search every two weeks. */
 export const awaitableFormatsOf = (
   book: { language?: BookLanguage; format: BookFormat },
   appLanguage: Language,
 ): ReleaseFormat[] => {
-  if ((book.language ?? appLanguage) !== appLanguage) return ['book', 'audiobook']
+  const foreign = (book.language ?? appLanguage) !== appLanguage
+  if (drawnFormatOf(book.format)) return foreign ? ['book'] : []
+  if (foreign) return ['book', 'audiobook']
   return book.format === 'audiobook' ? [] : ['audiobook']
 }
 
@@ -111,17 +116,21 @@ export const wishableFormatsOf = (recording: FoundEdition | undefined): ReleaseF
   recording ? ['book', 'audiobook'] : ['book']
 
 /** The formats a book not held may be wished for in, whatever brought it — a
- *  scan, a friend's recommendation: a recording in the app's language is its
- *  own proof that the recording exists; otherwise `wishableFormatsOf` what the
- *  release watch found of it. */
+ *  scan, a friend's recommendation, a suggestion, a prize: a recording in the
+ *  app's language is its own proof that the recording exists; otherwise
+ *  `wishableFormatsOf` what the release watch found of it. A recording joins
+ *  the wishlist in the app's language, always: a wish keeps the facts of the
+ *  book it was made from, so a book in another language is never wished for
+ *  heard. Its recording in the app's is awaited, out already or not, which
+ *  draws that edition. */
 export const wishableFormatsOfBook = (
   book: { language?: BookLanguage; format: BookFormat },
   appLanguage: Language,
   recording: FoundEdition | undefined,
-): ReleaseFormat[] =>
-  book.format === 'audiobook' && (book.language ?? appLanguage) === appLanguage
-    ? ['book', 'audiobook']
-    : wishableFormatsOf(recording)
+): ReleaseFormat[] => {
+  if ((book.language ?? appLanguage) !== appLanguage) return ['book']
+  return book.format === 'audiobook' ? ['book', 'audiobook'] : wishableFormatsOf(recording)
+}
 
 /** Where an edition stands on a day: out once its date is past, announced
  *  before, or with no date. A recording past its date is out even when
@@ -158,6 +167,50 @@ export const isOutUnconfirmed = (
   stateOf(watch.found, watch.format, today) === 'available' &&
   !isConfirmed(watch.found, watch.format)
 
+/** An edition found, as a reader who wants Audible alone is shown it: a
+ *  recording Audible never confirmed is ordered from no other seller, and once
+ *  out loses its day, and so reads as announced with none until Audible sells
+ *  it. Anything else is as found. */
+export const foundOnAudible = <
+  Found extends Pick<FoundEdition, 'asin' | 'date' | 'title' | 'seller'>,
+>(
+  found: Found | undefined,
+  format: ReleaseFormat,
+  today: string,
+): Found | undefined => {
+  if (!found || isConfirmed(found, format)) return found
+  const { seller: _elsewhere, ...unsold } = found
+  if (!isOutUnconfirmed({ found, format }, today)) return unsold as Found
+  const { date: _outElsewhere, ...undated } = unsold
+  return undated as Found
+}
+
+/** A watch as a reader who wants Audible alone is shown it: see
+ *  `foundOnAudible`. */
+export const watchedOnAudible = (watch: EditionWatch, today: string): EditionWatch => ({
+  ...watch,
+  found: foundOnAudible(watch.found, watch.format, today),
+})
+
+/** A release as a reader who wants Audible alone is shown it: see
+ *  `foundOnAudible`. Applied to the view, once its description was judged by
+ *  the day the recording came out. */
+export const releaseOnAudible = (view: ReleaseView, today: string): ReleaseView => {
+  const found = foundOnAudible(view.found, view.releaseFormat, today)
+  if (found?.date === view.found?.date) return { ...view, ...(found ? { found } : {}) }
+  const { date: _elsewhere, ...undated } = view
+  return { ...undated, found, state: 'announced' }
+}
+
+/** The recording a reader may wish for: none out elsewhere alone for the one
+ *  who wants Audible alone, who awaits it instead. */
+export const recordingToWishFor = (
+  watch: EditionWatch | undefined,
+  audibleOnly: boolean,
+  today: string,
+): FoundEdition | undefined =>
+  watch && !(audibleOnly && isOutUnconfirmed(watch, today)) ? watch.found : undefined
+
 /** The titles a recording is sought under in Audible's catalogue when the web
  *  brought no ASIN for it: the edition the web found, the translation the
  *  free catalogue lists, the book's own title when it is in the language
@@ -189,10 +242,12 @@ export const audibleTitlesOf = (
  *  looked for: not watched. */
 export const viewOf = (
   awaited: AwaitedEdition,
-  release: Release | undefined,
+  release: Pick<Release, 'checkedAt' | 'found' | 'foundAt'> | undefined,
   today: string,
+  audibleOnly = false,
 ): AwaitedEditionView => {
-  const found = release?.checkedAt ? release.found : undefined
+  const searched = release?.checkedAt ? release.found : undefined
+  const found = audibleOnly ? foundOnAudible(searched, awaited.format, today) : searched
   const state = stateOf(found, awaited.format, today)
   const seenAt = seenAtOf(found, release?.checkedAt ? release.foundAt : undefined, state)
   const availableSince = availableSinceOf(state, awaited, seenAt)

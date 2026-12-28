@@ -4,7 +4,8 @@ import SwiftUI
 /// "+ Ajouter": onto the pile or among the books read, in a format; onto the
 /// wish list; its edition in the app's language awaited.
 enum RecommendationTake: Equatable, Sendable {
-    case add(CopiedStatus, BookFormat)
+    /// `hidden`: « Ne pas partager » was ticked in the menu.
+    case add(CopiedStatus, BookFormat, hidden: Bool)
     /// Onto the wish list, in the format chosen.
     case wish(ReleaseFormat)
     case awaitEdition(ReleaseFormat)
@@ -12,7 +13,7 @@ enum RecommendationTake: Equatable, Sendable {
     /// What the button says once it went through.
     var taken: TakenState {
         switch self {
-        case let .add(status, format):
+        case let .add(status, format, _):
             status == .read ? .read(isAudio: format == .audiobook) : .toRead(isAudio: format == .audiobook)
         case .wish: .wished
         case let .awaitEdition(format): .awaited(format)
@@ -285,13 +286,15 @@ struct HomeHeroCarousel: View {
     /// The stars just given on the rating page, drawn at once.
     @State private var givenRating: Double?
     /// The releases just marked seen, whose eye says « Masqué »: they leave
-    /// the line when its fill has drained, or the reader leaves the page.
+    /// the line once the white has filled it, or the reader leaves the page.
     @State private var seen: Set<HomeRelease.ID> = []
     /// The prompts just turned down, whose eye fills to say so.
     @State private var dismissedPrompts: Set<HomePrompt> = []
     /// What the reader just took of each recommendation and each release: their
     /// buttons say so, filling, until they leave the line.
     @State private var takes = HeroTakes()
+    /// The pages whose "+ Ajouter" has « Ne pas partager » ticked.
+    @State private var hiddenTicks: Set<HomeHeroItem.ID> = []
     /// The recommendations just turned down.
     @State private var dismissedRecommendations: Set<ReceivedRecommendation.ID> = []
     /// How tall each page's cover and text stand: the page shown sets the
@@ -479,7 +482,9 @@ struct HomeHeroCarousel: View {
     private func forgetTakes(ofPagesBack ids: Set<HomeHeroItem.ID>) {
         for item in items where ids.contains(item.id) {
             switch item {
-            case .release, .recommendation: takes.forget(item.id)
+            case .release, .recommendation:
+                takes.forget(item.id)
+                hiddenTicks.remove(item.id)
             case let .discovery(suggestion): choices.forgetTaken(suggestion.id)
             case let .popular(book): choices.forgetTaken(book.id)
             case .needsRatings, .fewBooks, .prompt: break
@@ -585,16 +590,19 @@ struct HomeHeroCarousel: View {
                         formats: release.takenFormats,
                         owned: false,
                         awaitable: [],
-                        onAdd: { status, format in take(release, .add(status, format)) },
+                        hidden: hiddenTick(of: item.id),
+                        onAdd: { status, format, hidden in take(release, .add(status, format, hidden: hidden)) },
                         onAwait: { format in take(release, .awaitEdition(format)) },
-                        onWish: { format in take(release, .wish(format)) }
+                        onWish: { format in take(release, .wish(format)) },
+                        // A recording announced is wished for as it is.
+                        language: release.draft.flatMap { $0.format == .audiobook ? nil : $0.language }
                     )
                 }
                 .accessibilityIdentifier("home-release-add")
                 .transition(.addMenuLeaving)
             }
-            // Pressed, it widens into « Masqué », whose fill drains until the
-            // release leaves; pressed again, the release comes back. Gone while
+            // Pressed, it widens into « Masqué », which the white fills until
+            // the release leaves; pressed again, the release comes back. Gone while
             // a choice fills beside it: the release leaves anyway.
             if !isLeaving {
                 ActionToggle(
@@ -620,8 +628,22 @@ struct HomeHeroCarousel: View {
         }
     }
 
+    /// « Ne pas partager » in a page's "+ Ajouter": each page keeps its own
+    /// tick, outside the menu that shows it, until its choice is taken back
+    /// or the page comes back to the line.
+    private func hiddenTick(of id: HomeHeroItem.ID) -> Binding<Bool> {
+        Binding(
+            get: { hiddenTicks.contains(id) },
+            set: { isOn in
+                if isOn { hiddenTicks.insert(id) } else { hiddenTicks.remove(id) }
+            }
+        )
+    }
+
     /// A choice from a release's menu, or nil to take the last one back.
     private func take(_ release: HomeRelease, _ choice: RecommendationTake?) {
+        // A choice taken back takes its tick with it.
+        if choice == nil { hiddenTicks.remove(HomeHeroItem.release(release).id) }
         takes.take(HomeHeroItem.release(release).id, choice) { await onTakeRelease(release, $0) }
     }
 
@@ -634,7 +656,7 @@ struct HomeHeroCarousel: View {
         let open = { onOpenRecommendation(recommendation) }
         return layout(id: id) {
             Button(action: open) {
-                BookCover(book: recommendation.cover, width: Self.coverWidth, showsFormatBadge: false, isBound: true)
+                BookCover(book: recommendation.cover, width: Self.coverWidth, showsAudioTag: false, isBound: true)
                     .saturation(isDismissed ? 0 : 1)
                     .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
             }
@@ -662,6 +684,8 @@ struct HomeHeroCarousel: View {
                         .foregroundStyle(Color.primary.opacity(0.85))
                         .lineLimit(2)
                         .padding(.top, 5)
+                    let tags = CoverTags(book: recommendation.cover, isFrosted: false)
+                    if !tags.isEmpty { tags.padding(.top, 8) }
                     Text("Je te le conseille.")
                         .font(.subheadline)
                         .padding(.horizontal, 12)
@@ -696,7 +720,8 @@ struct HomeHeroCarousel: View {
                             formats: recommendation.format.takenAs,
                             owned: false,
                             awaitable: recommendation.awaitableFormats,
-                            onAdd: { status, format in take(recommendation, .add(status, format)) },
+                            hidden: hiddenTick(of: id),
+                            onAdd: { status, format, hidden in take(recommendation, .add(status, format, hidden: hidden)) },
                             onAwait: { format in take(recommendation, .awaitEdition(format)) },
                             onWish: { format in take(recommendation, .wish(format)) },
                             wishable: recommendation.wishableFormats
@@ -738,6 +763,7 @@ struct HomeHeroCarousel: View {
 
     /// A choice from the menu, or nil to take the last one back.
     private func take(_ recommendation: ReceivedRecommendation, _ choice: RecommendationTake?) {
+        if choice == nil { hiddenTicks.remove(HomeHeroItem.recommendation(recommendation).id) }
         takes.take(HomeHeroItem.recommendation(recommendation).id, choice) {
             await onTakeRecommendation(recommendation, $0)
         }
@@ -851,7 +877,7 @@ struct HomeHeroCarousel: View {
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
         return layout(id: id) {
-            BookCover(book: book, width: Self.coverWidth, showsFormatBadge: false, isBound: true)
+            BookCover(book: book, width: Self.coverWidth, showsAudioTag: false, isBound: true)
                 .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
         } side: {
             Text(MonthlyDiscoveries.title(month: month))
@@ -872,6 +898,8 @@ struct HomeHeroCarousel: View {
                     .lineLimit(2)
                     .padding(.top, 5)
             }
+            let tags = CoverTags(book: book, isFrosted: false)
+            if !tags.isEmpty { tags.padding(.top, 8) }
             Text("Qu'en avez-vous pensé ?")
                 .font(.subheadline)
                 .foregroundStyle(Color.primary.opacity(0.7))
@@ -1033,7 +1061,7 @@ struct HomeHeroCarousel: View {
                 .padding(.top, 8)
         } buttons: {
             // No GlassEffectContainer: it would draw the eye's glass over the
-            // white that drains on it.
+            // white that fills it.
             HStack(spacing: 12) {
                 Button { onPrompt(prompt) } label: {
                     Text(prompt.action)
@@ -1093,7 +1121,7 @@ struct HomeHeroCarousel: View {
     ) -> some View {
         layout(id: id, leafDate: leafDate) {
             Button(action: onOpen) {
-                BookCover(book: cover, width: Self.coverWidth, showsFormatBadge: false, isBound: true)
+                BookCover(book: cover, width: Self.coverWidth, showsAudioTag: false, isBound: true)
                     // Turned down from the eye: black and white, as on its page.
                     .saturation(isTurnedDown ? 0 : 1)
                     .shadow(color: .black.opacity(0.5), radius: 18, y: 12)

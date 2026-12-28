@@ -5,7 +5,7 @@ import SwiftUI
 struct AnnexVolumeScreen: View {
     let annex: AnnexVolume
     var coverClient: ReleaseCoverClient = .live
-    let onAdd: (ReadingStatus, BookFormat) async -> Void
+    let onAdd: (ReadingStatus, BookFormat, _ hidden: Bool) async -> Void
 
     @State private var choosesCover = false
     /// The cover picked here, drawn at once.
@@ -44,6 +44,6 @@ struct AnnexVolumeScreen: View {
                 format: .book
             ),
             coverClient: .preview
-        ) { _, _ in }
+        ) { _, _, _ in }
     }
 }

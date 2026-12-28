@@ -1,10 +1,12 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
+import type { Transaction } from 'firebase-admin/firestore'
 import type { BookLanguage, CoverUrl } from '~/domain/book/types'
 import type {
   KeptDescription,
   Release,
   ReleaseIdentity,
   TranslationLookup,
+  WatchSummary,
 } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { db } from '~/system/firebase'
@@ -47,10 +49,125 @@ const releaseKeysDoc = () =>
     .withConverter(genericDataConverter<ReleaseKeysIndex>())
     .doc('current')
 
+// Every watched release's compact summary (`checkedAt`, `found`, `foundAt`) in
+// one gzipped document so awaited-edition list screens (`HomeReleases`,
+// `LibraryShelves`, `NewsOpening`, `Wishlist`, `UpcomingReleases`,
+// `AwaitedEditions`) pay 1 document read instead of ~100 individual `releases`
+// `getAll` reads. Mirrors `release-keys/current`'s 850 KiB cap + overflow fallback.
+type WatchSummariesIndex = { entries?: string; overflow?: boolean; updatedAt: Date }
+const editionWatchesDoc = () =>
+  db()
+    .collection('edition-watches')
+    .withConverter(genericDataConverter<WatchSummariesIndex>())
+    .doc('current')
+
 const MAX_STORED_RELEASE_KEYS = 850_000
+const MAX_STORED_WATCH_SUMMARIES = 850_000
 const cacheKeyOf = (key: string) => `releases:${key}`
 const CHOSEN_COVERS_CACHE_KEY = 'releases:chosen-covers'
 const RELEASE_KEYS_CACHE_KEY = 'releases:keys'
+const WATCH_SUMMARIES_CACHE_KEY = 'releases:watch-summaries'
+const DATE_MARK = '$date'
+
+const encodeWatchSummaries = (entries: ReadonlyMap<string, WatchSummary>): string =>
+  gzipSync(
+    JSON.stringify(
+      Object.fromEntries(entries),
+      function (this: Record<string, unknown>, key, value) {
+        const raw = this[key]
+        return raw instanceof Date ? { [DATE_MARK]: raw.getTime() } : value
+      },
+    ),
+  ).toString('base64')
+
+const decodeWatchSummaries = (raw: string | undefined): Map<string, WatchSummary> => {
+  if (!raw) return new Map()
+  const parsed = JSON.parse(
+    gunzipSync(Buffer.from(raw, 'base64')).toString('utf8'),
+    (_key, value) =>
+      value !== null && typeof value === 'object' && typeof value[DATE_MARK] === 'number'
+        ? new Date(value[DATE_MARK])
+        : value,
+  ) as unknown
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return new Map()
+  return new Map(Object.entries(parsed as Record<string, WatchSummary>))
+}
+
+/** All watched release summaries in one compact document, or `'unindexed'` past
+ *  Firestore's document ceiling. Lazily backfilled once from releases carrying
+ *  `checkedAt` (filtered query, never a full collection scan). */
+const findAllWatchSummaries = (): Promise<ReadonlyMap<string, WatchSummary> | 'unindexed'> =>
+  memoizedPerRequest(
+    WATCH_SUMMARIES_CACHE_KEY,
+    async () => {
+      const ref = editionWatchesDoc()
+      const kept = (await ref.get()).data()
+      if (kept) return kept.overflow ? 'unindexed' : decodeWatchSummaries(kept.entries)
+      const snapshot = await releases()
+        .where('checkedAt', '>', new Date(0))
+        .select('checkedAt', 'found', 'foundAt')
+        .get()
+      const backfilled = new Map<string, WatchSummary>()
+      for (const doc of snapshot.docs) {
+        const data = doc.data() as Partial<Release>
+        if (!data.checkedAt) continue
+        backfilled.set(doc.id, {
+          checkedAt: data.checkedAt,
+          ...(data.found ? { found: data.found } : {}),
+          ...(data.foundAt ? { foundAt: data.foundAt } : {}),
+        })
+      }
+      const encoded = encodeWatchSummaries(backfilled)
+      const overflow = encoded.length > MAX_STORED_WATCH_SUMMARIES
+      return transactionally(async (tx) => {
+        const current = (await tx.get(ref)).data()
+        if (current) return current.overflow ? 'unindexed' : decodeWatchSummaries(current.entries)
+        tx.set(
+          ref,
+          overflow
+            ? { overflow: true, updatedAt: new Date() }
+            : { entries: encoded, updatedAt: new Date() },
+        )
+        return overflow ? 'unindexed' : backfilled
+      })
+    },
+    { shareInFlight: true },
+  )
+
+const registerWatchSummaries = (updates: ReadonlyMap<string, WatchSummary>): Promise<void> =>
+  transactionally(async (tx) => {
+    const ref = editionWatchesDoc()
+    const index = (await tx.get(ref)).data()
+    if (!index || index.overflow) return
+    const known = decodeWatchSummaries(index.entries)
+    for (const [key, summary] of updates) known.set(key, summary)
+    const encoded = encodeWatchSummaries(known)
+    tx.set(
+      ref,
+      encoded.length > MAX_STORED_WATCH_SUMMARIES
+        ? { overflow: true, updatedAt: new Date() }
+        : { entries: encoded, updatedAt: new Date() },
+    )
+  })
+
+let lastWatchRegistration: Promise<void> = Promise.resolve()
+let gatheringWatches: { entries: Map<string, WatchSummary>; registered: Promise<void> } | undefined
+
+/** Register a watch summary, coalescing concurrent `saveWatch` calls (e.g. the
+ *  hourly pass's parallel batch) into one transaction on `edition-watches/current`. */
+const registerWatchSummary = (key: string, summary: WatchSummary): Promise<void> => {
+  if (!gatheringWatches) {
+    const entries = new Map<string, WatchSummary>()
+    const registered = lastWatchRegistration.then(() => {
+      gatheringWatches = undefined
+      return registerWatchSummaries(entries)
+    })
+    gatheringWatches = { entries, registered }
+    lastWatchRegistration = registered.catch(() => undefined)
+  }
+  gatheringWatches.entries.set(key, summary)
+  return gatheringWatches.registered
+}
 
 const encodeReleaseKeys = (keys: ReadonlySet<string>): string =>
   gzipSync(JSON.stringify([...keys])).toString('base64')
@@ -93,24 +210,76 @@ const findKnownReleaseKeys = (): Promise<ReadonlySet<string> | 'unindexed'> =>
     { shareInFlight: true },
   )
 
-/** Keep `release-keys/current` in step when a release document is created. */
-const registerReleaseKeyInTx = (
-  tx: Parameters<Parameters<typeof transactionally>[0]>[0],
-  keysRef: ReturnType<typeof releaseKeysDoc>,
-  keysIndex: ReleaseKeysIndex | undefined,
-  key: string,
-): boolean => {
-  if (!keysIndex || keysIndex.overflow) return false
-  const known = decodeReleaseKeys(keysIndex.keys)
-  if (known.has(key)) return false
-  known.add(key)
-  const encoded = encodeReleaseKeys(known)
-  if (encoded.length > MAX_STORED_RELEASE_KEYS) {
-    tx.set(keysRef, { overflow: true, updatedAt: new Date() })
-  } else {
-    tx.set(keysRef, { keys: encoded, updatedAt: new Date() })
+/** Add keys to `release-keys/current`, in one transaction. Nothing to do on a
+ *  database that has not built the index, or one past its ceiling. */
+const registerReleaseKeys = (keys: ReadonlySet<string>): Promise<void> =>
+  transactionally(async (tx) => {
+    const ref = releaseKeysDoc()
+    const index = (await tx.get(ref)).data()
+    if (!index || index.overflow) return
+    const known = decodeReleaseKeys(index.keys)
+    const missing = [...keys].filter((key) => !known.has(key))
+    if (missing.length === 0) return
+    const encoded = encodeReleaseKeys(new Set([...known, ...missing]))
+    tx.set(
+      ref,
+      encoded.length > MAX_STORED_RELEASE_KEYS
+        ? { overflow: true, updatedAt: new Date() }
+        : { keys: encoded, updatedAt: new Date() },
+    )
+  })
+
+let lastRegistration: Promise<void> = Promise.resolve()
+let gathering: { keys: Set<string>; registered: Promise<void> } | undefined
+
+/** Register one key, together with those asked while the registration before is
+ *  under way: every new release writes the same document, and a selection keeps
+ *  some forty of them, eight at a time. Each in a transaction of its own, they
+ *  would wait on one another's lock. */
+const registerReleaseKey = (key: string): Promise<void> => {
+  if (!gathering) {
+    const keys = new Set<string>()
+    const registered = lastRegistration.then(() => {
+      gathering = undefined
+      return registerReleaseKeys(keys)
+    })
+    gathering = { keys, registered }
+    // A registration that fails is its callers' error, not the next one's.
+    lastRegistration = registered.catch(() => undefined)
   }
-  return true
+  gathering.keys.add(key)
+  return gathering.registered
+}
+
+/** Write a release over what is kept of it, or nothing when `written` answers
+ *  undefined.
+ *
+ *  A release nobody kept yet is registered in `release-keys/current` first: a
+ *  key without a release costs one read for nothing, while a release without
+ *  its key would never show in a list. */
+const saveRelease = async <T extends Release | undefined>(
+  key: string,
+  written: (existing: Release | undefined) => T,
+): Promise<T> => {
+  const ref = releases().doc(key)
+  const write = (tx: Transaction, existing: Release | undefined): T => {
+    const release = written(existing)
+    if (release) tx.set(ref, withoutAbsentFields(release))
+    return release
+  }
+  const kept = await transactionally(async (tx) => {
+    const existing = (await tx.get(ref)).data()
+    return existing ? { release: write(tx, existing) } : undefined
+  })
+  if (kept) {
+    evictFromRequestCache(cacheKeyOf(key))
+    return kept.release
+  }
+  await registerReleaseKey(key)
+  evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
+  const release = await transactionally(async (tx) => write(tx, (await tx.get(ref)).data()))
+  evictFromRequestCache(cacheKeyOf(key))
+  return release
 }
 
 const parseChosenCovers = (raw: string | undefined): Record<string, CoverUrl> => {
@@ -138,6 +307,62 @@ export const findSparseReleases = (keys: readonly string[]): Promise<Release[]> 
     if (known === 'unindexed') return wanted
     return wanted.filter((key) => known.has(key))
   })
+
+/** Watch summaries (`checkedAt`, `found`, `foundAt`) for the requested keys.
+ *  Single-key lookups bypass the index when not already cached in this request
+ *  so they never pay more than one read; multi-key lookups serve every watched
+ *  key from `edition-watches/current` in one document read. */
+export const findWatchSummaries = async (
+  keys: readonly string[],
+): Promise<Map<string, WatchSummary>> => {
+  const unique = [...new Set(keys)]
+  if (unique.length === 0) return new Map()
+  if (unique.length === 1 && !isInRequestCache(WATCH_SUMMARIES_CACHE_KEY)) {
+    const found = await findReleases(unique)
+    return new Map(
+      found.flatMap((release) =>
+        release.checkedAt
+          ? [
+              [
+                release.key,
+                {
+                  checkedAt: release.checkedAt,
+                  ...(release.found ? { found: release.found } : {}),
+                  ...(release.foundAt ? { foundAt: release.foundAt } : {}),
+                },
+              ] as const,
+            ]
+          : [],
+      ),
+    )
+  }
+  const all = await findAllWatchSummaries()
+  if (all === 'unindexed') {
+    const found = await findReleases(unique)
+    return new Map(
+      found.flatMap((release) =>
+        release.checkedAt
+          ? [
+              [
+                release.key,
+                {
+                  checkedAt: release.checkedAt,
+                  ...(release.found ? { found: release.found } : {}),
+                  ...(release.foundAt ? { foundAt: release.foundAt } : {}),
+                },
+              ] as const,
+            ]
+          : [],
+      ),
+    )
+  }
+  const picked = new Map<string, WatchSummary>()
+  for (const key of unique) {
+    const summary = all.get(key)
+    if (summary) picked.set(key, summary)
+  }
+  return picked
+}
 
 /** Every hand-picked release cover, keyed by release key: one document read
  *  per request, shared across concurrent requests in flight. On a database
@@ -200,26 +425,23 @@ export const findOutBetween = async (since: string, until: string): Promise<Rele
 export const saveWatch = async (
   watch: Omit<Release, 'descriptions' | 'chosenCover' | 'translation'>,
 ): Promise<void> => {
-  const ref = releases().doc(watch.key)
-  const keysRef = releaseKeysDoc()
-  let registered = false
-  await transactionally(async (tx) => {
-    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
-    const existing = existingSnap.data()
+  await saveRelease(watch.key, (existing) => {
     const { descriptions, chosenCover, translation } = existing ?? {}
-    tx.set(
-      ref,
-      withoutAbsentFields({
-        ...watch,
-        ...(descriptions ? { descriptions } : {}),
-        ...(chosenCover ? { chosenCover } : {}),
-        ...(translation ? { translation } : {}),
-      }),
-    )
-    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), watch.key)
+    return {
+      ...watch,
+      ...(descriptions ? { descriptions } : {}),
+      ...(chosenCover ? { chosenCover } : {}),
+      ...(translation ? { translation } : {}),
+    }
   })
-  evictFromRequestCache(cacheKeyOf(watch.key))
-  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
+  if (watch.checkedAt) {
+    await registerWatchSummary(watch.key, {
+      checkedAt: watch.checkedAt,
+      ...(watch.found ? { found: watch.found } : {}),
+      ...(watch.foundAt ? { foundAt: watch.foundAt } : {}),
+    })
+    evictFromRequestCache(WATCH_SUMMARIES_CACHE_KEY)
+  }
 }
 
 /** A description in one language of the app, kept beside whatever the
@@ -229,41 +451,17 @@ export const saveDescription = async (
   identity: ReleaseIdentity,
   language: Language,
   kept: KeptDescription,
-): Promise<Release> => {
-  const ref = releases().doc(identity.key)
-  const keysRef = releaseKeysDoc()
-  let registered = false
-  const saved = await transactionally(async (tx) => {
-    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
-    const existing = existingSnap.data()
-    const release: Release = {
-      ...identity,
-      ...existing,
-      descriptions: { ...existing?.descriptions, [language]: kept },
-    }
-    tx.set(ref, withoutAbsentFields(release))
-    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
-    return release
-  })
-  evictFromRequestCache(cacheKeyOf(identity.key))
-  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
-  return saved
-}
+): Promise<Release> =>
+  saveRelease(identity.key, (existing) => ({
+    ...identity,
+    ...existing,
+    descriptions: { ...existing?.descriptions, [language]: kept },
+  }))
 
 /** A release kept under its identity, created with the book it is of when
  *  nobody kept it yet; one already kept is left as it is. */
 export const saveIdentity = async (identity: ReleaseIdentity): Promise<void> => {
-  const ref = releases().doc(identity.key)
-  const keysRef = releaseKeysDoc()
-  let registered = false
-  await transactionally(async (tx) => {
-    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
-    if (existingSnap.data()) return
-    tx.set(ref, withoutAbsentFields({ ...identity }))
-    registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
-  })
-  evictFromRequestCache(cacheKeyOf(identity.key))
-  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
+  await saveRelease(identity.key, (existing) => (existing ? undefined : { ...identity }))
 }
 
 /** The cover a reader picked for a release, written over the one picked
@@ -303,23 +501,10 @@ export const saveTranslation = async (
   translation: TranslationLookup,
   originalLanguage?: BookLanguage,
 ): Promise<void> => {
-  const ref = releases().doc(identity.key)
-  const keysRef = releaseKeysDoc()
-  let registered = false
-  await transactionally(async (tx) => {
-    const [existingSnap, keysSnap] = await Promise.all([tx.get(ref), tx.get(keysRef)])
-    const existing = existingSnap.data()
-    tx.set(
-      ref,
-      withoutAbsentFields({
-        ...identity,
-        ...existing,
-        ...(originalLanguage ? { originalLanguage } : {}),
-        translation,
-      }),
-    )
-    if (!existing) registered = registerReleaseKeyInTx(tx, keysRef, keysSnap.data(), identity.key)
-  })
-  evictFromRequestCache(cacheKeyOf(identity.key))
-  if (registered) evictFromRequestCache(RELEASE_KEYS_CACHE_KEY)
+  await saveRelease(identity.key, (existing) => ({
+    ...identity,
+    ...existing,
+    ...(originalLanguage ? { originalLanguage } : {}),
+    translation,
+  }))
 }

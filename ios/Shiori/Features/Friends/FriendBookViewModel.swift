@@ -26,7 +26,8 @@ final class FriendBookViewModel {
     /// The wish made here, which "Envies" tapped again takes back.
     private var wishId: String?
     /// Whether Audible sells the book, for a printed one: until it answers,
-    /// and when it cannot, the reader may still take it heard.
+    /// and when it cannot, the reader may still take it heard — save a drawn
+    /// story, taken heard only once Audible is known to sell it.
     private(set) var audio: AudioAvailability?
     /// What the page offers to await in the app's language, and what the
     /// reader awaits already.
@@ -149,10 +150,11 @@ final class FriendBookViewModel {
         }
     }
 
-    /// Onto the reader's shelf, in the format they take it in. True once it is.
-    func add(_ status: CopiedStatus, as format: BookFormat) async -> Bool {
+    /// Onto the reader's shelf, in the format they take it in, kept from
+    /// their own friends when `hidden`. True once it is.
+    func add(_ status: CopiedStatus, as format: BookFormat, hidden: Bool) async -> Bool {
         do {
-            try await client.addBook(friendId, bookId, status, format)
+            try await client.addBook(friendId, bookId, status, format, hidden)
             added = status
             return true
         } catch {

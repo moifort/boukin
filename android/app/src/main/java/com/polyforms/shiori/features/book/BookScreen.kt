@@ -389,6 +389,7 @@ private fun sagaHolding(book: Book, series: SeriesMembership, ownedCount: Int) =
         state = null,
         genre = book.genre,
         ownedCount = ownedCount,
+        openedFormat = book.format,
     ),
     releases = SagaReleases(watched = true, next = null),
 )

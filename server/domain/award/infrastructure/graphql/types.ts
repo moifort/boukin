@@ -158,14 +158,15 @@ export const AwardWinnerType = builder.objectRef<AwardedWorkView>('AwardWinner')
         'The formats its edition may be awaited in from its page, with ' +
         '`awaitScannedEdition`, whatever the format listed: a novel in another language ' +
         'translated and recorded, one in the app’s language recorded only — each left out ' +
-        'once out, or awaited already, in that format.',
+        'once it may be wished for out, or awaited already, in that format.',
       resolve: (view) => view.awaitableFormats,
     }),
     wishableFormats: t.field({
       type: [ReleaseFormatEnum],
       description:
         'The formats it may be wished for in from its "+ Ajouter", each in its own section: ' +
-        'the book always, its recording once found in the app’s language, out or to come.',
+        'the book always, its recording once found in the app’s language, out or to come. A ' +
+        'book in another language has its recording awaited instead: see `awaitableFormats`.',
       resolve: (view) => view.wishableFormats,
     }),
     awaitedEditionId: t.field({

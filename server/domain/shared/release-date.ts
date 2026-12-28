@@ -23,6 +23,10 @@ export const daysFromRelease = (day: string, date: string): number => {
   return Math.max(first - at, at - last, 0) / 86_400_000
 }
 
+/** How far from the day announced an edition may come out and still be the one
+ *  announced: the web is often a few weeks off, another edition years. */
+export const SAME_RELEASE_DAYS = 90
+
 /** Whether a date is still to come: a day after today, or a month or a year
  *  not over yet. An absent date was found out already. */
 export const isUpcoming = (date: string | undefined, today: string): boolean =>

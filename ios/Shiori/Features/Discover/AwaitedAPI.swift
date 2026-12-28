@@ -104,7 +104,7 @@ struct AwaitedEdition: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording's
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording's
     /// cover: on its tile and on its page alike.
     var cover: Book { release.book(id: "awaited-\(id)") }
 }
@@ -480,7 +480,7 @@ enum AwaitedAPI {
         // The showcase's books are printed: their recording, as the
         // server's rule offers it.
         if Showcase.isOn {
-            return EditionOffer(formats: draft.format == .audiobook ? [] : [.audiobook])
+            return EditionOffer(formats: draft.format == .audiobook || draft.format.isDrawn ? [] : [.audiobook])
         }
         #endif
         let data = try await GraphQLHelpers.fetch(

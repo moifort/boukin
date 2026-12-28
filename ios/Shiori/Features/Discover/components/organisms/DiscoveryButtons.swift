@@ -6,6 +6,8 @@ protocol Discovery: Identifiable, Sendable where ID == String {
     var format: ReleaseFormat { get }
     /// The formats its edition may be awaited in.
     var awaitableFormats: [ReleaseFormat] { get }
+    /// The formats it may be taken in.
+    var takenFormats: [BookFormat] { get }
     /// The formats it may be wished for in: the book, and its recording once
     /// the server knows it exists.
     var wishableFormats: [ReleaseFormat] { get }
@@ -25,6 +27,10 @@ extension Discovery {
 extension Suggestion {
     /// The book, and its recording once the server found it.
     var wishableFormats: [ReleaseFormat] { wishable ?? [.book] }
+
+    /// A drawn story is taken as what it is, a manga as a manga, and has no
+    /// recording to take.
+    var takenFormats: [BookFormat] { (drawnFormat ?? .book).takenAs }
 }
 
 extension AwardWinner {
@@ -57,8 +63,10 @@ extension BookDraft {
 
     /// The book as it goes onto the shelf in the format chosen: a recording
     /// holds no medium, a printed book the paper one unless it says another.
-    func taken(as format: BookFormat, _ status: ReadingStatus) -> BookDraft {
+    /// `hidden`: « Ne pas partager » was ticked in the menu it was taken from.
+    func taken(as format: BookFormat, _ status: ReadingStatus, hidden: Bool) -> BookDraft {
         var draft = self
+        draft.hidden = hidden
         draft.format = format
         if format == .audiobook {
             draft.media = []
@@ -105,10 +113,11 @@ extension BookDraft {
 /// What the reader decides about a discovery from its "+ Ajouter" and its
 /// closed eye: one action at a time, which the same button takes back.
 enum DiscoveryChoice: Equatable {
-    /// On the pile, in the format chosen.
-    case add(BookFormat)
+    /// On the pile, in the format chosen; `hidden` once « Ne pas partager »
+    /// was ticked in the menu.
+    case add(BookFormat, hidden: Bool)
     /// Among the books read, in the format chosen.
-    case alreadyRead(BookFormat)
+    case alreadyRead(BookFormat, hidden: Bool)
     /// Onto the reader's wishlist, in the format chosen.
     case wish(ReleaseFormat)
     /// The "Envie" capsule pressed: off the wishlist.
@@ -277,6 +286,9 @@ struct DiscoveryButtons<Item: Discovery>: View {
         case hero
     }
 
+    /// « Ne pas partager », ticked in the menu.
+    @State private var hidden = false
+
     private var mark: DiscoveryMark? { choices.mark(of: item) }
     private var isSending: Bool { choices.sending.contains(item.id) }
     private var isTurnedDown: Bool { mark == .notInterested }
@@ -317,11 +329,13 @@ struct DiscoveryButtons<Item: Discovery>: View {
             done: mark?.taken,
             refusals: choices.refusals[item.id] ?? 0,
             onUndo: {
+                // A choice taken back takes its tick with it.
+                hidden = false
                 if let undo = mark?.undo { choose(undo, from: .add, leaving: nil) }
             },
             leaving: isLeaving ? leaving : nil
         ) {
-            DiscoveryAddActions(item: item) { choose($0, from: .add, leaving: $1) }
+            DiscoveryAddActions(item: item, hidden: $hidden) { choose($0, from: .add, leaving: $1) }
         }
         .accessibilityIdentifier("discovery-menu")
         .discoveryTipTarget(look == .full && mark == nil && awaitsRecording ? [.awaitAudioToAdd] : [])
@@ -345,6 +359,8 @@ struct DiscoveryButtons<Item: Discovery>: View {
 /// them. Each choice names the mark it leaves on the button.
 struct DiscoveryAddActions<Item: Discovery>: View {
     let item: Item
+    /// « Ne pas partager », held by whoever opens the menu.
+    @Binding var hidden: Bool
     let onChoose: (DiscoveryChoice, DiscoveryMark) -> Void
 
     var body: some View {
@@ -355,12 +371,13 @@ struct DiscoveryAddActions<Item: Discovery>: View {
                 awaitable: item.awaitableFormats,
                 takesEveryFormat: true
             ),
+            hidden: $hidden,
             identifier: Self.identifier
         ) { row, section in
             let format = section.format, taken = section.taken ?? format.bookFormat
             switch row {
-            case .take: onChoose(.add(taken), .added(taken))
-            case .read, .reading: onChoose(.alreadyRead(taken), .read(taken))
+            case .take: onChoose(.add(taken, hidden: hidden), .added(taken))
+            case .read, .reading: onChoose(.alreadyRead(taken, hidden: hidden), .read(taken))
             case .wish: onChoose(.wish(format), .wished)
             case .await: onChoose(.await(format), .awaited(format))
             }

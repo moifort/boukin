@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// "Prochaines sorties": what the hearted authors announced, as the covers
-/// alone in a rail, the date outlined in each cover's top corner where
-/// "Audio" sits elsewhere, and the author, "B. Sanderson", in its foot. The page leaves it out when
+/// alone in a rail, the date in a calendar leaf in each cover's top corner where
+/// "Audio" sits elsewhere, and the author, "B. Sanderson", in its foot, or
+/// "Annoncé" there while no date is known. The page leaves it out when
 /// nothing is announced. A cover opens what the release opens in Actualités.
 struct FavoriteAuthorReleasesRail: View {
     let releases: [UpcomingRelease]
     let onOpen: (UpcomingRelease) -> Void
-    var calendar: Calendar = .current
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -19,12 +19,17 @@ struct FavoriteAuthorReleasesRail: View {
     }
 
     private func item(_ release: UpcomingRelease) -> PosterRow.Item {
-        let date = release.date.map { NewsShelves.shortDate($0, calendar: calendar) }
-            ?? String(localized: "Annoncé")
-        return PosterRow.Item(
+        PosterRow.Item(
             book: release.cover,
-            label: PosterLabel(caption: Self.person(of: release), cornerTag: date),
+            label: Self.label(of: release),
             open: { onOpen(release) }
+        )
+    }
+
+    static func label(of release: UpcomingRelease) -> PosterLabel {
+        PosterLabel(
+            caption: release.date == nil ? String(localized: "Annoncé") : person(of: release),
+            releaseDate: release.date
         )
     }
 

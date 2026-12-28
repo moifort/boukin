@@ -101,7 +101,7 @@ extension UpcomingRelease {
         id: "saga~red-rising~6", source: .saga, format: .book, title: "Light Bringer",
         authors: ["Pierce Brown"], date: Self.isoDay(daysAhead: 48), coverURL: openLibraryCover(id: 15157697),
         seriesName: "Red Rising", volume: 6, author: pierce, sagaRating: 5, sagaFavorite: true,
-        favoriteAuthor: true
+        favoriteAuthor: true, announcer: "Del Rey"
     )
 
     /// Out lately among what the reader follows: "Sorti".
@@ -131,18 +131,18 @@ extension UpcomingRelease {
             authors: ["Susanna Clarke"], date: isoThisMonth(day: 4), coverURL: openLibraryCover("9781635575637"),
             seriesName: nil, volume: nil,
             author: .init(key: "susanna-clarke", name: "Susanna Clarke", favorite: true, portraitURL: nil),
-            sagaRating: nil, sagaFavorite: false, favoriteAuthor: true
+            sagaRating: nil, sagaFavorite: false, favoriteAuthor: true, announcer: "Bloomsbury"
         ),
         UpcomingRelease(
             id: "saga~berserk~43", source: .saga, format: .manga, title: "Berserk, tome 43",
             authors: ["Kentaro Miura"], date: isoThisMonth(day: 4), coverURL: openLibraryCover(id: 15166261),
             seriesName: "Berserk", volume: 43, author: nil, sagaRating: nil, sagaFavorite: true,
-            favoriteAuthor: true
+            favoriteAuthor: true, announcer: "Glénat"
         ),
         UpcomingRelease(
             id: "awaited~seul-sur-mars", source: .awaited, format: .audiobook, title: "Seul sur Mars",
             authors: ["Andy Weir"], date: isoThisMonth(day: 20), coverURL: openLibraryCover("9780553418026"),
-            seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false
+            seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false, announcer: "Lizzie"
         ),
         UpcomingRelease(
             id: "saga~expanse~10", source: .saga, format: .book, title: "The Expanse, tome 10",
@@ -173,7 +173,8 @@ extension UpcomingRelease {
         UpcomingRelease(
             id: "awaited~fourth-wing-4", source: .awaited, format: .book, title: "Fourth Wing, tome 4",
             authors: ["Rebecca Yarros"], date: isoDay(daysAhead: 14), coverURL: openLibraryCover("9781649374042"),
-            seriesName: "Fourth Wing", volume: 4, author: nil, sagaRating: nil, sagaFavorite: false
+            seriesName: "Fourth Wing", volume: 4, author: nil, sagaRating: nil, sagaFavorite: false,
+            announcer: "Hugo Roman"
         ),
         UpcomingRelease(
             id: "awaited~terminus-etoiles", source: .awaited, format: .audiobook, title: "Terminus Étoiles",

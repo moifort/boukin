@@ -31,8 +31,12 @@ final class AuthorWorkViewModel {
     private let describer: ReleaseDescriber
 
     /// The work as the rail drew it, then as the server described it.
-    var shown: Book { describer.release.book(id: "work-\(work.id)") }
-    var storeURL: URL? { describer.release.storeURL }
+    var shown: Book {
+        var book = describer.release.book(id: "work-\(work.id)")
+        if book.format == .book, let drawn = work.drawnFormat { book.format = drawn }
+        return book
+    }
+    var store: UnownedBookStore? { describer.release.store }
     /// The day of a work announced or just out; nil for one out for long.
     var releaseDate: String? { describer.release.date }
     /// Whether it is still to come: its store takes a preorder.
@@ -69,6 +73,8 @@ final class AuthorWorkViewModel {
     /// takes back.
     private var bookAdded: String?
     private var wishId: String?
+    /// The edition awaited from here, which its capsule pressed again gives up.
+    private var awaitedId: String?
     /// Whether something was added from here: the author's page reloads on
     /// the way back, the work then off its rail.
     private(set) var changedLibrary = false
@@ -89,15 +95,18 @@ final class AuthorWorkViewModel {
     }
 
     /// "+": on the pile or among the books read, in the format of the menu's
-    /// section; "Ajouter aux envies" wishes it in that format.
-    func add(_ addition: UnownedBookAddition, _ format: BookFormat) async {
+    /// section, kept from friends when `hidden`; "Ajouter aux envies" wishes
+    /// it in that format.
+    func add(_ addition: UnownedBookAddition, _ format: BookFormat, hidden: Bool) async {
         if addition == .wishlist {
             await wish(in: format)
             return
         }
         let isAudio = format == .audiobook
         do {
-            bookAdded = try await client.addSuggestion(draft(status: addition == .read ? .read : .toRead, format: format))
+            var draft = draft(status: addition == .read ? .read : .toRead, format: format)
+            draft.hidden = hidden
+            bookAdded = try await client.addSuggestion(draft)
             changedLibrary = true
             withAnimation(.snappy) { taken = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio) }
         } catch {
@@ -105,9 +114,22 @@ final class AuthorWorkViewModel {
         }
     }
 
-    /// The capsule pressed again: the book leaves the shelf.
+    /// Awaits the book's edition in the app's language, in a format.
+    func awaitEdition(_ format: ReleaseFormat) async {
+        do {
+            awaitedId = try await client.awaitEdition(draft(status: .toRead, format: ownFormat), format, wishOrigin).id
+            withAnimation(.snappy) { taken = .awaited(format) }
+        } catch {
+            refused(error)
+        }
+    }
+
+    /// The capsule pressed again: the book leaves the shelf, or the edition
+    /// is no longer awaited.
     func undoAdd() async {
         do {
+            if let awaitedId { try await client.stopAwaiting(awaitedId) }
+            awaitedId = nil
             if let bookAdded { try await client.deleteBook(bookAdded) }
             bookAdded = nil
             withAnimation(.snappy) { taken = nil }

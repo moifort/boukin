@@ -2,6 +2,7 @@ import type { AudibleAsin } from '~/domain/audible/types'
 import { bibliographyIn } from '~/domain/author/business-rules'
 import { AuthorQuery } from '~/domain/author/query'
 import type { AuthorKey } from '~/domain/author/types'
+import { releaseOnAudible } from '~/domain/awaited-edition/business-rules'
 import {
   isbnCoversOf,
   isImageAt,
@@ -55,6 +56,7 @@ import { type Language, SUPPORTED_LANGUAGES } from '~/domain/shared/language'
 import { BookTitle } from '~/domain/shared/primitives'
 import { todayOf } from '~/domain/shared/release-date'
 import type { BookTitle as BookTitleValue, UserId } from '~/domain/shared/types'
+import { UserQuery } from '~/domain/user/query'
 import { createLogger } from '~/system/logger'
 import { optionally } from '~/utils/input'
 import { slugify } from '~/utils/slug'
@@ -84,7 +86,8 @@ export namespace ReleaseUseCase {
     const kept = keptDescriptionOf(release, seed, appLanguage)
     if (release && kept && isDescriptionFresh(kept, now, seed.releasedOn))
       return { release, described: false }
-    const edition = seed.language
+    // An edition once found names no language of its own: the one it was sought in.
+    const edition = seed.language ?? identity.language
     const [described, heard, coverServed] = await Promise.all([
       ScanUseCase.describeShown(userId, releaseEditionOf(seed), appLanguage, {
         watchedIsbn13: seed.isbn13,
@@ -280,7 +283,10 @@ export namespace ReleaseUseCase {
   ): Promise<ReleaseView | DescribeRefusal> => {
     const told = await describeTelling(userId, identity, shown.seed, appLanguage, now)
     if (typeof told === 'string' || 'failed' in told) return told
-    return releaseViewOf(shown, told.release, appLanguage, now)
+    // Described as it was found, for every reader, then shown as this one wants it.
+    const audibleOnly = await UserQuery.isAudibleOnly(userId)
+    const view = releaseViewOf(shown, told.release, appLanguage, now)
+    return audibleOnly ? releaseOnAudible(view, todayOf(now)) : view
   }
 
   /** The covers a reader may pick for a release, the one drawn now first:

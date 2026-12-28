@@ -163,7 +163,7 @@ private fun PileMosaicCell(entry: PileShelfEntry) {
     var width by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clipToBounds().onSizeChanged { width = with(density) { it.width.toDp() } }) {
-        if (width > 0.dp) BookCover(entry.book, width, showsFormatBadge = false, cornerRadius = 0.dp)
+        if (width > 0.dp) BookCover(entry.book, width, showsAudioTag = false, cornerRadius = 0.dp)
         val caption = entry.footCaption
         if (caption.isNotEmpty()) CoverFoot(entry.book.coverURL, caption, Modifier.align(Alignment.BottomCenter))
     }

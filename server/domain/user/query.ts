@@ -14,6 +14,7 @@ export namespace UserQuery {
       onboardingCompletedAt: profile?.onboardingCompletedAt,
       avatar: profile?.avatar,
       dismissedPrompts: profile?.dismissedPrompts ?? [],
+      audibleOnly: profile?.audibleOnly ?? false,
     }
   }
 
@@ -22,6 +23,26 @@ export namespace UserQuery {
    *  none. */
   export const languageOf = async (userId: UserId): Promise<Language | undefined> =>
     (await repository.findProfile(userId))?.language
+
+  /** Whether the reader wants a recording said out only once Audible sells it.
+   *  The profile's read, shared by the whole request. */
+  export const isAudibleOnly = async (userId: UserId): Promise<boolean> =>
+    (await repository.findProfile(userId))?.audibleOnly ?? false
+
+  /** The language and the Audible choice of these readers, in one getAll, for a
+   *  scheduled pass that needs both. */
+  export const alertChoicesOf = async (
+    userIds: readonly UserId[],
+  ): Promise<Map<UserId, { language?: Language; audibleOnly: boolean }>> =>
+    new Map(
+      (await repository.findProfiles([...new Set(userIds)])).map((profile) => [
+        profile.userId,
+        {
+          ...(profile.language ? { language: profile.language } : {}),
+          audibleOnly: profile.audibleOnly ?? false,
+        },
+      ]),
+    )
 
   /** The languages of these readers, in one getAll, by user: what a scheduled
    *  pass writes to each of them in. A reader whose profile holds none is

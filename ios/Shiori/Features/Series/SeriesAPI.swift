@@ -97,11 +97,14 @@ enum SeriesAPI {
     /// reader's account, filed under the saga at its number in the edition
     /// `seriesId` names, on the pile. Throws `NOT_FOUND` when Audible sells no
     /// recording of it and `AUDIBLE_NOT_CONNECTED` without an account.
-    static func addAudibleVolume(seriesId: String, volume: Int) async throws -> Book {
+    /// `hidden`: kept from friends from its first write.
+    static func addAudibleVolume(seriesId: String, volume: Int, hidden: Bool) async throws -> Book {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             concerning: .series(id: seriesId),
-            mutation: ShioriGraphQL.AddAudibleSeriesVolumeMutation(seriesId: seriesId, volume: volume)
+            mutation: ShioriGraphQL.AddAudibleSeriesVolumeMutation(
+                seriesId: seriesId, volume: volume, hidden: .some(hidden)
+            )
         )
         return data.addAudibleSeriesVolume.fragments.bookDetail.asBook
     }

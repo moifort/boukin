@@ -29,7 +29,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
@@ -47,7 +46,6 @@ import com.polyforms.shiori.shared.account.AccountAvatar
 import androidx.compose.runtime.key
 import com.polyforms.shiori.features.friends.components.organisms.FriendBookAddMenu
 import com.polyforms.shiori.shared.components.molecules.EditionWatch
-import com.polyforms.shiori.shared.components.styles.glassOnDark
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.shape.CircleShape
@@ -102,7 +100,7 @@ sealed interface FriendBookAction {
     /** The page of whichever friend speaks among the comments. */
     data class OpenCommenter(val opinion: FriendOpinion) : FriendBookAction
     data class StopAwaiting(val edition: AwaitedEdition) : FriendBookAction
-    data class Add(val status: CopiedStatus, val format: BookFormat) : FriendBookAction
+    data class Add(val status: CopiedStatus, val format: BookFormat, val hidden: Boolean) : FriendBookAction
     data class AwaitEdition(val format: ReleaseFormat) : FriendBookAction
     /** Onto the reader's wishlist, in the format chosen. */
     data class Wish(val format: ReleaseFormat) : FriendBookAction
@@ -161,10 +159,11 @@ fun FriendBookPage(
                     formats,
                     owned,
                     awaitable,
-                    onAdd = { status, format -> act(FriendBookAction.Add(status, format)) },
+                    onAdd = { status, format, hidden -> act(FriendBookAction.Add(status, format, hidden)) },
                     onAwait = { act(FriendBookAction.AwaitEdition(it)) },
                     wished = wished,
                     onWish = { format -> act(FriendBookAction.Wish(format)) },
+                    language = book.language,
                     watch = EditionWatch(awaitFormats, awaited.map { it.format }.toSet()),
                     onStopAwaiting = { format -> awaited.firstOrNull { it.format == format }?.let { act(FriendBookAction.StopAwaiting(it)) } },
                 )

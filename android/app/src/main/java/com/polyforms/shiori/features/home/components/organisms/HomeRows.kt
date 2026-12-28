@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -55,6 +54,7 @@ import com.polyforms.shiori.shared.book.PosterCover
 import com.polyforms.shiori.shared.book.PosterLabel
 import com.polyforms.shiori.shared.book.BookContextMenuBox
 import com.polyforms.shiori.shared.components.atoms.CoverTags
+import com.polyforms.shiori.shared.components.atoms.SizedForCover
 import com.polyforms.shiori.shared.components.atoms.ProgressBar
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import com.polyforms.shiori.shared.components.styles.Shiori
@@ -108,7 +108,7 @@ fun PosterRow(
     fun Poster(item: PosterRowItem) {
         val open = { item.tap(onOpen) }
         val drop = item.dropWished ?: onDropWished?.let { drop -> { drop(item.book) } }
-        val description = listOfNotNull(item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.tag).joinToString(", ")
+        val description = listOfNotNull(item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.label.releaseDate?.let(ReleaseDateText::phrase), item.tag).filter { it.isNotBlank() }.joinToString(", ")
 
         @Composable
         fun Cover() {
@@ -172,7 +172,7 @@ fun CoverRow(items: List<CoverRowItem>, modifier: Modifier = Modifier, coverWidt
     ) {
         items(items, key = { it.id }) { item ->
             Column(Modifier.plainClickable { onOpen(item.book) }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                BookCover(item.book, coverWidth, formatBadgeSize = 18.dp)
+                BookCover(item.book, coverWidth)
                 Column(Modifier.width(coverWidth), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         item.book.title,
@@ -296,9 +296,9 @@ fun SeriesShowCard(
             )
         }
         if (releaseDate != null) {
-            Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { ReleaseDateBadge(releaseDate, onGlass = true) }
+            Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { ReleaseDateBadge(releaseDate, onGlass = true, isOnCover = true) }
         } else {
-            Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { CoverTags(series.language, series.isAudio) }
+            Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { SizedForCover { CoverTags(series.language, series.isAudio) } }
         }
     }
 }

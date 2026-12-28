@@ -48,7 +48,9 @@ name: Livres pris et souhaités chez l'ami B
     element: "Terminés récemment"
     direction: DOWN
     centerElement: true
-- tapOn: "Terminés récemment"
+- tapOn:
+    text: "Terminés récemment"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre) [0-9]{4}"
     timeout: 15000

@@ -84,7 +84,7 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
             is NewsAction.Reconsider -> viewModel.reconsider(action.card)
             is NewsAction.Hide -> viewModel.setHidden(true, action.card)
             is NewsAction.Undo -> viewModel.undo(action.card, action.isWished)
-            is NewsAction.Add -> viewModel.add(action.card, action.status, action.format)
+            is NewsAction.Add -> viewModel.add(action.card, action.status, action.format, action.hidden)
             is NewsAction.AwaitEdition -> viewModel.awaitEdition(action.card, action.format)
             is NewsAction.OpenLibrary -> navigator.push { LibraryDestinationScreen(action.destination) }
             is NewsAction.OpenPerson -> when (val target = action.target) {

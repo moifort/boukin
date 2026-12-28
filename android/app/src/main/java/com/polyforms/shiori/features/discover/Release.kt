@@ -60,6 +60,16 @@ data class Release(
     val coverURL: String? = null,
     /** Where to get it: the recording on Audible, the printed edition on Amazon. */
     val storeURL: String? = null,
+    /**
+     * Where to get it while neither of the two sells it: another platform, or its publisher's site.
+     * Null when they do, and when no page is known.
+     */
+    val seller: Seller? = null,
+    /**
+     * Who announces it while it is to come: the platform for a recording, the publishing house for a
+     * book. Null once out, and when nobody is known.
+     */
+    val announcer: String? = null,
     /** Its saga, when the server knows which: a volume announced. */
     val series: SeriesMembership? = null,
     val publisher: String? = null,
@@ -73,6 +83,10 @@ data class Release(
     /** Whether its page's description is kept and fresh; false, opening its page asks for it. */
     val described: Boolean = false,
 ) {
+    /** Who sells it when neither Audible nor Amazon does, and its page there. */
+    @Serializable
+    data class Seller(val name: String, val url: String)
+
     /** Drawn as the shelves draw a book, on its tile and on its page alike. A recording says no medium. */
     fun book(id: String): Book = Book(
         id = id,
@@ -155,6 +169,8 @@ val ReleaseFields.asRelease: Release
         isbn13 = isbn13,
         coverURL = coverUrl,
         storeURL = storeUrl?.storeProductPage,
+        seller = seller?.let { Release.Seller(it.name, it.url) },
+        announcer = announcer,
         series = series?.let { series -> series.seriesId?.let { SeriesMembership(it, series.name, series.volume, VolumeKind.MAIN) } },
         publisher = publisher,
         firstPublishedIn = firstPublishedIn,

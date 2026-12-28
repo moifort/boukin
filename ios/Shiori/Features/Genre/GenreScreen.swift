@@ -76,7 +76,7 @@ struct GenreScreen: View {
         switch action {
         case let .open(card):
             if case let .acclaimed(book) = card { destination = .popular(book) }
-        case let .add(card, status, format): await cards.add(card, status, as: format)
+        case let .add(card, status, format, hidden): await cards.add(card, status, as: format, hidden: hidden)
         case let .awaitEdition(card, format): await cards.awaitEdition(card, format)
         case let .wish(card, format): await cards.wish(card, as: format)
         case let .unwish(card): await cards.unwish(card)

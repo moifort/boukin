@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.BookFormat
@@ -86,7 +87,7 @@ class ScanWantedTest {
     fun previousWishesStayActionableByFormatButLocalWishesStayDisabled() {
         val sections = AddMenuSection.of(emptyList(), listOf(ReleaseFormat.BOOK), listOf(audio))
         val choices = mutableListOf<AddMenuRow>()
-        val items = addMenuEntries(sections, wanted = ReleaseFormat.entries.toSet()) { row, _ ->
+        val items = addMenuEntries(sections, HiddenTick(false) {}, wanted = ReleaseFormat.entries.toSet()) { row, _ ->
             choices.add(row)
         }.filterIsInstance<MenuEntry.Item>()
         assertEquals(2, items.size)
@@ -97,7 +98,7 @@ class ScanWantedTest {
             it.action()
         }
         assertEquals(listOf(AddMenuRow.WISH, AddMenuRow.AWAIT), choices)
-        val local = addMenuEntries(sections, wished = setOf(ReleaseFormat.BOOK), wanted = setOf(ReleaseFormat.BOOK)) { _, _ -> }
+        val local = addMenuEntries(sections, HiddenTick(false) {}, wished = setOf(ReleaseFormat.BOOK), wanted = setOf(ReleaseFormat.BOOK)) { _, _ -> }
             .filterIsInstance<MenuEntry.Item>()
         assertFalse(local.first().enabled)
         assertNull(local.first().subtitle)

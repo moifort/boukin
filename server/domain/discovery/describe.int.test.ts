@@ -325,8 +325,8 @@ describe('a saga’s volume announced', () => {
     expect(again).toMatchObject({ coverUrl: 'https://m.media-amazon.com/carl4.jpg' })
     expect(asked).toHaveLength(1)
     expect(searchedAudible).toEqual(['Carl 3'])
-    // The watch, the catalogue, the release.
-    expect(fake.docReads - docReads).toBe(3)
+    // The watch, the catalogue, the release, the profile.
+    expect(fake.docReads - docReads).toBe(4)
     expect(fake.queryReads - queryReads).toBe(0)
     expect(fake.docWrites - writes).toBe(0)
     expect(await DiscoveryQuery.libraryChange(other)).toBeUndefined()
@@ -389,8 +389,8 @@ describe('a saga’s volume announced', () => {
 
     expect(again).toMatchObject({ described: true })
     expect((again as { describedCoverUrl?: string }).describedCoverUrl).toBeUndefined()
-    // The watch and the release: no catalogue.
-    expect(fake.docReads - docReads).toBe(2)
+    // The watch, the release and the profile: no catalogue.
+    expect(fake.docReads - docReads).toBe(3)
     expect(fake.queryReads - queryReads).toBe(0)
   })
 

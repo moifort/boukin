@@ -70,6 +70,15 @@ export type Release = {
   translation?: TranslationLookup
 }
 
+/** The watch fields an awaited-edition list needs to build its views, stored
+ *  together in `edition-watches/current` so multi-edition screens read one
+ *  compact document instead of dozens to hundreds of individual `releases`. */
+export type WatchSummary = {
+  checkedAt: Date
+  found?: FoundEdition
+  foundAt?: Date
+}
+
 /** The book as a catalogue lists it in a reader's language: the title its
  *  translation was published under, the cover of one of its printings, and
  *  the name its saga carries in that language. */

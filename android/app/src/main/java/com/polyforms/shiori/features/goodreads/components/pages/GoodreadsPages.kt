@@ -119,7 +119,7 @@ fun GoodreadsMosaic(books: List<Book>, height: Dp = 400.dp) {
             repeat(4) { row ->
                 Row(Modifier.offset(x = if (row % 2 == 0) (-40).dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     repeat(8) { column ->
-                        if (books.isNotEmpty()) BookCover(books[(row * 5 + column) % books.size], width = 78.dp, showsFormatBadge = false)
+                        if (books.isNotEmpty()) BookCover(books[(row * 5 + column) % books.size], width = 78.dp, showsAudioTag = false)
                     }
                 }
             }
@@ -404,7 +404,7 @@ fun GoodreadsBooksPage(preview: GoodreadsPreview, choices: GoodreadsChoices, fil
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(Symbol(if (row.verdict != GoodreadsVerdict.HELD && ticked) "checkmark.circle.fill" else "circle"), null, Modifier.size(24.dp), tint = colors.label)
-                    BookCover(row.heldCover ?: row.cover, width = 32.dp, showsFormatBadge = false)
+                    BookCover(row.heldCover ?: row.cover, width = 32.dp, showsAudioTag = false)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (row.verdict == GoodreadsVerdict.UNCERTAIN && !ticked) {
                             Text(L("Peut-être déjà chez vous"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.Medium), color = colors.orange)
@@ -441,7 +441,7 @@ fun GoodreadsSameBookSheetContent(row: GoodreadsRow, onSame: () -> Unit, onDiffe
             listOf(Triple(L("Dans Boukin"), row.heldCover ?: row.cover, row.heldTitle ?: row.title), Triple(L("Sur Goodreads"), row.cover, row.title)).forEach { (label, book, title) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(label, style = Shiori.type.footnote, color = colors.secondaryLabel)
-                    BookCover(book, width = 96.dp, showsFormatBadge = false)
+                    BookCover(book, width = 96.dp, showsAudioTag = false)
                     Text(title, style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = colors.label, textAlign = TextAlign.Center)
                     Text(book.authors.firstOrNull().orEmpty(), style = Shiori.type.footnote, color = colors.secondaryLabel)
                 }
@@ -462,7 +462,7 @@ fun GoodreadsSameBookSheetContent(row: GoodreadsRow, onSame: () -> Unit, onDiffe
 fun GoodreadsProgressPage(covers: List<Book>, done: Int, total: Int, progress: Float) {
     Column(Modifier.fillMaxSize().background(Shiori.colors.background).padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Row(horizontalArrangement = Arrangement.spacedBy((-22).dp)) {
-            covers.take(5).forEachIndexed { index, book -> BookCover(book, width = 70.dp, showsFormatBadge = false, modifier = Modifier.rotate((index - 2) * 6f)) }
+            covers.take(5).forEachIndexed { index, book -> BookCover(book, width = 70.dp, showsAudioTag = false, modifier = Modifier.rotate((index - 2) * 6f)) }
         }
         Text(L("%lld sur %lld", done, total), style = Shiori.type.largeTitle, color = Shiori.colors.label, modifier = Modifier.padding(top = 36.dp))
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), color = Shiori.colors.label, trackColor = Shiori.colors.tertiaryFill)

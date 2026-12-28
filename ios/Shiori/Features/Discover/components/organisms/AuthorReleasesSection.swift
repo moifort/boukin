@@ -11,7 +11,7 @@ import SwiftUI
 struct AuthorReleasesSection: View {
     let releases: AuthorReleases
     let author: String
-    /// The author heard: the covers carry the headphones.
+    /// The author heard: the covers carry the "Audio" tag.
     let isAudio: Bool
     let onOpenAwaited: (AwaitedEdition) -> Void
     let onStopAwaiting: (AwaitedEdition) -> Void

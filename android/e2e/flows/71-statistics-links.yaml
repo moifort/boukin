@@ -41,7 +41,9 @@ name: Statistiques, pile et livre d'une année
     element: "The Unselected Journals of Emma M\\. Lion, Vol\\. 5"
     direction: DOWN
     centerElement: true
-- tapOn: "The Unselected Journals of Emma M\\. Lion, Vol\\. 5"
+- tapOn:
+    text: "The Unselected Journals of Emma M\\. Lion, Vol\\. 5"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Plus d'actions"
     timeout: 15000
@@ -59,7 +61,9 @@ name: Statistiques, pile et livre d'une année
 - extendedWaitUntil:
     visible: "Bel-Ami.*"
     timeout: 15000
-- tapOn: "Bel-Ami.*"
+- tapOn:
+    text: "Bel-Ami.*"
+    retryTapIfNoChange: true
 - tapOn: "Plus d'actions"
 - tapOn: "Supprimer"
 - runFlow:

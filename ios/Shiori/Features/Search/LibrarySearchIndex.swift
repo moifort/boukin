@@ -70,8 +70,9 @@ final class LibrarySearchIndex {
     /// before drawing its first results.
     func loadFromDisk() async {
         guard !isReady, let cache else { return }
+        let asked = generation
         let stored = await Task.detached { cache.read() }.value
-        guard let stored, !isReady else { return }
+        guard let stored, !isReady, asked == generation else { return }
         await take(stored.books, fetchedAt: stored.fetchedAt)
     }
 
@@ -82,10 +83,16 @@ final class LibrarySearchIndex {
         let old = fetchedAt.map { now().timeIntervalSince($0) > Self.freshFor } ?? true
         guard !isReady || stale || old else { return }
         if let refreshing { return await refreshing.value }
-        let task = Task { await refresh() }
+        let asked = generation
+        let task = Task {
+            await refresh(asked: asked)
+            // Cleared here: whoever waits on the task may resume before the
+            // one that started it. After a `forget`, the task under way is the
+            // next account's.
+            if asked == generation { refreshing = nil }
+        }
         refreshing = task
         await task.value
-        refreshing = nil
     }
 
     /// Mark the index out of date: the next opening fetches it again.
@@ -96,6 +103,9 @@ final class LibrarySearchIndex {
     /// Whoever signs in next must not search this account's books.
     func forget() {
         refreshing?.cancel()
+        // The next account asks for its own: joining this one, it would wait
+        // for an answer that is dropped.
+        refreshing = nil
         generation += 1
         entries = []
         isReady = false
@@ -104,14 +114,14 @@ final class LibrarySearchIndex {
         stale = false
     }
 
-    private func refresh() async {
+    private func refresh(asked: Int) async {
+        guard asked == generation else { return }
         stale = false
-        let asked = generation
         do {
             let books = try await client.index()
             guard asked == generation else { return }
             let fetched = now()
-            await take(books, fetchedAt: fetched)
+            guard await take(books, fetchedAt: fetched) else { return }
             failed = false
             if let cache {
                 let stored = Stored(books: books, fetchedAt: fetched)
@@ -126,11 +136,16 @@ final class LibrarySearchIndex {
         }
     }
 
-    /// Normalizing thousands of titles is kept off the main thread.
-    private func take(_ books: [Book], fetchedAt: Date) async {
+    /// Normalizing thousands of titles is kept off the main thread. Answers
+    /// whether they were taken: not when the account signed out meanwhile.
+    @discardableResult
+    private func take(_ books: [Book], fetchedAt: Date) async -> Bool {
+        let asked = generation
         let built = await Task.detached { books.map(SearchEntry.init) }.value
+        guard asked == generation else { return false }
         entries = built
         self.fetchedAt = fetchedAt
         isReady = true
+        return true
     }
 }

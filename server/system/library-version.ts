@@ -26,6 +26,10 @@ export type StoredUserDoc = Record<string, unknown> & {
   libraryVersion?: string
   /** The `libraryVersion` the reader's library snapshot holds, if any. */
   librarySnapshotVersion?: string
+  /** Version token stamped on every write to `awaited-editions` for this reader. */
+  awaitedVersion?: string
+  /** The `awaitedVersion` the reader's awaited-editions snapshot holds, if any. */
+  awaitedSnapshotVersion?: string
 }
 
 const userDocs = () => db().collection('users').withConverter(genericDataConverter<StoredUserDoc>())
@@ -67,6 +71,12 @@ export const reviseUserDocCache = <T extends StoredUserDoc>(
  *  no book write has stamped one yet. Shares the request's profile read. */
 export const readLibraryVersion = async (userId: UserId): Promise<string | undefined> =>
   (await readUserDoc(userId))?.libraryVersion
+
+/** The current awaited-editions version stored on `users/{userId}`, or
+ *  undefined when no awaited-edition write has stamped one yet. Shares the
+ *  request's profile read. */
+export const readAwaitedVersion = async (userId: UserId): Promise<string | undefined> =>
+  (await readUserDoc(userId))?.awaitedVersion
 
 /** A fresh, globally unique version token: no two writes on any instance ever
  *  collide, avoiding clock-skew and same-millisecond hazards. */
@@ -144,6 +154,47 @@ export const bumpLibraryVersions = async (
     const batch = firestore.batch()
     for (const userId of slice) {
       batch.set(collection.doc(userId), { libraryVersion: version }, { merge: true })
+    }
+    await batch.commit()
+  }
+}
+
+/** Stamp `users/{userId}.awaitedVersion` inside an existing batch, preserving
+ *  every other field on the document. */
+export const enlistAwaitedVersionStamp = (
+  userId: UserId,
+  batch: WriteBatch,
+  version: string = newLibraryVersion(),
+): string => {
+  batch.set(userDocs().doc(userId), { awaitedVersion: version }, { merge: true })
+  evictUserDocCache(userId)
+  return version
+}
+
+/** Stamp `users/{userId}.awaitedVersion` inside an existing transaction,
+ *  preserving every other field on the document. */
+export const stampAwaitedVersionInTransaction = (
+  userId: UserId,
+  version: string,
+  transaction: Transaction,
+): void => {
+  transaction.set(userDocs().doc(userId), { awaitedVersion: version }, { merge: true })
+}
+
+/** Bump `awaitedVersion` for every listed reader after a migration wrote
+ *  directly to `awaited-editions`. */
+export const bumpAwaitedVersions = async (
+  firestore: Firestore,
+  userIds: Iterable<string>,
+): Promise<void> => {
+  const unique = [...new Set(userIds)].filter((id) => id.length > 0)
+  if (unique.length === 0) return
+  const version = newLibraryVersion()
+  const collection = firestore.collection('users')
+  for (const slice of chunk(unique, BATCH_LIMIT)) {
+    const batch = firestore.batch()
+    for (const userId of slice) {
+      batch.set(collection.doc(userId), { awaitedVersion: version }, { merge: true })
     }
     await batch.commit()
   }

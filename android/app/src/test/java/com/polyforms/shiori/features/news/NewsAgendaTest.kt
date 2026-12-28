@@ -41,6 +41,11 @@ class NewsAgendaTest {
         val shelves = NewsShelves.of(emptyList(), emptyList(), listOf(second, voice, first), today = day("2026-04-30"))
         assertEquals(listOf(NewsCard.Upcoming(first)), shelves.upcoming.map { it.card })
         assertEquals("", shelves.upcoming.single().caption)
+        // Who announces it in the foot, once its day is in the corner; "Annoncé" stands without one.
+        val named = NewsShelves.of(emptyList(), emptyList(), listOf(first.copy(announcer = "Bragelonne")), today = day("2026-04-30"))
+        assertEquals("Bragelonne", named.upcoming.single().caption)
+        val undated = NewsShelves.of(emptyList(), emptyList(), listOf(first.copy(date = null, announcer = "Lizzie")), today = day("2026-04-30"))
+        assertEquals("Annoncé", undated.upcoming.single().caption)
     }
 
     @Test

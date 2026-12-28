@@ -72,11 +72,15 @@ jobs:
           E2E_READY: ${{ steps.e2e.outputs.ready }}
         run: |
           set -euo pipefail
-          tasks=(:app:lintDebug :app:testDebugUnitTest :app:assembleDebug)
+          tasks=(:app:lintDebug :app:testDebugUnitTest)
           if [ "$E2E_READY" = "true" ]; then
             tasks+=(:app:assembleE2e)
+          else
+            tasks+=(:app:assembleDebug)
           fi
-          ./gradlew "${tasks[@]}"
+          ./gradlew "${tasks[@]}" \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
+            -Pandroid.experimental.runLintInProcess=true
       - name: Keep the test APK
         if: steps.e2e.outputs.ready == 'true'
         uses: actions/upload-artifact@v7

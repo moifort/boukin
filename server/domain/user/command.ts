@@ -70,6 +70,18 @@ export namespace UserCommand {
     return revised ?? ('no-profile' as const)
   }
 
+  // Say a recording out only once Audible sells it, or once any store does.
+  // Kept on the profile so it holds on every device and for the scheduled passes.
+  export const chooseAudibleOnly = async (
+    userId: UserId,
+    enabled: boolean,
+  ): Promise<UserProfile | 'no-profile'> => {
+    const revised = await repository.reviseProfile(userId, ({ audibleOnly: _previous, ...rest }) =>
+      enabled ? { ...rest, audibleOnly: true } : rest,
+    )
+    return revised ?? ('no-profile' as const)
+  }
+
   // Erase the account's profile (account deletion).
   export const deleteProfile = async (userId: UserId) => {
     await repository.removeProfile(userId)

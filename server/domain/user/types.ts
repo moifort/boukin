@@ -156,6 +156,9 @@ export type UserProfile = {
    *  on a profile written before it and not migrated yet: it takes the app's
    *  at its next launch. */
   language?: Language
+  /** Set when the reader wants a recording said out only once Audible sells
+   *  it. Absent, one out in any store is. */
+  audibleOnly?: true
 }
 
 // The signed-in user's identity and onboarding state — every field but the id is
@@ -166,4 +169,5 @@ export type MeView = {
   onboardingCompletedAt?: Date
   avatar?: Avatar
   dismissedPrompts: HomePrompt[]
+  audibleOnly: boolean
 }

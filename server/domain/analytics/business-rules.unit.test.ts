@@ -936,7 +936,7 @@ describe('building the view', () => {
     expect(view.reading[0]?.rating).toBeUndefined()
   })
 
-  test('tells a recording from a book on every card, so its cover carries the headphones', () => {
+  test('tells a recording from a book on every card, so its cover carries the "Audio" tag', () => {
     const view = analyticsViewOf({
       userId: reader,
       timeZone: paris,

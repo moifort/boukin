@@ -7,7 +7,7 @@ extension DiscoveryVolume {
         volume.date.map(ReleaseDateText.short) ?? String(localized: "Annoncé")
     }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording's
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording's
     /// cover: on its tile and on its page alike.
     var cover: Book { book(of: volume.release) }
 
@@ -17,7 +17,11 @@ extension DiscoveryVolume {
     /// A release of this volume as drawn: the list's, or the server's answer
     /// once its page described it.
     func book(of release: Release) -> Book {
-        release.book(id: "release-\(saga.series.id)-\(volume.number)")
+        var book = release.book(id: "release-\(saga.series.id)-\(volume.number)")
+        // The release watch only tells a book from a recording: the saga says
+        // when its volumes are drawn.
+        if book.format == .book { book.format = saga.series.format }
+        return book
     }
 
     /// What adding it to the pile sends: the page as shown, described or

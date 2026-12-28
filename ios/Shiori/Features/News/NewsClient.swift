@@ -12,7 +12,8 @@ struct NewsClient: Sendable {
     /// A friend's book onto the reader's pile or among the books read, in the
     /// format they take it in.
     /// Answers the reader's new book's id, which its capsule takes back.
-    var addFriendBook: @Sendable (_ friendId: String, _ bookId: String, CopiedStatus, BookFormat) async throws -> String
+    /// `hidden`: kept from the reader's own friends from its first write.
+    var addFriendBook: @Sendable (_ friendId: String, _ bookId: String, CopiedStatus, BookFormat, _ hidden: Bool) async throws -> String
     /// A friend's book onto the wish list; answers the wish's id, which a
     /// second tap on the wished "Envies" takes back.
     var wishFriendBook: @Sendable (_ friendId: String, _ bookId: String, _ format: ReleaseFormat) async throws -> String
@@ -71,8 +72,8 @@ extension NewsClient {
         upcoming: { try await NewsAPI.upcoming() },
         yearReleases: { try await NewsAPI.yearReleases() },
         narratorNews: { try await NewsAPI.narratorNews() },
-        addFriendBook: { friendId, bookId, status, format in
-            try await FriendsAPI.addBook(friendId: friendId, bookId: bookId, status: status, format: format)
+        addFriendBook: { friendId, bookId, status, format, hidden in
+            try await FriendsAPI.addBook(friendId: friendId, bookId: bookId, status: status, format: format, hidden: hidden)
         },
         wishFriendBook: { friendId, bookId, format in
             try await WishlistAPI.wish(friendId: friendId, bookId: bookId, format: format).id
@@ -116,7 +117,7 @@ extension NewsClient {
         upcoming: { UpcomingRelease.previews },
         yearReleases: { UpcomingRelease.previews },
         narratorNews: { [.preview] },
-        addFriendBook: { _, _, _, _ in "preview-book" },
+        addFriendBook: { _, _, _, _, _ in "preview-book" },
         wishFriendBook: { _, _, _ in "preview-wish" },
         awaitFriendBook: { _, _, _ in "preview-edition" },
         addReleased: { _ in "preview-book" },

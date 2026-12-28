@@ -119,6 +119,7 @@ fragment UpcomingReleaseFields on UpcomingRelease {
   sagaFavorite
   narrator
   language
+  announcer
 }
 
 # The recordings the narrators the reader follows lent their voice to lately.

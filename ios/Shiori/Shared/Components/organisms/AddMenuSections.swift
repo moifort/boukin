@@ -33,19 +33,33 @@ struct AddMenuSection: Identifiable, Equatable {
     /// `takesEveryFormat`: where the menu takes the book in any format, each
     /// section offers its own "À lire" / "Déjà lu" or "À écouter" /
     /// "Déjà écouté", the edition out or not (the user's word of 2026-12-11).
+    /// `language`: the book's. A recording joins the wish list in the app's
+    /// language, always: a wish would keep the facts of the book shown, so
+    /// the recording of a book in another language is awaited instead,
+    /// whatever the caller offers — out already, it is there at once. Nil
+    /// where the server settled it, or for a page about one recording.
     static func of(
         taken: [BookFormat],
         wishable: [ReleaseFormat],
         awaitable: [ReleaseFormat],
-        takesEveryFormat: Bool = false
+        takesEveryFormat: Bool = false,
+        language: BookLanguage? = nil,
+        app: BookLanguage? = BookLanguage.app
     ) -> [AddMenuSection] {
-        ReleaseFormat.allCases.compactMap { format in
+        let isForeign = language.map { $0 != app } ?? false
+        // The server awaits no recording of a drawn story.
+        let isDrawn = taken.contains(where: \.isDrawn)
+        return ReleaseFormat.allCases.compactMap { format in
             var section = AddMenuSection(
                 format: format,
                 taken: taken.first { ($0 == .audiobook) == (format == .audiobook) },
                 wishes: wishable.contains(format),
                 awaits: awaitable.contains(format)
             )
+            if isForeign, format == .audiobook, section.wishes {
+                section.wishes = false
+                section.awaits = !isDrawn
+            }
             guard section.taken != nil || section.wishes || section.awaits else { return nil }
             if takesEveryFormat, section.taken == nil { section.taken = format.bookFormat }
             return section
@@ -74,6 +88,10 @@ extension ReleaseFormat {
 /// add menu — a discovery, a prize, a friend's book, a book's page, a scan —
 /// so they all read the same. A row says nothing of the format: its
 /// section's title does.
+///
+/// « Ne pas partager » heads them wherever the book may be taken
+/// (`AddHiddenToggle`): whoever opens the menu holds the tick, outside it,
+/// and sends it with the choice.
 struct AddMenuSections: View {
     let sections: [AddMenuSection]
     /// "En cours" in the book's section: the scan, whose book is in hand.
@@ -83,14 +101,17 @@ struct AddMenuSections: View {
     /// The formats on the wish list already, from somewhere else: their row
     /// says so and stays live, a second wish bringing the book to the top.
     var wanted: Set<ReleaseFormat> = []
-    /// False while the book is being added without being shared: friends see
-    /// the wishes, so a wish cannot keep that promise and its row is idle.
-    var allowsWishes = true
+    /// « Ne pas partager », ticked. Friends see the wishes, so a wish cannot
+    /// keep that promise: its row is idle meanwhile.
+    @Binding var hidden: Bool
     /// Each row's accessibility identifier, as each screen named it.
     let identifier: (AddMenuRow, AddMenuSection) -> String
     let onChoose: (AddMenuRow, AddMenuSection) -> Void
 
     var body: some View {
+        if takesTheBook {
+            Section { AddHiddenToggle(hidden: $hidden) }
+        }
         ForEach(sections) { section in
             Section(section.format.bookFormat.label) {
                 rows(section)
@@ -98,8 +119,13 @@ struct AddMenuSections: View {
         }
     }
 
+    /// Nothing to keep from friends where the book cannot be taken: no tick
+    /// is drawn, and none left over idles the wishes.
+    private var takesTheBook: Bool { sections.contains { $0.taken != nil } }
+
     @ViewBuilder
     private func rows(_ section: AddMenuSection) -> some View {
+        let allowsWishes = !(hidden && takesTheBook)
         let format = section.format
         let isAudio = format == .audiobook
         if section.taken != nil {
@@ -138,6 +164,7 @@ struct AddMenuSections: View {
             sections: AddMenuSection.of(taken: [.book], wishable: [.book, .audiobook], awaitable: [], takesEveryFormat: true),
             offersReading: true,
             wanted: [.audiobook],
+            hidden: .constant(false),
             identifier: { _, _ in "" },
             onChoose: { _, _ in }
         )
@@ -145,10 +172,11 @@ struct AddMenuSections: View {
     .padding()
 }
 
-#Preview("Menu « + Ajouter »") {
+#Preview("Menu « + Ajouter », sans partage") {
     Menu("Ajouter") {
         AddMenuSections(
             sections: AddMenuSection.of(taken: [.book], wishable: [.book], awaitable: [.audiobook], takesEveryFormat: true),
+            hidden: .constant(true),
             identifier: { _, _ in "" },
             onChoose: { _, _ in }
         )

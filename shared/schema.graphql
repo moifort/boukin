@@ -968,7 +968,7 @@ type AwardWinner {
   authors: [AuthorName!]! @deprecated(reason: "Read `release`, which the list and the page draw alike.")
 
   """
-  The formats its edition may be awaited in from its page, with `awaitScannedEdition`, whatever the format listed: a novel in another language translated and recorded, one in the app’s language recorded only — each left out once out, or awaited already, in that format.
+  The formats its edition may be awaited in from its page, with `awaitScannedEdition`, whatever the format listed: a novel in another language translated and recorded, one in the app’s language recorded only — each left out once it may be wished for out, or awaited already, in that format.
   """
   awaitableFormats: [ReleaseFormat!]!
 
@@ -1024,7 +1024,7 @@ type AwardWinner {
   watched: Boolean!
 
   """
-  The formats it may be wished for in from its "+ Ajouter", each in its own section: the book always, its recording once found in the app’s language, out or to come.
+  The formats it may be wished for in from its "+ Ajouter", each in its own section: the book always, its recording once found in the app’s language, out or to come. A book in another language has its recording awaited instead: see `awaitableFormats`.
   """
   wishableFormats: [ReleaseFormat!]!
 }
@@ -3869,6 +3869,11 @@ query {
 """
 type Me {
   """
+  Whether a recording is said out only once Audible sells it, in every list and alert. False, the default: one out in any store is. Set by `setAudibleOnly`.
+  """
+  audibleOnly: Boolean!
+
+  """
   The colour the reader’s initials are drawn on. Null with a hero or a photo, and with no avatar at all, which the app draws on slate.
   """
   avatarColor: AvatarColor
@@ -4004,6 +4009,11 @@ type Mutation {
   """
   addAudibleSeriesVolume(
     """
+    Whether the reader keeps the volume from their friends, from the moment it is catalogued. Absent, it is shared.
+    """
+    hidden: Boolean
+
+    """
     Beside a bare saga key: the edition the saga screen was opened on. `BAD_USER_INPUT` when neither names an edition.
     """
     language: BookLanguage @deprecated(reason: "The series id names the edition. Read only beside a bare saga key, which builds older than the edition ids send.")
@@ -4047,6 +4057,11 @@ type Mutation {
     How the reader takes it in. Defaults to the friend's own format. Across the line between a recording and a printed book, the running time, narrators and page count are left behind.
     """
     format: BookFormat
+
+    """
+    Whether the reader keeps the copy from their own friends, from the moment it is catalogued. Absent, it is shared.
+    """
+    hidden: Boolean
     status: CopiedStatus!
 
     """The friend"""
@@ -4681,6 +4696,16 @@ type Mutation {
   Fails with `AUDIBLE_NOT_CONNECTED` when no account is linked: there is no library to sync, so there is no setting to keep.
   """
   setAudibleAutoSync(enabled: Boolean!): AudibleAccount!
+
+  """
+  Say a recording out only once Audible sells it, or, with `enabled: false`, once any store does.
+  
+  A recording out elsewhere alone then reads as announced with no date, and leaves the lists of what just came out. Returns the updated `Me`. Needs a finished onboarding (`NOT_FOUND` before it).
+  """
+  setAudibleOnly(
+    """True for Audible alone."""
+    enabled: Boolean!
+  ): Me!
 
   """
   Heart an author, or take the heart back: the reader own, apart from the hearts their books carry, never shared. Answers what is now true. One write.
@@ -6304,6 +6329,11 @@ A book the reader does not hold — an edition awaited, an award winner, a disco
 """
 type Release {
   """
+  Who announced it, as its cover names them while it is still to come: « Audible », another platform, or its publishing house. Null once out, and when nobody is known.
+  """
+  announcer: String
+
+  """
   The key of each author, in the order of `authors`: what opens their page, folded as the author pages are keyed.
   """
   authorKeys: [AuthorKey!]!
@@ -6352,6 +6382,11 @@ type Release {
   pageCount: PageCount
   publisher: Publisher
   releaseFormat: ReleaseFormat!
+
+  """
+  Where to order it when `storeUrl` has nothing: another platform, or the house that publishes it. Null as soon as Audible or Amazon sells it, and while no page of it was found.
+  """
+  seller: ReleaseSeller
   series: ReleaseSeries
   state: AwaitedState!
 
@@ -6437,6 +6472,15 @@ input ReleaseItemInput {
   sagaVolume: SagaVolumeReleaseInput
   suggestion: SuggestionReleaseInput
   wishId: WishId
+}
+
+"""A platform or a publishing house a release is ordered from."""
+type ReleaseSeller {
+  """Its name, as the button that opens it says it: « Kobo », « Lizzie »."""
+  name: String!
+
+  """The book’s own page there, read before it was kept."""
+  url: String!
 }
 
 """The saga a release is a volume of."""
@@ -7022,7 +7066,7 @@ type Suggestion {
   watched: Boolean!
 
   """
-  The formats it may be wished for in from its "+ Ajouter", each in its own section: the book always, its recording once found in the app’s language, out or to come.
+  The formats it may be wished for in from its "+ Ajouter", each in its own section: the book always, its recording once found in the app’s language, out or to come. A book in another language has its recording awaited instead: see `awaitableFormats`.
   """
   wishableFormats: [ReleaseFormat!]!
 }
@@ -7123,6 +7167,11 @@ type UnexploredGenre {
 
 """One book announced, merged from the reader’s follows."""
 type UpcomingRelease {
+  """
+  Who announced it, as its cover names them while it is still to come: « Audible », another platform, or its publishing house. Null once out, and when nobody is known.
+  """
+  announcer: String
+
   """Set on a work of an author the reader holds."""
   author: UpcomingReleaseAuthor
   authors: [AuthorName!]!

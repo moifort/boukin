@@ -1,5 +1,11 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.gestures.detectTapGestures
+import android.os.SystemClock
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.AnimatedVisibility
@@ -11,7 +17,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,6 +126,9 @@ object ReadingYearsLayout {
     fun needsReveal(toggling: Int, enlarged: Int?, headerOnScreen: Boolean): Boolean =
         !headerOnScreen || (enlarged != null && enlarged > toggling)
 
+    /** Whether a tap at `now` was aimed: not the second of a double tap, on a year that just changed size. */
+    fun isTap(now: Long, lastChange: Long): Boolean = now - lastChange > 350
+
     /** The height of `count` covers of `tile`, `columns` to a row. */
     fun gridHeight(count: Int, columns: Int, tile: Float, gap: Float): Float {
         val rows = (count + columns - 1) / columns
@@ -147,8 +155,9 @@ private val enlargeSpring = spring(dampingRatio = 0.92f, stiffness = 160f, visib
  * shown stay under eighty: the year that starts below the line is shown whole, past it if need be.
  * « Voir plus » adds the next years by the same measure.
  *
- * A year's figure enlarges its covers in place, five to a row across the width with their heart or
- * stars, and folds them back; so do two fingers spread or pinched on them. One year at a time.
+ * A tap anywhere on a year enlarges its covers in place, five to a row across the width with their
+ * heart or stars: too small to aim at before, they open their book only then. Its figure folds them
+ * back, and so does a tap outside the year ([foldsEnlargedYearOnTap]). One year at a time.
  *
  * Plain thumbnails, decoded at the size they are drawn: a few dozen of them cost no more to
  * scroll than a library row.
@@ -162,6 +171,8 @@ fun ReadingYearsGrid(
     firstYears: Int? = null,
     /** The page's scroll, brought back to a year whose header would leave the screen as it is enlarged or folded. */
     scroll: ScrollState? = null,
+    /** The taps on the page around the years, which fold the one enlarged. */
+    pageTaps: EnlargedYearPageTaps? = null,
     /** The previews': the year enlarged on the first frame. */
     shownEnlarged: Int? = null,
     onOpen: (Book) -> Unit,
@@ -171,17 +182,24 @@ fun ReadingYearsGrid(
     val scope = rememberCoroutineScope()
     val still = reduceMotion()
     val bars = with(LocalDensity.current) { BarsHeight.toPx() }
+    // When a year last changed size.
+    var lastChange by remember { mutableLongStateOf(0L) }
+
+    // A double tap lands its second on the year just enlarged, which would open a book nobody aimed
+    // at, or fold the year back.
+    fun isTap() = ReadingYearsLayout.isTap(SystemClock.uptimeMillis(), lastChange)
 
     /**
      * Enlarges `year` or folds it back; the one enlarged before folds. The page follows when the
      * year's header would leave the screen: the covers above it folding, or its own from far down.
      */
-    fun toggle(year: Int) {
+    fun toggle(year: Int, follows: Boolean = true) {
+        lastChange = SystemClock.uptimeMillis()
         val header = headers[year]?.takeIf { it.isAttached }
         val page = header?.findRootCoordinates()?.size?.height?.toFloat() ?: 0f
         val top = header?.positionInRoot()?.y ?: 0f
         val onScreen = header == null || (top >= bars && top + header.size.height <= page)
-        val reveals = ReadingYearsLayout.needsReveal(year, enlarged, onScreen)
+        val reveals = follows && ReadingYearsLayout.needsReveal(year, enlarged, onScreen)
         enlarged = if (enlarged == year) null else year
         if (!reveals || scroll == null || header == null) return
         val target = (page - header.size.height) * 0.18f
@@ -198,7 +216,23 @@ fun ReadingYearsGrid(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    fun foldEnlarged(follows: Boolean = true) {
+        enlarged?.let { if (isTap()) toggle(it, follows) }
+    }
+    val fold by rememberUpdatedState { follows: Boolean -> foldEnlarged(follows) }
+    if (pageTaps != null) DisposableEffect(pageTaps) {
+        val answer: (Boolean) -> Unit = { fold(it) }
+        pageTaps.onTapOutside = answer
+        onDispose { if (pageTaps.onTapOutside === answer) pageTaps.onTapOutside = null }
+    }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { pageTaps?.years = it }
+            // Between two years, or beside « Voir plus ».
+            .pointerInput(Unit) { detectTapGestures { fold(true) } },
+    ) {
         val width = maxWidth
         var pages by rememberSaveable { mutableIntStateOf(1) }
         val shown = ReadingYearsLayout.shownCount(years, pages, firstYears)
@@ -217,8 +251,8 @@ fun ReadingYearsGrid(
                             width = width,
                             still = still,
                             onHeader = { headers[year.year] = it },
-                            onToggle = { toggle(year.year) },
-                            onOpen = onOpen,
+                            onToggle = { if (isTap()) toggle(year.year) },
+                            onOpen = { if (isTap()) onOpen(it) },
                         )
                     }
                 }
@@ -233,33 +267,47 @@ fun ReadingYearsGrid(
     }
 }
 
-private fun between(from: Float, to: Float, done: Float): Float = from + (to - from) * done
+/** The taps on a page showing [ReadingYearsGrid], heard beside its buttons, which fold the year enlarged when they fall outside the years. */
+class EnlargedYearPageTaps {
+    internal var years: LayoutCoordinates? = null
+    internal var page: LayoutCoordinates? = null
 
-/**
- * Two fingers spread enlarge the year, pinched they fold it, once a gesture. Beside the scroll and
- * the covers' taps, never in their place: heard first, and only kept from them once a second finger
- * is down, so a finger left behind as the pinch ends neither opens a book nor scrolls.
- */
-private fun Modifier.yearPinch(isEnlarged: () -> Boolean, onToggle: () -> Unit): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        var zoom = 1f
-        var isPinching = false
-        var answered = false
-        do {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.changes.count { it.pressed } >= 2) isPinching = true
-            if (isPinching) {
-                zoom *= event.calculateZoom()
-                if (!answered && (if (isEnlarged()) zoom < 0.85f else zoom > 1.15f)) {
-                    answered = true
-                    onToggle()
-                }
-                event.changes.forEach { it.consume() }
-            }
-        } while (event.changes.any { it.pressed })
+    /** Told whether the page follows the year folded: not when tapped above the years, where nothing on the screen moves. */
+    internal var onTapOutside: ((follows: Boolean) -> Unit)? = null
+
+    internal fun tapped(at: Offset) {
+        val years = years?.takeIf { it.isAttached } ?: return
+        val page = page?.takeIf { it.isAttached } ?: return
+        val y = page.localToRoot(at).y
+        val top = years.positionInRoot().y
+        val bottom = top + years.size.height
+        // The years answer the taps on themselves.
+        if (y < top || y > bottom) onTapOutside?.invoke(y > bottom)
     }
 }
+
+/** Set on a page's scroll: a tap anywhere on it reaches the years in it, beside the buttons' own, never in their place. */
+fun Modifier.foldsEnlargedYearOnTap(taps: EnlargedYearPageTaps): Modifier = this
+    .onGloballyPositioned { taps.page = it }
+    .pointerInput(taps) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var isTap = true
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (event.changes.size > 1 || change == null) isTap = false
+                if (change != null) {
+                    val moved = (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                    val held = change.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis
+                    if (moved || held) isTap = false
+                }
+            } while (event.changes.any { it.pressed })
+            if (isTap) taps.tapped(down.position)
+        }
+    }
+
+private fun between(from: Float, to: Float, done: Float): Float = from + (to - from) * done
 
 /**
  * A year: its figure beside its covers, or over them once they take the width. Each cover is laid
@@ -293,8 +341,10 @@ private fun YearRow(
                 CompositionLocalProvider(LocalCoverMaxPixelSize provides if (isEnlarged) null else 120) {
                     year.books.forEach { book ->
                         key(book.id) {
-                            Box(Modifier.clip(shape).plainClickable { onOpen(book) }.semantics { contentDescription = book.title }) {
-                                BookCover(book, tile, showsFormatBadge = false, cornerRadius = if (isEnlarged) 4.dp else 2.dp)
+                            // Folded, a tap on a cover is a tap on its year, whose figure is the button TalkBack reads.
+                            val tapped = if (isEnlarged) Modifier.plainClickable { onOpen(book) }.semantics { contentDescription = book.title } else Modifier.clearAndSetSemantics {}
+                            Box(Modifier.clip(shape).then(tapped)) {
+                                BookCover(book, tile, showsAudioTag = false, cornerRadius = if (isEnlarged) 4.dp else 2.dp)
                                 if (isEnlarged) MosaicRating(book, Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = opening.value })
                             }
                         }
@@ -307,7 +357,8 @@ private fun YearRow(
                 }
             },
         ),
-        modifier = Modifier.fillMaxWidth().yearPinch({ latestEnlarged }) { latestToggle() },
+        // The figure is the year's button; this widens it to the covers. Enlarged, a tap beside its covers does nothing.
+        modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { if (!latestEnlarged) latestToggle() } },
     ) { (headers, covers, notes), constraints ->
         val free = constraints.copy(minWidth = 0, minHeight = 0)
         val header = headers.first().measure(free)

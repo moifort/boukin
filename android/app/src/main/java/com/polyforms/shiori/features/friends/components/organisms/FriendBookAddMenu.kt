@@ -1,5 +1,11 @@
 package com.polyforms.shiori.features.friends.components.organisms
 
+import com.polyforms.shiori.shared.BookLanguage
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
 import androidx.compose.foundation.background
@@ -39,7 +45,7 @@ fun FriendBookAddMenu(
     formats: List<BookFormat>,
     owned: Boolean,
     awaitable: List<ReleaseFormat>,
-    onAdd: (CopiedStatus, BookFormat) -> Unit,
+    onAdd: (CopiedStatus, BookFormat, Boolean) -> Unit,
     onAwait: (ReleaseFormat) -> Unit,
     modifier: Modifier = Modifier,
     wished: Boolean = false,
@@ -48,10 +54,15 @@ fun FriendBookAddMenu(
     watch: EditionWatch? = null,
     /** The capsule of an edition awaited pressed: it is given up. */
     onStopAwaiting: (ReleaseFormat) -> Unit = {},
+    /** The book's language: its recording is wished for in the app's. */
+    language: BookLanguage? = null,
 ) {
+    // « Ne pas partager », back off once the choice is taken back.
+    var hidden by remember { mutableStateOf(false) }
+    val tick = HiddenTick(hidden) { hidden = it }
     if (owned) {
         // "✓ Ajouté" on glass, which still opens the editions left to await, and takes no tap once none is.
-        OwnedCapsule(modifier, AddMenuSize.PAGE, if (awaitable.isEmpty()) emptyList() else bookAddMenu(formats, true, awaitable, wished, onAdd, onWish, onAwait))
+        OwnedCapsule(modifier, AddMenuSize.PAGE, if (awaitable.isEmpty()) emptyList() else bookAddMenu(formats, true, awaitable, wished, tick, onAdd, onWish, onAwait, language = language))
         return
     }
     val done: TakenState? = when {
@@ -59,7 +70,7 @@ fun FriendBookAddMenu(
         else -> watch?.offered?.firstOrNull { it in watch.awaited }?.let { TakenState.Awaited(it) }
     }
     AddMenuButton(
-        bookAddMenu(formats, false, awaitable, wished, onAdd, onWish, onAwait),
+        bookAddMenu(formats, false, awaitable, wished, tick, onAdd, onWish, onAwait, language = language),
         modifier.discoveryTipTarget(
             if (done == null && ReleaseFormat.AUDIOBOOK in awaitable && BookFormat.AUDIOBOOK !in formats) listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD) else emptyList(),
         ),
@@ -67,6 +78,7 @@ fun FriendBookAddMenu(
         done = done,
         isDisabled = formats.isEmpty() && awaitable.isEmpty(),
         onUndo = {
+            hidden = false
             when (done) {
                 TakenState.Wished -> onWish(ReleaseFormat.BOOK)
                 is TakenState.Awaited -> onStopAwaiting(done.format)
@@ -82,17 +94,21 @@ fun FriendBookAddMenu(
  * onto the wish list, its edition awaited. A book the reader holds keeps only the editions to await,
  * with no sections, each saying its format. The friend's book hero, a recommendation and
  * Actualités' large cards open these same items. [wishable] are the formats it may be wished for
- * in; by default those it may be taken in, empty where the wish list is a button of its own.
+ * in; by default those it may be taken in, empty where the wish list is a button of its own. [hidden]
+ * heads the menu, and what it says goes with the book added.
  */
 fun bookAddMenu(
     formats: List<BookFormat>,
     owned: Boolean,
     awaitable: List<ReleaseFormat>,
     wished: Boolean,
-    onAdd: (CopiedStatus, BookFormat) -> Unit,
+    hidden: HiddenTick,
+    onAdd: (CopiedStatus, BookFormat, Boolean) -> Unit,
     onWish: (ReleaseFormat) -> Unit,
     onAwait: (ReleaseFormat) -> Unit,
     wishable: List<ReleaseFormat>? = null,
+    /** The book's language: see [AddMenuSection.of]. */
+    language: BookLanguage? = null,
 ): List<MenuEntry> {
     if (owned) return awaitable.map { format -> MenuEntry.Item(format.awaitLabel, "binoculars") { onAwait(format) } }
     val sections = AddMenuSection.of(
@@ -100,12 +116,13 @@ fun bookAddMenu(
         wishable = wishable ?: formats.map { if (it == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK },
         awaitable = awaitable,
         takesEveryFormat = formats.isNotEmpty(),
+        language = language,
     )
-    return addMenuEntries(sections, wished = if (wished) ReleaseFormat.entries.toSet() else emptySet()) { row, section ->
+    return addMenuEntries(sections, hidden, wished = if (wished) ReleaseFormat.entries.toSet() else emptySet()) { row, section ->
         val taken = section.taken ?: section.format.bookFormat
         when (row) {
-            AddMenuRow.TAKE -> onAdd(CopiedStatus.TO_READ, taken)
-            AddMenuRow.READ, AddMenuRow.READING -> onAdd(CopiedStatus.READ, taken)
+            AddMenuRow.TAKE -> onAdd(CopiedStatus.TO_READ, taken, hidden.isOn)
+            AddMenuRow.READ, AddMenuRow.READING -> onAdd(CopiedStatus.READ, taken, hidden.isOn)
             AddMenuRow.WISH -> onWish(section.format)
             AddMenuRow.AWAIT -> onAwait(section.format)
         }
@@ -116,8 +133,8 @@ fun bookAddMenu(
 @Composable
 private fun FriendBookAddMenuPreview() = PreviewSurface(dark = true) {
     Column(Modifier.background(Color.Black).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        FriendBookAddMenu(listOf(BookFormat.BOOK, BookFormat.AUDIOBOOK), owned = false, awaitable = listOf(ReleaseFormat.AUDIOBOOK), onAdd = { _, _ -> }, onAwait = {})
-        FriendBookAddMenu(listOf(BookFormat.BOOK), owned = false, awaitable = emptyList(), onAdd = { _, _ -> }, onAwait = {}, wished = true)
-        FriendBookAddMenu(listOf(BookFormat.BOOK), owned = true, awaitable = emptyList(), onAdd = { _, _ -> }, onAwait = {})
+        FriendBookAddMenu(listOf(BookFormat.BOOK, BookFormat.AUDIOBOOK), owned = false, awaitable = listOf(ReleaseFormat.AUDIOBOOK), onAdd = { _, _, _ -> }, onAwait = {})
+        FriendBookAddMenu(listOf(BookFormat.BOOK), owned = false, awaitable = emptyList(), onAdd = { _, _, _ -> }, onAwait = {}, wished = true)
+        FriendBookAddMenu(listOf(BookFormat.BOOK), owned = true, awaitable = emptyList(), onAdd = { _, _, _ -> }, onAwait = {})
     }
 }

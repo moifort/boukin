@@ -1,11 +1,15 @@
 import { AuthorQuery } from '~/domain/author/query'
 import { AuthorUseCase } from '~/domain/author/use-case'
-import { isHeld } from '~/domain/awaited-edition/business-rules'
+import { isHeld, releaseOnAudible } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { coverSourcesOf, shelfKeysOf } from '~/domain/book/business-rules'
 import { BookQuery } from '~/domain/book/query'
 import { type Book, type BookFormat, DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
-import { narratorWatchKeyOf, todayOf } from '~/domain/discovery/business-rules'
+import {
+  narratorWatchKeyOf,
+  narratorWatchOnAudible,
+  todayOf,
+} from '~/domain/discovery/business-rules'
 import { DiscoveryQuery } from '~/domain/discovery/query'
 import { RELEASE_FORMATS } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
@@ -39,6 +43,7 @@ import { releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
+import { UserQuery } from '~/domain/user/query'
 import { memoizedPerRequest } from '~/system/request-cache'
 
 /** How many covers « Ils ont aimé » shows. */
@@ -215,11 +220,17 @@ const withReleaseViews = async (
   language: Language,
   now: Date,
 ): Promise<UpcomingRelease[]> => {
-  const [kept, hearted] = await Promise.all([
+  const [kept, hearted, audibleOnly] = await Promise.all([
     ReleaseQuery.sparseByKeys(releaseKeysOf(releases)),
     AuthorQuery.favoriteKeys(userId),
+    UserQuery.isAudibleOnly(userId),
   ])
-  return withReleaseViewsOf(withFavoriteAuthorsOf(releases, hearted), kept, language, now)
+  const viewed = withReleaseViewsOf(withFavoriteAuthorsOf(releases, hearted), kept, language, now)
+  if (!audibleOnly) return viewed
+  // As the page each entry opens is shown to them (`releaseViewFor`).
+  return viewed.map((entry) =>
+    entry.release ? { ...entry, release: releaseOnAudible(entry.release, todayOf(now)) } : entry,
+  )
 }
 
 const narratedOf = async (userId: UserId, now: Date) => {
@@ -234,5 +245,15 @@ const narratedOf = async (userId: UserId, now: Date) => {
   const watches = await DiscoveryQuery.narratorWatches(keys)
   if (watches.size === 0 || [...watches.values()].every((watch) => watch.works.length === 0))
     return { upcoming: [], recent: [] }
-  return narratedWorksOf([...watches.values()], await BookQuery.shelfKeys(userId), todayOf(now))
+  const today = todayOf(now)
+  const [held, audibleOnly] = await Promise.all([
+    BookQuery.shelfKeys(userId),
+    UserQuery.isAudibleOnly(userId),
+  ])
+  const narrated = [...watches.values()]
+  return narratedWorksOf(
+    audibleOnly ? narrated.map((watch) => narratorWatchOnAudible(watch, today)) : narrated,
+    held,
+    today,
+  )
 }

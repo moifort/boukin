@@ -224,7 +224,7 @@ private fun MosaicCell(entry: WishlistEntry, foot: WishlistFoot) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clipToBounds().onSizeChanged { width = with(density) { it.width.toDp() } }) {
         Box(Modifier.fillMaxSize().saturation(if (entry.isUnavailable) 0f else 1f)) {
-            if (width > 0.dp) BookCover(entry.cover, width, showsFormatBadge = false, cornerRadius = 0.dp)
+            if (width > 0.dp) BookCover(entry.cover, width, showsAudioTag = false, cornerRadius = 0.dp)
         }
         if (entry.isUnavailable) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PosterLabel.SET_ASIDE_DIMMING.toFloat())))
         CoverFoot(entry.cover.coverURL, foot.text, Modifier.align(Alignment.BottomCenter))

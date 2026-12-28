@@ -105,8 +105,9 @@ final class AnnouncedVolumeViewModel {
     /// reader's Audible account: it keeps its link to the title, as an import
     /// does. Without one, or when Audible sells none, it is added from its
     /// page, as a printed volume is.
-    /// `format`: the menu's section; nil, the saga's.
-    func add(_ addition: UnownedBookAddition = .pile, _ format: BookFormat? = nil) async {
+    /// `format`: the menu's section; nil, the saga's. `hidden`: kept from
+    /// friends from its first write.
+    func add(_ addition: UnownedBookAddition = .pile, _ format: BookFormat? = nil, hidden: Bool = false) async {
         let series = opened.saga.series
         let format = format ?? opened.draft(from: shown).format
         if addition == .wishlist {
@@ -117,7 +118,7 @@ final class AnnouncedVolumeViewModel {
         let state: TakenState = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio)
         if addition == .pile, isAudio, series.isAudio {
             do {
-                bookAdded = try await client.addAudibleVolume(series.seriesId, opened.volume.number)
+                bookAdded = try await client.addAudibleVolume(series.seriesId, opened.volume.number, hidden)
                 took(state)
                 return
             } catch {
@@ -128,6 +129,7 @@ final class AnnouncedVolumeViewModel {
         do {
             var draft = opened.draft(from: shown).carried(to: format)
             if addition == .read { draft.status = .read }
+            draft.hidden = hidden
             bookAdded = try await client.addSuggestion(draft)
             took(state)
         } catch {

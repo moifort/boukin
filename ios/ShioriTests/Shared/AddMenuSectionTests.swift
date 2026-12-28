@@ -42,6 +42,24 @@ struct AddMenuSectionTests {
         #expect(sections.last == AddMenuSection(format: .audiobook, taken: .audiobook))
     }
 
+    @Test(arguments: [BookFormat.bandeDessinee, .comic, .manga])
+    func aDrawnStoryIsTakenHeardOnlyOnceARecordingIsKnown(format: BookFormat) {
+        #expect(format.takenAs == [format])
+        #expect(format.takenAs(audio: nil) == [format])
+        #expect(format.takenAs(audio: .unknown) == [format])
+        #expect(format.takenAs(audio: .unavailable) == [format])
+        #expect(format.takenAs(audio: .available) == [format, .audiobook])
+        #expect(
+            AddMenuSection.of(taken: format.takenAs, wishable: [.book], awaitable: [], takesEveryFormat: true)
+                == [AddMenuSection(format: .book, taken: format, wishes: true)]
+        )
+    }
+
+    @Test func aPrintedBookIsTakenHeardUnlessAudibleSellsNone() {
+        #expect(BookFormat.book.takenAs(audio: nil) == [.book, .audiobook])
+        #expect(BookFormat.book.takenAs(audio: .unavailable) == [.book])
+    }
+
     @Test func aFormatWithNothingToOfferHasNoSection() {
         #expect(AddMenuSection.of(taken: [], wishable: [], awaitable: []).isEmpty)
     }
@@ -49,6 +67,32 @@ struct AddMenuSectionTests {
     @Test func awaitLabelsSayTheFormatOutsideASection() {
         #expect(ReleaseFormat.audiobook.awaitLabel == "Guetter la sortie audio")
         #expect(ReleaseFormat.audiobook.stopAwaitLabel == "Ne plus guetter la sortie audio")
+    }
+
+    @Test func aForeignBooksRecordingIsAwaitedInTheAppsLanguage() {
+        for (taken, awaitable) in [(BookFormat.book, []), (.audiobook, [ReleaseFormat.audiobook])] {
+            let sections = AddMenuSection.of(
+                taken: [taken], wishable: [.book, .audiobook], awaitable: awaitable,
+                takesEveryFormat: true, language: .en, app: .fr
+            )
+            #expect(sections.map(\.wishRow) == [.wish, .await])
+        }
+    }
+
+    @Test func aRecordingInTheAppsLanguageIsWishedFor() {
+        for language in [BookLanguage.fr, nil] {
+            let sections = AddMenuSection.of(
+                taken: [.book], wishable: [.book, .audiobook], awaitable: [.audiobook], language: language, app: .fr
+            )
+            #expect(sections.map(\.wishRow) == [.wish, .wish])
+        }
+    }
+
+    @Test func aForeignDrawnStoryIsNeverAwaitedRecorded() {
+        let sections = AddMenuSection.of(
+            taken: [.manga, .audiobook], wishable: [.book, .audiobook], awaitable: [.book], language: .en, app: .fr
+        )
+        #expect(sections.map(\.wishRow) == [.wish, nil])
     }
 
     @Test func aWishFromTheAudioSectionIsTheRecording() {

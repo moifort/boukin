@@ -327,6 +327,32 @@ describe('isImageAt', () => {
     expect(await isImageAt(pasted)).toBe(true)
   })
 
+  test('takes an Open Library cover on its redirect, the slow mirror never asked', async () => {
+    const asked: string[] = []
+    spyOn(globalThis, 'fetch').mockImplementation((async (url: URL | string) => {
+      asked.push(String(url))
+      if (!String(url).startsWith('https://covers.openlibrary.org/'))
+        throw new Error('The operation timed out.')
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'https://archive.org/download/m_covers/0015260606-M.jpg' },
+      })
+    }) as unknown as typeof fetch)
+
+    const cover = 'https://covers.openlibrary.org/b/isbn/9781635575583-M.jpg'
+    expect(await isImageAt(CoverUrl(`${cover}?default=false`))).toBe(true)
+    // An address pasted without it is asked with it, or a blank would pass for a cover.
+    expect(await isImageAt(CoverUrl(cover))).toBe(true)
+    expect(asked).toEqual([`${cover}?default=false`, `${cover}?default=false`])
+  })
+
+  test('refuses a cover Open Library does not have', async () => {
+    coverAnswers(new Response(null, { status: 404 }))
+    expect(
+      await isImageAt(CoverUrl('https://covers.openlibrary.org/b/isbn/9780000000002-M.jpg')),
+    ).toBe(false)
+  })
+
   test('refuses an address that is gone', async () => {
     coverAnswers(new Response('<html>Not found</html>', { status: 404 }))
     expect(await isImageAt(pasted)).toBe(false)

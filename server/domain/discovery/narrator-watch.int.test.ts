@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { UserId } from '~/domain/shared/types'
-import { fakeDb, type FakeFirestore, resetFakeFirestore } from '~/test/fake-firestore'
+import {
+  fakeDb,
+  type FakeFirestore,
+  resetFakeFirestore,
+  startFakeRequest,
+} from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 // The reader subscribes: the scheduled passes serve subscribers only.
@@ -128,6 +133,22 @@ describe('the narrators’ news', () => {
     expect(news.map((item) => String(item.title))).toEqual(['Fondation'])
     expect(news[0]?.narrator).toBe('Bernard Gabay' as never)
     expect(news[0]?.asin).toBeDefined()
+  })
+
+  test('leaves out a recording Audible does not sell for a reader who wants Audible alone', async () => {
+    await DiscoveryUseCase.watchDueSagas(now)
+    const key = 'bernard-gabay--fr'
+    const watch = fake.data('narrator-watches', key) as { works: { asin?: string }[] }
+    fake.seed('narrator-watches', key, {
+      ...watch,
+      works: watch.works.map(({ asin: _asin, ...work }) => work),
+    })
+    startFakeRequest()
+    expect(await NewsUseCase.narratorNews(reader, now)).toHaveLength(1)
+
+    fake.seed('users', reader, { userId: reader, firstName: 'Bob', audibleOnly: true })
+    startFakeRequest()
+    expect(await NewsUseCase.narratorNews(reader, now)).toEqual([])
   })
 
   test('falls silent on a narrator whose heart was taken back', async () => {

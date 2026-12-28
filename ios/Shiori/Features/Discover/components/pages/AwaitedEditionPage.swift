@@ -4,7 +4,7 @@ import SwiftUI
 enum AwaitedEditionAction {
     case close
     /// On the pile, filed in the saga of the reader's copy, or read already.
-    case add(UnownedBookAddition)
+    case add(UnownedBookAddition, hidden: Bool)
     /// The capsule pressed again: off the shelf.
     case undoAdd
     /// Taken off the wish list from the "…" or the capsule, once confirmed: the page closes
@@ -39,7 +39,7 @@ struct AwaitedEditionPage: View {
     /// The edition once described, as a book's page draws it.
     let shown: Book
     /// Where it is ordered, as its description left it; nil draws no store.
-    let storeURL: URL?
+    let store: UnownedBookStore?
     var storeAnswer: StoreAnswer = .answered
     let isDescribing: Bool
     var added = false
@@ -64,7 +64,7 @@ struct AwaitedEditionPage: View {
             book: shown,
             releaseDate: edition.date,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: edition.format == .audiobook) },
+            store: store,
             isAlerted: true,
             state: state,
             stateTag: edition.state == .unannounced && !added ? String(localized: "Pas annoncé") : nil,
@@ -78,7 +78,7 @@ struct AwaitedEditionPage: View {
             showsClose: showsClose,
             onClose: { act(.close) },
             additions: [.pile, .read],
-            onAdd: { await onAction(.add($0)) },
+            onAdd: { await onAction(.add($0, hidden: $1)) },
             taken: taken,
             onUndo: { await onAction(.undoAdd) },
             refusals: refusals,
@@ -123,7 +123,7 @@ struct AwaitedEditionPage: View {
 
 #Preview("Describing") {
     NavigationStack {
-        AwaitedEditionPage(edition: .preview, shown: AwaitedEdition.preview.cover, storeURL: nil, isDescribing: true) { _ in }
+        AwaitedEditionPage(edition: .preview, shown: AwaitedEdition.preview.cover, store: nil, isDescribing: true) { _ in }
     }
 }
 
@@ -131,14 +131,14 @@ struct AwaitedEditionPage: View {
 #Preview("Recording out, not on Audible") {
     let edition = ShowcaseScreen.awaitedRecording(daysAway: -17, isSold: false)
     NavigationStack {
-        AwaitedEditionPage(edition: edition, shown: edition.cover, storeURL: nil, isDescribing: false) { _ in }
+        AwaitedEditionPage(edition: edition, shown: edition.cover, store: nil, isDescribing: false) { _ in }
     }
 }
 
 #Preview("Recording to preorder") {
     let edition = ShowcaseScreen.awaitedRecording(daysAway: 80, isSold: true)
     NavigationStack {
-        AwaitedEditionPage(edition: edition, shown: edition.cover, storeURL: edition.storeURL, isDescribing: false) { _ in }
+        AwaitedEditionPage(edition: edition, shown: edition.cover, store: edition.release.store, isDescribing: false) { _ in }
     }
 }
 #endif
@@ -148,7 +148,7 @@ struct AwaitedEditionPage: View {
         AwaitedEditionPage(
             edition: .previewFromFriend,
             shown: AwaitedEdition.previewFromFriend.cover,
-            storeURL: AwaitedEdition.previewFromFriend.storeURL,
+            store: AwaitedEdition.previewFromFriend.release.store,
             isDescribing: false
         ) { _ in }
     }
@@ -159,7 +159,7 @@ struct AwaitedEditionPage: View {
         AwaitedEditionPage(
             edition: .preview,
             shown: AwaitedEdition.preview.release.describedForPreview.book(id: "awaited-preview"),
-            storeURL: AwaitedEdition.preview.storeURL,
+            store: AwaitedEdition.preview.release.store,
             isDescribing: false
         ) { _ in }
     }

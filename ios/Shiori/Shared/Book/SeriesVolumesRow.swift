@@ -116,7 +116,9 @@ struct SeriesVolumesRow: View {
         // filed at; else the saga's screen, where it is added.
         let page = number.flatMap { number in
             onOpenLacking.map { open in
-                { open(DiscoveredVolume(number: number, title: title, date: date, isbn13: nil, coverURL: coverURL)) }
+                { open(DiscoveredVolume(
+                    number: number, title: title, date: date, isbn13: nil, coverURL: coverURL, isOut: !forthcoming
+                )) }
             }
         }
         return Button(action: page ?? onOpenSeries) {

@@ -286,7 +286,7 @@ private fun MosaicCover(book: Book, isDimmed: Boolean, ownedByReader: ((Book) ->
     val content: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().saturation(if (isDimmed) 0f else 1f)) {
-                if (width > 0.dp) BookCover(book, width, showsFormatBadge = false, cornerRadius = 0.dp)
+                if (width > 0.dp) BookCover(book, width, showsAudioTag = false, cornerRadius = 0.dp)
             }
             if (isDimmed) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PosterLabel.SET_ASIDE_DIMMING.toFloat())))
             MosaicRating(book, Modifier.align(Alignment.BottomCenter))

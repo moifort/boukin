@@ -135,7 +135,7 @@ data class BookDraft(
             title = title,
         )
 
-    /** The found draft, keeping what the reader chose: their format, media, saga, language, status. */
+    /** The found draft, keeping what the reader chose: their format, media, saga, language, status, and whether friends see it. */
     fun completedBy(found: BookDraft): BookDraft = found.copy(
         title = found.title.ifEmpty { title },
         authors = found.authors.ifEmpty { authors },
@@ -145,6 +145,7 @@ data class BookDraft(
         language = language ?: found.language,
         status = status,
         origin = origin,
+        hidden = hidden,
     )
 }
 

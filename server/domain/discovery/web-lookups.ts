@@ -21,12 +21,14 @@ import {
 } from '~/domain/discovery/business-rules'
 import { DiscoveryCommand } from '~/domain/discovery/command'
 import { amazonEditionOf } from '~/domain/discovery/infrastructure/amazon-catalogue'
+import { soldOnAppleBooks } from '~/domain/discovery/infrastructure/apple-books'
 import {
   audibleNarratedBy,
   audibleProductOf,
   audibleProductTitled,
   audibleSeriesOf,
 } from '~/domain/discovery/infrastructure/audible-catalogue'
+import { sellerOf } from '~/domain/discovery/infrastructure/seller-pages'
 import { volumesFrom, worksFrom } from '~/domain/discovery/parsing'
 import { authorReleasesPrompt, releasesPrompt } from '~/domain/discovery/prompts'
 import {
@@ -37,16 +39,22 @@ import {
 } from '~/domain/discovery/schemas'
 import type {
   AuthorWatch,
+  EditionSought,
   FoundVolume,
   FoundWork,
+  NamedSeller,
   NarratorWatch,
   SagaWatch,
+  Seller,
   WatchedAuthor,
   WatchedNarrator,
   WatchedSaga,
+  WithNamedSeller,
 } from '~/domain/discovery/types'
 import { SeriesCommand } from '~/domain/series/command'
-import { dayMinus } from '~/domain/shared/release-date'
+import { AMAZON_STORES } from '~/domain/shared/amazon-stores'
+import { AUDIBLE_STORES } from '~/domain/shared/audible-stores'
+import { dayMinus, daysFromRelease, isUpcoming } from '~/domain/shared/release-date'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
@@ -142,7 +150,7 @@ export const withCover = async <Found extends Pick<FoundVolume, 'coverUrl' | 'is
  *  through a search; one Audible could not be asked about keeps the one confirmed last
  *  time, if any. */
 export const confirmedOnAudible = async <
-  Found extends Pick<FoundVolume, 'asin' | 'title' | 'date' | 'coverUrl'>,
+  Found extends Pick<FoundVolume, 'asin' | 'title' | 'date' | 'coverUrl' | 'publisher'>,
 >(
   volume: Found,
   known: Found | undefined,
@@ -150,7 +158,11 @@ export const confirmedOnAudible = async <
 ): Promise<Found> => {
   const { asin } = volume
   if (!asin) return volume
-  if (asin === known?.asin) return volume
+  if (asin === known?.asin) {
+    const { coverUrl = known.coverUrl } = volume
+    const { publisher = volume.publisher } = known
+    return { ...volume, ...(coverUrl ? { coverUrl } : {}), ...(publisher ? { publisher } : {}) }
+  }
   const product = await audibleProductOf(asin, language, volume.title)
   if (product === 'unreachable') return { ...volume, asin: known?.asin }
   // The web search names a Kindle ASIN, or one no store sells, every run:
@@ -164,6 +176,7 @@ export const confirmedOnAudible = async <
     asin: product.asin,
     date: product.releaseDate ?? volume.date,
     coverUrl: product.coverUrl ?? volume.coverUrl,
+    publisher: product.publisher ?? volume.publisher,
   }
 }
 
@@ -208,7 +221,7 @@ export const lookUp = async (
     return keepWatch(
       saga,
       now,
-      onAudible(listed, [...(previous?.volumes ?? []), ...found], today),
+      onAudible(listed, mergedVolumes(previous?.volumes ?? [], found), today),
       previous,
     )
   return keepWatch(saga, now, mergedVolumes(previous?.volumes ?? [], found), previous)
@@ -243,10 +256,11 @@ export const listedOnAudible = async (
 const keepWatch = async (
   saga: WatchedSaga,
   now: Date,
-  volumes: FoundVolume[],
+  volumes: readonly WithNamedSeller<FoundVolume>[],
   previous: SagaWatch | undefined,
   listed = previous?.audibleListed === true,
 ): Promise<SagaWatch> => {
+  const known = new Map(previous?.volumes.map((volume) => [volume.number, volume]))
   const watch: SagaWatch = {
     key: watchKeyOf(saga),
     seriesId: saga.seriesId,
@@ -254,11 +268,100 @@ const keepWatch = async (
     author: saga.author,
     language: saga.language,
     checkedAt: now,
-    volumes,
+    volumes: await withSellers(volumes, (volume) => known.get(volume.number), {
+      author: saga.author,
+      format: formatOf(saga.seriesId),
+      language: saga.language,
+      today: todayOf(now),
+    }),
     ...(listed ? { audibleListed: true as const } : {}),
   }
   await DiscoveryCommand.saveWatch(watch)
   return watch
+}
+
+type Sellable = Pick<FoundVolume, 'title' | 'date' | 'asin' | 'isbn13' | 'publisher' | 'seller'>
+
+/** A watch's volumes or works, each with where it is ordered: sought while a
+ *  list shows the edition, announced or out lately, and past that the seller
+ *  already known, no longer checked. One dated by nobody came out long ago. One
+ *  after the other: Apple answers some twenty searches a minute. */
+const withSellers = async <Found extends Sellable>(
+  editions: readonly WithNamedSeller<Found>[],
+  knownOf: (edition: Found) => Found | undefined,
+  sought: EditionSought,
+): Promise<Found[]> => {
+  const { today } = sought
+  const kept: Found[] = []
+  for (const edition of editions) {
+    const known = knownOf(edition)
+    const isListed =
+      isUpcoming(edition.date, today) ||
+      (edition.date !== undefined && daysFromRelease(today, edition.date) <= AUTHOR_RECENT_DAYS)
+    kept.push(
+      isListed
+        ? await withSeller(edition, known, sought)
+        : soldBy(edition, isSoldByOurStores(edition, sought) ? undefined : known?.seller),
+    )
+  }
+  return kept
+}
+
+/** An edition with where it is ordered when neither Audible, by its ASIN, nor
+ *  Amazon, by its ISBN, is known to sell it: Apple Books, whose own catalogue
+ *  says so, then the page the model named, then the one known from an earlier
+ *  look, each read before it is kept. A page that cannot be read says nothing:
+ *  the one known stays, a new one is dropped. Free. */
+export const withSeller = async <Found extends Sellable>(
+  found: WithNamedSeller<Found>,
+  known: Found | undefined,
+  sought: EditionSought,
+): Promise<Found> => {
+  if (isSoldByOurStores(found, sought)) return soldBy(found, undefined)
+  const { author } = sought
+  return soldBy(
+    found,
+    (await soldOnAppleBooks(found, sought, known?.seller)) ??
+      (await sellerByItsPage(found.namedSeller, known?.seller, {
+        title: found.title,
+        ...(author ? { author } : {}),
+        ...(found.isbn13 ? { isbn13: found.isbn13 } : {}),
+        ...(found.publisher ? { publisher: found.publisher } : {}),
+      })),
+  )
+}
+
+/** Whether the app links the edition to Audible or Amazon: neither has a store
+ *  in every language, and an ISBN alone then opens nothing. */
+const isSoldByOurStores = (
+  { asin, isbn13 }: Pick<FoundVolume, 'asin' | 'isbn13'>,
+  { format, language }: EditionSought,
+): boolean =>
+  format === 'audiobook'
+    ? asin !== undefined && AUDIBLE_STORES[language] !== undefined
+    : isbn13 !== undefined && AMAZON_STORES[language] !== undefined
+
+/** The edition as it is kept: with the seller checked, never the one a model
+ *  named. */
+const soldBy = <Found extends Sellable>(
+  found: WithNamedSeller<Found>,
+  seller: Seller | undefined,
+): Found => {
+  const { namedSeller: _unread, seller: _checkedAgain, ...edition } = found
+  return { ...edition, ...(seller ? { seller } : {}) } as Found
+}
+
+const sellerByItsPage = async (
+  named: NamedSeller | undefined,
+  known: Seller | undefined,
+  sought: Parameters<typeof sellerOf>[1],
+): Promise<Seller | undefined> => {
+  const read = named ? await sellerOf(named, sought) : 'unknown'
+  if (typeof read !== 'string') return read
+  const page = known?.pages.fr ?? known?.pages.en
+  if (!known || !page) return undefined
+  const again = page === named?.page ? read : await sellerOf({ name: known.name, page }, sought)
+  return again === 'unreachable' ? known : again === 'unknown' ? undefined : again
 }
 
 /** A printed saga's volumes as Amazon dates them, one page after the other so
@@ -378,6 +481,7 @@ export const confirmedByTitle = async (
     asin: product.asin,
     date: product.releaseDate ?? work.date,
     coverUrl: product.coverUrl ?? work.coverUrl,
+    publisher: product.publisher ?? work.publisher,
   }
 }
 
@@ -416,7 +520,11 @@ const lookUpAuthor = async (
     format: author.format,
     language: author.language,
     checkedAt: now,
-    works: mergedWorks(previous?.works ?? [], found, today),
+    works: await withSellers(
+      mergedWorks(previous?.works ?? [], found, today),
+      (work) => known.get(slugify(work.title)),
+      { author: author.name, format: author.format, language: author.language, today },
+    ),
   }
   await DiscoveryCommand.saveAuthorWatch(watch)
   return watch

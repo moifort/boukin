@@ -416,13 +416,12 @@ export const releaseShownOf = (view: SuggestionView): ReleaseShown => {
   const { suggestion } = view
   const found = view.watch?.found
   const unannounced = view.state === 'unannounced'
-  const drawn = DRAWN_FORMAT_OF_KIND[suggestion.kind]
   return {
     key: view.watchKey,
     seed: {
       title: found?.title ?? suggestion.title,
       authors: suggestion.authors,
-      format: view.format === 'audiobook' ? 'audiobook' : (drawn ?? 'book'),
+      format: view.format === 'audiobook' ? 'audiobook' : bookFormatOf(suggestion),
       ...(unannounced ? { language: suggestion.language } : {}),
       ...(found?.date ? { releasedOn: found.date } : {}),
     },
@@ -445,6 +444,10 @@ const DRAWN_FORMAT_OF_KIND: Record<SuggestionKind, BookFormat | undefined> = {
   comic: 'comic',
   manga: 'manga',
 }
+
+/** The format of the book a suggestion names, whatever edition is shown. */
+export const bookFormatOf = (suggestion: Pick<Suggestion, 'kind'>): BookFormat =>
+  DRAWN_FORMAT_OF_KIND[suggestion.kind] ?? 'book'
 
 /** The book a suggestion's release is of, as its watch names it. */
 export const releaseIdentityOf = (view: SuggestionView): ReleaseIdentity => ({

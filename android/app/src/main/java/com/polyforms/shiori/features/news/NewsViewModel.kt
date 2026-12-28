@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.news
 
+import com.polyforms.shiori.features.discover.components.organisms.taken
 import com.polyforms.shiori.features.home.SeenReleases
 import com.polyforms.shiori.shared.WriteQueue
 import com.polyforms.shiori.shared.keeping
@@ -21,7 +22,6 @@ import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.shared.ApiError
 import com.polyforms.shiori.shared.AppContext
 import com.polyforms.shiori.shared.BookFormat
-import com.polyforms.shiori.shared.BookMedium
 import com.polyforms.shiori.shared.CursorPage
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SnapshotCache
@@ -263,8 +263,8 @@ class NewsViewModel(
             moreOnServer = it.hasMore
             errorMessage = null
         }
-        // A card whose book was just taken or turned down keeps its place while its button fills or
-        // drains, though the server no longer offers the book.
+        // A card whose book was just taken or turned down keeps its place while its button
+        // fills, though the server no longer offers the book.
         val touched = wished.takenHere + wished.turnedDown
         fun <T> List<T>.keepingTouched(shown: List<T>, id: (T) -> String, key: (T) -> String): List<T> =
             keeping(shown.filter { key(it) in touched }, asIn = shown, id = id)
@@ -422,7 +422,7 @@ class NewsViewModel(
 
     /**
      * "Pas intéressé" from a card's eye: black and white at once, back in colour if refused. It
-     * leaves once its button has drained ([setHidden]), or when the reader comes back to the page
+     * leaves once its button has filled ([setHidden]), or when the reader comes back to the page
      * before that ([loadOnAppear]).
      */
     suspend fun dismiss(card: NewsCard) {
@@ -491,15 +491,15 @@ class NewsViewModel(
         if (!perform(write)) wished = wished.turnDown(card.key)
     }
 
-    /** "+ Ajouter": onto the pile or among the books read, in the format chosen. Its capsule says it. */
-    suspend fun add(card: NewsCard, status: CopiedStatus, format: BookFormat) {
+    /** "+ Ajouter": onto the pile or among the books read, in the format chosen, hidden from friends or not. Its capsule says it. */
+    suspend fun add(card: NewsCard, status: CopiedStatus, format: BookFormat, hidden: Boolean = false) {
         val reading = if (status == CopiedStatus.READ) ReadingStatus.READ else ReadingStatus.TO_READ
         val add: suspend () -> String = when (card) {
-            is NewsCard.Friend -> ({ client.addFriendBook(card.move.lead.friendId, card.move.lead.bookId, status, format) })
-            is NewsCard.Released -> card.item.draft.taken(format, reading).let { draft -> { client.addReleased(draft) } }
-            is NewsCard.Upcoming -> ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft.taken(format, reading).let { draft -> { client.addReleased(draft) } }
-            is NewsCard.Discovery -> card.suggestion.draft.copy(coverURL = card.suggestion.coverURL).taken(format, reading).let { draft -> { client.addReleased(draft) } }
-            is NewsCard.Award -> card.winner.draft.copy(coverURL = card.winner.coverURL).taken(format, reading).let { draft -> { client.addReleased(draft) } }
+            is NewsCard.Friend -> ({ client.addFriendBook(card.move.lead.friendId, card.move.lead.bookId, status, format, hidden) })
+            is NewsCard.Released -> card.item.draft.taken(format, reading, hidden).let { draft -> { client.addReleased(draft) } }
+            is NewsCard.Upcoming -> ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft.taken(format, reading, hidden).let { draft -> { client.addReleased(draft) } }
+            is NewsCard.Discovery -> card.suggestion.draft.copy(coverURL = card.suggestion.coverURL).taken(format, reading, hidden).let { draft -> { client.addReleased(draft) } }
+            is NewsCard.Award -> card.winner.draft.copy(coverURL = card.winner.coverURL).taken(format, reading, hidden).let { draft -> { client.addReleased(draft) } }
         }
         val isAudio = format == BookFormat.AUDIOBOOK
         take(card.key, if (status == CopiedStatus.READ) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)) { Made.Book(add()) }
@@ -640,10 +640,3 @@ class NewsViewModel(
         private const val FRIENDS_SEEN = "news.friendsSeenAt"
     }
 }
-
-/** The book taken in the format chosen, on the shelf it goes to. */
-internal fun BookDraft.taken(format: BookFormat, status: ReadingStatus): BookDraft = copy(
-    format = format,
-    media = if (format == BookFormat.AUDIOBOOK) emptyList() else media.ifEmpty { listOf(BookMedium.PRINT) },
-    status = status,
-)

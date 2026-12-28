@@ -3,7 +3,7 @@ package com.polyforms.shiori.features.home
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.book
 import com.polyforms.shiori.features.discover.draft
-import com.polyforms.shiori.features.series.components.pages.takenAs
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.components.molecules.TakenState

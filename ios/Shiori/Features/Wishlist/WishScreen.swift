@@ -34,11 +34,11 @@ struct WishScreen: View {
         WishPage(
             wish: viewModel.wish,
             shown: viewModel.shown,
-            storeURL: viewModel.storeURL,
+            store: viewModel.store,
             isDescribing: viewModel.isDescribing,
             showsClose: closing.showsCloseButton,
             onClose: dismiss,
-            onAdd: { status in if await viewModel.add(status: status) { dismiss() } },
+            onAdd: { status, hidden in if await viewModel.add(status: status, hidden: hidden) { dismiss() } },
             onRemove: { if await viewModel.remove() { dismiss() } },
             onChooseCover: { choosesCover = true },
             sagaVolumes: viewModel.saga.volumes,

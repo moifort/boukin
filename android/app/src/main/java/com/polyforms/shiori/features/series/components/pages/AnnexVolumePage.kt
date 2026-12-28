@@ -40,7 +40,7 @@ data class AnnexVolume(
  * "+ Ajouter" for the pile or the books read.
  */
 @Composable
-fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus, BookFormat) -> Unit) {
+fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus, BookFormat, Boolean) -> Unit) {
     var selectedCover by androidx.compose.runtime.remember(annex.book.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     UnownedBookPage(
         book = annex.book.copy(coverURL = selectedCover ?: annex.book.coverURL),
@@ -53,7 +53,7 @@ fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus, BookForma
         isOut = true,
         isAdded = false,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAddInFormat = { addition, format -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ, format) },
+        onAddInFormat = { addition, format, hidden -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ, format, hidden) },
     )
 }
 
@@ -68,5 +68,5 @@ private fun AnnexVolumePagePreview() = PreviewSurface {
             author = "Pierce Brown",
             format = BookFormat.BOOK,
         ),
-    ) { _, _ -> }
+    ) { _, _, _ -> }
 }

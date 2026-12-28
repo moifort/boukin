@@ -21,8 +21,8 @@ enum BookAddition {
     }
 
     /// Adds `draft`, looked up first when `lookUp` says how. What the caller
-    /// decided — the format, the media, the saga, the status, and the
-    /// language when it said one — is kept whatever the lookup answered; its
+    /// decided — the format, the media, the saga, the status, whether it is
+    /// shared, and the language when it said one — is kept whatever the lookup answered; its
     /// title and authors too when the lookup found none. A lookup that fails
     /// or recognises nothing adds the draft as it is.
     static func add(
@@ -70,6 +70,7 @@ extension BookDraft {
         merged.series = series ?? found.series
         merged.language = language ?? found.language
         merged.status = status
+        merged.hidden = hidden
         merged.origin = origin
         return merged
     }

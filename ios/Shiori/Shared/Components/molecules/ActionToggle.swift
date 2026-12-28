@@ -40,14 +40,14 @@ struct ActionToggle: View {
     @State private var confirmsTurnOff = false
 
     /// The button once on, where it takes away what it belongs to: the eye
-    /// widens into « Masqué », whose white fill drains to say how long is left
-    /// to take it back; a choice made of "+ Ajouter" fills instead
+    /// widens into « Masqué », which the white fills to say how long is left
+    /// to take it back, as it does a choice made of "+ Ajouter"
     /// (`LeavingFill`).
     struct Hiding {
-        /// False where the row has no room for the word: the fill drains on
-        /// the round button.
+        /// False where the row has no room for the word: the white fills the
+        /// round button.
         var showsWord = true
-        /// Whether what it belongs to is on screen: the fill only drains
+        /// Whether what it belongs to is on screen: the fill only moves
         /// under the reader's eyes, and starts over when they come back.
         var isShown = true
         /// The time is up and the choice stands: what it belongs to leaves.
@@ -94,7 +94,7 @@ struct ActionToggle: View {
             .modifier(TurnEffect(gesture: gesture, turns: turns))
     }
 
-    /// Where it hides, the label draws both fills itself: the white drains
+    /// Where it hides, the label draws both fills itself: the white moves
     /// over the glass, and white held inside a glass comes out grey.
     private var style: ActionButtonStyle {
         guard let hiding else {
@@ -123,8 +123,8 @@ struct ActionToggle: View {
 }
 
 /// The label of a button that hides: the icon alone on glass while off; on,
-/// « Masqué » beside it over a white fill that drains towards the leading edge
-/// while the choice can be taken back.
+/// « Masqué » beside it, which the white fills from the leading edge while the
+/// choice can be taken back.
 private struct HidingLabel<Icon: View>: View {
     let isOn: Bool
     let size: CGFloat
@@ -134,7 +134,7 @@ private struct HidingLabel<Icon: View>: View {
     var body: some View {
         label
             .background { Color.clear.glassEffect(.regular, in: .capsule) }
-            .overlay { LeavingFill(isOn: isOn, direction: .drains, hiding: hiding) { label } }
+            .overlay { LeavingFill(isOn: isOn, standsWhole: true, hiding: hiding) { label } }
     }
 
     /// On a card, beside its small "+ Ajouter": the same type and margins.

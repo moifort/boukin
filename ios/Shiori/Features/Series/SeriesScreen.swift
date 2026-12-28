@@ -174,9 +174,9 @@ struct SeriesScreen: View {
         // Nothing to wait for once a choice is made: the page closes at once
         // and the volume takes its place among the reader's behind it.
         .pushesDetail(item: $annex) { annex in
-            AnnexVolumeScreen(annex: annex) { status, format in
+            AnnexVolumeScreen(annex: annex) { status, format, hidden in
                 self.annex = nil
-                await viewModel.add(annex.volume, author: annex.author, as: format, status: status)
+                await viewModel.add(annex.volume, author: annex.author, as: format, status: status, hidden: hidden)
             }
         }
         .task {

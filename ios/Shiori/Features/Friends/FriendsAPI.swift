@@ -654,13 +654,15 @@ enum FriendsAPI {
 
     /// Put a friend's book on the reader's shelf, in the format the reader
     /// takes it in. The server copies it from the friend's record and names
-    /// them as who recommended it.
+    /// them as who recommended it. `hidden`: kept from the reader's own
+    /// friends from its first write.
     @discardableResult
     static func addBook(
         friendId: String,
         bookId: String,
         status: CopiedStatus,
-        format: BookFormat
+        format: BookFormat,
+        hidden: Bool
     ) async throws -> String {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
@@ -668,7 +670,8 @@ enum FriendsAPI {
                 userId: friendId,
                 bookId: bookId,
                 status: .case(status.graphQL),
-                format: .some(LibraryAPI.graphQLFormat(format))
+                format: .some(LibraryAPI.graphQLFormat(format)),
+                hidden: .some(hidden)
             )
         )
         return data.addFriendBook.id

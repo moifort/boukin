@@ -1,3 +1,5 @@
+import { ANNOUNCER_PROPERTIES, type AnnouncerOutput } from '~/domain/discovery/schemas'
+
 export const EDITION_SCHEMA = {
   type: 'object',
   properties: {
@@ -6,6 +8,7 @@ export const EDITION_SCHEMA = {
     date: { type: 'string', nullable: true },
     isbn13: { type: 'string', nullable: true },
     asin: { type: 'string', nullable: true },
+    ...ANNOUNCER_PROPERTIES,
   },
   required: ['found'],
 } as const
@@ -16,4 +19,4 @@ export type EditionOutput = {
   date?: string | null
   isbn13?: string | null
   asin?: string | null
-}
+} & AnnouncerOutput

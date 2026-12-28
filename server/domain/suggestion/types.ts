@@ -116,7 +116,7 @@ export type SuggestionView = {
   watch?: EditionWatch
   state: AwaitedState
   awaitableFormats: ReleaseFormat[]
-  /** The formats it may be wished for in: see `wishableFormatsOf`. */
+  /** The formats it may be wished for in: see `wishableFormatsOfBook`. */
   wishableFormats: ReleaseFormat[]
   awaitedId?: AwaitedEditionId
   references: SuggestionReference[]

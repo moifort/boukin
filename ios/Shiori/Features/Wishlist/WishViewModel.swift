@@ -20,7 +20,7 @@ final class WishViewModel {
 
     /// The wish as the list drew it, then as the server described it.
     var shown: Book { describer.release.book(id: "wish-\(wish.id)") }
-    var storeURL: URL? { describer.release.storeURL }
+    var store: UnownedBookStore? { describer.release.store }
     var isDescribing: Bool { describer.isDescribing }
     /// The release the page shows: its cover is picked for every reader.
     var releaseKey: String { describer.release.key }
@@ -41,9 +41,14 @@ final class WishViewModel {
 
     func loadSaga() async { await saga.load(shown: shown) }
 
-    /// Onto the shelf: the wish then goes on its own. Says whether it went.
-    func add(status: ReadingStatus) async -> Bool {
-        await act { try await self.client.addBook(self.wish.draft(status: status)) }
+    /// Onto the shelf, kept from friends when `hidden`: the wish then goes
+    /// on its own. Says whether it went.
+    func add(status: ReadingStatus, hidden: Bool) async -> Bool {
+        await act {
+            var draft = self.wish.draft(status: status)
+            draft.hidden = hidden
+            try await self.client.addBook(draft)
+        }
     }
 
     /// Off the list. Says whether it went.

@@ -5,7 +5,7 @@ import { releaseShownOf } from '~/domain/awaited-edition/business-rules'
 import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
 import { drawnFormatOf, shelfKeyOf } from '~/domain/book/business-rules'
 import type { Book, BookFormat } from '~/domain/book/types'
-import { todayOf, volumeShownOf } from '~/domain/discovery/business-rules'
+import { announcerOf, todayOf, volumeShownOf } from '~/domain/discovery/business-rules'
 import type {
   AuthorDiscovery,
   Discovery,
@@ -289,7 +289,11 @@ const authorRelease = (
   format: ReleaseFormat,
   written: ReadonlySet<string>,
 ): UpcomingRelease[] => {
-  const works = authorWorksToldOf(row, row.next ? [row.next] : [], format, written)
+  const announcer = row.next && announcerOf(row.next, format)
+  const works = authorWorksToldOf(row, row.next ? [row.next] : [], format, written).map((work) => ({
+    ...work,
+    ...(announcer ? { announcer } : {}),
+  }))
   const awaited = row.awaited.flatMap((view): UpcomingRelease[] =>
     view.state === 'announced' ? [awaitedRelease(view, format)] : [],
   )
@@ -528,6 +532,7 @@ export const narratedWorksOf = (
     for (const work of watch.works) {
       if (!work.date || held.has(shelfKeyOf(work.title, work.authors[0]))) continue
       const day = dayOf(work.date)
+      const announcer = announcerOf(work, 'audiobook')
       if (day > today)
         upcoming.push({
           id: `narrator~${watch.narratorKey}~${slugify(work.title)}`,
@@ -540,6 +545,7 @@ export const narratedWorksOf = (
           narrator: watch.name,
           sagaFavorite: false,
           language: watch.language,
+          ...(announcer ? { announcer } : {}),
         })
       else if (day >= since)
         recent.push({

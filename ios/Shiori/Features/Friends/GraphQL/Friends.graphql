@@ -271,13 +271,21 @@ query FriendBook($userId: UserId!, $bookId: BookId!) {
 
 # Copy a friend's book onto the reader's shelf, in the format the reader takes
 # it in. The server re-reads it and records the friend as the recommender.
+# `hidden`: "Ne pas partager" was ticked, the copy is never shown to friends.
 mutation AddFriendBook(
   $userId: UserId!
   $bookId: BookId!
   $status: CopiedStatus!
   $format: BookFormat
+  $hidden: Boolean
 ) {
-  addFriendBook(userId: $userId, bookId: $bookId, status: $status, format: $format) {
+  addFriendBook(
+    userId: $userId
+    bookId: $bookId
+    status: $status
+    format: $format
+    hidden: $hidden
+  ) {
     id
   }
 }

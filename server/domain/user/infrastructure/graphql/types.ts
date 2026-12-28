@@ -75,6 +75,11 @@ export const MeType = builder.objectRef<MeView>('Me').implement({
         'done or declined. Reads both connections and the friendships.',
       resolve: (me) => UserUseCase.homePrompts(me),
     }),
+    audibleOnly: t.exposeBoolean('audibleOnly', {
+      description:
+        'Whether a recording is said out only once Audible sells it, in every list and ' +
+        'alert. False, the default: one out in any store is. Set by `setAudibleOnly`.',
+    }),
     isAdmin: t.boolean({
       description:
         'Whether this account may open the in-app admin screen, which is gone: always false.',

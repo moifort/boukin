@@ -8,8 +8,9 @@ import type {
   DrawnFormat,
   Genre,
   Isbn13,
+  Publisher,
 } from '~/domain/book/types'
-import type { ReleaseFormat } from '~/domain/discovery/types'
+import type { ReleaseFormat, Seller } from '~/domain/discovery/types'
 import type { Release } from '~/domain/release/types'
 import type { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { AuthorName, BookTitle, PersonName, UserId } from '~/domain/shared/types'
@@ -103,6 +104,9 @@ export type FoundEdition = {
   /** The recording, kept only once Audible's own catalogue answered for it. */
   asin?: AudibleAsin
   coverUrl?: CoverUrl
+  /** The house that brings it out: for a recording, its audio publisher. */
+  publisher?: Publisher
+  seller?: Seller
 }
 
 /** A release the web was searched for: what it says of one book in one

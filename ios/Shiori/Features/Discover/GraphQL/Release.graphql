@@ -17,6 +17,11 @@ fragment ReleaseFields on Release {
   isbn13
   coverUrl
   storeUrl
+  seller {
+    name
+    url
+  }
+  announcer
   series {
     seriesId
     name

@@ -9,6 +9,7 @@ import {
   dueWatchesOf,
   editionWatchKeyOf,
   foundAtOf,
+  foundOnAudible,
   inShelfOrder,
   isConfirmed,
   isHeld,
@@ -81,6 +82,14 @@ describe('awaitableFormatsOf', () => {
   test('offers a printed book in the app’s language recorded, and a recording in it nothing', () => {
     expect(awaitableFormatsOf({ language: 'fr', format: 'book' }, 'fr')).toEqual(['audiobook'])
     expect(awaitableFormatsOf({ language: 'fr', format: 'audiobook' }, 'fr')).toEqual([])
+  })
+
+  test('never offers a drawn story recorded, only translated', () => {
+    for (const format of ['bande-dessinee', 'comic', 'manga'] as const) {
+      expect(awaitableFormatsOf({ language: 'fr', format }, 'fr')).toEqual([])
+      expect(awaitableFormatsOf({ format }, 'fr')).toEqual([])
+      expect(awaitableFormatsOf({ language: 'en', format }, 'fr')).toEqual(['book'])
+    }
   })
 
   test('takes a book that names no language to be in the app’s', () => {
@@ -605,6 +614,39 @@ describe('a recording out that Audible never confirmed', () => {
     ).toBe(false)
     expect(isOutUnconfirmed({ format: 'book', found }, today)).toBe(false)
   })
+
+  test('loses its day for a reader who wants Audible alone, and nothing else', () => {
+    const found = {
+      title: 'La Panthère' as BookTitle,
+      date: '2019-11-08' as ReleaseDate,
+      coverUrl: 'https://covers.example/panthere.jpg' as never,
+    }
+    const shown = foundOnAudible(found, 'audiobook', today)
+    const { date: _date, ...undated } = found
+
+    expect(shown as object).toEqual(undated)
+    expect(stateOf(shown, 'audiobook', today)).toBe('announced')
+  })
+
+  test('is as found once Audible sells it, still to come, or printed', () => {
+    const found = { title: 'La Panthère' as BookTitle, date: '2019-11-08' as ReleaseDate }
+    const sold = { ...found, asin: 'B0FRSTORE1' as never }
+    const ahead = { ...found, date: '2027-01-02' as ReleaseDate }
+
+    expect(foundOnAudible(sold, 'audiobook', today)).toBe(sold)
+    expect(foundOnAudible(ahead, 'audiobook', today)).toEqual(ahead)
+    expect(foundOnAudible(found, 'book', today)).toBe(found)
+    expect(foundOnAudible(undefined, 'audiobook', today)).toBeUndefined()
+  })
+
+  test('still to come, keeps its day and is ordered from no other seller', () => {
+    const ahead = { title: 'La Panthère' as BookTitle, date: '2027-01-02' as ReleaseDate }
+    const seller = { name: 'Lizzie', pages: { fr: 'https://www.lizzie.audio/a' } } as never
+    const shown: object | undefined = foundOnAudible({ ...ahead, seller }, 'audiobook', today)
+
+    expect(shown).toEqual(ahead)
+    expect(foundOnAudible({ ...ahead, seller }, 'book', today)).toEqual({ ...ahead, seller })
+  })
 })
 
 describe('the edition prompt', () => {
@@ -664,6 +706,14 @@ describe('wishableFormatsOfBook', () => {
     expect(wishableFormatsOfBook({ language: 'en', format: 'audiobook' }, 'fr', undefined)).toEqual(
       ['book'],
     )
+  })
+
+  test('a book in another language is never wished for heard: its recording in the app’s is awaited', () => {
+    const recording = { title: 'Vent et Vérité' as BookTitle }
+    for (const format of ['book', 'audiobook'] as const) {
+      expect(wishableFormatsOfBook({ language: 'en', format }, 'fr', recording)).toEqual(['book'])
+      expect(awaitableFormatsOf({ language: 'en', format }, 'fr')).toContain('audiobook')
+    }
   })
 })
 

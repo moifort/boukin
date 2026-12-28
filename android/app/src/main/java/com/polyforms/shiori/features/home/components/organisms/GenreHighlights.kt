@@ -200,7 +200,7 @@ private fun Fan(covers: List<Book>, width: androidx.compose.ui.unit.Dp) {
                         shadowElevation = 8.dp.toPx()
                         shape = RoundedCornerShape(6.dp)
                     },
-                showsFormatBadge = false,
+                showsAudioTag = false,
                 cornerRadius = 6.dp,
                 isBound = true,
             )

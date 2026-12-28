@@ -8,3 +8,4 @@ appId: ${APP_ID}
     timeout: 15000
 - tapOn:
     below: "[A-Za-zÀ-ÿ]{4,} 20\\d\\d"
+    retryTapIfNoChange: true

@@ -40,6 +40,8 @@ mock.module('~/system/apns', () => ({
  *  volume of the saga the reader follows and a book the reader holds. */
 const calls: string[] = []
 const prompts: string[] = []
+/** What the web says besides of the fourth printed volume, still to come. */
+let fourth: Record<string, unknown> = {}
 const authorCalls: string[] = []
 /** Set, every call is asked and refused: the Gemini credit is spent. */
 let capped = false
@@ -85,7 +87,7 @@ mock.module('~/system/gemini', () => ({
               { number: 1, title: 'Carl 1', date: '2024-05-02', isbn13: '9782226488176' },
               { number: 2, title: 'Carl 2', date: '2025-01-15', isbn13: '9782226488206' },
               { number: 3, title: 'Carl 3', date: '2026-09-26', isbn13: '9782226488190' },
-              { number: 4, title: 'Carl 4', date: '2027-02-12' },
+              { number: 4, title: 'Carl 4', date: '2027-02-12', ...fourth },
             ],
       },
     }
@@ -116,6 +118,20 @@ mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
 }))
 /** Amazon dates the third French volume a day before the web did, and sells no
  *  book under the ISBN the web gave the second. */
+/** What Apple Books sells by title, and the sellers' pages a look read: other
+ *  editions are sold by nobody but Audible and Amazon. */
+let onAppleBooks: Record<string, unknown> = {}
+let sellerPages: Record<string, unknown> = {}
+const pagesRead: string[] = []
+mock.module('~/domain/discovery/infrastructure/apple-books', () => ({
+  soldOnAppleBooks: async ({ title }: { title: string }) => onAppleBooks[title],
+}))
+mock.module('~/domain/discovery/infrastructure/seller-pages', () => ({
+  sellerOf: async ({ page }: { page: string }) => {
+    pagesRead.push(page)
+    return sellerPages[page] ?? 'unknown'
+  },
+}))
 mock.module('~/domain/discovery/infrastructure/amazon-catalogue', () => ({
   amazonEditionOf: async (isbn13: string) =>
     isbn13 === '9782226488190'
@@ -136,8 +152,10 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 const { BookUseCase } = await import('~/domain/book/use-case')
 const { ReleaseCommand } = await import('~/domain/release/command')
 const { ReleaseQuery } = await import('~/domain/release/query')
+const { clearAwaitedCache } = await import('~/domain/awaited-edition/infrastructure/awaited-cache')
 const { DiscoveryUseCase } = await import('~/domain/discovery/use-case')
 const { AuthorCommand } = await import('~/domain/author/command')
+const { NewsUseCase } = await import('~/domain/news/use-case')
 const { DiscoveryQuery } = await import('~/domain/discovery/query')
 const { DiscoveryCommand } = await import('~/domain/discovery/command')
 const { NotificationCommand } = await import('~/domain/notification/command')
@@ -149,7 +167,7 @@ const { SeriesName, VolumeNumber, seriesKeyOf } = await import('~/domain/series/
 const { AuthorName, BookTitle, StarRating, Year } = await import('~/domain/shared/primitives')
 const { authorKeyOf } = await import('~/domain/author/primitives')
 const { MAX_LOOKS_PER_DAY } = await import('~/domain/discovery/business-rules')
-const { releaseKeyOf } = await import('~/domain/release/business-rules')
+const { releaseAnnouncerOf, releaseKeyOf } = await import('~/domain/release/business-rules')
 const { CoverUrl } = await import('~/domain/book/primitives')
 
 const reader = 'reader' as UserId
@@ -195,6 +213,7 @@ const awaits = (
   // Awaited in a request of its own, after the one that shelved the books:
   // a book's arrival reads the list, and a request keeps what it read.
   startFakeRequest()
+  clearAwaitedCache()
   fake.seed('awaited-editions', `${reader}--${watchKey}`, {
     id: `${reader}--${watchKey}`,
     userId: reader,
@@ -232,6 +251,136 @@ beforeEach(() => {
   seriesAsked.length = 0
   audibleSeries = 'unknown'
   capped = false
+  onAppleBooks = {}
+  sellerPages = {}
+  pagesRead.length = 0
+  fourth = {}
+})
+
+/** The French printed volumes, as their watch keeps them. */
+const printedVolumes = async () =>
+  (await DiscoveryQuery.watches([`${carl}--fr`])).get(`${carl}--fr`)?.volumes ?? []
+
+describe('where an announced volume is ordered', () => {
+  const page = 'https://www.lorestone.fr/carl-4'
+  const lorestone = { name: 'Lorestone', pages: { fr: page, en: page } }
+  const later = new Date('2026-11-26T08:00:00Z')
+
+  test('is the page the web named, once read, for a volume no store of ours sells', async () => {
+    await stock(reader)
+    fourth = { publisher: 'Lorestone', seller: 'Lorestone', page }
+    sellerPages = { [page]: lorestone }
+
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    const volumes = await printedVolumes()
+    expect(volumes.find((volume) => volume.number === 4)).toEqual({
+      number: VolumeNumber(4),
+      title: BookTitle('Carl 4'),
+      date: '2027-02-12',
+      publisher: 'Lorestone',
+      seller: lorestone,
+    } as never)
+    expect(pagesRead).toEqual([page])
+  })
+
+  test('is Apple Books first, and nothing when no page is the book’s', async () => {
+    await stock(reader)
+    fourth = { seller: 'Lorestone', page }
+    const apple = { name: 'Apple Books', pages: { fr: 'https://books.apple.com/fr/book/id1' } }
+    onAppleBooks = { 'Carl 4': apple }
+    await DiscoveryUseCase.watchDueSagas(now)
+    expect((await printedVolumes()).at(-1)?.seller as object).toEqual(apple)
+    expect(pagesRead).toEqual([])
+
+    onAppleBooks = {}
+    startFakeRequest()
+    await DiscoveryUseCase.watchDueSagas(later)
+    const last = (await printedVolumes()).at(-1)
+    expect(last && ('seller' in last || 'namedSeller' in last)).toBe(false)
+  })
+
+  test('stays known while its page cannot be read, and goes once the page is gone', async () => {
+    await stock(reader)
+    fourth = { publisher: 'Lorestone', seller: 'Lorestone', page }
+    sellerPages = { [page]: lorestone }
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    // Two months on, the web names neither the house nor a page.
+    fourth = {}
+    sellerPages = { [page]: 'unreachable' }
+    startFakeRequest()
+    await DiscoveryUseCase.watchDueSagas(later)
+    expect((await printedVolumes()).at(-1)).toMatchObject({
+      publisher: 'Lorestone',
+      seller: lorestone,
+    } as never)
+
+    sellerPages = {}
+    startFakeRequest()
+    await DiscoveryUseCase.watchDueSagas(new Date('2027-01-28T08:00:00Z'))
+    expect((await printedVolumes()).at(-1)?.seller).toBeUndefined()
+  })
+
+  test('is read once a look, the page the web names again included', async () => {
+    await stock(reader)
+    fourth = { publisher: 'Lorestone', seller: 'Lorestone', page }
+    sellerPages = { [page]: lorestone }
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    pagesRead.length = 0
+    sellerPages = { [page]: 'unreachable' }
+    startFakeRequest()
+    await DiscoveryUseCase.watchDueSagas(later)
+
+    expect(pagesRead).toEqual([page])
+    expect((await printedVolumes()).at(-1)?.seller as object).toEqual(lorestone)
+  })
+
+  test('stays once the volume is out, no longer checked after three months', async () => {
+    await stock(reader)
+    fourth = { publisher: 'Lorestone', seller: 'Lorestone', page }
+    sellerPages = { [page]: lorestone }
+    await DiscoveryUseCase.watchDueSagas(now)
+
+    // Out on February 12th.
+    startFakeRequest()
+    await DiscoveryUseCase.watchDueSagas(new Date('2027-03-01T08:00:00Z'))
+    expect((await printedVolumes()).at(-1)?.seller as object).toEqual(lorestone)
+
+    pagesRead.length = 0
+    sellerPages = {}
+    startFakeRequest()
+    await DiscoveryUseCase.watchDueSagas(new Date('2027-09-01T08:00:00Z'))
+    expect(pagesRead).toEqual([])
+    expect((await printedVolumes()).at(-1)?.seller as object).toEqual(lorestone)
+  })
+
+  test('is told to a reader, unless they want Audible alone', async () => {
+    await stock(reader, 'audiobook')
+    await DiscoveryUseCase.watchDueSagas(now)
+    const watchKey = `${carlHeard}--fr`
+    const watch = fake.data('saga-watches', watchKey) as { volumes: { number: number }[] }
+    const third = { number: 3, title: 'Carl 3', date: '2027-05-01' }
+    fake.seed('saga-watches', watchKey, {
+      ...watch,
+      volumes: [
+        ...watch.volumes.filter(({ number }) => number !== 3),
+        { ...third, publisher: 'Lizzie', seller: { ...lorestone, name: 'Kobo' } },
+      ],
+    })
+    const told = async () => {
+      await DiscoveryCommand.recordLibraryChange([reader], new Date())
+      startFakeRequest()
+      const releases = await NewsUseCase.upcoming(reader, 'fr', 'audiobook', now)
+      const release = releases.find(({ title }) => title === 'Carl 3')?.release
+      return release && [releaseAnnouncerOf(release), release.found?.seller?.name as string]
+    }
+    expect(await told()).toEqual(['Kobo', 'Kobo'])
+
+    fake.seed('users', reader, { userId: reader, firstName: 'Bob', audibleOnly: true })
+    expect(await told()).toEqual(['Lizzie', undefined as never])
+  })
 })
 
 describe('the hourly pass', () => {
@@ -547,6 +696,69 @@ describe('a saga heard', () => {
   })
 })
 
+// Carl 2 is out, and Audible's catalogue never answered for it.
+describe('a recording out elsewhere than on Audible', () => {
+  const watchKey = `${carlHeard}--fr`
+  const audibleOnly = () =>
+    fake.seed('users', reader, { userId: reader, firstName: 'Bob', audibleOnly: true })
+  /** Carl 2 out today, and on Audible or not. */
+  const justOut = (asin?: string) => {
+    const watch = fake.data('saga-watches', watchKey) as { volumes: { number: number }[] }
+    fake.seed('saga-watches', watchKey, {
+      ...watch,
+      releaseDays: ['2026-09-26'],
+      volumes: watch.volumes.map((volume) => {
+        if (volume.number !== 2) return volume
+        const { asin: _asin, ...rest } = volume as { number: number; asin?: string }
+        return { ...rest, date: '2026-09-26', ...(asin ? { asin } : {}) }
+      }),
+    })
+    startFakeRequest()
+  }
+  const shelf = async () => {
+    startFakeRequest()
+    const { sagas } = await DiscoveryUseCase.discover(reader, 'fr', 'audiobook', now)
+    return {
+      recent: sagas[0]?.recent.map((volume) => Number(volume.number)) ?? [],
+      missing: sagas[0]?.missing.map(Number) ?? [],
+    }
+  }
+
+  test('is news of its saga, unless the reader wants Audible alone', async () => {
+    await stock(reader, 'audiobook')
+    await DiscoveryUseCase.watchDueSagas(now)
+    justOut()
+    expect(await shelf()).toEqual({ recent: [2], missing: [2] })
+
+    audibleOnly()
+    await DiscoveryCommand.recordLibraryChange([reader], new Date())
+    expect(await shelf()).toEqual({ recent: [], missing: [] })
+    const { volumes } = await DiscoveryUseCase.yearReleases(reader, now)
+    expect(volumes).toEqual([])
+
+    justOut('B0CARLTWO2')
+    await DiscoveryCommand.recordLibraryChange([reader], new Date())
+    expect(await shelf()).toEqual({ recent: [2], missing: [2] })
+  })
+
+  test('is told to them the morning Audible sells it, not the day it came out', async () => {
+    await stock(reader, 'audiobook')
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    await DiscoveryUseCase.watchDueSagas(now)
+    audibleOnly()
+    justOut()
+
+    await DiscoveryUseCase.sendAlertsToEveryReader(now)
+    expect(pushed).toEqual([])
+
+    justOut('B0CARLTWO2')
+    await DiscoveryUseCase.sendAlertsToEveryReader(now)
+    expect(pushed).toEqual([
+      '« Carl 2 », tome 2 de Dungeon Crawler Carl, est sorti en livre audio.',
+    ])
+  })
+})
+
 describe('a saga listed on an Audible sync', () => {
   const heard = {
     seriesId: carlHeard,
@@ -724,7 +936,7 @@ describe('the Découvrir tab', () => {
     // record, the saga's catalogue, its watch, the author's watch and their
     // catalogue for the portrait, and the single `release-keys/current` index
     // (skipping the two absent work releases).
-    expect(fake.queryReads - before.queries).toBe(4)
+    expect(fake.queryReads - before.queries).toBe(3)
     expect(fake.docReads - before.docs).toBe(9)
   })
 })

@@ -1,18 +1,37 @@
 import SwiftUI
 
 /// Where a book the reader does not hold is ordered: the recording on
-/// Audible, the printed edition on Amazon.
-struct UnownedBookStore {
+/// Audible, the printed edition on Amazon, else the platform or the publisher
+/// that has a page for it.
+struct UnownedBookStore: Hashable {
+    enum Seller: Hashable {
+        case audible, amazon
+        /// Said by its name on the button, where the two others have a logo.
+        case named(String)
+    }
+
     let url: URL
-    let isAudible: Bool
+    let seller: Seller
 
-    var logo: String { isAudible ? "audible-logo" : "amazon-logo" }
+    /// The link closing the facts, as a book's page words it. None for a
+    /// seller named: the button alone leads there.
+    var factLink: FactLink? {
+        switch seller {
+        case .audible: FactLink(id: "audible", title: "Écouter sur Audible", logo: "audible-logo", url: url)
+        case .amazon: FactLink(id: "amazon", title: "Voir sur Amazon", logo: "amazon-logo", url: url)
+        case .named: nil
+        }
+    }
+}
 
-    /// The link closing the facts, as a book's page words it.
-    var factLink: FactLink {
-        isAudible
-            ? FactLink(id: "audible", title: "Écouter sur Audible", logo: logo, url: url)
-            : FactLink(id: "amazon", title: "Voir sur Amazon", logo: logo, url: url)
+extension Release {
+    /// Where it is ordered: Audible or Amazon when they sell it, else the
+    /// seller whose page the server read.
+    var store: UnownedBookStore? {
+        if let storeURL {
+            return UnownedBookStore(url: storeURL, seller: releaseFormat == .audiobook ? .audible : .amazon)
+        }
+        return seller.map { UnownedBookStore(url: $0.url, seller: .named($0.name)) }
     }
 }
 
@@ -70,12 +89,13 @@ struct UnownedBookPage: View {
     var onClose: () -> Void = {}
     /// What the "+" offers: one, it adds at once; more, it opens a menu.
     var additions: [UnownedBookAddition] = [.pile]
-    var onAdd: (UnownedBookAddition) async -> Void = { _ in }
+    /// The last value: « Ne pas partager » was ticked in the menu.
+    var onAdd: (UnownedBookAddition, _ hidden: Bool) async -> Void = { _, _ in }
     /// Set where the book may be taken or wished for in any format: the
     /// menu then reads as every "+ Ajouter" does, « Livre » and « Livre
     /// audio » each with its own "À lire" / "Déjà lu" and wish, and the
     /// choice comes back with the format of its section.
-    var onAddInFormat: ((UnownedBookAddition, BookFormat) async -> Void)? = nil
+    var onAddInFormat: ((UnownedBookAddition, BookFormat, _ hidden: Bool) async -> Void)? = nil
     /// Whether the book is on the wishlist, once it is out: "+ Ajouter" then
     /// offers it and says "Envie" once there. Nil draws the "+" alone (a book
     /// wished for already).
@@ -136,6 +156,8 @@ struct UnownedBookPage: View {
     @State private var shownAdded: Bool?
     /// A choice is on its way: a second tap does nothing until it settled.
     @State private var isSending = false
+    /// « Ne pas partager », ticked in the "+" or over the "…"'s shelf rows.
+    @State private var hidden = false
 
     /// The height of the hero's buttons, the saga page's.
     private static let buttonHeight: CGFloat = 50
@@ -206,11 +228,11 @@ struct UnownedBookPage: View {
             book: book,
             state: state,
             stateTag: stateTag,
+            publisherTag: publisherTag,
             storeTag: isUnsoldRecording && storeAnswer == .answered ? String(localized: "Pas sur Audible") : nil,
             isOnWishlist: awaited != nil && !isTaken,
             showsLength: false,
-            // The leaf holds no year: an older day stays in the facts.
-            releaseDate: releaseDate.flatMap { isUpcoming || ReleaseDateText.isRecentDay($0) ? $0 : nil },
+            releaseDate: shownDay,
             countdown: isUpcoming ? releaseDate.flatMap { ReleaseDateText.countdown($0) } : nil
         ) {
             // No row at all when nothing is in it: the saga then comes right
@@ -221,6 +243,20 @@ struct UnownedBookPage: View {
             }
         }
         .animation(.smooth, value: lead)
+        .animation(.smooth, value: publisherTag)
+    }
+
+    /// The day on the calendar leaf, to come or out within the year. The leaf
+    /// holds no year: an older day stays in the facts.
+    private var shownDay: String? {
+        releaseDate.flatMap { isUpcoming || ReleaseDateText.isRecentDay($0) ? $0 : nil }
+    }
+
+    /// Who publishes it, tagged while it is news: announced, dated or not, and
+    /// as long as its day is on the leaf. Nothing while no edition is
+    /// announced: the publisher known would be the original's.
+    var publisherTag: String? {
+        stateTag == nil && (isUpcoming || shownDay != nil) ? book.publisher : nil
     }
 
     private var heroButtons: some View {
@@ -276,6 +312,8 @@ struct UnownedBookPage: View {
             isRound: store != nil,
             done: done,
             onUndo: {
+                // A choice taken back takes its tick with it.
+                hidden = false
                 if taken == nil, isWished {
                     send(taken: .some(nil)) { await onToggleWish() }
                 } else {
@@ -298,6 +336,7 @@ struct UnownedBookPage: View {
             saysDoneByIcon: byIcon,
             done: (shownTaken ?? taken) ?? .awaited(format),
             onUndo: {
+                hidden = false
                 if isTaken {
                     send(taken: .some(nil)) { await onUndo() }
                 } else {
@@ -327,6 +366,7 @@ struct UnownedBookPage: View {
     @ViewBuilder private var shelfRows: some View {
         if !isTaken, offeredAddition != nil, additions.contains(.pile), onAddInFormat == nil, awaited != nil || isWished == true {
             let isAudio = book.format == .audiobook
+            Section { AddHiddenToggle(hidden: $hidden) }
             Section {
                 Button(isAudio ? "À écouter" : "À lire", systemImage: isAudio ? "headphones" : "book") {
                     add(.pile)
@@ -379,14 +419,17 @@ struct UnownedBookPage: View {
         let everyFormat = onAddInFormat != nil
         return AddMenuSections(
             sections: AddMenuSection.of(
-                // Both formats where the menu takes every format: a section
-                // needs something to offer to be drawn.
-                taken: additions.contains(.pile) ? (everyFormat ? [book.format, book.format == .audiobook ? .book : .audiobook] : [book.format]) : [],
+                // Every format the book exists in where the menu takes them
+                // all: a drawn story has no recording.
+                taken: additions.contains(.pile) ? (everyFormat ? book.format.takenAs : [book.format]) : [],
                 // A format still to come is awaited, not wished for.
-                wishable: wishes ? (everyFormat ? ReleaseFormat.allCases.filter { $0 == format || !awaitable.contains($0) } : [format]) : [],
+                wishable: wishes ? (everyFormat ? ReleaseFormat.allCases.filter { $0 == format || (!awaitable.contains($0) && !book.format.isDrawn) } : [format]) : [],
                 awaitable: awaitable,
-                takesEveryFormat: everyFormat
+                takesEveryFormat: everyFormat,
+                // The page of one recording wishes for that recording.
+                language: format == .audiobook ? nil : book.language
             ),
+            hidden: $hidden,
             identifier: { row, section in
                 switch row {
                 case .take: "unowned-add-pile"
@@ -399,10 +442,12 @@ struct UnownedBookPage: View {
             if let onAddInFormat {
                 let taken = section.taken ?? section.format.bookFormat
                 let isAudio = taken == .audiobook
+                // Read now: the call leaves later, and a choice taken back unticks.
+                let hidden = hidden
                 switch row {
-                case .take: send(taken: .toRead(isAudio: isAudio), added: true) { await onAddInFormat(.pile, taken) }
-                case .read, .reading: send(taken: .read(isAudio: isAudio), added: true) { await onAddInFormat(.read, taken) }
-                case .wish: send(taken: .wished) { await onAddInFormat(.wishlist, taken) }
+                case .take: send(taken: .toRead(isAudio: isAudio), added: true) { await onAddInFormat(.pile, taken, hidden) }
+                case .read, .reading: send(taken: .read(isAudio: isAudio), added: true) { await onAddInFormat(.read, taken, hidden) }
+                case .wish: send(taken: .wished) { await onAddInFormat(.wishlist, taken, false) }
                 case .await: send(taken: .awaited(section.format)) { await onAwait(section.format) }
                 }
                 return
@@ -424,18 +469,11 @@ struct UnownedBookPage: View {
 
     /// The white button of the saga page's hero, at its content's width:
     /// "Précommander" while the book is to come, "Commander" once out, with
-    /// its store's logo.
+    /// its store's logo or, for any other seller, its name.
     private func storeButton(_ store: UnownedBookStore) -> some View {
         Link(destination: store.url) {
-            HStack(spacing: 8) {
-                Text(isUpcoming ? "Précommander" : "Commander")
-                // Both marks at the width Audible's glyph takes at this height.
-                ServiceLogo(name: store.logo, width: 26, height: 16)
-                    .accessibilityHidden(true)
-            }
-            .font(.headline)
-            .lineLimit(1)
-            .fixedSize()
+            StoreButtonLabel(seller: store.seller, isUpcoming: isUpcoming)
+                .font(.headline)
         }
         .buttonStyle(ActionButtonStyle(fill: .white, height: Self.buttonHeight, isRaised: true))
         .accessibilityIdentifier("unowned-store")
@@ -467,7 +505,7 @@ struct UnownedBookPage: View {
             systemImage: isAdded ? "checkmark" : "plus",
             side: Self.buttonHeight,
             isPrimary: lead == .add,
-            action: { send(added: true) { await onAdd(.pile) } }
+            action: { send(added: true) { await onAdd(.pile, false) } }
         )
         .disabled(isAdded)
         .accessibilityIdentifier("unowned-add")
@@ -506,10 +544,11 @@ struct UnownedBookPage: View {
 
     private func add(_ addition: UnownedBookAddition) {
         let isAudio = book.format == .audiobook
+        let hidden = hidden
         switch addition {
-        case .pile: send(taken: .toRead(isAudio: isAudio), added: true) { await onAdd(addition) }
-        case .read: send(taken: .read(isAudio: isAudio), added: true) { await onAdd(addition) }
-        case .wishlist: send(taken: .wished) { await onAdd(addition) }
+        case .pile: send(taken: .toRead(isAudio: isAudio), added: true) { await onAdd(addition, hidden) }
+        case .read: send(taken: .read(isAudio: isAudio), added: true) { await onAdd(addition, hidden) }
+        case .wishlist: send(taken: .wished) { await onAdd(addition, false) }
         }
     }
 
@@ -636,7 +675,7 @@ struct UnownedBookPage: View {
     private var facts: some View {
         VStack(alignment: .leading, spacing: 12) {
             RowHeader(title: "Informations")
-            FactGrid(groups: [FactGroup(tiles: leadingTiles + tiles)], links: store.map { [$0.factLink] } ?? [])
+            FactGrid(groups: [FactGroup(tiles: leadingTiles + tiles)], links: [store?.factLink].compactMap(\.self))
         }
     }
 
@@ -690,7 +729,7 @@ private struct HeroAddButton: View {
             releaseDate: Calendar.current.date(byAdding: .day, value: 79, to: .now)!
                 .formatted(.iso8601.year().month().day()),
             isDescribing: false,
-            store: UnownedBookStore(url: URL(string: "https://www.amazon.fr")!, isAudible: false),
+            store: UnownedBookStore(url: URL(string: "https://www.amazon.fr")!, seller: .amazon),
             isAlerted: true,
             isAdded: false,
             sagaName: "Dungeon Crawler Carl",
@@ -705,11 +744,25 @@ private struct HeroAddButton: View {
             book: AwaitedEdition.preview.release.describedForPreview.book(id: "awaited-preview"),
             releaseDate: AwaitedEdition.preview.date,
             isDescribing: true,
-            store: UnownedBookStore(url: URL(string: "https://www.audible.fr")!, isAudible: true),
+            store: UnownedBookStore(url: URL(string: "https://www.audible.fr")!, seller: .audible),
             isAlerted: true,
             awaited: .audiobook,
             onRemoveFromList: {},
             onChooseCover: {}
+        )
+    }
+}
+
+#Preview("Sold by its publisher") {
+    NavigationStack {
+        UnownedBookPage(
+            book: AwaitedEdition.preview.release.describedForPreview.book(id: "awaited-preview"),
+            releaseDate: Calendar.current.date(byAdding: .day, value: 15, to: .now)!
+                .formatted(.iso8601.year().month().day()),
+            isDescribing: false,
+            store: UnownedBookStore(url: URL(string: "https://www.lizzie.audio")!, seller: .named("Lizzie")),
+            isAlerted: true,
+            onToggleBell: {}
         )
     }
 }

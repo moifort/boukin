@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// An audiobook's square cover, as the player draws it, or a neutral square
-/// with headphones while it loads or when there is none. Round in the
+/// An audiobook's square cover, as the player draws it, or a plain neutral
+/// square while it loads or when there is none, never an icon. Round in the
 /// accessory, where it follows the capsule's curve.
 struct PlayerArtwork: View {
     let url: URL?
@@ -28,11 +28,6 @@ struct PlayerArtwork: View {
     private var placeholder: some View {
         Rectangle()
             .fill(.quaternary)
-            .overlay {
-                Image(systemName: "headphones")
-                    .font(.system(size: size * 0.4))
-                    .foregroundStyle(.secondary)
-            }
     }
 }
 

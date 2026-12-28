@@ -146,6 +146,12 @@ builder.mutationFields((t) => ({
           'the line between a recording and a printed book, the running time, ' +
           'narrators and page count are left behind.',
       }),
+      hidden: t.arg.boolean({
+        required: false,
+        description:
+          'Whether the reader keeps the copy from their own friends, from the moment ' +
+          'it is catalogued. Absent, it is shared.',
+      }),
     },
     resolve: async (_root, args, context) => {
       const held = heldAs(args.format)
@@ -156,6 +162,7 @@ builder.mutationFields((t) => ({
         args.status,
         held.format,
         held.media,
+        args.hidden ?? false,
       )
       return match(outcome)
         .with('not-found', () => notFound('Book not found'))

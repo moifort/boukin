@@ -7,13 +7,17 @@ import {
   Publisher,
   Synopsis,
 } from '~/domain/book/primitives'
-import type { BookLanguage, CoverUrl as CoverUrlType } from '~/domain/book/types'
+import type {
+  BookLanguage,
+  CoverUrl as CoverUrlType,
+  Publisher as PublisherType,
+} from '~/domain/book/types'
 import type { AudibleRecording, FoundVolume, NarratedWork } from '~/domain/discovery/types'
 import { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { ReleaseDate as ReleaseDateType } from '~/domain/series/types'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle } from '~/domain/shared/primitives'
-import { daysFromRelease } from '~/domain/shared/release-date'
+import { daysFromRelease, SAME_RELEASE_DAYS } from '~/domain/shared/release-date'
 import { withoutEditionMention } from '~/domain/shared/saga-title'
 import type { BookTitle as BookTitleType } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
@@ -78,6 +82,7 @@ type AudibleProduct = {
   asin: AudibleAsinType
   releaseDate?: ReleaseDateType
   coverUrl?: CoverUrlType
+  publisher?: PublisherType
 }
 
 /** The recording Audible sells of a book in its language, found by its title
@@ -154,12 +159,14 @@ export const audibleProductTitled = async (
       if (!asin || !named) return []
       const releaseDate = optionally(product.release_date, ReleaseDate)
       const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+      const publisher = publisherOf(product)
       return [
         {
           asin,
           title: named,
           ...(releaseDate ? { releaseDate } : {}),
           ...(coverUrl ? { coverUrl } : {}),
+          ...(publisher ? { publisher } : {}),
         },
       ]
     })
@@ -186,12 +193,15 @@ type WantedReading = {
   announcedFor?: string
 }
 
-/** How far from the day announced a recording may come out and still be the one
- *  announced: the web is often a few weeks off, a new reading years. */
-const SAME_RELEASE_DAYS = 90
-
 const distanceTo = (announcedFor: string, releaseDate: string | undefined) =>
   releaseDate ? daysFromRelease(releaseDate, announcedFor) : Number.POSITIVE_INFINITY
+
+/** Who brings a recording out. Audible files what it holds a place for under a
+ *  house of its own, « ZZZ - Series Advisor Placeholder », which is nobody. */
+const publisherOf = (product: Product): PublisherType | undefined =>
+  /placeholder/i.test(product.publisher_name ?? '')
+    ? undefined
+    : optionally(product.publisher_name, Publisher)
 
 /** A product described as a recording, when it has a title and is recorded in
  *  that language. */
@@ -206,7 +216,7 @@ const recordingOf = (product: Product, language: BookLanguage): AudibleRecording
     title,
     authors: names(product.authors, AuthorName),
     narrators: names(product.narrators, NarratorName).slice(0, MAX_NARRATORS),
-    publisher: optionally(product.publisher_name, Publisher),
+    publisher: publisherOf(product),
     synopsis: optionally(
       plainTextOf(product.publisher_summary ?? product.merchandising_summary),
       Synopsis,
@@ -350,12 +360,14 @@ const describedOf = (product: Product, language: BookLanguage): Described | unde
   if (expected && product.language && product.language !== expected) return undefined
   const releaseDate = optionally(product.release_date, ReleaseDate)
   const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+  const publisher = publisherOf(product)
   return {
     asin,
     title: product.title,
     author: product.authors?.[0]?.name,
     ...(releaseDate ? { releaseDate } : {}),
     ...(coverUrl ? { coverUrl } : {}),
+    ...(publisher ? { publisher } : {}),
   }
 }
 
@@ -465,6 +477,7 @@ const seriesIn = async (
     if (expected && product.language && product.language !== expected) return []
     const date = optionally(product.release_date, ReleaseDate)
     const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+    const publisher = publisherOf(product)
     return [
       {
         number: VolumeNumber(number),
@@ -472,6 +485,7 @@ const seriesIn = async (
         asin: recorded,
         ...(date ? { date } : {}),
         ...(coverUrl ? { coverUrl } : {}),
+        ...(publisher ? { publisher } : {}),
       },
     ]
   })
@@ -535,6 +549,7 @@ export const audibleNarratedBy = async (
     const seriesName = seriesNameOf(series?.title)
     const number = Number(series?.sequence)
     const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+    const publisher = publisherOf(product)
     return [
       {
         title,
@@ -546,6 +561,7 @@ export const audibleNarratedBy = async (
           .map((author) => optionally(author, AuthorName))
           .filter(isPresent),
         ...(coverUrl ? { coverUrl } : {}),
+        ...(publisher ? { publisher } : {}),
         ...(seriesName ? { seriesName } : {}),
         ...(seriesName && Number.isInteger(number) && number > 0
           ? { volume: VolumeNumber(number) }

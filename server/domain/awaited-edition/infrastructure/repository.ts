@@ -1,4 +1,15 @@
 import { chunk } from 'lodash-es'
+import {
+  awaitedWriteEpochOf,
+  findAwaitedSnapshot,
+  lastWrittenAwaitedVersionOf,
+  peekCachedAwaited,
+  readCachedAwaited,
+  recordLocalAwaitedWrite,
+  removeAwaitedSnapshot,
+  saveAwaitedSnapshot,
+  storeCachedAwaited,
+} from '~/domain/awaited-edition/infrastructure/awaited-cache'
 import type {
   AwaitedEdition,
   AwaitedEditionId,
@@ -6,10 +17,17 @@ import type {
 } from '~/domain/awaited-edition/types'
 import type { UserId } from '~/domain/shared/types'
 import { db } from '~/system/firebase'
+import {
+  enlistAwaitedVersionStamp,
+  evictUserDocCache,
+  isUserDocInRequestCache,
+  newLibraryVersion,
+  readAwaitedVersion,
+  stampAwaitedVersionInTransaction,
+} from '~/system/library-version'
 import { evictFromRequestCache, isInRequestCache, memoizedPerRequest } from '~/system/request-cache'
 import {
   deleteAllOwnedBy,
-  deleteInBatches,
   genericDataConverter,
   transactionally,
   withoutAbsentFields,
@@ -38,13 +56,46 @@ export const findById = async (
 }
 
 // The Découvrir strip and a book's page read the same list in one request, and
-// Découvrir's other sections, sent alongside, read it too.
+// Découvrir's other sections, sent alongside, read it too. Across requests,
+// serves from the warm in-memory cache when `users/{userId}.awaitedVersion`
+// matches (0 Firestore reads), else from `awaited-snapshots/{userId}` (1 read),
+// falling back to scanning `awaited-editions`.
 export const findAllByUser = (userId: UserId): Promise<AwaitedEdition[]> =>
   memoizedPerRequest(
     allCacheKey(userId),
     async () => {
-      const snapshot = await awaitedEditions().where('userId', '==', userId).get()
-      return snapshot.docs.map((doc) => doc.data())
+      const scan = async (): Promise<AwaitedEdition[]> => {
+        const snapshot = await awaitedEditions().where('userId', '==', userId).get()
+        return snapshot.docs.map((doc) => doc.data())
+      }
+
+      const readAt = async (version: string | undefined): Promise<AwaitedEdition[]> => {
+        const epochBefore = awaitedWriteEpochOf(userId)
+        const unchanged = () => awaitedWriteEpochOf(userId) === epochBefore
+        const kept = await findAwaitedSnapshot(userId, version)
+        if (kept) {
+          if (unchanged()) storeCachedAwaited(userId, version, kept)
+          return kept
+        }
+        const scanned = await scan()
+        if (unchanged()) {
+          storeCachedAwaited(userId, version, scanned)
+          void saveAwaitedSnapshot(userId, version, scanned, epochBefore)
+        }
+        return scanned
+      }
+
+      if (peekCachedAwaited(userId)) {
+        const version = await readAwaitedVersion(userId)
+        const hit = readCachedAwaited(userId, version)
+        if (hit) return hit
+        return readAt(version)
+      }
+
+      const version = isUserDocInRequestCache(userId)
+        ? await readAwaitedVersion(userId)
+        : (lastWrittenAwaitedVersionOf(userId) ?? (await readAwaitedVersion(userId)))
+      return readAt(version)
     },
     { shareInFlight: true },
   )
@@ -90,7 +141,12 @@ export const savePassState = async (state: EditionPassState): Promise<void> => {
 }
 
 export const save = async (awaited: AwaitedEdition): Promise<AwaitedEdition> => {
-  await awaitedEditions().doc(awaited.id).set(withoutAbsentFields(awaited))
+  const version = newLibraryVersion()
+  const batch = db().batch()
+  batch.set(awaitedEditions().doc(awaited.id), withoutAbsentFields(awaited))
+  enlistAwaitedVersionStamp(awaited.userId, batch, version)
+  await batch.commit()
+  recordLocalAwaitedWrite(awaited.userId, version)
   evictFromRequestCache(allCacheKey(awaited.userId))
   evictFromRequestCache(oneCacheKey(awaited.id))
   return awaited
@@ -103,15 +159,19 @@ const revise = async (
   id: AwaitedEditionId,
   change: (stored: AwaitedEdition) => AwaitedEdition,
 ): Promise<AwaitedEdition | undefined> => {
+  const version = newLibraryVersion()
   const revised = await transactionally(async (tx) => {
     const ref = awaitedEditions().doc(id)
     const stored = (await tx.get(ref)).data()
     if (!stored) return undefined
     const next = change(stored)
     tx.set(ref, withoutAbsentFields(next))
+    stampAwaitedVersionInTransaction(stored.userId, version, tx)
     return next
   })
   if (revised) {
+    evictUserDocCache(revised.userId)
+    recordLocalAwaitedWrite(revised.userId, version)
     evictFromRequestCache(allCacheKey(revised.userId))
     evictFromRequestCache(oneCacheKey(id))
   }
@@ -129,13 +189,25 @@ export const correctSourceLanguage = (
 ): Promise<AwaitedEdition | undefined> =>
   revise(id, (stored) => ({ ...stored, source: { ...stored.source, language } }))
 
+const DELETE_BATCH_LIMIT = 400
+
 export const remove = async (userId: UserId, ids: readonly AwaitedEditionId[]): Promise<void> => {
-  await deleteInBatches(ids.map((id) => awaitedEditions().doc(id)))
+  if (ids.length === 0) return
+  const version = newLibraryVersion()
+  const slices = chunk(ids, DELETE_BATCH_LIMIT)
+  for (let i = 0; i < slices.length; i += 1) {
+    const batch = db().batch()
+    for (const id of slices[i] ?? []) batch.delete(awaitedEditions().doc(id))
+    if (i === slices.length - 1) enlistAwaitedVersionStamp(userId, batch, version)
+    await batch.commit()
+  }
+  recordLocalAwaitedWrite(userId, version)
   evictFromRequestCache(allCacheKey(userId))
   for (const id of ids) evictFromRequestCache(oneCacheKey(id))
 }
 
 export const removeAllByUser = async (userId: UserId): Promise<void> => {
-  await deleteAllOwnedBy(awaitedEditions(), userId)
+  await Promise.all([deleteAllOwnedBy(awaitedEditions(), userId), removeAwaitedSnapshot(userId)])
+  recordLocalAwaitedWrite(userId)
   evictFromRequestCache(allCacheKey(userId))
 }

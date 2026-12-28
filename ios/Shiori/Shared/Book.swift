@@ -69,6 +69,15 @@ enum BookFormat: String, Codable, CaseIterable, Identifiable, Sendable {
         case .manga: "character.book.closed.ja"
         }
     }
+
+    /// An album, a comic or a manga: next to never recorded, so no menu
+    /// offers its audio unless a recording is known.
+    var isDrawn: Bool {
+        switch self {
+        case .bandeDessinee, .comic, .manga: true
+        case .book, .audiobook: false
+        }
+    }
 }
 
 /// Where a read book is held: on paper, on a screen, or both — one record either
@@ -873,4 +882,15 @@ struct FollowedSeries: Identifiable, Codable, Sendable {
     /// the release watch over the catalogue — the saga screen's release card,
     /// and what "Prochaines sorties" lists. Only the Series tab's rows carry it.
     var announced: DiscoveredVolume?
+    /// The format of the book the saga was opened from, where the row
+    /// carries no volumes to read it off.
+    var openedFormat: BookFormat? = nil
+
+    /// What a volume of it is: a recording for a saga heard; else one volume
+    /// known as drawn tells for all, the others most often being an import
+    /// that could not tell.
+    var format: BookFormat {
+        if isAudio { return .audiobook }
+        return ([openedFormat].compactMap { $0 } + volumes.map(\.format)).first(where: \.isDrawn) ?? .book
+    }
 }

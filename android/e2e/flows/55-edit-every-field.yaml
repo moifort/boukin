@@ -28,7 +28,9 @@ name: Fiche modifiée en entier
     element: "Bel-Ami, .*"
     direction: DOWN
     centerElement: true
-- tapOn: "Bel-Ami, .*"
+- tapOn:
+    text: "Bel-Ami, .*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Commencer"
     timeout: 15000

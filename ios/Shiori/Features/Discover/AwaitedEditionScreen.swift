@@ -40,7 +40,7 @@ struct AwaitedEditionScreen: View {
         AwaitedEditionPage(
             edition: viewModel.edition,
             shown: viewModel.shown,
-            storeURL: viewModel.storeURL,
+            store: viewModel.store,
             storeAnswer: viewModel.storeAnswer,
             isDescribing: viewModel.isDescribing,
             added: viewModel.added,
@@ -56,8 +56,8 @@ struct AwaitedEditionScreen: View {
             switch action {
             case .close:
                 dismiss()
-            case let .add(addition):
-                await viewModel.add(addition)
+            case let .add(addition, hidden):
+                await viewModel.add(addition, hidden: hidden)
             case .undoAdd:
                 await viewModel.undoAdd()
             case .stopAwaiting:

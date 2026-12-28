@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The settings, connected: the account from the auth session, the
 /// Premium mark from the store, the notification permission read on opening
-/// and each time the app comes back, the export of the library, and every sheet and push of
+/// and each time the app comes back, the choice of Audible alone, the export of the library, and every sheet and push of
 /// `SettingsHomePage`.
 struct SettingsHomeScreen: View {
     private let client: SettingsClient
@@ -17,10 +17,12 @@ struct SettingsHomeScreen: View {
     @State private var openSource: ImportSource?
     @State private var goodreadsShown = false
     @State private var notifications: NotificationPermission = .allowed
+    @State private var audibleOnly: AudibleOnlyViewModel
     @State private var libraryExport: LibraryExportViewModel
 
     init(client: SettingsClient = .live) {
         self.client = client
+        _audibleOnly = State(initialValue: AudibleOnlyViewModel(client: client))
         _libraryExport = State(initialValue: LibraryExportViewModel(client: client))
     }
 
@@ -32,11 +34,14 @@ struct SettingsHomeScreen: View {
                 profileSubtitle: authSession.user?.displayName ?? authSession.user?.email,
                 isPremium: subscriptions.isPremium,
                 notifications: notifications,
+                audibleOnly: audibleOnly.isOn,
+                audibleOnlyRefusals: audibleOnly.refusals,
                 export: libraryExport.state,
                 appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
                 buildNumber: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
             ) { action in
                 switch action {
+                case let .setAudibleOnly(enabled): Task { await audibleOnly.set(enabled) }
                 case .showFeedback: feedbackShown = true
                 case let .openSource(source): openSource = source
                 case .openGoodreads: goodreadsShown = true
@@ -75,6 +80,7 @@ struct SettingsHomeScreen: View {
                 }
             }
             .task { await readNotificationPermission() }
+            .task { await audibleOnly.load() }
             // An import closes back onto the settings: the first book makes the
             // export possible.
             .task(id: importShown) { if !importShown { await libraryExport.load() } }

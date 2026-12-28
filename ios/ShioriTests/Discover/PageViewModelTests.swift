@@ -13,7 +13,7 @@ struct SuggestionViewModelTests {
         }
         let viewModel = SuggestionViewModel(suggestion: .preview, client: client)
 
-        let accepted = await viewModel.choose(.preview, .alreadyRead(.book))
+        let accepted = await viewModel.choose(.preview, .alreadyRead(.book, hidden: false))
 
         #expect(accepted)
         #expect(calls.all == ["add Les Salauds Gentilshommes read none"])
@@ -41,7 +41,7 @@ struct SuggestionViewModelTests {
         let viewModel = SuggestionViewModel(suggestion: .preview, client: client)
         await viewModel.describe()
 
-        _ = await viewModel.choose(.preview, .add(.book))
+        _ = await viewModel.choose(.preview, .add(.book, hidden: false))
 
         #expect(sent.all == ["9782352947509 664 fantasy Vaelin Al Sorna raconte."])
     }
@@ -89,9 +89,26 @@ struct SuggestionViewModelTests {
         let viewModel = SuggestionViewModel(suggestion: .preview, client: client)
         await viewModel.describe()
 
-        _ = await viewModel.choose(.preview, .add(.audiobook))
+        _ = await viewModel.choose(.preview, .add(.audiobook, hidden: false))
 
         #expect(sent.all == ["- - fantasy -"])
+    }
+
+    /// « Ne pas partager » ticked in the menu: hidden by the first write.
+    @Test func aBookTakenWithoutSharingIsAddedHidden() async {
+        let sent = Calls()
+        var client = DiscoverClient.preview
+        client.addSuggestion = { draft in
+            sent.record("\(draft.status) \(draft.hidden)")
+            return "book"
+        }
+        let viewModel = SuggestionViewModel(suggestion: .preview, client: client)
+
+        _ = await viewModel.choose(.preview, .add(.book, hidden: true))
+        _ = await viewModel.choose(.preview, .alreadyRead(.book, hidden: true))
+        _ = await viewModel.choose(.preview, .add(.book, hidden: false))
+
+        #expect(sent.all == ["toRead true", "read true", "toRead false"])
     }
 
     @Test func theCheckPressedAgainTakesTheBookOffTheShelf() async {
@@ -101,7 +118,7 @@ struct SuggestionViewModelTests {
         client.deleteBook = { calls.record("delete \($0)") }
         let viewModel = SuggestionViewModel(suggestion: .preview, client: client)
 
-        _ = await viewModel.choose(.preview, .alreadyRead(.book))
+        _ = await viewModel.choose(.preview, .alreadyRead(.book, hidden: false))
         _ = await viewModel.choose(.preview, .undoAlreadyRead)
 
         #expect(calls.all == ["delete book"])
@@ -284,6 +301,20 @@ struct AwaitedEditionAdditionTests {
         #expect(calls.all == ["\(AwaitedEdition.preview.title) \(AwaitedEdition.preview.cover.format) toRead"])
     }
 
+    @Test func theEditionTakenWithoutSharingIsAddedHidden() async {
+        let sent = Calls()
+        var client = DiscoverClient.preview
+        client.addSuggestion = { draft in
+            sent.record("\(draft.status) \(draft.hidden)")
+            return "book"
+        }
+        let viewModel = AwaitedEditionViewModel(edition: .preview, client: client)
+
+        await viewModel.add(.read, hidden: true)
+
+        #expect(sent.all == ["read true"])
+    }
+
     @Test func aRefusalSaysWhyAndAddsNothing() async {
         var client = DiscoverClient.preview
         client.addSuggestion = { _ in throw APIError.domain(code: "BAD_USER_INPUT", messages: ["Refusé"]) }
@@ -450,5 +481,116 @@ struct AnnouncedVolumeBellTests {
         ).describe()
 
         #expect(told.all == ["dcc"])
+    }
+}
+
+/// « Ne pas partager » ticked in a page's "+ Ajouter": the book is hidden by
+/// its first write, whichever page added it and whichever call carried it.
+@MainActor
+struct AddedWithoutSharingTests {
+    /// A client that records what each added book says of sharing.
+    private func recording(_ sent: Calls) -> DiscoverClient {
+        var client = DiscoverClient.preview
+        client.addSuggestion = { draft in
+            sent.record("\(draft.status) \(draft.hidden)")
+            return "book"
+        }
+        return client
+    }
+
+    @Test func anAwardWinnerIsAddedHidden() async {
+        let sent = Calls()
+        let viewModel = AwardWinnerViewModel(winner: .preview, client: recording(sent))
+
+        _ = await viewModel.choose(.preview, .add(.book, hidden: true))
+        _ = await viewModel.choose(.preview, .alreadyRead(.book, hidden: true))
+        _ = await viewModel.choose(.preview, .add(.book, hidden: false))
+
+        #expect(sent.all == ["toRead true", "read true", "toRead false"])
+    }
+
+    @Test func aRecordingTakenThroughAudibleIsAskedForHidden() async {
+        let sent = Calls()
+        var client = recording(sent)
+        client.addAudibleVolume = { seriesId, number, hidden in
+            sent.record("audible \(seriesId) \(number) \(hidden)")
+            return "book"
+        }
+        let viewModel = AnnouncedVolumeViewModel(opened: .preview, client: client)
+
+        await viewModel.add(.pile, .audiobook, hidden: true)
+
+        #expect(sent.all == ["audible dcc 8 true"])
+    }
+
+    @Test func aVolumeAudibleDoesNotSellIsStillAddedHidden() async {
+        let sent = Calls()
+        var client = recording(sent)
+        client.addAudibleVolume = { _, _, _ in throw APIError.domain(code: "NOT_FOUND", messages: []) }
+        let viewModel = AnnouncedVolumeViewModel(opened: .preview, client: client)
+
+        await viewModel.add(.pile, .audiobook, hidden: true)
+        await viewModel.add(.read, .book, hidden: true)
+
+        #expect(sent.all == ["toRead true", "read true"])
+    }
+
+    @Test func anAuthorsWorkIsAddedHidden() async {
+        let sent = Calls()
+        let viewModel = AuthorWorkViewModel(
+            work: .preview, item: .wish(id: "work"), author: "Susanna Clarke", client: recording(sent)
+        )
+
+        await viewModel.add(.pile, .book, hidden: true)
+        await viewModel.add(.read, .book, hidden: false)
+
+        #expect(sent.all == ["toRead true", "read false"])
+    }
+
+    @Test func aFriendsWishIsAddedHidden() async {
+        let sent = Calls()
+        let viewModel = FriendWishViewModel(
+            wish: Wish.previews[0], friendId: "friend", friendName: "Léa", client: recording(sent)
+        )
+
+        await viewModel.add(.pile, .book, hidden: true)
+        await viewModel.add(.read, .book, hidden: false)
+
+        #expect(sent.all == ["toRead true", "read false"])
+    }
+
+    @Test func anEditionAwaitedFromAnAuthorsOrAFriendsPageIsGivenUpOnASecondTap() async {
+        let stopped = Calls()
+        var client = DiscoverClient.preview
+        client.stopAwaiting = { stopped.record($0) }
+        let work = AuthorWorkViewModel(
+            work: .preview, item: .wish(id: "work"), author: "Susanna Clarke", client: client
+        )
+        let wish = FriendWishViewModel(
+            wish: Wish.previews[0], friendId: "friend", friendName: "Léa", client: client
+        )
+
+        await work.awaitEdition(.audiobook)
+        await wish.awaitEdition(.audiobook)
+        #expect(work.taken == .awaited(.audiobook))
+        #expect(wish.taken == .awaited(.audiobook))
+
+        await work.undoAdd()
+        await wish.undoAdd()
+        #expect(work.taken == nil)
+        #expect(wish.taken == nil)
+        #expect(stopped.all.count == 2)
+    }
+
+    @Test func aWishPutOnTheShelfIsAddedHidden() async {
+        let sent = Calls()
+        var client = WishlistClient.preview
+        client.addBook = { draft in sent.record("\(draft.status) \(draft.hidden)") }
+        let viewModel = WishViewModel(wish: Wish.previews[0], client: client, discover: .preview)
+
+        #expect(await viewModel.add(status: .toRead, hidden: true))
+        #expect(await viewModel.add(status: .read, hidden: false))
+
+        #expect(sent.all == ["toRead true", "read false"])
     }
 }

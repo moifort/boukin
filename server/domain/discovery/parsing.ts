@@ -1,8 +1,9 @@
 import { drawnFormatOf } from '~/domain/book/business-rules'
-import { Isbn13 } from '~/domain/book/primitives'
-import type { BookLanguage } from '~/domain/book/types'
-import type { VolumeOutput, WorkOutput } from '~/domain/discovery/schemas'
-import type { FoundVolume, FoundWork } from '~/domain/discovery/types'
+import { Isbn13, Publisher } from '~/domain/book/primitives'
+import type { BookLanguage, Publisher as PublisherType } from '~/domain/book/types'
+import { SellerName, SellerPage } from '~/domain/discovery/primitives'
+import type { AnnouncerOutput, VolumeOutput, WorkOutput } from '~/domain/discovery/schemas'
+import type { FoundVolume, FoundWork, NamedSeller, WithNamedSeller } from '~/domain/discovery/types'
 import { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { ReleaseDate as ReleaseDateType } from '~/domain/series/types'
 import { AudibleAsin, BookTitle } from '~/domain/shared/primitives'
@@ -10,12 +11,37 @@ import { withoutEditionMention } from '~/domain/shared/saga-title'
 import { optionally } from '~/utils/input'
 import { slugify } from '~/utils/slug'
 
+/** Who the model says brings an edition out, and where it says it is ordered:
+ *  a page nobody read yet, which `withSeller` keeps or drops. */
+export const announcerFrom = ({
+  publisher,
+  seller,
+  page,
+}: AnnouncerOutput): { publisher?: PublisherType; namedSeller?: NamedSeller } => {
+  const house = optionally(houseNameOf(publisher ?? ''), Publisher)
+  const address = optionally(page, SellerPage)
+  const name = optionally(houseNameOf(seller ?? ''), SellerName)
+  return {
+    ...(house ? { publisher: house } : {}),
+    ...(address ? { namedSeller: { page: address, ...(name ? { name } : {}) } } : {}),
+  }
+}
+
+/** A house as its readers name it: « Éditions Bragelonne » and « Bragelonne
+ *  Éditions » are Bragelonne. A name that needs the word keeps it: « Éditions
+ *  de Minuit ». */
+export const houseNameOf = (name: string): string =>
+  name
+    .replace(/^\s*(?:les\s+)?[ée]ditions\s+(?!\s|(?:de|du|des)\s|d['’]\p{L})/iu, '')
+    .replace(/\s+[ée]ditions\s*$/iu, '')
+    .trim()
+
 /** Every volume of the model's answer, one per number and one per title and
  *  ISBN — the first listed wins — or nothing without a title or a number. Every other field is dropped on its
  *  own when it does not validate: a hallucinated ISBN must not cost the reader
  *  a real volume. */
-export const volumesFrom = (raw: readonly VolumeOutput[]): FoundVolume[] => {
-  const volumes = new Map<number, FoundVolume>()
+export const volumesFrom = (raw: readonly VolumeOutput[]): WithNamedSeller<FoundVolume>[] => {
+  const volumes = new Map<number, WithNamedSeller<FoundVolume>>()
   const editions = new Set<string>()
   for (const entry of raw) {
     const number = optionally(entry.number, VolumeNumber)
@@ -31,6 +57,7 @@ export const volumesFrom = (raw: readonly VolumeOutput[]): FoundVolume[] => {
       date: optionally(entry.date, ReleaseDate),
       isbn13,
       asin: optionally(entry.asin, AudibleAsin),
+      ...announcerFrom(entry),
     })
   }
   return [...volumes.values()].sort((left, right) => left.number - right.number)
@@ -39,8 +66,8 @@ export const volumesFrom = (raw: readonly VolumeOutput[]): FoundVolume[] => {
 /** Every work of the model's answer, one per folded title — the first listed
  *  wins — or nothing without a title. Every other field is dropped on its own
  *  when it does not validate, as `volumesFrom` does. */
-export const worksFrom = (raw: readonly WorkOutput[]): FoundWork[] => {
-  const works = new Map<string, FoundWork>()
+export const worksFrom = (raw: readonly WorkOutput[]): WithNamedSeller<FoundWork>[] => {
+  const works = new Map<string, WithNamedSeller<FoundWork>>()
   for (const entry of raw) {
     const title = optionally(withoutEditionMention(entry.title ?? ''), BookTitle)
     if (!title || works.has(slugify(title))) continue
@@ -52,6 +79,7 @@ export const worksFrom = (raw: readonly WorkOutput[]): FoundWork[] => {
       date: optionally(entry.date, ReleaseDate),
       isbn13: optionally(entry.isbn13, Isbn13),
       asin: optionally(entry.asin, AudibleAsin),
+      ...announcerFrom(entry),
       ...(seriesName ? { seriesName } : {}),
       ...(volume !== undefined ? { volume } : {}),
       ...(format ? { format } : {}),

@@ -100,6 +100,8 @@ import { adminScreenDataRemoved } from '~/system/migration/migrations/095-admin-
 import { shopPagesAreNoCovers } from '~/system/migration/migrations/096-shop-pages-are-no-covers'
 import { awaitedEditionsTakeTheirGenre } from '~/system/migration/migrations/097-awaited-editions-take-their-genre'
 import { booksCaughtUpOnDecember27 } from '~/system/migration/migrations/098-books-caught-up-2026-12-27'
+import { missingFaces } from '~/system/migration/migrations/099-missing-faces'
+import { moreNarratorFaces } from '~/system/migration/migrations/100-more-narrator-faces'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -197,4 +199,6 @@ export const migrations: Migration[] = [
   shopPagesAreNoCovers,
   awaitedEditionsTakeTheirGenre,
   booksCaughtUpOnDecember27,
+  missingFaces,
+  moreNarratorFaces,
 ]

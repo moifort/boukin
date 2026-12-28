@@ -48,30 +48,18 @@ struct DiscoverSummaryRow<Lead: View, Covers: View>: View {
         self.covers = covers()
     }
 
-    /// What the headphones overhang a tile's cover by, as on the home shelves.
-    private static var badgeRoom: CGFloat { (CoverTile.formatBadgeSize / 3).rounded(.up) }
-
     var body: some View {
-        // The covers stand 16 points under the heading, the badge room
-        // included.
-        VStack(alignment: .leading, spacing: 16 - Self.badgeRoom) {
+        VStack(alignment: .leading, spacing: 16) {
             heading
                 .padding(.horizontal, 12)
             lead
             // Cut as far from the card's right edge as the first cover stands
-            // from its left one; the room left of that cover is for the badges
-            // overhanging its corner.
+            // from its left one.
             if hasCovers {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: 10) { covers }
                             .padding(.leading, 6)
-                            // Room for the headphones, which overhang a
-                            // recording's corner and the scroll view would
-                            // otherwise clip — the last cover's too, once the
-                            // strip is scrolled to its end.
-                            .padding(.top, Self.badgeRoom)
-                            .padding(.trailing, Self.badgeRoom)
                     }
                     .onChange(of: scrolledTo, initial: true) { _, cover in
                         guard let cover else { return }

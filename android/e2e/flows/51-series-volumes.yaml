@@ -14,7 +14,9 @@ name: Série parcourue de tome en tome
 - scrollUntilVisible:
     element: "Tome 2"
     direction: DOWN
-- tapOn: "Tome 2"
+- tapOn:
+    text: "Tome 2"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "A Court of Thorns and Roses · Tome 2"
     timeout: 15000
@@ -24,7 +26,9 @@ name: Série parcourue de tome en tome
 - scrollUntilVisible:
     element: "Tome 1"
     direction: DOWN
-- tapOn: "Tome 1"
+- tapOn:
+    text: "Tome 1"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "A Court of Thorns and Roses · Tome 1"
     timeout: 15000
@@ -33,7 +37,9 @@ name: Série parcourue de tome en tome
 - scrollUntilVisible:
     element: "Tome 3"
     direction: DOWN
-- tapOn: "Tome 3"
+- tapOn:
+    text: "Tome 3"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "A Court of Thorns and Roses · Tome 3"
     timeout: 15000
