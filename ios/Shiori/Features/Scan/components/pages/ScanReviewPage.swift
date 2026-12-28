@@ -30,7 +30,8 @@ import SwiftUI
 enum ScanReviewAction {
     /// The draft, and the saga as the reader renamed it, if they did.
     case save(BookDraft, SeriesPlacement?)
-    case retake
+    /// The scan closed without the book: the bar's « Fermer ».
+    case close
     /// The edition in the app's language awaited instead of the book added:
     /// the scan is then over.
     case awaitEdition(BookDraft, ReleaseFormat)
@@ -66,8 +67,8 @@ struct ScanReviewPage: View {
     let loadSubgenres: () async -> [String]
     let loadVocabulary: () async -> BookVocabulary?
     /// Pushed over another review — a volume opened from the saga's row —:
-    /// the bar goes back rather than offering to retake the photo.
-    let isPushed: Bool
+    /// Back closes it, not a Close button.
+    let showsClose: Bool
     let onAction: (ScanReviewAction) async -> Void
 
     /// The hero button whose work is under way, under its spinner.
@@ -100,7 +101,7 @@ struct ScanReviewPage: View {
         isCataloguingSaga: Bool = false,
         loadSubgenres: @escaping () async -> [String] = { [] },
         loadVocabulary: @escaping () async -> BookVocabulary? = { nil },
-        isPushed: Bool = false,
+        showsClose: Bool = true,
         onAction: @escaping (ScanReviewAction) async -> Void
     ) {
         _draft = State(initialValue: draft)
@@ -114,7 +115,7 @@ struct ScanReviewPage: View {
         self.isCataloguingSaga = isCataloguingSaga
         self.loadSubgenres = loadSubgenres
         self.loadVocabulary = loadVocabulary
-        self.isPushed = isPushed
+        self.showsClose = showsClose
         self.onAction = onAction
     }
 
@@ -346,13 +347,15 @@ struct ScanReviewPage: View {
                 .padding(.bottom, 32)
             }
         }
-        // Clear over the hero, as every hero page's bar; once the page
-        // scrolls under it, an edge keeps its title readable.
-        .heroBarEdge()
+        // The bar of the tabs' lists: the name leaves as the page scrolls
+        // down, the close button and the "+" stay.
+        .scrollAwayBar(
+            String(localized: "Vérifier"),
+            onClose: showsClose ? { Task { await onAction(.close) } } : nil
+        )
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Vérifier")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(!isPushed)
         // Untouchable while the server works, the button at work still bright
         // under its spinner, as the board draws it.
         .allowsHitTesting(!isSaving && working == nil)
@@ -408,16 +411,6 @@ struct ScanReviewPage: View {
             }
         }
         .toolbar {
-            if !isPushed {
-                ToolbarItem(placement: .cancellationAction) {
-                    ToolbarIconButton(
-                        title: "Reprendre",
-                        systemImage: "arrow.counterclockwise",
-                        role: .cancel,
-                        action: { Task { await onAction(.retake) } }
-                    )
-                }
-            }
             ToolbarItem(placement: .confirmingAction) {
                 addMenu
             }

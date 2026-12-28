@@ -65,7 +65,7 @@ struct SuggestionPage: View {
             }
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
-        .scrollEdgeEffectHidden(true, for: .top)
+        .heroBarEdge()
         .background(Color(.systemGroupedBackground))
         .generatingPill(isDescribing)
         .navigationBarTitleDisplayMode(.inline)

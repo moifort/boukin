@@ -1232,6 +1232,11 @@ struct ShowcaseScreen: View {
                         books: name == "genres" ? Self.genreBooks : []
                     ) { _ in }
                     .modifier(ShowcaseGenreEnd())
+                    .navigationTitle("Genres lus")
+                    .scrollAwayBar(String(localized: "Genres lus"))
+                    // Dark in both schemes: the bar over a page always dark.
+                    .environment(\.colorScheme, .dark)
+                    .immersiveNavigationBar()
                 }
             } }
         case "genre", "genre-popular", "genre-pile":

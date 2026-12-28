@@ -1,32 +1,25 @@
 import SwiftUI
 
 extension View {
-    /// The bar's edge over a page that opens on a hero: none at the top, so
-    /// the bar stays clear over the cover's colours as every hero page's does;
-    /// once the page scrolls under it, a hard edge in light (text under the
-    /// time is two lines over each other on a pale ground). In dark the page
-    /// keeps its own way: the system's edge, or none (`hiddenInDark`) where
-    /// the covers' colours run up under the clock.
+    /// The bar of a page that opens on a hero naming it: the bar draws no
+    /// name, its buttons stay, and its ground is the one of every bar that
+    /// scrolls away (`scrollBarGround`). Clear over the top of the page and
+    /// while the reader scrolls down; a soft blur in dark once they scroll
+    /// back up; in light a hard edge as soon as the page is off its top.
     ///
-    /// Applied to the page's vertical scroll view, which it watches.
-    func heroBarEdge(hiddenInDark: Bool = false) -> some View {
-        modifier(HeroBarEdge(hiddenInDark: hiddenInDark))
+    /// Applied to the page's vertical scroll view, which it watches. A page
+    /// whose name shows in the bar takes `scrollAwayBar` instead.
+    func heroBarEdge() -> some View {
+        modifier(HeroBarEdge())
     }
 }
 
 private struct HeroBarEdge: ViewModifier {
-    let hiddenInDark: Bool
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isOffTop = false
+    @State private var bar = ScrollBarState()
 
     func body(content: Content) -> some View {
-        let light = colorScheme == .light
         content
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top > 6
-            } action: { _, offTop in
-                isOffTop = offTop
-            }
-            .scrollEdgeEffectHidden(light ? !isOffTop : hiddenInDark || !isOffTop, for: .top)
+            .scrollCallsBar(bar)
+            .scrollBarGround(bar)
     }
 }

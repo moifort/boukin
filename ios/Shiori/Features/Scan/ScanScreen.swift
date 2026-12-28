@@ -97,8 +97,11 @@ struct ScanScreen: View {
         NavigationStack {
             content
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onDismiss)
+                    // The review draws its own, on the left of its name.
+                    if viewModel.step != .review {
+                        ToolbarItem(placement: .cancellationAction) {
+                            ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onDismiss)
+                        }
                     }
                 }
         }
@@ -138,7 +141,7 @@ struct ScanScreen: View {
             if let book = await viewModel.save(approved, series: series) {
                 await confirm(.addedToLibrary) { onAdded(book) }
             }
-        case .retake: viewModel.retake()
+        case .close: onDismiss()
         case let .awaitEdition(draft, format):
             // Not in yet, so nothing claims it is: the floating cover does.
             onAwait(draft, format)

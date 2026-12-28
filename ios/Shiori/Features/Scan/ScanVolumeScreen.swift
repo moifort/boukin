@@ -63,7 +63,7 @@ struct ScanVolumeScreen: View {
             isCataloguingSaga: viewModel.isCataloguingSaga,
             loadSubgenres: viewModel.subgenres,
             loadVocabulary: viewModel.vocabulary,
-            isPushed: true
+            showsClose: false
         ) { action in
             await perform(action, viewModel) { openLacking = $0 }
         }

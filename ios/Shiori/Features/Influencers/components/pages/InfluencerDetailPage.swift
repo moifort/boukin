@@ -76,7 +76,7 @@ struct InfluencerDetailPage: View {
             .animation(.smooth, value: page.wishlist)
         }
         // The bar's buttons float over the disc as it scrolls.
-        .scrollEdgeEffectHidden(true, for: .top)
+        .heroBarEdge()
         .ignoresSafeArea(edges: .top)
     }
 
