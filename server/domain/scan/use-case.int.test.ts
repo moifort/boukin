@@ -135,6 +135,55 @@ describe('a metered scan', () => {
     expect(calls).toHaveLength(0)
   })
 
+  test('takes the month’s last scan once, for lookups made side by side', async () => {
+    fake.seed('ai-quotas', quotaDoc(), { userId: reader, month: monthOf(new Date()), scans: 29 })
+    answers = [anEnrichment, anEnrichment, anEnrichment]
+
+    const outcomes = await Promise.all(
+      ['Dune', 'Emma', 'Ravage'].map((title) =>
+        ScanUseCase.lookUpTitle(reader, BookTitle(title), 'fr'),
+      ),
+    )
+
+    expect(calls).toHaveLength(1)
+    expect(outcomes.filter((outcome) => outcome === 'quota-exhausted')).toHaveLength(2)
+    expect(spent()).toBe(30)
+  })
+
+  test('describes shelf books opened side by side with the scans left, the others waiting', async () => {
+    fake.seed('ai-quotas', quotaDoc(), { userId: reader, month: monthOf(new Date()), scans: 29 })
+    answers = [anEnrichment, anEnrichment, anEnrichment]
+
+    await Promise.all(
+      ['Dune', 'Emma', 'Ravage'].map((title) =>
+        ScanUseCase.describeOnFirstOpening(
+          reader,
+          {
+            recognized: true,
+            title: BookTitle(title),
+            authors: [AuthorName('Someone')],
+            subgenres: [],
+          },
+          'fr',
+        ),
+      ),
+    )
+
+    expect(calls).toHaveLength(1)
+    expect(spent()).toBe(30)
+  })
+
+  test('hands a granted scan back when the model fails', async () => {
+    fake.seed('ai-quotas', quotaDoc(), { userId: reader, month: monthOf(new Date()), scans: 30 })
+    fake.seed('ai-credits', reader, { userId: reader, scans: 5 })
+    answers = [new Error('model unavailable')]
+
+    await ScanUseCase.lookUpTitle(reader, BookTitle('Dune'), 'fr')
+
+    expect(fake.data('ai-credits', reader)).toMatchObject({ scans: 5 })
+    expect(spent()).toBe(30)
+  })
+
   test('says why the model failed, and spends nothing', async () => {
     answers = [new Error('model unavailable')]
 

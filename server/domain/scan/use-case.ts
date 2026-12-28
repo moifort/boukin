@@ -63,9 +63,9 @@ export type ScanOutcome = ScanResult | 'quota-exhausted' | ModelFailure
 export type ShelfOutcome = DetectedBook[] | 'quota-exhausted' | ModelFailure
 
 /** Every way a reader asks the model for a book — a cover, a typed title, a
- *  shared link — metered the same way: the allowance is checked before the
- *  model is called, spent only once it answered, and what the call cost us is
- *  recorded for the admin screen. One path, so no entry point can forget a step. */
+ *  shared link — metered the same way: a scan is taken from the allowance before
+ *  the model is called, and handed back when it gave no answer. One path, so no
+ *  entry point can forget a step. */
 export namespace ScanUseCase {
   /** Read a cover. A cover already scanned is served from the cache and spends
    *  nothing; a model failure spends nothing either. */
@@ -136,14 +136,17 @@ export namespace ScanUseCase {
     const { named, hints } = series
       ? await volumeKnownAs(userId, { ...seen, series })
       : { named: seen, hints: undefined }
+    const search = () => ScanCommand.lookUpEdition(named, language, hints)
     try {
-      if (lookup.mode === 'catalogue-only') {
-        const { result } = await ScanCommand.describedWithoutSearch(named, language, hints)
-        return result ?? 'waiting'
-      }
-      const { result } = await ScanCommand.lookUpEdition(named, language, hints)
-      if (lookup.mode === 'metered') await QuotaCommand.record(userId, lookup.plan)
-      return result
+      const searched =
+        lookup.mode === 'catalogue-only'
+          ? 'nothing-left'
+          : lookup.mode === 'metered'
+            ? await QuotaCommand.spending(userId, lookup.plan, search)
+            : await search()
+      if (searched !== 'nothing-left') return searched.result
+      const { result } = await ScanCommand.describedWithoutSearch(named, language, hints)
+      return result ?? 'waiting'
     } catch (error) {
       reportFailure('shelf book description failed', error, userId)
       return failureOf(error, 'Scan failed')
@@ -369,7 +372,7 @@ const isExhausted = async (userId: UserId) => {
 }
 
 /** One lookup, served as `lookupFor` says: with its web search, spending the reader's
- *  allowance only when that search is paid and only once the model answered (a cache hit
+ *  allowance only when that search is paid and the model answers (a cache hit
  *  costs nothing), or from the free catalogues when it has a way to be. */
 /** The account a scanned screenshot came from, kept for its page. Telemetry
  *  of a kind: the scan succeeded, so a failed write is logged, never shown. */
@@ -386,12 +389,15 @@ const metered = async (
 ): Promise<ScanOutcome> => {
   const { mode, plan } = await lookupFor(userId)
   if (mode === 'refused') return 'quota-exhausted'
-  if (mode === 'catalogue-only' && !withoutSearch) return 'quota-exhausted'
   try {
-    const { result, cacheHit } =
-      mode === 'catalogue-only' && withoutSearch ? await withoutSearch() : await scan()
-    if (mode === 'metered' && !cacheHit) await QuotaCommand.record(userId, plan)
-    return result
+    const searched =
+      mode === 'catalogue-only'
+        ? 'nothing-left'
+        : mode === 'metered'
+          ? await QuotaCommand.spending(userId, plan, scan, ({ cacheHit }) => cacheHit)
+          : await scan()
+    if (searched !== 'nothing-left') return searched.result
+    return withoutSearch ? (await withoutSearch()).result : 'quota-exhausted'
   } catch (error) {
     // The reader is told the scan failed; we are told why.
     reportFailure(failure, error, userId)

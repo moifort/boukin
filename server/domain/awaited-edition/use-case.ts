@@ -346,8 +346,12 @@ export namespace AwaitedEditionUseCase {
     if (!watch && (lookup?.mode === 'free' || lookup?.mode === 'metered'))
       try {
         const translated = releases.get(watchKey)?.translation?.edition
-        watch = await lookUp(releaseIdentityOf(awaited), undefined, now, translated)
-        if (lookup.mode === 'metered') await QuotaCommand.record(userId, lookup.plan)
+        const search = () => lookUp(releaseIdentityOf(awaited), undefined, now, translated)
+        const searched =
+          lookup.mode === 'metered'
+            ? await QuotaCommand.spending(userId, lookup.plan, search)
+            : await search()
+        if (searched !== 'nothing-left') watch = searched
       } catch (error) {
         // Refused by the gate, the edition stays awaited and nobody looked it up yet.
         if (!isSubscriptionRequired(error))

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { CoverUrl as CoverUrlType, Isbn13 as Isbn13Type } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
 import { SpendCapReached } from '~/system/gemini/spend-cap'
-import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
+import { fakeDb, resetFakeFirestore, startFakeRequest } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 // Searches are paid unless a test says otherwise: that is when a lookup spends the reader's
@@ -455,13 +455,14 @@ describe('a book added from a shelf photo', () => {
     isbn13: '9782352942832',
   }
 
-  test('is described on its first opening, free, even once the allowance is used up', async () => {
+  test('is described on its first opening, taking the last scan of the month', async () => {
     const book = await shelved()
     fake.seed('ai-quotas', `${reader}~${monthOf(new Date())}`, {
       userId: reader,
       month: monthOf(new Date()),
-      scans: 30,
+      scans: 29,
     })
+    startFakeRequest()
     publishedCovers['9782352942832'] = 'https://m.media-amazon.com/images/P/2352942837.jpg'
     answers = [description]
 
@@ -476,6 +477,23 @@ describe('a book added from a shelf photo', () => {
       publishedCoverUrl: 'https://m.media-amazon.com/images/P/2352942837.jpg',
     })
     expect(stored).not.toHaveProperty('awaitingDescription')
+    expect(spent()).toBe(30)
+  })
+
+  test('waits on its first opening once the allowance is used up', async () => {
+    const book = await shelved()
+    fake.seed('ai-quotas', `${reader}~${monthOf(new Date())}`, {
+      userId: reader,
+      month: monthOf(new Date()),
+      scans: 30,
+    })
+    startFakeRequest()
+    answers = [description]
+
+    await BookUseCase.describe(reader, book.id, 'fr')
+
+    expect(fake.data('books', book.id)).toHaveProperty('awaitingDescription', true)
+    expect(answers).toHaveLength(1)
     expect(spent()).toBe(30)
   })
 

@@ -121,13 +121,12 @@ import { EntitlementQuery } from '~/domain/entitlement/query'
 import { shelvedNarratorsOf } from '~/domain/narrator/business-rules'
 import { NarratorQuery } from '~/domain/narrator/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
-import { QuotaCommand } from '~/domain/quota/command'
 import { listedCoverOf, offeredWorkOf, releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { ScanResult } from '~/domain/scan/types'
-import type { ScanOutcome } from '~/domain/scan/use-case'
+import { type ScanOutcome, ScanUseCase } from '~/domain/scan/use-case'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { SeriesCommand } from '~/domain/series/command'
 import { SeriesQuery } from '~/domain/series/query'
@@ -136,7 +135,6 @@ import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import type { Language } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
-import { freeSearchesLeft } from '~/system/gemini/free-searches'
 import { createLogger } from '~/system/logger'
 import { memoizedPerRequest, withRequestCacheScope } from '~/system/request-cache'
 import { slugify } from '~/utils/slug'
@@ -658,14 +656,12 @@ export namespace DiscoveryUseCase {
       seed,
       appLanguage,
       now,
+      // The caller pays for its search once searches are paid.
+      ScanUseCase.lookUpEdition,
     )
     if (typeof told === 'string' || 'failed' in told) return told
     const kept = told.release.descriptions?.[appLanguage]
     if (!kept) throw new Error('A release just described holds no description')
-    // Described by this very call: the model was asked, and the caller pays for its search
-    // once searches are paid; while the month's free ones last, nobody does.
-    if (told.described && !(await freeSearchesLeft()))
-      await QuotaCommand.record(userId, await EntitlementQuery.planOf(userId))
     return kept.description
   }
 
