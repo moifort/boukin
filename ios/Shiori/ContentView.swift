@@ -90,6 +90,8 @@ struct ContentView: View {
     /// once the player has closed.
     @State private var pendingPlayerBook: String?
     @State private var playerBookRoute = PlayerBookRoute()
+    /// The books a scan is adding to the wishlist, floating over every tab.
+    @State private var arrivals = Self.openingArrivals
     /// Where the pill sits over the tab bar, in the window: the player grows
     /// out of it and goes back into it.
     @State private var playerPillFrame: CGRect = .zero
@@ -404,6 +406,13 @@ struct ContentView: View {
         return .home
     }
 
+    private static var openingArrivals: WishlistArrivals {
+        #if DEBUG
+        if Showcase.isOn { return .showcase }
+        #endif
+        return WishlistArrivals()
+    }
+
     private var tabs: some View {
         TabView(selection: $selectedTab) {
             Tab(TabSelection.home.label, systemImage: TabSelection.home.symbol, value: .home) {
@@ -473,6 +482,12 @@ struct ContentView: View {
                     playerPillFrame = $0
                 }
         })
+        // Under the player while it is open.
+        .modifier(ArrivalFloat(
+            arrivals: arrivals,
+            // Over the tab bar, over the player's pill when a title is in it.
+            bottomPadding: player.title == nil ? 61 : 126
+        ))
         // Not a system sheet: pulled down, the player follows the thumb whole,
         // then goes back into its pill, as in Music.
         .overlay {
@@ -521,8 +536,10 @@ struct ContentView: View {
             onDismiss: { close(nil) },
             onTypeTitle: { close(.typeTitle) },
             onAwait: { draft, format in
-                close(.openLibrary(LibraryRequest(opensWishlist: true)))
-                awaitEdition(draft, format)
+                // Looked up on the web, up to fifteen seconds: the reader goes
+                // back where they were, the cover floating until it is in.
+                close(nil)
+                Task { await arrivals.add(draft, format: format) }
             },
             // Scrolled to where the book's date shelves it.
             onAdded: { close(.openLibrary(LibraryRequest(focus: $0.id))) },
@@ -565,19 +582,6 @@ struct ContentView: View {
         case let .openLibrary(request):
             libraryMode = request
             selectedTab = .library
-        }
-    }
-
-    /// A book awaited from a scan's review. The server looks its edition up,
-    /// a web search the reader is not kept waiting on: the wishlist redraws
-    /// itself on the change notice.
-    private func awaitEdition(_ draft: BookDraft, _ format: ReleaseFormat) {
-        Task {
-            do {
-                _ = try await AwaitedAPI.awaitScanned(draft, format: format, origin: .scan)
-            } catch {
-                _ = reportError(error)
-            }
         }
     }
 
@@ -625,6 +629,53 @@ private struct LightBarEdge: ViewModifier {
         // One view either way: a switch of appearance must not rebuild the
         // tabs and lose where the reader stands.
         content.scrollEdgeEffectStyle(colorScheme == .light ? .hard : .automatic, for: .top)
+    }
+}
+
+/// Reads the arrivals in its own modifier, so a cover that comes or goes does
+/// not redraw every tab.
+private struct ArrivalFloat: ViewModifier {
+    @Bindable var arrivals: WishlistArrivals
+    let bottomPadding: CGFloat
+    @State private var opened: AwaitedEdition?
+
+    func body(content: Content) -> some View {
+        content
+            // A sheet, not a push: the tab in front may hold any page by now,
+            // and closing this one leaves the reader on it.
+            .sheet(item: $opened) { edition in
+                NavigationStack { AwaitedEditionScreen(edition: edition) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                FloatingArrival(
+                    arrivals: arrivals.items,
+                    onTap: { arrival in
+                        switch arrival.state {
+                        case .searching: break
+                        case .failed: Task { await arrivals.retry(arrival.id) }
+                        case let .added(edition):
+                            arrivals.dismiss(arrival.id)
+                            opened = edition
+                        }
+                    },
+                    onDismiss: arrivals.dismiss
+                )
+                .padding(.trailing, 21)
+                .padding(.bottom, bottomPadding)
+                .animation(.smooth, value: bottomPadding)
+                .ignoresSafeArea(.keyboard)
+            }
+            .alert(
+                "Ajout impossible",
+                isPresented: Binding(
+                    get: { arrivals.retryError != nil },
+                    set: { if !$0 { arrivals.retryError = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(arrivals.retryError ?? "")
+            }
     }
 }
 

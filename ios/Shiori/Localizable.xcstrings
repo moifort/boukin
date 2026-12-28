@@ -7045,6 +7045,22 @@
         }
       }
     },
+    "Dans la liste d'envies" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the wishlist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la liste d'envies"
+          }
+        }
+      }
+    },
     "Dans la pile de %@" : {
       "localizations" : {
         "en" : {
@@ -16945,6 +16961,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recherches récentes"
+          }
+        }
+      }
+    },
+    "Recherche…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche…"
           }
         }
       }

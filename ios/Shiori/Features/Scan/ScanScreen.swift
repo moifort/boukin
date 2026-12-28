@@ -48,9 +48,9 @@ struct ScanScreen: View {
     /// Nothing was recognized and the reader would rather type the title: the
     /// scan closes and the add sheet opens on its title field.
     var onTypeTitle: () -> Void
-    /// The review asked to await the book rather than add it: once the scan
-    /// has said so over the review, it closes and the caller sends the
-    /// request, which may take a web search, behind it.
+    /// The review asked to await the book rather than add it: the scan closes
+    /// at once and the caller sends the request, which may take a web search,
+    /// behind it.
     var onAwait: (BookDraft, ReleaseFormat) -> Void
     /// The book went into the library: once the scan has said so over the
     /// review, it closes and the Library shows the reader where it was shelved.
@@ -140,7 +140,8 @@ struct ScanScreen: View {
             }
         case .retake: viewModel.retake()
         case let .awaitEdition(draft, format):
-            await confirm(.awaited) { onAwait(draft, format) }
+            // Not in yet, so nothing claims it is: the floating cover does.
+            onAwait(draft, format)
         case let .wish(draft):
             if await viewModel.wish(draft) { await confirm(.addedToWishlist, then: onWished) }
         case let .languageOrFormatChanged(language, format):
