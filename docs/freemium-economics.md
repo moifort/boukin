@@ -73,6 +73,9 @@ discoveries) serve subscribers only (`EntitlementQuery.subscribers`).
 | Premium welcome credit, once, first paid period (`PREMIUM_WELCOME_SCANS`) | 200 (500 until 2026-11-25) | 6 to 30 € |
 | Premium monthly ceiling (`PREMIUM_MONTHLY_SCANS`) | 30 a month (100 until 2026-11-25) | 0.90 to 4.50 € a month |
 
+Whatever they are for, the paid model calls an account's requests make stop at 500 a day
+(`DAILY_MODEL_CALLS`), counted before each call is sent: ≈ 25 € at the paid rate.
+
 A trial costs at most its 30 monthly scans, 0.90 to 4.50 €, plus the page lookups it opens; it
 earns nothing if cancelled, which the conversion rate has to pay for.
 

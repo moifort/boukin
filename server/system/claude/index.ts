@@ -1,5 +1,5 @@
 import { config } from '~/system/config'
-import { requireSubscriber } from '~/system/subscriber-gate'
+import { requireSubscriber, takePaidCall } from '~/system/subscriber-gate'
 
 /** The Anthropic Messages API, shared by every caller of Claude. Each caller
  *  keeps its own model, token ceiling, timeout and tools: this is the
@@ -40,6 +40,7 @@ export const askClaude = async (
   if (!key) throw new Error('Anthropic API key is not configured')
   // Every Claude call is paid: a subscriber's only, inside a request.
   await requireSubscriber()
+  await takePaidCall()
   const response = await fetch(API_URL, {
     method: 'POST',
     headers: {

@@ -1,13 +1,18 @@
 import {
   consumed,
   consumedCredit,
+  DAILY_MODEL_CALLS,
   debitFor,
   monthOf,
   withPremiumWelcome,
 } from '~/domain/quota/business-rules'
 import * as repository from '~/domain/quota/infrastructure/repository'
 import type { ScanCredit, ScanDebit } from '~/domain/quota/types'
+import { todayOf } from '~/domain/shared/release-date'
 import type { Plan, UserId } from '~/domain/shared/types'
+import { createLogger } from '~/system/logger'
+
+const logger = createLogger('quota')
 
 export namespace QuotaCommand {
   // Write down one scan that actually happened, against whichever counter owes
@@ -35,7 +40,16 @@ export namespace QuotaCommand {
   export const grantPremiumWelcome = (userId: UserId): Promise<ScanCredit> =>
     repository.topUpCredit(userId, (credit) => withPremiumWelcome(credit, new Date()))
 
-  // Erase the account's monthly scan counters and its granted balance (account
+  // Take one paid model call from the account's day, before it is sent: false once
+  // `DAILY_MODEL_CALLS` are gone. The first refusal of a day is logged, not the next ones.
+  export const takeDailyCall = async (userId: UserId, now = new Date()): Promise<boolean> => {
+    const calls = await repository.countDailyCall(userId, todayOf(now))
+    if (calls === DAILY_MODEL_CALLS + 1)
+      logger.warn('daily model calls of an account spent', { userId, cap: DAILY_MODEL_CALLS })
+    return calls <= DAILY_MODEL_CALLS
+  }
+
+  // Erase the account's daily and monthly scan counters and its granted balance (account
   // deletion).
   export const deleteAllForUser = async (userId: UserId) => {
     await repository.removeAllByUser(userId)

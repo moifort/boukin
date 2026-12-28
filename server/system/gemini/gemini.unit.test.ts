@@ -378,6 +378,10 @@ describe('a call made inside a request the gate refuses', () => {
   test.each([
     ['without Premium', { _isSubscriber: async () => false }],
     ['from a test account', { _isSubscriber: async () => true, _isTestAccount: true }],
+    [
+      'once the day’s calls are spent',
+      { _isSubscriber: async () => true, _takePaidCall: async () => false },
+    ],
   ] as [string, SubscriberGateContext][])(
     '%s, sends nothing, an ungrounded step too',
     async (_, context) => {

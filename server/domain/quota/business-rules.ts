@@ -36,6 +36,12 @@ export const PREMIUM_MONTHLY_SCANS: CountType = Count(30)
 // earns none: a month nets 3.53 EUR, which a welcome would spend before it was paid.
 export const PREMIUM_WELCOME_SCANS: CountType = Count(100)
 
+// How many paid model calls one account's requests may make in a day, whatever they are for:
+// scans, page lookups, imports. A new book takes 1 to 3, so a library of a couple of hundred
+// books still comes in within a day; past it the AI is unavailable to the account until
+// tomorrow, and a book left undescribed waits. At ~0.05 EUR a paid call, 25 EUR at most.
+export const DAILY_MODEL_CALLS: CountType = Count(500)
+
 // The month a moment belongs to, `"2026-07"`. UTC on purpose: the window must not
 // move with the caller's timezone, and someone scanning near midnight on the 1st
 // is a rounding question nobody will ever ask.
