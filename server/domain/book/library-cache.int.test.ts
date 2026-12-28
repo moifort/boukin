@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import type { Firestore } from 'firebase-admin/firestore'
 import type { Book, ShelfBook } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
 import {
@@ -551,6 +552,31 @@ describe('cross-instance invalidation for every write path', () => {
     startFakeRequest()
     const [reloaded] = await BookQuery.all(reader)
     expect(reloaded?.title).toBe(BookTitle('Partially Migrated'))
+  })
+
+  test('invalidates at the next run when the first was cut short after its migration', async () => {
+    await addBook(reader, 'Before')
+    startFakeRequest()
+    const cached = await BookQuery.all(reader)
+    const renaming = {
+      version: MigrationVersion(1004),
+      name: MigrationName('renames-then-loses-its-invalidation'),
+      migrate: async ({ db }: { db: Firestore }) => {
+        for (const doc of (await db.collection('books').get()).docs)
+          await doc.ref.update({ title: 'After' })
+        fake.failNextQueryWith(new Error('UNAVAILABLE'))
+        return { ok: true as const, transformed: 1 }
+      },
+    }
+
+    await onAnotherInstance(reader, cached, async () => {
+      await expect(runMigrations([renaming])).rejects.toThrow('UNAVAILABLE')
+      expect(await runMigrations([renaming])).toMatchObject({ outcome: 'migrated', applied: 0 })
+    })
+
+    startFakeRequest()
+    expect((await BookQuery.all(reader)).map((book) => book.title)).toEqual([BookTitle('After')])
+    expect(await runMigrations([renaming])).toEqual({ outcome: 'up-to-date' })
   })
 
   test('leaves reader profile semantics intact when libraryVersion is stamped before onboarding', async () => {

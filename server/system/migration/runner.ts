@@ -27,15 +27,17 @@ export const runMigrations = async (migrations: Migration[]) => {
     migrations.filter((m) => m.version > fromVersion),
     (m) => m.version,
   )
-  if (pending.length === 0) return { outcome: 'up-to-date' as const }
+  if (pending.length === 0 && !current.cachesStale) return { outcome: 'up-to-date' as const }
 
+  let stored = current
   try {
     for (const migration of pending) {
       try {
         const result = await migration.migrate({ db: firestore })
         if (!result.ok)
           return { outcome: 'failed' as const, version: migration.version, error: result.error }
-        await metaRef.set({ version: migration.version, appliedAt: new Date() })
+        stored = { version: migration.version, appliedAt: new Date(), cachesStale: true }
+        await metaRef.set(stored)
         // Only output of the runner: visible in Cloud Logging (CI reads the HTTP
         // response of POST /admin/migrate instead).
         log.info(
@@ -46,11 +48,10 @@ export const runMigrations = async (migrations: Migration[]) => {
         return { outcome: 'failed' as const, version: migration.version, error: message }
       }
     }
-    const lastVersion = pending[pending.length - 1].version
     return {
       outcome: 'migrated' as const,
       from: fromVersion,
-      to: lastVersion,
+      to: stored.version,
       applied: pending.length,
     }
   } finally {
@@ -79,5 +80,7 @@ export const runMigrations = async (migrations: Migration[]) => {
     ])
     clearLibraryCache()
     clearAwaitedCache()
+    if (stored.cachesStale)
+      await metaRef.set({ version: stored.version, appliedAt: stored.appliedAt })
   }
 }

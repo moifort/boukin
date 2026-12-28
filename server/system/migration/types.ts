@@ -12,5 +12,11 @@ export type Migration = {
   migrate: (ctx: MigrationContext) => Promise<MigrationResult>
 }
 
-export type MigrationMeta = { version: MigrationVersion; appliedAt: Date }
+export type MigrationMeta = {
+  version: MigrationVersion
+  appliedAt: Date
+  /** Applied, but the readers' libraries were not dropped yet: they would be served as they
+   *  stood before it. A run cut short between the two leaves it to the next one. */
+  cachesStale?: true
+}
 type MigrationResult = { ok: true; transformed: number } | { ok: false; error: string }
