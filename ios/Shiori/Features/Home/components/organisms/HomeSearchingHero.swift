@@ -77,7 +77,8 @@ struct HomeSearchingHero: View {
         .drawingGroup()
         .padding(-18)
 
-        return TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: scenePhase != .active || reduceMotion)) { context in
+        // 60 Hz: a turn every second and a half stutters at 30.
+        return TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: scenePhase != .active || reduceMotion)) { context in
             let time = reduceMotion ? 0 : context.date.timeIntervalSince(start)
             let angle = Angle.degrees(time * 240)
             vapour.rotationEffect(angle)
