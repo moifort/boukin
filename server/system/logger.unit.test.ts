@@ -156,3 +156,28 @@ describe('the logger writing', () => {
     expect(written).toEqual(['INFO scan a', 'WARNING scan b', 'ERROR scan c'])
   })
 })
+
+describe('what a person typed', () => {
+  test('stays in our own logs and never leaves for Sentry', () => {
+    const extras: Record<string, unknown> = {}
+    const scope = {
+      setLevel: () => {},
+      setTag: () => {},
+      setFingerprint: () => {},
+      setExtra: (key: string, value: unknown) => Object.assign(extras, { [key]: value }),
+      setExtras: (values: Record<string, unknown>) => Object.assign(extras, values),
+    }
+    const sentry = {
+      withScope: (run: (current: typeof scope) => void) => run(scope),
+      captureException: () => {},
+      captureMessage: () => {},
+    } as unknown as typeof import('@sentry/bun')
+    const context: LogContext = { status: 502, typed: { title: 'Le carnet de mamie' } }
+
+    reportToSentry(sentry, 'warning', 'bnf', 'BnF lookup failed', context)
+
+    expect(extras).toMatchObject({ status: 502 })
+    expect(JSON.stringify(extras)).not.toContain('mamie')
+    expect(structuredLine('WARNING', 'bnf', 'BnF lookup failed', context)).toContain('mamie')
+  })
+})

@@ -110,8 +110,8 @@ export const openLibraryIsbnsOf = async (book: PrintedBook): Promise<string[]> =
   } catch (error) {
     if (isTimeout(error)) {
       rememberTimeout('open-library-search')
-      logger.info('Open Library ISBN search timed out', { title: book.title })
-    } else logger.warn('Open Library ISBN search failed', { error, title: book.title })
+      logger.info('Open Library ISBN search timed out', { typed: { title: book.title } })
+    } else logger.warn('Open Library ISBN search failed', { error, typed: { title: book.title } })
     return []
   }
 }
@@ -177,8 +177,8 @@ export const openLibraryWorksOf = async (book: PrintedBook): Promise<OpenLibrary
   } catch (error) {
     if (isTimeout(error)) {
       rememberTimeout('open-library-search')
-      logger.info('Open Library work search timed out', { title: book.title })
-    } else logger.warn('Open Library work search failed', { error, title: book.title })
+      logger.info('Open Library work search timed out', { typed: { title: book.title } })
+    } else logger.warn('Open Library work search failed', { error, typed: { title: book.title } })
     return []
   }
 }

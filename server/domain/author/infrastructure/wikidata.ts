@@ -208,8 +208,8 @@ export const wikidataPortraitOf = async (
     return source ? PortraitUrl(source) : undefined
   } catch (error) {
     // Running out of time is the cutoff above doing its job, not a failure to look into.
-    if (isTimeout(error)) logger.info('Wikidata portrait lookup timed out', { name })
-    else logger.warn('Wikidata portrait lookup failed', { error, name })
+    if (isTimeout(error)) logger.info('Wikidata portrait lookup timed out', { typed: { name } })
+    else logger.warn('Wikidata portrait lookup failed', { error, typed: { name } })
     return undefined
   }
 }

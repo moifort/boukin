@@ -321,7 +321,7 @@ export namespace ScanCommand {
       // A caller without Premium is refused here first, and told so.
       if (isSubscriptionRequired(error)) throw error
       // The grounded step is asked next; a refusal it shares, it reports.
-      logger.warn('library description failed', { error, title: seen.title })
+      logger.warn('library description failed', { error, typed: { title: seen.title } })
       return { editions }
     }
   }
@@ -564,7 +564,8 @@ export namespace ScanCommand {
       },
       { publisher: book.publisher, pageCount: book.pageCount, taken },
     )
-    if (found) logger.info('ISBN found by catalogue', { title: book.title, isbn13: found.isbn13 })
+    if (found)
+      logger.info('ISBN found by catalogue', { typed: { title: book.title }, isbn13: found.isbn13 })
     return found
   }
 
@@ -751,7 +752,7 @@ export namespace ScanCommand {
     } catch (error) {
       // A caller without Premium was refused before anything was asked: the gate working.
       if (isSubscriptionRequired(error)) return {}
-      logger.error('series catalogue generation failed', { error, series: name })
+      logger.error('series catalogue generation failed', { error, typed: { series: name } })
       return {}
     }
   }

@@ -4,7 +4,12 @@ import { consola } from 'consola'
  *  whatever identifies the case — a reader, an ISBN, a saga. Kept apart from
  *  the message so the message stays the same from one case to the next, and
  *  Sentry gathers every occurrence of a problem into one issue. */
-export type LogContext = { error?: unknown } & Record<string, unknown>
+export type LogContext = {
+  error?: unknown
+  /** What a person typed or their photo said (a name, a note): it stays in our
+   *  own logs and never leaves for Sentry. */
+  typed?: Record<string, unknown>
+} & Record<string, unknown>
 
 export type ErrorReporter = (
   level: 'warning' | 'error',
@@ -37,7 +42,7 @@ export const reportToSentry = (
   level: 'warning' | 'error',
   tag: string,
   message: string,
-  { error, ...extra }: LogContext,
+  { error, typed: _typed, ...extra }: LogContext,
 ): void => {
   Sentry.withScope((scope) => {
     scope.setLevel(level)

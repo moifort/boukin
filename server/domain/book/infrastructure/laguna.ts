@@ -254,8 +254,8 @@ export const lagunaEditionOf = async (book: {
     }
     return undefined
   } catch (error) {
-    if (isTimeout(error)) logger.info('Laguna lookup timed out', { title: book.title })
-    else logger.warn('Laguna lookup failed', { error, title: book.title })
+    if (isTimeout(error)) logger.info('Laguna lookup timed out', { typed: { title: book.title } })
+    else logger.warn('Laguna lookup failed', { error, typed: { title: book.title } })
     return undefined
   }
 }
