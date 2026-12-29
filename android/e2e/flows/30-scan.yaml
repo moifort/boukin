@@ -36,8 +36,10 @@ name: Scan d'une couverture depuis la galerie
     timeout: 10000
 - takeScreenshot: screens/scan-date-lu
 - tapOn: "Enregistrer"
+# The scan closes on the tab it was opened from; the cover floats there for six seconds, saying where
+# the book went.
 - extendedWaitUntil:
-    visible: "Ajouté.*"
+    visible: "Bel-Ami, Dans la bibliothèque"
     timeout: 20000
 - runFlow:
     when:
