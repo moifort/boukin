@@ -339,7 +339,6 @@ fun UnownedBookPage(
                 stateTag = stateTag,
                 publisherTag = publisherTagOf(book.publisher, releaseDate, isOut, stateTag),
                 storeTag = if (isUnsoldRecording && storeAnswer == StoreAnswer.ANSWERED) L("Pas sur Audible") else null,
-                isOnWishlist = awaited != null && !isTaken,
                 showsLength = false,
                 releaseDate = leafDay(releaseDate, isUpcoming),
                 countdown = if (isUpcoming) releaseDate?.let { ReleaseDateText.countdown(it) } else null,
