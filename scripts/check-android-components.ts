@@ -13,6 +13,9 @@
  * - fades with a changing `Modifier.alpha` rather than `graphicsLayer { alpha = … }`;
  * - declares a composable and no `@Preview`.
  *
+ * Anywhere in the app, a window (the activity's content, a sheet, a full-screen cover) that does
+ * not say `tagsAreIdentifiers()` fails too: the end-to-end flows would not find its test tags.
+ *
  * Connected code — Screens, ViewModels, clients — lives beside the
  * `components/` folder and is not checked.
  *
@@ -69,8 +72,19 @@ for (const file of files) {
   }
 }
 
+const WINDOW = /(?<!\w)(?:setContent \{|ModalBottomSheet\(|Dialog\()/g
+for (const file of [...new Glob('**/*.kt').scanSync(root)].sort()) {
+  const source = await readFile(join(root, file), 'utf8')
+  const windows = source.match(WINDOW)?.length ?? 0
+  const tagged = source.match(/Modifier\.tagsAreIdentifiers\(\)/g)?.length ?? 0
+  const helper = file.endsWith('/TestTags.kt')
+  if (!helper && windows > tagged) {
+    failures.push(`${file}: opens a window without Modifier.tagsAreIdentifiers() at its root`)
+  }
+}
+
 if (failures.length > 0) {
-  console.error(`${failures.length} component rule(s) broken (docs/android-guide.md):`)
+  console.error(`${failures.length} rule(s) broken (docs/android-guide.md):`)
   for (const failure of failures) console.error(`  ${relative(process.cwd(), join(root, failure))}`)
   process.exit(1)
 }

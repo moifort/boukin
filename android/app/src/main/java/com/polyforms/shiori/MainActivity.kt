@@ -11,6 +11,9 @@ import com.polyforms.shiori.shared.PushRegistrar
 import kotlinx.coroutines.flow.MutableSharedFlow
 import com.polyforms.shiori.shared.Showcase
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
+import com.polyforms.shiori.shared.platform.tagsAreIdentifiers
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,7 +49,7 @@ class MainActivity : ComponentActivity() {
                             com.polyforms.shiori.shared.reportError(failure)
                         }
                     },
-                ) { ShioriRoot() }
+                ) { Box(Modifier.tagsAreIdentifiers(), propagateMinConstraints = true) { ShioriRoot() } }
             }
         }
     }
