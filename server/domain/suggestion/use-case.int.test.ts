@@ -244,7 +244,7 @@ describe('the month’s discoveries', () => {
         .at(-1)
         ?.map((op) => op.ref.collectionPath)
         .sort(),
-    ).toEqual(['suggestion-dismissals', 'suggestion-queues'])
+    ).toEqual(['suggestion-dismissals', 'suggestion-queues', 'users'])
   })
 
   test('a look while another is making the selection says it is on its way', async () => {
@@ -325,8 +325,9 @@ describe('the month’s discoveries', () => {
     // what « Populaires » and the prizes turned down are six queries (the
     // library is served from the cross-request cache; Découvrir's other
     // sections share the last four); the queue one get, the watches and
-    // descriptions getAlls.
-    expect(fake.queryReads - before).toBe(5)
+    // Library, opinions, dismissals, wishes and awaited editions all hit their
+    // cross-request caches once warm (validated by `users/{reader}`).
+    expect(fake.queryReads - before).toBe(0)
   })
 
   test('leaves out a book turned down in « Populaires » or the prizes', async () => {
@@ -421,15 +422,17 @@ describe('the month’s discoveries', () => {
   })
 
   test('a book put on the wishlist leaves the line', async () => {
+    const { WishCommand } = await import('~/domain/wish/command')
     await look()
     startFakeRequest()
-    fake.seed('wishes', 'wish-silo', {
-      id: 'wish-silo',
+    await WishCommand.save({
+      id: 'wish-silo' as never,
       userId: reader,
-      title: 'Silo',
-      authors: ['Hugh Howey'],
+      title: BookTitle('Silo'),
+      authors: [AuthorName('Hugh Howey')],
       format: 'book',
-      origin: 'discovery',
+      language: 'fr',
+      origin: { kind: 'discovery' },
       wishedAt: october,
     })
 

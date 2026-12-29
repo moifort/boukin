@@ -503,9 +503,10 @@ describe('the friends’ page', () => {
     // `book-3` is the friend's hearted book outside the saga, seeded above.
     expect(shelf.liked.map(({ book }) => String(book.id))).toEqual(['book-3', 'v5', 'v1'])
     expect(shelf.favorites.map(({ book }) => String(book.id))).toEqual(['book-3'])
-    // The friend's name, the two libraries' versions, and the single shared
-    // chosen-covers index (down from one release read per book); four scans.
-    expect([fake.docReads - docs, fake.queryReads - queries]).toEqual([4, 4])
+    // The friend's profile (shared between name, library version, and series
+    // opinions), the reader's library version, and the single shared
+    // chosen-covers index (down from 4 doc reads); four scans.
+    expect([fake.docReads - docs, fake.queryReads - queries]).toEqual([3, 4])
   })
 
   // Several friends: `liked` takes turns across them so the rail fills without
@@ -575,8 +576,9 @@ describe('the friends’ page', () => {
     ])
     // 1 friendships scan + 1 reader shelf scan + 2×(shared books + series opinions).
     expect(fake.queryReads - queries).toBe(6)
-    // 2 friend names + 3 library versions + 1 chosen-covers index (down from 7 release reads).
-    expect(fake.docReads - docs).toBe(6)
+    // 2 friend profiles (shared between names, library versions, and series
+    // opinions) + reader's library version + 1 chosen-covers index (down from 6).
+    expect(fake.docReads - docs).toBe(4)
   })
 
   test('reads nothing of a friend when none is chosen', async () => {

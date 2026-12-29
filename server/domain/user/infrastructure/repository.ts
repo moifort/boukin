@@ -6,15 +6,11 @@ import { deleteAuthUser } from '~/system/identity'
 import {
   evictUserDocCache,
   readUserDoc,
+  readUserDocs,
   reviseUserDocCache,
   type StoredUserDoc,
 } from '~/system/library-version'
-import {
-  findDocuments,
-  genericDataConverter,
-  transactionally,
-  withoutAbsentFields,
-} from '~/utils/firestore'
+import { genericDataConverter, transactionally, withoutAbsentFields } from '~/utils/firestore'
 
 type StoredProfile = Partial<UserProfile> & StoredUserDoc
 
@@ -33,8 +29,10 @@ export const findProfile = async (userId: UserId): Promise<UserProfile | undefin
 
 // The names behind a list of ids, in one getAll rather than a lookup per row:
 // a friends list of forty would otherwise pay forty reads to write forty names.
+// Shares the per-request `users/{userId}` cache with `readUserDoc` so friend
+// shelf and series-opinion version checks piggyback on the same read.
 export const findProfiles = async (userIds: readonly UserId[]): Promise<UserProfile[]> =>
-  (await findDocuments(profiles(), userIds)).filter(isProfile)
+  (await readUserDocs<StoredProfile>(userIds)).filter(isProfile)
 
 // Every profile, for the scheduled passes: a scan, read once per run.
 export const findAllProfiles = async (): Promise<UserProfile[]> =>
@@ -81,11 +79,25 @@ export const reviseProfile = async (
     const ref = profiles().doc(userId)
     const raw = (await tx.get(ref)).data()
     if (!isProfile(raw)) return undefined
-    const { libraryVersion, ...profile } = raw as UserProfile & StoredUserDoc
+    const {
+      libraryVersion,
+      librarySnapshotVersion,
+      awaitedVersion,
+      awaitedSnapshotVersion,
+      userCollectionVersions,
+      ...profile
+    } = raw as UserProfile & StoredUserDoc
     const next = revise(profile)
     tx.set(
       ref,
-      withoutAbsentFields(libraryVersion !== undefined ? { ...next, libraryVersion } : next),
+      withoutAbsentFields({
+        ...next,
+        ...(libraryVersion !== undefined ? { libraryVersion } : {}),
+        ...(librarySnapshotVersion !== undefined ? { librarySnapshotVersion } : {}),
+        ...(awaitedVersion !== undefined ? { awaitedVersion } : {}),
+        ...(awaitedSnapshotVersion !== undefined ? { awaitedSnapshotVersion } : {}),
+        ...(userCollectionVersions !== undefined ? { userCollectionVersions } : {}),
+      }),
     )
     return next
   })
