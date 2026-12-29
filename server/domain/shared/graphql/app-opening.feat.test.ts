@@ -212,10 +212,11 @@ describe("the Actu tab's opening", () => {
     // including the year's saga volumes projected inside them — so the Actu
     // tab adds only the reader's discovery record and the month's discoveries
     // queue over the two projections, the library change and the profile. No
-    // author has a heart yet: the portraits of the twelve offered to heart are
-    // read too, and no longer once one has. The readers' vote adds two indexes,
-    // whatever its length: the releases known and the covers picked.
-    expect(byReference(opening)).toBe(20)
+    // author has a heart yet: the portraits of the twelve offered to heart come
+    // from the single `author-portraits/current` index (down from 12 author
+    // reads). The readers' vote adds two indexes, whatever its length: the
+    // releases known and the covers picked.
+    expect(byReference(opening)).toBe(10)
     expect(byReference(releases)).toBe(5)
   })
 })

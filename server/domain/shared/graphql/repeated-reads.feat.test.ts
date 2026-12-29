@@ -165,9 +165,9 @@ describe('re-opening the most frequent screens', () => {
     // The opinions, hearted authors/narrators and award dismissals now hit the
     // cross-request user collection cache validated via `users/{reader}`.
     expect(again.queryReads).toBe(2)
-    // Twelve of them the portraits of the authors offered to heart, none having
-    // one; one the index of the releases known, for the readers' vote.
-    expect(again.docReads).toBe(19)
+    // One read of the compact `author-portraits/current` index replaces the
+    // twelve per-author portrait reads; one the index of releases known.
+    expect(again.docReads).toBe(8)
   })
 
   test('LibraryShelves skips the library scan on a second request and answers identically', async () => {
@@ -177,9 +177,10 @@ describe('re-opening the most frequent screens', () => {
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
     // Only the influencers count() aggregation remains; opinions, hearted
-    // authors and hearted narrators hit the cross-request cache.
+    // authors and hearted narrators hit the cross-request cache, and author
+    // portraits come from the single `author-portraits/current` index.
     expect(again.queryReads).toBe(1)
-    expect(again.docReads).toBe(25)
+    expect(again.docReads).toBe(14)
   })
 
   test('LibraryShelves with the lists to share adds the wishes, the awaited editions and their releases alone', async () => {
@@ -224,7 +225,7 @@ describe('re-opening the most frequent screens', () => {
     // wishes and awaited editions all hit the cross-request cache.
     expect(again.queryReads).toBe(1)
     // Two more documents, the wish's release and the edition's.
-    expect(again.docReads).toBe(27)
+    expect(again.docReads).toBe(16)
   })
 
   test('MySeriesPage skips the library scan on a second request and answers identically', async () => {

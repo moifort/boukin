@@ -22,6 +22,11 @@ export namespace AuthorQuery {
   export const byKeys = (keys: readonly AuthorKey[]): Promise<Author[]> =>
     keys.length === 0 ? Promise.resolve([]) : repository.findManyByKeys(keys)
 
+  /** Portrait URLs for `keys`, served from the compact `author-portraits/current`
+   *  index (1 read per request regardless of how many authors are listed). */
+  export const portraitsOf = (keys: readonly AuthorKey[]): Promise<Map<AuthorKey, PortraitUrl>> =>
+    keys.length === 0 ? Promise.resolve(new Map()) : repository.findPortraits(keys)
+
   /** When the catalogue call last failed to describe this author, if it did. */
   export const lastMiss = (key: AuthorKey): Promise<AuthorMiss | undefined> =>
     repository.findMiss(key)
