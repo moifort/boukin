@@ -65,7 +65,7 @@ interface ScanClient {
             override suspend fun addDetected(books: List<DetectedBook>) = ScanApi.addDetected(books)
             override suspend fun wish(draft: BookDraft) {
                 // Who posted a shared screenshot is kept as the wish's source.
-                WishlistApi.wish(draft, Wish.Origin.SCAN, draft.recommendation?.recommenderName)
+                WishlistApi.wish(draft, Wish.Origin.SCAN, draft.recommendation?.recommenderName, draft.sharedOn)
             }
             override suspend fun sagaVolumes(seriesId: String, language: BookLanguage?) = BookApi.sagaVolumes(seriesId, language)
             override suspend fun cataloguedSagaVolumes(seriesId: String, language: BookLanguage?, proposal: com.polyforms.shiori.features.series.SeriesProposal?) =

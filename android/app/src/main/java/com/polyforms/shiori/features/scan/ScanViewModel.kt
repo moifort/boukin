@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,8 +28,8 @@ import com.polyforms.shiori.shared.track
 /** A scan: the photo or text, the AI's reading, the review, the book added. */
 class ScanViewModel(
     private val client: ScanClient,
-    /** How a book saved here reached the library: a scan, a typed title, a share. */
-    private val origin: BookOrigin.Kind = BookOrigin.Kind.SCAN,
+    /** How a book saved here reached the library: a scan, a typed title, a share. The camera taken up after a share makes it a scan. */
+    private var origin: BookOrigin.Kind = BookOrigin.Kind.SCAN,
     /**
      * False for a page or a photo shared, a photo picked and a title typed: there is already
      * something to analyse, so the first frame is the analysis. A viewfinder drawn before it, even
@@ -85,7 +86,7 @@ class ScanViewModel(
                 return
             }
             track(AnalyticsEvent.ScanSucceeded)
-            draft = scanned.asDraft
+            draft = proposal(scanned)
             wanted = emptyList()
             ownedCopy = scanned.ownedCopy
             step = Step.REVIEW
@@ -102,6 +103,12 @@ class ScanViewModel(
             if (isCancellation(failed)) throw failed
             fail(failed)
         }
+    }
+
+    /** The scan's draft, saying it was shared to the app when it was and no network was read off it. */
+    private fun proposal(scanned: ScannedBook): BookDraft {
+        val draft = scanned.asDraft
+        return if (origin == BookOrigin.Kind.SHARE && draft.sharedOn == null) draft.copy(sharedOn = SocialPlatform.OTHER) else draft
     }
 
     private fun fail(failed: Exception) {
@@ -301,6 +308,7 @@ class ScanViewModel(
         wanted = emptyList()
         ownedCopy = null
         sagaVolumes = emptyList()
+        origin = BookOrigin.Kind.SCAN
         firstStep = Step.CAMERA
         step = Step.CAMERA
     }

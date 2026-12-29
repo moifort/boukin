@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.LiteraryAward
@@ -38,21 +39,22 @@ enum class WishlistSource {
     /**
      * Where one book came onto the list, in a word or two: what TalkBack reads beside a cover of the
      * "Livres" mosaic, whose foot may say the genre instead, and what a wish's page says it came from.
+     * A scan of what was shared to the app says the network, "TikTok", else "Partagé".
      */
-    fun caption(award: String? = null): String = when (this) {
+    fun caption(award: String? = null, sharedOn: SocialPlatform? = null): String = when (this) {
         LIBRARY -> L("Bibliothèque")
         FRIEND -> L("Un ami")
         DISCOVERY -> L("Découverte")
         AWARD -> award ?: L("Primé")
         AUTHOR -> L("Auteur")
-        SCAN -> L("Scanné")
+        SCAN -> if (sharedOn != null) sharedOn.label ?: L("Partagé") else L("Scanné")
         GOODREADS -> "Goodreads"
     }
 }
 
 /** Where a wish came onto the list, as its source words it for one book. */
 val Wish.sourceCaption: String
-    get() = origin.source.caption(award = if (origin == Wish.Origin.AWARD) originLabel else null)
+    get() = origin.source.caption(award = if (origin == Wish.Origin.AWARD) originLabel else null, sharedOn = sharedOn)
 
 val Wish.Origin.source: WishlistSource
     get() = when (this) {
@@ -151,7 +153,7 @@ val WishlistEntry.homeFoot: String
         is WishlistEntry.OfWish -> wish.originCaption
         is WishlistEntry.OfEdition -> edition.announcedDate?.let { ReleaseDateText.short(it) }
             ?: edition.recommendedBy.takeIf { edition.source == WishlistSource.FRIEND }
-            ?: edition.source.caption()
+            ?: edition.sourceCaption
     }
 
 /** The day it went on the list: wished for, or awaited. */
@@ -217,6 +219,9 @@ val AwaitedEdition.source: WishlistSource
         bookId == null -> WishlistSource.SCAN
         else -> WishlistSource.LIBRARY
     }
+
+/** Where it was awaited from, as its source words it for one book. */
+val AwaitedEdition.sourceCaption: String get() = source.caption(sharedOn = sharedOn)
 
 /** Not out and not dated: nothing to get, no day to wait for. */
 val AwaitedEdition.isUnavailable: Boolean get() = availability == WishlistAvailability.UNDATED

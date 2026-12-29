@@ -2,6 +2,7 @@
 
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
@@ -36,6 +37,11 @@ data class Wish(
     val wishedAt: Instant,
     /** Its genre, kept from the page it was wished from: what the pills narrow the list by. */
     val genre: BookGenre? = null,
+    /**
+     * For a scan, the network its screenshot was posted on, `OTHER` for what was shared to the app
+     * from anywhere else. Null for a cover photographed.
+     */
+    val sharedOn: SocialPlatform? = null,
 ) {
     enum class Origin { FRIEND, DISCOVERY, AWARD, AUTHOR, SCAN, GOODREADS }
 
@@ -45,7 +51,7 @@ data class Wish(
     /**
      * Under its cover in the pile and beside "Liste d'envies" on its page: where it came from — the
      * friend's whole name, "Auteur", else the word its source has for one book ("Découverte", the
-     * award, "Scanné").
+     * award, "TikTok").
      */
     val originCaption: String
         get() = when (origin) {
@@ -74,7 +80,7 @@ data class Wish(
             Origin.FRIEND -> BookOrigin(BookOrigin.Kind.FRIEND, friendName = originLabel)
             Origin.DISCOVERY, Origin.AWARD -> BookOrigin(BookOrigin.Kind.DISCOVER)
             Origin.AUTHOR -> BookOrigin(BookOrigin.Kind.AUTHOR)
-            Origin.SCAN -> BookOrigin(BookOrigin.Kind.SCAN)
+            Origin.SCAN -> BookOrigin(if (sharedOn == null) BookOrigin.Kind.SCAN else BookOrigin.Kind.SHARE)
             Origin.GOODREADS -> BookOrigin(BookOrigin.Kind.GOODREADS)
         }
 }
@@ -114,7 +120,7 @@ data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<Awai
         const val RECENTLY_ADDED_LIMIT = 10
 
         /** Bump the version whenever `Wishlist` changes shape. */
-        val cache get() = SnapshotCache("wishlist", 3, serializer())
+        val cache get() = SnapshotCache("wishlist", 4, serializer())
     }
 }
 

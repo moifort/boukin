@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.influencers.graphQL
+import com.polyforms.shiori.features.influencers.asShared
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.graphql.AwaitBookEditionMutation
 import com.polyforms.shiori.graphql.AwaitFriendBookEditionMutation
@@ -108,6 +111,8 @@ data class AwaitedEdition(
     val origin: Wish.Origin? = null,
     /** Whether the reader hearted one of its authors, as the server says: the edition is then a favourite author's news too. */
     val favoriteAuthor: Boolean? = null,
+    /** Where the scan it was awaited from was shared from, as on a wish. */
+    val sharedOn: SocialPlatform? = null,
 ) {
     /** An edition known only by what a page or a fixture says of it: nothing described yet. */
     constructor(
@@ -245,6 +250,7 @@ val AwaitedEditionFields.asDomain: AwaitedEdition
         availableSince = availableSince?.let(::parseISO8601),
         origin = origin?.let { kept -> Wish.Origin.entries.firstOrNull { it.name == kept.rawValue } },
         favoriteAuthor = favoriteAuthor,
+        sharedOn = sharedOn?.asShared,
     )
 
 private val EditionOfferFields.asDomain: EditionOffer
@@ -303,7 +309,15 @@ object AwaitedApi {
     suspend fun awaitScanned(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin): AwaitedEdition {
         // The showcase reaches no server: the edition is awaited, nothing announced yet.
         if (Showcase.isOn) return AwaitedEdition.pending(format, draft)
-        val data = GraphQLClient.perform(AwaitScannedEditionMutation(scannedInput(draft), format.graphQL, Optional.present(WishOrigin.safeValueOf(origin.name))), changesLibrary = false)
+        val data = GraphQLClient.perform(
+            AwaitScannedEditionMutation(
+                book = scannedInput(draft),
+                format = format.graphQL,
+                origin = Optional.present(WishOrigin.safeValueOf(origin.name)),
+                sharedOn = Optional.presentIfNotNull(draft.sharedOn?.graphQL),
+            ),
+            changesLibrary = false,
+        )
         changes.tryEmit(null)
         return data.awaitScannedEdition.awaitedEditionFields.asDomain
     }
