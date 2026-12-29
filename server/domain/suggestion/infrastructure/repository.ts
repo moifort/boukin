@@ -2,7 +2,6 @@ import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import type { Dismissal, Suggestion, SuggestionQueue } from '~/domain/suggestion/types'
 import { db } from '~/system/firebase'
-import { evictFromRequestCache } from '~/system/request-cache'
 import {
   compositeId,
   deleteAllOwnedBy,
@@ -76,8 +75,8 @@ export const dismissFromQueue = async (
     )
     return dismissal
   })
-  // Written outside the shared list's own save: the request forgets the list.
-  evictFromRequestCache(`suggestion-dismissals:all:${userId}`)
+  // Written outside the helper's own save: the request forgets the dismissal and the list.
+  dismissals.forget(userId, key)
   return dismissed
 }
 

@@ -247,6 +247,19 @@ describe('the month’s discoveries', () => {
     ).toEqual(['suggestion-dismissals', 'suggestion-queues'])
   })
 
+  test('a dismissal is seen by a request that had looked for it before', async () => {
+    const repository = await import('~/domain/suggestion/infrastructure/repository')
+    await look()
+    startFakeRequest()
+    expect(await repository.findDismissal(reader, 'silo--hugh-howey')).toBeUndefined()
+
+    await SuggestionUseCase.dismiss(reader, 'silo--hugh-howey', 'not-interested')
+
+    expect((await repository.findDismissal(reader, 'silo--hugh-howey'))?.key).toBe(
+      'silo--hugh-howey',
+    )
+  })
+
   test('a look while another is making the selection says it is on its way', async () => {
     fake.seed('suggestion-queues', reader, {
       userId: reader,

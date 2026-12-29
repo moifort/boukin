@@ -140,6 +140,12 @@ export const savePassState = async (state: EditionPassState): Promise<void> => {
   await passState().set(withoutAbsentFields(state))
 }
 
+/** What the request remembers of these editions, dropped by every write of them. */
+const forget = (userId: UserId, ids: readonly AwaitedEditionId[]) => {
+  evictFromRequestCache(allCacheKey(userId))
+  for (const id of ids) evictFromRequestCache(oneCacheKey(id))
+}
+
 export const save = async (awaited: AwaitedEdition): Promise<AwaitedEdition> => {
   const version = newLibraryVersion()
   const batch = db().batch()
@@ -147,8 +153,7 @@ export const save = async (awaited: AwaitedEdition): Promise<AwaitedEdition> => 
   enlistAwaitedVersionStamp(awaited.userId, batch, version)
   await batch.commit()
   recordLocalAwaitedWrite(awaited.userId, version)
-  evictFromRequestCache(allCacheKey(awaited.userId))
-  evictFromRequestCache(oneCacheKey(awaited.id))
+  forget(awaited.userId, [awaited.id])
   return awaited
 }
 
@@ -172,8 +177,7 @@ const revise = async (
   if (revised) {
     evictUserDocCache(revised.userId)
     recordLocalAwaitedWrite(revised.userId, version)
-    evictFromRequestCache(allCacheKey(revised.userId))
-    evictFromRequestCache(oneCacheKey(id))
+    forget(revised.userId, [id])
   }
   return revised
 }
@@ -202,8 +206,7 @@ export const remove = async (userId: UserId, ids: readonly AwaitedEditionId[]): 
     await batch.commit()
   }
   recordLocalAwaitedWrite(userId, version)
-  evictFromRequestCache(allCacheKey(userId))
-  for (const id of ids) evictFromRequestCache(oneCacheKey(id))
+  forget(userId, ids)
 }
 
 export const removeAllByUser = async (userId: UserId): Promise<void> => {
