@@ -36,28 +36,33 @@ object AIGlow {
  * animations off.
  */
 @Composable
-fun rememberEffectClock(): State<Float> {
+fun rememberEffectClock(pace: EffectPace = EffectPace.SLOW): State<Float> {
     val still = reduceMotion()
     val seconds = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(still) {
+    LaunchedEffect(still, pace) {
         if (still) return@LaunchedEffect
         val start = withFrameNanos { it } - (seconds.floatValue * 1e9f).toLong()
-        everyEffectFrame { seconds.floatValue = (it - start) / 1e9f }
+        everyEffectFrame(pace) { seconds.floatValue = (it - start) / 1e9f }
     }
     return seconds
 }
 
-/**
- * Runs `draw` with the frame's time about thirty times a second, whatever the screen refreshes at:
- * a slow glow needs no more, and between two of its frames nothing wakes. Compose stops the frames
- * itself once the app is behind.
- */
-internal suspend fun everyEffectFrame(draw: (Long) -> Unit): Nothing {
-    while (true) {
-        withFrameNanos(draw)
-        // Short of the next thirtieth, so the wait never skips the frame that falls on it.
-        delay(EFFECT_FRAME_MS)
-    }
+/** How often an effect draws, whatever the screen refreshes at. */
+enum class EffectPace(internal val pauseMillis: Long) {
+    /** About thirty times a second: a slow glow needs no more. Short of the next thirtieth, so the wait never skips the frame that falls on it. */
+    SLOW(25),
+
+    /** Sixty times a second: what turns or folds fast stutters at thirty. */
+    SMOOTH(10),
 }
 
-private const val EFFECT_FRAME_MS = 25L
+/**
+ * Runs `draw` with the frame's time at the effect's [pace]; between two of its frames nothing
+ * wakes. Compose stops the frames itself once the app is behind.
+ */
+internal suspend fun everyEffectFrame(pace: EffectPace, draw: (Long) -> Unit): Nothing {
+    while (true) {
+        withFrameNanos(draw)
+        delay(pace.pauseMillis)
+    }
+}
