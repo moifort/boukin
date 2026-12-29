@@ -244,6 +244,42 @@ struct FriendBookViewModelTests {
         #expect(viewModel.sagaVolumes.map(\.id) == ["preview", "missing-main-2", "missing-main-3", "missing-main-4"])
     }
 
+    @Test func aVolumeTheFriendLacksOpensItsOwnPage() async throws {
+        let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: .preview, caching: false)
+        await viewModel.load()
+        await viewModel.loadSagaVolumes()
+
+        let fourth = DiscoveredVolume(number: 4, title: "Les Portes de pierre", date: nil, isbn13: nil, coverURL: nil)
+        guard case let .unowned(opened) = try #require(viewModel.destination(ofLacking: fourth)) else {
+            Issue.record("The volume opens its page")
+            return
+        }
+        #expect(opened.volume.number == 4)
+        #expect(opened.saga.series.seriesId == viewModel.entry?.book.series?.id)
+    }
+
+    @Test func aVolumeTheFriendLacksOpensTheReadersCopy() async throws {
+        let held = Book(
+            id: "mine-2", title: "La Peur du sage", authors: ["Patrick Rothfuss"],
+            series: SeriesMembership(id: "kkc", name: "Chronique du tueur de roi", volume: 2, kind: .main),
+            status: .read
+        )
+        var client = FriendsClient.preview
+        client.sagaVolumes = { _, _ in
+            FriendSagaShelf(volumes: [], spine: FriendBook.previewSpine, mine: [held])
+        }
+        let viewModel = FriendBookViewModel(friendId: "camille", bookId: "preview", client: client, caching: false)
+        await viewModel.load()
+        await viewModel.loadSagaVolumes()
+
+        let second = DiscoveredVolume(number: 2, title: "T2", date: nil, isbn13: nil, coverURL: nil)
+        guard case let .mine(book) = try #require(viewModel.destination(ofLacking: second)) else {
+            Issue.record("The reader's copy opens")
+            return
+        }
+        #expect(book.id == "mine-2")
+    }
+
     @Test func seriesRowKeepsTheBookAloneWhenTheVolumesFail() async {
         var client = FriendsClient.preview
         client.sagaVolumes = { _, _ in throw Boom() }

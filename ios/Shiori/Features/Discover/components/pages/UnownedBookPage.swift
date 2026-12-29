@@ -124,7 +124,7 @@ struct UnownedBookPage: View {
     var onOpenSaga: () -> Void = {}
     var onOpenVolume: (Book) -> Void = { _ in }
     /// The page of a volume of the saga the reader lacks. Nil opens the saga.
-    var onOpenLacking: ((DiscoveredVolume) -> Void)? = nil
+    var onOpenLacking: (DiscoveredVolume) -> Void = { _ in }
     /// "Retirer de la liste", last in the "…", in red and asked first, as a
     /// book's "Supprimer" is: an edition awaited leaves the wish list. Given,
     /// the hero draws no bell: the wish is taken off here, not silenced.

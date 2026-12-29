@@ -332,9 +332,7 @@ struct ScanReviewPage: View {
                             currentId: book.id,
                             onOpenSeries: { editsSeries = true },
                             onOpenVolume: { _ in },
-                            onOpenLacking: renamedSeries == nil ? { volume in
-                                openLacking(volume, in: membership)
-                            } : nil,
+                            onOpenLacking: { openLacking($0, in: membership) },
                             isCataloguing: renamedSeries == nil && isCataloguingSaga
                         )
                     }

@@ -566,7 +566,7 @@ enum FriendsAPI {
     static func sagaScreen(
         friendId: String,
         seriesId: String
-    ) async throws -> (series: BookSeries?, saga: FriendSaga?) {
+    ) async throws -> (series: BookSeries?, saga: FriendSaga?, mine: [Book]) {
         let data = try await GraphQLHelpers.fetch(
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.FriendSeriesScreenQuery(
@@ -577,7 +577,8 @@ enum FriendsAPI {
         )
         return (
             series: data.series.map { BookSeries(catalogue: $0.fragments.seriesCatalogue) },
-            saga: data.friendSaga.map { FriendSaga(row: $0.fragments.friendSagaRow) }
+            saga: data.friendSaga.map { FriendSaga(row: $0.fragments.friendSagaRow) },
+            mine: data.mySeriesVolumes.map { $0.fragments.bookSummary.asBook }
         )
     }
 
@@ -601,7 +602,8 @@ enum FriendsAPI {
         return FriendSagaShelf(
             volumes: data.friendSaga?.volumes.map { Book(row: $0.fragments.friendBookRow) } ?? [],
             spine: catalogue?.spine.map(\.fragments.volumeEntry.asVolume) ?? [],
-            catalogedAt: catalogue.flatMap { GraphQLHelpers.parseISO8601($0.catalogedAt) }
+            catalogedAt: catalogue.flatMap { GraphQLHelpers.parseISO8601($0.catalogedAt) },
+            mine: data.mySeriesVolumes.map { $0.fragments.bookSummary.asBook }
         )
     }
 
