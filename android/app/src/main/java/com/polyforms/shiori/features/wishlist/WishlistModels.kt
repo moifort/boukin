@@ -2,6 +2,7 @@
 
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwaitedEdition
@@ -139,6 +140,12 @@ sealed interface WishlistEntry {
         get() = when (this) {
             is OfWish -> wish.wishedAt
             is OfEdition -> edition.addedAt
+        }
+
+    val format: ReleaseFormat
+        get() = when (this) {
+            is OfWish -> if (wish.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
+            is OfEdition -> edition.format
         }
 }
 

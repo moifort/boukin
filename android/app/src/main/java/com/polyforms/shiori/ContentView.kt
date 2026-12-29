@@ -1,5 +1,7 @@
 package com.polyforms.shiori
 
+import com.polyforms.shiori.features.wishlist.WishlistArrivals
+import com.polyforms.shiori.features.scan.ScanDesk
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -149,6 +151,10 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
     val navigators = remember { TabSelection.entries.associateWith { Navigator() } }
     val holder = rememberSaveableStateHolder()
     val fold = remember { TabBarFold() }
+    // The books a scan is adding to the wishlist, floating over every tab.
+    val arrivals = remember { WishlistArrivals() }
+    // The scan open, the reviews put away and the books just added.
+    val desk = remember { ScanDesk() }
     val opened = remember { mutableStateSetOf(TabSelection.HOME) }
     var backgroundedAt by remember { mutableStateOf<Instant?>(null) }
 
@@ -289,9 +295,11 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         Box(Modifier.matchParentSize().zIndex(3f)) {
             GeneratingPillHost(com.polyforms.shiori.features.scan.AIImport.isRunning, com.polyforms.shiori.features.scan.AIImport.label)
         }
+        // Over the tab bar, over the player's pill when a title is in it.
+        ArrivalFloat(arrivals, desk, Modifier.align(Alignment.BottomEnd).zIndex(3f)) { page -> router.openLibrary(LibraryRequest(opens = page)) }
     }
     }
-        AddBookFlow(router)
+        AddBookFlow(router, desk, arrivals)
         FriendsOverlays(router)
         CompositionLocalProvider(LocalBarFold provides barFold) {
             PlayerOverlay { bookId -> navigators.getValue(router.selectedTab).push { BookScreen(bookId) } }

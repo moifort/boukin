@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.features.book.CommunityRatingSources
+import com.polyforms.shiori.shared.CommunityRating
 import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.features.book.BookApi
 import com.polyforms.shiori.features.book.BookCorrection
@@ -31,13 +33,18 @@ interface ScanClient {
 
     /** The formats a book not added yet may be wished for in: the book, and its recording once the release watch found it. */
     suspend fun wishableFormats(title: String, author: String, language: BookLanguage, format: BookFormat): List<ReleaseFormat> = listOf(ReleaseFormat.BOOK)
-    suspend fun wantedFormats(title: String, author: String): List<ReleaseFormat> = emptyList()
+
+    /** What the reader keeps already of the book: their copy, their wish, the editions they await. */
+    suspend fun holdings(title: String, author: String, isbn13: String?): DraftHoldings = DraftHoldings()
+
+    /** What Amazon's or Audible's readers think of it, asked apart: the scan never waits on it. */
+    suspend fun publicRating(book: Book): CommunityRating? = null
     suspend fun vocabulary(): BookVocabulary
     suspend fun subgenres(): List<String>
     suspend fun detectShelf(jpeg: ByteArray): List<DetectedBook>
     suspend fun shelfCovers(books: List<DetectedBook>): List<String?>
     suspend fun addDetected(books: List<DetectedBook>): List<Book>
-    suspend fun wish(draft: BookDraft)
+    suspend fun wish(draft: BookDraft): Wish
     /** The volumes of the scanned book's saga, held or lacking, for the row the review draws as a book's page does. */
     suspend fun sagaVolumes(seriesId: String, language: BookLanguage?): List<SeriesStripItem> = emptyList()
     /** The same row with the saga's catalogue built when nobody had: one grounded model call, paid once for every reader. */
@@ -57,16 +64,15 @@ interface ScanClient {
             override suspend fun awaitableFormats(language: BookLanguage, format: BookFormat) = AwaitedApi.formats(language, format)
             override suspend fun wishableFormats(title: String, author: String, language: BookLanguage, format: BookFormat) =
                 AwaitedApi.wishableFormats(title, author, language, format)
-            override suspend fun wantedFormats(title: String, author: String) = AwaitedApi.wantedFormats(title, author)
+            override suspend fun holdings(title: String, author: String, isbn13: String?) = ScanApi.holdings(title, author, isbn13)
+            override suspend fun publicRating(book: Book) = CommunityRatingSources.named(book)
             override suspend fun vocabulary() = BookApi.vocabulary()
             override suspend fun subgenres() = BookApi.subgenres()
             override suspend fun detectShelf(jpeg: ByteArray) = ScanApi.detect(jpeg)
             override suspend fun shelfCovers(books: List<DetectedBook>) = ScanApi.shelfCovers(books)
             override suspend fun addDetected(books: List<DetectedBook>) = ScanApi.addDetected(books)
-            override suspend fun wish(draft: BookDraft) {
-                // Who posted a shared screenshot is kept as the wish's source.
-                WishlistApi.wish(draft, Wish.Origin.SCAN, draft.recommendation?.recommenderName, draft.sharedOn)
-            }
+            // Who posted a shared screenshot is kept as the wish's source.
+            override suspend fun wish(draft: BookDraft) = WishlistApi.wish(draft, Wish.Origin.SCAN, draft.recommendation?.recommenderName, draft.sharedOn)
             override suspend fun sagaVolumes(seriesId: String, language: BookLanguage?) = BookApi.sagaVolumes(seriesId, language)
             override suspend fun cataloguedSagaVolumes(seriesId: String, language: BookLanguage?, proposal: com.polyforms.shiori.features.series.SeriesProposal?) =
                 BookApi.cataloguedSagaVolumes(seriesId, language, proposal)

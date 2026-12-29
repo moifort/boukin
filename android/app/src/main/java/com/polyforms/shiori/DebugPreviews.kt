@@ -92,17 +92,17 @@ fun DebugPreviews(name: String) {
             }
             "review", "review-wanted" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
                 com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
-                    DebugFixtures.reviewDraft,
+                    remember { com.polyforms.shiori.features.scan.ScanReviewEdits(DebugFixtures.reviewDraft) },
                     null,
                     isSaving = false,
                     awaitable = if (name == "review-wanted") listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK) else emptyList(),
-                    wanted = if (name == "review-wanted") listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK) else emptyList(),
+                    wanted = if (name == "review-wanted") listOf(com.polyforms.shiori.features.wishlist.WishlistEntry.OfWish(com.polyforms.shiori.features.wishlist.WishlistFixtures.wishes[0])) else emptyList(),
                     loadSubgenres = { emptyList() },
                     loadVocabulary = { null },
                 ) {}
             }
             "review-saga" -> com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
-                com.polyforms.shiori.features.scan.ScanFixtures.sagaDraft,
+                remember { com.polyforms.shiori.features.scan.ScanReviewEdits(com.polyforms.shiori.features.scan.ScanFixtures.sagaDraft) },
                 null,
                 isSaving = false,
                 awaitable = listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK),
@@ -110,23 +110,8 @@ fun DebugPreviews(name: String) {
                 loadVocabulary = { null },
                 sagaVolumes = com.polyforms.shiori.features.scan.ScanFixtures.sagaVolumes,
             ) {}
-            "review-confirmed" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
-                    DebugFixtures.reviewDraft,
-                    null,
-                    isSaving = false,
-                    awaitable = listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK),
-                    loadSubgenres = { emptyList() },
-                    loadVocabulary = { null },
-                ) {}
-                com.polyforms.shiori.shared.components.molecules.ConfirmationHUD(
-                    com.polyforms.shiori.shared.components.molecules.Confirmation.addedToLibrary.symbol,
-                    com.polyforms.shiori.shared.components.molecules.Confirmation.addedToLibrary.label,
-                    androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.Center),
-                )
-            }
             "scan-analyzing" -> com.polyforms.shiori.features.scan.components.organisms.ScanAnalyzingPage()
-            "scan" -> com.polyforms.shiori.features.scan.ScanScreen(onDismiss = {}, onAwait = { _, _ -> }, onAdded = {})
+            "scan" -> com.polyforms.shiori.features.scan.ScanScreen(remember { com.polyforms.shiori.features.scan.ScanSession(com.polyforms.shiori.features.scan.ScanStart.Camera) }) {}
             "onboarding" -> androidx.compose.runtime.CompositionLocalProvider(com.polyforms.shiori.features.auth.LocalAuthSession provides remember { com.polyforms.shiori.features.auth.AuthSession() }) {
                 com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -590,7 +575,7 @@ private fun ComponentsPreview() {
                 com.polyforms.shiori.shared.components.atoms.OutlinedTag(com.polyforms.shiori.shared.L("Non partagé"), symbol = "eye.slash")
                 com.polyforms.shiori.shared.components.atoms.DownloadedTag()
             }
-            com.polyforms.shiori.shared.components.styles.ActionButton({ hud = com.polyforms.shiori.shared.components.molecules.Confirmation.addedToLibrary }, androidx.compose.ui.Modifier.fillMaxWidth(), size = com.polyforms.shiori.shared.components.styles.ActionSize.LARGE, spansWidth = true) {
+            com.polyforms.shiori.shared.components.styles.ActionButton({ hud = com.polyforms.shiori.shared.components.molecules.Confirmation.offline }, androidx.compose.ui.Modifier.fillMaxWidth(), size = com.polyforms.shiori.shared.components.styles.ActionSize.LARGE, spansWidth = true) {
                 com.polyforms.shiori.shared.components.styles.ActionLabel("Continuer", null, 50.dp)
             }
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
