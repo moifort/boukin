@@ -106,6 +106,7 @@ import { sharedScreenshotsSayTheirNetwork } from '~/system/migration/migrations/
 import { goodreadsRatings } from '~/system/migration/migrations/102-goodreads-ratings'
 import { booksCaughtUpOnDecember28 } from '~/system/migration/migrations/103-books-caught-up-2026-12-28'
 import { booksCaughtUpOnDecember29 } from '~/system/migration/migrations/104-books-caught-up-2026-12-29'
+import { endersGamePages } from '~/system/migration/migrations/105-enders-game-pages'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -209,4 +210,5 @@ export const migrations: Migration[] = [
   goodreadsRatings,
   booksCaughtUpOnDecember28,
   booksCaughtUpOnDecember29,
+  endersGamePages,
 ]
