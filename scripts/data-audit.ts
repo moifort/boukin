@@ -2,7 +2,10 @@
 // catalogues they name, read-only, through the read-only observer account, and writes what it
 // finds as JSON. No paid API, no AI: about one Firestore read per book plus one per catalogue.
 // Usage: CLOUDSDK_CONFIG=<observer gcloud config> bun scripts/data-audit.ts <out.json>
+// The end-to-end accounts are left out, found by their grant: no address is read.
 // (env: PROJECT, default shiori-polyforms; COVER_SAMPLE, cover addresses fetched, default 40)
+import { type Doc, finding, readersOnly, row, testAccountsOf } from './data-audit/findings'
+
 const PROJECT = process.env.PROJECT ?? 'shiori-polyforms'
 const SAMPLE = Number(process.env.COVER_SAMPLE ?? 40)
 const out = process.argv[2] ?? 'audit.json'
@@ -27,8 +30,6 @@ const decode = (v: V): unknown => {
 const decodeFields = (f: Record<string, V>) =>
   Object.fromEntries(Object.entries(f).map(([k, v]) => [k, decode(v)]))
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Firestore documents decoded on the fly
-type Doc = Record<string, any>
 const list = async (collection: string): Promise<Doc[]> => {
   const docs: Doc[] = []
   let pageToken = ''
@@ -39,6 +40,7 @@ const list = async (collection: string): Promise<Doc[]> => {
     for (const d of (res.documents as V[] | undefined) ?? [])
       docs.push({
         _id: String(d.name).split('/').pop(),
+        _createdAt: d.createTime,
         ...decodeFields(d.fields as Record<string, V>),
       })
     pageToken = (res.nextPageToken as string | undefined) ?? ''
@@ -77,31 +79,10 @@ const norm = (s = '') =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
-const row = (b: Doc) => ({
-  id: b._id,
-  uid: b.userId,
-  title: b.title,
-  origin: b.origin?.kind ?? 'unknown',
-  addedAt: b.addedAt,
-})
-const byOrigin = (books: Doc[]) =>
-  books.reduce<Record<string, number>>((acc, b) => {
-    const k = b.origin?.kind ?? 'unknown'
-    acc[k] = (acc[k] ?? 0) + 1
-    return acc
-  }, {})
-const recent = (books: Doc[]) => {
-  const since = Date.now() - 2 * 86_400_000
-  return books.filter((b) => Date.parse(b.addedAt) >= since).map(row)
-}
-const finding = (books: Doc[]) => ({
-  count: books.length,
-  byOrigin: byOrigin(books),
-  last48h: recent(books),
-  sample: books.slice(0, 15).map(row),
-})
-
-const books = await list('books')
+const grants = await list('premium-grants')
+const testAccounts = testAccountsOf(grants)
+const everyBook = await list('books')
+const books = readersOnly(everyBook, testAccounts)
 const audio = (b: Doc) => b.format === 'audiobook'
 const coverUrlOf = (b: Doc): string | undefined =>
   b.chosenCover?.source === 'url' ? b.chosenCover.url : (b.kindleCoverUrl ?? b.publishedCoverUrl)
@@ -186,6 +167,7 @@ const readers = new Set(books.map((b) => b.userId)).size
 const report = {
   at: new Date().toISOString(),
   totals: { books: books.length, readers, catalogues: catalogues.size },
+  testAccounts: { accounts: testAccounts.size, booksLeftOut: everyBook.length - books.length },
   noCover: finding(noCover),
   noIsbn: finding(noIsbn),
   noIdentifier: finding(noIdentifier),
@@ -200,7 +182,7 @@ const report = {
   catalogueMissed: finding(catalogueMissed),
   missingVolume: finding(missingVolume),
   deadCovers: { sampled: sample.length, count: deadCovers.length, items: deadCovers },
-  reads: books.length + catalogues.size + misses.size,
+  reads: grants.length + everyBook.length + catalogues.size + misses.size,
 }
 await Bun.write(out, JSON.stringify(report, null, 2))
 const counts = Object.fromEntries(
@@ -208,6 +190,13 @@ const counts = Object.fromEntries(
     .filter(([, v]) => typeof v === 'object' && v && 'count' in v)
     .map(([k, v]) => [k, (v as { count: number }).count]),
 )
-console.log(JSON.stringify({ totals: report.totals, counts, reads: report.reads }))
+console.log(
+  JSON.stringify({
+    totals: report.totals,
+    testAccounts: report.testAccounts,
+    counts,
+    reads: report.reads,
+  }),
+)
 
 export {}

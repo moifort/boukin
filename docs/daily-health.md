@@ -107,8 +107,10 @@ export lags several hours: yesterday may be partial, say so.
   `entitlements` whose `expiresAt` is in the future, less the revoked (`revokedAt`) and the
   unpaid (`sandbox`: TestFlight, App Review, license testers), counted by distinct `userId`
   (one document per account and store); the trials among them carry `freeTrial`. The
-  end-to-end test accounts are in these counts: their sign-ins are listed in
-  `TEST_USER_EMAILS`. Compare with the previous report in the session (the routine reuses one
+  end-to-end test accounts are in these counts. Their ids are those of the `premium-grants`
+  documents whose `source` is `test`: the server writes one for each account of
+  `TEST_USER_EMAILS`, so no address is read. `scripts/data-audit.ts` leaves their books out
+  the same way. Compare with the previous report in the session (the routine reuses one
   session every day) and say how many users arrived since; on a first run, give the month's count.
 - **Per day over 8 days**: GraphQL requests, mutations (from `operation served`), distinct devices
   (approximated by distinct `remoteIp`), app builds seen (first token of `httpRequest.userAgent`),
