@@ -2,7 +2,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import type { Author, AuthorKey, AuthorMiss, PortraitUrl } from '~/domain/author/types'
 import type { CoverUrl } from '~/domain/book/types'
 import { db } from '~/system/firebase'
-import { evictFromRequestCache, memoizedPerRequest } from '~/system/request-cache'
+import { evictFromRequestCache, isInRequestCache, memoizedPerRequest } from '~/system/request-cache'
 import {
   genericDataConverter,
   oneDocumentByKey,
@@ -159,6 +159,13 @@ export const findPortraits = async (
 ): Promise<Map<AuthorKey, PortraitUrl>> => {
   const unique = [...new Set(keys)]
   if (unique.length === 0) return new Map()
+  // A single-author lookup bypasses the index unless already loaded in this
+  // request, so a caller that also reads the author's bibliography never pays
+  // two reads instead of one.
+  if (unique.length === 1 && !isInRequestCache(AUTHOR_PORTRAITS_CACHE_KEY)) {
+    const [author] = await findManyByKeys(unique)
+    return author?.portraitUrl ? new Map([[author.key, author.portraitUrl]]) : new Map()
+  }
   const index = await findAllAuthorPortraits()
   if (index === 'unindexed') {
     const found = await findManyByKeys(unique)

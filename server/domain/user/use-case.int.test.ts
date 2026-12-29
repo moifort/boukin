@@ -63,6 +63,7 @@ const shared = new Set([
   'acclaimed-charts',
   'ai-daily-calls',
   'author-misses',
+  'author-portraits',
   'author-watches',
   'authors',
   'award-winners',

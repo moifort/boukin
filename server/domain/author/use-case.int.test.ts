@@ -196,7 +196,7 @@ describe('a page of the Authors tab', () => {
       { portraitUrl: updatedUrl },
     )
     startFakeRequest()
-    const refreshed = await AuthorQuery.portraitsOf([keys[0]!])
+    const refreshed = await AuthorQuery.portraitsOf([keys[0]!, keys[1]!])
     expect(refreshed.get(keys[0]!)).toBe(updatedUrl)
 
     // Past the document ceiling (`overflow: true`), falls back transparently to `findManyByKeys`.
