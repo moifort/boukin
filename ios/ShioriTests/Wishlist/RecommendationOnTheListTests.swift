@@ -18,6 +18,23 @@ struct RecommendationOnTheListTests {
         #expect(viewModel.wish.recommendedBy == nil)
     }
 
+    /// The server answers the wish as stored, without the cover picked for its release.
+    @Test func aWishKeepsTheRestOfItsPage() async {
+        var drawn = Wish.previews[2]
+        drawn.genre = .fantasy
+        var client = WishlistClient.preview
+        client.setRecommendation = { [drawn] _, recommendation in
+            var stored = drawn
+            stored.genre = nil
+            stored.recommendation = recommendation
+            return stored
+        }
+        let viewModel = WishViewModel(wish: drawn, client: client, discover: .preview)
+        #expect(await viewModel.setRecommendation(advice) == nil)
+        #expect(viewModel.wish.recommendation == advice)
+        #expect(viewModel.wish.genre == .fantasy)
+    }
+
     @Test func anEditionAwaitedTakesItAndKeepsTheRestOfItsPage() async {
         var edition = AwaitedEdition.previewFromFriend
         edition.recommendedBy = nil

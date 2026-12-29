@@ -83,8 +83,12 @@ import { PersonName } from '~/domain/shared/primitives'
 import type { PersonName as PersonNameType, UserId } from '~/domain/shared/types'
 import { SuggestionQuery } from '~/domain/suggestion/query'
 import { UserQuery } from '~/domain/user/query'
-import { recommendationOf as recommendationOfWish, wishIdOf } from '~/domain/wish/business-rules'
+import {
+  recommendationLeftBy as recommendationLeftByWish,
+  wishIdOf,
+} from '~/domain/wish/business-rules'
 import { WishQuery } from '~/domain/wish/query'
+import type { Wish } from '~/domain/wish/types'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
@@ -355,8 +359,11 @@ export namespace AwaitedEditionUseCase {
     ])
     const known = already.find((awaited) => awaited.id === id)
     // A book wished for keeps who recommended it, even once the wish is dropped.
-    const wished = await WishQuery.recommendedBehind(userId, source)
-    const recommendation = completedRecommendation(given, wished && recommendationOfWish(wished))
+    const wished = await WishQuery.byId(userId, wishIdOf(userId, source))
+    const recommendation = completedRecommendation(
+      given,
+      wished && leftByWish(wished, userId, source),
+    )
     if (known) {
       const friendName = await friendBehind(known, source)
       const awaitedAgain = (edition: AwaitedEdition) =>
@@ -772,8 +779,20 @@ const viewsFor = async (
   return views.filter((view) => !held.includes(view))
 }
 
+/** What a wish leaves to its book, now awaited. A friend's shelf names them by
+ *  itself, known here by their id: a wish seen at that same friend's leaves
+ *  the reader's word alone. */
+const leftByWish = (wish: Wish, userId: UserId, source: AwaitedSource) =>
+  wish.origin.friendId === source.ownerId
+    ? wish.recommendation
+    : recommendationLeftByWish(
+        wish,
+        source.ownerId === userId ? source.recommenderName : source.ownerId,
+      )
+
 /** The friend an edition was awaited at, when it is awaited again from
- *  elsewhere: their name is kept as who recommended it. */
+ *  elsewhere: their name is kept as who recommended it, or with the reader's
+ *  words about them. */
 const friendBehind = async (
   known: AwaitedEdition,
   source: AwaitedSource,
@@ -782,7 +801,8 @@ const friendBehind = async (
   if (
     known.recommendation?.recommenderName ||
     friendId === known.userId ||
-    source.ownerId !== known.userId
+    friendId === source.ownerId ||
+    (source.ownerId !== known.userId && !known.recommendation)
   )
     return undefined
   const name = (await UserQuery.namesOf([friendId])).get(friendId)

@@ -139,9 +139,10 @@ export type AwaitedEditionView = AwaitedEdition & {
   /** When it became one the reader could have, once out: see
    *  `availableSinceOf`. Absent while it is not out. */
   availableSince?: Date
-  /** Who recommended it: whom the reader recorded, else the first name of the
-   *  friend whose book it was awaited from, else whom the scan's review named.
-   *  Absent when none of them names anybody. */
+  /** Whom the place it was awaited from names: the first name of the friend
+   *  whose book it is, else whom the scan's review named, as the reader
+   *  corrected them. Whom the reader recorded otherwise is in
+   *  `recommendation`, which comes first. Absent when nobody is named. */
   recommendedBy?: string
 }
 

@@ -147,10 +147,10 @@ const reader = 'reader' as UserId
 const other = 'other' as UserId
 const now = new Date('2026-09-26T08:00:00Z')
 // What awaiting an edition the web was searched for already reads: its
-// release and the profile.
-const KNOWN_DOCS = 2
-// The editions awaited, and the wishes, one of which may say who recommended it.
-const KNOWN_QUERIES = 2
+// release, the profile, and the wish for it, which may say who recommended it.
+const KNOWN_DOCS = 3
+// The editions awaited.
+const KNOWN_QUERIES = 1
 let fake: FakeFirestore
 
 /** Wind and Truth, read in English. */
@@ -894,7 +894,10 @@ describe('an edition whose recommender the reader recorded', () => {
 
     const view = await AwaitedEditionUseCase.recommend(reader, id, marie, now)
 
-    expect(view).toMatchObject({ recommendedBy: 'Marie', recommendation: marie })
+    expect(view).toMatchObject({ recommendation: marie })
+    // Installed builds file an edition with no origin under « Amis » as soon as
+    // it names somebody there.
+    expect(view).not.toHaveProperty('recommendedBy')
     expect((await arrives()).recommendation).toEqual(marie)
   })
 
@@ -902,7 +905,7 @@ describe('an edition whose recommender the reader recorded', () => {
     const bookId = await stock(reader)
     await BookCommand.recommend(reader, bookId, marie)
 
-    expect(await awaitOwn(bookId)).toMatchObject({ recommendedBy: 'Marie' })
+    expect(await awaitOwn(bookId)).toMatchObject({ recommendation: marie })
     expect((await arrives()).recommendation).toEqual(marie)
   })
 
@@ -919,7 +922,7 @@ describe('an edition whose recommender the reader recorded', () => {
     expect(view).not.toHaveProperty('recommendation')
   })
 
-  test('comes before the friend, who comes back once it is taken back', async () => {
+  test('stands beside the friend, who stays once it is taken back', async () => {
     fake.seed('users', other, { userId: other, firstName: 'Guillaume' })
     const book = await BookQuery.byId(other, await stock(other))
     if (!book) throw new Error('expected the friend’s book')
@@ -927,7 +930,8 @@ describe('an edition whose recommender the reader recorded', () => {
     if (typeof view === 'string') throw new Error(view)
 
     expect(await AwaitedEditionUseCase.recommend(reader, view.id, marie, now)).toMatchObject({
-      recommendedBy: 'Marie',
+      recommendedBy: 'Guillaume',
+      recommendation: marie,
     })
     expect(await AwaitedEditionUseCase.recommend(reader, view.id, undefined, now)).toMatchObject({
       recommendedBy: 'Guillaume',
@@ -960,7 +964,93 @@ describe('an edition whose recommender the reader recorded', () => {
       'fr',
       now,
     )
-    expect(again).toMatchObject({ recommendedBy: 'Marie', recommendation: marie })
+    expect(again).toMatchObject({ recommendation: marie })
+  })
+
+  test('corrects whom the scan’s review named, for installed builds too', async () => {
+    const view = await AwaitedEditionUseCase.awaitScannedBook(
+      reader,
+      {
+        title: BookTitle('Wind and Truth'),
+        authors: [AuthorName('Brandon Sanderson')],
+        language: 'en',
+        format: 'book',
+        recommenderName: PersonName('@lecturesdelea'),
+      },
+      'audiobook',
+      'fr',
+      now,
+      { kind: 'scan' },
+    )
+    if (typeof view === 'string') throw new Error(view)
+
+    expect(await AwaitedEditionUseCase.recommend(reader, view.id, marie, now)).toMatchObject({
+      recommendedBy: 'Marie',
+      recommendation: marie,
+    })
+  })
+
+  test('is the friend’s once their book is wished for elsewhere, and back', async () => {
+    fake.seed('users', other, { userId: other, firstName: 'Guillaume' })
+    const book = await BookQuery.byId(other, await stock(other))
+    if (!book) throw new Error('expected the friend’s book')
+    const guillaume = { recommenderName: PersonName('Guillaume') }
+    const story = { title: book.title, authors: book.authors, format: 'book' as const }
+    const awaited = await AwaitedEditionUseCase.awaitBook(reader, book, other, 'book', 'fr', now)
+    if (typeof awaited === 'string') throw new Error(awaited)
+
+    const atTheirs = await WishUseCase.wish(reader, story, {
+      kind: 'friend',
+      label: 'Guillaume',
+      friendId: other,
+    })
+    expect(atTheirs).not.toHaveProperty('recommendation')
+    expect(await WishUseCase.wish(reader, story, { kind: 'discovery' })).toMatchObject({
+      recommendation: guillaume,
+    })
+
+    await AwaitedEditionUseCase.stopAwaiting(reader, awaited.id)
+    expect(
+      await AwaitedEditionUseCase.awaitScannedBook(
+        reader,
+        { ...story, language: 'en' },
+        'book',
+        'fr',
+        now,
+      ),
+    ).toMatchObject({ recommendation: guillaume })
+  })
+
+  test('is read from the releases of the same author alone when wished for', async () => {
+    await AwaitedEditionUseCase.awaitScannedBook(
+      reader,
+      {
+        title: BookTitle('Wind and Truth'),
+        authors: [AuthorName('Brandon Sanderson')],
+        language: 'en',
+        format: 'book',
+        recommenderName: PersonName('@lecturesdelea'),
+      },
+      'audiobook',
+      'fr',
+      now,
+    )
+    startFakeRequest()
+    await AwaitedEditionUseCase.awaited(reader, 'audiobook', now)
+    startFakeRequest()
+    const docsOf = async (title: string, author: string) => {
+      const before = fake.docReads
+      await WishUseCase.wish(
+        reader,
+        { title: BookTitle(title), authors: [AuthorName(author)], format: 'book' },
+        { kind: 'discovery' },
+      )
+      return fake.docReads - before
+    }
+
+    const another = await docsOf('Piranesi', 'Susanna Clarke')
+    startFakeRequest()
+    expect(await docsOf('Elantris', 'Brandon Sanderson')).toBe(another + 1)
   })
 
   test('keeps the friend’s name beside words alone when awaited again', async () => {

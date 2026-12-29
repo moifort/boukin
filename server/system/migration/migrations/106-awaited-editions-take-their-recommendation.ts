@@ -1,4 +1,6 @@
 import { chunk } from 'lodash-es'
+import { DiscoveryCommand } from '~/domain/discovery/command'
+import type { UserId } from '~/domain/shared/types'
 import { MigrationName, MigrationVersion } from '~/system/migration/primitives'
 import type { Migration } from '~/system/migration/types'
 
@@ -33,21 +35,26 @@ export const awaitedEditionsTakeTheirRecommendation: Migration = {
       const { userId, source } = doc.data()
       const book = books.get(source.bookId)
       return book && book.userId === userId && book.recommendation
-        ? [{ ref: doc.ref, recommendation: book.recommendation }]
+        ? [{ ref: doc.ref, userId, recommendation: book.recommendation }]
         : []
     })
     // Read again as each is written: the app is live, and an edition given up
     // or recommended meanwhile is left as the reader made it.
     let transformed = 0
-    for (const { ref, recommendation } of taking) {
+    const changed = new Set<UserId>()
+    for (const { ref, userId, recommendation } of taking) {
       const written = await db.runTransaction(async (tx) => {
         const stored = (await tx.get(ref)).data()
         if (!stored || stored.recommendation) return false
         tx.set(ref, { recommendation }, { merge: true })
         return true
       })
-      if (written) transformed += 1
+      if (!written) continue
+      transformed += 1
+      changed.add(userId as UserId)
     }
+    // Découvrir draws the editions awaited from what it kept of them.
+    if (changed.size > 0) await DiscoveryCommand.recordLibraryChange([...changed])
     return { ok: true, transformed }
   },
 }

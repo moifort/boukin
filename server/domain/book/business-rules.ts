@@ -39,7 +39,7 @@ import { isAudioSeries, sagaKeyFor, seriesIdOf, seriesKeyOf } from '~/domain/ser
 import type { SagaKey, SeriesName } from '~/domain/series/types'
 import { AMAZON_FR_ASSOCIATE_TAG } from '~/domain/shared/amazon-stores'
 import { lovedRankOf } from '~/domain/shared/rating'
-import type { AuthorName, UserId } from '~/domain/shared/types'
+import type { AuthorName, PersonName, UserId } from '~/domain/shared/types'
 import { ObjectPath } from '~/system/object-store/primitives'
 import type { ObjectPath as ObjectPathValue } from '~/system/object-store/types'
 import { isPresent, optionally } from '~/utils/input'
@@ -401,6 +401,26 @@ export const completedRecommendation = (
     recommenderName: name ?? other,
     comment: first?.comment ?? second?.comment,
   })
+}
+
+/** What stays recorded of a recommendation once the book is asked for again
+ *  from elsewhere: the reader's own word first (`known`), what they give this
+ *  time next (`given`). `before` is whoever was behind the book until then,
+ *  nobody when they still are. Words left unsigned were about them, and are
+ *  signed with their name rather than read as the next person's; with nobody
+ *  behind the book any more (`namesAnother`), their name stays by itself. */
+export const recommendationAskedAgain = (
+  known: Recommendation | undefined,
+  given: Recommendation | undefined,
+  before: PersonName | undefined,
+  namesAnother: boolean,
+): Recommendation | undefined => {
+  const behind = before ? { recommenderName: before } : undefined
+  const signed = known && completedRecommendation(known, behind)
+  return completedRecommendation(
+    completedRecommendation(signed, given),
+    namesAnother ? undefined : behind,
+  )
 }
 
 /** The gift to store: the one given, unless it names nobody and says nothing,

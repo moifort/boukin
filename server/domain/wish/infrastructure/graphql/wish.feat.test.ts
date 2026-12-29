@@ -166,6 +166,17 @@ describe('wishing for a book', () => {
     expect((await as(bob)(recommend, { id, recommendation })).data).toEqual({
       setWishRecommendation: { recommendation },
     })
+    await befriend()
+    const seenByAlice = await as(alice)(
+      `query ($userId: UserId!) {
+        friendWishes(userId: $userId) { title originLabel recommendation { recommenderName comment } }
+      }`,
+      { userId: bob },
+    )
+    expect(seenByAlice.errors).toBeUndefined()
+    expect(seenByAlice.data).toEqual({
+      friendWishes: [{ title: 'Piranesi', originLabel: null, recommendation: null }],
+    })
     expect((await as(bob)(recommend, { id, recommendation: null })).data).toEqual({
       setWishRecommendation: { recommendation: null },
     })

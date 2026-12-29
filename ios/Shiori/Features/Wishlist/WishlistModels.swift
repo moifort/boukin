@@ -24,7 +24,7 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
     var genre: BookGenre? = nil
     let origin: Origin
     /// The friend's first name, the award's: what the cover is labelled with.
-    let originLabel: String?
+    var originLabel: String?
     let friendId: String?
     let wishedAt: Date
     /// For a scan, the network its screenshot was posted on, `other` for what
@@ -98,7 +98,7 @@ extension SnapshotCache where Value == Wishlist {
     /// The one wishlist snapshot, shared by the wishlist screen and the pile's
     /// rail: whichever loaded last leaves it for the other to open on. Bump
     /// the version whenever `Wishlist` changes shape.
-    static var wishlist: SnapshotCache<Wishlist> { SnapshotCache("wishlist", version: 4) }
+    static var wishlist: SnapshotCache<Wishlist> { SnapshotCache("wishlist", version: 5) }
 }
 
 /// Everything the reader would like and does not hold: the books wished for

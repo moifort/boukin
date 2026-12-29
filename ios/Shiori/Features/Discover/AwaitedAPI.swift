@@ -544,7 +544,9 @@ extension AwaitedEdition {
             awaitedAt: GraphQLHelpers.parseISO8601(fields.awaitedAt),
             bookId: fields.sourceBookId,
             ownerId: fields.ownerId,
-            recommendedBy: fields.recommendedBy,
+            // The reader's own word comes before whom the place it was
+            // awaited from names.
+            recommendedBy: fields.recommendation?.recommenderName ?? fields.recommendedBy,
             recommendation: fields.recommendation.map {
                 BookRecommendation(recommenderName: $0.recommenderName, comment: $0.comment)
             },

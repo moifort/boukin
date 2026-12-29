@@ -15,6 +15,8 @@ import {
   completedRecommendation,
   drawnFormatOf,
   isbn10Of,
+  recommendationAskedAgain,
+  sameAuthor,
   shelfKeyOf,
   storedRecommendation,
 } from '~/domain/book/business-rules'
@@ -81,6 +83,27 @@ export const awaitedFrom = (origin?: AwaitOrigin): Pick<AwaitedEdition, 'origin'
   ...(origin?.sharedOn ? { sharedOn: origin.sharedOn } : {}),
 })
 
+/** What an edition awaited leaves to the book asked for again from elsewhere,
+ *  awaited or wished for. `friendName` names the friend whose shelf it was
+ *  awaited from; `next` is where the book is asked for now: whose shelf, and
+ *  whoever that place names. */
+export const recommendationLeftBy = (
+  { userId, source, recommendation }: Pick<AwaitedEdition, 'userId' | 'source' | 'recommendation'>,
+  friendName: PersonName | undefined,
+  next: { ownerId: UserId; name?: string },
+  given?: Recommendation,
+): Recommendation | undefined => {
+  const isFriends = source.ownerId !== userId
+  const before = isFriends ? friendName : source.recommenderName
+  const isStillBehind = isFriends ? next.ownerId === source.ownerId : next.name === before
+  return recommendationAskedAgain(
+    recommendation,
+    given,
+    isStillBehind ? undefined : before,
+    next.ownerId !== userId || !!next.name,
+  )
+}
+
 /** The edition a book awaited again turns into: the one awaited, brought to
  *  the top of the wishlist on the day it was asked again and credited to
  *  where it came from this time — the friend whose book it is, or whom a
@@ -99,17 +122,16 @@ export const reawaitedOf = (
     bookId: _bookId,
     ownerId: _ownerId,
     coverPath: _coverPath,
-    recommenderName,
+    recommenderName: _recommenderName,
     ...kept
   } = known.source
-  const named = recommenderName ?? friendName
-  const recommended = completedRecommendation(
-    completedRecommendation(known.recommendation, recommendation),
-    named && source.ownerId === known.userId && !source.recommenderName
-      ? { recommenderName: named }
-      : undefined,
+  const recommended = recommendationLeftBy(
+    known,
+    friendName,
+    { ownerId: source.ownerId, name: source.recommenderName },
+    recommendation,
   )
-  const { origin: _origin, sharedOn: _sharedOn, ...rest } = known
+  const { origin: _origin, sharedOn: _sharedOn, recommendation: _recommendation, ...rest } = known
   return {
     ...rest,
     source: { ...kept, ...source },
@@ -453,6 +475,14 @@ export const recommendedAwaitedOf = (
     recommended[0]
   )
 }
+
+/** Whether an edition awaited may tell the story of a book: one by the same
+ *  author, or any when a store's own number may recognise the book. Spares the
+ *  release of every other edition. */
+export const mayTell = (
+  { source }: Pick<AwaitedEdition, 'source'>,
+  book: Pick<Book, 'authors' | 'audibleAsin' | 'isbn13'>,
+): boolean => !!book.audibleAsin || !!book.isbn13 || sameAuthor(source.authors[0], book.authors[0])
 
 /** Whether someone is behind an awaited edition: whom the reader recorded,
  *  the friend it was awaited at, or whom the scan's review named. */

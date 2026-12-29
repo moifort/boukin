@@ -162,7 +162,7 @@ describe('awaiting a book of one’s own', () => {
     const refused = await as(alice)(recommend, { id, recommendation })
     expect(refused.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
     expect((await as(bob)(recommend, { id, recommendation })).data).toEqual({
-      setAwaitedEditionRecommendation: { recommendedBy: 'Marie', recommendation },
+      setAwaitedEditionRecommendation: { recommendedBy: null, recommendation },
     })
     expect((await as(bob)(recommend, { id, recommendation: null })).data).toEqual({
       setAwaitedEditionRecommendation: { recommendedBy: null, recommendation: null },

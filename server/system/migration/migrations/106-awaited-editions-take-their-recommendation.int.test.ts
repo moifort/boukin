@@ -37,6 +37,8 @@ describe('whoever recommended the reader’s copy, on the edition awaited of it'
 
     expect(await run()).toEqual({ ok: true, transformed: 1 })
 
+    // Découvrir keeps the editions awaited: the reader's is worked out again.
+    expect([...fake.snapshot('discovery-library-changes').keys()]).toEqual(['bob'])
     expect(fake.data('awaited-editions', 'from-own')?.recommendation).toEqual(marie)
     expect(fake.data('awaited-editions', 'from-friend')?.recommendation).toBeUndefined()
     expect(fake.data('awaited-editions', 'recorded')?.recommendation).toEqual({

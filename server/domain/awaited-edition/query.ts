@@ -1,4 +1,8 @@
-import { isRecommended, recommendedAwaitedOf } from '~/domain/awaited-edition/business-rules'
+import {
+  isRecommended,
+  mayTell,
+  recommendedAwaitedOf,
+} from '~/domain/awaited-edition/business-rules'
 import * as repository from '~/domain/awaited-edition/infrastructure/repository'
 import type {
   AwaitedEdition,
@@ -26,8 +30,11 @@ export namespace AwaitedEditionQuery {
   export const byUser = (userId: UserId): Promise<AwaitedEdition[]> =>
     repository.findAllByUser(userId)
 
-  /** The editions with who recommended each named: whom the reader recorded,
-   *  else the friend it was awaited at, else whom the scan's review named. One
+  /** The editions with who recommended each named as `recommendedBy` tells
+   *  it: the friend it was awaited at, else whom the scan's review named, as
+   *  the reader corrected them. An edition of the reader's own shelf names
+   *  nobody there: installed builds take any name on an edition with no origin
+   *  for a friend's, and `recommendation` says it to the others. One
    *  getAll for every friend at once, and none for a reader who awaits only
    *  their own. */
   export const named = async <View extends AwaitedEditionView>(
@@ -40,8 +47,8 @@ export namespace AwaitedEditionQuery {
     const names = friendIds.length > 0 ? await UserQuery.namesOf(friendIds) : undefined
     return views.map((view) => {
       const name =
-        view.recommendation?.recommenderName ??
         names?.get(view.source.ownerId) ??
+        (view.origin && view.recommendation?.recommenderName) ??
         view.source.recommenderName
       return name ? { ...view, recommendedBy: name } : view
     })
@@ -49,13 +56,15 @@ export namespace AwaitedEditionQuery {
 
   /** The edition a book now arriving was awaited as with someone behind it —
    *  whom the reader recorded, a friend's shelf, a scan that named who
-   *  recommended it —, if it was. The
-   *  releases are read only for a reader who awaits something of the kind. */
+   *  recommended it —, if it was. The releases are read only for a reader who
+   *  awaits something of the kind, and only those that may tell the book. */
   export const recommendedBehind = async (
     userId: UserId,
     book: Pick<Book, 'title' | 'authors' | 'audibleAsin' | 'isbn13'>,
   ): Promise<AwaitedEdition | undefined> => {
-    const recommended = (await byUser(userId)).filter(isRecommended)
+    const recommended = (await byUser(userId)).filter(
+      (edition) => isRecommended(edition) && mayTell(edition, book),
+    )
     if (recommended.length === 0) return undefined
     const releases = await ReleaseQuery.byKeys(recommended.map((edition) => edition.watchKey))
     return recommendedAwaitedOf(recommended, releases, book)

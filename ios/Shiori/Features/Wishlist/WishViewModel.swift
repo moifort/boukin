@@ -58,11 +58,15 @@ final class WishViewModel {
     }
 
     /// Records who recommended it; nil forgets them. Answers nil once saved,
-    /// or what the sheet, which stays open, says of the failure.
+    /// or what the sheet, which stays open, says of the failure. The rest of
+    /// the page stays as drawn.
     func setRecommendation(_ recommendation: BookRecommendation?) async -> String? {
         do {
             let updated = try await client.setRecommendation(wish.id, recommendation)
-            withAnimation(.smooth) { wish = updated }
+            withAnimation(.smooth) {
+                wish.recommendation = updated.recommendation
+                wish.originLabel = updated.originLabel
+            }
             return nil
         } catch {
             return reportError(error)

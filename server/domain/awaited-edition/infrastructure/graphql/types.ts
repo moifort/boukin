@@ -168,9 +168,10 @@ export const AwaitedEditionType = builder
       recommendedBy: t.string({
         nullable: true,
         description:
-          'Who recommended it: whom the reader recorded, else the first name of the friend ' +
-          'whose book it was awaited from, else whom the scan’s review named. Null when ' +
-          'none of them names anybody.',
+          'Whom the place it was awaited from names: the first name of the friend whose book ' +
+          'it is, else whom the scan’s review named, as the reader corrected them. ' +
+          '`recommendation` comes before it when it names somebody. Null for one awaited ' +
+          'from the reader’s own shelf.',
         resolve: (view) => view.recommendedBy ?? null,
       }),
       recommendation: t.field({

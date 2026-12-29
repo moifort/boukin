@@ -1,5 +1,6 @@
 import {
   completedRecommendation,
+  recommendationAskedAgain,
   shelfKeyOf,
   storedRecommendation,
 } from '~/domain/book/business-rules'
@@ -48,24 +49,38 @@ export const rewishedOf = (
   now: Date,
   given?: Recommendation,
 ): Wish => {
-  const recommendation = completedRecommendation(
-    completedRecommendation(known.recommendation, given),
-    namedBy(origin) ? undefined : recommendationNamedBy(known.origin),
-  )
-  const again = {
-    ...known,
+  const { recommendation: _recommendation, ...rest } = known
+  const recommendation = recommendationLeftBy(known, namedBy(origin), given)
+  const again: Wish = {
+    ...rest,
     origin,
     ...(recommendation ? { recommendation } : {}),
     wishedAt: now,
   }
   if (releaseFormatOf(known.format) === releaseFormatOf(book.format)) return again
-  const { isbn13: _isbn13, ...rest } = again
+  const { isbn13: _isbn13, ...story } = again
   return {
-    ...rest,
+    ...story,
     format: book.format,
     ...(book.isbn13 ? { isbn13: book.isbn13 } : {}),
     ...(book.coverUrl ? { coverUrl: book.coverUrl } : {}),
   }
+}
+
+/** What a wish leaves to the story asked for again from elsewhere, wished for
+ *  or awaited: `named` is whoever that place names. */
+export const recommendationLeftBy = (
+  wish: Pick<Wish, 'origin' | 'recommendation'>,
+  named: string | undefined,
+  given?: Recommendation,
+): Recommendation | undefined => {
+  const before = namedBy(wish.origin)
+  return recommendationAskedAgain(
+    wish.recommendation,
+    given,
+    before && before !== named ? PersonName(before) : undefined,
+    !!named,
+  )
 }
 
 /** Whom an origin names as recommending the book: the friend it was seen at,
@@ -91,13 +106,15 @@ export const recommendationOf = (
 
 /** The wish with who recommended it as the reader now says, or nobody. Their
  *  word replaces the name a scan's review left, which would otherwise come
- *  back once theirs is taken back; a friend's shelf stays where it came from. */
+ *  back once theirs is taken back; the network the scan was shared from stays,
+ *  and so does a friend's shelf. */
 export const recommendedAs = (wish: Wish, recommendation: Recommendation | undefined): Wish => {
   const { recommendation: _recommendation, ...rest } = wish
+  const { label: _label, ...unnamed } = wish.origin
   const stored = storedRecommendation(recommendation)
   return {
     ...rest,
-    ...(wish.origin.kind === 'scan' ? { origin: { kind: 'scan' } } : {}),
+    ...(wish.origin.kind === 'scan' ? { origin: unnamed } : {}),
     ...(stored ? { recommendation: stored } : {}),
   }
 }

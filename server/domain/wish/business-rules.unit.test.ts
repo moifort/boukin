@@ -14,7 +14,7 @@ import {
   wishedFormatOf,
   wishIdOf,
 } from '~/domain/wish/business-rules'
-import type { Wish } from '~/domain/wish/types'
+import type { Wish, WishOrigin } from '~/domain/wish/types'
 
 const wished = (overrides: Partial<Wish> = {}): Wish => {
   const book = { title: BookTitle('Piranesi'), authors: [AuthorName('Susanna Clarke')] }
@@ -118,6 +118,18 @@ describe('who recommended a book wished for', () => {
     expect(again.recommendation).toEqual({ recommenderName: PersonName('Camille'), comment })
   })
 
+  test('signs the words about a friend before another is behind the book', () => {
+    const comment = 'Lis-le.' as never
+    const known = wished({ recommendation: { comment } })
+    const recommendedOnceFrom = (origin: WishOrigin) =>
+      rewishedOf(known, wished(), origin, now).recommendation
+    expect(recommendedOnceFrom({ kind: 'scan', label: 'Altharic' })).toEqual({
+      recommenderName: PersonName('Camille'),
+      comment,
+    })
+    expect(recommendedOnceFrom({ kind: 'friend', label: 'Camille' })).toEqual({ comment })
+  })
+
   test('says whom a scan named beside the reader’s words, and nobody for a blank', () => {
     const comment = 'Lis-le.' as never
     const scanned = (label: string) =>
@@ -137,6 +149,8 @@ describe('who recommended a book wished for', () => {
   test('taken back, takes the scan’s name with it and leaves the friend’s', () => {
     const scanned = wished({ origin: { kind: 'scan', label: 'Altharic' } })
     expect(recommendedAs(scanned, undefined).origin).toEqual({ kind: 'scan' })
+    const shared = wished({ origin: { kind: 'scan', label: 'Altharic', sharedOn: 'tiktok' } })
+    expect(recommendedAs(shared, marie).origin).toEqual({ kind: 'scan', sharedOn: 'tiktok' })
     const friends = recommendedAs(wished({ recommendation: marie }), undefined)
     expect(friends.recommendation).toBeUndefined()
     expect(friends.origin.label).toBe('Camille')
