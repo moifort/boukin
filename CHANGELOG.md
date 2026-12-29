@@ -7,6 +7,15 @@ subtitle has no impact on anyone and stays out.
 Each version heading carries the App Store version and its release date: `## 1.0 (2026.10.01)`.
 Entries are written when an App Store release is cut, never ahead of it.
 
+## 1.5 (2026.12.29)
+
+- **Wishlist**: sorted by what is available, what is coming soon and what is not out yet, with a preview on the home page.
+- **Influencers**: a page for each account that led you to a book, with everything it recommended.
+- **Discover**: a page for each genre, the Goodreads Choice Awards winners, and authors and narrators to follow with a heart.
+- **Scan**: when a book is already in your library or on your wishlist, its page says so. A page can be set aside: its cover floats on screen, and a tap opens it again.
+- **Friends**: a new row gathers the latest books they loved. A book can be kept from friends as soon as it is added.
+- **And also**: ratings from Goodreads readers, who recommended or gave you a book, even one still on your wishlist, your lists ready to send from the library, and an export of your books to a file.
+
 ## 1.4 (2026.12.21)
 
 - **Your friends**: a page for each of them, with their books, their favourites and what they are reading right now. You can also invite their friends.
