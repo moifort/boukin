@@ -142,19 +142,69 @@ const writeSagas = async (count: number) => {
 
 describe('a page of the Authors tab', () => {
   // The library, the opinions and the reader's hearted authors are one scan
-  // each; the page's own author catalogues are read in one getAll, for their
-  // portraits, and no saga's.
-  test('reads the library, the opinions, the hearts and the page’s author catalogues', async () => {
+  // each; the portraits come from the single compact `author-portraits/current`
+  // index (lazily backfilled once, then 1 doc read regardless of page size).
+  test('reads the library, the opinions, the hearts and the compact author portraits index', async () => {
     await writeSagas(12)
+    // First call lazily backfills `author-portraits/current` once.
+    const first = await AuthorUseCase.followedPage(reader, { limit: 5 }, {}, 'recent')
+    expect(first.items).toHaveLength(5)
+    expect(first.hasMore).toBe(true)
+
+    startFakeRequest()
     const docReads = fake.docReads
     const queryReads = fake.queryReads
+    const second = await AuthorUseCase.followedPage(reader, { limit: 12 }, {}, 'recent')
 
-    const { items, hasMore } = await AuthorUseCase.followedPage(reader, { limit: 5 }, {}, 'recent')
+    expect(second.items).toHaveLength(12)
+    expect(second.hasMore).toBe(false)
+    // 1 `users/{reader}` read (library cache version) + 1 `author-portraits/current`
+    // read instead of 12 `authors/{key}` reads.
+    expect(fake.docReads - docReads).toBe(2)
+    expect(fake.queryReads - queryReads).toBe(2)
+  })
 
-    expect(items).toHaveLength(5)
-    expect(hasMore).toBe(true)
-    expect(fake.docReads - docReads).toBe(5)
-    expect(fake.queryReads - queryReads).toBe(3)
+  test('serves 50 author portraits in 1 docRead, keeps them in sync on update, and falls back on overflow', async () => {
+    const { AuthorQuery } = await import('~/domain/author/query')
+    const { PortraitUrl } = await import('~/domain/author/primitives')
+    const keys = Array.from({ length: 50 }, (_, i) => authorKeyOf(AuthorName(`Author ${i}`)))
+    for (let i = 0; i < 50; i += 1) {
+      fake.seed('authors', keys[i] ?? '', {
+        key: keys[i],
+        name: `Author ${i}`,
+        portraitUrl: `https://covers.test/author-${i}.jpg`,
+        bibliographies: {},
+      })
+    }
+
+    // Backfill once, then read all 50 portraits in a fresh request.
+    await AuthorQuery.portraitsOf(keys)
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    const portraits = await AuthorQuery.portraitsOf(keys)
+    expect(portraits.size).toBe(50)
+    expect(portraits.get(keys[0]!)).toBe(PortraitUrl('https://covers.test/author-0.jpg'))
+    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.queryReads - before.queries).toBe(0)
+
+    // Updating an author's portrait updates the compact index in place.
+    const updatedUrl = PortraitUrl('https://covers.test/author-0-new.jpg')
+    await AuthorCommand.correct(
+      { key: keys[0]!, name: AuthorName('Author 0'), bibliographies: {} },
+      keys[0]!,
+      AuthorName('Author 0'),
+      { portraitUrl: updatedUrl },
+    )
+    startFakeRequest()
+    const refreshed = await AuthorQuery.portraitsOf([keys[0]!])
+    expect(refreshed.get(keys[0]!)).toBe(updatedUrl)
+
+    // Past the document ceiling (`overflow: true`), falls back transparently to `findManyByKeys`.
+    fake.seed('author-portraits', 'current', { overflow: true, updatedAt: new Date() })
+    startFakeRequest()
+    const fallback = await AuthorQuery.portraitsOf(keys.slice(0, 3))
+    expect(fallback.size).toBe(3)
+    expect(fallback.get(keys[0]!)).toBe(updatedUrl)
   })
 
   test('lists only the authors the reader hearted themself under Préférés', async () => {
