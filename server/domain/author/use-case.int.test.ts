@@ -190,7 +190,7 @@ describe('a page of the Authors tab', () => {
     // Updating an author's portrait updates the compact index in place.
     const updatedUrl = PortraitUrl('https://covers.test/author-0-new.jpg')
     await AuthorCommand.correct(
-      { key: keys[0]!, name: AuthorName('Author 0'), bibliographies: {} },
+      { key: keys[0]!, name: AuthorName('Author 0'), bibliographies: {}, cataloguedAt: new Date() },
       keys[0]!,
       AuthorName('Author 0'),
       { portraitUrl: updatedUrl },
