@@ -20,7 +20,9 @@ struct ReadingYearsGridTests {
         #expect(ReadingYearsGrid.shownCount(of: years([56, 21, 4, 1, 1]), pages: 1) == 3)
     }
 
-    @Test func theSecondYearIsAlwaysThere() {
+    @Test func aYearPastEightyFillsThePageAlone() {
+        #expect(ReadingYearsGrid.shownCount(of: years([150, 20, 5]), pages: 1) == 1)
+        #expect(ReadingYearsGrid.shownCount(of: years([150, 20, 5]), pages: 2) == 3)
         #expect(ReadingYearsGrid.shownCount(of: years([63, 63, 10]), pages: 1) == 2)
         #expect(ReadingYearsGrid.shownCount(of: years([63, 63, 10]), pages: 2) == 3)
     }

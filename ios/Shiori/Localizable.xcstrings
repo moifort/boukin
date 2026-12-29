@@ -22657,38 +22657,6 @@
         }
       }
     },
-    "et %lld autres" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "and %lld more"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "et %lld autres"
-          }
-        }
-      }
-    },
-    "et 1 autre" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "and 1 more"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "et 1 autre"
-          }
-        }
-      }
-    },
     "favoris" : {
       "localizations" : {
         "en" : {

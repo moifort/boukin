@@ -6337,9 +6337,7 @@ enum ReadingStatus {
 A year the reader finished books in, as the statistics page draws it: a cover per book.
 """
 type ReadingYear {
-  """
-  The books finished that year, the last finished first, sixty-three at most: what the page draws. `count` says how many more there are.
-  """
+  """Every book finished that year, the last finished first."""
   books: [DashboardBook!]!
 
   """Every book finished that year."""
