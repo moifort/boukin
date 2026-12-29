@@ -49,8 +49,9 @@ pure: it never calls `GraphQLClient` or a client's `live`, holds no view model, 
 
 Every file declaring a composable ends with a `@Preview` drawn inside `PreviewSurface` (the
 theme, a navigator, the grouped background) from `DebugFixtures`, never from the server.
-`bun scripts/check-android-components.ts` enforces both rules, and the Build Android workflow
-runs it.
+`bun scripts/check-android-components.ts` enforces both rules, and that every window (the activity,
+a sheet, a full-screen cover) hands its test tags to the end-to-end flows with
+`Modifier.tagsAreIdentifiers()`. The Build Android workflow runs it.
 
 ## The catch-up
 

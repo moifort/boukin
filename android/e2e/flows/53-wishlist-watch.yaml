@@ -63,16 +63,14 @@ name: Liste d'envies, ajout et guet d'une traduction
 # d177a90a), then handed to Android's share sheet, which is not Shiori's and never captured.
 # Copying closes that one, back closes the message.
 - tapOn: "Partager"
-# The sheet's own button, under its title: drawn once the message is written.
+# The sheet's own button: drawn once the message is written.
 - extendedWaitUntil:
     visible:
-      text: "Partager"
-      below: "Idées cadeaux"
+      id: "share-list-send"
     timeout: 15000
 - assertVisible: "Mes idées cadeaux.*"
 - tapOn:
-    text: "Partager"
-    below: "Idées cadeaux"
+    id: "share-list-send"
 - extendedWaitUntil:
     visible:
       id: "com.android.intentresolver:id/copy"
