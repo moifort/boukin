@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ fun WishScreen(
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange { viewModel.saga.refresh() }
     val known = LocalKnownPeople.current
     val portrait = remember(wish.id) { RecommenderPortrait() }
     val openRecommender = rememberRecommenderOpener(portrait)
@@ -49,7 +51,7 @@ fun WishScreen(
         onAdd = { status, hidden -> if (viewModel.add(status, hidden)) navigator.pop() },
         onRemove = { if (viewModel.remove()) navigator.pop() },
         onChooseCover = { choosesCover = true },
-        sagaVolumes = viewModel.saga.volumes,
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
         onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },

@@ -49,6 +49,15 @@ class FriendShelfListModel<Row>(
     /** A take that failed, said in an alert. */
     var addFailed by mutableStateOf<String?>(null)
 
+    /** Bumped whenever the rows move, so a reload never lands over a change made while it was asked. */
+    private var revision = 0
+
+    /** Marks the latest reload: an earlier one never lands over it. */
+    private var reloads = 0
+
+    /** The reloads drawn: a first page asked before one is older than it. */
+    private var reloadsLanded = 0
+
     init {
         if (query != null) restore(query)
     }
@@ -85,18 +94,61 @@ class FriendShelfListModel<Row>(
         if (loadedQuery != query) restore(query)
         errorMessage = null
         loadMoreFailed = false
+        val landed = reloadsLanded
         try {
             val (page, more) = fetch(null)
             fetchedQuery = query
+            if (loadedQuery == query && landed != reloadsLanded) return
             rows = page
             hasMore = more
             loadedQuery = query
+            revision += 1
             cache(query)?.let { cache -> withContext(Dispatchers.IO) { cache.write(Page(page, more)) } }
         } catch (error: Throwable) {
             if (!isCancellation(error)) {
                 val message = reportError(error)
                 if (loadedQuery != query) errorMessage = message
             }
+        }
+    }
+
+    /**
+     * The rows on screen read again after a change, as deep as they were loaded: the reader stays
+     * where they are. Asked again when the rows moved meanwhile — a page appended, a book taken —,
+     * left to the latest reload when another started, and a failure keeps what is drawn.
+     */
+    suspend fun reload(query: String, fetch: suspend (String?) -> Pair<List<Row>, Boolean>) {
+        reloads += 1
+        val mine = reloads
+        try {
+            while (loadedQuery == query && mine == reloads) {
+                val asked = revision
+                val depth = rows.size
+                val (first, firstMore) = fetch(null)
+                var fresh = first
+                var more = firstMore
+                while (more && fresh.size < depth) {
+                    val last = fresh.lastOrNull() ?: break
+                    val (page, next) = fetch(idOf(last))
+                    val known = fresh.map(idOf).toSet()
+                    val added = page.filter { idOf(it) !in known }
+                    more = next
+                    // A page that brings nothing new would be asked for ever.
+                    if (added.isEmpty()) break
+                    fresh = fresh + added
+                }
+                if (loadedQuery != query || mine != reloads) return
+                if (asked != revision) continue
+                rows = fresh
+                hasMore = more
+                loadMoreFailed = false
+                revision += 1
+                reloadsLanded += 1
+                cache(query)?.let { cache -> withContext(Dispatchers.IO) { cache.write(Page(first, firstMore)) } }
+                return
+            }
+        } catch (error: Throwable) {
+            if (!isCancellation(error)) reportError(error)
         }
     }
 
@@ -108,6 +160,7 @@ class FriendShelfListModel<Row>(
             val known = rows.map(idOf).toSet()
             rows = rows + page.filter { idOf(it) !in known }
             hasMore = more
+            revision += 1
         } catch (error: Throwable) {
             if (!isCancellation(error)) {
                 reportError(error)
@@ -130,5 +183,6 @@ class FriendShelfListModel<Row>(
 
     fun markOwned(rowId: String) {
         rows = rows.map { if (idOf(it) == rowId) owning(it) else it }
+        revision += 1
     }
 }

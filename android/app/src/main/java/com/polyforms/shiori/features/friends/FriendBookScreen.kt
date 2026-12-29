@@ -295,6 +295,7 @@ fun FriendBookScreen(
         viewModel.load()
         viewModel.loadAudio()
         viewModel.loadOffer()
+        viewModel.loadSagaVolumes()
     }
     // Once the book names its saga, the cache's or the server's.
     LaunchedEffect(viewModel.entry?.book?.series?.id) { viewModel.loadSagaVolumes() }

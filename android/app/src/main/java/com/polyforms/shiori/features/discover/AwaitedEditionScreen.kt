@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
 import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
@@ -160,6 +161,10 @@ fun AwaitedEditionScreen(
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange {
+        viewModel.loadSaga()
+        viewModel.saga.refresh()
+    }
     val known = LocalKnownPeople.current
     val portrait = remember(edition.id) { RecommenderPortrait() }
     val openRecommender = rememberRecommenderOpener(portrait)
@@ -174,7 +179,7 @@ fun AwaitedEditionScreen(
         added = viewModel.added,
         taken = viewModel.taken,
         refusals = viewModel.refusals,
-        sagaVolumes = viewModel.saga.volumes,
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
         recommenderAvatar = known?.avatar(edition.recommendedBy),

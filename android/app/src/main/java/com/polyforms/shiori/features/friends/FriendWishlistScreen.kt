@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.friends
 
+import androidx.compose.runtime.mutableIntStateOf
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.shared.pills
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -62,18 +64,25 @@ fun FriendWishlistScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var genre by remember { mutableStateOf<BookGenre?>(null) }
     var source by remember { mutableStateOf<WishlistSource?>(null) }
+    // Marks the latest load: an earlier one never lands over it.
+    var generation by remember(friendId) { mutableIntStateOf(0) }
     suspend fun load() {
+        generation += 1
+        val requested = generation
         try {
             val wishes = client.wishes(friendId)
+            if (requested != generation) return
             wishlist = Wishlist(wishes = wishes)
             errorMessage = null
             cache?.write(wishes)
         } catch (error: Throwable) {
             if (isCancellation(error)) throw error
-            errorMessage = reportError(error)
+            if (requested == generation) errorMessage = reportError(error)
         }
     }
     LaunchedEffect(friendId) { load() }
+    // A cover picked on a page opened from here is drawn on the way back.
+    ReloadsOnWideChange { load() }
     val base = wishlist ?: Wishlist()
     val filtered = base.narrowed(source)
     val genres = filtered.genres

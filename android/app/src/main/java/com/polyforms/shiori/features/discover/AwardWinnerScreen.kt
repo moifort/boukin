@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.rememberUpdatedState
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
@@ -119,6 +120,7 @@ fun AwardWinnerScreen(
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange { viewModel.saga.refresh() }
     // Asks the server. A refusal turned down once the page has closed by itself still gives the book
     // back to the list that opened it.
     val told by rememberUpdatedState(onTurnedDown)
@@ -143,7 +145,7 @@ fun AwardWinnerScreen(
         isCovered = choosesCover,
         onChoice = choose,
         others = others.filter { it.id != viewModel.winner.id },
-        sagaVolumes = viewModel.saga.volumes,
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
     ) { action ->

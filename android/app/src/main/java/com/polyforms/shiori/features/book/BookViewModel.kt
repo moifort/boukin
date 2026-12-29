@@ -191,6 +191,16 @@ class BookViewModel(
         keepSnapshot()
     }
 
+    /** The saga's row read again after a change, off the stored catalogue alone: a change notice pays for no model call. A failure keeps the row. */
+    suspend fun refreshSagaVolumes() {
+        val series = book?.series ?: return
+        if (isCataloguingSaga) return
+        val volumes = runCatching { client.sagaVolumes(series.id, book?.language) }.getOrNull() ?: return
+        if (book?.series?.id != series.id || isCataloguingSaga) return
+        sagaVolumes = volumes
+        keepSnapshot()
+    }
+
     /** A book added from a shelf photo is described when its page first opens. */
     suspend fun describeIfAwaiting(): Boolean {
         if (book?.awaitingDescription != true) return false

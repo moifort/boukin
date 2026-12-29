@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
 import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
@@ -186,6 +187,7 @@ fun AuthorWorkScreen(
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange { viewModel.saga.refresh() }
     DisposableEffect(Unit) { onDispose { if (viewModel.changedLibrary) onChanged() } }
     var pickingCover by remember(viewModel) { mutableStateOf(false) }
     if (pickingCover) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
@@ -205,7 +207,7 @@ fun AuthorWorkScreen(
         onUndo = viewModel::undoAdd,
         onToggleWish = { viewModel.toggleWish() },
         onAwait = viewModel::awaitEdition,
-        sagaVolumes = viewModel.saga.volumes,
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
         onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },

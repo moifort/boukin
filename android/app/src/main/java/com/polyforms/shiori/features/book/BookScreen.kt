@@ -177,7 +177,11 @@ fun BookScreen(
             if (change is com.polyforms.shiori.shared.DataChange.SeriesChange && change.id == viewModel.book?.series?.id) viewModel.loadSagaVolumes()
         }
     }
-    ReloadsOnWideChange { viewModel.refresh() }
+    ReloadsOnWideChange {
+        viewModel.refresh()
+        viewModel.loadOffer()
+        viewModel.refreshSagaVolumes()
+    }
 
     DiscoveryTipHost(BookTips, Modifier.background(Shiori.colors.groupedBackground)) {
         val book = viewModel.book

@@ -152,6 +152,7 @@ object GraphQLClient {
         changesLibrary: Boolean = true,
     ): D {
         val data = unwrap(apollo.mutation(mutation).execute())
+        shared.startAfresh()
         if (changesLibrary) DataChanges.post(change)
         return data
     }
