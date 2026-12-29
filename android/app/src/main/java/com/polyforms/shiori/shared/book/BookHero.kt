@@ -3,7 +3,6 @@ package com.polyforms.shiori.shared.book
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.testTag
-import com.polyforms.shiori.shared.components.atoms.WishlistLine
 import com.polyforms.shiori.shared.components.styles.heroInk
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import androidx.compose.animation.core.animateFloatAsState
@@ -74,8 +73,6 @@ fun BookHero(
     publisherTag: String? = null,
     /** Where it is not sold, after the publisher's: "Pas sur Audible". */
     storeTag: String? = null,
-    /** Put forward because it is on the reader's wish list: said under the detail line. */
-    isOnWishlist: Boolean = false,
     /** The reader awaits an edition of it: "Guetté" joins the tags. */
     isAwaited: Boolean = false,
     showsLength: Boolean = true,
@@ -163,7 +160,6 @@ fun BookHero(
                                     if (stateTag != null) OutlinedTag(stateTag, isFrosted = false)
                                     if (countdown != null) OutlinedTag(countdown, isFrosted = false)
                                 }
-                                if (isOnWishlist) WishlistLine(Shiori.type.caption, heroInk(0.75f))
                                 book.unfinishedListeningProgress?.let { ListeningProgressLine(it, book.durationMinutes) }
                                 ReadingPageLine(book.unfinishedReadingPage, book.pageCount, onOpenProgress)
                             }

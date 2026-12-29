@@ -1,8 +1,6 @@
 package com.polyforms.shiori.features.series.components.pages
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
@@ -40,11 +38,16 @@ data class AnnexVolume(
  * "+ Ajouter" for the pile or the books read.
  */
 @Composable
-fun AnnexVolumePage(annex: AnnexVolume, onAdd: suspend (ReadingStatus, BookFormat, Boolean) -> Unit) {
-    var selectedCover by androidx.compose.runtime.remember(annex.book.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+fun AnnexVolumePage(
+    annex: AnnexVolume,
+    /** The volume as drawn, under the cover picked on this page. */
+    book: Book = annex.book,
+    onEditionCover: (String) -> Unit = {},
+    onAdd: suspend (ReadingStatus, BookFormat, Boolean) -> Unit,
+) {
     UnownedBookPage(
-        book = annex.book.copy(coverURL = selectedCover ?: annex.book.coverURL),
-        onEditionCover = { selectedCover = it },
+        book = book,
+        onEditionCover = onEditionCover,
         releaseDate = annex.volume.publishedIn?.toString(),
         store = null,
         isAlerted = false,

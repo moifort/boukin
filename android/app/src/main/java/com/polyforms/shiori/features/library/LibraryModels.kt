@@ -98,11 +98,10 @@ sealed interface LibraryFilter {
 data class LibraryRequest(
     val mode: LibraryMode = LibraryMode.ALL,
     val filter: LibraryFilter? = null,
-    val focus: String? = null,
-    /** The wishlist, opened over the shelves: where a scan's book goes when it is wished for or its edition awaited. */
+    /** The wishlist, opened over the shelves. */
     val opensWishlist: Boolean = false,
-    /** A saga just added from a scan, its volumes on the pile: its page, opened over the shelves. */
-    val opensSeries: String? = null,
+    /** A page opened over the shelves: the reader's copy of a scanned book, their wish for it, the book a scan just added. */
+    val opens: LibraryDestination? = null,
 )
 
 @Serializable

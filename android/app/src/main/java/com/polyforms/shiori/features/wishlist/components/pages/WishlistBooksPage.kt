@@ -176,7 +176,10 @@ fun WishlistBooksPage(
                             // The grey is read out too: "Indisponible", then what the foot says, then
                             // where it came from, which a genre at the foot leaves unsaid.
                             val parts = listOfNotNull(entry.cover.title, state).toMutableList()
-                            val origin = (entry as? WishlistEntry.OfWish)?.wish?.sourceCaption ?: entry.source.caption()
+                            val origin = when (entry) {
+                                is WishlistEntry.OfWish -> entry.wish.sourceCaption
+                                is WishlistEntry.OfEdition -> entry.edition.sourceCaption
+                            }
                             for (part in listOf(foot.text, origin)) if (part !in parts) parts += part
                             contentDescription = parts.joinToString(", ")
                         },

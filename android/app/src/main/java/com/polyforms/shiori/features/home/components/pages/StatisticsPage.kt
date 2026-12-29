@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import com.polyforms.shiori.features.home.components.organisms.foldsEnlargedYearOnTap
 import com.polyforms.shiori.features.home.components.organisms.EnlargedYearPageTaps
 import androidx.compose.foundation.ScrollState
@@ -124,7 +125,7 @@ fun StatisticsPage(
         val scroll = rememberScrollState()
         val taps = remember { EnlargedYearPageTaps() }
         Column(
-            Modifier.fillMaxSize().background(Color.Black).foldsEnlargedYearOnTap(taps).verticalScroll(scroll).padding(bottom = pageEndRoom() + 32.dp),
+            Modifier.fillMaxSize().background(Color.Black).foldsEnlargedYearOnTap(taps).heroBarEdge(Color.Black).verticalScroll(scroll).padding(bottom = pageEndRoom() + 32.dp),
         ) {
             // The wall runs up under the status bar and the back button's glass.
             StatisticsWall(booksRead.mapNotNull { it.coverURL }) { Hero(dashboard, hasRead, friend, onAction) }

@@ -39,17 +39,24 @@ class InfluencerViewModel(
 
     val isFavorite: Boolean get() = page?.favorite ?: false
 
+    /** Marks the latest load: an earlier one never lands over it. */
+    private var generation = 0
+
     suspend fun load() {
+        generation += 1
+        val requested = generation
         isLoading = true
         try {
-            page = client.page(name)
+            val fresh = client.page(name)
+            if (requested != generation) return
+            page = fresh
             errorMessage = null
         } catch (error: Exception) {
-            if (isCancellation(error)) return
+            if (isCancellation(error) || requested != generation) return
             // Over the page on screen, a failed refresh says nothing.
             if (page == null) errorMessage = reportError(error) else reportError(error)
         } finally {
-            isLoading = false
+            if (requested == generation) isLoading = false
         }
     }
 

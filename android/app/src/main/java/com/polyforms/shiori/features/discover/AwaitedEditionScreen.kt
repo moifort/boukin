@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.PutsAway
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
 import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
@@ -153,18 +155,25 @@ fun AwaitedEditionScreen(
     edition: AwaitedEdition,
     client: DiscoverClient = DiscoverClient.live,
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: AwaitedEditionViewModel = remember(edition.id) { AwaitedEditionViewModel(edition, client) },
+    portrait: RecommenderPortrait = remember(edition.id) { RecommenderPortrait() },
     onStop: (() -> Unit)? = null,
 ) {
-    val viewModel = remember(edition.id) { AwaitedEditionViewModel(edition, client) }
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange {
+        viewModel.loadSaga()
+        viewModel.saga.refresh()
+    }
     val known = LocalKnownPeople.current
-    val portrait = remember(edition.id) { RecommenderPortrait() }
     val openRecommender = rememberRecommenderOpener(portrait)
     LaunchedEffect(edition.id) { portrait.load(edition.recommender?.accountName) }
     LaunchedEffect(edition.id) { known?.recognize(listOf(edition.recommendedBy)) }
+    // Taken up again, the page that opened it may be gone: it stops the wait itself.
+    PutsAway("awaited-${edition.id}", viewModel.shown, page = { AwaitedEditionScreen(edition, client, coverClient, viewModel, portrait) }) {
     AwaitedEditionPage(
         edition = viewModel.edition,
         shown = viewModel.shown,
@@ -174,7 +183,7 @@ fun AwaitedEditionScreen(
         added = viewModel.added,
         taken = viewModel.taken,
         refusals = viewModel.refusals,
-        sagaVolumes = viewModel.saga.volumes,
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
         recommenderAvatar = known?.avatar(edition.recommendedBy),
@@ -196,6 +205,7 @@ fun AwaitedEditionScreen(
             AwaitedEditionAction.ChooseCover -> choosesCover = true
             is AwaitedEditionAction.OpenRecommender -> openRecommender(action.recommender.resolved(Recommender.friendsKept))
         }
+    }
     }
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)

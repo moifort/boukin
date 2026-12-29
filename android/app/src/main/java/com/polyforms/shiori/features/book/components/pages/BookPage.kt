@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.rememberPageScrollState
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.features.book.FriendOpinion
@@ -231,7 +233,7 @@ fun BookPage(
     completion: BookCompletion? = null,
 ) {
     val loading = completion == BookCompletion.LOADING
-    val scroll = rememberScrollState()
+    val scroll = rememberPageScrollState()
     val haptics = LocalHapticFeedback.current
     var revealNote by remember { mutableStateOf(0) }
     // How many times the book was just given five stars: each one a burst of hearts.
@@ -264,6 +266,7 @@ fun BookPage(
         modifier
             .fillMaxSize()
             .background(Shiori.colors.groupedBackground)
+            .heroBarEdge()
             .verticalScroll(scroll, enabled = !isSaving)
             .padding(contentPadding),
     ) {
@@ -480,7 +483,7 @@ private fun factTiles(book: Book, onEdit: () -> Unit, onEditGenre: () -> Unit, o
 }
 
 /** The 50 dp of every book page's hero buttons (a suggestion, a friend's book). */
-private val HERO_BUTTON_HEIGHT = 50.dp
+internal val HERO_BUTTON_HEIGHT = 50.dp
 
 /**
  * A hero button: an action button, white for the first one, glass beside it, round when its icon

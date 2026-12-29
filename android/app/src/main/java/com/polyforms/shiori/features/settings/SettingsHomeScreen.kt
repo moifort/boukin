@@ -179,7 +179,7 @@ fun ProfileSettingsScreen(onClose: (() -> Unit)? = null) {
 
 /** The alerts page, connected: the server's switches and the phone's permission. */
 @Composable
-fun NotificationSettingsScreen(onClose: (() -> Unit)? = null) {
+fun NotificationSettingsScreen() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var settings by remember { mutableStateOf<NotificationSettings?>(null) }
@@ -227,7 +227,7 @@ fun NotificationSettingsScreen(onClose: (() -> Unit)? = null) {
                 )
             }
         }
-        ScreenBar(title = L("Notifications"), onClose = onClose)
+        ScreenBar(title = L("Notifications"))
     }
 }
 

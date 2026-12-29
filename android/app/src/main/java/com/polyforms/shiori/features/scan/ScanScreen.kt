@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.features.wishlist.Wish
+import com.polyforms.shiori.features.library.LibraryDestination
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.features.scan.components.organisms.CameraBarTitle
@@ -21,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.book.BookDraft
-import com.polyforms.shiori.features.book.BookScreen
 import com.polyforms.shiori.features.discover.DiscoveryVolume
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.scan.components.organisms.ScanAnalyzingPage
@@ -33,12 +34,6 @@ import com.polyforms.shiori.features.scan.components.pages.ScanReviewPage
 import com.polyforms.shiori.features.subscription.components.pages.PremiumTrigger
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookOrigin
-import com.polyforms.shiori.shared.components.molecules.Confirmation
-import com.polyforms.shiori.shared.components.molecules.ConfirmationHost
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
 import com.polyforms.shiori.shared.components.styles.Shiori
@@ -68,61 +63,82 @@ sealed interface ScanStart {
     val opensCamera: Boolean get() = this is Camera
 }
 
-/** A cover scan, from the camera to the book added. */
+/** How the reader leaves the scan. The caller closes it at once and goes where each leads. */
+sealed interface ScanExit {
+    data object Close : ScanExit
+
+    /** Nothing was recognized and the reader would rather type the title: the add sheet, on its title field. */
+    data object TypeTitle : ScanExit
+
+    /** The review put away as a floating cover. */
+    data object PutAway : ScanExit
+
+    /** The same, on the page of what the reader keeps of the book already. */
+    data class Open(val page: LibraryDestination) : ScanExit
+
+    /** The book awaited rather than added: the caller sends the request, which may take a web search, behind the scan. */
+    data class AwaitEdition(val draft: BookDraft, val format: ReleaseFormat) : ScanExit
+    data class Added(val book: Book) : ScanExit
+    data class Wished(val wish: Wish) : ScanExit
+}
+
+/**
+ * A cover scan, from the camera to the book added. Its state is the session's: the review put away is
+ * drawn afresh from it when taken up again.
+ */
 @Composable
-fun ScanScreen(
-    start: ScanStart = ScanStart.Camera,
-    onDismiss: () -> Unit,
-    /** Nothing was recognized and the reader would rather type the title: the scan closes and the add sheet opens on its title field. */
-    onTypeTitle: () -> Unit = {},
-    onAwait: (BookDraft, ReleaseFormat) -> Unit,
-    onAdded: (Book) -> Unit,
-    /** A saga added whole from the review: its page, by the saga's id. */
-    onAddedSeries: (String) -> Unit = {},
-    /** The book went onto the wishlist: once the scan has said so over the review, it closes. */
-    onWished: () -> Unit = onDismiss,
-    /** How a book saved here reached the library, when the caller knows better than the start: a share. */
-    origin: BookOrigin.Kind? = null,
-    client: ScanClient = ScanClient.live,
-) {
+fun ScanScreen(session: ScanSession, onExit: (ScanExit) -> Unit) {
     // In the phone's scheme; the camera and the analysis stay on black (below).
     com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
-        val viewModel = remember { ScanViewModel(client, origin ?: start.origin, start.opensCamera) }
-        // What was just done, said over the screen whose button did it.
-        var confirmation by remember { mutableStateOf<Confirmation?>(null) }
-        // Says what was done over the review, where its button was, and moves on only once the word
-        // has been read.
-        suspend fun confirm(done: Confirmation, next: () -> Unit) {
-            confirmation = done
-            delay(Confirmation.HOLD_MILLIS)
-            next()
-        }
+        val viewModel = session.viewModel
         val navigator = currentNavigator
+
+        // Runs an addition the reader may walk away from: the floating cover says it is under way, and
+        // a volume's refusal, whose page they left, is said by the scan's own on their return.
+        suspend fun <Added : Any> saving(on: ScanViewModel, add: suspend () -> Added?, done: (Added) -> Unit) = session.carryOut {
+            session.isSaving = true
+            val added = try {
+                add()
+            } finally {
+                session.isSaving = false
+            }
+            if (added != null) {
+                done(added)
+            } else if (session.isPutAway && on !== session.viewModel) {
+                session.viewModel.error = on.error
+                on.error = null
+            }
+        }
+
         // What a review asks — the scanned book's, or a volume's opened from its row —, carried out on
-        // its own model and said over the screen it was asked from.
-        suspend fun perform(
-            action: ScanReviewAction,
-            on: ScanViewModel,
-            said: suspend (Confirmation, () -> Unit) -> Unit,
-            open: (DiscoveryVolume) -> Unit,
-        ) {
+        // its own model.
+        suspend fun perform(action: ScanReviewAction, on: ScanViewModel, open: (DiscoveryVolume) -> Unit) {
             when (action) {
-                is ScanReviewAction.Save -> on.save(action.draft, action.series)?.let { book -> said(Confirmation.addedToLibrary) { onAdded(book) } }
-                ScanReviewAction.Retake -> on.retake()
-                is ScanReviewAction.AwaitEdition -> said(Confirmation.awaited) { onAwait(action.draft, action.format) }
-                is ScanReviewAction.Wish -> if (on.wish(action.draft)) said(Confirmation.addedToWishlist, onWished)
-                is ScanReviewAction.LanguageOrFormatChanged -> coroutineScope {
-                    launch { on.loadAwaitable(action.language, action.format) }
-                    launch { on.loadSagaVolumes(action.language) }
-                }
-                is ScanReviewAction.OpenOwnedCopy -> navigator.push { BookScreen(action.book.id, seed = action.book) }
+                is ScanReviewAction.Save -> saving(on, { on.save(action.draft, action.series) }) { onExit(ScanExit.Added(it)) }
+                ScanReviewAction.Close -> onExit(ScanExit.Close)
+                ScanReviewAction.PutAway -> onExit(ScanExit.PutAway)
+                is ScanReviewAction.Open -> onExit(ScanExit.Open(action.page))
+                // Not in yet, so nothing claims it is: the floating cover does.
+                is ScanReviewAction.AwaitEdition -> onExit(ScanExit.AwaitEdition(action.draft, action.format))
+                is ScanReviewAction.Wish -> saving(on, { on.wish(action.draft) }) { onExit(ScanExit.Wished(it)) }
+                is ScanReviewAction.LanguageOrFormatChanged -> on.loadReview(action.language, action.format)
+                is ScanReviewAction.IdentityChanged -> on.loadHoldings(action.draft)
                 is ScanReviewAction.OpenLacking -> open(action.volume)
             }
         }
+        fun push(volume: ScanVolumeSession) =
+            navigator.push(onPop = { session.openLacking = null }) { ScanVolumeScreen(volume, perform = ::perform) }
+
         var captureRequest by remember { mutableIntStateOf(0) }
         LaunchedEffect(Unit) {
-            when (start) {
+            // Taken up again: the book is under review already, a volume of its saga perhaps open over it.
+            if (session.hasBegun) {
+                session.openLacking?.let(::push)
+                return@LaunchedEffect
+            }
+            session.hasBegun = true
+            when (val start = session.start) {
                 ScanStart.Camera -> Unit
                 // Closed while the photo is read, the scan is cancelled: no analysis is paid for.
                 is ScanStart.Photo -> start.jpeg()?.let { viewModel.capture(it) } ?: viewModel.photoIsUnreadable()
@@ -149,7 +165,7 @@ fun ScanScreen(
                 ScanViewModel.Step.REVIEW -> viewModel.draft?.let { draft ->
                     DiscoveryTipHost(listOf(DiscoveryTip.HIDE_SCANNED)) {
                         ScanReviewPage(
-                            draft,
+                            session.edits(draft),
                             viewModel.ownedCopy,
                             viewModel.isSaving,
                             viewModel.awaitable,
@@ -159,30 +175,26 @@ fun ScanScreen(
                             isCataloguingSaga = viewModel.isCataloguingSaga,
                             wishable = viewModel.wishable,
                             wanted = viewModel.wanted,
-                            loadRating = com.polyforms.shiori.features.book.CommunityRatingSources.named,
-                            onClose = onDismiss,
+                            communityRating = viewModel.communityRating,
                         ) { action ->
-                            perform(action, viewModel, ::confirm) { lacking ->
-                                navigator.push { ScanVolumeScreen(lacking, draft, client, perform = ::perform) }
+                            perform(action, viewModel) { lacking ->
+                                push(ScanVolumeSession(lacking, draft, session.client).also { session.openLacking = it })
                             }
                         }
                     }
                 }
-                ScanViewModel.Step.NO_RESULT -> ScanNoResultPage(onRetake = viewModel::retake, onTypeTitle = onTypeTitle)
+                ScanViewModel.Step.NO_RESULT -> ScanNoResultPage(onRetake = viewModel::retake, onTypeTitle = { onExit(ScanExit.TypeTitle) })
                 ScanViewModel.Step.FAILED -> ScanFailedPage(viewModel.failure, onRetry = { scope.launch { viewModel.retry() } }, onRetake = viewModel::retake)
             }
             if (viewModel.step != ScanViewModel.Step.REVIEW) {
-                Box(Modifier.statusBarsPadding().padding(16.dp)) { ToolbarIconButton(L("Fermer"), "xmark", onClick = onDismiss) }
+                Box(Modifier.statusBarsPadding().padding(16.dp)) { ToolbarIconButton(L("Fermer"), "xmark") { onExit(ScanExit.Close) } }
             }
-            // Nothing is tapped while the word is said.
-            if (confirmation != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
-            ConfirmationHost(confirmation) { confirmation = null }
         }
         }
         if (viewModel.paywallShown) {
             com.polyforms.shiori.features.subscription.AllowanceSpent(PremiumTrigger.SCAN_ALLOWANCE_SPENT) {
                 viewModel.paywallShown = false
-                onDismiss()
+                onExit(ScanExit.Close)
             }
         }
         viewModel.error?.let { ShioriAlert(L("Le scan a échoué"), it, onDismiss = { viewModel.error = null }) }

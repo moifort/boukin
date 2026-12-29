@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.features.library.ShareList
 import com.polyforms.shiori.features.library.ShareListButton
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,6 +56,8 @@ fun WishlistScreen(client: WishlistClient = WishlistClient.live) {
     val recommenders = viewModel.wishlist.recommended.mapNotNull { it.recommendedBy }.distinct()
     LaunchedEffect(recommenders) { known?.recognize(recommenders) }
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
+    // A cover picked on a wish's or an edition's page, a book shelved that was wished for: written like any change of the library.
+    ReloadsOnDataChange { viewModel.load() }
     LaunchedEffect(Unit) { WishlistApi.didChange.collect { viewModel.load() } }
     // An edition given up on its own page leaves at once; the reload then confirms the list.
     LaunchedEffect(Unit) {

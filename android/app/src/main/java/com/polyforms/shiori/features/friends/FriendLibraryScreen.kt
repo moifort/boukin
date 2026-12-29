@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,6 +73,8 @@ fun FriendLibraryScreen(
         model.loadOnAppear(query, fetch)
         noteFormats()
     }
+    // A cover picked on a book's page is drawn on the way back.
+    ReloadsOnWideChange { model.reload(query, fetch) }
 
     val bar = rememberScrollAwayState()
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {

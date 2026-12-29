@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
@@ -157,7 +158,7 @@ fun SeriesPage(
     }
     when {
         // Its name, author and covers on the first frame, a loader where the capsule and the stars will stand.
-        isLoading && series == null && owned.isEmpty() && opening != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        isLoading && series == null && owned.isEmpty() && opening != null -> Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberScrollState())) {
             SeriesHero(opening.name, opening.author, SeriesFan.of(opening.covers, 0)) {
                 Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(26.dp), color = Shiori.colors.label, strokeWidth = 2.5.dp)
@@ -223,7 +224,7 @@ private fun Catalogue(
     val read = remember(published, owned) { published.count { v -> owned.any { v.matches(it) && it.status == ReadingStatus.READ } } }
     val heldNumbers = remember(owned) { owned.mapNotNull { if (it.series?.kind == VolumeKind.MAIN) it.series.volume else null }.toSet() }
     val colors = Shiori.colors
-    Column(Modifier.fillMaxSize().background(colors.groupedBackground).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(colors.groupedBackground).heroBarEdge().verticalScroll(rememberScrollState())) {
         val authorDestination = owned.flatMap { it.authorDestinations }.firstOrNull { it.name == series.author } ?: owned.firstOrNull()?.authorDestinations?.firstOrNull()
         val fanVolumes = remember(series, owned, language) {
             series.spine.map { volume ->

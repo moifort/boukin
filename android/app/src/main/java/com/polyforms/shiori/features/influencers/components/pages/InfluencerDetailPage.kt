@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.influencers.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,7 +98,7 @@ fun InfluencerDetailPage(
                 }
             }) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom()),
+                    Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom()),
                     verticalArrangement = Arrangement.spacedBy(30.dp),
                 ) {
                     PersonHero(

@@ -121,5 +121,29 @@
  },
  "%lld sur sa pile": {
   "en": "%lld on their pile"
+ },
+ "Éventail": {
+  "en": "Fan"
+ },
+ "Au hasard": {
+  "en": "Random pick"
+ },
+ "Compte à rebours": {
+  "en": "Countdown"
+ },
+ "Affiche": {
+  "en": "Poster"
+ },
+ "Par mois": {
+  "en": "Monthly"
+ },
+ "Mosaïque": {
+  "en": "Mosaic"
+ },
+ "Lecture et pile à lire": {
+  "en": "Current book and reading list"
+ },
+ "Style": {
+  "en": "Style"
  }
 }

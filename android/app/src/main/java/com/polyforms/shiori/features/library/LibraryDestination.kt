@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.features.discover.AwaitedEditionScreen
+import com.polyforms.shiori.features.discover.AwaitedEdition
+import com.polyforms.shiori.features.wishlist.WishScreen
+import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.features.series.SeriesOpening
 import androidx.compose.runtime.Composable
 import com.polyforms.shiori.features.authors.AuthorDestination
@@ -46,9 +50,11 @@ sealed interface LibraryDestination {
     data object Influencers : LibraryDestination
     data class Influencer(val influencer: InfluencerDestination) : LibraryDestination
     data object Wishlist : LibraryDestination
+    data class WishPage(val wish: Wish) : LibraryDestination
+    data class EditionPage(val edition: AwaitedEdition) : LibraryDestination
 
     companion object {
-        fun of(request: LibraryRequest): LibraryDestination? = if (request.opensSeries != null) Series(request.opensSeries) else if (request.opensWishlist) Wishlist else when (val filter = request.filter) {
+        fun of(request: LibraryRequest): LibraryDestination? = request.opens ?: if (request.opensWishlist) Wishlist else when (val filter = request.filter) {
             is LibraryFilter.Status -> when (filter.status) {
                 ReadingStatus.TO_READ -> Shelf(BookShelf.TO_READ)
                 ReadingStatus.READ -> Shelf(BookShelf.READ)
@@ -81,5 +87,7 @@ fun LibraryDestinationScreen(destination: LibraryDestination, client: LibraryCli
         LibraryDestination.Influencers -> InfluencerShelfScreen(library = client)
         is LibraryDestination.Influencer -> InfluencerScreen(destination.influencer.name, library = client)
         LibraryDestination.Wishlist -> WishlistScreen()
+        is LibraryDestination.WishPage -> WishScreen(destination.wish)
+        is LibraryDestination.EditionPage -> AwaitedEditionScreen(destination.edition)
     }
 }

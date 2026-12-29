@@ -14,7 +14,6 @@ import com.polyforms.shiori.features.discover.ReleaseItem
 import com.polyforms.shiori.features.discover.ReleaseSaga
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
-import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
@@ -79,7 +78,8 @@ val Wish.release: Release
         coverURL = coverURL,
     )
 
-/** Credit a friend or a named scan, otherwise show the source. */
-val Wish.originLine: String
-    get() = recommendedBy?.let { L("Liste d'envies · conseillé par %@", it) }
-        ?: L("Liste d'envies · %@", originCaption)
+/**
+ * Where it came from, under its author, as its cover is labelled. Null when someone recommended it:
+ * their bubble under "Commentaires" says so.
+ */
+val Wish.originLine: String? get() = if (recommendedBy == null) originCaption else null

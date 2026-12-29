@@ -53,7 +53,7 @@ sealed interface AwaitedEditionAction {
  * One awaited edition — a translation or a recording of a book the reader holds — drawn as a book
  * to come is ([UnownedBookPage]): the reader's own book page, its day pinned in the hero's corner,
  * the saga of their copy under it, their copy ringed. No bell and no "+ Ajouter": an edition
- * awaited is on the wish list already, as its capsule and "Liste d'envies" say. The "…" puts it on
+ * awaited is on the wish list already, as its capsule says. The "…" puts it on
  * the shelf once out, and "Retirer de la liste", last in it and asked first as a book's "Supprimer"
  * is, takes it off, ending the wait with it.
  */
