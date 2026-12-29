@@ -14,6 +14,7 @@ settings. Checked against the code on 2026-11-25; change this file with the app.
 | Account deletion URL | https://boukin.polyforms.co/delete-account.html |
 | Listing text | `infra/play/listings/<locale>/` (fr-FR, en-US) |
 | Icon, feature graphic | `infra/play/graphics/` (`swift scripts/play-graphics.swift`) |
+| Phone screenshots, 8 per language | `infra/play/graphics/{fr-FR,en-US}/phone/` (`bun scripts/play-panels.ts`; the screens: `infra/play/capture/README.md`) |
 
 ## App access
 
