@@ -175,8 +175,9 @@ struct SeriesScreen: View {
         // and the volume takes its place among the reader's behind it.
         .pushesDetail(item: $annex) { annex in
             AnnexVolumeScreen(annex: annex) { status, format, hidden in
-                self.annex = nil
-                await viewModel.add(annex.volume, author: annex.author, as: format, status: status, hidden: hidden)
+                // Taken up again over the app, another may be open here.
+                if self.annex == annex { self.annex = nil }
+                return await viewModel.add(annex.volume, author: annex.author, as: format, status: status, hidden: hidden)
             }
         }
         .task {

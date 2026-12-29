@@ -149,7 +149,13 @@ extension SocialPlatform {
     }
 }
 
-private extension SocialPlatform {
+extension GraphQLEnum where T == ShioriGraphQL.SocialPlatform {
+    /// A network this client does not know yet reads as "other": the book was
+    /// still shared, on a network it cannot name.
+    var asDomain: SocialPlatform { value.map(SocialPlatform.init(_:)) ?? .other }
+}
+
+extension SocialPlatform {
     var graphQL: ShioriGraphQL.SocialPlatform {
         switch self {
         case .tiktok: .tiktok

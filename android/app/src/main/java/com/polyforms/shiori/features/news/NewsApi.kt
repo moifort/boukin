@@ -55,6 +55,7 @@ object NewsApi {
             wishlistReleases = data.wishlistReleases.mapNotNull { it.upcomingReleaseFields.asDomain },
             liked = page(data.friendsLiked.newsFeedPage).items,
             missingFavorites = data.missingFavorites.missingFavoritesFields.asDomain,
+            readersChoice = data.readersChoice.map { it.awardWinnerFields.asDomain },
         )
     }
 

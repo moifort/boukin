@@ -11,7 +11,8 @@ struct WorkingRing: View {
 
     var body: some View {
         let line = max(1.5, size * 0.09)
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: scenePhase != .active || reduceMotion)) { context in
+        // 60 Hz: at 30 the ring jumps 13 degrees a frame and reads as a stutter.
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: scenePhase != .active || reduceMotion)) { context in
             let turn = reduceMotion
                 ? 0
                 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9

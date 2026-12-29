@@ -7,6 +7,14 @@ query AwardSections($format: ReleaseFormat!) {
   }
 }
 
+# The books Goodreads' readers voted for at the latest Choice Awards, the
+# genres the reader reads most first.
+query ReadersChoice($format: ReleaseFormat!) {
+  readersChoice(format: $format) {
+    ...AwardWinnerFields
+  }
+}
+
 fragment AwardSectionFields on AwardSection {
   genre
   winners {
@@ -28,6 +36,7 @@ fragment AwardWinnerFields on AwardWinner {
   format
   awards {
     award
+    category
     year
   }
   release {

@@ -180,7 +180,10 @@ struct WishlistBooksPage: View {
         // then where it came from, which a genre at the foot leaves unsaid.
         var parts = [entry.cover.title]
         if case let .edition(edition) = entry, let state = edition.wishlistCaption { parts.append(state) }
-        let source: String = if case let .wish(wish) = entry { wish.sourceCaption } else { entry.source.caption() }
+        let source = switch entry {
+        case let .wish(wish): wish.sourceCaption
+        case let .edition(edition): edition.sourceCaption
+        }
         for part in [foot.text, source] where !parts.contains(part) { parts.append(part) }
         return parts.joined(separator: ", ")
     }

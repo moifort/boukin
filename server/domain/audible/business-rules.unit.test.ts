@@ -192,8 +192,16 @@ describe('what listeners make of a title', () => {
   test('carries Audible’s rating onto the book, to one decimal', () => {
     const importable = importableFrom(rated(4.6789, 2_140), noneOwned)
 
-    expect(importable?.publicRating).toEqual({ stars: 4.7, count: 2_140 })
-    expect(importable && bookFrom(importable).publicRating).toEqual({ stars: 4.7, count: 2_140 })
+    expect(importable?.publicRating).toEqual({
+      stars: 4.7,
+      count: 2_140,
+      source: 'audible',
+    })
+    expect(importable && bookFrom(importable).publicRating).toEqual({
+      stars: 4.7,
+      count: 2_140,
+      source: 'audible',
+    })
   })
 
   test('leaves a title nobody rated without one', () => {

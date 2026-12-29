@@ -6,6 +6,8 @@ import SwiftUI
 struct AuthorWorkScreen: View {
     /// Called on the way back when something was added from here.
     private let onChanged: () -> Void
+    /// Which book it is, for its page put away.
+    private let item: ReleaseItem
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
     @State private var openedFromSaga: ReleaseSagaDestination?
@@ -28,10 +30,21 @@ struct AuthorWorkScreen: View {
         onChanged: @escaping () -> Void = {}
     ) {
         self.onChanged = onChanged
+        self.item = item
         self.coverClient = coverClient
         _viewModel = State(initialValue: AuthorWorkViewModel(
             work: work, item: item, author: author, client: client, origin: origin, wishOrigin: wishOrigin
         ))
+    }
+
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        onChanged = page.onChanged
+        item = page.item
+        coverClient = page.coverClient
+        _viewModel = State(initialValue: page.viewModel)
     }
 
     var body: some View {
@@ -50,7 +63,7 @@ struct AuthorWorkScreen: View {
             onUndo: viewModel.undoAdd,
             onToggleWish: viewModel.toggleWish,
             onAwait: viewModel.awaitEdition,
-            sagaVolumes: viewModel.saga.volumes,
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
@@ -58,8 +71,10 @@ struct AuthorWorkScreen: View {
             onOpenSagaLacking: { openedFromSaga = .lacking($0) },
             onChooseCover: { choosesCover = true }
         )
+        .putsAway("work-\(item)", cover: viewModel.shown) { Self(asItStands: self) }
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .reloadsOnWideChange { await viewModel.saga.refresh() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .releaseCoverPicker(
             isPresented: $choosesCover,

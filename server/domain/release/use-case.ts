@@ -72,24 +72,23 @@ export namespace ReleaseUseCase {
    *  Audible its narrators and running time for a recording. Kept in the
    *  release, for every reader and every list that shows it, so the call is
    *  paid once and spends nobody's scan; a reader whose allowance is used up
-   *  is refused one nobody described yet. Says whether this call asked the
-   *  model (`described`) or answered a description already kept — what a
-   *  caller that meters the call needs to know. */
+   *  is refused one nobody described yet. `describe` is how the model is asked:
+   *  a caller that meters the call hands the lookup that does. */
   export const describeTelling = async (
     userId: UserId,
     identity: ReleaseIdentity,
     seed: ReleaseSeed,
     appLanguage: Language,
     now = new Date(),
-  ): Promise<{ release: Release; described: boolean } | DescribeRefusal> => {
+    describe = ScanUseCase.describeShown,
+  ): Promise<{ release: Release } | DescribeRefusal> => {
     const release = (await ReleaseQuery.byKeys([identity.key])).get(identity.key)
     const kept = keptDescriptionOf(release, seed, appLanguage)
-    if (release && kept && isDescriptionFresh(kept, now, seed.releasedOn))
-      return { release, described: false }
+    if (release && kept && isDescriptionFresh(kept, now, seed.releasedOn)) return { release }
     // An edition once found names no language of its own: the one it was sought in.
     const edition = seed.language ?? identity.language
     const [described, heard, coverServed] = await Promise.all([
-      ScanUseCase.describeShown(userId, releaseEditionOf(seed), appLanguage, {
+      describe(userId, releaseEditionOf(seed), appLanguage, {
         watchedIsbn13: seed.isbn13,
         releasedOn: seed.releasedOn,
         siblings: [],
@@ -114,7 +113,6 @@ export namespace ReleaseUseCase {
         describedAt: now,
         describedFrom: describedFromOf(seed),
       }),
-      described: true,
     }
   }
 

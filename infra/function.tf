@@ -55,9 +55,9 @@ import {
 
 locals {
   server_env = {
-    # Public, not credentials: the app's App Store id is printed on its store
-    # page, and a Firebase uid names an account without opening it. Plain
-    # environment variables, so Secret Manager holds only real secrets.
+    # Not credentials: a Firebase uid or an email names an account without
+    # opening it. Plain environment variables, so Secret Manager holds only real
+    # secrets.
     NITRO_PREMIUM_USER_IDS    = var.premium_user_ids
     NITRO_PREMIUM_USER_EMAILS = var.premium_user_emails
     NITRO_TEST_USER_EMAILS    = var.test_user_emails

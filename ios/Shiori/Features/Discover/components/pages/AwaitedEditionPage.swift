@@ -29,7 +29,7 @@ enum AwaitedEditionAction {
 /// ringed — or, with no copy on their shelf, the saga named on the edition,
 /// the edition ringed in its place. Only what is known is drawn. No bell and
 /// no "+ Ajouter": an edition awaited is on the wish list already, as its
-/// capsule and "Liste d'envies" say. The "…" puts it on the shelf once out,
+/// capsule says. The "…" puts it on the shelf once out,
 /// and "Retirer de la liste", last in it and asked first as a book's
 /// "Supprimer" is, takes it off, ending the wait with it. The Audible sync
 /// brings a recording bought into the library by itself, which ends the wait

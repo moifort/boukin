@@ -151,8 +151,15 @@ export namespace EntitlementUseCase {
     email: string | undefined,
     now = new Date(),
   ): Promise<void> => {
-    if (!email || (await EntitlementQuery.holdsStorePremium(userId))) return
+    if (await EntitlementQuery.holdsStorePremium(userId)) return
     const grant = await EntitlementQuery.grantOf(userId)
+    // The grant follows the sign-in's email: without one, there is nothing it stands on.
+    if (!email) {
+      if (!grant?.active) return
+      await EntitlementCommand.recordTesterCheck(userId, false, now, grant, grant.source)
+      logger.info('testflight tester grant changed', { userId, isTester: false })
+      return
+    }
 
     // The comp list by email (NITRO_PREMIUM_USER_EMAILS) and the end-to-end test
     // accounts (NITRO_TEST_USER_EMAILS, signed up again every night) are granted the

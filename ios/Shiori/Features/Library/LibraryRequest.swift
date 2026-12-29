@@ -77,13 +77,9 @@ enum LibraryFilter: Hashable {
 struct LibraryRequest: Equatable {
     var mode: LibraryMode = .all
     var filter: LibraryFilter?
-    /// A book just added, scrolled to wherever its date shelves it in the
-    /// list by date, every book shown.
-    var focus: String?
-    /// The wishlist, opened over the shelves: where a scan's book goes when it
-    /// is wished for or its edition awaited.
+    /// The wishlist, opened over the shelves.
     var opensWishlist = false
-    /// A saga just added from a scan, its volumes on the pile: its page,
-    /// opened over the shelves.
-    var opensSeries: String?
+    /// A page opened over the shelves: the reader's copy of a scanned book,
+    /// their wish for it, the book a scan just added.
+    var opens: LibraryDestination?
 }

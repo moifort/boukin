@@ -29,8 +29,11 @@ import com.polyforms.shiori.shared.components.styles.Shiori
  * keeps them, so coming back finds a screen where it was left. `push` is
  * `navigationDestination(item:)`: the caller hands the screen to show.
  */
-class Navigator {
-    internal class Entry(val id: Long, val content: @Composable () -> Unit) {
+class Navigator(
+    /** Back asked on the root itself, by its own bar or once its book is taken: closes the sheet or the cover holding the stack. */
+    private val onPopRoot: (() -> Unit)? = null,
+) {
+    internal class Entry(val id: Long, val onPop: () -> Unit, val content: @Composable () -> Unit) {
         /** Popped, and sliding out before it leaves the stack. */
         var isLeaving by mutableStateOf(false)
 
@@ -44,19 +47,24 @@ class Navigator {
     /** The screens pushed and still there: one sliding out no longer counts. */
     val depth: Int get() = entries.count { !it.isLeaving }
 
-    fun push(content: @Composable () -> Unit) {
-        entries += Entry(next++, content)
+    /** [onPop] is told when the reader leaves the screen, not when the whole stack goes with it. */
+    fun push(onPop: () -> Unit = {}, content: @Composable () -> Unit) {
+        entries += Entry(next++, onPop, content)
     }
 
     fun pop() {
-        entries.lastOrNull { !it.isLeaving }?.isLeaving = true
+        val top = entries.lastOrNull { !it.isLeaving } ?: return onPopRoot?.invoke() ?: Unit
+        top.isLeaving = true
+        top.onPop()
     }
 
     /** Back to the root: the top screen slides out, the ones under it go at once. */
     fun popToRoot() {
         val top = entries.lastOrNull { !it.isLeaving }
-        entries.removeAll { it !== top && !it.isLeaving }
+        val under = entries.filter { it !== top && !it.isLeaving }
+        entries.removeAll(under)
         top?.isLeaving = true
+        (listOfNotNull(top) + under).forEach { it.onPop() }
     }
 
     internal fun remove(entry: Entry) {

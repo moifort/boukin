@@ -53,6 +53,8 @@ struct AwaitedEdition: Identifiable, Hashable, Codable, Sendable {
     /// Découvrir, an award, an author, a scan. Nil for one awaited from the
     /// reader's own shelf, or from no shelf before the server kept it.
     var origin: Wish.Origin? = nil
+    /// Where the scan it was awaited from was shared from, as on a wish.
+    var sharedOn: SocialPlatform? = nil
     /// Whether the reader hearted one of its authors, as the server says:
     /// the edition is then a favourite author's news too.
     var favoriteAuthor: Bool? = nil
@@ -354,27 +356,6 @@ enum AwaitedAPI {
         }
     }
 
-    /// The formats a book not added yet is wanted in already: wished for,
-    /// or its edition awaited.
-    static func wantedFormats(title: String, author: String) async throws -> [ReleaseFormat] {
-        #if DEBUG
-        if Showcase.isOn {
-            return []
-        }
-        #endif
-        let data = try await GraphQLHelpers.fetch(
-            GraphQLClient.shared.apollo,
-            query: ShioriGraphQL.DraftWantedFormatsQuery(title: title, author: author)
-        )
-        return data.draftWantedFormats.compactMap { format -> ReleaseFormat? in
-            switch format.value {
-            case .book: return .book
-            case .audiobook: return .audiobook
-            case nil: return nil
-            }
-        }
-    }
-
     /// What a book not added yet may be wished for in: the book, and its
     /// recording once the release watch found it.
     static func wishableFormats(title: String, author: String, language: BookLanguage, format: BookFormat) async throws -> [ReleaseFormat] {
@@ -463,7 +444,8 @@ enum AwaitedAPI {
             mutation: ShioriGraphQL.AwaitScannedEditionMutation(
                 book: scannedInput(draft),
                 format: .case(format.graphQL),
-                origin: .some(.case(origin.graphQL))
+                origin: .some(.case(origin.graphQL)),
+                sharedOn: GraphQLHelpers.graphQLNullable(draft.sharedOn.map { .case($0.graphQL) })
             ),
             requestTimeout: awaitTimeout,
             changesLibrary: false
@@ -554,6 +536,7 @@ extension AwaitedEdition {
                 case nil: nil
                 }
             },
+            sharedOn: fields.sharedOn?.asDomain,
             favoriteAuthor: fields.favoriteAuthor
         )
     }

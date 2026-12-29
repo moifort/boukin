@@ -2,6 +2,7 @@ package com.polyforms.shiori.features.news
 
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.AwardMention
+import com.polyforms.shiori.features.discover.ReadersChoiceCategory
 import com.polyforms.shiori.features.discover.AwardSection
 import com.polyforms.shiori.features.discover.AwardWinner
 import com.polyforms.shiori.features.discover.LiteraryAward
@@ -192,6 +193,22 @@ object NewsFixtures {
         AwardSection(BookGenre.LITERARY_FICTION, listOf(winner("houris", "Houris", "Kamel Daoud", LiteraryAward.GONCOURT, null, BookLanguage.FR))),
     )
 
+    /** An English winner of the readers' vote nobody awaited yet. */
+    private fun voted(title: String, author: String, cover: String, vararg categories: ReadersChoiceCategory) = AwardWinner(
+        id = "voted-$title", format = ReleaseFormat.BOOK, title = title, originalTitle = title, originalLanguage = BookLanguage.EN, authors = listOf(author),
+        mentions = categories.map { AwardMention(LiteraryAward.GOODREADS, 2026, it) }, state = AwaitedState.UNANNOUNCED, watched = false, date = null,
+        coverURL = "https://is1-ssl.mzstatic.com/image/thumb/$cover/600x600bb.jpg", storeURL = null,
+        awaitableFormats = listOf(ReleaseFormat.BOOK, ReleaseFormat.AUDIOBOOK), awaitedEditionId = null, key = "voted-$title",
+    )
+
+    /** What Goodreads' readers voted for in 2026, for a reader of horror. */
+    val readersChoice = listOf(
+        voted("Kiss Slay Replay", "Rachel Harrison", "Publication211/v4/39/68/76/39687657-f93d-f767-c508-2d26f0e812c4/9798217188581.d.jpg", ReadersChoiceCategory.HORROR),
+        voted("Mad Mabel", "Sally Hepworth", "Publication221/v4/20/be/b6/20beb6c3-8be8-779f-b6d8-74ec78bd3ce9/9781250284556.jpg", ReadersChoiceCategory.MYSTERY_THRILLER),
+        voted("Yesteryear", "Caro Claire Burke", "Publication221/v4/83/35/a9/8335a977-61f3-2f2c-22e2-a0551cf8707f/9780593804223.d.jpg", ReadersChoiceCategory.FICTION, ReadersChoiceCategory.DEBUT_NOVEL),
+        voted("The Night We Met", "Abby Jimenez", "Publication221/v4/c8/db/cb/c8dbcba3-48ff-a065-24bc-440b89a85e71/9781538759233.jpg", ReadersChoiceCategory.ROMANCE),
+    )
+
     /** The whole agenda the page previews draw. */
     fun agenda(events: List<FeedEvent> = this.events + sameStart): NewsAgenda = NewsAgenda.of(
         released = NewsFeedLayout.released(released, listOf(narrator), null),
@@ -202,5 +219,6 @@ object NewsFixtures {
         suggestions = suggestions,
         awards = awards,
         liked = if (events.isEmpty()) emptyList() else liked,
+        readersChoice = readersChoice,
     )
 }

@@ -9,7 +9,8 @@ import type { UserId } from '~/domain/shared/types'
 import { WishId } from '~/domain/wish/primitives'
 import type { Wish, WishedBook, WishOrigin } from '~/domain/wish/types'
 
-/** A reader wishes for as many books as they like, within reason. */
+/** How full a Goodreads import may make a wishlist before it sends the rest to
+ *  the pile. A wish made by hand is never refused: it costs no search. */
 export const MAX_WISHES = 500
 
 /** One wish per story: the same novel wished from a friend and from Découvrir

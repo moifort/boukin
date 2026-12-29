@@ -126,6 +126,8 @@ struct BookPage: View {
                     blocks { reading }
                         .padding(.top, 8)
                 }
+                // The first page alone says how far the book was read.
+                .environment(\.pageScroll, nil)
             }
         } single: {
             page {

@@ -50,7 +50,8 @@ mock.module('~/system/gemini', () => ({
 }))
 
 const { schema } = await import('~/domain/shared/graphql/schema')
-const { SubscriptionRequired } = await import('~/system/subscriber-gate')
+const { DailyCallsSpent, SubscriptionRequired, TestAccountRefused } =
+  await import('~/system/subscriber-gate')
 const { monthOf } = await import('~/domain/quota/business-rules')
 
 const userId = 'reader-1' as UserId
@@ -149,6 +150,23 @@ describe('searchTitle', () => {
 
   test('fails with AI_UNAVAILABLE when the model is out of credit', async () => {
     answers = [new SpendCapReached('prepaid-credits')]
+
+    const result = await searchTitle('Dune')
+
+    expect(result.errors?.[0]?.extensions?.code).toBe('AI_UNAVAILABLE')
+  })
+
+  // A test account is Premium: offering it a subscription would derail its run.
+  test('fails with AI_UNAVAILABLE when the gate refuses a test account', async () => {
+    answers = [new TestAccountRefused()]
+
+    const result = await searchTitle('Dune')
+
+    expect(result.errors?.[0]?.extensions?.code).toBe('AI_UNAVAILABLE')
+  })
+
+  test('fails with AI_UNAVAILABLE once the day’s calls are spent', async () => {
+    answers = [new DailyCallsSpent()]
 
     const result = await searchTitle('Dune')
 

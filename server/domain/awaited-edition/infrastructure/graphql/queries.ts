@@ -74,6 +74,8 @@ builder.queryFields((t) => ({
   }),
   draftWantedFormats: t.field({
     type: [ReleaseFormatEnum],
+    deprecationReason:
+      'since 1.5 (2026-12-28): use draftHoldings, whose wish and awaited editions say their format',
     description:
       'The formats a book not added yet — the one a scan proposes — is wanted in already: ' +
       'wished for, or its edition in the app’s language awaited. The review says so. ' +

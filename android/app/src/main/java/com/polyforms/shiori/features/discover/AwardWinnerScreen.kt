@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.PutsAway
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.rememberUpdatedState
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
@@ -67,7 +69,7 @@ class AwardWinnerViewModel(val winner: AwardWinner, private val client: Discover
     suspend fun choose(winner: AwardWinner, choice: DiscoveryChoice): Boolean = try {
         when (choice) {
             is DiscoveryChoice.Add -> bookAdded = client.addSuggestion(winner.pileDraft.taken(choice.format, ReadingStatus.TO_READ, choice.hidden).filled(shown))
-            is DiscoveryChoice.Await -> awaitedIds[choice.format] = client.awaitEdition(winner.draft, choice.format, Wish.Origin.AWARD).id
+            is DiscoveryChoice.Await -> awaitedIds[choice.format] = client.awaitEdition(winner.awaitedDraft, choice.format, Wish.Origin.AWARD).id
             is DiscoveryChoice.AlreadyRead -> bookRead = client.addSuggestion(winner.pileDraft.taken(choice.format, ReadingStatus.READ, choice.hidden).filled(shown))
             is DiscoveryChoice.Wish -> wishId = client.wish(winner.pileDraft.wished(choice.format).filled(shown), Wish.Origin.AWARD, winner.caption.ifEmpty { null })
             DiscoveryChoice.Unwish -> {
@@ -112,13 +114,15 @@ fun AwardWinnerScreen(
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
     /** Turned down, or taken back: the list that opened it follows, out of sight behind the page. */
     onTurnedDown: (Boolean) -> Unit = {},
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: AwardWinnerViewModel = remember(winner.id) { AwardWinnerViewModel(winner, client) },
+    choices: DiscoveryChoices = remember { DiscoveryChoices() },
 ) {
-    val viewModel = remember(winner.id) { AwardWinnerViewModel(winner, client) }
-    val choices = remember { DiscoveryChoices() }
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange { viewModel.saga.refresh() }
     // Asks the server. A refusal turned down once the page has closed by itself still gives the book
     // back to the list that opened it.
     val told by rememberUpdatedState(onTurnedDown)
@@ -134,6 +138,11 @@ fun AwardWinnerScreen(
         wasTurnedDown = isTurnedDown
     }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
+    PutsAway(
+        "award-${winner.id}",
+        viewModel.shown,
+        page = { AwardWinnerScreen(winner, others, client, coverClient, onTurnedDown, viewModel, choices) },
+    ) {
     AwardWinnerPage(
         winner = viewModel.winner,
         shown = viewModel.shown,
@@ -143,7 +152,7 @@ fun AwardWinnerScreen(
         isCovered = choosesCover,
         onChoice = choose,
         others = others.filter { it.id != viewModel.winner.id },
-        sagaVolumes = viewModel.saga.volumes,
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
     ) { action ->
@@ -155,6 +164,7 @@ fun AwardWinnerScreen(
             is AwardWinnerAction.OpenSagaVolume -> viewModel.saga.open(ReleaseSaga.Destination.Volume(action.book), navigator)
             is AwardWinnerAction.OpenSagaLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
         }
+    }
     }
     }
     if (choosesCover) {

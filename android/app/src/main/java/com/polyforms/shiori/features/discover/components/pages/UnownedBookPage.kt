@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.PutAwayToolbarItem
+import com.polyforms.shiori.shared.components.molecules.rememberPageScrollState
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.features.discover.components.organisms.StoreButtonLabel
 import com.polyforms.shiori.features.discover.Release
@@ -25,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -332,14 +334,13 @@ fun UnownedBookPage(
     }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberPageScrollState())) {
             BookHero(
                 book,
                 state = state,
                 stateTag = stateTag,
                 publisherTag = publisherTagOf(book.publisher, releaseDate, isOut, stateTag),
                 storeTag = if (isUnsoldRecording && storeAnswer == StoreAnswer.ANSWERED) L("Pas sur Audible") else null,
-                isOnWishlist = awaited != null && !isTaken,
                 showsLength = false,
                 releaseDate = leafDay(releaseDate, isUpcoming),
                 countdown = if (isUpcoming) releaseDate?.let { ReleaseDateText.countdown(it) } else null,
@@ -459,6 +460,7 @@ fun UnownedBookPage(
             book, { choosing = false }, onEditionCover,
         )
         ScreenBar {
+            PutAwayToolbarItem()
             barTag?.invoke()
             UnownedBookActionsMenu(onChooseCover ?: onEditionCover?.let { { choosing = true } }, book = book, extra = shelfEntries, onRemoveFromList = onRemoveFromList)
         }

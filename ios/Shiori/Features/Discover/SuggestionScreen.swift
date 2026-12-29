@@ -48,13 +48,24 @@ struct SuggestionScreen: View {
         return taken
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        onChoice = page.onChoice
+        onTurnedDown = page.onTurnedDown
+        coverClient = page.coverClient
+        _viewModel = State(initialValue: page.viewModel)
+        _choices = State(initialValue: page.choices)
+    }
+
     var body: some View {
         SuggestionPage(
             suggestion: viewModel.suggestion,
             shown: viewModel.shown,
             storeURL: viewModel.storeURL,
             isDescribing: viewModel.isDescribing,
-            sagaVolumes: viewModel.saga.volumes,
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
@@ -77,6 +88,7 @@ struct SuggestionScreen: View {
                 openedFromSaga = .lacking(volume)
             }
         }
+        .putsAway("suggestion-\(viewModel.suggestion.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .alert(
             "Action impossible",
             isPresented: Binding(get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } })
@@ -89,6 +101,7 @@ struct SuggestionScreen: View {
         .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .reloadsOnWideChange { await viewModel.saga.refresh() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .releaseCoverPicker(
             isPresented: $choosesCover,

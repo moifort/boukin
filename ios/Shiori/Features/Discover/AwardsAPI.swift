@@ -14,6 +14,8 @@ enum LiteraryAward: String, Sendable, Hashable, Identifiable, Codable, CaseItera
     case clarke = "CLARKE"
     case worldFantasy = "WORLD_FANTASY"
     case goncourt = "GONCOURT"
+    /// The vote of Goodreads' readers, which has a rail of its own.
+    case goodreads = "GOODREADS"
 
     var id: String { rawValue }
 
@@ -27,6 +29,7 @@ enum LiteraryAward: String, Sendable, Hashable, Identifiable, Codable, CaseItera
         case .clarke: String(localized: "Prix Arthur C. Clarke")
         case .worldFantasy: String(localized: "World Fantasy Award")
         case .goncourt: String(localized: "Prix Goncourt")
+        case .goodreads: "Goodreads Choice Awards"
         }
     }
 
@@ -39,6 +42,7 @@ enum LiteraryAward: String, Sendable, Hashable, Identifiable, Codable, CaseItera
         case .clarke: "Clarke"
         case .worldFantasy: "World Fantasy"
         case .goncourt: "Goncourt"
+        case .goodreads: "Goodreads"
         }
     }
 
@@ -55,6 +59,49 @@ enum LiteraryAward: String, Sendable, Hashable, Identifiable, Codable, CaseItera
 struct AwardMention: Hashable, Sendable, Codable {
     let award: LiteraryAward
     let year: Int
+    /// What the readers' vote crowned it in; nil for a jury's prize.
+    var category: ReadersChoiceCategory? = nil
+}
+
+/// A category of the Goodreads Choice Awards. Its raw value is the one the
+/// server spells it with, so one it adds is left unnamed rather than misread.
+enum ReadersChoiceCategory: String, Sendable, Hashable, Codable, CaseIterable {
+    case fiction = "FICTION"
+    case historicalFiction = "HISTORICAL_FICTION"
+    case mysteryThriller = "MYSTERY_THRILLER"
+    case romance = "ROMANCE"
+    case romantasy = "ROMANTASY"
+    case fantasy = "FANTASY"
+    case scienceFiction = "SCIENCE_FICTION"
+    case horror = "HORROR"
+    case debutNovel = "DEBUT_NOVEL"
+    case audiobook = "AUDIOBOOK"
+    case youngAdultFantasy = "YOUNG_ADULT_FANTASY"
+    case youngAdultFiction = "YOUNG_ADULT_FICTION"
+    case nonfiction = "NONFICTION"
+    case memoir = "MEMOIR"
+    case historyBiography = "HISTORY_BIOGRAPHY"
+
+    /// Its name, under the year between the laurels.
+    var name: String {
+        switch self {
+        case .fiction: String(localized: "Roman")
+        case .historicalFiction: String(localized: "Roman historique")
+        case .mysteryThriller: String(localized: "Thriller")
+        case .romance: String(localized: "Romance")
+        case .romantasy: String(localized: "Romantasy")
+        case .fantasy: String(localized: "Fantasy")
+        case .scienceFiction: String(localized: "Science-fiction")
+        case .horror: String(localized: "Horreur")
+        case .debutNovel: String(localized: "Premier roman")
+        case .audiobook: String(localized: "Livre audio")
+        case .youngAdultFantasy: String(localized: "Fantasy jeunesse")
+        case .youngAdultFiction: String(localized: "Roman jeunesse")
+        case .nonfiction: String(localized: "Document")
+        case .memoir: String(localized: "Mémoires")
+        case .historyBiography: String(localized: "Biographie")
+        }
+    }
 }
 
 /// A novel an award crowned, as its edition stands in one format and the
@@ -124,17 +171,31 @@ struct AwardWinner: Discovery, Hashable, Sendable, Codable {
     /// Every prize it won, named in full, in a line above its page:
     /// "Prix Hugo 2026 · Prix Locus de la fantasy 2026".
     var awardsLine: String {
-        mentions.map { "\($0.award.name) \($0.year)" }.joined(separator: " · ")
+        mentions.map { "\($0.award.name) \($0.year)" }.uniqued().joined(separator: " · ")
     }
 
     /// Every prize it won, in a line: "Hugo 1990 · Locus 1990".
     var mentionsLine: String {
-        mentions.map { "\($0.award.shortName) \($0.year)" }.joined(separator: " · ")
+        mentions.map { "\($0.award.shortName) \($0.year)" }.uniqued().joined(separator: " · ")
+    }
+
+    /// What it was crowned in: every category of the readers' vote it won,
+    /// else what its first prize crowns.
+    var categoriesLine: String {
+        let voted = mentions.compactMap { $0.category?.name }
+        return voted.isEmpty ? mentions.first?.award.categoryName ?? "" : voted.joined(separator: " · ")
     }
 
     /// Drawn as the Books tab draws a book, the "Audio" tag on a recording's
     /// cover: on its tile and on its page alike.
     var cover: Book { release.book(id: "award-\(id)") }
+
+    /// What awaiting it sends: the cover shown stands until its edition is found.
+    var awaitedDraft: BookDraft {
+        var draft = draft
+        draft.coverURL = coverURL
+        return draft
+    }
 
     /// What adding it to the pile or awaiting it sends: the title it won
     /// under, in the language it won in, so the server finds the watch the
@@ -220,6 +281,18 @@ enum AwardsAPI {
         )
         return data.awardSections.map { AwardSection(fields: $0.fragments.awardSectionFields) }
     }
+
+    /// The books Goodreads' readers voted for, in the server's order.
+    static func readersChoice(format: ReleaseFormat) async throws -> [AwardWinner] {
+        #if DEBUG
+        if Showcase.isOn { return [] }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.ReadersChoiceQuery(format: .case(format.graphQL))
+        )
+        return data.readersChoice.map { AwardWinner(fields: $0.fragments.awardWinnerFields) }
+    }
 }
 
 extension AwardSection {
@@ -239,7 +312,12 @@ extension AwardWinner {
             id: fields.id,
             format: fields.format.value == .audiobook ? .audiobook : .book,
             mentions: fields.awards.compactMap { mention in
-                LiteraryAward(rawValue: mention.award.rawValue).map { AwardMention(award: $0, year: mention.year) }
+                LiteraryAward(rawValue: mention.award.rawValue).map {
+                    AwardMention(
+                        award: $0, year: mention.year,
+                        category: ReadersChoiceCategory(rawValue: mention.category.rawValue)
+                    )
+                }
             },
             release: Release(fields: fields.release.fragments.releaseFields),
             awaitableFormats: fields.awaitableFormats.compactMap { format -> ReleaseFormat? in

@@ -13,8 +13,13 @@ query Wishlist {
 
 # Wish for a book seen in Découvrir, among an award's winners or an author's
 # works, or scanned and not added.
-mutation WishBook($book: WishedBookInput!, $origin: WishOrigin!, $originLabel: String) {
-  wishBook(book: $book, origin: $origin, originLabel: $originLabel) {
+mutation WishBook(
+  $book: WishedBookInput!
+  $origin: WishOrigin!
+  $originLabel: String
+  $sharedOn: SocialPlatform
+) {
+  wishBook(book: $book, origin: $origin, originLabel: $originLabel, sharedOn: $sharedOn) {
     ...WishFields
   }
 }
@@ -44,5 +49,6 @@ fragment WishFields on Wish {
   origin
   originLabel
   friendId
+  sharedOn
   wishedAt
 }

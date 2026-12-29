@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.features.book.PutsAway
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
 import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.Composable
@@ -181,16 +183,19 @@ fun AuthorWorkScreen(
     client: DiscoverClient = DiscoverClient.live,
     /** Called on the way back when something was added from here. */
     onChanged: () -> Unit = {},
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: AuthorWorkViewModel = remember(item) { AuthorWorkViewModel(work, item, author, client) },
 ) {
-    val viewModel = remember(item) { AuthorWorkViewModel(work, item, author, client) }
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange { viewModel.saga.refresh() }
     DisposableEffect(Unit) { onDispose { if (viewModel.changedLibrary) onChanged() } }
     var pickingCover by remember(viewModel) { mutableStateOf(false) }
     if (pickingCover) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
         viewModel.shown, viewModel.releaseKey, onDismiss = { pickingCover = false }, onChosen = viewModel::drawCover,
     )
+    PutsAway("work-$item", viewModel.shown, page = { AuthorWorkScreen(work, item, author, client, onChanged, viewModel) }) {
     AuthorWorkPage(
         onChooseCover = { pickingCover = true },
         shown = viewModel.shown,
@@ -205,12 +210,13 @@ fun AuthorWorkScreen(
         onUndo = viewModel::undoAdd,
         onToggleWish = { viewModel.toggleWish() },
         onAwait = viewModel::awaitEdition,
-        sagaVolumes = viewModel.saga.volumes,
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
         onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },
         onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },
         onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
     )
+    }
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }

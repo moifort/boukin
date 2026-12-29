@@ -13,8 +13,10 @@ import SwiftUI
 /// name, and the server files the book as the edit form files one — into the
 /// saga the reader holds by that name, or a new one keyed on its author.
 ///
-/// A book the reader already keeps is flagged over the summary, with the way
-/// to their copy: a second edition stays theirs to add, so nothing is refused.
+/// What the reader keeps of the book already — their copy, their wish — is
+/// carded between the book and "Ajouter", each card opening its page while the
+/// review waits as a floating cover. A second edition stays theirs to add, so
+/// nothing is refused; "Ajouter" only steps back to glass.
 ///
 /// Where the book goes is the hero's to say, in one button: "Ajouter" opens,
 /// on a tap, its menu of every way in — "À lire", "En cours" and
@@ -30,7 +32,13 @@ import SwiftUI
 enum ScanReviewAction {
     /// The draft, and the saga as the reader renamed it, if they did.
     case save(BookDraft, SeriesPlacement?)
-    case retake
+    /// The scan closed without the book: the bar's « Fermer ».
+    case close
+    /// The review put away as a floating cover: the bar's « Réduire ».
+    case putAway
+    /// The page of the reader's own copy, or of their wish, the review put
+    /// away meanwhile.
+    case open(LibraryDestination)
     /// The edition in the app's language awaited instead of the book added:
     /// the scan is then over.
     case awaitEdition(BookDraft, ReleaseFormat)
@@ -38,13 +46,19 @@ enum ScanReviewAction {
     case wish(BookDraft)
     /// The language or the format was corrected: what may be awaited is asked again.
     case languageOrFormatChanged(BookLanguage?, BookFormat)
+    /// The review opened, or the book it names was corrected: what the reader
+    /// keeps of it is asked for that book.
+    case identityChanged(BookDraft)
     /// A volume of the saga the reader lacks, tapped in the row: its own page,
     /// where it is added alone.
     case openLacking(DiscoveryVolume)
 }
 
 struct ScanReviewPage: View {
-    @State private var draft: BookDraft
+    /// The reader's corrections, held by the scan: the review put away and
+    /// taken up again keeps them.
+    @State private var edits: ScanReviewEdits
+    @State private var position: ScrollPosition
     let ownedCopy: Book?
     /// Community rating loaded asynchronously after the review opens.
     let communityRating: CommunityRating?
@@ -55,9 +69,9 @@ struct ScanReviewPage: View {
     /// The formats it may be wished for in — the book, and its recording once
     /// the server found it — and so taken in from the "+".
     let wishable: [ReleaseFormat]
-    /// The formats it is wanted in already, wished for or awaited: said under
-    /// "Ajouter", and its "Ajouter aux envies" brings it to the top again.
-    let wanted: [ReleaseFormat]
+    /// The reader's wish for it and its editions awaited: a card each, and
+    /// "Ajouter aux envies" brings the wish to the top again.
+    let wanted: [WishlistEntry]
     /// The saga's volumes, held or lacking, as the book's page will list them.
     let sagaVolumes: [SeriesStripItem]
     /// The saga's catalogue is being built: covers wait in the row.
@@ -65,9 +79,9 @@ struct ScanReviewPage: View {
     /// The proposals under the genre and saga sheets.
     let loadSubgenres: () async -> [String]
     let loadVocabulary: () async -> BookVocabulary?
-    /// Pushed over another review — a volume opened from the saga's row —:
-    /// the bar goes back rather than offering to retake the photo.
-    let isPushed: Bool
+    /// Off when pushed over another review — a volume opened from the saga's
+    /// row —: Back closes it, neither « Fermer » nor « Réduire ».
+    let leadsScan: Bool
     let onAction: (ScanReviewAction) async -> Void
 
     /// The hero button whose work is under way, under its spinner.
@@ -78,32 +92,31 @@ struct ScanReviewPage: View {
     @State private var editedField: BookField?
     @State private var choosesLanguage = false
     @State private var editsRecommendation = false
-    @State private var renamedSeries: SeriesPlacement?
     /// The status the book is being added as, while its day is asked.
     @State private var askedDate: ReadingStatus?
     /// The format the book is being added in, while its day is asked: the
     /// scanned one, or its recording taken from « Livre audio ».
     @State private var askedFormat: BookFormat?
-    /// True once the reader changes the scanned title or author so the previous
-    /// book's async rating is not shown under the new identity.
-    @State private var ratingCleared = false
 
     init(
         draft: BookDraft,
+        edits: ScanReviewEdits? = nil,
         ownedCopy: Book? = nil,
         communityRating: CommunityRating? = nil,
         isSaving: Bool,
         awaitable: [ReleaseFormat] = [],
         wishable: [ReleaseFormat] = [],
-        wanted: [ReleaseFormat] = [],
+        wanted: [WishlistEntry] = [],
         sagaVolumes: [SeriesStripItem] = [],
         isCataloguingSaga: Bool = false,
         loadSubgenres: @escaping () async -> [String] = { [] },
         loadVocabulary: @escaping () async -> BookVocabulary? = { nil },
-        isPushed: Bool = false,
+        leadsScan: Bool = true,
         onAction: @escaping (ScanReviewAction) async -> Void
     ) {
-        _draft = State(initialValue: draft)
+        let edits = edits ?? ScanReviewEdits(draft: draft)
+        _edits = State(initialValue: edits)
+        _position = State(initialValue: edits.scrollOffset > 0 ? ScrollPosition(y: edits.scrollOffset) : ScrollPosition())
         self.ownedCopy = ownedCopy
         self.communityRating = communityRating
         self.isSaving = isSaving
@@ -114,13 +127,20 @@ struct ScanReviewPage: View {
         self.isCataloguingSaga = isCataloguingSaga
         self.loadSubgenres = loadSubgenres
         self.loadVocabulary = loadVocabulary
-        self.isPushed = isPushed
+        self.leadsScan = leadsScan
         self.onAction = onAction
     }
 
+    private var draft: BookDraft {
+        get { edits.draft }
+        nonmutating set { edits.draft = newValue }
+    }
+
+    private var renamedSeries: SeriesPlacement? { edits.renamedSeries }
+
     private var book: Book {
         var book = draft.asReviewedBook
-        if !ratingCleared, book.communityRating == nil {
+        if !edits.ratingCleared, book.communityRating == nil {
             book.communityRating = communityRating
         }
         if let renamedSeries {
@@ -160,21 +180,6 @@ struct ScanReviewPage: View {
         let choices = BookLanguage.reviewChoices
         guard let language = draft.language, !choices.contains(language) else { return choices }
         return choices + [language]
-    }
-
-    /// What saving does with the copy the reader already keeps, as the server
-    /// decides it: read rather than heard, in the same language and volume
-    /// wherever both say, the book joins that copy when it brings a medium the
-    /// copy lacks, or when it is the very edition, the same ISBN on both.
-    /// Otherwise saving shelves a second copy, a second edition kept on purpose.
-    private func fate(of copy: Book) -> OwnedCopyFate {
-        guard draft.format != .audiobook, copy.format != .audiobook else { return .secondCopy }
-        if let language = draft.language, let held = copy.language, language != held { return .secondCopy }
-        if let volume = draft.series?.volume, let held = copy.series?.volume, volume != held { return .secondCopy }
-        let media = draft.media.filter { !copy.media.contains($0) }
-        if !media.isEmpty { return .joins(media) }
-        if let isbn13 = draft.isbn13, isbn13 == copy.isbn13 { return .sameEdition }
-        return .secondCopy
     }
 
     private var canSave: Bool {
@@ -257,8 +262,8 @@ struct ScanReviewPage: View {
                 language: draft.language
             ),
             offersReading: draft.format != .audiobook,
-            wanted: Set(wanted),
-            hidden: $draft.hidden,
+            wanted: Set(wanted.map(\.format)),
+            hidden: $edits.draft.hidden,
             identifier: identifier
         ) { row, section in
             let taken = section.taken == draft.format ? nil : section.taken
@@ -303,8 +308,9 @@ struct ScanReviewPage: View {
         ScrollView {
             VStack(spacing: 0) {
                 BookHero(book: book) {
-                    // Sideways past the width rather than a label cut.
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if !held.isEmpty { heldCards }
+                        // Sideways past the width rather than a label cut.
                         ScrollView(.horizontal) {
                             heroButtons
                                 .padding(.horizontal, 20)
@@ -312,17 +318,10 @@ struct ScanReviewPage: View {
                         .scrollIndicators(.hidden)
                         .scrollClipDisabled()
                         .padding(.horizontal, -20)
-                        if !wanted.isEmpty {
-                            wantedLine
-                                .transition(.opacity)
-                        }
                     }
-                    .animation(.smooth, value: wanted)
+                    .animation(.smooth, value: held)
                 }
                 VStack(alignment: .leading, spacing: 28) {
-                    if let ownedCopy {
-                        OwnedCopyBlock(copy: ownedCopy, fate: fate(of: ownedCopy))
-                    }
                     if let synopsis = draft.synopsis {
                         BookSynopsisBlock(synopsis: synopsis)
                     }
@@ -346,18 +345,27 @@ struct ScanReviewPage: View {
                 .padding(.bottom, 32)
             }
         }
-        // Clear over the hero, as every hero page's bar; once the page
-        // scrolls under it, an edge keeps its title readable.
-        .heroBarEdge()
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+            edits.scrollOffset = max(offset, 0)
+        }
+        // The bar of the tabs' lists: the name leaves as the page scrolls
+        // down, the close button and the "+" stay.
+        .scrollAwayBar(
+            String(localized: "Vérifier"),
+            onClose: leadsScan ? { Task { await onAction(.close) } } : nil
+        )
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Vérifier")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(!isPushed)
         // Untouchable while the server works, the button at work still bright
         // under its spinner, as the board draws it.
         .allowsHitTesting(!isSaving && working == nil)
         .task(id: [draft.language?.rawValue, draft.format.rawValue]) {
             await onAction(.languageOrFormatChanged(draft.language, draft.format))
+        }
+        .task(id: [draft.title, draft.authors.first, draft.isbn13]) {
+            await onAction(.identityChanged(draft))
         }
         .confirmationDialog("Langue", isPresented: $choosesLanguage, titleVisibility: .visible) {
             ForEach(languageChoices, id: \.self) { language in
@@ -369,7 +377,7 @@ struct ScanReviewPage: View {
                 if (correction.title != nil && correction.title != draft.title) ||
                     (correction.authors != nil && correction.authors != draft.authors)
                 {
-                    ratingCleared = true
+                    edits.ratingCleared = true
                 }
                 draft.apply(correction)
             }
@@ -382,7 +390,7 @@ struct ScanReviewPage: View {
         }
         .sheet(isPresented: $editsSeries) {
             SeriesJoinSheet(book: book, loadVocabulary: loadVocabulary) { correction in
-                if case let .set(placement) = correction.series { renamedSeries = placement }
+                if case let .set(placement) = correction.series { edits.renamedSeries = placement }
                 return nil
             }
         }
@@ -408,17 +416,13 @@ struct ScanReviewPage: View {
             }
         }
         .toolbar {
-            if !isPushed {
-                ToolbarItem(placement: .cancellationAction) {
-                    ToolbarIconButton(
-                        title: "Reprendre",
-                        systemImage: "arrow.counterclockwise",
-                        role: .cancel,
-                        action: { Task { await onAction(.retake) } }
-                    )
+            ToolbarItemGroup(placement: .confirmingAction) {
+                if leadsScan {
+                    ToolbarIconButton(title: "Réduire la fiche", systemImage: PutAwayToolbarItem.symbol) {
+                        Task { await onAction(.putAway) }
+                    }
+                    .accessibilityIdentifier("review-put-away")
                 }
-            }
-            ToolbarItem(placement: .confirmingAction) {
                 addMenu
             }
         }
@@ -426,41 +430,45 @@ struct ScanReviewPage: View {
 
     // MARK: - Hero
 
-    /// "Ajouter" white, as the book's page sets its next step, every way in
-    /// under its menu.
+    /// What the reader keeps of the book already: their copy, then their wish
+    /// and what they await.
+    private var held: [HeldCard.Held] {
+        (ownedCopy.map { [.copy($0, OwnedCopyFate(of: draft, beside: $0))] } ?? []) + wanted.map { .wanted($0) }
+    }
+
+    private var heldCards: some View {
+        VStack(spacing: 8) {
+            ForEach(held, id: \.page.id) { held in
+                HeldCard(held: held) { Task { await onAction(.open(held.page)) } }
+                    .transition(.scale(scale: 0.94).combined(with: .opacity))
+            }
+        }
+    }
+
+    /// The reader has the book and adding it brings nothing but a second
+    /// copy: seldom wanted, so "Ajouter" no longer leads.
+    private var addsLittle: Bool {
+        ownedCopy.map { !OwnedCopyFate(of: draft, beside: $0).bringsAMedium } ?? false
+    }
+
+    /// "Ajouter" white, at the size of the book page's own buttons, every way
+    /// in under its menu.
     private var heroButtons: some View {
         HStack(spacing: 8) {
             Menu {
                 addChoices
             } label: {
-                ReviewButtonLabel(title: "Ajouter", systemImage: "plus", showsMenu: true, isWorking: working == .book)
+                ReviewButtonLabel(title: "Ajouter", systemImage: "plus", isWorking: working == .book || isSaving)
             }
             .menuStyle(.button)
-            .buttonStyle(.actionPrimary)
+            .buttonStyle(.action(addsLittle ? .glass : .white))
             .disabled(!canSave)
             .accessibilityIdentifier("review-hero-add")
             .discoveryTipTarget(canSave ? [.hideScanned] : [])
         }
-        .font(.subheadline.weight(.semibold))
-        .controlSize(.regular)
+        .font(.headline)
+        .controlSize(.large)
         .fixedSize()
-    }
-
-    /// The book is on the wishlist already, wished for or awaited: said
-    /// under "Ajouter" so a second wish is not taken for a first.
-    private var wantedLine: some View {
-        Label {
-            Text(wanted == [.audiobook]
-                ? String(localized: "Dans votre liste d'envie · audio")
-                : String(localized: "Dans votre liste d'envie"))
-        } icon: {
-            Image(systemName: "bookmark.fill")
-                .imageScale(.small)
-        }
-        .labelStyle(.titleAndIcon)
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .accessibilityIdentifier("review-wanted")
     }
 
     // MARK: - Facts
@@ -569,18 +577,16 @@ struct ScanReviewPage: View {
     }
 }
 
-/// A hero button's label, as the book's page sets its own: the symbol at the
-/// text's size six points from it, a small chevron after the words where the
-/// button opens a menu, one height whatever the symbol.
 /// Which hero button is at work, drawn under its spinner.
 private enum HeroWork: Equatable {
     case book
 }
 
+/// A hero button's label, as the book's page sets its own: the symbol at the
+/// text's size six points from it, one height whatever the symbol.
 private struct ReviewButtonLabel: View {
     let title: LocalizedStringKey
     let systemImage: String
-    var showsMenu = false
     var isWorking = false
 
     var body: some View {
@@ -596,11 +602,6 @@ private struct ReviewButtonLabel: View {
             .frame(width: 20)
             .accessibilityHidden(true)
             Text(title)
-            if showsMenu {
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .accessibilityHidden(true)
-            }
         }
         .lineLimit(1)
         .fixedSize()
@@ -609,74 +610,7 @@ private struct ReviewButtonLabel: View {
     }
 }
 
-/// What saving a book the reader already keeps does with their copy.
-enum OwnedCopyFate: Equatable {
-    /// It joins the copy, which gains these media: paper or screen, one book.
-    case joins([BookMedium])
-    /// The very edition scanned again, the same ISBN: it joins the copy and
-    /// adds nothing.
-    case sameEdition
-    /// It lands beside the copy, a second edition kept on purpose.
-    case secondCopy
-}
-
-/// The reader already keeps this book, opening their copy: a warning when
-/// saving would shelve a second one, a note when it joins the copy — on
-/// another medium, or as the very edition scanned again.
-private struct OwnedCopyBlock: View {
-    let copy: Book
-    let fate: OwnedCopyFate
-
-    var body: some View {
-        NavigationLink {
-            BookScreen(book: copy)
-                .closesAsPushed()
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Group {
-                    if fate == .secondCopy {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.primary)
-                    } else {
-                        Image(systemName: "link").foregroundStyle(.tint)
-                    }
-                }
-                .font(.body)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Déjà dans votre bibliothèque")
-                        .font(.headline)
-                    Text("\(copy.title) · \(copy.status.label)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Group {
-                        switch fate {
-                        case let .joins(media):
-                            Text("Il rejoindra votre fiche, désormais en \(BookMedium.label(of: copy.media + media)). Un seul livre, quel que soit le support.")
-                        case .sameEdition:
-                            Text("Même édition : il rejoindra votre fiche.")
-                        case .secondCopy:
-                            Text("Vous pouvez l'ajouter une seconde fois, pour une autre édition par exemple.")
-                        }
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(14)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("review-owned-copy")
-    }
-}
-
-private extension BookDraft {
+extension BookDraft {
     /// The draft as the book's page would draw it once saved.
     var asReviewedBook: Book {
         Book(
@@ -702,7 +636,7 @@ private extension BookDraft {
 
     /// Lands a correction made on the review page. The saga is never part of
     /// one: it is the server's answer, and stays as the scan resolved it.
-    mutating func apply(_ correction: BookCorrection) {
+    fileprivate mutating func apply(_ correction: BookCorrection) {
         // Another title or author is another book: its rating is asked again.
         if let title = correction.title, title != self.title { self.title = title; communityRating = nil }
         if let authors = correction.authors, authors != self.authors { self.authors = authors; communityRating = nil }
@@ -775,7 +709,7 @@ private extension BookCorrection.Change {
     }
 }
 
-#Preview("Audio wanted already") {
+#Preview("Wished for already") {
     NavigationStack {
         ScanReviewPage(
             draft: BookDraft(
@@ -786,7 +720,7 @@ private extension BookCorrection.Change {
             ),
             isSaving: false,
             awaitable: [.audiobook],
-            wanted: [.audiobook]
+            wanted: [.wish(Wish.previews[0])]
         ) { _ in }
     }
 }

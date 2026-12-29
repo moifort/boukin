@@ -55,6 +55,33 @@ class SharedRequestsTest {
         assertEquals(1, calls.get())
     }
 
+    // Asked before a write, it may answer from before it.
+    @Test
+    fun `a request asked after a write joins none on its way`() = withShared { shared ->
+        val calls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val started = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val before = async {
+            shared.run("Wishlist") {
+                calls += "before"
+                started.complete(Unit)
+                gate.await()
+                1
+            }
+        }
+        started.await()
+        shared.startAfresh()
+        val after = shared.run("Wishlist") {
+            calls += "after"
+            2
+        }
+        gate.complete(Unit)
+
+        assertEquals(2, after)
+        assertEquals(1, before.await())
+        assertEquals(listOf("before", "after"), calls.toList())
+    }
+
     @Test
     fun `different requests go out apart`() = withShared { shared ->
         val firstStarted = CompletableDeferred<Unit>()

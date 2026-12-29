@@ -41,6 +41,29 @@ struct SharedRequestsTests {
         #expect(calls.all == ["sent", "sent"])
     }
 
+    // Asked before a write, it may answer from before it.
+    @Test func aRequestAskedAfterAWriteJoinsNoneOnItsWay() async throws {
+        let shared = SharedRequests()
+        let calls = Calls()
+        let (started, start) = AsyncStream.makeStream(of: Void.self)
+        let (released, release) = AsyncStream.makeStream(of: Void.self)
+
+        async let before = shared.run("Wishlist") {
+            calls.record("before")
+            start.finish()
+            for await _ in released {}
+            return 1
+        }
+        for await _ in started {}
+        shared.startAfresh()
+        let after = try await shared.run("Wishlist") { calls.record("after"); return 2 }
+        release.finish()
+
+        #expect(after == 2)
+        #expect(try await before == 1)
+        #expect(calls.all == ["before", "after"])
+    }
+
     @Test func aFailureReachesEveryoneSharingIt() async {
         let shared = SharedRequests()
         let request: @Sendable () async throws -> Int = {

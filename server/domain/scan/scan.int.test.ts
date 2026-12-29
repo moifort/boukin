@@ -222,6 +222,19 @@ describe('scanning a cover', () => {
     expect(again.postedOn).toBe('tiktok')
   })
 
+  test('keeps the network of a screenshot whose account cannot be read', async () => {
+    answers = [{ ...aCover, postedBy: null, postedOn: 'tiktok' }, anEnrichment]
+
+    const { result } = await ScanCommand.scanWithCache(image, 'fr')
+    const { result: again, cacheHit } = await ScanCommand.scanWithCache(image, 'fr')
+
+    expect(cacheHit).toBe(true)
+    for (const scan of [result, again]) {
+      expect(scan.postedOn).toBe('tiktok')
+      expect(scan.postedBy).toBeUndefined()
+    }
+  })
+
   // A photo of a table is an ordinary thing for a camera to capture. It must come
   // back as "nothing here" without paying for the two calls that follow.
   test('stops at the cover when there is no book to read', async () => {

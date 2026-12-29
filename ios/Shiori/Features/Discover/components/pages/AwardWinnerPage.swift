@@ -64,7 +64,7 @@ struct AwardWinnerPage: View {
             }
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
-        .scrollEdgeEffectHidden(true, for: .top)
+        .heroBarEdge()
         .background(Color(.systemGroupedBackground))
         .generatingPill(isDescribing)
         .navigationBarTitleDisplayMode(.inline)
@@ -74,6 +74,7 @@ struct AwardWinnerPage: View {
                     ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) { act(.close) }
                 }
             }
+            PutAwayToolbarItem()
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(
                     onChooseCover: { act(.chooseCover) },
@@ -172,10 +173,10 @@ struct AwardWinnerPage: View {
 
     /// The prizes it won, then what the first crowns. Several take the width.
     private var prizeTiles: [FactTile] {
-        guard let first = winner.mentions.first else { return [] }
+        guard !winner.mentions.isEmpty else { return [] }
         return [
             FactTile(id: "prize", title: "Prix", value: winner.mentionsLine, isWide: winner.mentions.count > 1),
-            FactTile(id: "category", title: "Catégorie", value: first.award.categoryName),
+            FactTile(id: "category", title: "Catégorie", value: winner.categoriesLine, isWide: winner.mentions.count > 1),
         ]
     }
 

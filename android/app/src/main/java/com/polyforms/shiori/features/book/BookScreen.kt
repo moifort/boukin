@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.book
 
+import kotlinx.coroutines.MainScope
+import com.polyforms.shiori.shared.components.molecules.PutAwayToolbarItem
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
@@ -104,9 +106,11 @@ fun BookScreen(
     seed: Book? = null,
     /** The book as a Home card holds it: its hero, and nothing of what the reader set on it. */
     card: Book? = null,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: BookViewModel = remember(bookId) { BookViewModel(bookId, client, MainScope(), seed = seed, card = card) },
+    portrait: RecommenderPortrait = remember(bookId) { RecommenderPortrait() },
 ) {
     val scope = rememberCoroutineScope()
-    val viewModel = remember(bookId) { BookViewModel(bookId, client, scope, seed = seed, card = card) }
     val navigator = currentNavigator
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var composingNote by remember { mutableStateOf(false) }
@@ -115,8 +119,6 @@ fun BookScreen(
     // The friends this book went to already, read as the picker opens.
     var recommendedTo by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showRecommendToFriend by remember { mutableStateOf(false) }
-    // Sent from this page: the hero's paper plane fills.
-    var hasRecommended by remember { mutableStateOf(false) }
     // How many times the book was just hearted: each one a burst of hearts.
     var heartBursts by remember { mutableIntStateOf(0) }
     var wasFavorite by remember { mutableStateOf<Boolean?>(null) }
@@ -127,7 +129,6 @@ fun BookScreen(
     }
     // Whose face goes beside the words of whoever recommended or gave the book.
     val known = LocalKnownPeople.current
-    val portrait = remember(bookId) { RecommenderPortrait() }
     val openRecommender = rememberRecommenderOpener(portrait)
     val recommendedBy = viewModel.book?.recommendation?.recommenderName
     val givenBy = viewModel.book?.gift?.giverName
@@ -177,9 +178,14 @@ fun BookScreen(
             if (change is com.polyforms.shiori.shared.DataChange.SeriesChange && change.id == viewModel.book?.series?.id) viewModel.loadSagaVolumes()
         }
     }
-    ReloadsOnWideChange { viewModel.refresh() }
+    ReloadsOnWideChange {
+        viewModel.refresh()
+        viewModel.loadOffer()
+        viewModel.refreshSagaVolumes()
+    }
 
     DiscoveryTipHost(BookTips, Modifier.background(Shiori.colors.groupedBackground)) {
+        PutsAway("book-$bookId", viewModel.book, page = { BookScreen(bookId, onChanged, onDeleted, client, viewModel = viewModel, portrait = portrait) }) {
         val book = viewModel.book
         when {
             book != null -> {
@@ -235,7 +241,7 @@ fun BookScreen(
                         },
                         isDownloaded = false,
                         onRecommendToFriend = if (canRecommend(book)) ({ openRecommendToFriend() }) else null,
-                        hasRecommended = hasRecommended,
+                        hasRecommended = viewModel.hasRecommended,
                         friendOpinions = viewModel.friendOpinions,
                         completion = viewModel.completion,
                     )
@@ -273,6 +279,7 @@ fun BookScreen(
         }
         GeneratingPillHost(viewModel.isDescribing)
         ScreenBar {
+            PutAwayToolbarItem()
             book?.let { current ->
                 // A card does not say whether the book is a favourite: the heart waits for the record.
                 if (!viewModel.awaitsFavorite) Box {
@@ -309,6 +316,7 @@ fun BookScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -357,7 +365,7 @@ fun BookScreen(
                     try {
                         val sent = client.recommend(book.id, ids)
                         recommendedTo = recommendedTo + ids
-                        hasRecommended = true
+                        viewModel.hasRecommended = true
                         sent.isNotEmpty() || ids.isNotEmpty()
                     } catch (error: Throwable) {
                         if (error is kotlinx.coroutines.CancellationException) throw error

@@ -298,8 +298,11 @@ class SeriesViewModel(
 
     suspend fun subgenres(): List<String> = runCatching { client.subgenres() }.getOrDefault(emptyList())
 
-    /** Adds a volume the reader lacks: a recording from Audible when it can, else looked up. */
-    suspend fun add(volume: Volume, author: String, format: BookFormat? = null, status: ReadingStatus = ReadingStatus.TO_READ, hidden: Boolean = false) {
+    /**
+     * Adds a volume the reader lacks: a recording from Audible when it can, else looked up. Says why it
+     * was refused, null once it is in.
+     */
+    suspend fun add(volume: Volume, author: String, format: BookFormat? = null, status: ReadingStatus = ReadingStatus.TO_READ, hidden: Boolean = false): String? {
         addingTitle = volume.title
         try {
             val chosen = format ?: takenFormat
@@ -308,7 +311,7 @@ class SeriesViewModel(
                 val heard = addHeard(number, status, hidden)
                 if (heard != null) {
                     owned = owned + heard
-                    return
+                    return null
                 }
             }
             val media = owned.firstOrNull { it.format != BookFormat.AUDIOBOOK }?.media?.ifEmpty { null } ?: listOf(BookMedium.PRINT)
@@ -316,8 +319,9 @@ class SeriesViewModel(
             val draft = BookDraft(title = volume.title, authors = listOf(author), format = chosen, media = media, series = membership, language = language, status = status, hidden = hidden)
             val lookUp = if (series?.isProvisional == true) null else BookAddition.LookUp.Volume(volume.title, author, membership, chosen, media, language)
             owned = owned + client.addBook(draft, lookUp)
+            return null
         } catch (error: Exception) {
-            errorMessage = reportError(error)
+            return reportError(error).also { errorMessage = it }
         } finally {
             addingTitle = null
         }

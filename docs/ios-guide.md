@@ -159,6 +159,12 @@ the reader home.
   the detail column draw a Close button, a pushed screen leaves it to Back. A screen reads it
   for both the button and its own `dismiss()`; a plain `navigationDestination` or link marks
   its destination `.closesAsPushed()`.
+- **A book page can be put away** (`Features/Book/BookPageDesk.swift`): its cover floats over the
+  app and a tap takes the page up again, three at most. A new book page puts
+  `PutAwayToolbarItem()` first of its trailing buttons, and its screen applies
+  `.putsAway(id, cover:)` right on the page, before the screens it pushes, handing over a screen
+  built anew around the same view model: never a copy of `self`, whose environment stays the old
+  one's. Whatever the opener's model holds for that page must outlive the page's pop.
 - **Sheets are for tasks** — editing, rating, a note, a scan, the search, the settings, an
   alert's options — and for nothing a reader merely opens.
 
@@ -570,6 +576,12 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   let them through (`scrollBarGround(leavesWhole:)`, `NavigationBarTouches`), because every item
   of their bar leaves with it. A bar that keeps a button (Back, a filter, the sidebar's) keeps
   its touches: `leavesWhole` stays off there.
+- **One rule for the ground of a bar over a scrolling page** (`scrollBarGround`): clear at the top
+  and while the reader scrolls down, a soft blur in dark once they scroll back up, a hard edge in
+  light as soon as the page is off its top. A page named in its bar takes `scrollAwayBar`: the name
+  leaves, Back and the page's buttons stay, and only on a tab's own page does everything leave. A
+  page named by its hero takes `heroBarEdge`. Never `scrollEdgeEffectHidden` nor a hidden
+  `toolbarBackground` by hand. Sheets, forms, settings and imports keep the system's bar.
 - **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): a flat blur without a
   rim or a shadow, never glass, an arrow on the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
   page, the reader who uses the feature already included, until « Compris » is pressed; one an
@@ -648,7 +660,9 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   PNG app icon or a hand-drawn mark in their place, and never a new copy: the sources are
   Simple Icons' `audible` (https://simpleicons.org/?q=audible) and Iconify's `arcticons:kindle`
   (https://icon-sets.iconify.design/arcticons/kindle/). The board uses the same files, under
-  `project/logos/`. Amazon keeps `amazon-logo`.
+  `project/logos/`. Amazon keeps `amazon-logo`. The line of what readers make of a book
+  (`CommunityRatingLine`) opens on its source's logo; Goodreads' « g » stands there in a rounded
+  square, `goodreads-badge`, since alone it reads as a letter.
 
 - **No icon on a cover.** A recording is said by its outlined « AUDIO » tag (`OutlinedTag`,
   `CoverTags`), never by headphones: in the cover's top right corner (`BookCover.showsAudioTag`,

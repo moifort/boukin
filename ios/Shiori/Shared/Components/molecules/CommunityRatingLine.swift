@@ -4,6 +4,21 @@ import SwiftUI
 struct CommunityRating: Hashable, Codable, Sendable {
     let stars: Double
     let count: Int
+    /// Whose readers rated it. Nil when the rating did not record it.
+    var source: Source?
+
+    enum Source: String, Hashable, Codable, Sendable {
+        case goodreads, amazon, audible
+
+        /// Its name, the same in every language.
+        var name: String {
+            switch self {
+            case .goodreads: "Goodreads"
+            case .amazon: "Amazon"
+            case .audible: "Audible"
+            }
+        }
+    }
 
     /// "498", "3k", "90k", "1,2M": how many rated it, at a glance.
     var countLabel: String {
@@ -15,13 +30,19 @@ struct CommunityRating: Hashable, Codable, Sendable {
     }
 }
 
-/// "★★★★☆ 4,8 (3k)": the stars as a row draws them, in the text's colour,
-/// then the average and the count, as a store shows them.
+/// "★★★★☆ 4,8 (3k)": the logo of whose readers rated it, the stars as a row
+/// draws them, in the text's colour, then the average and the count, as a store
+/// shows them. No logo when the source is unknown.
 struct CommunityRatingLine: View {
     let rating: CommunityRating
 
+    /// The square's side, growing with the text beside it. Scaled whole: a
+    /// metric is rounded to the pixel, too coarse for a factor near one.
+    @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 14
+
     var body: some View {
         HStack(alignment: .center, spacing: 5) {
+            if let source = rating.source { logo(of: source) }
             RatingStars(rating: (rating.stars * 2).rounded() / 2, font: .caption2, monochrome: true)
             Text(verbatim: "\(rating.stars.formatted(.number.precision(.fractionLength(1)))) (\(rating.countLabel))")
                 .font(.caption)
@@ -30,7 +51,19 @@ struct CommunityRatingLine: View {
         .foregroundStyle(Color.primary.opacity(0.75))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Note des lecteurs : \(rating.stars.starsText) sur 5, \(rating.count) notes"))
+        .accessibilityValue(Text(verbatim: rating.source?.name ?? ""))
         .accessibilityIdentifier("book-community-rating")
+    }
+
+    @ViewBuilder
+    private func logo(of source: CommunityRating.Source) -> some View {
+        let point = side / 14
+        switch source {
+        case .goodreads: ServiceLogo(name: "goodreads-badge", width: side, height: side)
+        case .audible: ServiceLogo(name: "audible-logo", width: 15 * point, height: 10 * point)
+        // The smile alone: low, as under its own name.
+        case .amazon: ServiceLogo(name: "amazon-logo", width: 15 * point, height: 5 * point).offset(y: 1.5 * point)
+        }
     }
 }
 
@@ -104,7 +137,7 @@ extension Book {
         #if DEBUG
         if Showcase.isOn {
             let seed = title.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 7
-            return CommunityRating(stars: 4.1 + Double(seed) / 10, count: [498, 3_412, 27_904, 90_102, 1_284, 151_377, 6_023][seed])
+            return CommunityRating(stars: 4.1 + Double(seed) / 10, count: [498, 3_412, 27_904, 90_102, 1_284, 151_377, 6_023][seed], source: format == .audiobook ? .audible : .goodreads)
         }
         #endif
         return nil
@@ -113,9 +146,10 @@ extension Book {
 
 #Preview {
     VStack(alignment: .leading, spacing: 8) {
-        CommunityRatingLine(rating: CommunityRating(stars: 4.8, count: 498))
-        CommunityRatingLine(rating: CommunityRating(stars: 4.3, count: 3_412))
-        CommunityRatingLine(rating: CommunityRating(stars: 4.7, count: 90_102))
+        CommunityRatingLine(rating: CommunityRating(stars: 4.8, count: 498, source: .goodreads))
+        CommunityRatingLine(rating: CommunityRating(stars: 4.3, count: 3_412, source: .amazon))
+        CommunityRatingLine(rating: CommunityRating(stars: 4.7, count: 90_102, source: .audible))
+        CommunityRatingLine(rating: CommunityRating(stars: 4.2, count: 850))
     }
     .padding()
 }

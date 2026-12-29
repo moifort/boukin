@@ -1,5 +1,25 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.PUT_AWAY_SYMBOL
+import com.polyforms.shiori.features.wishlist.WishlistFixtures
+import com.polyforms.shiori.features.wishlist.WishlistEntry
+import com.polyforms.shiori.features.scan.components.organisms.HeldCard
+import com.polyforms.shiori.features.scan.components.organisms.Held
+import com.polyforms.shiori.features.scan.ownedCopyFate
+import com.polyforms.shiori.features.scan.asReviewedBook
+import com.polyforms.shiori.features.scan.ScanReviewEdits
+import com.polyforms.shiori.features.scan.OwnedCopyFate
+import com.polyforms.shiori.features.library.LibraryDestination
+import com.polyforms.shiori.features.book.BookFixtures
+import com.polyforms.shiori.shared.CommunityRating
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ScrollState
+import com.polyforms.shiori.shared.platform.rememberScrollAwayState
+import com.polyforms.shiori.shared.platform.ScrollAwayBar
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.polyforms.shiori.features.book.components.pages.HERO_BUTTON_HEIGHT
 import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
@@ -7,7 +27,6 @@ import com.polyforms.shiori.shared.book.FactLogo
 import com.polyforms.shiori.shared.components.styles.ActionFill
 import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
-import androidx.compose.ui.text.font.FontWeight
 import com.polyforms.shiori.shared.platform.pageEndRoom
 
 import androidx.compose.foundation.background
@@ -17,12 +36,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -42,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.book.BookCorrection
@@ -77,8 +91,6 @@ import com.polyforms.shiori.shared.book.FactTile
 import com.polyforms.shiori.shared.book.MediaToggles
 import com.polyforms.shiori.shared.book.SeriesVolumesRow
 import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
-import com.polyforms.shiori.shared.components.atoms.ToolbarIconGroup
-import com.polyforms.shiori.shared.components.atoms.ToolbarIconItem
 import com.polyforms.shiori.shared.components.molecules.MenuPicker
 import com.polyforms.shiori.shared.components.molecules.RowHeader
 import com.polyforms.shiori.shared.components.molecules.RowLabel
@@ -87,7 +99,6 @@ import com.polyforms.shiori.shared.components.styles.FormSection
 import com.polyforms.shiori.shared.components.styles.PlainTextField
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.components.styles.Symbol
-import com.polyforms.shiori.shared.components.styles.plainClickable
 import com.polyforms.shiori.shared.platform.MenuEntries
 import com.polyforms.shiori.features.discover.components.organisms.wished
 import com.polyforms.shiori.shared.components.organisms.AddMenuRow
@@ -117,6 +128,9 @@ import com.polyforms.shiori.PreviewSurface
  * every way in — "À lire", "En cours" and "Déjà lu", each asking for its day, the wishlist, and,
  * when its edition in the app's language may be awaited, awaiting it instead. Adding the book files its saga already, so there is no second button for it. The "+" of
  * the bar offers the same menu, within reach once the hero has scrolled away.
+ *
+ * What the reader keeps of the book already, their copy or their wish, is carded between the book and
+ * "Ajouter", each card opening its page while the review waits as a floating cover.
  */
 
 /** Which hero button is at work, drawn under its spinner. */
@@ -126,42 +140,25 @@ private enum class HeroWork { BOOK }
 sealed interface ScanReviewAction {
     /** The draft, and the saga as the reader renamed it, if they did. */
     data class Save(val draft: BookDraft, val series: SeriesPlacement?) : ScanReviewAction
-    data object Retake : ScanReviewAction
+    /** The scan closed without the book: the bar's « Fermer ». */
+    data object Close : ScanReviewAction
+    /** The review put away as a floating cover: the bar's « Réduire la fiche ». */
+    data object PutAway : ScanReviewAction
+    /** The page of the reader's own copy, or of their wish, the review put away meanwhile. */
+    data class Open(val page: LibraryDestination) : ScanReviewAction
     /** The edition in the app's language awaited instead of the book added: the scan is then over. */
     data class AwaitEdition(val draft: BookDraft, val format: ReleaseFormat) : ScanReviewAction
     /** Onto the wishlist rather than the shelf: the scan is then over. */
     data class Wish(val draft: BookDraft) : ScanReviewAction
     /** The language or the format was corrected: what may be awaited, and the saga, are asked again. */
     data class LanguageOrFormatChanged(val language: BookLanguage?, val format: BookFormat) : ScanReviewAction
-    data class OpenOwnedCopy(val book: Book) : ScanReviewAction
+    /** The review opened, or the book it names was corrected: what the reader keeps of it is asked for that book. */
+    data class IdentityChanged(val draft: BookDraft) : ScanReviewAction
     /** A volume of the saga the reader lacks, tapped in the row: its own page, where it is added alone. */
     data class OpenLacking(val volume: DiscoveryVolume) : ScanReviewAction
 }
 
 private enum class ReviewSheet { IDENTITY, SERIES, GENRE }
-
-/** The draft as the book's page would draw it once saved. */
-internal fun BookDraft.matchesScan(initial: BookDraft): Boolean =
-    title == initial.title && authors == initial.authors
-
-private fun BookDraft.asReviewedBook(renamed: SeriesPlacement?): Book = Book(
-    id = "review",
-    title = title,
-    authors = authors,
-    format = format,
-    media = if (format == BookFormat.AUDIOBOOK) emptyList() else media,
-    publisher = publisher,
-    firstPublishedIn = firstPublishedIn,
-    synopsis = synopsis,
-    genre = genre,
-    subgenres = subgenres,
-    pageCount = pageCount,
-    isbn13 = isbn13,
-    language = language,
-    series = renamed?.let { SeriesMembership("", it.name, it.volume, VolumeKind.MAIN) } ?: series,
-    coverURL = coverURL,
-    status = status,
-)
 
 private fun <T> Change<T>?.valueOr(old: T?): T? = when (this) {
     null -> old
@@ -210,7 +207,8 @@ internal fun reviewRowVolumes(book: Book, sagaVolumes: List<SeriesStripItem>, re
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScanReviewPage(
-    initial: BookDraft,
+    /** The reader's corrections, held by the scan: the review put away and taken up again keeps them. */
+    edits: ScanReviewEdits,
     ownedCopy: Book?,
     isSaving: Boolean,
     awaitable: List<ReleaseFormat>,
@@ -222,17 +220,17 @@ fun ScanReviewPage(
     isCataloguingSaga: Boolean = false,
     /** The formats it may be wished for in — the book, and its recording once the server found it — and so taken in from the "+". */
     wishable: List<ReleaseFormat> = emptyList(),
-    wanted: List<ReleaseFormat> = emptyList(),
-    /** Closes the scan, beside "Reprendre". */
-    onClose: (() -> Unit)? = null,
-    /** Pushed over another review — a volume opened from the saga's row —: the bar goes back rather than offering to retake the photo. */
+    /** The reader's wish for it and its editions awaited: a card each, and "Ajouter aux envies" brings the wish to the top again. */
+    wanted: List<WishlistEntry> = emptyList(),
+    /** Pushed over another review — a volume opened from the saga's row —: the bar goes back, and neither closes the scan nor puts it away. */
     onBack: (() -> Unit)? = null,
-    loadRating: suspend (Book) -> com.polyforms.shiori.shared.CommunityRating? = { null },
+    /** What the public thinks of it, which comes after the review opened. */
+    communityRating: CommunityRating? = null,
     onAction: suspend (ScanReviewAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var draft by remember { mutableStateOf(initial) }
-    var renamed by remember { mutableStateOf<SeriesPlacement?>(null) }
+    var draft by edits::draft
+    var renamed by edits::renamedSeries
     var sheet by remember { mutableStateOf<ReviewSheet?>(null) }
     var editedField by remember { mutableStateOf<BookField?>(null) }
     var choosesLanguage by remember { mutableStateOf(false) }
@@ -244,22 +242,20 @@ fun ScanReviewPage(
     var askedDate by remember { mutableStateOf<ReadingStatus?>(null) }
     // The format the book is being added in, while its day is asked: the scanned one, or its recording taken from « Livre audio ».
     var askedFormat by remember { mutableStateOf<BookFormat?>(null) }
-    val reviewed = draft.asReviewedBook(renamed)
-    val matches = draft.matchesScan(initial)
-    var rating by remember(matches, draft.language, draft.format) {
-        mutableStateOf(initial.communityRating?.takeIf {
-            matches && draft.language == initial.language && draft.format == initial.format
-        })
+    val book = draft.asReviewedBook.let { reviewed ->
+        reviewed.copy(
+            series = renamed?.let { SeriesMembership("", it.name, it.volume, VolumeKind.MAIN) } ?: reviewed.series,
+            communityRating = if (edits.ratingCleared) null else reviewed.communityRating ?: communityRating,
+        )
     }
-    LaunchedEffect(matches, draft.language, draft.format) {
-        if (matches && rating == null && reviewed.title.isNotBlank()) rating = loadRating(reviewed)
-    }
-    val book = reviewed.copy(communityRating = rating)
     val colors = Shiori.colors
     fun send(action: ScanReviewAction) {
         scope.launch { onAction(action) }
     }
     LaunchedEffect(draft.language, draft.format) { onAction(ScanReviewAction.LanguageOrFormatChanged(draft.language, draft.format)) }
+    LaunchedEffect(draft.title, draft.authors.firstOrNull(), draft.isbn13) { onAction(ScanReviewAction.IdentityChanged(draft)) }
+    val scroll = remember(edits) { ScrollState(edits.scrollOffset) }
+    LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { edits.scrollOffset = it } }
 
     val canSave = draft.title.isNotBlank() && !isSaving && working == null
     // Runs a hero action under the spinner of the button that asked it, so the page never looks
@@ -320,7 +316,7 @@ fun ScanReviewPage(
         ),
         HiddenTick(draft.hidden) { draft = draft.copy(hidden = it) },
         offersReading = draft.format != BookFormat.AUDIOBOOK,
-        wanted = wanted.toSet(),
+        wanted = wanted.map { it.format }.toSet(),
     ) { row, section ->
         val taken = if (section.taken == draft.format) null else section.taken
         when (row) {
@@ -332,35 +328,33 @@ fun ScanReviewPage(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !isSaving && working == null)) {
+    val bar = rememberScrollAwayState()
+    Box(Modifier.fillMaxSize().background(colors.groupedBackground).nestedScroll(bar.connection)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll, enabled = !isSaving && working == null)) {
             BookHero(book) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // "Ajouter" white, as the book's page sets its next step, every way in under its menu.
+                // What the reader keeps of the book already: their copy, then their wish and what they await.
+                val fate = ownedCopy?.let { ownedCopyFate(draft, it) }
+                val held: List<Held> = listOfNotNull(ownedCopy?.let { Held.Copy(it, fate ?: OwnedCopyFate.SecondCopy) }) + wanted.map { Held.Wanted(it) }
+                Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    if (held.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            held.forEach { card -> key(card.id) { HeldCard(card) { send(ScanReviewAction.Open(card.page)) } } }
+                        }
+                    }
+                    // "Ajouter" white, at the size of the book page's own buttons, every way in under its
+                    // menu. On glass when the reader has the book and adding it brings nothing but a
+                    // second copy: seldom wanted, so it no longer leads.
+                    val leads = fate == null || fate.bringsAMedium
                     Box(Modifier.discoveryTipTarget(if (canSave) listOf(DiscoveryTip.HIDE_SCANNED) else emptyList())) {
                         HeroButton(
                             null,
                             null,
-                            prominent = true,
+                            prominent = leads,
                             menu = if (canSave) addChoices else emptyList(),
                             menuOnTap = true,
-                            content = { AddLabel(isWorking = working == HeroWork.BOOK) },
+                            height = HERO_BUTTON_HEIGHT,
+                            content = { AddLabel(isWorking = working == HeroWork.BOOK || isSaving, fill = if (leads) ActionFill.WHITE else ActionFill.GLASS) },
                         ) {}
-                    }
-                    if (wanted.isNotEmpty()) {
-                        Row(
-                            Modifier.testTag("review-wanted"),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Symbol("bookmark.fill"), null, Modifier.size(14.dp), tint = colors.secondaryLabel)
-                            Text(
-                                if (wanted == listOf(ReleaseFormat.AUDIOBOOK)) L("Dans votre liste d'envie · audio")
-                                else L("Dans votre liste d'envie"),
-                                style = Shiori.type.subheadline,
-                                color = colors.secondaryLabel,
-                            )
-                        }
                     }
                 }
             }
@@ -368,9 +362,6 @@ fun ScanReviewPage(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = pageEndRoom()),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
-                if (ownedCopy != null) {
-                    OwnedCopyBlock(ownedCopy, ownedCopyFate(draft, ownedCopy)) { send(ScanReviewAction.OpenOwnedCopy(ownedCopy)) }
-                }
                 draft.synopsis?.let { BookSynopsisBlock(it) }
                 book.series?.let { membership ->
                     SeriesVolumesRow(
@@ -400,28 +391,33 @@ fun ScanReviewPage(
                 }
             }
         }
-        // The bar: "Reprendre" leading, the title, the "+" that offers everything the hero does.
-        Row(
-            Modifier.statusBarsPadding().fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                ToolbarIconButton(L("Retour"), "chevron.left", onClick = onBack)
-            } else {
-                val retake = ToolbarIconItem(L("Reprendre"), "arrow.counterclockwise") { send(ScanReviewAction.Retake) }
-                ToolbarIconGroup(listOfNotNull(onClose?.let { ToolbarIconItem(L("Fermer"), "xmark", it) }, retake))
-            }
-            Text(L("Vérifier"), style = Shiori.type.headline, color = colors.label, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
-            Box {
-                ToolbarIconButton(L("Ajouter"), "plus", prominent = true, enabled = !isSaving && working == null) { addMenu = true }
-                MenuEntries(addChoices, addMenu) { addMenu = false }
-            }
-        }
+        // The bar of the tabs' lists: the name leaves as the page scrolls down, the close button and
+        // the "+", which offers everything the hero does, stay.
+        ScrollAwayBar(
+            L("Vérifier"),
+            bar,
+            showsAccount = false,
+            onBack = onBack,
+            onClose = { send(ScanReviewAction.Close) },
+            pinned = {
+                if (onBack == null) {
+                    ToolbarIconButton(L("Réduire la fiche"), PUT_AWAY_SYMBOL, Modifier.testTag("review-put-away")) { send(ScanReviewAction.PutAway) }
+                }
+                Box {
+                    ToolbarIconButton(L("Ajouter"), "plus", prominent = true, enabled = !isSaving && working == null) { addMenu = true }
+                    MenuEntries(addChoices, addMenu) { addMenu = false }
+                }
+            },
+        )
     }
 
     val dismiss = { sheet = null }
     when (sheet) {
-        ReviewSheet.IDENTITY -> ScanIdentitySheet(book, dismiss) { draft = draft.applying(it) }
+        ReviewSheet.IDENTITY -> ScanIdentitySheet(book, dismiss) { correction ->
+            val corrected = draft.applying(correction)
+            if (corrected.title != draft.title || corrected.authors != draft.authors) edits.ratingCleared = true
+            draft = corrected
+        }
         ReviewSheet.GENRE -> GenreEditSheet(book, loadSubgenres, dismiss) { correction ->
             draft = draft.applying(correction)
             null
@@ -491,82 +487,18 @@ private fun formatValue(book: Book): String =
     if (book.format == BookFormat.AUDIOBOOK || book.media.isEmpty()) book.format.label
     else "${book.format.label} · ${BookMedium.label(book.media).lowercase()}"
 
-/** What saving a book the reader already keeps does with their copy. */
-sealed interface OwnedCopyFate {
-    /** It joins the copy, which gains these media: paper or screen, one book. */
-    data class Joins(val media: List<BookMedium>) : OwnedCopyFate
-
-    /** The very edition scanned again, the same ISBN: it joins the copy and adds nothing. */
-    data object SameEdition : OwnedCopyFate
-
-    /** It lands beside the copy, a second edition kept on purpose. */
-    data object SecondCopy : OwnedCopyFate
-}
-
-/**
- * What saving does with the copy the reader already keeps, as the server decides it: read rather
- * than heard, in the same language and volume wherever both say, the book joins that copy when it
- * brings a medium the copy lacks, or when it is the very edition, the same ISBN on both. Otherwise
- * saving shelves a second copy, a second edition kept on purpose.
- */
-internal fun ownedCopyFate(draft: BookDraft, copy: Book): OwnedCopyFate {
-    if (draft.format == BookFormat.AUDIOBOOK || copy.format == BookFormat.AUDIOBOOK) return OwnedCopyFate.SecondCopy
-    val language = draft.language
-    val heldLanguage = copy.language
-    if (language != null && heldLanguage != null && language != heldLanguage) return OwnedCopyFate.SecondCopy
-    val volume = draft.series?.volume
-    val heldVolume = copy.series?.volume
-    if (volume != null && heldVolume != null && volume != heldVolume) return OwnedCopyFate.SecondCopy
-    val media = draft.media.filter { it !in copy.media }
-    if (media.isNotEmpty()) return OwnedCopyFate.Joins(media)
-    if (draft.isbn13 != null && draft.isbn13 == copy.isbn13) return OwnedCopyFate.SameEdition
-    return OwnedCopyFate.SecondCopy
-}
-
-/** "Ajouter" and its chevron, its symbol giving way to the working ring while its work is under way. */
+/** "Ajouter", its symbol giving way to the working ring while its work is under way. */
 @Composable
-private fun AddLabel(isWorking: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun AddLabel(isWorking: Boolean, fill: ActionFill) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             if (rememberWorkingShown(isWorking)) {
-                WorkingRing(size = 18.dp, color = actionForeground(ActionFill.WHITE))
+                WorkingRing(size = 18.dp, color = actionForeground(fill))
             } else {
-                Icon(Symbol("plus"), null, Modifier.size(18.dp), tint = actionForeground(ActionFill.WHITE))
+                Icon(Symbol("plus"), null, Modifier.size(20.dp), tint = actionForeground(fill))
             }
         }
-        Text(L("Ajouter"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = actionForeground(ActionFill.WHITE), maxLines = 1)
-        Icon(Symbol("chevron.down"), null, Modifier.size(12.dp), tint = actionForeground(ActionFill.WHITE))
-    }
-}
-
-/**
- * The reader already keeps this book, opening their copy: a warning when saving would shelve a
- * second one, a note when it joins the copy — on another medium, or as the very edition scanned
- * again.
- */
-@Composable
-private fun OwnedCopyBlock(copy: Book, fate: OwnedCopyFate, onOpen: () -> Unit) {
-    val colors = Shiori.colors
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.secondaryGroupedBackground).plainClickable(onClick = onOpen).padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(Symbol(if (fate == OwnedCopyFate.SecondCopy) "exclamationmark.triangle.fill" else "link"), null, Modifier.size(20.dp), tint = colors.label)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(L("Déjà dans votre bibliothèque"), style = Shiori.type.headline, color = colors.label)
-            Text("${copy.title} · ${copy.status.label}", style = Shiori.type.subheadline, color = colors.secondaryLabel, maxLines = 1)
-            Text(
-                when (fate) {
-                    is OwnedCopyFate.Joins -> L("Il rejoindra votre fiche, désormais en %@. Un seul livre, quel que soit le support.", BookMedium.label(copy.media + fate.media))
-                    OwnedCopyFate.SameEdition -> L("Même édition : il rejoindra votre fiche.")
-                    OwnedCopyFate.SecondCopy -> L("Vous pouvez l'ajouter une seconde fois, pour une autre édition par exemple.")
-                },
-                style = Shiori.type.footnote,
-                color = colors.secondaryLabel,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = colors.tertiaryLabel)
+        Text(L("Ajouter"), style = Shiori.type.headline, color = actionForeground(fill), maxLines = 1)
     }
 }
 
@@ -641,11 +573,11 @@ fun ScanIdentitySheet(book: Book, onDismiss: () -> Unit, onSave: (BookCorrection
 @Composable
 private fun ScanReviewPagePreview() = PreviewSurface {
     ScanReviewPage(
-        DebugFixtures.reviewDraft,
-        ownedCopy = null,
+        remember { ScanReviewEdits(DebugFixtures.reviewDraft) },
+        ownedCopy = BookFixtures.previewFromShelf,
         isSaving = false,
         awaitable = listOf(ReleaseFormat.AUDIOBOOK),
-        wanted = listOf(ReleaseFormat.AUDIOBOOK),
+        wanted = listOf(WishlistEntry.OfWish(WishlistFixtures.wishes[0])),
         loadSubgenres = { emptyList() },
         loadVocabulary = { null },
         sagaVolumes = listOf(

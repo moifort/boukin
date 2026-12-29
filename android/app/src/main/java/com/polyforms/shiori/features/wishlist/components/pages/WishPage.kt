@@ -59,7 +59,7 @@ fun WishPage(
         isAlerted = false,
         onToggleBell = {},
         isDescribing = isDescribing,
-        state = BookState(wish.originLine, SystemTint.GRAY),
+        state = wish.originLine?.let { BookState(it, SystemTint.GRAY) },
         isOut = true,
         isAdded = false,
         sagaName = shown.series?.name,

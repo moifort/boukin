@@ -117,6 +117,7 @@ const noPageCount = books.filter((b) => !audio(b) && !b.pageCount)
 const noDuration = books.filter((b) => audio(b) && !b.durationMinutes)
 const noLanguage = books.filter((b) => !b.language)
 const noGenre = books.filter((b) => !b.genre)
+const noPublicRating = books.filter((b) => !b.publicRating)
 
 // Duplicates for one reader. Paper and screen are one record by design, so media is not part of
 // the key; a recording is its own record, so audio and text are told apart.
@@ -193,6 +194,7 @@ const report = {
   noDuration: finding(noDuration),
   noLanguage: finding(noLanguage),
   noGenre: finding(noGenre),
+  noPublicRating: finding(noPublicRating),
   duplicates: { count: duplicates.length, groups: duplicates },
   missingCatalogue: finding(missingCatalogue),
   catalogueMissed: finding(catalogueMissed),

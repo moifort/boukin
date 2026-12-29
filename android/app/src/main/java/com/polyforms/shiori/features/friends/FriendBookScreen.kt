@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.friends
 
+import kotlinx.coroutines.MainScope
+import com.polyforms.shiori.shared.components.molecules.PutAwayToolbarItem
+import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
@@ -282,9 +285,10 @@ fun FriendBookScreen(
     client: FriendsClient = FriendsClient.live,
     /** The cover that was tapped, as the friend's list holds it: the hero stands on it while the book comes. */
     seed: Book? = null,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: FriendBookViewModel = remember(friendId, bookId) { FriendBookViewModel(friendId, bookId, client, MainScope(), seed) },
 ) {
     val scope = rememberCoroutineScope()
-    val viewModel = remember(friendId, bookId) { FriendBookViewModel(friendId, bookId, client, scope, seed) }
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.load() }
     LaunchedEffect(Unit) { viewModel.loadAudio() }
@@ -295,11 +299,17 @@ fun FriendBookScreen(
         viewModel.load()
         viewModel.loadAudio()
         viewModel.loadOffer()
+        viewModel.loadSagaVolumes()
     }
     // Once the book names its saga, the cache's or the server's.
     LaunchedEffect(viewModel.entry?.book?.series?.id) { viewModel.loadSagaVolumes() }
 
     DiscoveryTipHost(if (viewModel.isPartial) emptyList() else listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD), Modifier.background(Shiori.colors.groupedBackground)) {
+        PutsAway(
+            "friend-$friendId-$bookId",
+            viewModel.entry?.book,
+            page = { FriendBookScreen(friendId, bookId, friendName, onAdded, isRecommended, client, viewModel = viewModel) },
+        ) {
         var choosing by remember(bookId) { mutableStateOf(false) }
         val entry = viewModel.entry
         if (choosing && entry != null) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
@@ -350,6 +360,7 @@ fun FriendBookScreen(
         // Whose book it is, in the bar beside Back rather than over the cover: the bar's own glass,
         // at its buttons' height.
         ScreenBar {
+            PutAwayToolbarItem()
             entry?.let { shown ->
                 if (!viewModel.isPartial) com.polyforms.shiori.features.discover.components.organisms.UnownedBookActionsMenu(
                     onChooseCover = { choosing = true }, book = shown.book, place = com.polyforms.shiori.features.book.ReportPlace.FRIEND,
@@ -359,6 +370,7 @@ fun FriendBookScreen(
                     navigator.push { FriendScreen(friendId, friendName, shown.ownerAvatar) }
                 }
             }
+        }
         }
     }
     viewModel.addFailed?.let { ShioriAlert(L("Ajout impossible"), it, onDismiss = { viewModel.addFailed = null }) }

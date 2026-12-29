@@ -178,7 +178,7 @@ struct UnownedBookPage: View {
             }
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
-        .scrollEdgeEffectHidden(true, for: .top)
+        .heroBarEdge()
         .background(Color(.systemGroupedBackground))
         .generatingPill(isDescribing)
         .navigationBarTitleDisplayMode(.inline)
@@ -188,6 +188,7 @@ struct UnownedBookPage: View {
                     ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onClose)
                 }
             }
+            PutAwayToolbarItem()
             // Always there: « Signaler une erreur » holds for every book page.
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(
@@ -230,7 +231,6 @@ struct UnownedBookPage: View {
             stateTag: stateTag,
             publisherTag: publisherTag,
             storeTag: isUnsoldRecording && storeAnswer == .answered ? String(localized: "Pas sur Audible") : nil,
-            isOnWishlist: awaited != nil && !isTaken,
             showsLength: false,
             releaseDate: shownDay,
             countdown: isUpcoming ? releaseDate.flatMap { ReleaseDateText.countdown($0) } : nil

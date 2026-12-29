@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, mock, setSystemTime, test } from 'bun:test'
 import { answerOf } from '~/system/gemini/json-answer'
 import { SpendCapReached } from '~/system/gemini/spend-cap'
+import type { SubscriberGateContext } from '~/system/subscriber-gate'
 
 // The month's grounded calls are counted in Firestore; a unit test counts none.
 mock.module('~/system/gemini/repository', () => ({
@@ -388,31 +389,41 @@ describe('a call Google could not serve', () => {
   })
 })
 
-describe('a call made inside a request whose caller holds no Premium', () => {
+describe('a call made inside a request the gate refuses', () => {
   const globals = globalThis as { useEvent?: () => unknown }
   afterEach(() => {
     delete globals.useEvent
   })
 
-  test('is refused before anything is sent, an ungrounded step too', async () => {
-    globals.useEvent = () => ({ context: { _isSubscriber: async () => false } })
-    const sent: unknown[] = []
-    const realFetch = globalThis.fetch
-    globalThis.fetch = (async (...args: unknown[]) => {
-      sent.push(args)
-      throw new Error('no network in a unit test')
-    }) as unknown as typeof fetch
-    try {
-      const refusal = await generate({
-        step: 'kindle-titles',
-        parts: [{ text: 'Dune' }],
-        responseSchema: {},
-      }).catch((error) => error)
-      const { isSubscriptionRequired } = await import('~/system/subscriber-gate')
-      expect(isSubscriptionRequired(refusal)).toBe(true)
-      expect(sent).toEqual([])
-    } finally {
-      globalThis.fetch = realFetch
-    }
-  })
+  test.each([
+    ['without Premium', { _isSubscriber: async () => false }],
+    ['from a test account', { _isSubscriber: async () => true, _isTestAccount: true }],
+    [
+      'once the day’s calls are spent',
+      { _isSubscriber: async () => true, _takePaidCall: async () => false },
+    ],
+  ] as [string, SubscriberGateContext][])(
+    '%s, sends nothing, an ungrounded step too',
+    async (_, context) => {
+      globals.useEvent = () => ({ context })
+      const sent: unknown[] = []
+      const realFetch = globalThis.fetch
+      globalThis.fetch = (async (...args: unknown[]) => {
+        sent.push(args)
+        throw new Error('no network in a unit test')
+      }) as unknown as typeof fetch
+      try {
+        const refusal = await generate({
+          step: 'kindle-titles',
+          parts: [{ text: 'Dune' }],
+          responseSchema: {},
+        }).catch((error) => error)
+        const { isSubscriptionRequired } = await import('~/system/subscriber-gate')
+        expect(isSubscriptionRequired(refusal)).toBe(true)
+        expect(sent).toEqual([])
+      } finally {
+        globalThis.fetch = realFetch
+      }
+    },
+  )
 })

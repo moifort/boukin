@@ -30,7 +30,7 @@
 #              | settings-blocked | settings-not-asked | notifications | notifications-blocked | notifications-not-asked | settings-free | settings-audible-only | settings-exporting | settings-export-failed | settings-export-empty | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress
 #              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
 #              | onboarding-audible-connected | onboarding-audible-failed | onboarding-amazon
-#              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended
+#              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended | wish | wish-discovery
 #              | pile | pile-books | pile-series | agenda | news-full | news-no-favorites | news-series-headline | suggestion | awaited-series | awaited-recommended | awaited-unsold | awaited-on-sale | awaited-preorder | series-undated
 #              | announced-volume-out | announced-volume-out-audio
 #              | announced-by-publisher | announced-by-publisher-long | announced-by-platform
@@ -87,7 +87,7 @@ screen_flag() {
       | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
       | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
       | onboarding-audible-failed | onboarding-amazon \
-      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended | influencer | influencer-pending | influencers | influencers-az | influencers-loved | influencers-loved-empty | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-no-favorites | news-series-headline | suggestion \
+      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended | wish | wish-discovery | influencer | influencer-pending | influencers | influencers-az | influencers-loved | influencers-loved-empty | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-no-favorites | news-series-headline | suggestion \
       | awaited-series | awaited-recommended | awaited-unsold | awaited-on-sale | awaited-preorder | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | announced-by-publisher | announced-by-publisher-long | announced-by-platform | statistics | statistics-first | genres | genres-first | genre | genre-popular | genre-pile | friend-page | friend-page-invite | friend-page-invited | friend-page-year | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
       | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
       | data-report | data-report-other | data-report-sent \
@@ -269,16 +269,21 @@ files_json=$(mktemp)
 xcrun devicectl device info files -q --device "$DEVICE_ID" \
   --domain-type appDataContainer --domain-identifier "$BUNDLE_ID" \
   --subdirectory "$COVERS_ON_DEVICE" -j "$files_json" >/dev/null 2>&1 || true
-on_device=$(bun -e '
+# By name, not by count: another branch's covers may stand on the phone, and hide
+# that this one's are missing.
+on_mac=$(find docs/screenshots/covers -name '*.jpg' | wc -l | tr -d ' ')
+missing=$(find docs/screenshots/covers -name '*.jpg' | bun -e '
+  const names = (await Bun.stdin.text()).trim().split("\n")
+  let held = []
   try {
-    const { result } = JSON.parse(await Bun.file(process.argv[1]).text())
-    console.log((result.files ?? []).filter((f) => f.name?.endsWith(".jpg") || f.relativePath?.endsWith(".jpg")).length)
-  } catch { console.log(0) }
+    held = JSON.parse(await Bun.file(process.argv[1]).text()).result.files ?? []
+  } catch {}
+  const known = new Set(held.map((file) => file.relativePath ?? file.name))
+  console.log(names.filter((name) => !known.has(name.replace("docs/screenshots/covers/", ""))).length)
 ' "$files_json")
 rm -f "$files_json"
-on_mac=$(find docs/screenshots/covers -name '*.jpg' | wc -l | tr -d ' ')
-if [ "$on_device" -lt "$on_mac" ]; then
-  step "Copying the showcase covers ($on_mac files)"
+if [ "$missing" -gt 0 ]; then
+  step "Copying the showcase covers ($on_mac files, $missing missing)"
   t=$(date +%s)
   xcrun devicectl device copy to -q --device "$DEVICE_ID" \
     --domain-type appDataContainer --domain-identifier "$BUNDLE_ID" \

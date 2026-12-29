@@ -30,7 +30,7 @@ enum BookAPI {
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.BookPublicRatingQuery(id: bookId)
         )
-        return data.bookPublicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+        return data.bookPublicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) }
     }
 
     /// What readers make of any book, named by its title, first author and
@@ -50,7 +50,7 @@ enum BookAPI {
                 format: .some(LibraryAPI.graphQLFormat(book.format))
             )
         )
-        return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+        return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) }
     }
 
     /// What the reader's friends said of the story this book tells, and the
@@ -504,6 +504,11 @@ struct BookDraft {
     /// The network the shared screenshot was posted on, drawn beside whoever
     /// posted it. Never sent: the server read it and kept it with the account.
     var recommendedOn: SocialPlatform?
+    /// Where the scan was shared from: the network its screenshot was posted
+    /// on, whoever is then said to recommend it, `other` for anything else
+    /// shared to the app. Nil for a cover photographed. Kept on the wish or
+    /// the edition awaited, whose cover says it.
+    var sharedOn: SocialPlatform?
     /// What readers make of the book, as the scan found it: shown on the
     /// review, never sent — the server writes the rating it keeps.
     var communityRating: CommunityRating?

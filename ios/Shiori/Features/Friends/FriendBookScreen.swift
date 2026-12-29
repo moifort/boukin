@@ -47,6 +47,24 @@ struct FriendBookScreen: View {
         _viewModel = State(initialValue: FriendBookViewModel(friendId: friendId, bookId: bookId, seed: seed, client: client))
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        friendName = page.friendName
+        onAdded = page.onAdded
+        isRecommended = page.isRecommended
+        _viewModel = State(initialValue: page.viewModel)
+        _drawnCover = State(initialValue: page.drawnCover)
+    }
+
+    /// The friend's book under the cover picked here.
+    private var shown: Book? {
+        var book = viewModel.entry?.book
+        if let drawnCover { book?.coverURL = drawnCover }
+        return book
+    }
+
     var body: some View {
         // A ZStack: a Group would run the loads again once the page replaced the spinner.
         ZStack {
@@ -102,6 +120,7 @@ struct FriendBookScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .putsAway("friend-\(viewModel.friendId)-\(viewModel.bookId)", cover: shown) { Self(asItStands: self) }
         .editionCoverPicker(
             isPresented: $choosesCover,
             book: viewModel.entry?.book ?? Book(id: "", title: "", authors: [], status: .toRead),
@@ -119,6 +138,7 @@ struct FriendBookScreen: View {
             await viewModel.load()
             await viewModel.loadAudio()
             await viewModel.loadOffer()
+            await viewModel.loadSagaVolumes()
         }
         // Offered as Découvrir offers a friend's loved author: the reader may
         // hold nothing of theirs, and the page then lists it all to add.

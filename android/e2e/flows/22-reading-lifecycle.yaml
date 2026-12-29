@@ -99,7 +99,8 @@ name: Lecture suivie, terminée, abandonnée
 - assertVisible:
     text: ${output.readAfter}
     above: "LUS EN .*"
-# The Statistics hero counts the same year, the finished book among the year's covers.
+# The Statistics hero counts the same year, the finished book among the year's covers
+# once they are enlarged.
 - tapOn: "LUS EN .*"
 - extendedWaitUntil:
     visible: "STATISTIQUES"
@@ -110,6 +111,11 @@ name: Lecture suivie, terminée, abandonnée
 - assertVisible:
     text: ${output.readAfter}
     leftOf: "livres? lus? en .*"
+- evalScript: ${output.thisYear = String(new Date().getFullYear())}
+- runFlow:
+    file: common/enlarge-year.yaml
+    env:
+      YEAR: "${output.thisYear}"
 - scrollUntilVisible:
     element: "Bel-Ami.*"
     direction: DOWN

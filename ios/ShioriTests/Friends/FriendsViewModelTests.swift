@@ -56,6 +56,73 @@ struct FriendShelfListModelTests {
         #expect(model.rows.map(\.id) == Self.books.map(\.id))
     }
 
+    @Test func aReloadKeepsThePagesLoaded() async {
+        let asked = Calls()
+        let model = FriendShelfListModel<FriendBook>(ownedFlag: \.inLibrary)
+        await model.load(query: "all-all", fetch: Self.paged)
+        await model.loadMore(fetch: Self.paged)
+
+        let picked = URL(string: "https://covers.example/picked.jpg")
+        let redrawn = Self.books.map { row in
+            var row = row
+            row.book.coverURL = picked
+            return row
+        }
+        await model.reload(query: "all-all") { after in
+            asked.record(after ?? "nil")
+            return after == nil ? (Array(redrawn.prefix(3)), true) : (Array(redrawn.dropFirst(3)), false)
+        }
+
+        #expect(asked.all == ["nil", Self.books[2].id])
+        #expect(model.rows.map(\.id) == Self.books.map(\.id))
+        #expect(model.rows.allSatisfy { $0.book.coverURL == picked })
+        #expect(!model.hasMore)
+    }
+
+    @Test func aReloadStopsOnAPageThatBringsNothingNew() async {
+        let asked = Calls()
+        let model = FriendShelfListModel<FriendBook>(ownedFlag: \.inLibrary)
+        await model.load(query: "all-all", fetch: Self.paged)
+        await model.loadMore(fetch: Self.paged)
+
+        let first = Array(Self.books.prefix(3))
+        await model.reload(query: "all-all") { after in
+            asked.record(after ?? "nil")
+            return (first, true)
+        }
+
+        #expect(asked.all.count == 2)
+        #expect(model.rows.map(\.id) == first.map(\.id))
+    }
+
+    @Test func aBookTakenDuringAReloadStaysTaken() async {
+        let asked = Calls()
+        let model = FriendShelfListModel<FriendBook>(ownedFlag: \.inLibrary)
+        await model.load(query: "all-all", fetch: Self.paged)
+        let id = Self.books[0].id
+        let untaken = Self.books.prefix(3).map { row in
+            var row = row
+            row.inLibrary = false
+            return row
+        }
+
+        await model.reload(query: "all-all") { _ in
+            asked.record("page")
+            // Taken while the first answer was on its way: the server says so
+            // from the second one on.
+            guard asked.all.count == 1 else {
+                var rows = untaken
+                rows[0].inLibrary = true
+                return (rows, true)
+            }
+            await model.markOwned(id)
+            return (untaken, true)
+        }
+
+        #expect(asked.all.count == 2)
+        #expect(model.rows.first?.inLibrary == true)
+    }
+
     @Test func anotherQueryOnAppearAsksTheServer() async {
         let model = FriendShelfListModel<FriendBook>(ownedFlag: \.inLibrary)
         await model.loadOnAppear(query: "all-all", fetch: Self.paged)

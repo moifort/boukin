@@ -28,16 +28,17 @@ import { AMAZON_FR_ASSOCIATE_TAG, AMAZON_STORES } from '~/domain/shared/amazon-s
 import type { Language } from '~/domain/shared/language'
 import { dayMinus, lastDayOf } from '~/domain/shared/release-date'
 import type { BookTitle, PersonName, UserId } from '~/domain/shared/types'
-import type { Wish, WishOriginKind } from '~/domain/wish/types'
+import type { Wish, WishOrigin } from '~/domain/wish/types'
 import { slugify } from '~/utils/slug'
 
 /** How often the web is searched again for an edition awaited and not yet out
  *  or confirmed: every two weeks, as the saga watch did until 2026-10-20. */
 const EDITION_WATCH_EVERY_MS = 14 * 86_400_000
 
-/** How many editions one reader may await: each one is a grounded call every
- *  two weeks. */
-export const MAX_AWAITED = 100
+/** How many editions not out yet the web is searched for on one reader's
+ *  behalf: each one is a grounded call every two weeks. A reader awaits as many
+ *  as they like; the ones past it wait for room, unsearched. */
+export const MAX_SEARCHED = 100
 
 /** How late an alert may still go out for an edition the morning pass missed:
  *  one already out when its two-weekly look finds it, a week of margin on top. */
@@ -64,6 +65,16 @@ export const wantedFormatsOf = (
   return (['book', 'audiobook'] as const).filter((format) => formats.has(format))
 }
 
+/** Where a book on no shelf is awaited from: as a wish's origin, its label kept
+ *  with the source. */
+export type AwaitOrigin = Pick<WishOrigin, 'kind' | 'sharedOn'>
+
+/** What an awaited edition keeps of it. */
+export const awaitedFrom = (origin?: AwaitOrigin): Pick<AwaitedEdition, 'origin' | 'sharedOn'> => ({
+  ...(origin ? { origin: origin.kind } : {}),
+  ...(origin?.sharedOn ? { sharedOn: origin.sharedOn } : {}),
+})
+
 /** The edition a book awaited again turns into: the one awaited, brought to
  *  the top of the wishlist on the day it was asked again and credited to
  *  where it came from this time — the friend whose book it is, or whom a
@@ -73,7 +84,7 @@ export const reawaitedOf = (
   known: AwaitedEdition,
   source: AwaitedSource,
   now: Date,
-  origin?: WishOriginKind,
+  origin?: AwaitOrigin,
 ): AwaitedEdition => {
   const {
     bookId: _bookId,
@@ -82,12 +93,12 @@ export const reawaitedOf = (
     recommenderName: _recommenderName,
     ...kept
   } = known.source
-  const { origin: _origin, ...rest } = known
+  const { origin: _origin, sharedOn: _sharedOn, ...rest } = known
   return {
     ...rest,
     source: { ...kept, ...source },
     awaitedAt: now,
-    ...(origin ? { origin } : {}),
+    ...awaitedFrom(origin),
   }
 }
 
@@ -192,6 +203,16 @@ export const watchedOnAudible = (watch: EditionWatch, today: string): EditionWat
   found: foundOnAudible(watch.found, watch.format, today),
 })
 
+/** A compact watch summary as a reader who wants Audible alone is shown it. */
+export const watchSummaryOnAudible = (
+  watch: Pick<EditionWatch, 'checkedAt' | 'found' | 'foundAt'>,
+  format: ReleaseFormat,
+  today: string,
+): Pick<EditionWatch, 'checkedAt' | 'found' | 'foundAt'> => ({
+  ...watch,
+  found: foundOnAudible(watch.found, format, today),
+})
+
 /** A release as a reader who wants Audible alone is shown it: see
  *  `foundOnAudible`. Applied to the view, once its description was judged by
  *  the day the recording came out. */
@@ -205,7 +226,7 @@ export const releaseOnAudible = (view: ReleaseView, today: string): ReleaseView 
 /** The recording a reader may wish for: none out elsewhere alone for the one
  *  who wants Audible alone, who awaits it instead. */
 export const recordingToWishFor = (
-  watch: EditionWatch | undefined,
+  watch: Pick<EditionWatch, 'found' | 'format'> | undefined,
   audibleOnly: boolean,
   today: string,
 ): FoundEdition | undefined =>
@@ -430,6 +451,31 @@ export const isNoLongerAwaited = (
   books: Parameters<typeof isHeld>[2],
   today: string,
 ): boolean => view.found?.date !== today && isHeld(view, view.found, books)
+
+/** The editions of one reader the web is not searched for yet, `MAX_SEARCHED`
+ *  others being searched already. An edition out takes no room and never waits
+ *  for any. The ones looked up already keep theirs, so a new await never stops
+ *  a search under way; then the first awaited goes first, as an edition comes
+ *  out or is no longer awaited. */
+export const waitingForRoomOf = (
+  editions: readonly Pick<AwaitedEdition, 'id' | 'watchKey' | 'format' | 'awaitedAt'>[],
+  watches: ReadonlyMap<string, Pick<EditionWatch, 'checkedAt' | 'found'>>,
+  today: string,
+): Set<AwaitedEdition['id']> =>
+  new Set(
+    editions
+      .filter(
+        ({ watchKey, format }) =>
+          stateOf(watches.get(watchKey)?.found, format, today) !== 'available',
+      )
+      .sort(
+        (left, right) =>
+          Number(watches.has(right.watchKey)) - Number(watches.has(left.watchKey)) ||
+          left.awaitedAt.getTime() - right.awaitedAt.getTime(),
+      )
+      .slice(MAX_SEARCHED)
+      .map(({ id }) => id),
+  )
 
 /** The watches the hourly pass looks up: the ones never looked up first, then
  *  the ones two weeks old, each once however many readers await it. An edition

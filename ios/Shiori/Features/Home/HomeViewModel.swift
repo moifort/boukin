@@ -728,7 +728,7 @@ final class HomeViewModel {
             case let .add(format, hidden):
                 booksAdded[suggestion.id] = try await client.addBook(suggestion.shelfDraft(status: .toRead).taken(as: format, .toRead, hidden: hidden))
             case let .await(format):
-                awaitedIds[suggestion.id, default: [:]][format] = try await client.awaitEdition(suggestion.draft, format)
+                awaitedIds[suggestion.id, default: [:]][format] = try await client.awaitEdition(suggestion.awaitedDraft, format)
             case let .alreadyRead(format, hidden):
                 booksRead[suggestion.id] = try await client.addBook(suggestion.shelfDraft(status: .read).taken(as: format, .read, hidden: hidden))
             case let .wish(format):

@@ -593,22 +593,6 @@
         }
       }
     },
-    "%@ · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$@"
-          }
-        }
-      }
-    },
     "%@ · Tome %lld" : {
       "localizations" : {
         "en" : {
@@ -2613,38 +2597,6 @@
         }
       }
     },
-    "Ajouté à la bibliothèque" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Added to library"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouté à la bibliothèque"
-          }
-        }
-      }
-    },
-    "Ajouté à la liste d'envies" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Added to wishlist"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouté à la liste d'envies"
-          }
-        }
-      }
-    },
     "Ajouté à vos livres lus" : {
       "localizations" : {
         "en" : {
@@ -2705,6 +2657,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajoutés"
+          }
+        }
+      }
+    },
+    "Ajout…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajout…"
           }
         }
       }
@@ -7045,6 +7013,38 @@
         }
       }
     },
+    "Dans la bibliothèque" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the library"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la bibliothèque"
+          }
+        }
+      }
+    },
+    "Dans la liste d'envies" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the wishlist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la liste d'envies"
+          }
+        }
+      }
+    },
     "Dans la pile de %@" : {
       "localizations" : {
         "en" : {
@@ -7365,6 +7365,22 @@
         }
       }
     },
+    "Depuis aujourd'hui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since today"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis aujourd'hui"
+          }
+        }
+      }
+    },
     "Depuis hier" : {
       "localizations" : {
         "en" : {
@@ -7377,6 +7393,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depuis hier"
+          }
+        }
+      }
+    },
+    "Depuis le %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis le %@"
           }
         }
       }
@@ -7569,6 +7601,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dites-nous ce qui ne va pas"
+          }
+        }
+      }
+    },
+    "Document" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nonfiction"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document"
           }
         }
       }
@@ -8613,6 +8661,22 @@
         }
       }
     },
+    "Fantasy jeunesse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YA fantasy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fantasy jeunesse"
+          }
+        }
+      }
+    },
     "Favori" : {
       "localizations" : {
         "en" : {
@@ -9609,22 +9673,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Idées cadeaux"
-          }
-        }
-      }
-    },
-    "Il rejoindra votre fiche, désormais en %@. Un seul livre, quel que soit le support." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It will join your record, now in %@. One book, whatever the medium."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il rejoindra votre fiche, désormais en %@. Un seul livre, quel que soit le support."
           }
         }
       }
@@ -11481,6 +11529,22 @@
         }
       }
     },
+    "Le numérique rejoindra cette fiche." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The digital copy will join this page."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le numérique rejoindra cette fiche."
+          }
+        }
+      }
+    },
     "Le numéro de hors-série doit être un nombre entre 1 et 200." : {
       "localizations" : {
         "en" : {
@@ -11493,6 +11557,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le numéro de hors-série doit être un nombre entre 1 et 200."
+          }
+        }
+      }
+    },
+    "Le papier rejoindra cette fiche." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The print copy will join this page."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le papier rejoindra cette fiche."
           }
         }
       }
@@ -12325,38 +12405,6 @@
         }
       }
     },
-    "Liste d'envies · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wishlist · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liste d'envies · %@"
-          }
-        }
-      }
-    },
-    "Liste d'envies · conseillé par %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wishlist · recommended by %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liste d'envies · conseillé par %@"
-          }
-        }
-      }
-    },
     "Littérature" : {
       "localizations" : {
         "en" : {
@@ -12657,6 +12705,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lu aujourd'hui"
+          }
+        }
+      }
+    },
+    "Lu en %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read in %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lu en %@"
           }
         }
       }
@@ -13509,6 +13573,22 @@
         }
       }
     },
+    "Mémoires" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mémoires"
+          }
+        }
+      }
+    },
     "Même livre" : {
       "localizations" : {
         "en" : {
@@ -13525,18 +13605,18 @@
         }
       }
     },
-    "Même édition : il rejoindra votre fiche." : {
+    "Même édition, une seule fiche." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Same edition: it will join your book."
+            "value" : "Same edition, a single page."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Même édition : il rejoindra votre fiche."
+            "value" : "Même édition, une seule fiche."
           }
         }
       }
@@ -15141,6 +15221,22 @@
         }
       }
     },
+    "Partagé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagé"
+          }
+        }
+      }
+    },
     "Partenaire Amazon" : {
       "localizations" : {
         "en" : {
@@ -16069,6 +16165,22 @@
         }
       }
     },
+    "Premier roman" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debut novel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premier roman"
+          }
+        }
+      }
+    },
     "Premium" : {
       "localizations" : {
         "en" : {
@@ -16933,6 +17045,22 @@
         }
       }
     },
+    "Recherche…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche…"
+          }
+        }
+      }
+    },
     "Recommandé" : {
       "localizations" : {
         "en" : {
@@ -17605,6 +17733,22 @@
         }
       }
     },
+    "Roman" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiction"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roman"
+          }
+        }
+      }
+    },
     "Roman historique" : {
       "localizations" : {
         "en" : {
@@ -17621,6 +17765,22 @@
         }
       }
     },
+    "Roman jeunesse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YA fiction"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roman jeunesse"
+          }
+        }
+      }
+    },
     "Romance" : {
       "localizations" : {
         "en" : {
@@ -17633,6 +17793,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Romance"
+          }
+        }
+      }
+    },
+    "Romantasy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Romantasy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Romantasy"
           }
         }
       }
@@ -17761,6 +17937,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réduire"
+          }
+        }
+      }
+    },
+    "Réduire la fiche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimize"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réduire la fiche"
           }
         }
       }
@@ -20997,6 +21189,22 @@
         }
       }
     },
+    "Voir la fiche (livre)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir la fiche"
+          }
+        }
+      }
+    },
     "Voir la fiche de %@" : {
       "localizations" : {
         "en" : {
@@ -21873,22 +22081,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous pourrez réessayer depuis les réglages"
-          }
-        }
-      }
-    },
-    "Vous pouvez l'ajouter une seconde fois, pour une autre édition par exemple." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can add it a second time, for another edition for example."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous pouvez l'ajouter une seconde fois, pour une autre édition par exemple."
           }
         }
       }

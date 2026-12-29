@@ -397,17 +397,19 @@ final class SeriesViewModel {
     /// scan, and added with what the catalogue knows when the lookup cannot run.
     /// `hidden`: « Ne pas partager » was ticked, the volume is kept from
     /// friends from its first write.
+    /// Says why it was refused, nil once it is in.
+    @discardableResult
     func add(
         _ volume: Volume, author: String, as format: BookFormat? = nil, status: ReadingStatus = .toRead,
         hidden: Bool = false
-    ) async {
+    ) async -> String? {
         addingTitle = volume.title
         defer { addingTitle = nil }
         let format = format ?? takenFormat
         if format == .audiobook, volume.kind == .main, let number = volume.number,
            let heard = await addHeard(number: number, status: status, hidden: hidden) {
             owned.append(heard)
-            return
+            return nil
         }
         // A saga read on the Kindle goes on being read there.
         let media = owned.first { $0.format != .audiobook }
@@ -440,8 +442,10 @@ final class SeriesViewModel {
             )
         do {
             owned.append(try await client.addBook(draft, lookUp))
+            return nil
         } catch {
             errorMessage = reportError(error)
+            return errorMessage
         }
     }
 

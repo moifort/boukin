@@ -259,6 +259,8 @@ struct NewsOpening: Sendable {
     let yearReleases: [UpcomingRelease]
     let narratorNews: [NarratorNews]
     let awards: [AwardSection]
+    /// What Goodreads' readers voted for, in the server's order.
+    var readersChoice: [AwardWinner] = []
     let discoveries: [Suggestion]
     /// What the wish list rail shows, in its order.
     var wishlistReleases: [UpcomingRelease] = []

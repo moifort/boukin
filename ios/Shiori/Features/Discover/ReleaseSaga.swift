@@ -28,7 +28,8 @@ final class ReleaseSaga {
 
     /// The saga drawn, nil until read and for a book on its own.
     private(set) var series: SeriesMembership?
-    /// Its volumes in order, this book in its own place.
+    /// Its volumes in order, this book in its own place, as it was when the
+    /// row was read: a page draws `volumes(drawing:)`.
     private(set) var volumes: [SeriesStripItem] = []
     /// The cover ringed: this book, or the reader's own copy of it.
     private(set) var currentId = ""
@@ -38,8 +39,18 @@ final class ReleaseSaga {
     private var holder: Book?
     /// This book, when drawn in the row though the reader does not hold it.
     private var placedId: String?
+    /// What the row was read for, to read it again.
+    private var reading: (shown: Book, held: Book?, edition: BookLanguage?)?
 
     var name: String? { series?.name }
+
+    /// The row with this book as its page has it now: the cover just picked
+    /// or described included, the row itself read before.
+    func volumes(drawing shown: Book) -> [SeriesStripItem] {
+        volumes.map { item in
+            if case let .owned(book) = item, book.id == placedId, book.id == shown.id { .owned(shown) } else { item }
+        }
+    }
 
     /// The saga's screen, asked with the saga's name and author: what builds
     /// its catalogue when nobody has yet.
@@ -77,6 +88,7 @@ final class ReleaseSaga {
             volumes = row.volumes
             currentId = row.currentId
             placedId = held == nil ? shown.id : nil
+            reading = (shown, held, edition)
         }
         // A saga nobody catalogued has its catalogue built, then drawn whole.
         let proposal = holder.authors.first.map { SeriesProposal(name: series.name, author: $0) }
@@ -90,6 +102,22 @@ final class ReleaseSaga {
         withAnimation(.snappy) {
             volumes = whole.volumes
             currentId = whole.currentId
+        }
+    }
+
+    /// The row read again after a change: a cover picked on another volume's
+    /// page. The stored catalogue alone, never one built: a change notice, the
+    /// return to the front among them, pays for no model call. A failure keeps
+    /// the row drawn.
+    func refresh() async {
+        guard let series, let reading, !isCataloguing,
+              let read = try? await sagaVolumes(series.id, reading.edition),
+              self.series?.id == series.id, !isCataloguing
+        else { return }
+        let row = reading.held.map { (volumes: read, currentId: $0.id) } ?? Self.row(read, placing: reading.shown)
+        withAnimation(.snappy) {
+            volumes = row.volumes
+            currentId = row.currentId
         }
     }
 

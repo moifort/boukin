@@ -5,6 +5,9 @@ import {
   BookLanguageEnum,
   GenreEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
+import { BookType } from '~/domain/book/infrastructure/graphql/types'
+import type { BookView } from '~/domain/book/types'
+import { SocialPlatformEnum } from '~/domain/influencer/infrastructure/graphql/enums'
 import { builder } from '~/domain/shared/graphql/builder'
 import type { Wish } from '~/domain/wish/types'
 
@@ -74,6 +77,15 @@ export const WishType = builder.objectRef<Wish>('Wish').implement({
       description: 'The friend it was seen at, for a wish from a friend’s shelf.',
       resolve: (wish) => wish.origin.friendId ?? null,
     }),
+    sharedOn: t.field({
+      type: SocialPlatformEnum,
+      nullable: true,
+      description:
+        'For a scan, the network its screenshot was posted on, which the cover says in place ' +
+        'of "scanned"; `OTHER` for a page or an image shared to the app from anywhere else. ' +
+        'Null for a cover the reader photographed, and any other origin.',
+      resolve: (wish) => wish.origin.sharedOn ?? null,
+    }),
     wishedAt: t.field({ type: 'DateTime', resolve: (wish) => wish.wishedAt }),
   }),
 })
@@ -117,6 +129,36 @@ export const WishlistType = builder.objectRef<WishlistView>('Wishlist').implemen
   }),
 })
 
+type DraftHoldingsView = { ownedCopy?: BookView; wish?: Wish; awaited: AwaitedEditionView[] }
+
+export const DraftHoldingsType = builder.objectRef<DraftHoldingsView>('DraftHoldings').implement({
+  description:
+    'What the reader already keeps of a book not added yet, the one a scan proposes: the ' +
+    'copy on their shelf, their wish for it, the editions of it they await. The review ' +
+    'says so and opens each on its own page.',
+  fields: (t) => ({
+    ownedCopy: t.field({
+      type: BookType,
+      nullable: true,
+      description:
+        'The record on the shelf, known as the scan’s `ownedCopy` is: the same title and ' +
+        'first author, or the same ISBN. The earliest when there are several.',
+      resolve: (holdings) => holdings.ownedCopy ?? null,
+    }),
+    wish: t.field({
+      type: WishType,
+      nullable: true,
+      description: 'Their wish for it. Null once the library holds the story.',
+      resolve: (holdings) => holdings.wish ?? null,
+    }),
+    awaited: t.field({
+      type: [AwaitedEditionType],
+      description: 'Its editions awaited in the app’s language, one a format at most.',
+      resolve: (holdings) => holdings.awaited,
+    }),
+  }),
+})
+
 // Declared here rather than on the awaited types, which the wish types build on.
 builder.objectFields(AwaitedEditionType, (t) => ({
   origin: t.field({
@@ -129,5 +171,11 @@ builder.objectFields(AwaitedEditionType, (t) => ({
       'its origin was kept.',
     resolve: (view, _args, { userId }) =>
       view.source.ownerId !== userId ? 'friend' : (view.origin ?? null),
+  }),
+  sharedOn: t.field({
+    type: SocialPlatformEnum,
+    nullable: true,
+    description: 'As a wish’s `sharedOn`: where the scan it was awaited from was shared from.',
+    resolve: (view) => view.sharedOn ?? null,
   }),
 }))
