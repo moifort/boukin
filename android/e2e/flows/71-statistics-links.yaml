@@ -2,6 +2,8 @@
 # a year read enlarges, a cover of it opens its book's page, the year folds back. Reads only.
 appId: ${APP_ID}
 name: Statistiques, pile et livre d'une année
+onFlowComplete:
+  - runFlow: common/forget-bel-ami.yaml
 ---
 # A's pile is empty after the Goodreads import (its "to-read" goes to the wishlist), which greys
 # the pill: Bel-Ami from the free cover scan

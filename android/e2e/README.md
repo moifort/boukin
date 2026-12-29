@@ -258,6 +258,8 @@ android/e2e/remote-adb.sh down                     # give it back
 - Common paths live in `flows/common/` (`open-acotar-series.yaml` opens A's series through its
   author, `sign-out.yaml` and `pick-account.yaml` switch accounts without clearing the app,
   `delete-open-book.yaml` deletes the book whose page is open).
+- A flow that scans Bel-Ami names `common/forget-bel-ami.yaml` in its `onFlowComplete`: stopped
+  halfway, it still leaves the shelf as the next flows expect it.
 - A new flow is added to `flows/config.yaml` by its `name:`, or it does not run.
 - What a test account cannot reach (it is Premium by email: the subscription wall) is captured
   on the debug build's previews, `launchApp` with `arguments: {preview: <name>}` (names in

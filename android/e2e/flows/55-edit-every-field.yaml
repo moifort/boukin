@@ -15,6 +15,8 @@
 # entry folds the keyboard away, which otherwise hides the rows below.
 appId: ${APP_ID}
 name: Fiche modifiée en entier
+onFlowComplete:
+  - runFlow: common/forget-bel-ami.yaml
 ---
 - runFlow: common/home.yaml
 - runFlow: common/scan-bel-ami.yaml
@@ -149,6 +151,8 @@ name: Fiche modifiée en entier
 - extendedWaitUntil:
     visible: "E2E Fondation Empire"
     timeout: 15000
+# No longer Bel-Ami: kept for the later flows, whatever comes next.
+- evalScript: ${output.holdsBelAmi = false}
 - assertVisible: "Isaac Asimov, Frank Herbert"
 - assertVisible: "Note : 4 sur 5"
 - assertVisible: "Lu"
