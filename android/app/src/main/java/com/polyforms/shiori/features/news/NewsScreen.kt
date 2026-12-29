@@ -20,8 +20,6 @@ import com.polyforms.shiori.features.library.LibraryDestinationScreen
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.news.components.pages.NewsAction
 import com.polyforms.shiori.features.news.components.pages.NewsPage
-import com.polyforms.shiori.features.settings.NotificationSettingsScreen
-import com.polyforms.shiori.shared.platform.ShioriSheet
 import com.polyforms.shiori.shared.platform.Navigator
 import com.polyforms.shiori.shared.platform.ReloadsOnDataChange
 import com.polyforms.shiori.shared.platform.ReloadsOnNotice
@@ -52,7 +50,6 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
     val viewModel = remember { NewsViewModel(client, scope) }
     val navigator = currentNavigator
     val router = LocalAppRouter.current
-    var showsAlerts by remember { mutableStateOf(false) }
     // The recording's page acts through this screen's model: its card stays while it is open.
     var openedRecording by remember { mutableStateOf<String?>(null) }
     OnEachVisit(
@@ -93,7 +90,6 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
                 is NewsPersonTarget.Narrator -> navigator.push { NarratorScreen(target.narrator.key, target.narrator.name) }
             }
             is NewsAction.Heart -> viewModel.heart(action.person, action.isHearted)
-            NewsAction.OpenAlerts -> showsAlerts = true
             NewsAction.Refresh -> viewModel.load()
         }
     }
@@ -104,17 +100,8 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
         viewModel.hearted,
         viewModel.isLoading,
         viewModel.errorMessage,
-        viewModel.alertsSilenced,
         handle,
     )
-    if (showsAlerts) {
-        val close = {
-            showsAlerts = false
-            scope.launch { viewModel.loadAlerts() }
-            Unit
-        }
-        ShioriSheet(close) { dismiss -> NotificationSettingsScreen(onClose = dismiss) }
-    }
 }
 
 /**

@@ -31,7 +31,6 @@ class NewsViewModelTest {
         override suspend fun addReleased(draft: BookDraft) = "book-released"
         override suspend fun wishReleased(draft: BookDraft) = onWishReleased(draft)
         override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = "edition-released"
-        override suspend fun alertsSilenced() = false
         override suspend fun deleteBook(id: String) = onDeleteBook(id)
     }
 

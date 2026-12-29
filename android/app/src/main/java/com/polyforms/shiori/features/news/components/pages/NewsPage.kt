@@ -96,7 +96,6 @@ import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.book.CoverBackdrop
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
-import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
 import com.polyforms.shiori.shared.components.atoms.setAsideAnimation
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
@@ -154,7 +153,6 @@ sealed interface NewsAction {
 
     /** A heart given, or taken back, on a portrait of "Auteurs préférés" or "Narrateurs préférés" while they have none. */
     data class Heart(val person: PersonToHeart, val isHearted: Boolean) : NewsAction
-    data object OpenAlerts : NewsAction
     data object Refresh : NewsAction
 }
 
@@ -175,7 +173,6 @@ fun NewsPage(
     hearted: Set<String> = emptySet(),
     isLoading: Boolean,
     errorMessage: String?,
-    alertsSilenced: Boolean,
     onAction: suspend (NewsAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -230,9 +227,7 @@ fun NewsPage(
         // White over the day's first cover colours, as iOS's dark bar; with no cards there is no
         // cover under it, and the title keeps the page's colour so it reads in light mode too.
         val topBar: @Composable () -> Unit = {
-            ScrollAwayBar(L("Découvrir"), bar) {
-                ToolbarIconButton(L("Notifications"), if (alertsSilenced) "bell.slash" else "bell") { act(NewsAction.OpenAlerts) }
-            }
+            ScrollAwayBar(L("Découvrir"), bar)
         }
         if (empty) topBar() else DarkCards(topBar)
     }
@@ -657,31 +652,31 @@ object NewsCardText {
 @Preview(showBackground = true, heightDp = 1800)
 @Composable
 private fun NewsPagePreview() = PreviewSurface(dark = true) {
-    NewsPage(NewsFixtures.agenda(), isLoading = false, errorMessage = null, alertsSilenced = false) {}
+    NewsPage(NewsFixtures.agenda(), isLoading = false, errorMessage = null) {}
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun NewsPageThreeCardsPreview() = PreviewSurface(dark = true) {
-    NewsPage(NewsFixtures.agenda().agendaOnly(3), isLoading = false, errorMessage = null, alertsSilenced = false) {}
+    NewsPage(NewsFixtures.agenda().agendaOnly(3), isLoading = false, errorMessage = null) {}
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun NewsPageEmptyPreview() = PreviewSurface {
-    NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = null, alertsSilenced = false) {}
+    NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = null) {}
 }
 
 @Preview(showBackground = true, heightDp = 900)
 @Composable
 private fun NewsPageNoFavoritePreview() = PreviewSurface(dark = true) {
-    NewsPage(NewsAgenda.empty(), missingFavorites = NewsFixtures.missingFavorites, isLoading = false, errorMessage = null, alertsSilenced = false) {}
+    NewsPage(NewsAgenda.empty(), missingFavorites = NewsFixtures.missingFavorites, isLoading = false, errorMessage = null) {}
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun NewsPageFailedPreview() = PreviewSurface {
-    NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = "Le réseau est indisponible.", alertsSilenced = false) {}
+    NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = "Le réseau est indisponible.") {}
 }
 
 internal fun popularTitle(today: LocalDate = LocalDate.now()): String {

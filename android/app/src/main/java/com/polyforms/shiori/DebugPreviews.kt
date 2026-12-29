@@ -231,7 +231,6 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.news.NewsFixtures.agenda(),
                 isLoading = false,
                 errorMessage = null,
-                alertsSilenced = false,
             ) {}
             "upcoming" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
                 com.polyforms.shiori.features.news.components.pages.UpcomingReleasesPage(com.polyforms.shiori.features.news.NewsFixtures.upcoming) {}

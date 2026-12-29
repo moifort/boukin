@@ -141,8 +141,6 @@ class NewsViewModel(
     val taken: Set<String> get() = wished.shelved
     var awaited by mutableStateOf(emptySet<String>())
         private set
-    var alertsSilenced by mutableStateOf(false)
-        private set
 
     /** The pill chosen; null is "Tout". */
     var format by mutableStateOf<BookFormat?>(null)
@@ -251,11 +249,7 @@ class NewsViewModel(
         val token = generation
         isLoading = !hasLoaded
         isLoadingMore = false
-        // The bell's state is asked alongside the opening rather than after it.
-        val (opening, silenced) = coroutineScope {
-            val silenced = async { client.alertsSilenced() }
-            fetchOpening() to silenced.await()
-        }
+        val opening = fetchOpening()
         if (token != generation) return
         opening.feed.onSuccess {
             events = it.items
@@ -300,7 +294,6 @@ class NewsViewModel(
         hasLoaded = true
         isLoading = false
         if (opening.feed.isSuccess) saveSnapshot()
-        alertsSilenced = silenced
     }
 
     suspend fun loadMore() {
@@ -330,10 +323,6 @@ class NewsViewModel(
         val ids = events.map { it.id }
         val index = ids.indexOf(id)
         if (index >= 0 && index >= ids.size - 8) scope.launch { loadMore() }
-    }
-
-    suspend fun loadAlerts() {
-        alertsSilenced = client.alertsSilenced()
     }
 
     /** The rings keep what they showed until the next visit. */
