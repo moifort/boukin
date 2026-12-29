@@ -8,7 +8,8 @@ settings. Checked against the code on 2026-11-25; change this file with the app.
 | Field | Answer |
 |---|---|
 | App category | Books & Reference |
-| Contact email | thibaut@polyforms.co |
+| Contact email | contact@polyforms.co |
+| Trader status (EU) | Professional, declared on the developer account; confirm it for the app in App content |
 | Website | https://boukin.polyforms.co |
 | Privacy policy | https://boukin.polyforms.co/privacy.html |
 | Account deletion URL | https://boukin.polyforms.co/delete-account.html |
