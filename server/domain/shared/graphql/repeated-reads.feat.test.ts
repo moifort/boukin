@@ -313,9 +313,11 @@ describe('re-opening the most frequent screens', () => {
     // Ask enough read books to reach the 24 read saga volumes behind the 40
     // standalone novels so `seriesRating` actually runs across all twelve sagas.
     const readPage = await measure('LibraryPage', { status: 'READ', limit: 80 })
-    // 1 books page query + 1 series-opinions scan (0 per-book opinion docReads).
-    expect(readPage.docReads).toBe(0)
-    expect(readPage.queryReads).toBe(2)
+    // Both the library page and series opinions hit their warm cross-request
+    // caches validated against the single `users/{reader}` read (0 book queries).
+    expect(readPage.docReads).toBe(1)
+    expect(readPage.queryReads).toBe(0)
+    expect(readPage.queriedDocs).toBe(0)
   })
 
   test('DiscoverSides and MyAuthorsPage also skip the library scan on a second request', async () => {
