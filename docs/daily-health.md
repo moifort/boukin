@@ -76,11 +76,21 @@ export lags several hours: yesterday may be partial, say so.
 - Flag any service whose yesterday cost is > 2× its 7-day daily average, Gemini API > €3 in a
   day, or any new SKU.
 - Gemini: the SKU "Generate content search query gemini 3 paid one" is grounded search
-  (≈ €0.0123 each; 5,000 free per month). Trace a spike with
-  `gcloud logging read --project=shiori-polyforms ... 'textPayload:" searches"'` (each call logs
-  `[scan] ℹ <step>: N in, N out, N thinking, N searches`; logged searches undercount the bill
-  ~4×), grouped by step and hour; `httpRequest.userAgent` / `remoteIp` on `/graphql` tell if one
-  device caused it.
+  (≈ €0.0123 each; 5,000 free per month). Trace a spike by step and hour with the command below;
+  `httpRequest.userAgent` / `remoteIp` on `/graphql` tell if one device caused it.
+- Every model call logs one structured line, `[scan] gemini usage` or `[scan] claude search usage`
+  (the grounded steps past Gemini's free searches), its figures under `jsonPayload`: `step`,
+  `searches`, `inputTokens`, `outputTokens`. Gemini's `searches` undercount the bill ~4×. A day
+  with scans and no line is a broken query, not a free day: say so.
+
+```bash
+gcloud logging read --project=shiori-polyforms --freshness=24h --limit=5000 --format=json \
+  'jsonPayload.searches>=0' |
+  jq -r '.[] | [.timestamp[0:13], .jsonPayload.message, .jsonPayload.step, .jsonPayload.searches] | @tsv' |
+  awk -F'\t' '{ k = $1 FS $2 FS $3; calls[k]++; searches[k] += $4 }
+    END { for (k in calls) print k FS calls[k] FS searches[k] }' | sort
+```
+
 - Gemini is prepaid: if calls answer 402 "prepayment credits are depleted", it is critical —
   report it at the top (only the user can top up).
 

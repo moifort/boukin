@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createLogger, type LogContext, reportToSentry, structuredLine } from '~/system/logger'
 
 const recorded = () => {
@@ -154,5 +156,18 @@ describe('the logger writing', () => {
     logger.error('c')
 
     expect(written).toEqual(['INFO scan a', 'WARNING scan b', 'ERROR scan c'])
+  })
+})
+
+describe('the health guide', () => {
+  const guide = readFileSync(join(import.meta.dir, '../../docs/daily-health.md'), 'utf8')
+
+  // A filter on the wrong field matches nothing, which reads as a day without a paid call.
+  test('looks for the model calls in the fields a production line carries', () => {
+    const line = JSON.parse(structuredLine('INFO', 'scan', 'gemini usage', { searches: 2 }))
+    const filtered = [...guide.matchAll(/'jsonPayload\.(\w+)>=0'/g)].map(([, field]) => field)
+    expect(filtered).toEqual(['searches'])
+    expect(line).toMatchObject({ searches: 2 })
+    expect(guide).not.toContain('textPayload')
   })
 })
