@@ -1,5 +1,5 @@
 /** Facts gathered on 2026-12-28 by the data catch-up pass. Public
- *  bibliographic facts only — no reader, no record id. Read by migration 102
+ *  bibliographic facts only — no reader, no record id. Read by migration 103
  *  alone. */
 
 import type { BookFacts } from '~/system/migration/migrations/056-incomplete-books-completed.data'

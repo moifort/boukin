@@ -124,6 +124,19 @@ struct NewsAgendaTests {
         #expect(agenda.prizes.map(\.id) == ["award-prize"])
     }
 
+    @Test func theReadersVoteOutlivesItsYearInTheServersOrderBarTheDismissed() {
+        let winners = AwardWinner.readersChoicePreviews
+        let nextYear = calendar.date(byAdding: .year, value: 1, to: now)!
+        let agenda = NewsAgenda(
+            released: [], events: [], upcoming: [], suggestions: [], awards: [], readersChoice: winners,
+            dismissed: [NewsCard.award(winners[1]).key], now: nextYear, calendar: calendar
+        )
+
+        #expect(agenda.readersChoice.map(\.id) == [winners[0], winners[2], winners[3]].map { NewsCard.award($0).id })
+        #expect(agenda.prizes.isEmpty)
+        #expect(!agenda.isEmpty)
+    }
+
     @Test func theYearsPrizesAreOnlyThisYearsWinnersBarTheDismissed() {
         func winner(_ id: String, _ year: Int) -> AwardWinner {
             let base = AwardWinner.preview

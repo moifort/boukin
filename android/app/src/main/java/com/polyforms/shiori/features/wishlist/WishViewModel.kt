@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
+import com.polyforms.shiori.features.discover.components.pages.store
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,7 +14,6 @@ import com.polyforms.shiori.features.discover.ReleaseItem
 import com.polyforms.shiori.features.discover.ReleaseSaga
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
-import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
@@ -26,7 +27,7 @@ class WishViewModel(val wish: Wish, private val client: WishlistClient, discover
 
     /** The wish as the list drew it, then as the server described it. */
     val shown: Book get() = describer.release.book("wish-${wish.id}")
-    val storeURL: String? get() = describer.release.storeURL
+    val store: UnownedBookStore? get() = describer.release.store
     val isDescribing: Boolean get() = describer.isDescribing
     val releaseKey: String get() = describer.release.key
 
@@ -46,7 +47,7 @@ class WishViewModel(val wish: Wish, private val client: WishlistClient, discover
     suspend fun loadSaga() = saga.load(shown)
 
     /** Onto the shelf: the wish then goes on its own. Says whether it went. */
-    suspend fun add(status: ReadingStatus): Boolean = act { client.addBook(wish.draft(status)) }
+    suspend fun add(status: ReadingStatus, hidden: Boolean = false): Boolean = act { client.addBook(wish.draft(status).copy(hidden = hidden)) }
 
     /** Off the list. Says whether it went. */
     suspend fun remove(): Boolean = act { client.remove(wish.id) }
@@ -77,7 +78,8 @@ val Wish.release: Release
         coverURL = coverURL,
     )
 
-/** Credit a friend or a named scan, otherwise show the source. */
-val Wish.originLine: String
-    get() = recommendedBy?.let { L("Liste d'envies · conseillé par %@", it) }
-        ?: L("Liste d'envies · %@", originCaption)
+/**
+ * Where it came from, under its author, as its cover is labelled. Null when someone recommended it:
+ * their bubble under "Commentaires" says so.
+ */
+val Wish.originLine: String? get() = if (recommendedBy == null) originCaption else null

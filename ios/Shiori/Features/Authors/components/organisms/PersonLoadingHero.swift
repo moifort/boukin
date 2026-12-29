@@ -30,7 +30,7 @@ struct PersonLoadingHero: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .scrollEdgeEffectHidden(true, for: .top)
+        .heroBarEdge()
         .ignoresSafeArea(edges: .top)
     }
 }

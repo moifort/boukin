@@ -39,6 +39,7 @@ data class SagaDiscovery(
                 state = null,
                 genre = book.genre,
                 ownedCount = ownedCount,
+                openedFormat = book.format,
             ),
             releases = SagaReleases(true, null),
         )

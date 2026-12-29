@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home
 
+import kotlinx.coroutines.CoroutineStart
 import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
 import com.polyforms.shiori.shared.keeping
 import com.polyforms.shiori.features.friends.CopiedStatus
@@ -158,19 +159,23 @@ class HomeViewModel(
             return
         }
         isLoading = true
-        val task = scope.async {
-            do {
-                reloadAsked = false
-                refresh()
-            } while (reloadAsked)
+        // Lazy: known as the load on its way before its first line runs.
+        val task = scope.async(start = CoroutineStart.LAZY) {
+            try {
+                do {
+                    reloadAsked = false
+                    refresh()
+                } while (reloadAsked)
+            } finally {
+                // Cleared here, in one go with the last check: whoever waits on the task may resume
+                // before the one that started it, and the one that started it may leave first.
+                loading = null
+                isLoading = false
+            }
         }
         loading = task
-        try {
-            task.await()
-        } finally {
-            loading = null
-            isLoading = false
-        }
+        task.start()
+        task.await()
     }
 
     private suspend fun refresh() = coroutineScope {
@@ -218,7 +223,7 @@ class HomeViewModel(
         try {
             when (choice) {
                 is RecommendationTake.Add ->
-                    recommendationTakes[recommendation.id] = choice to client.addRecommended(friendId, bookId, choice.status, choice.format)
+                    recommendationTakes[recommendation.id] = choice to client.addRecommended(friendId, bookId, choice.status, choice.format, choice.hidden)
                 is RecommendationTake.Wish ->
                     recommendationTakes[recommendation.id] = choice to client.wishRecommended(friendId, bookId, choice.format)
                 is RecommendationTake.AwaitEdition ->
@@ -260,7 +265,7 @@ class HomeViewModel(
                 val draft = release.draft ?: return false
                 releaseTakes[release.id] = choice to when (choice) {
                     is RecommendationTake.Add ->
-                        client.addBook(draft.taken(choice.format, if (choice.status == CopiedStatus.READ) ReadingStatus.READ else ReadingStatus.TO_READ))
+                        client.addBook(draft.taken(choice.format, if (choice.status == CopiedStatus.READ) ReadingStatus.READ else ReadingStatus.TO_READ, choice.hidden))
                     is RecommendationTake.Wish -> client.wish(draft.wished(choice.format))
                     is RecommendationTake.AwaitEdition -> client.awaitEdition(draft, choice.format)
                 }
@@ -547,9 +552,9 @@ class HomeViewModel(
         hold(suggestion)
         return try {
             when (choice) {
-                is DiscoveryChoice.Add -> booksAdded[suggestion.id] = client.addBook(suggestion.shelfDraft(ReadingStatus.TO_READ).taken(choice.format, ReadingStatus.TO_READ))
-                is DiscoveryChoice.Await -> awaitedIds.getOrPut(suggestion.id) { mutableMapOf() }[choice.format] = client.awaitEdition(suggestion.draft, choice.format)
-                is DiscoveryChoice.AlreadyRead -> booksRead[suggestion.id] = client.addBook(suggestion.shelfDraft(ReadingStatus.READ).taken(choice.format, ReadingStatus.READ))
+                is DiscoveryChoice.Add -> booksAdded[suggestion.id] = client.addBook(suggestion.shelfDraft(ReadingStatus.TO_READ).taken(choice.format, ReadingStatus.TO_READ, choice.hidden))
+                is DiscoveryChoice.Await -> awaitedIds.getOrPut(suggestion.id) { mutableMapOf() }[choice.format] = client.awaitEdition(suggestion.awaitedDraft, choice.format)
+                is DiscoveryChoice.AlreadyRead -> booksRead[suggestion.id] = client.addBook(suggestion.shelfDraft(ReadingStatus.READ).taken(choice.format, ReadingStatus.READ, choice.hidden))
                 is DiscoveryChoice.Wish -> wishIds[suggestion.id] = client.wish(suggestion.shelfDraft(ReadingStatus.TO_READ).wished(choice.format))
                 DiscoveryChoice.Unwish -> {
                     wishIds[suggestion.id]?.let { client.removeWish(it) }

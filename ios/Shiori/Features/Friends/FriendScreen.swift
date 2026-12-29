@@ -24,6 +24,8 @@ struct FriendScreen: View {
     @State private var openFriend: FriendPageDestination?
     @State private var inviteError: String?
     @State private var resentTrigger = 0
+    /// Marks the latest load: an earlier one never lands over it.
+    @State private var generation = 0
 
     /// What the page showed last, its people included.
     private struct Snapshot: Codable, Sendable {
@@ -92,6 +94,8 @@ struct FriendScreen: View {
             }
         }
         .task { await load() }
+        // A cover picked on a page opened from here is drawn on the way back.
+        .reloadsOnWideChange { await load() }
         .sensoryFeedback(.success, trigger: resentTrigger)
         .alert(
             "Invitation non envoyée",
@@ -139,9 +143,11 @@ struct FriendScreen: View {
     }
 
     private func load() async {
+        generation += 1
+        let requested = generation
         // Apart from the page: a failure keeps the rail it showed, or none.
         Task {
-            guard let people = try? await client.friendsOf(friendId) else { return }
+            guard let people = try? await client.friendsOf(friendId), requested == generation else { return }
             withAnimation(.smooth) { friendsOfFriend = people }
             saveSnapshot()
         }
@@ -149,6 +155,7 @@ struct FriendScreen: View {
             async let friends = client.friends()
             async let fetchedStatistics = client.statistics(friendId)
             let (allFriends, newStatistics) = try await (friends, fetchedStatistics)
+            guard requested == generation else { return }
             withAnimation(.smooth) {
                 friend = allFriends.first { $0.userId == friendId }
                 statistics = newStatistics
@@ -159,7 +166,7 @@ struct FriendScreen: View {
             if friend == nil { cache.forget() } else { saveSnapshot() }
             CoverImages.prefetch((newStatistics?.years.prefix(2).flatMap { $0.books.compactMap(\.coverURL) }) ?? [])
         } catch {
-            guard !isCancellation(error) else { return }
+            guard !isCancellation(error), requested == generation else { return }
             // Over the page already drawn, a failure is reported, never shown.
             errorMessage = reportError(error)
             isLoading = false

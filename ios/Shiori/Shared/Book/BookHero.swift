@@ -24,9 +24,6 @@ struct BookHero<Actions: View>: View {
     /// Why nothing sells a recording that is out, in an outlined tag after the
     /// publisher's: "Pas sur Audible".
     var storeTag: String? = nil
-    /// On the reader's wish list: a bookmark and "Liste d'envies" under the
-    /// detail line.
-    var isOnWishlist = false
     /// The reader awaits an edition of it: "Guetté" joins the tags. Off where
     /// the page's own "Guetter" already says what is awaited.
     var isAwaited = false
@@ -339,12 +336,6 @@ struct BookHero<Actions: View>: View {
                         .accessibilityLabel(Text("Dans \(countdown)"))
                         .accessibilityIdentifier("book-countdown")
                 }
-            }
-            if isOnWishlist {
-                WishlistLine(font: .caption)
-                    .foregroundStyle(Color.primary.opacity(0.75))
-                    // As close under the date as the lines above it.
-                    .padding(.top, details.isEmpty && stateTag == nil && countdown == nil ? -8 : -4)
             }
             // Only while the book is under way, or where it was given up: a
             // finished one has nothing left.

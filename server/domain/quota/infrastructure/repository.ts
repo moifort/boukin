@@ -28,7 +28,7 @@ const cacheKey = (userId: UserId, month: QuotaMonth) => `quota:${userId}:${month
 const creditCacheKey = (userId: UserId) => `quota:credit:${userId}`
 
 // Memoized for the request: the scan checks the quota before calling Gemini and
-// records it after, and both must share the same single read.
+// takes it, and both must share the same single read.
 export const findBy = (userId: UserId, month: QuotaMonth): Promise<Quota> =>
   memoizedPerRequest(cacheKey(userId, month), async () => {
     const doc = await quotas().doc(quotaDocId(userId, month)).get()
@@ -64,6 +64,26 @@ export const spendOne = async (
   return debit
 }
 
+// Return one scan to the counter it was taken from. Increments, so a scan spent meanwhile
+// stands.
+export const handBackOne = async (
+  userId: UserId,
+  month: QuotaMonth,
+  debit: ScanDebit,
+): Promise<void> => {
+  const { FieldValue } = await import('firebase-admin/firestore')
+  if (debit.on === 'monthly')
+    await quotas()
+      .doc(quotaDocId(userId, month))
+      .set({ scans: FieldValue.increment(-1) }, { merge: true })
+  if (debit.on === 'credit')
+    await credits()
+      .doc(userId)
+      .set({ scans: FieldValue.increment(1) }, { merge: true })
+  evictFromRequestCache(cacheKey(userId, month))
+  evictFromRequestCache(creditCacheKey(userId))
+}
+
 // The scans the account was granted. Memoized for the same reason as the month's
 // quota: the scan gate reads the balance before calling Gemini and the resolver
 // reads it again to display it, on one read.
@@ -94,10 +114,26 @@ export const topUpCredit = async (
   return credit
 }
 
-// Delete every monthly quota document the account has accrued, and its granted
-// balance (account deletion). One doc per month, so the quotas are queried by
-// userId rather than reconstructing keys; the balance is a single known key.
+// One document per account and per day, never read again once the day is over.
+const dailyCalls = () => db().collection('ai-account-days')
+
+// Count one call of the day and answer how many that makes. The increment lands before the
+// read, so calls made side by side each see themselves and those before them, with no
+// transaction to retry: at most `cap` of them ever read `cap` or less.
+export const countDailyCall = async (userId: UserId, day: string): Promise<number> => {
+  const { FieldValue } = await import('firebase-admin/firestore')
+  const ref = dailyCalls().doc(compositeId(userId, day))
+  await ref.set({ userId, day, calls: FieldValue.increment(1) }, { merge: true })
+  return ((await ref.get()).data()?.calls as number | undefined) ?? 0
+}
+
+// Delete every monthly quota and daily count the account has accrued, and its granted
+// balance (account deletion). One doc per period, so they are queried by userId
+// rather than reconstructing keys; the balance is a single known key.
 export const removeAllByUser = async (userId: UserId): Promise<void> => {
-  await deleteAllOwnedBy(quotas(), userId, [credits().doc(userId)])
+  await Promise.all([
+    deleteAllOwnedBy(quotas(), userId, [credits().doc(userId)]),
+    deleteAllOwnedBy(dailyCalls(), userId),
+  ])
   evictFromRequestCache(creditCacheKey(userId))
 }

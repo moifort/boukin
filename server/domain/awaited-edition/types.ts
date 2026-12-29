@@ -14,7 +14,7 @@ import type { ReleaseFormat, Seller } from '~/domain/discovery/types'
 import type { Release } from '~/domain/release/types'
 import type { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { AuthorName, BookTitle, PersonName, UserId } from '~/domain/shared/types'
-import type { WishOriginKind } from '~/domain/wish/types'
+import type { WishOrigin, WishOriginKind } from '~/domain/wish/types'
 import type { ObjectPath } from '~/system/object-store/types'
 
 /** `{userId}--{watchKey}`: a reader awaits one book in one format once. */
@@ -83,6 +83,8 @@ export type AwaitedEdition = {
    *  one awaited from a shelf, which its source says, and for the ones
    *  awaited before it was kept (2026-12-06). */
   origin?: WishOriginKind
+  /** Where the scan it was awaited from was shared from, as a wish keeps it. */
+  sharedOn?: WishOrigin['sharedOn']
   /** When the alert for its release went out, or was passed over because the
    *  edition was already out when the reader asked for it. */
   notifiedAt?: Date

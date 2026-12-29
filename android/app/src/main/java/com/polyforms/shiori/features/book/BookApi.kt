@@ -93,6 +93,12 @@ data class BookDraft(
      * the server read it and kept it with the account.
      */
     val recommendedOn: SocialPlatform? = null,
+    /**
+     * Where the scan was shared from: the network its screenshot was posted on, whoever is then said
+     * to recommend it, `OTHER` for anything else shared to the app. Null for a cover photographed.
+     * Kept on the wish or the edition awaited, whose cover says it.
+     */
+    val sharedOn: SocialPlatform? = null,
     val status: ReadingStatus = ReadingStatus.TO_READ,
     val startedAt: Instant? = null,
     val finishedAt: Instant? = null,
@@ -135,7 +141,7 @@ data class BookDraft(
             title = title,
         )
 
-    /** The found draft, keeping what the reader chose: their format, media, saga, language, status. */
+    /** The found draft, keeping what the reader chose: their format, media, saga, language, status, and whether friends see it. */
     fun completedBy(found: BookDraft): BookDraft = found.copy(
         title = found.title.ifEmpty { title },
         authors = found.authors.ifEmpty { authors },
@@ -145,6 +151,7 @@ data class BookDraft(
         language = language ?: found.language,
         status = status,
         origin = origin,
+        hidden = hidden,
     )
 }
 

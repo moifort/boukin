@@ -1,8 +1,15 @@
-import { countBy } from 'lodash-es'
+import { setTimeout } from 'node:timers/promises'
+import { countBy, partition, shuffle, sumBy } from 'lodash-es'
 import { AuthorQuery } from '~/domain/author/query'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import { BookQuery } from '~/domain/book/query'
-import { afterUse, copyBehind, copyIdOf, isLost } from '~/domain/cover-copy/business-rules'
+import {
+  afterUse,
+  copyBehind,
+  copyIdOf,
+  isAskedSlowly,
+  isLost,
+} from '~/domain/cover-copy/business-rules'
 import { CoverCopyCommand } from '~/domain/cover-copy/command'
 import { CoverCopyQuery, serverUrl } from '~/domain/cover-copy/query'
 import type { CoverCopy, CoverCopyId, SourceUrl } from '~/domain/cover-copy/types'
@@ -18,6 +25,10 @@ const logger = createLogger('cover-copy')
 
 /** How many images are asked for at once: nearly all of Amazon. */
 const CONCURRENCY = 8
+
+/** The pause after each image of a source that refuses several at once
+ *  (`isAskedSlowly`), which is asked for one image at a time. */
+const SLOW_SOURCE_PAUSE_MS = 1_000
 
 /** When a pass stops copying, then checking, from its start: within the
  *  service's 180 s with a slow answer to spare. What is left waits a night. */
@@ -79,40 +90,56 @@ export namespace CoverCopyUseCase {
     })
 
     const missing = [...sources].flatMap(([id, url]) => (copies.has(id) ? [] : [url]))
-    const copied = await passOverReaders(missing, {
-      syncOne: async (url) => {
-        const copy = await CoverCopyCommand.keep(url, now)
-        if (copy === 'no-image') return false
-        copies.set(copy.id, copy)
-        return true
-      },
-      onFailure: (url, error) =>
-        logger.warn('cover copy failed', { error, host: new URL(url).host }),
-      budgetMs: COPYING_UNTIL_MS,
-      startedAt,
-      concurrency: CONCURRENCY,
-    })
-
-    // The failing ones first, so three nights decide; the others in no order,
-    // so a pass too short for them all leaves different ones each night.
-    const inTurn = (copy: CoverCopy) => (copy.failingSince ? -1 : Math.random())
     const toCheck = stored
       .flatMap(({ id }) => copies.get(id) ?? [])
       .filter((copy) => !copy.unusedSince)
-      .map((copy) => ({ copy, turn: inTurn(copy) }))
-      .sort((left, right) => left.turn - right.turn)
-      .map(({ copy }) => copy)
-    const checked = await passOverReaders(toCheck, {
-      syncOne: async (copy) => {
-        copies.set(copy.id, await CoverCopyCommand.check(copy, now))
-        return true
-      },
-      onFailure: (copy, error) =>
-        logger.warn('cover check failed', { error, host: new URL(copy.url).host }),
-      budgetMs: CHECKING_UNTIL_MS,
-      startedAt,
-      concurrency: CONCURRENCY,
-    })
+
+    const copyThenCheck = async (
+      urls: readonly SourceUrl[],
+      kept: readonly CoverCopy[],
+      { concurrency, pauseMs }: { concurrency: number; pauseMs: number },
+    ) => {
+      // In no order, so a pass too short for them all leaves different ones each night.
+      const copied = await passOverReaders(shuffle(urls), {
+        syncOne: async (url) => {
+          const copy = await CoverCopyCommand.keep(url, now)
+          if (pauseMs > 0) await setTimeout(pauseMs)
+          if (copy === 'no-image') return false
+          copies.set(copy.id, copy)
+          return true
+        },
+        onFailure: (url, error) =>
+          logger.warn('cover copy failed', { error, host: new URL(url).host }),
+        budgetMs: COPYING_UNTIL_MS,
+        startedAt,
+        concurrency,
+      })
+      // The failing ones first, so three nights decide; the others in no order too.
+      const [failing, answering] = partition(shuffle(kept), (copy) => copy.failingSince)
+      const checked = await passOverReaders([...failing, ...answering], {
+        syncOne: async (copy) => {
+          copies.set(copy.id, await CoverCopyCommand.check(copy, now))
+          if (pauseMs > 0) await setTimeout(pauseMs)
+          return true
+        },
+        onFailure: (copy, error) =>
+          logger.warn('cover check failed', { error, host: new URL(copy.url).host }),
+        budgetMs: CHECKING_UNTIL_MS,
+        startedAt,
+        concurrency,
+      })
+      return { copied, checked }
+    }
+
+    // Side by side: the slow source takes its time without holding up the others.
+    const [slowUrls, urls] = partition(missing, isAskedSlowly)
+    const [slowCopies, otherCopies] = partition(toCheck, (copy) => isAskedSlowly(copy.url))
+    const runs = await Promise.all([
+      copyThenCheck(urls, otherCopies, { concurrency: CONCURRENCY, pauseMs: 0 }),
+      copyThenCheck(slowUrls, slowCopies, { concurrency: 1, pauseMs: SLOW_SOURCE_PAUSE_MS }),
+    ])
+    const copied = sumBy(runs, (run) => run.copied.synced)
+    const notStarted = sumBy(runs, (run) => run.copied.deferred)
 
     const lost = [...copies.values()].filter((copy) => isLost(copy, now))
     const lostNow = new Set(lost.map((copy) => copy.id))
@@ -132,11 +159,11 @@ export namespace CoverCopyUseCase {
     const run = {
       drawn: used.size,
       copies: copies.size,
-      copied: copied.synced,
-      notServed: missing.length - copied.synced - copied.failed - copied.deferred,
+      copied,
+      notServed: missing.length - copied - sumBy(runs, (run) => run.copied.failed) - notStarted,
       discarded,
-      checked: checked.synced,
-      deferred: copied.deferred + checked.deferred,
+      checked: sumBy(runs, (run) => run.checked.synced),
+      deferred: notStarted + sumBy(runs, (run) => run.checked.deferred),
       failing: [...copies.values()].filter((copy) => copy.failingSince).length,
       lost: lostNow.size,
     }

@@ -164,8 +164,9 @@ describe('re-opening the most frequent screens', () => {
     // of re-reading every catalogue and watch.
     // The opinions are scanned while nobody has a heart, to rank whom to offer.
     expect(again.queryReads).toBe(6)
-    // Twelve of them the portraits of the authors offered to heart, none having one.
-    expect(again.docReads).toBe(18)
+    // Twelve of them the portraits of the authors offered to heart, none having
+    // one; one the index of the releases known, for the readers' vote.
+    expect(again.docReads).toBe(19)
   })
 
   test('LibraryShelves skips the library scan on a second request and answers identically', async () => {
@@ -276,7 +277,7 @@ describe('re-opening the most frequent screens', () => {
       billedAgain += again.billed
     }
     // Baseline was 608 (130 + 125 + 124 + 124 + 105); target is <= 304.
-    expect(billedAgain).toBeLessThanOrEqual(74)
+    expect(billedAgain).toBeLessThanOrEqual(75)
     expect(billedAgain).toBeLessThanOrEqual(304)
   })
 
@@ -330,5 +331,59 @@ describe('re-opening the most frequent screens', () => {
     expect(againAuthors.queriedDocs).toBe(0)
     expect(againAuthors.queryReads).toBe(2)
     expect(againAuthors.docReads).toBe(1)
+  })
+
+  test('HomeReleases with 50 awaited editions reads release-summaries once instead of 50 releases', async () => {
+    const { AwaitedEditionCommand } = await import('~/domain/awaited-edition/command')
+    const { awaitedIdOf, editionWatchKeyOf } = await import(
+      '~/domain/awaited-edition/business-rules'
+    )
+    const now = new Date('2026-12-28T12:00:00Z')
+    for (let i = 0; i < 50; i += 1) {
+      const source = {
+        ownerId: reader,
+        title: BookTitle(`Awaited Novel ${i}`),
+        authors: [AuthorName(`Awaited Author ${i % 10}`)],
+        language: 'en' as const,
+      }
+      const watchKey = editionWatchKeyOf(source, 'book', 'fr')
+      fake.seed('releases', watchKey, {
+        key: watchKey,
+        title: source.title,
+        author: source.authors[0],
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: now,
+        found: { title: `Roman attendu ${i}`, date: '2027-03-01' },
+        ...(i % 2 === 0
+          ? {
+              translation: {
+                lookedUpAt: now,
+                edition: { title: `Traduction attendue ${i}` },
+              },
+            }
+          : {}),
+      })
+      await AwaitedEditionCommand.save({
+        id: awaitedIdOf(reader, watchKey),
+        userId: reader,
+        format: 'book',
+        language: 'fr',
+        source,
+        watchKey,
+        awaitedAt: now,
+      })
+    }
+
+    const first = await measure('HomeReleases')
+    const warm = await measure('HomeReleases')
+    expect(warm.data).toEqual(first.data)
+    expect(
+      (warm.data as { awaitedBooks: unknown[] }).awaitedBooks.length,
+    ).toBe(50)
+    // Before: 50+ individual `releases` docReads inside `releaseViewFor` on every HomeReleases.
+    // After: 1 `release-summaries/current` docRead shared by `viewsFor` + all 50 `releaseViewFor` calls.
+    expect(warm.docReads).toBeLessThanOrEqual(7)
   })
 })

@@ -20,3 +20,14 @@ export const isSignInAllowed = ({
  *  (`NITRO_TEST_USER_EMAILS`), compared trimmed and lower-cased. */
 export const isTestReader = (email: string | undefined, testUserEmails: string[]): boolean =>
   email !== undefined && testUserEmails.includes(email.trim().toLowerCase())
+
+/** The email a sign-in is known by: the one its provider confirmed. A password sign-in is
+ *  a test reader's alone (`isSignInAllowed`) and its address is never confirmed. */
+export const confirmedEmailOf = (token: {
+  email?: string
+  email_verified?: boolean
+  firebase: { sign_in_provider: string }
+}): string | undefined =>
+  token.email_verified === true || token.firebase.sign_in_provider === 'password'
+    ? token.email
+    : undefined

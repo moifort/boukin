@@ -11,11 +11,11 @@ import { factsKeyOf } from '~/system/migration/migrations/056-incomplete-books-c
 import {
   AUTHOR_SPELLINGS,
   BOOK_FACTS,
-} from '~/system/migration/migrations/102-books-caught-up-2026-12-28.data'
+} from '~/system/migration/migrations/103-books-caught-up-2026-12-28.data'
 import { MigrationName, MigrationVersion } from '~/system/migration/primitives'
 import type { Migration } from '~/system/migration/types'
 
-const logger = createLogger('migration-102')
+const logger = createLogger('migration-103')
 
 /** Firestore takes at most 500 writes in one batch. */
 const BATCH_SIZE = 400
@@ -39,7 +39,7 @@ const respelled = (authors: readonly string[]) => [
  *  reader made it. A saga's key stays as it was: it is an id. A second run
  *  writes nothing. No model call, nothing billed. */
 export const booksCaughtUpOnDecember28: Migration = {
-  version: MigrationVersion(102),
+  version: MigrationVersion(103),
   name: MigrationName('books-caught-up-2026-12-28'),
   migrate: async ({ db }) => {
     const languages = new Map(

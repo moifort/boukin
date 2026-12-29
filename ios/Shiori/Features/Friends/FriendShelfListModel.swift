@@ -31,6 +31,14 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
     /// A take that failed, said in an alert.
     var addFailed: String?
 
+    /// Bumped whenever the rows move, so a reload never lands over a change
+    /// made while it was asked.
+    private var revision = 0
+    /// Marks the latest reload: an earlier one never lands over it.
+    private var reloads = 0
+    /// The reloads drawn: a first page asked before one is older than it.
+    private var reloadsLanded = 0
+
     private let ownedFlag: WritableKeyPath<Row, Bool>
     /// The snapshots' name, one file per query after it; nil keeps none.
     private let snapshot: String?
@@ -79,14 +87,20 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
         if loadedQuery != query { restore(query) }
         errorMessage = nil
         loadMoreFailed = false
+        let landed = reloadsLanded
         do {
             let page = try await fetch(nil)
+            if loadedQuery == query, landed != reloadsLanded {
+                fetchedQuery = query
+                return
+            }
             let animated = loadedQuery == query && !rows.isEmpty
             withAnimation(animated ? .smooth : nil) {
                 rows = page.rows
                 hasMore = page.hasMore
                 loadedQuery = query
             }
+            revision += 1
             fetchedQuery = query
             if let cache = cache(query) {
                 let stored = Page(rows: page.rows, hasMore: page.hasMore)
@@ -99,6 +113,48 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
         }
     }
 
+    /// The rows on screen read again after a change, as deep as they were
+    /// loaded: the reader stays where they are. Asked again when the rows moved
+    /// meanwhile — a page appended, a book taken —, left to the latest reload
+    /// when another started, and a failure keeps what is drawn.
+    func reload(query: String, fetch: Fetch) async {
+        reloads += 1
+        let mine = reloads
+        do {
+            while loadedQuery == query, mine == reloads {
+                let (asked, depth) = (revision, rows.count)
+                let first = try await fetch(nil)
+                var fresh = first.rows
+                var more = first.hasMore
+                while more, fresh.count < depth, let last = fresh.last {
+                    let page = try await fetch(last.id)
+                    let added = page.rows.filter { new in !fresh.contains { $0.id == new.id } }
+                    more = page.hasMore
+                    // A page that brings nothing new would be asked for ever.
+                    guard !added.isEmpty else { break }
+                    fresh += added
+                }
+                guard loadedQuery == query, mine == reloads else { return }
+                guard asked == revision else { continue }
+                withAnimation(.smooth) {
+                    rows = fresh
+                    hasMore = more
+                    loadMoreFailed = false
+                }
+                revision += 1
+                reloadsLanded += 1
+                if let cache = cache(query) {
+                    let stored = Page(rows: first.rows, hasMore: first.hasMore)
+                    Task.detached { cache.write(stored) }
+                }
+                return
+            }
+        } catch {
+            guard !isCancellation(error) else { return }
+            _ = reportError(error)
+        }
+    }
+
     /// The next page, appended; a row the server sends twice is kept once.
     func loadMore(fetch: Fetch) async {
         loadMoreFailed = false
@@ -106,6 +162,7 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
             let page = try await fetch(rows.last?.id)
             rows.append(contentsOf: page.rows.filter { new in !rows.contains { $0.id == new.id } })
             hasMore = page.hasMore
+            revision += 1
         } catch {
             _ = reportError(error)
             loadMoreFailed = true
@@ -128,5 +185,6 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
         for index in rows.indices where rows[index].id == rowId {
             rows[index][keyPath: ownedFlag] = true
         }
+        revision += 1
     }
 }

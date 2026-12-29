@@ -23,7 +23,7 @@ struct ShowcaseScreen: View {
         "data-report", "data-report-other", "data-report-sent",
         "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
         "recommendation-sheet", "recommendation-sheet-filled",
-        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "pile", "pile-books", "pile-series",
+        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "wish", "wish-discovery", "pile", "pile-books", "pile-series",
         "library-share", "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
         "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "announced-by-publisher", "announced-by-publisher-long", "announced-by-platform", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
         "genres", "genres-first", "genre", "genre-popular", "genre-pile",
@@ -181,7 +181,7 @@ struct ShowcaseScreen: View {
     /// sheet's `.task` had already filled the first.
     @State private var subscriptions = SubscriptionStore()
     /// The volume opened from the review's row.
-    @State private var reviewVolume: DiscoveryVolume?
+    @State private var reviewVolume: ScanVolumeSession?
 
     /// Five showcase covers standing on a dark shelf, the photo a shelf scan
     /// starts from; the boxes of `shelfBooks` frame them.
@@ -403,6 +403,8 @@ struct ShowcaseScreen: View {
                 origin: origin, originLabel: label, friendId: label, wishedAt: Showcase.daysAgo(days)
             )
             wish.genre = genres[slug]
+            // Two screenshots shared from TikTok, and a page from anywhere else.
+            if origin == .scan { wish.sharedOn = label == nil ? .other : .tiktok }
             return wish
         }
         func awaited(
@@ -489,11 +491,13 @@ struct ShowcaseScreen: View {
         page.defaultScrollAnchor(Self.anchor)
     }
 
-    /// The review's saga, after `-showcase-review cataloguing|held|held-edition|later|shared|wanted`:
+    /// The review's saga, after
+    /// `-showcase-review cataloguing|held|held-edition|held-kindle|held-reading|held-wanted|later|shared|wanted`:
     /// its catalogue being built, a book the reader holds already (another
-    /// edition, or the very one by its ISBN), a later volume scanned, or a
-    /// screenshot shared from TikTok, its poster offered as the recommender,
-    /// or a book whose recording is on the wishlist already.
+    /// edition, the very one by its ISBN, on their Kindle, under way, or read
+    /// with its recording wished for), a later volume scanned, or a screenshot
+    /// shared from TikTok, its poster offered as the recommender, or a book
+    /// whose recording is on the wishlist already.
     private static var reviewState: String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-showcase-review"), index + 1 < arguments.count
@@ -790,28 +794,23 @@ struct ShowcaseScreen: View {
                 ScanReviewPage(
                     draft: Self.reviewState == "later" ? ReviewShowcase.later
                         : Self.reviewState == "shared" ? ReviewShowcase.shared : ReviewShowcase.scanned,
-                    ownedCopy: Self.reviewState == "held" || Self.reviewState == "held-edition"
-                        ? Book(
-                            id: "kkc-1", title: "Le Nom du vent", authors: ["Patrick Rothfuss"],
-                            isbn13: Self.reviewState == "held-edition" ? ReviewShowcase.scanned.isbn13 : nil,
-                            status: .read
-                        )
-                        : nil,
+                    ownedCopy: ReviewShowcase.copy(Self.reviewState),
                     isSaving: false, awaitable: [.audiobook],
-                    wanted: Self.reviewState == "wanted" ? [.audiobook] : [],
+                    wanted: Self.reviewState == "wanted" || Self.reviewState == "held-wanted"
+                        ? [.wish(ReviewShowcase.wish)] : [],
                     // While the catalogue is built, the scanned book and covers waiting.
                     sagaVolumes: Self.reviewState == "cataloguing" ? [] : ReviewShowcase.volumes,
                     isCataloguingSaga: Self.reviewState == "cataloguing"
                 ) { action in
-                    await ReviewShowcase.perform(action) { reviewVolume = $0 }
+                    await ReviewShowcase.perform(action) {
+                        reviewVolume = ScanVolumeSession(
+                            lacking: $0, of: ReviewShowcase.scanned,
+                            client: ReviewShowcase.client, discover: ReviewShowcase.discover
+                        )
+                    }
                 }
-                .pushesDetail(item: $reviewVolume) { lacking in
-                    ScanVolumeScreen(
-                        lacking: lacking,
-                        of: ReviewShowcase.scanned,
-                        client: ReviewShowcase.client,
-                        discover: ReviewShowcase.discover
-                    ) { action, model, open in
+                .pushesDetail(item: $reviewVolume) { volume in
+                    ScanVolumeScreen(volume: volume) { action, model, open in
                         if case let .languageOrFormatChanged(language, _) = action {
                             await model.loadSagaVolumes(language: language)
                         } else {
@@ -1200,6 +1199,17 @@ struct ShowcaseScreen: View {
                     availability: name == "wishlist-undated" ? .undated : nil
                 )
             } }
+        case "wish", "wish-discovery":
+            // A cover of "Liste d'envies" opened: recommended by a friend, who
+            // speaks under "Commentaires", or found in Découvrir.
+            if let wish = Wish.previews.first(where: { ($0.recommendedBy == nil) == (name == "wish-discovery") }) {
+                inTab(.library) { NavigationStack {
+                    WishPage(
+                        wish: wish, shown: wish.release.book(id: wish.id), store: nil, isDescribing: false,
+                        showsClose: false, onAdd: { _, _ in }, onRemove: {}, recommenderAvatar: Self.camille.avatar
+                    )
+                } }
+            }
         case "wishlist-series":
             inTab(.library) { NavigationStack {
                 WishlistSeriesPage(
@@ -1230,6 +1240,11 @@ struct ShowcaseScreen: View {
                         books: name == "genres" ? Self.genreBooks : []
                     ) { _ in }
                     .modifier(ShowcaseGenreEnd())
+                    .navigationTitle("Genres lus")
+                    .scrollAwayBar(String(localized: "Genres lus"))
+                    // Dark in both schemes: the bar over a page always dark.
+                    .environment(\.colorScheme, .dark)
+                    .immersiveNavigationBar()
                 }
             } }
         case "genre", "genre-popular", "genre-pile":
@@ -1551,14 +1566,14 @@ struct ShowcaseScreen: View {
             inTab(.news) { NavigationStack {
                 NewsPage(
                     agenda: Self.seriesHeadline, isLoading: false, errorMessage: nil,
-                    alertsSilenced: false, onAction: { _ in }
+                    onAction: { _ in }
                 )
             } }
         case "news-full":
             inTab(.news) { NavigationStack {
                 NewsPage(
                     agenda: Self.newsAgenda,
-                    isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
+                    isLoading: false, errorMessage: nil, onAction: { _ in }
                 )
             } }
         case "news-no-favorites":
@@ -1567,7 +1582,7 @@ struct ShowcaseScreen: View {
                     agenda: Self.newsAgendaWithoutFavorites,
                     missingFavorites: Showcase.missingFavorites,
                     hearted: Showcase.heartedFromCard,
-                    isLoading: false, errorMessage: nil, alertsSilenced: false, onAction: { _ in }
+                    isLoading: false, errorMessage: nil, onAction: { _ in }
                 )
             } }
         case "goodreads-done":
@@ -1710,7 +1725,7 @@ private struct ShowcasePlayer: View {
 /// The scan review as the showcase draws it: its row opens a volume's own
 /// review, and an addition stays at work under its spinner.
 @MainActor
-private enum ReviewShowcase {
+enum ReviewShowcase {
     static let scanned: BookDraft = {
         var draft = BookDraft(
             title: "Le Nom du vent", authors: ["Patrick Rothfuss"], publisher: "Bragelonne",
@@ -1744,6 +1759,35 @@ private enum ReviewShowcase {
         return draft
     }()
 
+    /// The reader's own copy, in the state asked for.
+    static func copy(_ state: String?) -> Book? {
+        guard let state, state.hasPrefix("held") else { return nil }
+        var copy = Book(id: "kkc-1", title: "Le Nom du vent", authors: ["Patrick Rothfuss"], status: .read)
+        copy.coverURL = Showcase.cover("nom-du-vent")
+        copy.rating = 5
+        copy.finishedAt = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 14))
+        switch state {
+        case "held-edition": copy.isbn13 = scanned.isbn13
+        case "held-kindle":
+            copy.media = [.digital]
+            copy.status = .toRead
+            copy.addedAt = wish.wishedAt
+        case "held-reading":
+            copy.status = .reading
+            copy.pageProgress = 46
+        default: break
+        }
+        return copy
+    }
+
+    /// Its recording, wished for.
+    static let wish = Wish(
+        id: "kkc-1", title: "Le Nom du vent", authors: ["Patrick Rothfuss"], format: .audiobook, language: .fr,
+        seriesName: "Chronique du tueur de roi", volume: 1, coverURL: Showcase.cover("nom-du-vent"), isbn13: nil,
+        origin: .scan, originLabel: nil, friendId: nil,
+        wishedAt: Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 12)) ?? .now
+    )
+
     nonisolated static let volumes: [SeriesStripItem] = [
         .missing(key: "kkc-1", number: 1, title: "Le Nom du vent", forthcoming: false, coverURL: Showcase.cover("nom-du-vent")),
         .missing(
@@ -1755,6 +1799,15 @@ private enum ReviewShowcase {
     static let client: ScanClient = {
         var client = ScanClient.preview
         client.sagaVolumes = { _, _ in volumes }
+        client.awaitableFormats = { _, _ in [.audiobook] }
+        client.holdings = { _, _, _ in
+            await MainActor.run {
+                let state = UserDefaults.standard.string(forKey: "showcase-review")
+                return DraftHoldings(ownedCopy: copy(state), wanted: state == "wanted" || state == "held-wanted" ? [.wish(wish)] : [])
+            }
+        }
+        client.add = { draft in await MainActor.run { draft.asReviewedBook } }
+        client.wish = { _ in await MainActor.run { wish } }
         return client
     }()
 

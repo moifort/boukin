@@ -52,19 +52,20 @@ Routine: `e2e-nightly` of the stack lib; task
   `shiori.e2e.b@gmail.com` (B) is permanent and holds a copy of a real library
   (`copy-account.ts`, run once by hand). Both are on the phone, so signing in is a tap in
   Google's account picker. The server knows them by email (`TEST_USER_EMAILS`): Premium in the
-  app and left out of the admin metrics. B takes part in the nightly passes like any
-  subscriber (a few cents a month), so its recommendations and discoveries are filled.
-- **Cost**: the scan sends the same cover bytes every night, so only the first night calls
-  Gemini (about €0.14); the server's scan cache answers after that. The other flows call no
-  paid API, or one that is paid once for every reader and kept:
+  app and left out of the admin metrics and of the nightly passes.
+- **Cost**: €0. The server refuses A and B every paid model call (`TEST_USER_EMAILS`,
+  `server/system/subscriber-gate.ts`): the app is told the AI is unavailable, and the page draws
+  what is already known. A flow therefore only asserts what is kept for every reader:
+  - the scan sends the same cover bytes every night, answered by the server's scan cache.
+    **Another cover, or another encoding of it, must first be scanned by an account that is not
+    a test one**, or the scan fails;
   - the pages they open are shared entries already written: the authors and the narrator
     (Beth Brower, Sarah J. Maas, Pierre Forest), the series A Court of Thorns and Roses in
     English, and its volumes, out for years, whose descriptions are kept for good;
-  - "Guetter en français" on A Court of Mist and Fury looks its French edition up once (one
-    grounded call, about €0.05) and keeps the watch for every reader; the flow stops watching
-    before it ends, so A never enters the release pass;
-  - the announced seventh volume of A Court of Thorns and Roses is described by the model the
-    first time its page opens (about €0.05), then read for everyone; always that volume;
+  - "Guetter en français" on A Court of Mist and Fury reads the watch of its French
+    edition kept for every reader; the flow stops watching before it ends;
+  - the announced seventh volume of A Court of Thorns and Roses reads the description kept
+    for everyone, or shows without one once that is out of date; always that volume;
   - the series flow works on Zodiac Academy and A Court of Thorns and Roses, both catalogued:
     rating, heart, merge and deletion are A's own and write no shared catalogue. The merged
     series is never opened: a page holding volumes its catalogue does not list has them
@@ -72,11 +73,10 @@ Routine: `e2e-nightly` of the stack lib; task
   - a book taken from B copies B's record, no model;
   - covers come from Amazon and Open Library, free; books are typed in, the Goodreads import
     only reads the file.
-  Tonight's cost after the first night: €0.
 - **The gallery stays as the run left it**: the scan flow picks the newest photo, so any picture
   the monkey makes (a random gesture can take a system screenshot) is deleted right after it;
-  otherwise the next night would scan it and pay. The monkey itself can open paid paths (a
-  series page, "Guetter"): a few calls on some nights, the one cost left after the first night.
+  otherwise the next night would scan it, and be refused. The monkey can open paid paths (a
+  series page, "Guetter"): they are refused too.
 - **Data kept off the repository**: the Goodreads export (`goodreads-e2e.csv`, 150 lines,
   reviews and private notes emptied) lives in the task's data directory on pi6 only.
 

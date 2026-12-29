@@ -48,18 +48,21 @@ variable "ios_bundle_id" {
 variable "test_user_emails" {
   description = "Comma-separated sign-in emails of the end-to-end test readers (the nightly Pixel run): Premium. Emails, since the run deletes its accounts every night."
   type        = string
+  sensitive   = true
   default     = ""
 }
 
 variable "premium_user_emails" {
   description = "Comma-separated sign-in emails granted Premium without paying, before or after the account exists. Apple relay addresses cannot match: premium_user_ids covers those. A personal identifier, so it is passed in rather than defaulted."
   type        = string
+  sensitive   = true
   default     = ""
 }
 
 variable "premium_user_ids" {
   description = "Comma-separated Firebase uids granted Premium without paying (the maker's own, a reviewer's). Not a credential, but a personal identifier, so it is passed in rather than defaulted."
   type        = string
+  sensitive   = true
   default     = ""
 }
 

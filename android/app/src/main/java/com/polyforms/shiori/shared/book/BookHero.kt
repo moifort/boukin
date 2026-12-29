@@ -1,6 +1,8 @@
 package com.polyforms.shiori.shared.book
 
-import com.polyforms.shiori.shared.components.atoms.WishlistLine
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.testTag
 import com.polyforms.shiori.shared.components.styles.heroInk
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,7 +32,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,10 +66,13 @@ fun BookHero(
     state: BookState? = null,
     /** Where the edition stands, as a word in an outlined tag on the detail line: "Pas annoncé". */
     stateTag: String? = null,
-    /** Where it is not sold, after the format's tags: "Pas sur Audible". */
+    /**
+     * Who publishes a release to come or just out, in an outlined tag after the format's. Null on
+     * every other page: the facts say it.
+     */
+    publisherTag: String? = null,
+    /** Where it is not sold, after the publisher's: "Pas sur Audible". */
     storeTag: String? = null,
-    /** Put forward because it is on the reader's wish list: said under the detail line. */
-    isOnWishlist: Boolean = false,
     /** The reader awaits an edition of it: "Guetté" joins the tags. */
     isAwaited: Boolean = false,
     showsLength: Boolean = true,
@@ -117,7 +121,7 @@ fun BookHero(
                         }
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom)) {
                             if (overTitle != null) Box(Modifier.padding(bottom = 6.dp)) { overTitle() }
-                            HeroTags(book, isDownloaded, isAwaited, storeTag, Modifier.padding(end = if (releaseDate != null) 58.dp else 0.dp, bottom = 3.dp))
+                            HeroTags(book, isDownloaded, isAwaited, publisherTag, storeTag, Modifier.padding(end = if (releaseDate != null) 58.dp else 0.dp, bottom = 3.dp))
                             book.series?.let { series ->
                                 Text(
                                     listOfNotNull(series.name, series.volume?.let { "· ${L("Tome %lld", it)}" }).joinToString(" "),
@@ -156,7 +160,6 @@ fun BookHero(
                                     if (stateTag != null) OutlinedTag(stateTag, isFrosted = false)
                                     if (countdown != null) OutlinedTag(countdown, isFrosted = false)
                                 }
-                                if (isOnWishlist) WishlistLine(Shiori.type.caption, heroInk(0.75f))
                                 book.unfinishedListeningProgress?.let { ListeningProgressLine(it, book.durationMinutes) }
                                 ReadingPageLine(book.unfinishedReadingPage, book.pageCount, onOpenProgress)
                             }
@@ -176,16 +179,20 @@ fun BookHero(
 
 /**
  * What the edition is, in outlined tags over the saga: only a foreign edition and a recording are
- * tagged, and a recording kept on the phone. Then what the reader decided of it, a symbol before
+ * tagged, the house that brings out a release, and a recording kept on the phone. Then what the reader decided of it, a symbol before
  * the word: kept out of the shared libraries, an edition awaited. Words only, never a button.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HeroTags(book: Book, isDownloaded: Boolean, isAwaited: Boolean, storeTag: String?, modifier: Modifier = Modifier) {
+private fun HeroTags(book: Book, isDownloaded: Boolean, isAwaited: Boolean, publisherTag: String?, storeTag: String?, modifier: Modifier = Modifier) {
     val coverEmpty = coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK)
-    if (coverEmpty && !isDownloaded && !book.hidden && !isAwaited && storeTag == null) return
+    if (coverEmpty && !isDownloaded && !book.hidden && !isAwaited && publisherTag == null && storeTag == null) return
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!coverEmpty) CoverTags(book, isFrosted = false)
+        if (publisherTag != null) {
+            val spoken = "${L("Éditeur")}, $publisherTag"
+            Box(Modifier.testTag("book-publisher-tag").clearAndSetSemantics { contentDescription = spoken }) { OutlinedTag(publisherTag, isFrosted = false) }
+        }
         if (storeTag != null) OutlinedTag(storeTag, isFrosted = false)
         if (isDownloaded) OutlinedTag(L("Téléchargé"), isFrosted = false, trailingSymbol = "arrow.down")
         if (book.hidden) OutlinedTag(L("Non partagé"), isFrosted = false, symbol = "eye.slash")

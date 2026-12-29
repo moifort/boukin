@@ -158,7 +158,11 @@ export const bookFrom = (importable: ImportableBook): NewBook => ({
 export const publicRatingOf = (item: AudibleItem): PublicRating | undefined => {
   const overall = item.rating?.overallDistribution
   if (!overall || overall.numRatings <= 0 || overall.averageRating <= 0) return undefined
-  return { stars: Math.round(overall.averageRating * 10) / 10, count: overall.numRatings }
+  return {
+    stars: Math.round(overall.averageRating * 10) / 10,
+    count: overall.numRatings,
+    source: 'audible',
+  }
 }
 
 /** The roles Audible tags inside a contributor's own name, as they reach us.

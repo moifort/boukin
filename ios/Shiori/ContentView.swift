@@ -64,20 +64,18 @@ struct ContentView: View {
     @State private var addSheetTypesTitle = false
     /// What a scan was closed for, carried out once its cover has gone.
     @State private var afterScan: AfterScan?
+    /// The scan asked for over a book page, begun once that page has gone.
+    @State private var afterPage: ScanScreen.Start?
     /// What the add sheet chose, acted on once it has closed: the scanner and
     /// the picker are presentations of their own and would fight the sheet on
     /// its way out.
     @State private var pendingSource: AddBookSource?
-    @State private var scanStart: ScanStart?
     @State private var shelfStart: ShelfStart?
     /// The offer, for a free reader who chose the shelf import.
     @State private var shelfPaywall = false
     @Environment(SubscriptionStore.self) private var subscriptions
     @State private var showPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
-    /// A page shared into Shiori from elsewhere on the phone, picked up when the
-    /// app comes to the front. Nil the rest of the time.
-    @State private var sharedStart: ScanScreen.Start?
     @Environment(\.scenePhase) private var scenePhase
     /// When the app last left the screen, so that a return after a while asks
     /// every list again. Nil while the app is in front.
@@ -90,6 +88,14 @@ struct ContentView: View {
     /// once the player has closed.
     @State private var pendingPlayerBook: String?
     @State private var playerBookRoute = PlayerBookRoute()
+    /// The books a scan is adding to the wishlist, floating over every tab.
+    @State private var arrivals = Self.openingArrivals
+    /// The scan open, the reviews put away and the books just added.
+    @State private var desk = Self.openingDesk
+    /// The book pages put away, and the one taken up again.
+    @State private var pages = Self.openingPages
+    /// A scan or a book page shrinks into its floating cover, and grows out of it.
+    @Namespace private var floatZoom
     /// Where the pill sits over the tab bar, in the window: the player grows
     /// out of it and goes back into it.
     @State private var playerPillFrame: CGRect = .zero
@@ -108,13 +114,7 @@ struct ContentView: View {
         return .search
     }
 
-    /// The scanner's opening step, boxed so a cover can be keyed on it.
-    private struct ScanStart: Identifiable {
-        let id = UUID()
-        let start: ScanScreen.Start
-    }
-
-    /// The shelf import's opening step, boxed for the same reason.
+    /// The shelf import's opening step, boxed so a cover can be keyed on it.
     private struct ShelfStart: Identifiable {
         let id = UUID()
         let start: ShelfImportScreen.Start
@@ -122,6 +122,7 @@ struct ContentView: View {
 
     var body: some View {
         root
+            .environment(pages)
             .modifier(LightBarEdge())
             .sheet(isPresented: $showAddSheet, onDismiss: actOnPendingSource) {
                 AddBookSheet(
@@ -130,8 +131,11 @@ struct ContentView: View {
                     onChoose: choose
                 )
             }
-            .fullScreenCover(item: $scanStart, onDismiss: finishScan) { boxed in
-                scanScreen(boxed.start) { close($scanStart, opened: boxed, then: $0) }
+            .fullScreenCover(item: openScan, onDismiss: finishScan) { scan in
+                ScanScreen(session: scan) { leave(scan, by: $0) }
+                    .id(scan.id)
+                    .interactiveDismissDisabled(!scan.isReviewing)
+                    .navigationTransition(.zoom(sourceID: scan.id.uuidString, in: floatZoom))
             }
             .fullScreenCover(item: $shelfStart, onDismiss: finishScan) { boxed in
                 ShelfImportScreen(
@@ -149,16 +153,8 @@ struct ContentView: View {
                 pickedPhoto = nil
                 Task {
                     guard let data = try? await item.loadTransferable(type: Data.self) else { return }
-                    scanStart = ScanStart(start: .photo(data))
+                    begin(.photo(data))
                 }
-            }
-            // A page shared from Safari or a bookshop app: the extension left it
-            // in the container both halves see, and this is where it is picked
-            // up. On every return to the front, because the extension cannot
-            // bring the app forward itself — the reader shares, then opens
-            // Shiori, and the book is waiting for them.
-            .fullScreenCover(item: $sharedStart, onDismiss: finishScan) { start in
-                scanScreen(start, origin: .share) { close($sharedStart, opened: start, then: $0) }
             }
             // The link does everything: tapped, it is taken up at once, and
             // the Amis tab opens on the friend arriving among the others.
@@ -168,6 +164,7 @@ struct ContentView: View {
                 guard let route else { return }
                 widgetRoute = nil
                 showPlayer = false
+                pages.putAwayOpen()
                 switch route.destination {
                 case .pile:
                     libraryMode = LibraryRequest(filter: .status(.toRead))
@@ -205,6 +202,11 @@ struct ContentView: View {
             } message: {
                 Text(invitationError ?? "")
             }
+            // A page shared from Safari or a bookshop app: the extension left it
+            // in the container both halves see, and this is where it is picked
+            // up. On every return to the front, because the extension cannot
+            // bring the app forward itself — the reader shares, then opens
+            // Shiori, and the book is waiting for them.
             .task { takeSharedIntake() }
             #if DEBUG
             // The App Store preview's scene plays itself (`-showcase-demo`).
@@ -233,6 +235,7 @@ struct ContentView: View {
             }
             // An announcement tapped: it is in Découvrir.
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenNews)) { _ in
+                pages.putAwayOpen()
                 selectedTab = .news
             }
             // A release out tapped: the home's hero turns to it. Taken on
@@ -242,6 +245,7 @@ struct ContentView: View {
             }
             .onAppear(perform: openHomeFromAlert)
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenLibrary)) { _ in
+                pages.putAwayOpen()
                 selectedTab = .library
             }
             .onChange(of: selectedTab) { _, tab in
@@ -264,6 +268,7 @@ struct ContentView: View {
     private func openHomeFromAlert() {
         guard let route = PushRegistrar.shared.takePendingHomeRoute() else { return }
         showPlayer = false
+        pages.putAwayOpen()
         selectedTab = .home
         homeRoute = route
     }
@@ -316,6 +321,7 @@ struct ContentView: View {
         do {
             let friend = try await client.accept(request.code)
             NotificationCenter.default.post(name: .shioriDataDidChange, object: nil)
+            pages.putAwayOpen()
             selectedTab = .friends
             welcomedFriend = friend.userId
         } catch {
@@ -352,17 +358,17 @@ struct ContentView: View {
         // What the share extension left belongs to the reader's real app.
         if Showcase.isOn { return }
         #endif
-        guard sharedStart == nil, scanStart == nil, shelfStart == nil,
+        guard desk.open == nil, pages.open == nil, shelfStart == nil,
             let taken = SharedIntake.take()
         else { return }
         if let image = taken.image {
-            sharedStart = .photo(image)
+            desk.begin(.photo(image), origin: .share)
         } else if let url = taken.intake.url, !url.isEmpty {
-            sharedStart = .link(url)
+            desk.begin(.link(url), origin: .share)
         } else if let text = taken.intake.text?.trimmingCharacters(in: .whitespacesAndNewlines),
             !text.isEmpty
         {
-            sharedStart = .title(text)
+            desk.begin(.title(text), origin: .share)
         }
     }
 
@@ -402,6 +408,27 @@ struct ContentView: View {
         if Showcase.isOn, let tab = ShowcaseDevice.tab { return tab }
         #endif
         return .home
+    }
+
+    private static var openingArrivals: WishlistArrivals {
+        #if DEBUG
+        if Showcase.isOn { return .showcase }
+        #endif
+        return WishlistArrivals()
+    }
+
+    private static var openingDesk: ScanDesk {
+        #if DEBUG
+        if Showcase.isOn { return .showcase }
+        #endif
+        return ScanDesk()
+    }
+
+    private static var openingPages: BookPageDesk {
+        #if DEBUG
+        if Showcase.isOn { return .showcase }
+        #endif
+        return BookPageDesk()
     }
 
     private var tabs: some View {
@@ -473,6 +500,17 @@ struct ContentView: View {
                     playerPillFrame = $0
                 }
         })
+        // Under the player while it is open.
+        .modifier(ArrivalFloat(
+            arrivals: arrivals,
+            desk: desk,
+            pages: pages,
+            zoom: floatZoom,
+            onOpen: open,
+            onPageClosed: finishPage,
+            // Over the tab bar, over the player's pill when a title is in it.
+            bottomPadding: player.title == nil ? 61 : 126
+        ))
         // Not a system sheet: pulled down, the player follows the thumb whole,
         // then goes back into its pill, as in Music.
         .overlay {
@@ -509,39 +547,46 @@ struct ContentView: View {
         pendingPlayerBook = nil
     }
 
-    /// A scan, whichever way it was opened: each way out of it closes the
-    /// cover and says where to go once it has gone.
-    private func scanScreen(
-        _ start: ScanScreen.Start,
-        origin: BookOrigin.Kind? = nil,
-        close: @escaping (AfterScan?) -> Void
-    ) -> some View {
-        ScanScreen(
-            start: start,
-            onDismiss: { close(nil) },
-            onTypeTitle: { close(.typeTitle) },
-            onAwait: { draft, format in
-                close(.openLibrary(LibraryRequest(opensWishlist: true)))
-                awaitEdition(draft, format)
-            },
-            // Scrolled to where the book's date shelves it.
-            onAdded: { close(.openLibrary(LibraryRequest(focus: $0.id))) },
-            onAddedSeries: { close(.openLibrary(LibraryRequest(opensSeries: $0))) },
-            onWished: { close(.openLibrary(LibraryRequest(opensWishlist: true))) },
-            origin: origin
-        )
+    /// Leaves a scan the way its reader asked. An answer that comes back after
+    /// they closed it leads nowhere: the desk no longer knows the scan.
+    private func leave(_ scan: ScanSession, by exit: ScanScreen.Exit) {
+        switch exit {
+        // A book on its way in still lands: closed then, the review waits for
+        // the answer rather than letting a refusal go unsaid.
+        case .close: if scan.isSaving { desk.putAway(scan.id) } else { desk.close(scan.id) }
+        case .typeTitle: if desk.close(scan.id) { afterScan = .typeTitle }
+        case .putAway: desk.putAway(scan.id)
+        case let .open(page): if desk.putAway(scan.id) { afterScan = .open(page) }
+        case let .awaitEdition(draft, format):
+            // Looked up on the web, up to fifteen seconds: the reader goes
+            // back where they were, the cover floating until it is in.
+            // Closed once that cover is there, for its page to shrink into.
+            guard desk.open?.id == scan.id else { return }
+            Task {
+                await arrivals.add(draft, format: format, from: scan.id.uuidString) { desk.close(scan.id) }
+            }
+        // The reader stays where they were: the cover says it, and opens it.
+        case let .added(book): Task { await desk.land(.book(book), from: scan.id) }
+        case let .wished(wish): Task { await desk.land(.wish(wish), from: scan.id) }
+        }
+    }
+
+    /// The scan open, written back by the system alone: its page pulled down,
+    /// which puts the review away as the bar's button does.
+    private var openScan: Binding<ScanSession?> {
+        Binding(get: { desk.open }, set: { if $0 == nil, let scan = desk.open { desk.putAway(scan.id) } })
     }
 
     /// Where a scan leads once closed.
     private enum AfterScan {
         /// Nothing was recognized: the add sheet, on its title field.
         case typeTitle
-        /// The Library, on what was just added to it or to the wishlist.
-        case openLibrary(LibraryRequest)
+        /// The Library, on the page of what the reader keeps of the book.
+        case open(LibraryDestination)
     }
 
-    /// Closes one scan, and that one alone: an answer that comes back after the
-    /// reader closed it neither closes the scan opened since nor leads anywhere.
+    /// Closes one shelf import, and that one alone: an answer that comes back
+    /// after the reader closed it does not close the one opened since.
     private func close<Start: Identifiable>(
         _ cover: Binding<Start?>, opened: Start, then next: AfterScan? = nil
     ) {
@@ -553,7 +598,7 @@ struct ContentView: View {
     /// The scan's cover has gone: what it was closed for. After the cover,
     /// never during: two presentations fight, and a page pushed on a hidden tab
     /// while the cover slides away and the tabs switch is the likely cause of a
-    /// wishlist once left blank. The Library is opened as the home opens it.
+    /// wishlist once left blank.
     private func finishScan() {
         // What was shared while the scan was open waited for its turn.
         guard let next = afterScan else { return takeSharedIntake() }
@@ -562,23 +607,30 @@ struct ContentView: View {
         case .typeTitle:
             addSheetTypesTitle = true
             showAddSheet = true
-        case let .openLibrary(request):
-            libraryMode = request
-            selectedTab = .library
+        case let .open(page): open(page)
         }
     }
 
-    /// A book awaited from a scan's review. The server looks its edition up,
-    /// a web search the reader is not kept waiting on: the wishlist redraws
-    /// itself on the change notice.
-    private func awaitEdition(_ draft: BookDraft, _ format: ReleaseFormat) {
-        Task {
-            do {
-                _ = try await AwaitedAPI.awaitScanned(draft, format: format, origin: .scan)
-            } catch {
-                _ = reportError(error)
-            }
-        }
+    /// A page of the Library tab, over its shelves, as the home opens it.
+    private func open(_ page: LibraryDestination) {
+        libraryMode = LibraryRequest(opens: page)
+        selectedTab = .library
+    }
+
+    /// Starts a scan. A book page taken up again meanwhile, while a photo came
+    /// down, is put away first: one full screen at a time.
+    private func begin(_ start: ScanScreen.Start) {
+        guard pages.open != nil else { return desk.begin(start) }
+        afterPage = start
+        pages.putAwayOpen()
+    }
+
+    /// The book page's cover has gone: the scan that waited for it, or what was
+    /// shared while it was open.
+    private func finishPage() {
+        guard let start = afterPage else { return takeSharedIntake() }
+        afterPage = nil
+        desk.begin(start)
     }
 
     private func choose(_ source: AddBookSource) {
@@ -602,13 +654,13 @@ struct ContentView: View {
         guard let source = pendingSource else { return }
         pendingSource = nil
         switch source {
-        case .camera: scanStart = ScanStart(start: .camera)
+        case .camera: begin(.camera)
         // Unknown until the store has loaded: the flow opens, and the server's
         // PREMIUM_REQUIRED brings the offer up for a free reader all the same.
         case .shelf: openShelf()
-        case let .photo(data): scanStart = ScanStart(start: .photo(data))
+        case let .photo(data): begin(.photo(data))
         case .library: showPhotoPicker = true
-        case let .title(title): scanStart = ScanStart(start: .title(title))
+        case let .title(title): begin(.title(title))
         }
     }
 }
@@ -625,6 +677,152 @@ private struct LightBarEdge: ViewModifier {
         // One view either way: a switch of appearance must not rebuild the
         // tabs and lose where the reader stands.
         content.scrollEdgeEffectStyle(colorScheme == .light ? .hard : .automatic, for: .top)
+    }
+}
+
+/// Reads the arrivals, the scans and the book pages put away in its own modifier, so a cover
+/// that comes or goes does not redraw every tab.
+private struct ArrivalFloat: ViewModifier {
+    @Bindable var arrivals: WishlistArrivals
+    let desk: ScanDesk
+    let pages: BookPageDesk
+    let zoom: Namespace.ID
+    let onOpen: (LibraryDestination) -> Void
+    let onPageClosed: () -> Void
+    let bottomPadding: CGFloat
+    @State private var opened: AwaitedEdition?
+
+    /// What just landed in front, then the reviews and the book pages waiting
+    /// for the reader, the latest first, then what the server works on. The one
+    /// open is among them, under its own page, for the page to shrink into.
+    private var items: [FloatingCovers.Item] {
+        let reviews = [desk.open].compactMap(\.self).filter(\.isReviewing) + desk.paused
+        let waiting = reviews.compactMap { review in review.floating.map { (at: review.frontedAt, item: $0) } }
+            + ([pages.open].compactMap(\.self) + pages.paused).map { (at: $0.frontedAt, item: $0.floating) }
+        return arrivals.items.filter(\.state.isAdded).map(\.floating)
+            + desk.landings.map(\.floating)
+            + waiting.sorted { $0.at > $1.at }.map(\.item)
+            + arrivals.items.filter { !$0.state.isAdded }.map(\.floating)
+    }
+
+    private func tap(_ id: FloatingCovers.Item.ID) {
+        if let arrival = arrivals.items.first(where: { $0.id == id }) {
+            switch arrival.state {
+            case .searching: break
+            case .failed: Task { await arrivals.retry(id) }
+            case let .added(edition):
+                arrivals.dismiss(id)
+                opened = edition
+            }
+        } else if let landing = desk.landings.first(where: { $0.id.uuidString == id }) {
+            desk.dismiss(landing.id)
+            onOpen(landing.landed.page)
+        } else if desk.open != nil || pages.open != nil {
+            // One full screen at a time.
+        } else if let scan = UUID(uuidString: id) {
+            desk.resume(scan)
+        } else {
+            pages.resume(id)
+        }
+    }
+
+    private func dismiss(_ id: FloatingCovers.Item.ID) {
+        arrivals.dismiss(id)
+        pages.dismiss(id)
+        if let scan = UUID(uuidString: id) { desk.dismiss(scan) }
+    }
+
+    /// The page open, written back by the system alone: pulled down, which puts
+    /// it away as the bar's button does.
+    private var openPage: Binding<PutAwayPage?> {
+        Binding(get: { pages.open }, set: { if $0 == nil { pages.putAwayOpen() } })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            // Over the tab in front, whatever page it holds: closed, the reader
+            // is back on it. Here rather than beside the scan's, under what the
+            // tabs are given: the player, the reports.
+            .fullScreenCover(item: openPage, onDismiss: onPageClosed) { page in
+                NavigationStack { page.page }
+                    .id(page.id)
+                    .environment(\.detailClosing, .pane { pages.close(page.id) })
+                    .environment(\.takenUpPage, page.id)
+                    .navigationTransition(.zoom(sourceID: page.id, in: zoom))
+            }
+            // A sheet, not a push: the tab in front may hold any page by now,
+            // and closing this one leaves the reader on it.
+            .sheet(item: $opened) { edition in
+                NavigationStack { AwaitedEditionScreen(edition: edition) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                FloatingCovers(items: items, zoom: zoom, onTap: tap, onDismiss: dismiss)
+                    .padding(.trailing, 21)
+                    .padding(.bottom, bottomPadding)
+                    .animation(.smooth, value: bottomPadding)
+                    .ignoresSafeArea(.keyboard)
+            }
+            .alert(
+                "Ajout impossible",
+                isPresented: Binding(
+                    get: { arrivals.retryError != nil },
+                    set: { if !$0 { arrivals.retryError = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(arrivals.retryError ?? "")
+            }
+    }
+}
+
+private extension WishlistArrival {
+    var floating: FloatingCovers.Item {
+        let (caption, mark): (String, FloatingCovers.Item.Mark) = switch state {
+        case .searching: (String(localized: "Recherche…"), .working)
+        case .failed: (String(localized: "Réessayer"), .failed)
+        case .added: (String(localized: "Dans la liste d'envies"), .added)
+        }
+        return FloatingCovers.Item(
+            id: id, cover: edition.cover, caption: caption, mark: mark, isDismissable: isDismissable
+        )
+    }
+}
+
+private extension ScanDesk.Landing {
+    var floating: FloatingCovers.Item {
+        let caption = switch landed {
+        case .book: String(localized: "Dans la bibliothèque")
+        case .wish: String(localized: "Dans la liste d'envies")
+        }
+        return FloatingCovers.Item(id: id.uuidString, cover: landed.cover, caption: caption, mark: .added)
+    }
+}
+
+private extension PutAwayPage {
+    var floating: FloatingCovers.Item {
+        // Its own key: the same French opens a friend's page, "View profile".
+        FloatingCovers.Item(
+            id: id, cover: cover,
+            caption: String(localized: "Voir la fiche (livre)", defaultValue: "Voir la fiche"),
+            showsCaption: false
+        )
+    }
+}
+
+private extension ScanSession {
+    /// Kept while its book is being saved: it lands on this very cover.
+    var floating: FloatingCovers.Item? {
+        let (caption, mark): (String, FloatingCovers.Item.Mark) = if isSaving {
+            (String(localized: "Ajout…"), .working)
+        } else if hasFailed {
+            (String(localized: "Réessayer"), .failed)
+        } else {
+            (String(localized: "À vérifier"), .none)
+        }
+        return cover.map {
+            FloatingCovers.Item(id: id.uuidString, cover: $0, caption: caption, mark: mark, isDismissable: !isSaving)
+        }
     }
 }
 

@@ -1,7 +1,8 @@
 import type { Brand } from 'ts-brand'
-import type { AwaitedEditionId, AwaitedState, EditionWatch } from '~/domain/awaited-edition/types'
-import type { BookLanguage, Genre } from '~/domain/book/types'
+import type { AwaitedEditionId, AwaitedState } from '~/domain/awaited-edition/types'
+import type { BookLanguage, CoverUrl, Genre } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
+import type { WatchSummary } from '~/domain/release/types'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 
 /** The awards Découvrir lists the winners of: novel categories only. */
@@ -16,11 +17,36 @@ export const AWARDS = [
 ] as const
 export type Award = (typeof AWARDS)[number]
 
-/** What an award crowns, for a card that names the prize and its category. */
-export type AwardCategory = 'novel' | 'science-fiction-novel' | 'fantasy-novel'
+/** The categories of the Goodreads Choice Awards, voted by the site's readers,
+ *  one book each a year. */
+export const READERS_CHOICE_CATEGORIES = [
+  'fiction',
+  'historical-fiction',
+  'mystery-thriller',
+  'romance',
+  'romantasy',
+  'fantasy',
+  'science-fiction',
+  'horror',
+  'debut-novel',
+  'audiobook',
+  'young-adult-fantasy',
+  'young-adult-fiction',
+  'nonfiction',
+  'memoir',
+  'history-biography',
+] as const
+export type ReadersChoiceCategory = (typeof READERS_CHOICE_CATEGORIES)[number]
 
-/** One prize a work won, and the year it was presented. */
-export type AwardMention = { award: Award; year: number }
+/** What an award crowns, for a card that names the prize and its category. */
+export type AwardCategory =
+  'novel' | 'science-fiction-novel' | 'fantasy-novel' | ReadersChoiceCategory
+
+/** One prize a work won, and the year it was presented: a jury's, or the vote
+ *  of Goodreads' readers, which crowns one book a category. */
+export type AwardMention =
+  | { award: Award; year: number }
+  | { award: 'goodreads'; year: number; category: ReadersChoiceCategory }
 
 /** `shelfKeyOf(title, first author)` for an awarded novel: becomes part of the
  *  Firestore document id in `award-dismissals/{userId}~{key}`. */
@@ -38,6 +64,8 @@ export type AwardedWork = {
   language: BookLanguage
   /** Newest first. */
   mentions: AwardMention[]
+  /** The cover it was crowned with, drawn while its edition has none. */
+  coverUrl?: CoverUrl
 }
 
 /** A winner the reader turned down: left out of their lists, in every format,
@@ -56,14 +84,15 @@ export type AwardedWorkView = {
   format: ReleaseFormat
   language: BookLanguage
   watchKey: string
-  watch?: EditionWatch
+  watch?: WatchSummary
   state: AwaitedState
   /** The formats the reader may await its edition in from its page, whatever
    *  the format shown: the ones the edition can be awaited in — see
    *  `awaitableFormatsOf` — not awaited already in that format, nor out when it
    *  may be wished for. */
   awaitableFormats: ReleaseFormat[]
-  /** The formats it may be wished for in: see `wishableFormatsOfBook`. */
+  /** The formats it may be wished for in: see `wishableFormatsOfBook`. None
+   *  for a novel in another language than the app's, which is awaited. */
   wishableFormats: ReleaseFormat[]
   /** The edition the reader awaits already, when they do. */
   awaitedId?: AwaitedEditionId

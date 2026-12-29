@@ -122,11 +122,11 @@ fun ActionToggle(
                     contentDescription = if (isOn) turnOffLabel else turnOnLabel
                     selected = isOn
                 },
-                // Always on glass: the ink that drains is laid over it.
+                // Always on glass: the ink that fills it is laid over it.
                 fill = ActionFill.GLASS,
                 shape = if (saysWord) ActionShape.CAPSULE else ActionShape.CIRCLE,
                 height = size,
-                over = Modifier.leavingFill(isOn, LeavingDirection.DRAINS, hiding),
+                over = Modifier.leavingFill(isOn, hiding, standsWhole = true),
                 labelPadding = if (isSmall) 10.dp else 16.dp,
             ) {
                 Icon(

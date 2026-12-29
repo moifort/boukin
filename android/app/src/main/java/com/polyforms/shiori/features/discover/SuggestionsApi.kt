@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.friends.takenAs
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.graphql.DismissSuggestionMutation
@@ -66,6 +67,9 @@ data class Suggestion(
 ) : Discovery {
     override val wishableFormats: List<ReleaseFormat> get() = wishable ?: listOf(ReleaseFormat.BOOK)
 
+    /** A drawn story is taken as what it is, a manga as a manga, and has no recording to take. */
+    override val takenFormats: List<BookFormat> get() = (drawnFormat ?: BookFormat.BOOK).takenAs
+
     /** A suggestion known only by what a fixture says of it: nothing described yet. */
     constructor(
         id: String,
@@ -131,6 +135,9 @@ data class Suggestion(
         media = if (format == ReleaseFormat.AUDIOBOOK) emptyList() else listOf(com.polyforms.shiori.shared.BookMedium.PRINT),
         language = release.language, genre = release.genre, isbn13 = release.isbn13, coverURL = coverURL,
     ) else BookDraft(title = originalTitle, authors = authors, format = drawnFormat ?: BookFormat.BOOK, language = originalLanguage)
+
+    /** What awaiting it sends: the cover shown stands until its edition is found. */
+    val awaitedDraft: BookDraft get() = draft.copy(coverURL = coverURL)
 
     val stateLine: String
         get() = when (state) {

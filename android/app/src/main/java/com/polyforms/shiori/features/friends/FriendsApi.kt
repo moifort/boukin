@@ -221,9 +221,9 @@ object FriendsApi {
         )
     }
 
-    suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat): String =
+    suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean): String =
         GraphQLClient.perform(
-            AddFriendBookMutation(friendId, bookId, if (status == CopiedStatus.READ) GCopied.READ else GCopied.TO_READ, Optional.present(format.graphQL)),
+            AddFriendBookMutation(friendId, bookId, if (status == CopiedStatus.READ) GCopied.READ else GCopied.TO_READ, Optional.present(format.graphQL), Optional.present(hidden)),
         ).addFriendBook.id
 
     suspend fun invite(): FriendInvitation {

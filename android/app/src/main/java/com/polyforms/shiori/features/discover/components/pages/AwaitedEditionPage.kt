@@ -8,7 +8,6 @@ import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
-import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.influencers.Recommender
 import com.polyforms.shiori.features.influencers.recommender
 import com.polyforms.shiori.shared.Book
@@ -28,7 +27,7 @@ sealed interface AwaitedEditionAction {
     data object Close : AwaitedEditionAction
 
     /** On the pile, filed in the saga of the reader's copy, or read already. */
-    data class Add(val addition: UnownedBookAddition) : AwaitedEditionAction
+    data class Add(val addition: UnownedBookAddition, val hidden: Boolean) : AwaitedEditionAction
 
     /** The capsule pressed again: off the shelf. */
     data object UndoAdd : AwaitedEditionAction
@@ -54,7 +53,7 @@ sealed interface AwaitedEditionAction {
  * One awaited edition — a translation or a recording of a book the reader holds — drawn as a book
  * to come is ([UnownedBookPage]): the reader's own book page, its day pinned in the hero's corner,
  * the saga of their copy under it, their copy ringed. No bell and no "+ Ajouter": an edition
- * awaited is on the wish list already, as its capsule and "Liste d'envies" say. The "…" puts it on
+ * awaited is on the wish list already, as its capsule says. The "…" puts it on
  * the shelf once out, and "Retirer de la liste", last in it and asked first as a book's "Supprimer"
  * is, takes it off, ending the wait with it.
  */
@@ -64,7 +63,7 @@ fun AwaitedEditionPage(
     /** The edition once described, as a book's page draws it. */
     shown: Book,
     /** Where it is ordered, as its description left it; null draws no store. */
-    storeURL: String?,
+    store: UnownedBookStore?,
     storeAnswer: StoreAnswer = StoreAnswer.ANSWERED,
     isDescribing: Boolean,
     added: Boolean = false,
@@ -95,7 +94,7 @@ fun AwaitedEditionPage(
     UnownedBookPage(
         book = shown,
         releaseDate = edition.date,
-        store = storeURL?.let { UnownedBookStore(it, isAudible = edition.format == ReleaseFormat.AUDIOBOOK) },
+        store = store,
         isAlerted = true,
         isDescribing = isDescribing,
         state = state,
@@ -109,7 +108,7 @@ fun AwaitedEditionPage(
         isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId ?: edition.bookId,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = { onAction(AwaitedEditionAction.Add(it)) },
+        onAdd = { addition, hidden -> onAction(AwaitedEditionAction.Add(addition, hidden)) },
         taken = taken,
         onUndo = { onAction(AwaitedEditionAction.UndoAdd) },
         refusals = refusals,
@@ -131,5 +130,5 @@ fun AwaitedEditionPage(
 @Composable
 private fun AwaitedEditionPagePreview() = PreviewSurface {
     val edition = DebugFixtures.discoverAwaited[0].copy(recommendedBy = "Léa")
-    AwaitedEditionPage(edition, edition.cover, edition.storeURL, isDescribing = false) {}
+    AwaitedEditionPage(edition, edition.cover, edition.release.store, isDescribing = false) {}
 }

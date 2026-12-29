@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.components.styles
 
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -271,6 +272,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "building.2.fill" -> Icons.Filled.Business
     "building.columns.fill" -> Icons.Filled.AccountBalance
     "arrow.clockwise" -> Icons.Outlined.Refresh
+    "pip.enter" -> Icons.Outlined.PictureInPictureAlt
     "arrow.counterclockwise" -> SymbolDrawings.arrowCounterclockwise
     "arrow.triangle.2.circlepath" -> Icons.Outlined.Sync
     "arrow.triangle.merge" -> Icons.AutoMirrored.Outlined.CallMerge

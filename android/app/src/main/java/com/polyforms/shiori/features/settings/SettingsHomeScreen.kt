@@ -68,6 +68,8 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val export = remember { LibraryExportViewModel(File(context.cacheDir, LibraryExportViewModel.FOLDER)) }
+    val audibleOnly = remember { AudibleOnlyViewModel() }
+    LaunchedEffect(Unit) { audibleOnly.load() }
     // An import closes back onto the settings: the first book makes the export possible.
     val importShown = source != null || goodreads
     LaunchedEffect(importShown) { if (!importShown) export.load() }
@@ -83,9 +85,11 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
             session.user?.displayName ?: session.user?.email,
             store.isPremium,
             notifications,
+            audibleOnly.isOn,
             export.state,
             BuildConfig.VERSION_NAME,
             BuildConfig.VERSION_CODE.toString(),
+            audibleOnlyRefusals = audibleOnly.refusals,
         ) { action ->
             when (action) {
                 is SettingsHomeAction.Open -> navigator.push {
@@ -95,6 +99,7 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
                         SettingsDestination.CHANGELOG -> ChangelogScreen()
                     }
                 }
+                is SettingsHomeAction.SetAudibleOnly -> scope.launch { audibleOnly.set(action.enabled) }
                 SettingsHomeAction.ShowFeedback -> feedback = true
                 is SettingsHomeAction.OpenSource -> source = action.source
                 SettingsHomeAction.OpenGoodreads -> goodreads = true
@@ -174,7 +179,7 @@ fun ProfileSettingsScreen(onClose: (() -> Unit)? = null) {
 
 /** The alerts page, connected: the server's switches and the phone's permission. */
 @Composable
-fun NotificationSettingsScreen(onClose: (() -> Unit)? = null) {
+fun NotificationSettingsScreen() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var settings by remember { mutableStateOf<NotificationSettings?>(null) }
@@ -222,7 +227,7 @@ fun NotificationSettingsScreen(onClose: (() -> Unit)? = null) {
                 )
             }
         }
-        ScreenBar(title = L("Notifications"), onClose = onClose)
+        ScreenBar(title = L("Notifications"))
     }
 }
 

@@ -253,7 +253,7 @@ export const BookType = builder.objectRef<BookView>('Book').implement({
       nullable: true,
       description:
         'What readers make of the book, as its record holds it: Audible’s rating for a ' +
-        'recording an Audible import brought, Amazon’s most rated edition for any other. ' +
+        'recording an Audible import brought, Goodreads’ or else Amazon’s for any other. ' +
         'Null until found — ask `bookPublicRating` once the page is open — and on a book ' +
         'no store rates.',
       resolve: (book) => book.publicRating ?? null,

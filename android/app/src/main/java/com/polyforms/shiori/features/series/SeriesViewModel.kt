@@ -98,7 +98,13 @@ class SeriesViewModel(
     /** The heart as tapped, drawn before the server answers; dropped once it did, the opinion then saying the same, or what it was if refused. */
     private var favoriteAhead by mutableStateOf<Boolean?>(null)
     val isFollowed: Boolean get() = followedAhead ?: opinion?.follows(language) ?: true
-    val takenFormat: BookFormat get() = owned.firstOrNull()?.format ?: if (series?.isAudio == true) BookFormat.AUDIOBOOK else BookFormat.BOOK
+
+    /**
+     * What the saga is read as: the format of the volumes held — a manga stays a manga, whatever an
+     * import took its other volumes for — else a recording for a saga heard, a book otherwise.
+     */
+    val takenFormat: BookFormat
+        get() = (owned.firstOrNull { it.format.isDrawn } ?: owned.firstOrNull())?.format ?: if (series?.isAudio == true) BookFormat.AUDIOBOOK else BookFormat.BOOK
     val highestOwnedVolume: Int get() = owned.mapNotNull { it.series?.volume }.maxOrNull() ?: 0
     val isGenerating: Boolean get() = isCataloguing || isLookingUpReleases
     val name: String get() = series?.name ?: owned.firstOrNull()?.series?.name ?: proposal?.name ?: ""
@@ -292,34 +298,38 @@ class SeriesViewModel(
 
     suspend fun subgenres(): List<String> = runCatching { client.subgenres() }.getOrDefault(emptyList())
 
-    /** Adds a volume the reader lacks: a recording from Audible when it can, else looked up. */
-    suspend fun add(volume: Volume, author: String, format: BookFormat? = null, status: ReadingStatus = ReadingStatus.TO_READ) {
+    /**
+     * Adds a volume the reader lacks: a recording from Audible when it can, else looked up. Says why it
+     * was refused, null once it is in.
+     */
+    suspend fun add(volume: Volume, author: String, format: BookFormat? = null, status: ReadingStatus = ReadingStatus.TO_READ, hidden: Boolean = false): String? {
         addingTitle = volume.title
         try {
             val chosen = format ?: takenFormat
             val number = volume.number
             if (chosen == BookFormat.AUDIOBOOK && volume.kind == VolumeKind.MAIN && number != null) {
-                val heard = addHeard(number, status)
+                val heard = addHeard(number, status, hidden)
                 if (heard != null) {
                     owned = owned + heard
-                    return
+                    return null
                 }
             }
             val media = owned.firstOrNull { it.format != BookFormat.AUDIOBOOK }?.media?.ifEmpty { null } ?: listOf(BookMedium.PRINT)
             val membership = SeriesMembership(seriesId, series?.name ?: owned.firstOrNull()?.series?.name ?: volume.title, volume.number, volume.kind)
-            val draft = BookDraft(title = volume.title, authors = listOf(author), format = chosen, media = media, series = membership, language = language, status = status)
+            val draft = BookDraft(title = volume.title, authors = listOf(author), format = chosen, media = media, series = membership, language = language, status = status, hidden = hidden)
             val lookUp = if (series?.isProvisional == true) null else BookAddition.LookUp.Volume(volume.title, author, membership, chosen, media, language)
             owned = owned + client.addBook(draft, lookUp)
+            return null
         } catch (error: Exception) {
-            errorMessage = reportError(error)
+            return reportError(error).also { errorMessage = it }
         } finally {
             addingTitle = null
         }
     }
 
-    private suspend fun addHeard(number: Int, status: ReadingStatus): Book? {
+    private suspend fun addHeard(number: Int, status: ReadingStatus, hidden: Boolean): Book? {
         var heard = try {
-            client.addAudibleVolume(seriesId, number)
+            client.addAudibleVolume(seriesId, number, hidden)
         } catch (error: Exception) {
             val code = (error as? ApiError)?.domainCode
             if (code != "NOT_FOUND" && code != "AUDIBLE_NOT_CONNECTED") reportError(error)
@@ -356,12 +366,14 @@ class SeriesViewModel(
         val number = volume.number ?: return null
         val release = language?.let { volume.release(it) }
         val edition = language?.let { volume.edition(it) }
+        val datedUpTo = series?.let { it.spine.datedUpTo(language, it.catalogedAt) }
         return DiscoveredVolume(
             number,
             release?.title ?: edition?.title ?: volume.title,
             release?.date ?: volume.publishedIn?.toString(),
             null,
             release?.coverURL ?: edition?.coverURL,
+            isOut = !volume.isForthcoming(LocalDate.now().year, language, datedUpTo),
         )
     }
 
@@ -378,6 +390,7 @@ class SeriesViewModel(
                 state = null,
                 genre = owned.firstOrNull()?.genre,
                 ownedCount = owned.size,
+                openedFormat = takenFormat,
             )
             return SagaDiscovery(followed, releases ?: SagaReleases(true, null))
         }

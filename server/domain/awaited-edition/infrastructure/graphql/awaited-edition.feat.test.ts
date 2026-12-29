@@ -272,6 +272,30 @@ describe('awaiting a book from a scan, without adding it', () => {
     expect((await as(alice)(WANTED)).data?.draftWantedFormats).toEqual([])
   })
 
+  test('says what the reader keeps of the scan’s book, for its review to open', async () => {
+    await as(bob)(AWAIT_SCANNED, { book: scanned })
+    await as(bob)(
+      `mutation { wishBook(book: { title: "Wind and Truth", authors: ["Brandon Sanderson"], format: BOOK }, origin: DISCOVERY) { id } }`,
+    )
+    const HOLDINGS = `query { draftHoldings(title: "Wind and Truth", author: "Brandon Sanderson") {
+      ownedCopy { title } wish { title format } awaited { title format state }
+    } }`
+
+    const kept = await as(bob)(HOLDINGS)
+
+    expect(kept.errors).toBeUndefined()
+    expect(kept.data?.draftHoldings).toEqual({
+      ownedCopy: null,
+      wish: { title: 'Wind and Truth', format: 'BOOK' },
+      awaited: [{ title: 'Vent et vérité', format: 'AUDIOBOOK', state: 'AVAILABLE' }],
+    })
+    expect((await as(alice)(HOLDINGS)).data?.draftHoldings).toEqual({
+      ownedCopy: null,
+      wish: null,
+      awaited: [],
+    })
+  })
+
   test('draws it in the wishlist with the catalogue’s cover when it brings none', async () => {
     // 2026-12-06: awaited from Découvrir, whose page drew Open Library's cover.
     await as(bob)(AWAIT_SCANNED, {
@@ -309,6 +333,27 @@ describe('awaiting a book from a scan, without adding it', () => {
     const originOf = (title: string) => awaited.find((edition) => edition.title === title)?.origin
     expect(originOf('Vent et vérité')).toBe('DISCOVERY')
     expect(awaited.filter((edition) => edition.origin === null)).toHaveLength(1)
+  })
+
+  test('says the network a shared screenshot came from, until awaited from elsewhere', async () => {
+    const awaitFrom = (from: string) =>
+      as(bob)(
+        `mutation ($book: ScannedBookInput!) {
+          awaitScannedEdition(book: $book, format: AUDIOBOOK, ${from}) { origin sharedOn }
+        }`,
+        { book: scanned },
+      )
+    const listed = async () => (await as(bob)('{ wishlist { awaited { sharedOn } } }')).data
+
+    expect((await awaitFrom('origin: SCAN, sharedOn: TIKTOK')).data).toEqual({
+      awaitScannedEdition: { origin: 'SCAN', sharedOn: 'TIKTOK' },
+    })
+    expect(await listed()).toEqual({ wishlist: { awaited: [{ sharedOn: 'TIKTOK' }] } })
+
+    expect((await awaitFrom('origin: DISCOVERY, sharedOn: TIKTOK')).data).toEqual({
+      awaitScannedEdition: { origin: 'DISCOVERY', sharedOn: null },
+    })
+    expect(await listed()).toEqual({ wishlist: { awaited: [{ sharedOn: null }] } })
   })
 
   test('refuses a friend’s origin, awaited with its own mutation', async () => {

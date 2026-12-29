@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -51,6 +52,9 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
     var friendsOfFriend by remember(friendId) { mutableStateOf(initial?.people.orEmpty()) }
     val writes = remember(friendId) { Mutex() }
 
+    /** Marks the latest load: an earlier one never lands over it. */
+    var generation by remember(friendId) { mutableIntStateOf(0) }
+
     suspend fun persist() = writes.withLock {
         val page = friend?.let { FriendPageSnapshot(it, statistics, friendsOfFriend) }
         withContext(Dispatchers.IO) {
@@ -59,10 +63,14 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
     }
 
     suspend fun load() = supervisorScope {
+        generation += 1
+        val requested = generation
         // Keep the last people when only the rail fails.
         launch {
             try {
-                friendsOfFriend = client.friendsOf(friendId)
+                val people = client.friendsOf(friendId)
+                if (requested != generation) return@launch
+                friendsOfFriend = people
                 if (friend != null) persist()
             } catch (failure: Exception) {
                 if (isCancellation(failure)) throw failure
@@ -72,6 +80,11 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
         val fetched = async { client.statistics(friendId) }
         try {
             val current = client.friends().firstOrNull { it.userId == friendId }
+            val shownStatistics = if (current == null) null else fetched.await()
+            if (requested != generation) {
+                fetched.cancel()
+                return@supervisorScope
+            }
             if (current == null) {
                 fetched.cancel()
                 friend = null
@@ -79,7 +92,7 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
                 friendsOfFriend = emptyList()
                 errorMessage = L("Ce lecteur ne partage plus sa bibliothèque avec vous.")
             } else {
-                statistics = fetched.await()
+                statistics = shownStatistics
                 friend = current
                 errorMessage = null
             }
@@ -87,12 +100,14 @@ fun FriendScreen(friendId: String, name: String, avatar: AccountAvatar, client: 
         } catch (error: Exception) {
             fetched.cancel()
             if (isCancellation(error)) throw error
-            errorMessage = reportError(error)
+            if (requested == generation) errorMessage = reportError(error)
         } finally {
-            isLoading = false
+            if (requested == generation) isLoading = false
         }
     }
     LaunchedEffect(friendId) { load() }
+    // A cover picked on a page opened from here is drawn on the way back.
+    ReloadsOnWideChange { load() }
 
     Box(Modifier.fillMaxSize()) {
         FriendDetailPage(

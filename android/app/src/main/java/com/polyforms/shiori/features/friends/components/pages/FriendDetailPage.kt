@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
+import androidx.compose.runtime.remember
+import com.polyforms.shiori.features.home.components.organisms.foldsEnlargedYearOnTap
+import com.polyforms.shiori.features.home.components.organisms.EnlargedYearPageTaps
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -108,7 +112,7 @@ fun FriendDetailPage(
             when {
                 friend != null -> Content(friend, avatar, backdropURL, statistics, friendsOfFriend, shownEnlargedYear, ::send)
                 // Opened from an avatar: the hero is there on the first frame.
-                isLoading -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                isLoading -> Column(Modifier.fillMaxSize().heroBarEdge(Color.Black).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Portrait(avatar, name)
                     Text(name, Modifier.padding(horizontal = 20.dp), style = Shiori.type.title, color = Color.White, textAlign = TextAlign.Center)
                     CircularProgressIndicator(Modifier.padding(top = 28.dp), color = Color.White)
@@ -138,8 +142,9 @@ private fun Content(
     send: (FriendAction) -> Unit,
 ) {
     val scroll = rememberScrollState()
+    val taps = remember { EnlargedYearPageTaps() }
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = pageEndRoom() + 32.dp),
+        Modifier.fillMaxSize().foldsEnlargedYearOnTap(taps).heroBarEdge(Color.Black).verticalScroll(scroll).padding(bottom = pageEndRoom() + 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -171,7 +176,7 @@ private fun Content(
         statistics?.let {
             // Show four years before « Voir plus » unfolds the rest.
             Box(Modifier.padding(top = 10.dp)) {
-                StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.YEARS), firstYears = 4, scroll = scroll, shownEnlargedYear = shownEnlargedYear)
+                StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.YEARS), firstYears = 4, scroll = scroll, pageTaps = taps, shownEnlargedYear = shownEnlargedYear)
             }
         }
     }

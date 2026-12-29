@@ -4,7 +4,7 @@ import { fakeDb, resetFakeFirestore, startFakeRequest } from '~/test/fake-firest
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
-const { PREMIUM_MONTHLY_SCANS } = await import('~/domain/quota/business-rules')
+const { DAILY_MODEL_CALLS, PREMIUM_MONTHLY_SCANS } = await import('~/domain/quota/business-rules')
 const { QuotaCommand } = await import('~/domain/quota/command')
 const { QuotaQuery } = await import('~/domain/quota/query')
 
@@ -167,5 +167,39 @@ describe('erasing an account', () => {
 
     expect((await QuotaQuery.ofCurrentMonth(user('u1'))).scans as number).toBe(0)
     expect((await QuotaQuery.creditOf(user('u1'))).scans as number).toBe(0)
+  })
+})
+
+describe('the model calls of an account’s day', () => {
+  const now = new Date('2026-12-28T12:00:00.000Z')
+  const seedCalls = (calls: number) =>
+    fake.seed('ai-account-days', 'u1~2026-12-28', { userId: 'u1', day: '2026-12-28', calls })
+
+  test('are let through up to the day’s number, those made side by side included', async () => {
+    seedCalls(DAILY_MODEL_CALLS - 3)
+
+    const taken = await Promise.all(
+      Array.from({ length: 10 }, () => QuotaCommand.takeDailyCall(user('u1'), now)),
+    )
+
+    expect(taken.filter(Boolean).length).toBeLessThanOrEqual(3)
+    expect(await QuotaCommand.takeDailyCall(user('u1'), now)).toBe(false)
+  })
+
+  test('start again the next day, and are each account’s own', async () => {
+    seedCalls(DAILY_MODEL_CALLS)
+
+    expect(await QuotaCommand.takeDailyCall(user('u1'), now)).toBe(false)
+    expect(await QuotaCommand.takeDailyCall(user('u2'), now)).toBe(true)
+    expect(await QuotaCommand.takeDailyCall(user('u1'), new Date('2026-12-29T12:00:00.000Z'))).toBe(
+      true,
+    )
+  })
+
+  test('take the last one, and refuse the next', async () => {
+    seedCalls(DAILY_MODEL_CALLS - 1)
+
+    expect(await QuotaCommand.takeDailyCall(user('u1'), now)).toBe(true)
+    expect(await QuotaCommand.takeDailyCall(user('u1'), now)).toBe(false)
   })
 })

@@ -41,6 +41,34 @@ class NewsAgendaTest {
         val shelves = NewsShelves.of(emptyList(), emptyList(), listOf(second, voice, first), today = day("2026-04-30"))
         assertEquals(listOf(NewsCard.Upcoming(first)), shelves.upcoming.map { it.card })
         assertEquals("", shelves.upcoming.single().caption)
+        // Who announces it in the foot, once its day is in the corner; "Annoncé" stands without one.
+        val named = NewsShelves.of(emptyList(), emptyList(), listOf(first.copy(announcer = "Bragelonne")), today = day("2026-04-30"))
+        assertEquals("Bragelonne", named.upcoming.single().caption)
+        val undated = NewsShelves.of(emptyList(), emptyList(), listOf(first.copy(date = null, announcer = "Lizzie")), today = day("2026-04-30"))
+        assertEquals("Annoncé", undated.upcoming.single().caption)
+    }
+
+    @Test
+    fun `the readers' vote outlives its year, in the server's order bar the dismissed`() {
+        val winners = NewsFixtures.readersChoice
+        val agenda = NewsAgenda.of(
+            emptyList(), emptyList(), emptyList(), suggestions = emptyList(), awards = emptyList(),
+            dismissed = setOf(NewsCard.Award(winners[1]).key), now = at("2027-11-10"), readersChoice = winners,
+        )
+        assertEquals(listOf(winners[0], winners[2], winners[3]).map { NewsCard.Award(it).id }, agenda.readersChoice.map { it.id })
+        assertEquals(emptyList<NewsCard>(), agenda.prizes)
+        assertFalse(agenda.isEmpty)
+        assertEquals(agenda.readersChoice.first(), agenda.firstDiscovery)
+    }
+
+    @Test
+    fun `a book the readers crowned twice names its prize once and both categories`() {
+        val twice = NewsFixtures.readersChoice[2]
+        assertEquals(2, twice.mentions.size)
+        assertEquals("Goodreads 2026", twice.mentionsLine)
+        assertEquals("Goodreads Choice Awards 2026", twice.awardsLine)
+        assertEquals(twice.mentions.mapNotNull { it.category?.displayName }.joinToString(" · "), twice.categoriesLine)
+        assertEquals(twice.coverURL, twice.awaitedDraft.coverURL)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.key
@@ -37,7 +38,7 @@ import com.polyforms.shiori.shared.components.molecules.AddMenuSize
 import com.polyforms.shiori.shared.components.molecules.NotInterestedToggle
 import com.polyforms.shiori.shared.components.molecules.TakenState
 import com.polyforms.shiori.features.friends.components.organisms.bookAddMenu
-import com.polyforms.shiori.features.series.components.pages.takenAs
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
@@ -138,7 +139,8 @@ import com.polyforms.shiori.PreviewSurface
  * among the books read, in a format; onto the wish list; its edition in the app's language awaited.
  */
 sealed interface RecommendationTake {
-    data class Add(val status: CopiedStatus, val format: BookFormat) : RecommendationTake
+    /** [hidden]: « Ne pas partager » was ticked. */
+    data class Add(val status: CopiedStatus, val format: BookFormat, val hidden: Boolean) : RecommendationTake
     /** Onto the wish list, in the format chosen. */
     data class Wish(val format: ReleaseFormat) : RecommendationTake
     data class AwaitEdition(val format: ReleaseFormat) : RecommendationTake
@@ -407,6 +409,9 @@ fun HomeHeroCarousel(
     // What the reader just took of each recommendation and each release: their buttons say so,
     // filling, until they leave the line.
     val takes = remember { HeroTakes() }
+    // The pages whose « Ne pas partager » is ticked, off again once their choice is taken back.
+    val hiddenTicks = remember { mutableStateMapOf<String, Boolean>() }
+    fun hiddenTick(id: String) = HiddenTick(hiddenTicks[id] == true) { hiddenTicks[id] = it }
     val dismissedRecommendations = remember { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
     val still = reduceMotion()
@@ -418,7 +423,10 @@ fun HomeHeroCarousel(
     LaunchedEffect(ids) {
         for (item in items.filter { it.id !in lined.value }) {
             when (item) {
-                is HomeHeroItem.Release, is HomeHeroItem.Recommendation -> takes.forget(item.id)
+                is HomeHeroItem.Release, is HomeHeroItem.Recommendation -> {
+                    takes.forget(item.id)
+                    hiddenTicks.remove(item.id)
+                }
                 is HomeHeroItem.Discovery -> choices.forgetTaken(item.suggestion.id)
                 is HomeHeroItem.NeedsRatings, is HomeHeroItem.FewBooks, is HomeHeroItem.Prompt -> Unit
             }
@@ -543,6 +551,7 @@ fun HomeHeroCarousel(
                                 val done = takes.state(item.id, recommendation.serverState)
                                 val isLeaving = takes.isTakenHere(item.id)
                                 fun take(choice: RecommendationTake?) {
+                                    if (choice == null) hiddenTicks.remove(item.id)
                                     takes.take(item.id, choice) { onTakeRecommendation(recommendation, it) }
                                 }
                                 AddMenuLeaving(!isDismissed) {
@@ -552,7 +561,8 @@ fun HomeHeroCarousel(
                                             owned = false,
                                             awaitable = recommendation.awaitableFormats,
                                             wished = false,
-                                            onAdd = { status, format -> take(RecommendationTake.Add(status, format)) },
+                                            hidden = hiddenTick(item.id),
+                                            onAdd = { status, format, hidden -> take(RecommendationTake.Add(status, format, hidden)) },
                                             onWish = { format -> take(RecommendationTake.Wish(format)) },
                                             onAwait = { format -> take(RecommendationTake.AwaitEdition(format)) },
                                             wishable = recommendation.wishableFormats,
@@ -585,6 +595,7 @@ fun HomeHeroCarousel(
                                 val done = takes.state(item.id, release.awaitedState)
                                 val isLeaving = takes.isTakenHere(item.id)
                                 fun take(choice: RecommendationTake?) {
+                                    if (choice == null) hiddenTicks.remove(item.id)
                                     takes.take(item.id, choice) { onTakeRelease(release, it) }
                                 }
                                 // The row keeps to the left edge, as the discovery's does.
@@ -597,6 +608,7 @@ fun HomeHeroCarousel(
                                         isLeaving = isLeaving && !isAtRest,
                                         refusals = takes.refusals[item.id] ?: 0,
                                         hiding = hiding(item, showsWord = fit != RowFit.ICONS),
+                                        hidden = hiddenTick(item.id),
                                         onOpen = { onOpenRelease(release) },
                                         onTake = ::take,
                                         onSee = { hide ->
@@ -708,6 +720,8 @@ private fun RowScope.ReleaseButtons(
     isLeaving: Boolean,
     refusals: Int,
     hiding: Hiding,
+    /** « Ne pas partager », at the head of the menu. */
+    hidden: HiddenTick,
     onOpen: () -> Unit,
     /** A choice from the menu, or null to take the last one back. */
     onTake: (RecommendationTake?) -> Unit,
@@ -722,9 +736,12 @@ private fun RowScope.ReleaseButtons(
                 owned = false,
                 awaitable = emptyList(),
                 wished = false,
-                onAdd = { status, format -> onTake(RecommendationTake.Add(status, format)) },
+                hidden = hidden,
+                onAdd = { status, format, isHidden -> onTake(RecommendationTake.Add(status, format, isHidden)) },
                 onWish = { format -> onTake(RecommendationTake.Wish(format)) },
                 onAwait = { format -> onTake(RecommendationTake.AwaitEdition(format)) },
+                // A recording announced is wished for as it is.
+                language = release.draft?.takeIf { it.format != BookFormat.AUDIOBOOK }?.language,
             ),
             Modifier.testTag("home-release-add"),
             size = AddMenuSize.PAGE,
@@ -740,7 +757,7 @@ private fun RowScope.ReleaseButtons(
             leaving = if (isLeaving) hiding else null,
         )
     }
-    // Pressed, it widens into « Masqué », whose fill drains until the release leaves; pressed again,
+    // Pressed, it widens into « Masqué », which the ink fills until the release leaves; pressed again,
     // the release comes back. Gone while a choice fills beside it: the release leaves anyway.
     AddMenuLeaving(!isLeaving) {
         ActionToggle(

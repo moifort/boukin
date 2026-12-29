@@ -38,6 +38,16 @@ struct AnnouncedVolumeScreen: View {
         ))
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        // Taken up again, it is no longer over its saga's page.
+        linksToSaga = true
+        coverClient = page.coverClient
+        _viewModel = State(initialValue: page.viewModel)
+    }
+
     var body: some View {
         AnnouncedVolumePage(
             opened: viewModel.opened,
@@ -68,6 +78,7 @@ struct AnnouncedVolumeScreen: View {
             case let .openLacking(volume): openedLacking = volume
             }
         }
+        .putsAway("volume-\(viewModel.opened.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .releaseCoverPicker(

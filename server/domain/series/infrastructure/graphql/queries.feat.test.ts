@@ -35,6 +35,7 @@ mock.module('~/system/gemini', () => ({
 }))
 
 const { schema } = await import('~/domain/shared/graphql/schema')
+const { releaseKeyOf } = await import('~/domain/release/business-rules')
 
 const userId = 'reader-1' as UserId
 let fake: ReturnType<typeof resetFakeFirestore>
@@ -394,6 +395,34 @@ describe('opening a saga nobody has catalogued', () => {
         { number: 2, releases: [{ coverUrl: 'https://covers.example/messie.jpg' }] },
       ],
     })
+  })
+
+  // Picked on the volume's own page, for every reader: the saga's row and
+  // screen draw it too, not the cover the catalogue was built with.
+  test('draws a volume with the cover picked for its edition', async () => {
+    const title = 'Le Messie de Dune'
+    const key = releaseKeyOf(title, 'Frank Herbert', 'book', 'fr')
+    const picked = 'https://covers.example/picked.jpg'
+    fake.seed('releases', key, {
+      key,
+      title,
+      chosenCover: { url: picked, chosenAt: new Date('2026-12-01') },
+    })
+    fake.seed('chosen-covers', 'current', {
+      entries: JSON.stringify({ [key]: picked }),
+      updatedAt: new Date('2026-12-01'),
+    })
+    // Added once the pick is in: the request's memory of the picks is read then.
+    await addVolume('Dune', 1, { language: 'FR' })
+    answers = [aCatalogue]
+
+    const result = await execute(
+      '{ series(id: "dune--frank-herbert~fr") { spine { editions { coverUrl } } volumes { editions { coverUrl } } } }',
+    )
+
+    expect(result.errors).toBeUndefined()
+    const volumes = [{ editions: [] }, { editions: [{ coverUrl: picked }] }]
+    expect(result.data?.series).toEqual({ spine: volumes, volumes })
   })
 
   // A volume the watch found announced with no date yet keeps its cover and

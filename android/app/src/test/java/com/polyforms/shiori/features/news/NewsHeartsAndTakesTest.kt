@@ -70,10 +70,20 @@ class NewsHeartsAndTakesTest {
         val viewModel = NewsViewModel(NewsClient.preview, scope = this, caching = false)
         viewModel.wish(first)
         viewModel.wish(second)
-        viewModel.leaveTaken(opened = second.key)
+        viewModel.leaveTaken { it == second.key }
         assertEquals(setOf(first.key), viewModel.dismissed)
 
         viewModel.setHidden(true, second)
         assertEquals(setOf(first.key, second.key), viewModel.dismissed)
+    }
+
+    @Test
+    fun `a card whose page is put away stays taken on the next visit`() = runTest {
+        val card = NewsCard.Discovery(GenreFixtures.popular.first())
+        val viewModel = NewsViewModel(NewsClient.preview, scope = this, caching = false)
+        viewModel.wish(card)
+        viewModel.loadOnAppear { it == card.key }
+        assertTrue(card.key in viewModel.wished.takenHere)
+        assertTrue(viewModel.dismissed.isEmpty())
     }
 }

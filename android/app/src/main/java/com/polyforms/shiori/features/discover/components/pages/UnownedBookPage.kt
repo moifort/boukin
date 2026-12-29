@@ -1,5 +1,13 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.PutAwayToolbarItem
+import com.polyforms.shiori.shared.components.molecules.rememberPageScrollState
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
+import com.polyforms.shiori.shared.BookLanguage
+import com.polyforms.shiori.features.discover.components.organisms.StoreButtonLabel
+import com.polyforms.shiori.features.discover.Release
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.discover.StoreAnswer
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
@@ -9,7 +17,6 @@ import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.shared.account.AccountAvatar
 import com.polyforms.shiori.shared.platform.pageEndRoom
 import com.polyforms.shiori.features.discover.ReleaseFormat
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -36,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,14 +88,36 @@ import com.polyforms.shiori.shared.platform.ScreenBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Where a book the reader does not hold is ordered: the recording on Audible, the printed edition on Amazon. */
-data class UnownedBookStore(val url: String, val isAudible: Boolean) {
-    val logo: Int get() = if (isAudible) R.drawable.audible_logo else R.drawable.amazon_logo
+/**
+ * Where a book the reader does not hold is ordered: the recording on Audible, the printed edition on
+ * Amazon, else the platform or the publisher that has a page for it.
+ */
+data class UnownedBookStore(val url: String, val seller: Seller) {
+    sealed interface Seller {
+        data object Audible : Seller
+        data object Amazon : Seller
 
-    /** The link closing the facts, as a book's page words it. */
-    val factLink: FactLink
-        get() = if (isAudible) FactLink("audible", L("Écouter sur Audible"), logo, url) else FactLink("amazon", L("Voir sur Amazon"), logo, url)
+        /** Said by its name on the button, where the two others have a logo. */
+        data class Named(val name: String) : Seller
+    }
+
+    /** The link closing the facts, as a book's page words it. None for a seller named: the button alone leads there. */
+    val factLink: FactLink?
+        get() = when (seller) {
+            Seller.Audible -> FactLink("audible", L("Écouter sur Audible"), R.drawable.audible_logo, url)
+            Seller.Amazon -> FactLink("amazon", L("Voir sur Amazon"), R.drawable.amazon_logo, url)
+            is Seller.Named -> null
+        }
 }
+
+/** Where it is ordered: Audible or Amazon when they sell it, else the seller whose page the server read. */
+val Release.store: UnownedBookStore?
+    get() {
+        storeURL?.let {
+            return UnownedBookStore(it, if (releaseFormat == ReleaseFormat.AUDIOBOOK) UnownedBookStore.Seller.Audible else UnownedBookStore.Seller.Amazon)
+        }
+        return seller?.let { UnownedBookStore(it.url, UnownedBookStore.Seller.Named(it.name)) }
+    }
 
 /** What the "+" of a book not in the library makes of it: on the pile, read already, or on the wishlist. */
 enum class UnownedBookAddition { PILE, READ, WISHLIST }
@@ -139,9 +166,10 @@ fun UnownedBookPage(
     currentVolumeId: String? = null,
     /** What the "+" offers: one, it adds at once; more, it opens a menu. */
     additions: List<UnownedBookAddition> = listOf(UnownedBookAddition.PILE),
-    onAdd: suspend (UnownedBookAddition) -> Unit = {},
+    /** The choice made, and whether « Ne pas partager » was ticked over it. */
+    onAdd: suspend (UnownedBookAddition, Boolean) -> Unit = { _, _ -> },
     onEditionCover: ((String) -> Unit)? = null,
-    onAddInFormat: (suspend (UnownedBookAddition, BookFormat) -> Unit)? = null,
+    onAddInFormat: (suspend (UnownedBookAddition, BookFormat, Boolean) -> Unit)? = null,
     /**
      * Whether the book is on the wishlist, once it is out: "+ Ajouter" then offers it and says
      * "Envie" once there. Null draws the "+" alone.
@@ -192,8 +220,11 @@ fun UnownedBookPage(
     // A choice is on its way: a second tap does nothing until it settled.
     var isSending by remember { mutableStateOf(false) }
     var rings by remember { mutableIntStateOf(0) }
+    // « Ne pas partager », at the head of the menus that take the book, back off once the choice is taken back.
+    var hidden by remember { mutableStateOf(false) }
+    val hiddenTick = HiddenTick(hidden) { hidden = it }
     // To come, unless its store says it is out: an edition out may carry no date, or only its year.
-    val isUpcoming = isOut?.let { !it } ?: (releaseDate?.let { ReleaseDateText.isUpcoming(it) } ?: true)
+    val isUpcoming = isReleaseUpcoming(releaseDate, isOut)
     // The "+", once the book is out, or while it is to come where the page asks for the wish list
     // alone (its menu still takes every format when `onAddInFormat` is given): whether it is on the
     // pile already.
@@ -238,9 +269,9 @@ fun UnownedBookPage(
         }
     }
 
-    fun add(addition: UnownedBookAddition, selected: BookFormat) {
+    fun add(addition: UnownedBookAddition, selected: BookFormat, isHidden: Boolean = false) {
         suspend fun submit() {
-            if (onAddInFormat == null) onAdd(addition) else onAddInFormat(addition, selected)
+            if (onAddInFormat == null) onAdd(addition, isHidden) else onAddInFormat(addition, selected, isHidden)
         }
         val audio = selected == BookFormat.AUDIOBOOK
         when (addition) {
@@ -267,8 +298,10 @@ fun UnownedBookPage(
     val shelfEntries = if (!isTaken && offeredAddition != null && UnownedBookAddition.PILE in additions && onAddInFormat == null && (awaited != null || isWished == true)) {
         val isAudio = book.format == BookFormat.AUDIOBOOK
         listOfNotNull(
-            MenuEntry.Item(if (isAudio) L("À écouter") else L("À lire"), if (isAudio) "headphones" else "book") { add(UnownedBookAddition.PILE, book.format) },
-            if (UnownedBookAddition.READ in additions) MenuEntry.Item(if (isAudio) L("Déjà écouté") else L("Déjà lu"), "checkmark") { add(UnownedBookAddition.READ, book.format) } else null,
+            hiddenTick.entry,
+            MenuEntry.Divider,
+            MenuEntry.Item(if (isAudio) L("À écouter") else L("À lire"), if (isAudio) "headphones" else "book") { add(UnownedBookAddition.PILE, book.format, hidden) },
+            if (UnownedBookAddition.READ in additions) MenuEntry.Item(if (isAudio) L("Déjà écouté") else L("Déjà lu"), "checkmark") { add(UnownedBookAddition.READ, book.format, hidden) } else null,
         )
     } else {
         emptyList()
@@ -283,13 +316,13 @@ fun UnownedBookPage(
     // for, then each edition the server says may be awaited, in its format's section.
     fun menuEntries(wishes: Boolean): List<MenuEntry> {
         val sections = unownedAddSections(
-            book.format, UnownedBookAddition.PILE in additions, wishes, awaitable, onAddInFormat != null,
+            book.format, UnownedBookAddition.PILE in additions, wishes, awaitable, onAddInFormat != null, book.language,
         )
-        return addMenuEntries(sections) { row, section ->
+        return addMenuEntries(sections, hiddenTick) { row, section ->
             val selected = if (onAddInFormat == null) book.format else section.taken ?: section.format.bookFormat
             when (row) {
-                AddMenuRow.TAKE -> add(UnownedBookAddition.PILE, selected)
-                AddMenuRow.READ, AddMenuRow.READING -> add(UnownedBookAddition.READ, selected)
+                AddMenuRow.TAKE -> add(UnownedBookAddition.PILE, selected, hidden)
+                AddMenuRow.READ, AddMenuRow.READING -> add(UnownedBookAddition.READ, selected, hidden)
                 AddMenuRow.WISH -> if (isWished != null && onAddInFormat == null) {
                     send(java.util.Optional.of<TakenState>(TakenState.Wished)) { onToggleWish() }
                 } else {
@@ -301,16 +334,15 @@ fun UnownedBookPage(
     }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberPageScrollState())) {
             BookHero(
                 book,
                 state = state,
                 stateTag = stateTag,
+                publisherTag = publisherTagOf(book.publisher, releaseDate, isOut, stateTag),
                 storeTag = if (isUnsoldRecording && storeAnswer == StoreAnswer.ANSWERED) L("Pas sur Audible") else null,
-                isOnWishlist = awaited != null && !isTaken,
                 showsLength = false,
-                // The day pinned in the corner, to come or out within the year.
-                releaseDate = releaseDate?.takeIf { isUpcoming || ReleaseDateText.isRecentDay(it) },
+                releaseDate = leafDay(releaseDate, isUpcoming),
                 countdown = if (isUpcoming) releaseDate?.let { ReleaseDateText.countdown(it) } else null,
             ) {
                 // No row at all when nothing is in it: an edition awaited and not announced, with no store yet, leaves the saga right under the hero.
@@ -318,7 +350,10 @@ fun UnownedBookPage(
                     @Composable
                     fun HeroRow(saysAwaitedByIcon: Boolean) {
                         Row(Modifier.refusalShake(refusals), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (store != null) StoreButton(store, isUpcoming) else if (isUnsoldRecording) SearchButton(book)
+                            if (store != null) {
+                                // A long name gives way to what stands beside it, never the other way round.
+                                StoreButton(store, isUpcoming, if (store.seller is UnownedBookStore.Seller.Named) Modifier.weight(1f, fill = false) else Modifier)
+                            } else if (isUnsoldRecording) SearchButton(book)
                             if (addedAlone != null) {
                                 HeroAddButton(
                                     title = if (addedAlone) L("Ajouté") else L("Ajouter"),
@@ -337,6 +372,7 @@ fun UnownedBookPage(
                                     saysDoneByIcon = saysAwaitedByIcon,
                                     done = drawnTaken ?: TakenState.Awaited(awaited),
                                     onUndo = {
+                                        hidden = false
                                         if (isTaken) send(java.util.Optional.empty<TakenState>()) { onUndo() } else removeFromList()
                                     },
                                 )
@@ -357,6 +393,7 @@ fun UnownedBookPage(
                                     isRound = store != null,
                                     done = done,
                                     onUndo = {
+                                        hidden = false
                                         if (taken == null && isWished) {
                                             send(java.util.Optional.empty<TakenState>()) { onToggleWish() }
                                         } else {
@@ -423,6 +460,7 @@ fun UnownedBookPage(
             book, { choosing = false }, onEditionCover,
         )
         ScreenBar {
+            PutAwayToolbarItem()
             barTag?.invoke()
             UnownedBookActionsMenu(onChooseCover ?: onEditionCover?.let { { choosing = true } }, book = book, extra = shelfEntries, onRemoveFromList = onRemoveFromList)
         }
@@ -436,38 +474,56 @@ internal fun unownedAddSections(
     wishes: Boolean,
     awaitable: List<ReleaseFormat>,
     everyFormat: Boolean,
+    language: BookLanguage? = null,
 ): List<AddMenuSection> {
     val audio = book == BookFormat.AUDIOBOOK
     val own = if (audio) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
     return AddMenuSection.of(
         taken = when {
             !canTake -> emptyList()
-            everyFormat -> listOf(book, if (audio) BookFormat.BOOK else BookFormat.AUDIOBOOK)
+            // Every format the book exists in where the menu takes them all: a drawn story has no recording.
+            everyFormat -> book.takenAs
             else -> listOf(book)
         },
         wishable = when {
             !wishes -> emptyList()
-            everyFormat -> ReleaseFormat.entries.filter { it == own || it !in awaitable }
+            // A format still to come is awaited, not wished for.
+            everyFormat -> ReleaseFormat.entries.filter { it == own || (it !in awaitable && !book.isDrawn) }
             else -> listOf(own)
         },
         awaitable = awaitable,
         takesEveryFormat = everyFormat,
+        // The page of one recording wishes for that recording.
+        language = language.takeIf { !audio },
     )
+}
+
+private fun isReleaseUpcoming(date: String?, isOut: Boolean?): Boolean =
+    isOut?.let { !it } ?: (date?.let { ReleaseDateText.isUpcoming(it) } ?: true)
+
+/** The day on the calendar leaf, to come or out within the year. The leaf holds no year: an older day stays in the facts. */
+private fun leafDay(date: String?, isUpcoming: Boolean): String? = date?.takeIf { isUpcoming || ReleaseDateText.isRecentDay(it) }
+
+/**
+ * Who publishes it, tagged while it is news: announced, dated or not, and as long as its day is on
+ * the leaf. Nothing while no edition is announced: the publisher known would be the original's.
+ */
+internal fun publisherTagOf(publisher: String?, date: String?, isOut: Boolean?, stateTag: String?): String? {
+    val isUpcoming = isReleaseUpcoming(date, isOut)
+    return publisher?.takeIf { stateTag == null && (isUpcoming || leafDay(date, isUpcoming) != null) }
 }
 
 private enum class Lead { STORE, SEARCH, AWAITED, ADD, BELL }
 
 /**
  * The white button of the saga page's hero, at its content's width: "Précommander" while the book
- * is to come, "Commander" once out, with its store's logo.
+ * is to come, "Commander" once out, with its store's logo or, for any other seller, its name.
  */
 @Composable
-private fun StoreButton(store: UnownedBookStore, isUpcoming: Boolean) {
+private fun StoreButton(store: UnownedBookStore, isUpcoming: Boolean, modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
-    ActionButton(onClick = { uri.openUri(store.url) }, height = ButtonHeight, isRaised = true) {
-        Text(if (isUpcoming) L("Précommander") else L("Commander"), style = actionLabelStyle(ButtonHeight), color = LocalContentColor.current, maxLines = 1)
-        // Both marks at the width Audible's mark takes at this height.
-        Image(painterResource(store.logo), null, Modifier.width(26.dp).height(16.dp))
+    ActionButton(onClick = { uri.openUri(store.url) }, modifier = modifier, height = ButtonHeight, isRaised = true) {
+        StoreButtonLabel(store.seller, actionLabelStyle(ButtonHeight), isUpcoming)
     }
 }
 
@@ -570,7 +626,7 @@ private fun UnownedBookPageAnnouncedPreview() = PreviewSurface {
     UnownedBookPage(
         DebugFixtures.reading[2].copy(title = "Frieren 16"),
         releaseDate = DebugFixtures.announcedVolume.date,
-        store = UnownedBookStore("https://www.amazon.fr", isAudible = false),
+        store = UnownedBookStore("https://www.amazon.fr", UnownedBookStore.Seller.Amazon),
         isAlerted = true,
         onToggleBell = {},
         isAdded = false,
@@ -584,7 +640,7 @@ private fun UnownedBookPageAwaitedPreview() = PreviewSurface {
     UnownedBookPage(
         DebugFixtures.discoverAwaited[0].cover,
         releaseDate = DebugFixtures.discoverAwaited[0].date,
-        store = UnownedBookStore("https://www.audible.fr", isAudible = true),
+        store = UnownedBookStore("https://www.audible.fr", UnownedBookStore.Seller.Audible),
         isAlerted = true,
         isDescribing = true,
         awaited = ReleaseFormat.AUDIOBOOK,

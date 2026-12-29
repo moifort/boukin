@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
-mock.module('~/system/migration/migrations/102-books-caught-up-2026-12-28.data', () => ({
+mock.module('~/system/migration/migrations/103-books-caught-up-2026-12-28.data', () => ({
   AUTHOR_SPELLINGS: { 'Ito Junji': 'Junji Ito' },
   BOOK_FACTS: {
     'Twelve | H. M. Wolfe | en | book': {
@@ -24,7 +24,7 @@ mock.module('~/system/migration/migrations/102-books-caught-up-2026-12-28.data',
 }))
 
 const { booksCaughtUpOnDecember28 } =
-  await import('~/system/migration/migrations/102-books-caught-up-2026-12-28')
+  await import('~/system/migration/migrations/103-books-caught-up-2026-12-28')
 
 let fake = resetFakeFirestore()
 const migrate = () => booksCaughtUpOnDecember28.migrate({ db: fakeDb() as never })
@@ -40,7 +40,7 @@ beforeEach(() => {
   fake.seed('users', 'reader-fr', { language: 'fr' })
 })
 
-describe('migration 102: books caught up on 2026-12-28', () => {
+describe('migration 103: books caught up on 2026-12-28', () => {
   test('fills what a book lacks, the synopsis in its reader’s language', async () => {
     book('a', { ...twelve, format: 'book' })
 

@@ -174,13 +174,13 @@ export const SeriesType = builder.objectRef<Series>('Series').implement({
       description: 'Every volume, in catalogue order: the numbered spine, then related works.',
       resolve: (series) => {
         const { spine, relatedWorks } = splitBySpine(series)
-        return [...spine, ...relatedWorks]
+        return withPickedCovers(series, [...spine, ...relatedWorks])
       },
     }),
     spine: t.field({
       type: [VolumeType],
       description: 'The numbered main volumes only, ascending.',
-      resolve: (series) => splitBySpine(series).spine,
+      resolve: (series) => withPickedCovers(series, splitBySpine(series).spine),
     }),
     relatedWorks: t.field({
       type: [VolumeType],
@@ -207,9 +207,11 @@ export const SeriesType = builder.objectRef<Series>('Series').implement({
   }),
 })
 
-/** The saga's annexes drawn, in its edition's language, with the cover a
- *  reader picked on an annex's page (`releaseOfEdition`): the edition's own
- *  cover for every reader, under the key that page names it by. One getAll. */
+/** The saga's volumes drawn, in its edition's language, with the cover a
+ *  reader picked on a volume's page — an edition awaited, a volume announced,
+ *  an annex (`releaseOfEdition`): the edition's own cover for every reader,
+ *  under the key that page names it by. One index document, read once per
+ *  request. */
 const withPickedCovers = async (series: Series, volumes: Volume[]): Promise<Volume[]> => {
   const language = series.language ?? DEFAULT_BOOK_LANGUAGE
   const format = isAudioSeries(series.saga) ? 'audiobook' : 'book'

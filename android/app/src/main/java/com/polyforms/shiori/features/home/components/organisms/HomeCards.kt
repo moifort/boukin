@@ -224,8 +224,8 @@ internal fun Modifier.risingAbove(rise: androidx.compose.ui.unit.Dp): Modifier =
 fun HomeSearchingHero(month: String, bookCount: Int, backdropCover: String?) {
     // In the page's scheme, as the hero it stands in for.
     ShioriTheme(dark = Shiori.colors.isDark) {
-    // Turns 240° a second, read only while drawing; still with animations off.
-    val clock = com.polyforms.shiori.shared.components.styles.rememberEffectClock()
+    // Turns 240° a second, sixty frames of it, read only while drawing; still with animations off.
+    val clock = com.polyforms.shiori.shared.components.styles.rememberEffectClock(com.polyforms.shiori.shared.components.styles.EffectPace.SMOOTH)
     val density = androidx.compose.ui.platform.LocalDensity.current
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.matchParentSize()) {

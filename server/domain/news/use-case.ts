@@ -221,7 +221,7 @@ const withReleaseViews = async (
   now: Date,
 ): Promise<UpcomingRelease[]> => {
   const [kept, hearted, audibleOnly] = await Promise.all([
-    ReleaseQuery.sparseByKeys(releaseKeysOf(releases)),
+    ReleaseQuery.viewOverlays(releaseKeysOf(releases)),
     AuthorQuery.favoriteKeys(userId),
     UserQuery.isAudibleOnly(userId),
   ])

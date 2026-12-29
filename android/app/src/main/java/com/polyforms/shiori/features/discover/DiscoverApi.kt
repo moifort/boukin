@@ -85,7 +85,7 @@ interface DiscoverClient {
     suspend fun reconsiderWinner(key: String)
 
     /** A saga's recording through the reader's Audible account: the book's id. */
-    suspend fun addAudibleVolume(seriesId: String, volume: Int): String
+    suspend fun addAudibleVolume(seriesId: String, volume: Int, hidden: Boolean): String
 
     /** The volumes of a saga, held or lacking, for the row on a book to come's page. */
     suspend fun sagaVolumes(seriesId: String, language: BookLanguage?): List<SeriesStripItem>
@@ -113,8 +113,8 @@ interface DiscoverClient {
             override suspend fun reconsiderSuggestion(id: String) = SuggestionsApi.reconsider(id)
             override suspend fun dismissWinner(key: String) = AwardsApi.dismiss(key)
             override suspend fun reconsiderWinner(key: String) = AwardsApi.reconsider(key)
-            override suspend fun addAudibleVolume(seriesId: String, volume: Int): String {
-                val book = SeriesApi.addAudibleVolume(seriesId, volume)
+            override suspend fun addAudibleVolume(seriesId: String, volume: Int, hidden: Boolean): String {
+                val book = SeriesApi.addAudibleVolume(seriesId, volume, hidden)
                 Analytics.track(AnalyticsEvent.BookAdded(AnalyticsEvent.BookSource.DISCOVER))
                 return book.id
             }

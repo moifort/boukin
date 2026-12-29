@@ -131,7 +131,7 @@ struct PosterCover: View {
                         Text(caption)
                             .lineLimit(captionLines)
                             .multilineTextAlignment(.center)
-                            .minimumScaleFactor(captionLines > 1 ? 0.85 : 0.7)
+                            .minimumScaleFactor(captionLines > 1 && width >= 100 ? 0.85 : 0.7)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(captionColor)
                     }

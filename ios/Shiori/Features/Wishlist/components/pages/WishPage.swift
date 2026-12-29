@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A book wished for, drawn as a book to have is (`UnownedBookPage`): the
-/// hero over the cover's colours, where it came from on the detail line, the
+/// hero over the cover's colours, where it came from on the detail line (a
+/// person who recommended it speaks under "Commentaires" instead), the
 /// white button that orders it from its store and the "+" that puts it on
 /// the pile or among the books read, and the "Envie" capsule beside it,
 /// which asks before taking the book off the list. Then its summary, its saga and its facts. No bell: nothing is awaited. Pure and previewable.
@@ -41,7 +42,7 @@ struct WishPage: View {
             isDescribing: isDescribing,
             store: store,
             isAlerted: false,
-            state: BookState(text: wish.originLine, tint: .gray),
+            state: wish.originLine.map { BookState(text: $0, tint: .gray) },
             isOut: true,
             isAdded: false,
             sagaName: shown.series?.name,

@@ -5,7 +5,6 @@ import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookRecommendation
-import com.polyforms.shiori.shared.L
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -26,11 +25,12 @@ class ScanRecommendationTest {
 
     @Test fun wishesCreditScansAndFriendsButKeepOtherSourceCaptions() {
         assertEquals("@reader", scan.recommendedBy)
-        assertEquals(L("Liste d'envies · conseillé par %@", "@reader"), scan.originLine)
+        // Their bubble under "Commentaires" says it.
+        assertNull(scan.originLine)
         assertEquals("Alex", scan.copy(origin = Wish.Origin.FRIEND, originLabel = "Alex").recommendedBy)
         val anonymous = scan.copy(originLabel = null)
         assertNull(anonymous.recommendedBy)
-        assertEquals(L("Liste d'envies · %@", anonymous.originCaption), anonymous.originLine)
+        assertEquals(anonymous.originCaption, anonymous.originLine)
         assertNull(scan.copy(origin = Wish.Origin.AWARD, originLabel = "Hugo").recommendedBy)
     }
 }

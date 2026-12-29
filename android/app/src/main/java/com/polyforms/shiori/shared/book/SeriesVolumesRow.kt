@@ -96,7 +96,7 @@ fun SeriesVolumesRow(
                         // at, as a cover always opens its book; else the saga's screen.
                         val number = item.number
                         val open: () -> Unit = if (number != null && onOpenLacking != null) {
-                            { onOpenLacking(DiscoveredVolume(number, item.title, item.date, null, item.coverURL)) }
+                            { onOpenLacking(DiscoveredVolume(number, item.title, item.date, null, item.coverURL, isOut = !item.forthcoming)) }
                         } else {
                             onOpenSeries
                         }

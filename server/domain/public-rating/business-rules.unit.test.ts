@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  goodreadsWordsOf,
   isLookupFresh,
   mostRatedOf,
+  namedInFull,
   ratingKeyOf,
   searchWordsOf,
+  writtenBy,
 } from '~/domain/public-rating/business-rules'
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n))
@@ -94,6 +97,61 @@ test('a book is keyed on its title, first author and language', () => {
   expect(ratingKeyOf({ title: 'Le Nom du vent', author: 'Patrick Rothfuss', language: 'fr' })).toBe(
     'nom-du-vent--patrick-rothfuss--fr',
   )
+})
+
+describe('the books Goodreads finds', () => {
+  const found = (title: string, author: string, count = 1_000) => ({
+    title,
+    author,
+    stars: 4,
+    count,
+  })
+
+  test('are searched by title and author, then by title alone', () => {
+    expect(goodreadsWordsOf({ title: 'Malice - Tome 1', author: 'John Gwynne' })).toEqual([
+      'Malice - Tome 1 John Gwynne',
+      'Malice John Gwynne',
+      'Malice',
+    ])
+  })
+
+  test('are those its author wrote, however the name is ordered or shortened', () => {
+    const solaris = found('Solaris', 'Lem Stanislas')
+    const guide = found('Solaris by Stanislaw Lem', 'BookRags')
+    expect(writtenBy([guide, solaris], 'Stanislas Lem')).toEqual([solaris])
+    const hobbit = found('The Hobbit', 'J.R.R. Tolkien')
+    expect(writtenBy([hobbit], 'John Ronald Reuel Tolkien')).toEqual([hobbit])
+  })
+
+  test('are told by the surname, not by a suffix or an initial', () => {
+    const leibowitz = found('A Canticle for Leibowitz', 'Walter M. Miller')
+    expect(writtenBy([leibowitz], 'Walter M. Miller Jr.')).toEqual([leibowitz])
+    expect(writtenBy([found('Fevre Dream', 'George R. R. Martin')], 'Tolkien, J.R.R.')).toEqual([])
+  })
+
+  test('are no boxed set, nor a title that only begins alike', () => {
+    const set = found('Mistborn: The Final Empire — 3 Books Collection', 'Brandon Sanderson')
+    const novel = found('The Final Empire (Mistborn, #1)', 'Brandon Sanderson')
+    expect(namedInFull([set, novel], 'Mistborn: The Final Empire')).toEqual([set, novel])
+    const mist = found('Mist', 'Brandon Sanderson', 30)
+    const mistborn = found('Mistborn', 'Brandon Sanderson')
+    expect(namedInFull([mistborn, mist], 'Mist')).toEqual([mist])
+    expect(mostRatedOf([mistborn, mist], 'Mist')?.count).toBe(30)
+  })
+
+  test('are none when the author is unknown, or in an alphabet that is not read', () => {
+    const book = found('Solaris', 'Stanisław Lem')
+    expect(writtenBy([book], undefined)).toEqual([])
+    expect(writtenBy([book], '村上春樹')).toEqual([])
+  })
+
+  test('are itself before the saga it belongs to, unless too few rated it', () => {
+    const saga = found('Sweet Tooth, Volume 1', 'Jeff Lemire', 18_939)
+    const itself = found('Sweet Tooth: The Return', 'Jeff Lemire', 1_232)
+    expect(namedInFull([saga, itself], 'Sweet Tooth: The Return')).toEqual([itself])
+    const stray = { ...itself, count: 3 }
+    expect(namedInFull([saga, stray], 'Sweet Tooth: The Return')).toEqual([saga, stray])
+  })
 })
 
 describe('the words a store is searched with', () => {

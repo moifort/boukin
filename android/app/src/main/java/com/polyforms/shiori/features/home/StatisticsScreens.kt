@@ -1,12 +1,9 @@
 package com.polyforms.shiori.features.home
 
+import com.polyforms.shiori.shared.platform.rememberScrollAwayState
+import com.polyforms.shiori.shared.platform.ScrollAwayBar
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.polyforms.shiori.features.genre.GenreScreen
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.WindowInsets
 import com.polyforms.shiori.features.home.components.pages.GenreInsightsPage
 import com.polyforms.shiori.features.home.components.pages.GenreMeasureButton
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.book.BookScreen
 import com.polyforms.shiori.features.library.LibraryRequest
 import com.polyforms.shiori.shared.L
@@ -86,7 +81,8 @@ fun GenreInsightsScreen(model: StatisticsViewModel) {
     ReloadsOnDataChange { model.loadGenres() }
     // Dark in both schemes: the statistics' wall continues behind the genres.
     ShioriTheme(dark = true) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        val bar = rememberScrollAwayState()
+        Box(Modifier.fillMaxSize().background(Color.Black).nestedScroll(bar.connection)) {
             val shown = model.genres
             val failure = model.genresError
             when {
@@ -94,15 +90,16 @@ fun GenreInsightsScreen(model: StatisticsViewModel) {
                 failure != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FailureState(L("Genres indisponibles"), failure) { model.loadGenres() } }
                 else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
-            // The page scrolls under the bar: black fades in behind its buttons and title.
-            Box(
-                Modifier.fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.85f), Color.Transparent))),
+            ScrollAwayBar(
+                L("Genres lus"),
+                bar,
+                showsAccount = false,
+                onBack = { navigator.pop() },
+                pinned = {
+                    val readCount = shown?.readCount ?: 0
+                    if (readCount > 0) GenreMeasureButton(readCount, percentages) { percentages = !percentages }
+                },
             )
-            ScreenBar(title = L("Genres lus")) {
-                val readCount = shown?.readCount ?: 0
-                if (readCount > 0) GenreMeasureButton(readCount, percentages) { percentages = !percentages }
-            }
         }
     }
 }

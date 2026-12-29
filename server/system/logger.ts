@@ -27,8 +27,10 @@ export const registerErrorReporter = (
   activeFlusher = flush
 }
 
-/** Forwards one warning or error to Sentry with its tag, extras and optional
- *  fingerprint. Shared between the production Sentry runtime (which loads
+/** Forwards one warning or error to Sentry with its tag, extras and fingerprint.
+ *  A line without an error is grouped by its logger and message: the only stack
+ *  it has is the logger's own, which would file unrelated problems together and
+ *  one problem apart from itself. Shared between the production Sentry runtime (which loads
  *  `@sentry/bun` lazily) and tests that spy on `@sentry/bun` directly. */
 export const reportToSentry = (
   Sentry: typeof import('@sentry/bun'),
@@ -43,6 +45,7 @@ export const reportToSentry = (
     scope.setExtras({ ...extra, message })
     const fingerprint = (error as { fingerprint?: unknown } | undefined)?.fingerprint
     if (Array.isArray(fingerprint)) scope.setFingerprint(fingerprint)
+    else if (!(error instanceof Error)) scope.setFingerprint([tag, message])
     if (error instanceof Error) Sentry.captureException(error)
     else {
       if (error !== undefined) scope.setExtra('error', String(error))

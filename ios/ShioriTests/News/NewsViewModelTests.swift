@@ -119,6 +119,7 @@ struct NewsViewModelTests {
                 yearReleases: UpcomingRelease.previews,
                 narratorNews: [.preview],
                 awards: AwardSection.previews,
+                readersChoice: AwardWinner.readersChoicePreviews,
                 discoveries: MonthlyDiscoveries.preview.suggestions,
                 missingFavorites: .preview
             )
@@ -131,6 +132,7 @@ struct NewsViewModelTests {
         #expect(viewModel.liked == FeedEvent.likedPreviews)
         #expect(viewModel.narratorNews.count == 1)
         #expect(viewModel.missingFavorites == .preview)
+        #expect(viewModel.readersChoice == AwardWinner.readersChoicePreviews)
         #expect(viewModel.errorMessage == nil)
     }
 
@@ -296,6 +298,16 @@ struct NewsViewModelTests {
         #expect(viewModel.events.count == FeedEvent.previews.count)
         #expect(viewModel.liked == FeedEvent.likedPreviews)
         #expect(viewModel.releases.count == UpcomingRelease.previews.count)
+        #expect(viewModel.readersChoice == AwardWinner.readersChoicePreviews)
+    }
+
+    @Test func aBookTheReadersCrownedTwiceNamesItsPrizeOnceAndBothCategories() {
+        let twice = AwardWinner.readersChoicePreviews[2]
+        #expect(twice.mentions.count == 2)
+        #expect(twice.mentionsLine == "Goodreads 2026")
+        #expect(twice.awardsLine == "Goodreads Choice Awards 2026")
+        #expect(twice.categoriesLine == twice.mentions.compactMap { $0.category?.name }.joined(separator: " · "))
+        #expect(twice.awaitedDraft.coverURL == twice.coverURL)
     }
 
     @Test func takingABookGreysItOutAtOnce() async {
@@ -484,6 +496,17 @@ struct NewsViewModelTests {
         await viewModel.loadOnAppear()
 
         #expect(viewModel.dismissed.contains(card.key))
+    }
+
+    @Test func aCardWhosePageIsPutAwayStaysTakenOnTheNextVisit() async {
+        let viewModel = NewsViewModel(client: .preview, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.wish(card)
+        await viewModel.loadOnAppear(but: { $0 == card.key })
+
+        #expect(viewModel.wished.isTakenHere(card))
+        #expect(!viewModel.dismissed.contains(card.key))
     }
 
     @Test func aWishRefusedAfterItsCardLeftBringsItBack() async {
