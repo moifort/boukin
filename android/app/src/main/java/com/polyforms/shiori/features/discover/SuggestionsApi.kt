@@ -136,6 +136,9 @@ data class Suggestion(
         language = release.language, genre = release.genre, isbn13 = release.isbn13, coverURL = coverURL,
     ) else BookDraft(title = originalTitle, authors = authors, format = drawnFormat ?: BookFormat.BOOK, language = originalLanguage)
 
+    /** What awaiting it sends: the cover shown stands until its edition is found. */
+    val awaitedDraft: BookDraft get() = draft.copy(coverURL = coverURL)
+
     val stateLine: String
         get() = when (state) {
             AwaitedState.AVAILABLE -> L("Disponible")

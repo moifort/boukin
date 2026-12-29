@@ -215,4 +215,6 @@ data class NewsOpening(
     /** What the friends liked and the reader does not hold, in the server's order: "Ils ont aimé". */
     val liked: List<FeedEvent> = emptyList(),
     val missingFavorites: MissingFavorites = MissingFavorites(),
+    /** What Goodreads' readers voted for, in the server's order. */
+    val readersChoice: List<com.polyforms.shiori.features.discover.AwardWinner> = emptyList(),
 )

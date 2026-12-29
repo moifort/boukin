@@ -6,6 +6,7 @@ import com.polyforms.shiori.features.book.BookAddition
 import com.polyforms.shiori.features.book.BookApi
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwardSection
+import com.polyforms.shiori.features.discover.AwardWinner
 import com.polyforms.shiori.features.discover.AwardsApi
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.DismissalReason
@@ -50,6 +51,9 @@ interface NewsClient {
 
     /** The prizes' winners in print. */
     suspend fun awards(): List<AwardSection> = emptyList()
+
+    /** What Goodreads' readers voted for, asked alone when the opening fails. */
+    suspend fun readersChoice(): List<AwardWinner> = emptyList()
 
     /** The month's discoveries already chosen: read, never asked for. */
     suspend fun discoveries(): List<Suggestion> = emptyList()
@@ -111,6 +115,7 @@ interface NewsClient {
             override suspend fun addReleased(draft: BookDraft) = BookAddition.add(draft, source = AnalyticsEvent.BookSource.DISCOVER).id
             override suspend fun wishReleased(draft: BookDraft) = WishlistApi.wish(draft, Wish.Origin.DISCOVERY).id
             override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = AwaitedApi.awaitScanned(draft, format, origin).id
+            override suspend fun readersChoice() = AwardsApi.readersChoice(ReleaseFormat.BOOK)
             override suspend fun awards() = AwardsApi.sections(ReleaseFormat.BOOK)
             override suspend fun discoveries() = SuggestionsApi.monthly(ReleaseFormat.BOOK, lookUp = false).suggestions
             override val opening: (suspend (Int) -> NewsOpening) = { NewsApi.opening(it) }
@@ -145,6 +150,7 @@ interface NewsClient {
             override suspend fun wishReleased(draft: BookDraft) = "preview-wish"
             override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = "preview-edition"
             override suspend fun awards() = NewsFixtures.awards
+            override suspend fun readersChoice() = NewsFixtures.readersChoice
             override suspend fun discoveries() = NewsFixtures.suggestions
             override suspend fun friendsLiked() = NewsFixtures.liked
             override suspend fun wishlistReleases() = NewsFixtures.wishlist

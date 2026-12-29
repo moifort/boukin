@@ -30,7 +30,6 @@ import com.polyforms.shiori.features.discover.DiscoverFixtures
 import com.polyforms.shiori.features.discover.describedForPreview
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.components.molecules.AwardLaurels
-import com.polyforms.shiori.features.discover.components.molecules.categoryName
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryButtons
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryAddLook
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoice
@@ -177,9 +176,10 @@ fun AwardWinnerPage(
                     RowHeader(L("Informations"))
                     val original = if (winner.title == winner.originalTitle) emptyList() else listOf(FactTile("originalTitle", L("Titre original"), winner.originalTitle, isWide = true))
                     // The prizes it won, then what the first crowns. Several take the width.
-                    val prize = winner.mentions.firstOrNull()?.let { first ->
-                        listOf(FactTile("prize", L("Prix"), winner.mentionsLine, isWide = winner.mentions.size > 1), FactTile("category", L("Catégorie"), first.award.categoryName))
-                    } ?: emptyList()
+                    val prize = if (winner.mentions.isEmpty()) emptyList() else listOf(
+                        FactTile("prize", L("Prix"), winner.mentionsLine, isWide = winner.mentions.size > 1),
+                        FactTile("category", L("Catégorie"), winner.categoriesLine, isWide = winner.mentions.size > 1),
+                    )
                     // The book's own facts, the ones the page's description fills in, and only once known.
                     val order = listOf("publisher", "pageCount", "duration", "genre")
                     val facts = shown.readOnlyFactTiles.filter { it.id in order && it.value != null }.sortedBy { order.indexOf(it.id) }

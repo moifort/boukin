@@ -67,7 +67,7 @@ class AwardWinnerViewModel(val winner: AwardWinner, private val client: Discover
     suspend fun choose(winner: AwardWinner, choice: DiscoveryChoice): Boolean = try {
         when (choice) {
             is DiscoveryChoice.Add -> bookAdded = client.addSuggestion(winner.pileDraft.taken(choice.format, ReadingStatus.TO_READ, choice.hidden).filled(shown))
-            is DiscoveryChoice.Await -> awaitedIds[choice.format] = client.awaitEdition(winner.draft, choice.format, Wish.Origin.AWARD).id
+            is DiscoveryChoice.Await -> awaitedIds[choice.format] = client.awaitEdition(winner.awaitedDraft, choice.format, Wish.Origin.AWARD).id
             is DiscoveryChoice.AlreadyRead -> bookRead = client.addSuggestion(winner.pileDraft.taken(choice.format, ReadingStatus.READ, choice.hidden).filled(shown))
             is DiscoveryChoice.Wish -> wishId = client.wish(winner.pileDraft.wished(choice.format).filled(shown), Wish.Origin.AWARD, winner.caption.ifEmpty { null })
             DiscoveryChoice.Unwish -> {

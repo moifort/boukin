@@ -68,6 +68,24 @@ class NewsViewModelTest {
     }
 
     @Test
+    fun theReadersVoteIsReadWithTheOpeningOrAlone() = runBlocking {
+        val base = client()
+        val alone = object : NewsClient by base {
+            override suspend fun readersChoice() = NewsFixtures.readersChoice
+        }
+        val opened = object : NewsClient by base {
+            override val opening: (suspend (Int) -> NewsOpening) = {
+                NewsOpening(CursorPage(emptyList(), false, null), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), readersChoice = NewsFixtures.readersChoice)
+            }
+        }
+        for (client in listOf(alone, opened)) {
+            val viewModel = NewsViewModel(client = client, scope = this, caching = false)
+            viewModel.load()
+            assertEquals(NewsFixtures.readersChoice, viewModel.readersChoice)
+        }
+    }
+
+    @Test
     fun undoingAFriendBookAddClearsTakenState() = runBlocking {
         val deleted = mutableListOf<String>()
         val viewModel = NewsViewModel(
