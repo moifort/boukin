@@ -30,6 +30,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # Without its DSN the app never starts Sentry: the build would report no crash and no
+      # error, and nothing on the way would say so. Refused before anything is built.
+      - name: Refuse a release that could not report to Sentry
+        env:
+          SENTRY_DSN: ${{ secrets.ANDROID_SENTRY_DSN }}
+        run: |
+          if [ -z "$SENTRY_DSN" ]; then
+            echo "::error::ANDROID_SENTRY_DSN is unset: this release could not report anything to Sentry"
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
 
       - name: Take the version from the tag, or from the manual run
