@@ -791,8 +791,29 @@ export class AndroidFastDriver {
     return focus ? `${/frames rendered: (\d+)/.exec(out)?.[1] ?? "-"} ${focus}` : "";
   }
 
-  /** Waits until nothing is drawn between two looks. False when it never rests within `maxMs`. */
+  /**
+   * The owner's own Boukin on the same phone, with the same words on its screens. A `back` too many
+   * uncovers it, and the journey would go on in the owner's library.
+   */
+  get ownersApp(): string | null {
+    return this.appId.endsWith(".e2e") ? this.appId.slice(0, -".e2e".length) : null;
+  }
+
+  /**
+   * Waits until nothing is drawn between two looks. False when it never rests within `maxMs`. Never
+   * rests on the owner's app: the app under test is brought back over it first.
+   */
   async quiet(maxMs = 1500): Promise<{ rest: boolean; state: string }> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const looked = await this.settled(maxMs);
+      if (!this.ownersApp || !looked.state.includes(` ${this.ownersApp}/`)) return looked;
+      console.log("The owner's app was in front: the app under test is brought back over it");
+      await this.launchApp(this.appId, { stopApp: false });
+    }
+    throw new Error("The owner's app stays in front of the app under test");
+  }
+
+  private async settled(maxMs: number): Promise<{ rest: boolean; state: string }> {
     const deadline = Date.now() + maxMs;
     // What the last action's answer was read as counts for the first look.
     let state = this.lastLook || (await this.state());
@@ -815,7 +836,8 @@ export class AndroidFastDriver {
     if (seen?.rest && Date.now() - seen.at < 2500 && (await this.state()) === seen.state) return seen;
     const { rest, state } = await this.timed("waiting for the screen to rest", () => this.quiet(450));
     // The state is taken before the reading: whatever is drawn during it makes the next look read again.
-    const nodes = await this.timed("reading the screen", () => this.viewHierarchy());
+    const read = await this.timed("reading the screen", () => this.viewHierarchy());
+    const nodes = read.filter((node) => node.packageName !== this.ownersApp);
     this.seen = { nodes, state, rest: rest && state.includes(`${this.appId}/`), at: Date.now() };
     return this.seen;
   }
@@ -1184,6 +1206,7 @@ export class FlowRunner {
   /** Keeps the screen, and what the app shows on it as text (its own nodes only: a system sheet lists the phone's contacts and accounts). */
   async keepScreen(name: string): Promise<void> {
     const file = path.join(this.flowArtifactDir, "screenshots", name);
+    await this.driver.quiet();
     this.pendingWrites.push((await this.driver.screenshotTo(`${file}.png`)).saved);
     const shown = (await this.driver.viewHierarchy())
       .filter((n) => n.packageName === this.driver.appId && (n.text || n.contentDesc || n.resourceId))

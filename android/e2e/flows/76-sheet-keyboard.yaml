@@ -21,3 +21,7 @@ name: Add a title above the keyboard
     timeout: 5000
 - launchApp:
     stopApp: true
+# Drawn before the next journey: its first "back" would close an app still opening.
+- extendedWaitUntil:
+    visible: "Réglages"
+    timeout: 30000
