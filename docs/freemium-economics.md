@@ -23,9 +23,10 @@ Every figure below is either **measured** (read from a bill or a counter) or **e
 
 A scan is the app's only variable cost. It runs a vision call and grounded lookups: the book's
 enrichment, plus its series and its author when they are new to the shared catalogue. A
-grounded Gemini call bills about four Google searches; the first 5,000 a month are free, then
-≈ 0.012 € each. Past the free searches, the grounded steps switch to Claude Haiku (since
-2026-10-21), billed by Anthropic rather than on the GCP export.
+grounded Gemini call bills about four Google searches (4.2 measured on the first 900 calls of
+December 2026); the first 5,000 a month are free, then ≈ 0.012 € each. Past the free searches,
+the grounded steps switch to Claude Haiku (since 2026-10-21), billed by Anthropic rather than on
+the GCP export.
 
 | | Value | How |
 |---|---|---|
