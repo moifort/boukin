@@ -141,16 +141,21 @@ installed on the user's Pixel 8 and their validation, then one tag `v<version>`,
 manual run of Release Android, which picks the track) reruns Android alone. The Android
 workflow:
 
-- refuses a tag whose version is not the first heading of `CHANGELOG.md`, and sends the first
-  section of `CHANGELOG.md` / `CHANGELOG.fr.md` as Play's "What's new" (500 characters each);
+- refuses a tag whose version is not the first heading of both changelogs, and sends their first
+  section as Play's "What's new" (`scripts/play-notes.ts`: plain text, 500 characters each, only
+  whole sentences);
 - builds a signed App Bundle with R8 (`bundleRelease`), `versionCode` = 1000 + the run number
   (Play refuses a code it has seen), `versionName` = the tag's version;
 - uploads it with its R8 mapping to the **internal** track. Promotion to closed, open or
   production testing is done by hand in Play Console.
 
+The API only knows an app that already has a bundle: the very first one is uploaded by hand in
+the Console, built locally as the workflow does with `-Pshiori.versionCode=1000`, below every code
+the workflow gives.
+
 Play accepts only drafts until the app's first release has been rolled out by hand in the
 Console. After that rollout, set the repository variable `PLAY_RELEASE_STATUS` to `completed`
-so the internal track goes live on its own. Production stays a draft.
+so the internal track goes live on its own. Production is promoted by hand.
 
 **Signing.** Play App Signing holds the app signing key. The upload key lives outside git, in `~/Code/.shiori-android/` (`upload.jks`, `upload.env`,
 mode 600, alias `upload`). CI reads it from the secrets `ANDROID_UPLOAD_KEYSTORE` (base64),
@@ -163,7 +168,10 @@ A lost upload key is reset through Play Console support, never by changing the a
 workflow: the debug key, the upload key, and the Play app signing key (Play Console > Test and
 release > App integrity), which must be added once the app exists.
 
-**Secrets.** `PLAY_SERVICE_ACCOUNT_JSON` is the key of the service account that uploads (Play
-Console user with release rights). The server verifies purchases with its own runtime service
+**Access.** The upload signs in as `shiori-play-publisher` (`infra/android.tf`) through Workload
+Identity Federation: no key to store or rotate. Only a job of the GitHub environment
+`google-play` can, and that environment is open to `main` and the tags `v*` and `android-v*`
+alone. Play Console lists it as a user allowed to release to testing tracks, never to production.
+The server verifies purchases with its own runtime service
 account, which Play Console lists with "View financial data" and "Manage orders and
 subscriptions".

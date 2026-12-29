@@ -15,10 +15,12 @@ on:
         required: false
         default: 'internal'
         type: choice
-        options: [internal, alpha, beta, production]
+        options: [internal, alpha, beta]
 
 permissions:
   contents: read
+  # The upload signs in to Google Play through Workload Identity Federation: no key anywhere.
+  id-token: write
 
 concurrency:
   group: android-upload
@@ -29,6 +31,9 @@ jobs:
     name: 🤖 Build and upload to Google Play
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Open to `main` and the release tags only: what lets this job alone sign in to Google Play
+    # (infra/android.tf).
+    environment: google-play
     steps:
       - uses: actions/checkout@v7
 
@@ -39,7 +44,7 @@ jobs:
           INPUT_TRACK: ${{ github.event.inputs.track }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             NAME="${GITHUB_REF_NAME#android-v}"
             NAME="${NAME#v}"
             TRACK="internal"
@@ -52,29 +57,6 @@ jobs:
           echo "code=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
           echo "track=$TRACK" >> "$GITHUB_OUTPUT"
 
-      # The same notes as the App Store: the first section of each changelog, which a tag
-      # must name. Play caps "What's new" at 500 characters per language.
-      - name: Write the release notes from the changelogs
-        env:
-          NAME: ${{ steps.version.outputs.name }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/whatsnew"
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            HEADING="$(grep -m1 '^## ' CHANGELOG.md)"
-            case "$HEADING" in
-              "## $NAME "*|"## $NAME") ;;
-              *) echo "::error::CHANGELOG.md starts with '$HEADING', not version $NAME"; exit 1 ;;
-            esac
-          fi
-          notes() {
-            awk '/^## /{n++; if (n==2) exit} n==1 && /^- /{print "• " substr($0, 3)}' "$1" \
-              | head -c 500
-          }
-          notes CHANGELOG.md > "$RUNNER_TEMP/whatsnew/whatsnew-en-US"
-          notes CHANGELOG.fr.md > "$RUNNER_TEMP/whatsnew/whatsnew-fr-FR"
-          cat "$RUNNER_TEMP"/whatsnew/*
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -83,6 +65,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+
+      # The same notes as the App Store, as Play takes them (scripts/play-notes.ts). A tag must
+      # name the version both changelogs open on.
+      - name: Write the release notes from the changelogs
+        env:
+          VERSION: ${{ github.event_name == 'push' && steps.version.outputs.name || '' }}
+        run: bun scripts/play-notes.ts "$RUNNER_TEMP/whatsnew" "$VERSION"
 
       - name: Components stay pure and previewed
         run: bun scripts/check-android-components.ts
@@ -114,17 +103,24 @@ jobs:
           -Pshiori.versionName=${{ steps.version.outputs.name }}
           -Pshiori.versionCode=${{ steps.version.outputs.code }}
 
+      - name: Sign in to Google Play
+        id: play
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: shiori-play-publisher@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+
       # Until the app's first release has been rolled out by hand in Play Console, Play only
       # accepts drafts. Set the repository variable PLAY_RELEASE_STATUS to `completed` after
-      # that first rollout; production always stays a draft, promoted by hand.
+      # that first rollout; production is promoted by hand.
       - name: Upload to Google Play
         uses: r0adkll/upload-google-play@v1
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          serviceAccountJson: ${{ steps.play.outputs.credentials_file_path }}
           packageName: com.polyforms.shiori.app
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
           releaseName: ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }})
-          track: ${{ steps.version.outputs.track }}
-          status: ${{ steps.version.outputs.track == 'production' && 'draft' || vars.PLAY_RELEASE_STATUS || 'draft' }}
+          tracks: ${{ steps.version.outputs.track }}
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
           mappingFile: android/app/build/outputs/mapping/release/mapping.txt
           whatsNewDirectory: ${{ runner.temp }}/whatsnew
