@@ -99,6 +99,8 @@ struct ContentView: View {
     /// Where the pill sits over the tab bar, in the window: the player grows
     /// out of it and goes back into it.
     @State private var playerPillFrame: CGRect = .zero
+    /// Whether that pill has slid into the folded bar.
+    @State private var pillPlacement = PlayerPillPlacement()
 
     /// The trailing "Scanner" entry must stay detached from the content tabs.
     /// iOS 26 separates the `.search` role; iOS 27 folded `.search` back into the
@@ -491,7 +493,7 @@ struct ContentView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         // The title playing floats over the bar, and slides between the active
         // tab and the scan button when the bar folds away, as in Music.
-        .modifier(PlayerAccessorySlot(player: player) {
+        .modifier(PlayerAccessorySlot(player: player, placement: pillPlacement) {
             PlayerAccessoryScreen(onOpen: { showPlayer = true })
                 // Under the player while it is open, so the sheet lands on
                 // it when it shrinks back.
@@ -508,8 +510,8 @@ struct ContentView: View {
             zoom: floatZoom,
             onOpen: open,
             onPageClosed: finishPage,
-            // Over the tab bar, over the player's pill when a title is in it.
-            bottomPadding: player.title == nil ? 61 : 126
+            player: player,
+            pillPlacement: pillPlacement
         ))
         // Not a system sheet: pulled down, the player follows the thumb whole,
         // then goes back into its pill, as in Music.
@@ -527,8 +529,8 @@ struct ContentView: View {
             }
         }
         // The shelf books the AI is bringing in, counted over the tab bar
-        // whatever tab is open; raised further when a title plays in its pill.
-        .modifier(AIImportPill(bottomPadding: player.title == nil ? 64 : 120))
+        // whatever tab is open; raised further over the player's pill.
+        .modifier(AIImportPill(player: player, pillPlacement: pillPlacement))
         .environment(\.playerBookRoute, playerBookRoute)
         .environment(\.activeTab, selectedTab)
         // « Signaler une erreur » sends for real once inside the app.
@@ -689,8 +691,15 @@ private struct ArrivalFloat: ViewModifier {
     let zoom: Namespace.ID
     let onOpen: (LibraryDestination) -> Void
     let onPageClosed: () -> Void
-    let bottomPadding: CGFloat
+    let player: AudiblePlayer
+    let pillPlacement: PlayerPillPlacement
     @State private var opened: AwaitedEdition?
+
+    /// Over the tab bar, or over the player's pill while it sits on the bar:
+    /// the covers come down with it when the bar folds.
+    private var bottomPadding: CGFloat {
+        pillPlacement.isOverBar(of: player) ? 126 : 61
+    }
 
     /// What just landed in front, then the reviews and the book pages waiting
     /// for the reader, the latest first, then what the server works on. The one
@@ -830,7 +839,12 @@ private extension ScanSession {
 /// only updates the pill instead of invalidating `ContentView.body` and every
 /// tab screen.
 private struct AIImportPill: ViewModifier {
-    let bottomPadding: CGFloat
+    let player: AudiblePlayer
+    let pillPlacement: PlayerPillPlacement
+
+    private var bottomPadding: CGFloat {
+        pillPlacement.isOverBar(of: player) ? 120 : 64
+    }
 
     func body(content: Content) -> some View {
         content.generatingPill(
