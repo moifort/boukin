@@ -8,6 +8,8 @@
 # holds no book read in December nor given up, so each filter's top month holds Bel-Ami alone.
 appId: ${APP_ID}
 name: Lecture suivie, terminée, abandonnée
+onFlowComplete:
+  - runFlow: common/forget-bel-ami.yaml
 ---
 - runFlow: common/home.yaml
 - extendedWaitUntil:

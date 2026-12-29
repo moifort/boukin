@@ -4,6 +4,8 @@
 # The book read is deleted at the end, so the later flows can scan it again.
 appId: ${APP_ID}
 name: Scan d'une couverture depuis la galerie
+onFlowComplete:
+  - runFlow: common/forget-bel-ami.yaml
 ---
 - runFlow: common/home.yaml
 - tapOn: "Scanner"
@@ -35,6 +37,7 @@ name: Scan d'une couverture depuis la galerie
     visible: "Enregistrer"
     timeout: 10000
 - takeScreenshot: screens/scan-date-lu
+- evalScript: ${output.holdsBelAmi = true}
 - tapOn: "Enregistrer"
 # The scan closes on the tab it was opened from; the cover floats there for six seconds, saying where
 # the book went.

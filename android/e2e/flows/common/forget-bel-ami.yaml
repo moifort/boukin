@@ -1,0 +1,46 @@
+# Put Bel-Ami away after a journey that stopped before deleting it, whatever its status, so the
+# next journeys can scan it again. Played by each journey's onFlowComplete, on failure too. It
+# costs nothing when the book is gone: output.holdsBelAmi is raised as the scan adds it and
+# lowered by delete-open-book.yaml. Only a page named Bel-Ami is ever deleted.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      true: ${output.holdsBelAmi === true}
+    commands:
+      # The step that failed may have left a form, a menu or a dialog open.
+      - launchApp:
+          stopApp: true
+      - runFlow:
+          file: tab.yaml
+          env:
+            TAB: "Bibliothèque"
+      # "Récemment" leads with the newest book, given-up ones left out.
+      - extendedWaitUntil:
+          visible: "Bel-Ami.*"
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Bel-Ami.*"
+          commands:
+            - tapOn:
+                text: "Bel-Ami.*"
+                retryTapIfNoChange: true
+            - runFlow: delete-open-book.yaml
+- runFlow:
+    when:
+      true: ${output.holdsBelAmi === true}
+    commands:
+      - tapOn: "Livres"
+      - tapOn:
+          text: "Tout"
+          index: 0
+      - tapOn:
+          text: "Abandonné"
+          below: "Tout"
+      - runFlow: open-first-cover.yaml
+      - extendedWaitUntil:
+          visible: "Bel-Ami"
+          timeout: 15000
+      - runFlow: delete-open-book.yaml

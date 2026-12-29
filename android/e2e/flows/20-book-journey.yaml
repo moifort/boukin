@@ -4,6 +4,8 @@
 # can scan it again.
 appId: ${APP_ID}
 name: Livre ajouté, lu, noté, commenté, modifié, supprimé
+onFlowComplete:
+  - runFlow: common/forget-bel-ami.yaml
 ---
 - runFlow: common/home.yaml
 - runFlow: common/scan-bel-ami.yaml

@@ -3,7 +3,8 @@
 # (ported by 49cadcde), and a typed title is looked up by the AI, uncached: paid. The scan is
 # free: run.sh pushes the same cover every night and the server answers from its scan cache. The
 # picker shows the owner's photos: the newest is the cover, and no screenshot is taken there.
-# A must not hold Bel-Ami yet: every flow that adds it deletes it before it ends. Ends on the
+# A must not hold Bel-Ami yet: every flow that adds it deletes it before it ends, and names
+# common/forget-bel-ami.yaml in its onFlowComplete for the night it stops halfway. Ends on the
 # tab the scan was opened from, the book added.
 appId: ${APP_ID}
 env:
@@ -23,6 +24,7 @@ env:
 - extendedWaitUntil:
     visible: "Déjà lu"
     timeout: 10000
+- evalScript: ${output.holdsBelAmi = true}
 - tapOn:
     text: ${STATUS}
     index: 0
