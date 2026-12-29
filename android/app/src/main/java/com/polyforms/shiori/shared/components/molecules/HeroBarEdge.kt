@@ -4,7 +4,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.ScrollState
@@ -47,7 +46,7 @@ fun Modifier.heroBarEdge(page: Color = Shiori.colors.groupedBackground): Modifie
     val bar = rememberScrollAwayState()
     // A page taken up again opens off its top, with nothing scrolled yet to say so.
     val opensOffTop = LocalPageScroll.current?.target != null
-    remember(bar) { if (opensOffTop) bar.leaveTop(true) }
+    LaunchedEffect(bar) { if (opensOffTop) bar.leaveTop(true) }
     val shown = animateFloatAsState(if (bar.showsGround(Shiori.colors.isDark)) 1f else 0f, tween(250), label = "heroBarEdge")
     val density = LocalDensity.current
     val status = WindowInsets.statusBars.getTop(density).toFloat()
