@@ -8,6 +8,7 @@ import {
   deleteAllOwnedBy,
   deleteInBatches,
   genericDataConverter,
+  transactionally,
   withoutAbsentFields,
 } from '~/utils/firestore'
 
@@ -44,6 +45,26 @@ export const save = async (wish: Wish): Promise<Wish> => {
   await wishes().doc(wish.id).set(withoutAbsentFields(wish))
   evictFromRequestCache(allCacheKey(wish.userId))
   return wish
+}
+
+/** Rewrite the reader's wish as it is stored when the transaction runs: one
+ *  dropped or answered by the library meanwhile stays gone. Undefined when it
+ *  is, or was never theirs. */
+export const revise = async (
+  userId: UserId,
+  id: WishId,
+  change: (wish: Wish) => Wish,
+): Promise<Wish | undefined> => {
+  const revised = await transactionally(async (tx) => {
+    const ref = wishes().doc(id)
+    const stored = (await tx.get(ref)).data()
+    if (stored?.userId !== userId) return undefined
+    const next = change(stored)
+    tx.set(ref, withoutAbsentFields(next))
+    return next
+  })
+  evictFromRequestCache(allCacheKey(userId))
+  return revised
 }
 
 // Deletes without reading first: a wish that does not exist is deleted all the

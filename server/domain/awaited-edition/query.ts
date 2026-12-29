@@ -3,13 +3,14 @@ import * as repository from '~/domain/awaited-edition/infrastructure/repository'
 import type {
   AwaitedEdition,
   AwaitedEditionId,
-  AwaitedSource,
+  AwaitedEditionView,
   EditionPassState,
   EditionWatch,
 } from '~/domain/awaited-edition/types'
 import type { Book, CoverUrl } from '~/domain/book/types'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { UserId } from '~/domain/shared/types'
+import { UserQuery } from '~/domain/user/query'
 import { isPresent } from '~/utils/input'
 
 export namespace AwaitedEditionQuery {
@@ -25,17 +26,39 @@ export namespace AwaitedEditionQuery {
   export const byUser = (userId: UserId): Promise<AwaitedEdition[]> =>
     repository.findAllByUser(userId)
 
-  /** Where a book now arriving was awaited from with someone behind it — a
-   *  friend's shelf, a scan that named who recommended it —, if it was. The
+  /** The editions with who recommended each named: whom the reader recorded,
+   *  else the friend it was awaited at, else whom the scan's review named. One
+   *  getAll for every friend at once, and none for a reader who awaits only
+   *  their own. */
+  export const named = async <View extends AwaitedEditionView>(
+    userId: UserId,
+    views: readonly View[],
+  ): Promise<View[]> => {
+    const friendIds = [
+      ...new Set(views.map((view) => view.source.ownerId).filter((id) => id !== userId)),
+    ]
+    const names = friendIds.length > 0 ? await UserQuery.namesOf(friendIds) : undefined
+    return views.map((view) => {
+      const name =
+        view.recommendation?.recommenderName ??
+        names?.get(view.source.ownerId) ??
+        view.source.recommenderName
+      return name ? { ...view, recommendedBy: name } : view
+    })
+  }
+
+  /** The edition a book now arriving was awaited as with someone behind it —
+   *  whom the reader recorded, a friend's shelf, a scan that named who
+   *  recommended it —, if it was. The
    *  releases are read only for a reader who awaits something of the kind. */
   export const recommendedBehind = async (
     userId: UserId,
     book: Pick<Book, 'title' | 'authors' | 'audibleAsin' | 'isbn13'>,
-  ): Promise<AwaitedSource | undefined> => {
-    const recommended = (await byUser(userId)).filter((edition) => isRecommended(edition, userId))
+  ): Promise<AwaitedEdition | undefined> => {
+    const recommended = (await byUser(userId)).filter(isRecommended)
     if (recommended.length === 0) return undefined
     const releases = await ReleaseQuery.byKeys(recommended.map((edition) => edition.watchKey))
-    return recommendedAwaitedOf(recommended, releases, userId, book)
+    return recommendedAwaitedOf(recommended, releases, book)
   }
 
   export const all = (): Promise<AwaitedEdition[]> => repository.findAll()

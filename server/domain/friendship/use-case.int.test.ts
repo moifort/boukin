@@ -228,6 +228,21 @@ describe('a friend’s wishlist', () => {
     expect(wishes?.map((wish) => wish.origin)).toEqual([{ kind: 'award' }, { kind: 'friend' }])
   })
 
+  test('never says who recommended a book to the friend', async () => {
+    wish(friend, 'Olympos', now, { kind: 'scan', label: 'Altharic' })
+    const id = `${friend}--Olympos`
+    fake.seed('wishes', id, {
+      ...fake.data('wishes', id),
+      recommendation: { recommenderName: 'Marie', comment: 'Lis-le.' },
+    })
+
+    const wishes = await FriendshipUseCase.wishes(reader, friend)
+
+    expect(wishes).toHaveLength(1)
+    expect(wishes?.[0]).not.toHaveProperty('recommendation')
+    expect(wishes?.[0]?.origin).toEqual({ kind: 'scan' })
+  })
+
   test('is nobody’s business but a friend’s', async () => {
     wish(friend, 'Olympos', yesterday, { kind: 'scan' })
 

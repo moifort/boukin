@@ -152,30 +152,31 @@ export const save = async (awaited: AwaitedEdition): Promise<AwaitedEdition> => 
   return awaited
 }
 
-/** Stamp the edition's alert on what is stored when the transaction runs, not
- *  on the pass's copy: an edition the reader stopped awaiting meanwhile stays
- *  gone. Undefined when it is. */
-export const markNotified = async (
+/** Rewrite an edition as it is stored when the transaction runs, not from a
+ *  copy read earlier: one the reader stopped awaiting meanwhile stays gone.
+ *  Undefined when it is, or when it is not that reader's. */
+export const revise = async (
+  userId: UserId,
   id: AwaitedEditionId,
-  notifiedAt: Date,
+  change: (edition: AwaitedEdition) => AwaitedEdition,
 ): Promise<AwaitedEdition | undefined> => {
   const version = newLibraryVersion()
-  const marked = await transactionally(async (tx) => {
+  const revised = await transactionally(async (tx) => {
     const ref = awaitedEditions().doc(id)
     const stored = (await tx.get(ref)).data()
-    if (!stored) return undefined
-    const next = { ...stored, notifiedAt }
+    if (stored?.userId !== userId) return undefined
+    const next = change(stored)
     tx.set(ref, withoutAbsentFields(next))
     stampAwaitedVersionInTransaction(stored.userId, version, tx)
     return next
   })
-  if (marked) {
-    evictUserDocCache(marked.userId)
-    recordLocalAwaitedWrite(marked.userId, version)
-    evictFromRequestCache(allCacheKey(marked.userId))
-    evictFromRequestCache(oneCacheKey(id))
+  if (revised) {
+    evictUserDocCache(userId)
+    recordLocalAwaitedWrite(userId, version)
   }
-  return marked
+  evictFromRequestCache(allCacheKey(userId))
+  evictFromRequestCache(oneCacheKey(id))
+  return revised
 }
 
 const DELETE_BATCH_LIMIT = 400

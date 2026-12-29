@@ -47,10 +47,20 @@ import type {
   FoundEdition,
   ScannedBook,
 } from '~/domain/awaited-edition/types'
-import { coverSourcesOf, drawnFormatOf } from '~/domain/book/business-rules'
+import {
+  completedRecommendation,
+  coverSourcesOf,
+  drawnFormatOf,
+} from '~/domain/book/business-rules'
 import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
-import type { BookFormat, BookId, BookView, RecommenderKey } from '~/domain/book/types'
+import type {
+  BookFormat,
+  BookId,
+  BookView,
+  Recommendation,
+  RecommenderKey,
+} from '~/domain/book/types'
 import { todayOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat, WithNamedSeller } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
@@ -69,10 +79,11 @@ import type {
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import { ScanUseCase } from '~/domain/scan/use-case'
 import type { Language } from '~/domain/shared/language'
-import type { UserId } from '~/domain/shared/types'
+import { PersonName } from '~/domain/shared/primitives'
+import type { PersonName as PersonNameType, UserId } from '~/domain/shared/types'
 import { SuggestionQuery } from '~/domain/suggestion/query'
 import { UserQuery } from '~/domain/user/query'
-import { wishIdOf } from '~/domain/wish/business-rules'
+import { recommendationOf as recommendationOfWish, wishIdOf } from '~/domain/wish/business-rules'
 import { WishQuery } from '~/domain/wish/query'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
@@ -220,7 +231,7 @@ export namespace AwaitedEditionUseCase {
     const audibleOnly = await UserQuery.isAudibleOnly(userId)
     return {
       formats: awaitableFormatsOf(draft, appLanguage),
-      awaited: await named(
+      awaited: await AwaitedEditionQuery.named(
         userId,
         mine.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today, audibleOnly)),
       ),
@@ -275,7 +286,8 @@ export namespace AwaitedEditionUseCase {
    *  twice keeps the one awaited edition, brought to the top of the wishlist
    *  and credited to where it came from the second time. An edition already
    *  out when it is awaited is never pushed: the reader sees it there and
-   *  then. */
+   *  then. Who recommended the reader's own copy recommends its edition too; a
+   *  friend's record says who advised the friend, and stays theirs. */
   export const awaitBook = async (
     userId: UserId,
     book: BookView,
@@ -291,6 +303,7 @@ export namespace AwaitedEditionUseCase {
       format,
       appLanguage,
       now,
+      { recommendation: ownerId === userId ? book.recommendation : undefined },
     )
   }
 
@@ -304,6 +317,7 @@ export namespace AwaitedEditionUseCase {
     appLanguage: Language,
     now = new Date(),
     origin?: AwaitOrigin,
+    recommendation?: Recommendation,
   ): Promise<AwaitOutcome> => {
     if (!awaitableFormatsOf(scanned, appLanguage).includes(format)) return 'not-awaitable'
     const source: AwaitedSource = {
@@ -317,7 +331,7 @@ export namespace AwaitedEditionUseCase {
       ...(scanned.genre ? { genre: scanned.genre } : {}),
       ...(scanned.recommenderName ? { recommenderName: scanned.recommenderName } : {}),
     }
-    return awaitSource(userId, source, format, appLanguage, now, origin)
+    return awaitSource(userId, source, format, appLanguage, now, { origin, recommendation })
   }
 
   const awaitSource = async (
@@ -326,7 +340,10 @@ export namespace AwaitedEditionUseCase {
     format: ReleaseFormat,
     appLanguage: Language,
     now: Date,
-    origin?: AwaitOrigin,
+    {
+      origin,
+      recommendation: given,
+    }: { origin?: AwaitOrigin; recommendation?: Recommendation } = {},
   ): Promise<AwaitOutcome> => {
     const watchKey = editionWatchKeyOf(source, format, appLanguage)
     const id = awaitedIdOf(userId, watchKey)
@@ -337,9 +354,21 @@ export namespace AwaitedEditionUseCase {
       UserQuery.isAudibleOnly(userId),
     ])
     const known = already.find((awaited) => awaited.id === id)
+    // A book wished for keeps who recommended it, even once the wish is dropped.
+    const wished = await WishQuery.recommendedBehind(userId, source)
+    const recommendation = completedRecommendation(given, wished && recommendationOfWish(wished))
     if (known) {
-      const again = await AwaitedEditionCommand.save(reawaitedOf(known, source, now, origin))
-      return (await named(userId, [viewOf(again, watches.get(watchKey), today, audibleOnly)]))[0]
+      const friendName = await friendBehind(known, source)
+      const awaitedAgain = (edition: AwaitedEdition) =>
+        reawaitedOf(edition, source, now, origin, { recommendation, friendName })
+      const again =
+        (await AwaitedEditionCommand.revise(known, awaitedAgain)) ??
+        (await AwaitedEditionCommand.save(awaitedAgain(known)))
+      return (
+        await AwaitedEditionQuery.named(userId, [
+          viewOf(again, watches.get(watchKey), today, audibleOnly),
+        ])
+      )[0]
     }
     // The first web search of an edition nobody looked up is the reader's to
     // pay once searches are paid, as a scan is: taken from their allowance, or,
@@ -362,6 +391,7 @@ export namespace AwaitedEditionUseCase {
       language: appLanguage,
       source: await withCatalogueCover(source),
       watchKey,
+      ...(recommendation ? { recommendation } : {}),
       awaitedAt: now,
       ...awaitedFrom(origin),
       ...(lookup?.mode === 'catalogue-only'
@@ -390,7 +420,9 @@ export namespace AwaitedEditionUseCase {
         if (!isSubscriptionRequired(error))
           logger.warn('edition lookup failed', { error, watchKey })
       }
-    const [view] = await named(userId, [viewOf(awaited, watch, today, audibleOnly)])
+    const [view] = await AwaitedEditionQuery.named(userId, [
+      viewOf(awaited, watch, today, audibleOnly),
+    ])
     if (view.state !== 'available') return view
     return { ...view, ...(await AwaitedEditionCommand.markNotified(awaited, now)) }
   }
@@ -406,6 +438,27 @@ export namespace AwaitedEditionUseCase {
       editions,
       await ReleaseQuery.byKeys(editions.map((awaited) => awaited.watchKey)),
     )
+
+  /** Record who recommended an edition awaited and what they said of it, or
+   *  forget them, as on a book of the library. */
+  export const recommend = async (
+    userId: UserId,
+    id: AwaitedEditionId,
+    recommendation: Recommendation | undefined,
+    now = new Date(),
+  ): Promise<AwaitedEditionView | 'not-found'> => {
+    const saved = await AwaitedEditionCommand.recommend(userId, id, recommendation)
+    if (saved === 'not-found') return saved
+    const [watches, audibleOnly] = await Promise.all([
+      AwaitedEditionQuery.watches([saved.watchKey]),
+      UserQuery.isAudibleOnly(userId),
+    ])
+    const [view] = await AwaitedEditionQuery.named(userId, [
+      viewOf(saved, watches.get(saved.watchKey), todayOf(now), audibleOnly),
+    ])
+    return view
+  }
+
   /** Stop awaiting an edition. False when the reader awaits nothing by that id. */
   export const stopAwaiting = async (userId: UserId, id: AwaitedEditionId): Promise<boolean> => {
     if (!(await AwaitedEditionQuery.byId(userId, id))) return false
@@ -465,7 +518,7 @@ export namespace AwaitedEditionUseCase {
     now = new Date(),
   ): Promise<AwaitedEditionView[]> => {
     const recommended = (await AwaitedEditionQuery.byUser(userId)).filter((edition) => {
-      const name = accountBehind(edition, userId)
+      const name = accountBehind(edition)
       return !!name && (!recommender || recommenderKeyOf(name) === recommender)
     })
     return inShelfOrder(await viewsFor(userId, recommended, now), now)
@@ -704,7 +757,7 @@ const viewsFor = async (
     asChosen && UserQuery.isAudibleOnly(userId),
   ])
   const today = todayOf(now)
-  const views = await named(
+  const views = await AwaitedEditionQuery.named(
     userId,
     editions.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today, audibleOnly)),
   )
@@ -719,21 +772,21 @@ const viewsFor = async (
   return views.filter((view) => !held.includes(view))
 }
 
-/** The editions with who recommended each named: the friend it was awaited
- *  at, else whom the scan's review named. One getAll for every friend at
- *  once, and none for a reader who awaits only their own. */
-const named = async <View extends AwaitedEditionView>(
-  userId: UserId,
-  views: readonly View[],
-): Promise<View[]> => {
-  const friendIds = [
-    ...new Set(views.map((view) => view.source.ownerId).filter((id) => id !== userId)),
-  ]
-  const names = friendIds.length > 0 ? await UserQuery.namesOf(friendIds) : undefined
-  return views.map((view) => {
-    const name = names?.get(view.source.ownerId) ?? view.source.recommenderName
-    return name ? { ...view, recommendedBy: name } : view
-  })
+/** The friend an edition was awaited at, when it is awaited again from
+ *  elsewhere: their name is kept as who recommended it. */
+const friendBehind = async (
+  known: AwaitedEdition,
+  source: AwaitedSource,
+): Promise<PersonNameType | undefined> => {
+  const friendId = known.source.ownerId
+  if (
+    known.recommendation?.recommenderName ||
+    friendId === known.userId ||
+    source.ownerId !== known.userId
+  )
+    return undefined
+  const name = (await UserQuery.namesOf([friendId])).get(friendId)
+  return name ? PersonName(name) : undefined
 }
 
 /** The book as the awaited edition remembers it. The reader's own photo is
@@ -898,6 +951,10 @@ const correctedLanguages = (
         from: awaited.source.language,
         to: language,
       })
-      return AwaitedEditionCommand.save({ ...awaited, source: { ...awaited.source, language } })
+      const corrected = (edition: AwaitedEdition): AwaitedEdition => ({
+        ...edition,
+        source: { ...edition.source, language },
+      })
+      return (await AwaitedEditionCommand.revise(awaited, corrected)) ?? corrected(awaited)
     }),
   )

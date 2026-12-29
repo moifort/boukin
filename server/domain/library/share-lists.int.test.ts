@@ -143,9 +143,10 @@ describe('the lists a reader sends a friend', () => {
   })
 
   test('offer as gifts the wishes and the editions out, those with a cover first', async () => {
-    await wish('Piranesi', 1)
+    // Seeded first: wishing reads the editions awaited, then kept in memory.
     awaitEdition('Les mensonges de Locke Lamora', '2026-12-01', 60)
     awaitEdition('Vent et vérité', '2027-03-12', 60)
+    await wish('Piranesi', 1)
 
     const list = await listOf('gift-ideas')
 

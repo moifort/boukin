@@ -388,6 +388,21 @@ export const storedRecommendation = (
       }
     : undefined
 
+/** A recommendation with what it leaves unsaid taken from another: whoever
+ *  made it, or their words. Two that name different people are never mixed:
+ *  the first stands alone. */
+export const completedRecommendation = (
+  first: Recommendation | undefined,
+  second: Recommendation | undefined,
+): Recommendation | undefined => {
+  const [name, other] = [first?.recommenderName, second?.recommenderName]
+  if (name && other && name !== other) return storedRecommendation(first)
+  return storedRecommendation({
+    recommenderName: name ?? other,
+    comment: first?.comment ?? second?.comment,
+  })
+}
+
 /** The gift to store: the one given, unless it names nobody and says nothing,
  *  which is a gift taken back. */
 export const storedGift = (gift: Gift | undefined): Gift | undefined =>

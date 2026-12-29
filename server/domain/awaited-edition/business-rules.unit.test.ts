@@ -765,6 +765,30 @@ describe('a book awaited again', () => {
   })
 })
 
+describe('who recommended an edition awaited', () => {
+  const now = new Date('2026-12-26')
+  const marie = { recommenderName: 'Marie', comment: 'Lis-le.' } as AwaitedEdition['recommendation']
+  const own = awaited().source
+  const scanned = { ...own, recommenderName: 'Altharic' as never }
+
+  test('stays the reader’s word when it is awaited again', () => {
+    const known = awaited({ recommendation: marie })
+    expect(reawaitedOf(known, scanned, now, { kind: 'scan' }).recommendation).toEqual(marie)
+  })
+
+  test('stays whom the first await named when the new one names nobody', () => {
+    const recommendationOnceAgain = (source: AwaitedEdition['source'], friendName?: string) =>
+      reawaitedOf(awaited({ source }), own, now, undefined, { friendName: friendName as never })
+        .recommendation
+    expect(recommendationOnceAgain(scanned)).toEqual({ recommenderName: 'Altharic' as never })
+    expect(
+      recommendationOnceAgain({ ...own, ownerId: 'guillaume' as UserId }, 'Guillaume'),
+    ).toEqual({
+      recommenderName: 'Guillaume' as never,
+    })
+  })
+})
+
 describe('the formats a scanned book is wanted in already', () => {
   test('a wish in its format, and each edition awaited, the book first', () => {
     expect(wantedFormatsOf(undefined, [])).toEqual([])

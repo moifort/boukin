@@ -151,6 +151,39 @@ describe('wishing for a book', () => {
     expect(fake.snapshot('wishes').size).toBe(0)
   })
 
+  test('records who recommended it, and only on the reader’s own', async () => {
+    const wished = await wishBook(bob)
+    const { id } = (wished.data as { wishBook: { id: string } }).wishBook
+    const recommend = `mutation ($id: WishId!, $recommendation: RecommendationInput) {
+      setWishRecommendation(id: $id, recommendation: $recommendation) {
+        recommendation { recommenderName comment }
+      }
+    }`
+    const recommendation = { recommenderName: 'Marie', comment: 'Lis-le.' }
+
+    const refused = await as(alice)(recommend, { id, recommendation })
+    expect(refused.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
+    expect((await as(bob)(recommend, { id, recommendation })).data).toEqual({
+      setWishRecommendation: { recommendation },
+    })
+    expect((await as(bob)(recommend, { id, recommendation: null })).data).toEqual({
+      setWishRecommendation: { recommendation: null },
+    })
+  })
+
+  test('takes the name and the words typed before wishing', async () => {
+    const recommendation = { recommenderName: 'Marie', comment: 'Lis-le.' }
+    const result = await as(bob)(
+      `mutation ($recommendation: RecommendationInput) {
+        wishBook(book: { title: "Silo", format: BOOK }, origin: SCAN, originLabel: "  ", recommendation: $recommendation) {
+          originLabel recommendation { recommenderName comment }
+        }
+      }`,
+      { recommendation },
+    )
+    expect(result.data).toEqual({ wishBook: { originLabel: 'Marie', recommendation } })
+  })
+
   test('drops a wish, and only the reader’s own', async () => {
     const wished = await wishBook(bob)
     const { id } = (wished.data as { wishBook: { id: string } }).wishBook

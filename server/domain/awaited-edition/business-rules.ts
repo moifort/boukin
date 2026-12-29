@@ -11,8 +11,14 @@ import type {
   EditionWatch,
   FoundEdition,
 } from '~/domain/awaited-edition/types'
-import { drawnFormatOf, isbn10Of, shelfKeyOf } from '~/domain/book/business-rules'
-import type { Book, BookFormat, BookLanguage } from '~/domain/book/types'
+import {
+  completedRecommendation,
+  drawnFormatOf,
+  isbn10Of,
+  shelfKeyOf,
+  storedRecommendation,
+} from '~/domain/book/business-rules'
+import type { Book, BookFormat, BookLanguage, Recommendation } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import { monthOf, renewsOn } from '~/domain/quota/business-rules'
@@ -79,24 +85,35 @@ export const awaitedFrom = (origin?: AwaitOrigin): Pick<AwaitedEdition, 'origin'
  *  the top of the wishlist on the day it was asked again and credited to
  *  where it came from this time — the friend whose book it is, or whom a
  *  scan's review named — so the reader sees what they just did. What was
- *  found of it and its alert stay. */
+ *  found of it and its alert stay, and so does whoever recommended it: the
+ *  reader's own word always, the scan's or the friend's (`friendName`, whose
+ *  shelf it was awaited from) unless this time names somebody too. */
 export const reawaitedOf = (
   known: AwaitedEdition,
   source: AwaitedSource,
   now: Date,
   origin?: AwaitOrigin,
+  { recommendation, friendName }: { recommendation?: Recommendation; friendName?: PersonName } = {},
 ): AwaitedEdition => {
   const {
     bookId: _bookId,
     ownerId: _ownerId,
     coverPath: _coverPath,
-    recommenderName: _recommenderName,
+    recommenderName,
     ...kept
   } = known.source
+  const named = recommenderName ?? friendName
+  const recommended = completedRecommendation(
+    completedRecommendation(known.recommendation, recommendation),
+    named && source.ownerId === known.userId && !source.recommenderName
+      ? { recommenderName: named }
+      : undefined,
+  )
   const { origin: _origin, sharedOn: _sharedOn, ...rest } = known
   return {
     ...rest,
     source: { ...kept, ...source },
+    ...(recommended ? { recommendation: recommended } : {}),
     awaitedAt: now,
     ...awaitedFrom(origin),
   }
@@ -402,24 +419,25 @@ export const isHeld = (
   )
 }
 
-/** Where an arriving book was awaited from with someone behind it, if
- *  anywhere: an edition awaited from a friend's shelf, or from a scan that
- *  named who recommended it, that tells the same story — the book as it was
- *  awaited, or the edition found of it, whose title a translation changes.
+/** The edition an arriving book was awaited as with someone behind it, if
+ *  any: one whose recommender the reader recorded, before one awaited from a
+ *  friend's shelf or from a scan that named who recommended it, that tells the
+ *  same story — the book as it was awaited, or the edition found of it, or its
+ *  translation as a catalogue lists it, whose title differs.
  *  Whatever the format: a recording awaited and then bought in print still
  *  came from them. */
 export const recommendedAwaitedOf = (
   awaited: readonly AwaitedEdition[],
-  releases: ReadonlyMap<string, Pick<Release, 'found' | 'checkedAt'>>,
-  userId: UserId,
+  releases: ReadonlyMap<string, Pick<Release, 'found' | 'checkedAt' | 'translation'>>,
   book: Pick<Book, 'title' | 'authors' | 'audibleAsin' | 'isbn13'>,
-): AwaitedSource | undefined => {
+): AwaitedEdition | undefined => {
   const key = shelfKeyOf(book.title, book.authors[0])
-  return awaited.find((edition) => {
-    if (!isRecommended(edition, userId)) return false
+  const tellsIt = (edition: AwaitedEdition): boolean => {
     const author = edition.source.authors[0]
     if (shelfKeyOf(edition.source.title, author) === key) return true
     const release = releases.get(edition.watchKey)
+    const translated = release?.translation?.edition?.title
+    if (translated && shelfKeyOf(translated, author) === key) return true
     const found = release?.checkedAt ? release.found : undefined
     return (
       found !== undefined &&
@@ -427,20 +445,55 @@ export const recommendedAwaitedOf = (
         (found.isbn13 !== undefined && book.isbn13 === found.isbn13) ||
         shelfKeyOf(found.title, author) === key)
     )
-  })?.source
+  }
+  const recommended = awaited.filter((edition) => isRecommended(edition) && tellsIt(edition))
+  return (
+    recommended.find((edition) => edition.recommendation?.recommenderName) ??
+    recommended.find((edition) => edition.recommendation) ??
+    recommended[0]
+  )
 }
 
-/** Whether someone is behind an awaited edition: the friend it was awaited
- *  at, or whom the scan's review named. */
-export const isRecommended = (edition: Pick<AwaitedEdition, 'source'>, userId: UserId): boolean =>
-  edition.source.ownerId !== userId || !!edition.source.recommenderName
+/** Whether someone is behind an awaited edition: whom the reader recorded,
+ *  the friend it was awaited at, or whom the scan's review named. */
+export const isRecommended = (
+  edition: Pick<AwaitedEdition, 'userId' | 'source' | 'recommendation'>,
+): boolean => edition.source.ownerId !== edition.userId || !!recommendationOf(edition)
 
-/** The account that posted the screenshot an edition was awaited from, as the
- *  scan's review named it. Nothing for a friend's: they have their own page. */
+/** The recommendation the reader may correct or take back: the one they
+ *  recorded, else whom the scan's review named. Nothing for an edition awaited
+ *  at a friend's they said nothing of: the friend is where it came from. */
+export const recommendationOf = ({
+  userId,
+  source,
+  recommendation,
+}: Pick<AwaitedEdition, 'userId' | 'source' | 'recommendation'>): Recommendation | undefined =>
+  completedRecommendation(
+    recommendation,
+    source.ownerId === userId && source.recommenderName
+      ? { recommenderName: source.recommenderName }
+      : undefined,
+  )
+
+/** The edition with who recommended it as the reader now says, or nobody.
+ *  Their word replaces the name a scan's review left, which would otherwise
+ *  come back once theirs is taken back. */
+export const recommendedAs = (
+  edition: AwaitedEdition,
+  recommendation: Recommendation | undefined,
+): AwaitedEdition => {
+  const { recommendation: _recommendation, ...rest } = edition
+  const { recommenderName: _recommenderName, ...source } = edition.source
+  const stored = storedRecommendation(recommendation)
+  return { ...rest, source, ...(stored ? { recommendation: stored } : {}) }
+}
+
+/** Whom the reader recorded as recommending an edition, else the account that
+ *  posted the screenshot it was awaited from. Nothing for a friend's the
+ *  reader said nothing of: they have their own page. */
 export const accountBehind = (
-  { source }: Pick<AwaitedEdition, 'source'>,
-  userId: UserId,
-): PersonName | undefined => (source.ownerId === userId ? source.recommenderName : undefined)
+  edition: Pick<AwaitedEdition, 'userId' | 'source' | 'recommendation'>,
+): PersonName | undefined => recommendationOf(edition)?.recommenderName
 
 /** Whether an edition held stops being awaited: once the library holds it,
  *  but never on the day it comes out — a recording pre-ordered reaches the

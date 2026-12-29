@@ -130,13 +130,14 @@ mock.module('~/domain/book/infrastructure/published-cover', () => ({
 
 const { BookUseCase } = await import('~/domain/book/use-case')
 const { AwaitedEditionUseCase } = await import('~/domain/awaited-edition/use-case')
+const { WishUseCase } = await import('~/domain/wish/use-case')
 const { NotificationCommand } = await import('~/domain/notification/command')
 const { DeviceToken } = await import('~/domain/notification/primitives')
 const { AuthorName, BookTitle, PersonName } = await import('~/domain/shared/primitives')
 const { BookQuery } = await import('~/domain/book/query')
 const { AwaitedEditionQuery } = await import('~/domain/awaited-edition/query')
 const { BookCommand } = await import('~/domain/book/command')
-const { CoverUrl } = await import('~/domain/book/primitives')
+const { CoverUrl, RecommendationComment } = await import('~/domain/book/primitives')
 const { ReleaseDate } = await import('~/domain/series/primitives')
 const { releaseShownOf } = await import('~/domain/awaited-edition/business-rules')
 const { releaseViewOf } = await import('~/domain/release/business-rules')
@@ -148,7 +149,8 @@ const now = new Date('2026-09-26T08:00:00Z')
 // What awaiting an edition the web was searched for already reads: its
 // release and the profile.
 const KNOWN_DOCS = 2
-const KNOWN_QUERIES = 1
+// The editions awaited, and the wishes, one of which may say who recommended it.
+const KNOWN_QUERIES = 2
 let fake: FakeFirestore
 
 /** Wind and Truth, read in English. */
@@ -867,6 +869,128 @@ describe('an edition awaited from a scan that named who recommended it', () => {
   })
 })
 
+describe('an edition whose recommender the reader recorded', () => {
+  const marie = {
+    recommenderName: PersonName('Marie'),
+    comment: RecommendationComment('Lis-le cet été.'),
+  }
+  const arrives = () =>
+    BookUseCase.add(reader, {
+      title: BookTitle('Vent et vérité'),
+      authors: [AuthorName('Brandon Sanderson')],
+      language: 'fr',
+      format: 'audiobook',
+      origin: { kind: 'audible' },
+    })
+  const awaitOwn = async (bookId: BookId) => {
+    answers = { 'Wind and Truth': recorded }
+    const view = await AwaitedEditionUseCase.awaitOwnBook(reader, bookId, 'audiobook', 'fr', now)
+    if (typeof view === 'string') throw new Error(view)
+    return view
+  }
+
+  test('says so, and gives the book their name and words on arrival', async () => {
+    const { id } = await awaitOwn(await stock(reader))
+
+    const view = await AwaitedEditionUseCase.recommend(reader, id, marie, now)
+
+    expect(view).toMatchObject({ recommendedBy: 'Marie', recommendation: marie })
+    expect((await arrives()).recommendation).toEqual(marie)
+  })
+
+  test('takes whoever recommended the reader’s own copy', async () => {
+    const bookId = await stock(reader)
+    await BookCommand.recommend(reader, bookId, marie)
+
+    expect(await awaitOwn(bookId)).toMatchObject({ recommendedBy: 'Marie' })
+    expect((await arrives()).recommendation).toEqual(marie)
+  })
+
+  test('never takes who advised the friend it is awaited at', async () => {
+    fake.seed('users', other, { userId: other, firstName: 'Guillaume' })
+    const bookId = await stock(other)
+    await BookCommand.recommend(other, bookId, marie)
+    const book = await BookQuery.byId(other, bookId)
+    if (!book) throw new Error('expected the friend’s book')
+
+    const view = await AwaitedEditionUseCase.awaitBook(reader, book, other, 'book', 'fr', now)
+
+    expect(view).toMatchObject({ recommendedBy: 'Guillaume' })
+    expect(view).not.toHaveProperty('recommendation')
+  })
+
+  test('comes before the friend, who comes back once it is taken back', async () => {
+    fake.seed('users', other, { userId: other, firstName: 'Guillaume' })
+    const book = await BookQuery.byId(other, await stock(other))
+    if (!book) throw new Error('expected the friend’s book')
+    const view = await AwaitedEditionUseCase.awaitBook(reader, book, other, 'book', 'fr', now)
+    if (typeof view === 'string') throw new Error(view)
+
+    expect(await AwaitedEditionUseCase.recommend(reader, view.id, marie, now)).toMatchObject({
+      recommendedBy: 'Marie',
+    })
+    expect(await AwaitedEditionUseCase.recommend(reader, view.id, undefined, now)).toMatchObject({
+      recommendedBy: 'Guillaume',
+    })
+  })
+
+  test('stays on the book once wished for instead, and back', async () => {
+    const story = { title: BookTitle('Wind and Truth'), authors: [AuthorName('Brandon Sanderson')] }
+    const awaited = await AwaitedEditionUseCase.awaitScannedBook(
+      other,
+      { ...story, language: 'en', format: 'book' },
+      'audiobook',
+      'fr',
+      now,
+    )
+    if (typeof awaited === 'string') throw new Error(awaited)
+    await AwaitedEditionUseCase.recommend(other, awaited.id, marie, now)
+
+    const wished = await WishUseCase.wish(
+      other,
+      { ...story, format: 'book' },
+      { kind: 'discovery' },
+    )
+    expect(wished).toMatchObject({ recommendation: marie })
+    await AwaitedEditionUseCase.stopAwaiting(other, awaited.id)
+    const again = await AwaitedEditionUseCase.awaitScannedBook(
+      other,
+      { ...story, language: 'en', format: 'book' },
+      'audiobook',
+      'fr',
+      now,
+    )
+    expect(again).toMatchObject({ recommendedBy: 'Marie', recommendation: marie })
+  })
+
+  test('keeps the friend’s name beside words alone when awaited again', async () => {
+    fake.seed('users', other, { userId: other, firstName: 'Guillaume' })
+    const book = await BookQuery.byId(other, await stock(other))
+    if (!book) throw new Error('expected the friend’s book')
+    const view = await AwaitedEditionUseCase.awaitBook(reader, book, other, 'audiobook', 'fr', now)
+    if (typeof view === 'string') throw new Error(view)
+    await AwaitedEditionUseCase.recommend(reader, view.id, { comment: marie.comment }, now)
+
+    const again = await AwaitedEditionUseCase.awaitScannedBook(
+      reader,
+      { title: book.title, authors: book.authors, language: 'en', format: 'book' },
+      'audiobook',
+      'fr',
+      now,
+    )
+
+    expect(again).toMatchObject({
+      recommendation: { recommenderName: 'Guillaume', comment: marie.comment },
+    })
+  })
+
+  test('is refused for another reader’s edition', async () => {
+    const { id } = await awaitOwn(await stock(reader))
+
+    expect(await AwaitedEditionUseCase.recommend(other, id, marie, now)).toBe('not-found')
+  })
+})
+
 describe('the editions awaited', () => {
   test('stop being awaited once the library holds the edition', async () => {
     answers = { 'Wind and Truth': recorded }
@@ -1513,10 +1637,11 @@ describe('a book nobody here holds', () => {
       kind: 'discovery',
     })
     startFakeRequest()
+    const before = fake.queryReads
 
     const offer = await AwaitedEditionUseCase.offerForDraft(reader, lacking, 'fr', now)
     // The reader's awaited editions, then the releases of the ones it names.
-    expect(fake.queryReads).toBeLessThanOrEqual(2)
+    expect(fake.queryReads - before).toBeLessThanOrEqual(2)
     const theirs = await AwaitedEditionUseCase.offerForDraft(other, lacking, 'fr', now)
 
     expect(offer.awaited.map((view) => view.format)).toEqual(['audiobook'])

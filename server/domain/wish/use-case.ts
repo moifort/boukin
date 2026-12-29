@@ -1,6 +1,9 @@
+import { recommendationOf as recommendationOfAwaited } from '~/domain/awaited-edition/business-rules'
+import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
+import { completedRecommendation } from '~/domain/book/business-rules'
 import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
-import type { RecommenderKey } from '~/domain/book/types'
+import type { Recommendation, RecommenderKey } from '~/domain/book/types'
 import { keptDescriptionOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
@@ -26,12 +29,15 @@ export namespace WishUseCase {
   /** Wish for a book the reader came across — a friend's, a discovery, a
    *  scan. Wishing for it twice keeps the one wish, brought to the top and
    *  credited to where it came from the second time, in the format then
-   *  wished for. A story the library holds already is not wished for. */
+   *  wished for. Who recommended it, as the reader wrote it here or on an
+   *  edition of it they await, is kept. A story the library holds already is
+   *  not wished for. */
   export const wish = async (
     userId: UserId,
     book: WishedBook,
     origin: WishOrigin,
     now = new Date(),
+    given?: Recommendation,
   ): Promise<WishOutcome> => {
     const [shelfKeys, all] = await Promise.all([
       BookQuery.shelfKeys(userId),
@@ -40,8 +46,23 @@ export namespace WishUseCase {
     if (isHeld(book, shelfKeys)) return 'in-library'
     const id = wishIdOf(userId, book)
     const known = all.find((wish) => wish.id === id)
-    if (known) return WishCommand.save(rewishedOf(known, book, origin, now))
-    return WishCommand.save({ ...book, id, userId, origin, wishedAt: now })
+    const awaited = await AwaitedEditionQuery.recommendedBehind(userId, book)
+    const recommendation = completedRecommendation(
+      given,
+      awaited && recommendationOfAwaited(awaited),
+    )
+    if (known)
+      return WishCommand.revise(known, (wish) =>
+        rewishedOf(wish, book, origin, now, recommendation),
+      )
+    return WishCommand.save({
+      ...book,
+      id,
+      userId,
+      origin,
+      ...(recommendation ? { recommendation } : {}),
+      wishedAt: now,
+    })
   }
 
   /** Drop a wish. False when the reader has none by that id. */

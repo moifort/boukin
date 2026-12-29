@@ -1,5 +1,12 @@
 import type { Brand } from 'ts-brand'
-import type { BookFormat, BookLanguage, CoverUrl, Genre, Isbn13 } from '~/domain/book/types'
+import type {
+  BookFormat,
+  BookLanguage,
+  CoverUrl,
+  Genre,
+  Isbn13,
+  Recommendation,
+} from '~/domain/book/types'
 import type { SocialPlatform } from '~/domain/influencer/types'
 import type { SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
@@ -45,8 +52,12 @@ export type Wish = {
    *  supplies it, when there is one. */
   genre?: Genre
   origin: WishOrigin
+  /** Who recommended it, as the reader recorded them, and what they said of
+   *  it: their own word, before whom the origin names. It outlives every wish
+   *  made again for the story, and the book takes it on arrival. Private. */
+  recommendation?: Recommendation
   wishedAt: Date
 }
 
 /** A book as the reader wishes for it, before it is a wish. */
-export type WishedBook = Omit<Wish, 'id' | 'userId' | 'origin' | 'wishedAt'>
+export type WishedBook = Omit<Wish, 'id' | 'userId' | 'origin' | 'recommendation' | 'wishedAt'>

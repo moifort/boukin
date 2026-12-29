@@ -851,7 +851,12 @@ type AwaitedEdition {
   ownerId: UserId!
 
   """
-  Who recommended it: the first name of the friend whose book it was awaited from, else whom the scan’s review named. Null for one awaited from the reader’s own shelf or a scan that named nobody.
+  Who recommended it and what they said of it, as the reader recorded them — on its page with `setAwaitedEditionRecommendation`, or on their copy it was awaited from —, else whom the scan’s review named. The book takes it on arrival. Null for one awaited at a friend’s the reader said nothing of: `recommendedBy` names the friend.
+  """
+  recommendation: Recommendation
+
+  """
+  Who recommended it: whom the reader recorded, else the first name of the friend whose book it was awaited from, else whom the scan’s review named. Null when none of them names anybody.
   """
   recommendedBy: String
 
@@ -4202,6 +4207,11 @@ type Mutation {
     origin: WishOrigin
 
     """
+    Who recommended it and what they said of it, as the reader wrote them before. What was recorded already stays, completed by this.
+    """
+    recommendation: RecommendationInput
+
+    """
     For the `SCAN` origin, the network the scan’s `postedOn` read, or `OTHER` for what was shared to the app without one. Ignored for any other origin.
     """
     sharedOn: SocialPlatform
@@ -4792,6 +4802,11 @@ type Mutation {
     key: AuthorKey!
   ): Boolean!
 
+  """
+  Record who recommended an edition awaited and what they said of it, replacing any recommendation already there. Passing null, or one with neither a name nor a comment, clears it. The book takes it once it reaches the library. `NOT_FOUND` when the reader awaits nothing by that id.
+  """
+  setAwaitedEditionRecommendation(id: AwaitedEditionId!, recommendation: RecommendationInput): AwaitedEdition!
+
   """Keep a book close, or stop. Leaves the star rating alone."""
   setBookFavorite(favorite: Boolean!, id: BookId!): Book!
 
@@ -4860,6 +4875,11 @@ type Mutation {
     language: BookLanguage @deprecated(reason: "The series id names the edition. Read only beside a bare saga key, which builds older than the edition ids send.")
     seriesId: SeriesId!
   ): SeriesOpinion!
+
+  """
+  Record who recommended a book wished for and what they said of it, replacing any recommendation already there. Passing null, or one with neither a name nor a comment, clears it. The book takes it once the library holds the story. `NOT_FOUND` when the reader has no wish by that id.
+  """
+  setWishRecommendation(id: WishId!, recommendation: RecommendationInput): Wish!
 
   """
   Open an Amazon sign-in for the given marketplace.
@@ -4990,6 +5010,11 @@ type Mutation {
     What the cover labels it with: the award’s name, say; for a scan, who recommended it, as the account that posted a shared screenshot, which the book takes on arrival.
     """
     originLabel: String
+
+    """
+    Who recommended it and what they said of it, as the reader wrote them before. What was recorded already stays, completed by this.
+    """
+    recommendation: RecommendationInput
 
     """
     For the `SCAN` origin, the network the scan’s `postedOn` read, or `OTHER` for what was shared to the app without one. Ignored for any other origin.
@@ -7455,6 +7480,11 @@ type Wish {
   Who or what it came from, as the cover labels it: the friend’s first name, the award’s. Null where the origin says it all.
   """
   originLabel: String
+
+  """
+  Who recommended it and what they said of it, as the reader recorded them with `setWishRecommendation`, else whom the scan’s review named. The book takes it on arrival. Null for a friend’s book the reader said nothing of — `originLabel` names the friend — and always null in `friendWishes`.
+  """
+  recommendation: Recommendation
   seriesName: SeriesName
 
   """

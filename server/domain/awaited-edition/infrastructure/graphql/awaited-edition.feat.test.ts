@@ -145,6 +145,30 @@ describe('awaiting a book of one’s own', () => {
     expect(result.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
   })
 
+  test('records who recommended an edition, and only on the reader’s own', async () => {
+    const bookId = await shelve(bob, 'Wind and Truth', 'en')
+    const awaited = await as(bob)(
+      'mutation ($bookId: BookId!) { awaitBookEdition(bookId: $bookId, format: BOOK) { id } }',
+      { bookId },
+    )
+    const { id } = (awaited.data as { awaitBookEdition: { id: string } }).awaitBookEdition
+    const recommend = `mutation ($id: AwaitedEditionId!, $recommendation: RecommendationInput) {
+      setAwaitedEditionRecommendation(id: $id, recommendation: $recommendation) {
+        recommendedBy recommendation { recommenderName comment }
+      }
+    }`
+    const recommendation = { recommenderName: 'Marie', comment: 'Lis-le.' }
+
+    const refused = await as(alice)(recommend, { id, recommendation })
+    expect(refused.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
+    expect((await as(bob)(recommend, { id, recommendation })).data).toEqual({
+      setAwaitedEditionRecommendation: { recommendedBy: 'Marie', recommendation },
+    })
+    expect((await as(bob)(recommend, { id, recommendation: null })).data).toEqual({
+      setAwaitedEditionRecommendation: { recommendedBy: null, recommendation: null },
+    })
+  })
+
   test('stops awaiting an edition', async () => {
     const bookId = await shelve(bob, 'Wind and Truth', 'en')
     const awaited = await as(bob)(

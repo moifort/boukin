@@ -229,7 +229,7 @@ export namespace InfluencerUseCase {
       const isTheirs = (name: string | undefined) => !!name && recommenderKeyOf(name) === key
       return {
         wishes: wished.wishes.filter((wish) => isTheirs(accountBehindWish(wish))),
-        awaited: wished.awaited.filter((view) => isTheirs(accountBehindEdition(view, userId))),
+        awaited: wished.awaited.filter((view) => isTheirs(accountBehindEdition(view))),
       }
     }
     const kept = sightings

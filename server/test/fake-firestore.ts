@@ -438,7 +438,8 @@ export const createFakeFirestore = () => {
       const value = await run(tx)
       // Applied only once the body succeeded — a throw leaves the store untouched.
       for (const op of writes) {
-        if (op.type === 'set') docsOf(op.ref.collectionPath).set(op.ref.id, op.data)
+        if (op.type === 'set')
+          docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(undefined, op.data, false))
         else if (op.type === 'merge') {
           const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
           docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, true))
