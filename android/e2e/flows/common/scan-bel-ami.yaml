@@ -4,7 +4,7 @@
 # free: run.sh pushes the same cover every night and the server answers from its scan cache. The
 # picker shows the owner's photos: the newest is the cover, and no screenshot is taken there.
 # A must not hold Bel-Ami yet: every flow that adds it deletes it before it ends. Ends on the
-# review, the book added.
+# tab the scan was opened from, the book added.
 appId: ${APP_ID}
 env:
   STATUS: "À lire"
@@ -26,6 +26,8 @@ env:
 - tapOn:
     text: ${STATUS}
     index: 0
+# The scan closes on the tab it was opened from; the cover floats there for six seconds, saying where
+# the book went.
 - extendedWaitUntil:
-    visible: "Ajouté.*"
+    visible: "Bel-Ami, Dans la bibliothèque"
     timeout: 20000
