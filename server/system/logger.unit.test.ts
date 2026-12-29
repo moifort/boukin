@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { createLogger, type LogContext, structuredLine } from '~/system/logger'
+import { createLogger, type LogContext, reportToSentry, structuredLine } from '~/system/logger'
 
 const recorded = () => {
   const reports: { level: string; tag: string; message: string; context: LogContext }[] = []
@@ -37,6 +37,55 @@ describe('the logger', () => {
     logger.info('usage recorded', { tokens: 12 })
 
     expect(reports).toEqual([])
+  })
+})
+
+describe('how Sentry groups what is reported', () => {
+  /** The fingerprint one report leaves on its scope; none leaves Sentry to its own grouping. */
+  const fingerprintOf = (tag: string, message: string, context: LogContext) => {
+    let fingerprint: string[] | undefined
+    const scope = {
+      setLevel: () => {},
+      setTag: () => {},
+      setExtra: () => {},
+      setExtras: () => {},
+      setFingerprint: (value: string[]) => {
+        fingerprint = value
+      },
+    }
+    const Sentry = {
+      withScope: (report: (current: typeof scope) => void) => report(scope),
+      captureException: () => {},
+      captureMessage: () => {},
+    } as unknown as typeof import('@sentry/bun')
+    reportToSentry(Sentry, 'warning', tag, message, context)
+    return fingerprint
+  }
+
+  // Without an error, the only stack is the logger's own, the same for every message.
+  test('a line without an error is grouped by its logger and message', () => {
+    const bnf = fingerprintOf('bnf', 'BnF lookup failed', { status: 502, title: 'Dune' })
+    const openLibrary = fingerprintOf('open-library', 'Open Library cover lookup failed', {
+      status: 502,
+    })
+
+    expect(bnf).toEqual(['bnf', 'BnF lookup failed'])
+    expect(openLibrary).not.toEqual(bnf)
+    expect(fingerprintOf('bnf', 'BnF lookup failed', { status: 503, title: 'Emma' })).toEqual(bnf)
+  })
+
+  test('something thrown that is not an Error has no stack either', () => {
+    expect(fingerprintOf('scan', 'odd', { error: 'gone' })).toEqual(['scan', 'odd'])
+  })
+
+  test('an error keeps the grouping of its own stack', () => {
+    expect(fingerprintOf('scan', 'scan failed', { error: new Error('gone') })).toBeUndefined()
+  })
+
+  test('an error naming its fingerprint is grouped by it', () => {
+    const error = Object.assign(new Error('spent'), { fingerprint: ['gemini-spend-cap'] })
+
+    expect(fingerprintOf('scan', 'scan failed', { error })).toEqual(['gemini-spend-cap'])
   })
 })
 
