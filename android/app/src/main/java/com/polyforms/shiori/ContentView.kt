@@ -1,5 +1,7 @@
 package com.polyforms.shiori
 
+import com.polyforms.shiori.features.book.LocalBookPageDesk
+import com.polyforms.shiori.features.book.BookPageDesk
 import com.polyforms.shiori.features.wishlist.WishlistArrivals
 import com.polyforms.shiori.features.scan.ScanDesk
 import androidx.compose.foundation.layout.Box
@@ -155,6 +157,8 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
     val arrivals = remember { WishlistArrivals() }
     // The scan open, the reviews put away and the books just added.
     val desk = remember { ScanDesk() }
+    // The book pages put away, and the one taken up again.
+    val pages = remember { BookPageDesk() }
     val opened = remember { mutableStateSetOf(TabSelection.HOME) }
     var backgroundedAt by remember { mutableStateOf<Instant?>(null) }
 
@@ -165,7 +169,7 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         backgroundedAt = null
     }
 
-    CompositionLocalProvider(LocalAppRouter provides router) {
+    CompositionLocalProvider(LocalAppRouter provides router, LocalBookPageDesk provides pages) {
     PlayerHost {
     val player = LocalAudiblePlayer.current
     val presentation = LocalPlayerPresentation.current
@@ -173,6 +177,7 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         MainActivity.widgetRoutes.collectOnce { route ->
             router.homeRoute = null
             presentation?.isOpen = false
+            pages.putAwayOpen()
             when {
                 route.destination == "pile" -> {
                     navigators.getValue(TabSelection.LIBRARY).popToRoot()
@@ -204,8 +209,18 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         }
         PushRegistrar.refreshRegistration()
     }
-    LaunchedEffect(Unit) { PushRegistrar.openNews.collectOnce { router.selectedTab = TabSelection.NEWS } }
-    LaunchedEffect(Unit) { PushRegistrar.openLibrary.collect { router.selectedTab = TabSelection.LIBRARY } }
+    LaunchedEffect(Unit) {
+        PushRegistrar.openNews.collectOnce {
+            pages.putAwayOpen()
+            router.selectedTab = TabSelection.NEWS
+        }
+    }
+    LaunchedEffect(Unit) {
+        PushRegistrar.openLibrary.collect {
+            pages.putAwayOpen()
+            router.selectedTab = TabSelection.LIBRARY
+        }
+    }
     var goodreadsFile by remember { mutableStateOf<android.net.Uri?>(null) }
     LaunchedEffect(Unit) {
         MainActivity.goodreadsFiles.collectOnce { goodreadsFile = it }
@@ -296,10 +311,10 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
             GeneratingPillHost(com.polyforms.shiori.features.scan.AIImport.isRunning, com.polyforms.shiori.features.scan.AIImport.label)
         }
         // Over the tab bar, over the player's pill when a title is in it.
-        ArrivalFloat(arrivals, desk, Modifier.align(Alignment.BottomEnd).zIndex(3f)) { page -> router.openLibrary(LibraryRequest(opens = page)) }
+        ArrivalFloat(arrivals, desk, pages, Modifier.align(Alignment.BottomEnd).zIndex(3f)) { page -> router.openLibrary(LibraryRequest(opens = page)) }
     }
     }
-        AddBookFlow(router, desk, arrivals)
+        AddBookFlow(router, desk, pages, arrivals)
         FriendsOverlays(router)
         CompositionLocalProvider(LocalBarFold provides barFold) {
             PlayerOverlay { bookId -> navigators.getValue(router.selectedTab).push { BookScreen(bookId) } }

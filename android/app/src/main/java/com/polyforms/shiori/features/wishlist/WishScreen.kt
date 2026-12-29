@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,18 +32,20 @@ fun WishScreen(
     client: WishlistClient = WishlistClient.live,
     discover: DiscoverClient = DiscoverClient.live,
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: WishViewModel = remember(wish.id) { WishViewModel(wish, client, discover) },
+    portrait: RecommenderPortrait = remember(wish.id) { RecommenderPortrait() },
 ) {
-    val viewModel = remember(wish.id) { WishViewModel(wish, client, discover) }
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
     ReloadsOnWideChange { viewModel.saga.refresh() }
     val known = LocalKnownPeople.current
-    val portrait = remember(wish.id) { RecommenderPortrait() }
     val openRecommender = rememberRecommenderOpener(portrait)
     LaunchedEffect(wish.id) { portrait.load(wish.recommender?.accountName) }
     LaunchedEffect(wish.id) { known?.recognize(listOf(wish.recommendedBy)) }
+    PutsAway("wish-${wish.id}", viewModel.shown, page = { WishScreen(wish, client, discover, coverClient, viewModel, portrait) }) {
     WishPage(
         wish = viewModel.wish,
         shown = viewModel.shown,
@@ -61,6 +64,7 @@ fun WishScreen(
         recommenderPortrait = portrait.url,
         onOpenRecommender = { openRecommender(it.resolved(Recommender.friendsKept)) },
     )
+    }
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)
     }

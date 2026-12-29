@@ -45,7 +45,7 @@ class ScanVolumeSession(
             )
         }
 
-    val viewModel = ScanViewModel(client).apply { review(draft, emptyList()) }
+    val viewModel = ScanViewModel(client).also { it.review(draft, emptyList()) }
 
     /** The reader's corrections, begun again once the volume is described. */
     fun currentEdits(): ScanReviewEdits {

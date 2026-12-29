@@ -130,6 +130,9 @@ class BookViewModel(
         scope.launch(Dispatchers.IO) { cache.write(snapshot) }
     }
 
+    /** Sent to a friend from its page: the hero's paper plane fills. */
+    var hasRecommended by mutableStateOf(false)
+
     private fun show(book: Book?) {
         this.book = book
         // Whatever the server answers is the whole record.

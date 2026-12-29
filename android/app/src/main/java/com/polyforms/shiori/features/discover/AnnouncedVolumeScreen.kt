@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.discover.components.organisms.carried
@@ -255,8 +256,9 @@ fun AnnouncedVolumeScreen(
     linksToSaga: Boolean = true,
     client: DiscoverClient = DiscoverClient.live,
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: AnnouncedVolumeViewModel = remember(saga.id, volume.number) { AnnouncedVolumeViewModel(DiscoveryVolume(saga, volume), client) },
 ) {
-    val viewModel = remember(saga.id, volume.number) { AnnouncedVolumeViewModel(DiscoveryVolume(saga, volume), client) }
     val navigator = currentNavigator
     val scope = rememberCoroutineScope()
     var choosesCover by remember { mutableStateOf(false) }
@@ -264,6 +266,12 @@ fun AnnouncedVolumeScreen(
     LaunchedEffect(Unit) { viewModel.loadSaga() }
     LaunchedEffect(Unit) { viewModel.loadOffer() }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
+    // Taken up again, it is no longer over its saga's page: it links to it.
+    PutsAway(
+        "volume-${viewModel.opened.id}",
+        viewModel.shown,
+        page = { AnnouncedVolumeScreen(saga, volume, client = client, coverClient = coverClient, viewModel = viewModel) },
+    ) {
     AnnouncedVolumePage(
         opened = viewModel.opened,
         shown = viewModel.shown,
@@ -291,6 +299,7 @@ fun AnnouncedVolumeScreen(
             is AnnouncedVolumeAction.OpenVolume -> navigator.push { BookScreen(action.book.id, seed = action.book) }
             is AnnouncedVolumeAction.OpenLacking -> navigator.push { AnnouncedVolumeScreen(saga, action.volume, linksToSaga) }
         }
+    }
     }
     }
     if (choosesCover) {

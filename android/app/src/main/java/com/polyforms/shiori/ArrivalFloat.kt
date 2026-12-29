@@ -1,5 +1,11 @@
 package com.polyforms.shiori
 
+import com.polyforms.shiori.shared.platform.LocalTakenUpPage
+import com.polyforms.shiori.shared.platform.FullScreenCover
+import com.polyforms.shiori.features.book.PutAwayPage
+import com.polyforms.shiori.features.book.BookPageDesk
+import androidx.compose.runtime.key
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -29,12 +35,12 @@ import com.polyforms.shiori.shared.platform.bottomCovered
 import kotlinx.coroutines.launch
 
 /**
- * The covers floating over the tabs, connected: what just landed in front, then the reviews waiting
- * for the reader, the latest first, then what the server works on. Reads the arrivals and the scans
- * here, so a cover that comes or goes does not redraw every tab.
+ * The covers floating over the tabs, connected: what just landed in front, then the reviews and the
+ * book pages waiting for the reader, the latest first, then what the server works on. Reads the
+ * arrivals, the scans and the pages here, so a cover that comes or goes does not redraw every tab.
  */
 @Composable
-fun ArrivalFloat(arrivals: WishlistArrivals, desk: ScanDesk, modifier: Modifier = Modifier, onOpen: (LibraryDestination) -> Unit) {
+fun ArrivalFloat(arrivals: WishlistArrivals, desk: ScanDesk, pages: BookPageDesk, modifier: Modifier = Modifier, onOpen: (LibraryDestination) -> Unit) {
     val scope = rememberCoroutineScope()
     var opened by remember { mutableStateOf<AwaitedEdition?>(null) }
     fun tap(id: String) {
@@ -52,19 +58,33 @@ fun ArrivalFloat(arrivals: WishlistArrivals, desk: ScanDesk, modifier: Modifier 
         } else if (landing != null) {
             desk.dismiss(id)
             onOpen(landing.landed.page)
-        } else {
+        } else if (desk.open == null && pages.open == null) {
+            // One full screen at a time; the id is one of theirs alone.
             desk.resume(id)
+            pages.resume(id)
         }
     }
     FloatingCovers(
-        floatingItems(arrivals, desk),
+        floatingItems(arrivals, desk, pages),
         onTap = ::tap,
         onDismiss = { id ->
             arrivals.dismiss(id)
             desk.dismiss(id)
+            pages.dismiss(id)
         },
         modifier.padding(end = 21.dp, bottom = bottomCovered() + 8.dp),
     )
+    // Over the tab in front, whatever page it holds: closed, the reader is back on it. Back puts it
+    // away, as the bar's button does.
+    pages.open?.let { page ->
+        key(page.id) {
+            FullScreenCover({ pages.putAwayOpen() }) {
+                NavigationStack(remember { Navigator(onPopRoot = { pages.close(page.id) }) }) {
+                    CompositionLocalProvider(LocalTakenUpPage provides page.id) { page.page() }
+                }
+            }
+        }
+    }
     // A sheet, not a push: the tab in front may hold any page by now, and closing this one leaves the
     // reader on it.
     opened?.let { edition ->
@@ -75,10 +95,11 @@ fun ArrivalFloat(arrivals: WishlistArrivals, desk: ScanDesk, modifier: Modifier 
     arrivals.retryError?.let { ShioriAlert(L("Ajout impossible"), it, onDismiss = { arrivals.retryError = null }) }
 }
 
-/** The covers in their order. The review open is among them, under its own page, so putting it away moves nothing. */
-internal fun floatingItems(arrivals: WishlistArrivals, desk: ScanDesk): List<FloatingItem> {
+/** The covers in their order. The one open is among them, under its own page, so putting it away moves nothing. */
+internal fun floatingItems(arrivals: WishlistArrivals, desk: ScanDesk, pages: BookPageDesk): List<FloatingItem> {
     val reviews = listOfNotNull(desk.open?.takeIf { it.isReviewing }) + desk.paused
-    val waiting = reviews.mapNotNull { review -> review.floating?.let { review.frontedAt to it } }
+    val waiting = reviews.mapNotNull { review -> review.floating?.let { review.frontedAt to it } } +
+        (listOfNotNull(pages.open) + pages.paused).map { it.frontedAt to it.floating }
     val (added, lookedUp) = arrivals.items.partition { it.state.isAdded }
     return added.map { it.floating } +
         desk.landings.map { it.floating } +
@@ -103,6 +124,10 @@ private val ScanDesk.Landing.floating: FloatingItem
         if (landed is ScanDesk.Landed.OfBook) L("Dans la bibliothèque") else L("Dans la liste d'envies"),
         FloatingItem.Mark.ADDED,
     )
+
+/** Its cover alone, as a video in picture in picture: the line is only said. */
+private val PutAwayPage.floating: FloatingItem
+    get() = FloatingItem(id, cover, L("Voir la fiche (livre)"), FloatingItem.Mark.NONE, showsCaption = false)
 
 /** Kept while its book is being saved: it lands on this very cover. */
 private val ScanSession.floating: FloatingItem?

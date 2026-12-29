@@ -232,13 +232,13 @@ class NewsViewModel(
     // Loading
 
     /** Each visit lights the rings of who moved since the last one, and lets the cards turned down or taken on the last one go. */
-    suspend fun loadOnAppear() {
+    suspend fun loadOnAppear(isOpen: (String) -> Boolean = { false }) {
         markFriendsSeen()
         if (wished.turnedDown.isNotEmpty()) {
             dismissed = dismissed + wished.turnedDown
             wished = wished.forgetTurnedDown()
         }
-        leaveTaken()
+        leaveTaken(isOpen)
         // The cards touched on the last visit go, and the server is asked whether their news, or
         // they again, take the place.
         val hadCards = heldCards.isNotEmpty()
@@ -454,11 +454,11 @@ class NewsViewModel(
 
     /**
      * The page left: the cards of the books taken go with the visit, but the one whose own page
-     * opened, which still says and undoes the choice.
+     * is open or put away ([isOpen]), which still says and undoes the choice.
      */
-    fun leaveTaken(opened: String? = null) {
+    fun leaveTaken(isOpen: (String) -> Boolean) {
         for (key in wished.takenHere) {
-            if (key == opened) continue
+            if (isOpen(key)) continue
             leave(key)
             dismissed = dismissed + key
         }

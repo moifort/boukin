@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.library
 
+import com.polyforms.shiori.features.book.BookPageDesk
 import com.polyforms.shiori.features.wishlist.WishlistArrivals
 import com.polyforms.shiori.features.scan.ScanSession
 import com.polyforms.shiori.features.scan.ScanExit
@@ -56,7 +57,7 @@ private sealed interface AfterScan {
 
 /** The add sheet and what it opens: the scan, the shelf import, a photo, a typed title. */
 @Composable
-fun AddBookFlow(router: AppRouter, desk: ScanDesk, arrivals: WishlistArrivals) {
+fun AddBookFlow(router: AppRouter, desk: ScanDesk, pages: BookPageDesk, arrivals: WishlistArrivals) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = LocalSubscriptionStore.current
@@ -84,6 +85,11 @@ fun AddBookFlow(router: AppRouter, desk: ScanDesk, arrivals: WishlistArrivals) {
         }
         afterScan = null
     }
+    // A book page taken up again meanwhile is put away first: one full screen at a time.
+    fun begin(start: ScanStart, origin: BookOrigin.Kind? = null) {
+        pages.putAwayOpen()
+        desk.begin(start, origin)
+    }
     // Leaves a scan the way its reader asked. An answer that comes back after they closed it leads
     // nowhere: the desk no longer knows the scan.
     fun leave(scan: ScanSession, exit: ScanExit) {
@@ -106,14 +112,14 @@ fun AddBookFlow(router: AppRouter, desk: ScanDesk, arrivals: WishlistArrivals) {
     }
     fun photo(uri: Uri) = ScanStart.Photo { withContext(Dispatchers.IO) { pickedPhoto(context, uri, maxDimension = 1000)?.scaledJpeg() } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) desk.begin(photo(uri))
+        if (uri != null) begin(photo(uri))
     }
     // A page shared from a browser or a bookshop app opens on its book; a shared photo is scanned.
     LaunchedEffect(Unit) {
         com.polyforms.shiori.MainActivity.shared.collectOnce { intake ->
-            // What is shared while a scan is open, or leads to the typed title, waits for its turn.
-            snapshotFlow { desk.open != null || flow is AddFlow.Shelf || afterScan != null || (focusesTitle && router.showAddSheet) }.first { !it }
-            desk.begin(
+            // What is shared while a scan or a book page is open, or leads to the typed title, waits for its turn.
+            snapshotFlow { desk.open != null || pages.open != null || flow is AddFlow.Shelf || afterScan != null || (focusesTitle && router.showAddSheet) }.first { !it }
+            begin(
                 when (intake) {
                     is com.polyforms.shiori.SharedIntake.Link -> ScanStart.Link(intake.url)
                     is com.polyforms.shiori.SharedIntake.Image -> photo(intake.uri)
@@ -144,10 +150,10 @@ fun AddBookFlow(router: AppRouter, desk: ScanDesk, arrivals: WishlistArrivals) {
             router.showAddSheet = false
             focusesTitle = false
             when (source) {
-                AddBookSource.Camera -> desk.begin(ScanStart.Camera)
+                AddBookSource.Camera -> begin(ScanStart.Camera)
                 AddBookSource.Shelf -> openShelf()
                 AddBookSource.Library -> picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                is AddBookSource.Title -> desk.begin(ScanStart.Title(source.query))
+                is AddBookSource.Title -> begin(ScanStart.Title(source.query))
             }
         }
     }

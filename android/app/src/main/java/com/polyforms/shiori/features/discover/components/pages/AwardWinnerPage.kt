@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.PutAwayToolbarItem
+import com.polyforms.shiori.shared.components.molecules.rememberPageScrollState
 import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -127,7 +128,7 @@ fun AwardWinnerPage(
         else -> shown.firstPublishedIn?.let { BookState(it.toString(), SystemTint.GRAY) }
     }
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberPageScrollState())) {
             BookHero(
                 shown,
                 state = state,
@@ -197,6 +198,7 @@ fun AwardWinnerPage(
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
         ScreenBar {
+            PutAwayToolbarItem()
             UnownedBookActionsMenu(book = shown, onChooseCover = { act(AwardWinnerAction.ChooseCover) }, onReporting = { isReporting = it })
         }
         GeneratingPillHost(isDescribing)

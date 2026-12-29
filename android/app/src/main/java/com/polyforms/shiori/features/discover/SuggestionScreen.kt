@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.rememberUpdatedState
 import com.polyforms.shiori.shared.DiscoveryTip
@@ -117,8 +118,9 @@ fun SuggestionScreen(
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
     /** Turned down, or taken back: the list that opened it follows, out of sight behind the page. */
     onTurnedDown: (Boolean) -> Unit = {},
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: SuggestionViewModel = remember(suggestion.id) { SuggestionViewModel(suggestion, client) },
 ) {
-    val viewModel = remember(suggestion.id) { SuggestionViewModel(suggestion, client) }
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
@@ -139,6 +141,11 @@ fun SuggestionScreen(
         wasTurnedDown = isTurnedDown
     }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
+    PutsAway(
+        "suggestion-${suggestion.id}",
+        viewModel.shown,
+        page = { SuggestionScreen(suggestion, choices, onChoice, client, coverClient, onTurnedDown, viewModel) },
+    ) {
     SuggestionPage(
         suggestion = viewModel.suggestion,
         shown = viewModel.shown,
@@ -164,6 +171,7 @@ fun SuggestionScreen(
             is SuggestionAction.OpenSagaVolume -> viewModel.saga.open(ReleaseSaga.Destination.Volume(action.book), navigator)
             is SuggestionAction.OpenSagaLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
         }
+    }
     }
     }
     if (choosesCover) {

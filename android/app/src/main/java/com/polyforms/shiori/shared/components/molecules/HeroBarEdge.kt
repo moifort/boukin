@@ -1,5 +1,13 @@
 package com.polyforms.shiori.shared.components.molecules
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.ScrollState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -37,6 +45,9 @@ import com.polyforms.shiori.shared.platform.rememberScrollAwayState
 @Composable
 fun Modifier.heroBarEdge(page: Color = Shiori.colors.groupedBackground): Modifier {
     val bar = rememberScrollAwayState()
+    // A page taken up again opens off its top, with nothing scrolled yet to say so.
+    val opensOffTop = LocalPageScroll.current?.target != null
+    remember(bar) { if (opensOffTop) bar.leaveTop(true) }
     val shown = animateFloatAsState(if (bar.showsGround(Shiori.colors.isDark)) 1f else 0f, tween(250), label = "heroBarEdge")
     val density = LocalDensity.current
     val status = WindowInsets.statusBars.getTop(density).toFloat()
@@ -57,6 +68,53 @@ fun Modifier.heroBarEdge(page: Color = Shiori.colors.groupedBackground): Modifie
             drawRect(brush, size = Size(size.width, height), alpha = alpha)
         }
     }
+}
+
+/**
+ * How far a page is scrolled, kept outside it: a page put away and taken up again opens where it was
+ * left. Written on every frame of a scroll, so never observed.
+ */
+class PageScroll(offset: Int = 0) {
+    var offset: Int = offset
+        internal set
+
+    /**
+     * Where a page taken up again goes back to, until it is there or the reader scrolls it: what it
+     * still loads leaves it too short at first.
+     */
+    var target: Int? = null
+        internal set
+
+    fun restore() {
+        target = offset.takeIf { it > 0 }
+    }
+}
+
+/** Set by the screen of a page that may be put away. */
+val LocalPageScroll = staticCompositionLocalOf<PageScroll?> { null }
+
+/** The scroll of a book's page, kept by [LocalPageScroll] when its screen may be put away. */
+@Composable
+fun rememberPageScrollState(): ScrollState {
+    val scroll = LocalPageScroll.current
+    val state = rememberScrollState(scroll?.target ?: 0)
+    if (scroll != null) LaunchedEffect(scroll, state) {
+        launch {
+            snapshotFlow { state.maxValue }.collect { reach ->
+                val target = scroll.target
+                // Not laid out yet: no end is known.
+                if (target == null || reach == Int.MAX_VALUE) return@collect
+                state.scrollTo(minOf(target, reach))
+                if (reach >= target) scroll.target = null
+            }
+        }
+        launch { snapshotFlow { state.value }.collect { if (scroll.target == null) scroll.offset = it } }
+        launch { state.interactionSource.interactions.collect { if (it is DragInteraction.Start) scroll.target = null } }
+        // A page may never be as long as it was: it then stays where it is.
+        delay(3_000)
+        scroll.target = null
+    }
+    return state
 }
 
 @Preview(showBackground = true)

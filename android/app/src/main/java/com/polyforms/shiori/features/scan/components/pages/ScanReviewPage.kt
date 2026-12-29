@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.PUT_AWAY_SYMBOL
 import com.polyforms.shiori.features.wishlist.WishlistFixtures
 import com.polyforms.shiori.features.wishlist.WishlistEntry
 import com.polyforms.shiori.features.scan.components.organisms.HeldCard
@@ -400,7 +401,7 @@ fun ScanReviewPage(
             onClose = { send(ScanReviewAction.Close) },
             pinned = {
                 if (onBack == null) {
-                    ToolbarIconButton(L("Réduire la fiche"), "pip.enter", Modifier.testTag("review-put-away")) { send(ScanReviewAction.PutAway) }
+                    ToolbarIconButton(L("Réduire la fiche"), PUT_AWAY_SYMBOL, Modifier.testTag("review-put-away")) { send(ScanReviewAction.PutAway) }
                 }
                 Box {
                     ToolbarIconButton(L("Ajouter"), "plus", prominent = true, enabled = !isSaving && working == null) { addMenu = true }

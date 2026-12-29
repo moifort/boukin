@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
@@ -156,8 +157,9 @@ fun FriendWishScreen(
     friendName: String,
     friendAvatar: AccountAvatar,
     client: DiscoverClient = DiscoverClient.live,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: FriendWishViewModel = remember(friendId, wish.id) { FriendWishViewModel(wish, friendId, friendName, client) },
 ) {
-    val viewModel = remember(friendId, wish.id) { FriendWishViewModel(wish, friendId, friendName, client) }
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
@@ -166,6 +168,7 @@ fun FriendWishScreen(
     if (pickingCover) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
         viewModel.shown, viewModel.releaseKey, onDismiss = { pickingCover = false }, onChosen = viewModel::drawCover,
     )
+    PutsAway("friend-wish-$friendId-${wish.id}", viewModel.shown, page = { FriendWishScreen(wish, friendId, friendName, friendAvatar, client, viewModel) }) {
     FriendWishPage(
         onChooseCover = { pickingCover = true },
         wish = viewModel.wish,
@@ -189,5 +192,6 @@ fun FriendWishScreen(
         onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
         onOpenFriend = { navigator.push { FriendScreen(friendId, friendName, friendAvatar) } },
     )
+    }
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }

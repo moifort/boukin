@@ -62,9 +62,11 @@ fun BoxScope.ScreenBar(
     subtitle: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    // A page taken up again over the app has nothing behind it to go back to.
+    val close = onClose ?: onBack.takeIf { LocalTakenUpPage.current != null }
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 16.dp)) {
-        if (onClose != null) {
-            Box(Modifier.align(Alignment.CenterStart)) { ToolbarIconButton(L("Fermer"), "xmark", onClick = onClose) }
+        if (close != null) {
+            Box(Modifier.align(Alignment.CenterStart)) { ToolbarIconButton(L("Fermer"), "xmark", onClick = close) }
         } else if (onBack != null) {
             Box(Modifier.align(Alignment.CenterStart)) { ToolbarIconButton(L("Retour"), "chevron.left", onClick = onBack) }
         }
@@ -80,6 +82,9 @@ fun BoxScope.ScreenBar(
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(8.dp), content = trailing)
     }
 }
+
+/** The id of the book page taken up again over the app, on that page alone: the list under it may show the same book. */
+val LocalTakenUpPage = staticCompositionLocalOf<String?> { null }
 
 /** A screen still loading: a spinner in the middle. */
 @Composable

@@ -1,6 +1,6 @@
 package com.polyforms.shiori.features.news
 
-import com.polyforms.shiori.features.news.components.pages.NarratedRecordingPage
+import com.polyforms.shiori.features.book.LocalBookPageDesk
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -52,14 +52,17 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
     val router = LocalAppRouter.current
     // The recording's page acts through this screen's model: its card stays while it is open.
     var openedRecording by remember { mutableStateOf<String?>(null) }
+    // Put away too.
+    val pages = LocalBookPageDesk.current
+    fun isRecordingOpen(key: String) = key == openedRecording || pages?.holds("page-recording-$key") == true
     OnEachVisit(
         appears = {
             openedRecording = null
             // Not tied to the visit: a page opened before the answer still finds it on its way back.
-            scope.launch { viewModel.loadOnAppear() }
+            scope.launch { viewModel.loadOnAppear(::isRecordingOpen) }
         },
         // The books taken leave while out of sight.
-        leaves = { viewModel.leaveTaken(openedRecording) },
+        leaves = { viewModel.leaveTaken(::isRecordingOpen) },
     )
     ReloadsOnDataChange { viewModel.load() }
     ReloadsOnNotice(AwaitedApi.didChange) { viewModel.load() }
@@ -72,7 +75,7 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
                 openedRecording = action.card.key.takeIf { (action.card as? NewsCard.Released)?.item is ReleasedItem.Narrator }
                 navigator.open(action.card, viewModel::setHidden) { card, news ->
                     // The recording itself, the card's own choices with it.
-                    NarratedRecordingPage(card, news, card.key in viewModel.wished, viewModel.wished, handle)
+                    NarratedRecordingScreen(card, news, wishes = { viewModel.wished }, onAction = handle)
                 }
             }
             is NewsAction.Wish -> viewModel.wish(action.card, action.format)

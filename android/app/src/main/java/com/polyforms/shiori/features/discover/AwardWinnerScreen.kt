@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.rememberUpdatedState
 import com.polyforms.shiori.shared.DiscoveryTip
@@ -113,9 +114,10 @@ fun AwardWinnerScreen(
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
     /** Turned down, or taken back: the list that opened it follows, out of sight behind the page. */
     onTurnedDown: (Boolean) -> Unit = {},
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: AwardWinnerViewModel = remember(winner.id) { AwardWinnerViewModel(winner, client) },
+    choices: DiscoveryChoices = remember { DiscoveryChoices() },
 ) {
-    val viewModel = remember(winner.id) { AwardWinnerViewModel(winner, client) }
-    val choices = remember { DiscoveryChoices() }
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
@@ -136,6 +138,11 @@ fun AwardWinnerScreen(
         wasTurnedDown = isTurnedDown
     }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
+    PutsAway(
+        "award-${winner.id}",
+        viewModel.shown,
+        page = { AwardWinnerScreen(winner, others, client, coverClient, onTurnedDown, viewModel, choices) },
+    ) {
     AwardWinnerPage(
         winner = viewModel.winner,
         shown = viewModel.shown,
@@ -157,6 +164,7 @@ fun AwardWinnerScreen(
             is AwardWinnerAction.OpenSagaVolume -> viewModel.saga.open(ReleaseSaga.Destination.Volume(action.book), navigator)
             is AwardWinnerAction.OpenSagaLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
         }
+    }
     }
     }
     if (choosesCover) {
