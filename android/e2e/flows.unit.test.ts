@@ -81,6 +81,14 @@ describe('the flows', () => {
     },
   )
 
+  // The next journey may start with a "back", which closes an app still opening and uncovers
+  // whatever lies under it, the owner's own Boukin included.
+  test('no journey ends on a launch it does not wait for', () => {
+    const last = (file: string) => everyCommand(parse(file).commands.slice(-1)).at(-1)?.name
+    const unwaited = files.filter((file) => dirname(file) === FLOWS && last(file) === 'launchApp')
+    expect(unwaited.map((file) => relative(FLOWS, file))).toEqual([])
+  })
+
   test('every journey is in the order once, and the order names nothing else', () => {
     const config = Bun.YAML.parse(readFileSync(join(FLOWS, 'config.yaml'), 'utf8')) as {
       executionOrder: { flowsOrder: string[] }

@@ -110,6 +110,9 @@ a night, against 80 with the Maestro CLI, same flows, `junit.xml`, `commands.jso
   nor on a button that sends or deletes. `maestro.log` says « Tapped again » each time and
   `step-*-lost-tap-*` keeps the screen as it was before the new tap: a cover that needs it night after
   night is a defect of the app, to be looked into.
+- **The owner's Boukin is never read nor tapped.** It sits on the same phone with the same words: when
+  a `back` uncovers it, the runner brings the app under test over it and says so in `maestro.log`.
+  The Maestro CLI (`--maestro`) has no such guard.
 - **A failed step** leaves its screenshot and `step-*-failure.txt`, the app's own texts and their
   places. A tab drawn but absent from that text is out of the accessibility tree.
 - `run.sh` installs Maestro's driver when it is missing: the Maestro CLI removes it as it ends. It
