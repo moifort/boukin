@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.book.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.features.book.FriendOpinion
@@ -264,6 +265,7 @@ fun BookPage(
         modifier
             .fillMaxSize()
             .background(Shiori.colors.groupedBackground)
+            .heroBarEdge()
             .verticalScroll(scroll, enabled = !isSaving)
             .padding(contentPadding),
     ) {

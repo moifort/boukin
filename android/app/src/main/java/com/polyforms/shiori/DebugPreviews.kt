@@ -109,7 +109,6 @@ fun DebugPreviews(name: String) {
                 loadSubgenres = { emptyList() },
                 loadVocabulary = { null },
                 sagaVolumes = com.polyforms.shiori.features.scan.ScanFixtures.sagaVolumes,
-                onClose = {},
             ) {}
             "review-confirmed" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
@@ -119,7 +118,6 @@ fun DebugPreviews(name: String) {
                     awaitable = listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK),
                     loadSubgenres = { emptyList() },
                     loadVocabulary = { null },
-                    onClose = {},
                 ) {}
                 com.polyforms.shiori.shared.components.molecules.ConfirmationHUD(
                     com.polyforms.shiori.shared.components.molecules.Confirmation.addedToLibrary.symbol,

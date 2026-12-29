@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import com.polyforms.shiori.shared.components.styles.actionFill
 import com.polyforms.shiori.shared.components.styles.heroInk
 import androidx.compose.material3.CircularProgressIndicator
@@ -141,7 +142,7 @@ fun FriendBookPage(
     }
     val book = entry.book
     val owned = entry.inLibrary || added != null
-    Column(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).heroBarEdge().verticalScroll(rememberScrollState())) {
         BookHero(
             book,
             state = friendState(book, friendName),

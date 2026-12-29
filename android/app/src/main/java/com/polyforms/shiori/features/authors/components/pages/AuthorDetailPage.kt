@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import com.polyforms.shiori.features.authors.components.organisms.PersonLoadingHero
 import com.polyforms.shiori.shared.book.backdropFrame
 import com.polyforms.shiori.shared.platform.pageEndRoom
@@ -119,7 +120,7 @@ fun AuthorDetailPage(
                 }
             }) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom()),
+                    Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberScrollState()).padding(bottom = pageEndRoom()),
                     verticalArrangement = Arrangement.spacedBy(30.dp),
                 ) {
                     Hero(page)

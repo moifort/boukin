@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -127,7 +128,7 @@ fun AwardWinnerPage(
         else -> shown.firstPublishedIn?.let { BookState(it.toString(), SystemTint.GRAY) }
     }
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberScrollState())) {
             BookHero(
                 shown,
                 state = state,

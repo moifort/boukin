@@ -139,6 +139,13 @@ class ScrollAwayState {
     /** The bar shows over the page rather than over its top: it needs a ground. */
     val coversPage: Boolean get() = isCalled && isOffTop
 
+    /**
+     * Whether the bar draws its ground. In light, a page off its top always does, bar called or sent
+     * away: text running under the time is two lines over each other on a pale ground. In dark the
+     * covers run up under the clock, and only a called bar takes one.
+     */
+    fun showsGround(isDark: Boolean): Boolean = if (isDark) coversPage else isOffTop
+
     fun call(called: Boolean) {
         isCalled = called
     }
@@ -183,6 +190,8 @@ fun BoxScope.ScrollAwayBar(
     showsAccount: Boolean = true,
     /** Back, on a pushed page: it stays while the title and the buttons go, as the system's. */
     onBack: (() -> Unit)? = null,
+    /** On a page closed by a button rather than by Back: that button, before the name, which stays too. */
+    onClose: (() -> Unit)? = null,
     /** Buttons that stay, as a toolbar item outside the bar that scrolls away. */
     pinned: @Composable RowScope.() -> Unit = {},
     /** A line under the title, as a navigation subtitle: the list a page titled « Livres » belongs to. */
@@ -190,7 +199,7 @@ fun BoxScope.ScrollAwayBar(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val alpha by animateFloatAsState(if (state.isCalled) 1f else 0f, tween(250), label = "scrollAway")
-    val ground = animateFloatAsState(if (state.coversPage) 1f else 0f, tween(250), label = "scrollAwayGround")
+    val ground = animateFloatAsState(if (state.showsGround(Shiori.colors.isDark)) 1f else 0f, tween(250), label = "scrollAwayGround")
     val showsGround by remember(ground) { derivedStateOf { ground.value > 0f } }
     val page = Shiori.colors.background
     Box(
@@ -224,6 +233,9 @@ fun BoxScope.ScrollAwayBar(
     ) {
         if (onBack != null) {
             ToolbarIconButton(L("Retour"), "chevron.left", onClick = onBack)
+            Spacer(Modifier.width(12.dp))
+        } else if (onClose != null) {
+            ToolbarIconButton(L("Fermer"), "xmark", onClick = onClose)
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f).graphicsLayer { this.alpha = alpha }) {

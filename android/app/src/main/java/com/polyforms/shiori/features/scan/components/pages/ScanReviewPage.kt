@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import com.polyforms.shiori.shared.platform.rememberScrollAwayState
+import com.polyforms.shiori.shared.platform.ScrollAwayBar
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.polyforms.shiori.features.book.components.pages.HERO_BUTTON_HEIGHT
 import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.shared.DiscoveryTip
@@ -17,10 +20,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -77,8 +78,6 @@ import com.polyforms.shiori.shared.book.FactTile
 import com.polyforms.shiori.shared.book.MediaToggles
 import com.polyforms.shiori.shared.book.SeriesVolumesRow
 import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
-import com.polyforms.shiori.shared.components.atoms.ToolbarIconGroup
-import com.polyforms.shiori.shared.components.atoms.ToolbarIconItem
 import com.polyforms.shiori.shared.components.molecules.MenuPicker
 import com.polyforms.shiori.shared.components.molecules.RowHeader
 import com.polyforms.shiori.shared.components.molecules.RowLabel
@@ -126,7 +125,8 @@ private enum class HeroWork { BOOK }
 sealed interface ScanReviewAction {
     /** The draft, and the saga as the reader renamed it, if they did. */
     data class Save(val draft: BookDraft, val series: SeriesPlacement?) : ScanReviewAction
-    data object Retake : ScanReviewAction
+    /** The scan closed without the book: the bar's « Fermer ». */
+    data object Close : ScanReviewAction
     /** The edition in the app's language awaited instead of the book added: the scan is then over. */
     data class AwaitEdition(val draft: BookDraft, val format: ReleaseFormat) : ScanReviewAction
     /** Onto the wishlist rather than the shelf: the scan is then over. */
@@ -223,9 +223,7 @@ fun ScanReviewPage(
     /** The formats it may be wished for in — the book, and its recording once the server found it — and so taken in from the "+". */
     wishable: List<ReleaseFormat> = emptyList(),
     wanted: List<ReleaseFormat> = emptyList(),
-    /** Closes the scan, beside "Reprendre". */
-    onClose: (() -> Unit)? = null,
-    /** Pushed over another review — a volume opened from the saga's row —: the bar goes back rather than offering to retake the photo. */
+    /** Pushed over another review — a volume opened from the saga's row —: the bar goes back rather than closing the scan. */
     onBack: (() -> Unit)? = null,
     loadRating: suspend (Book) -> com.polyforms.shiori.shared.CommunityRating? = { null },
     onAction: suspend (ScanReviewAction) -> Unit,
@@ -332,7 +330,8 @@ fun ScanReviewPage(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
+    val bar = rememberScrollAwayState()
+    Box(Modifier.fillMaxSize().background(colors.groupedBackground).nestedScroll(bar.connection)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !isSaving && working == null)) {
             BookHero(book) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -401,23 +400,21 @@ fun ScanReviewPage(
                 }
             }
         }
-        // The bar: "Reprendre" leading, the title, the "+" that offers everything the hero does.
-        Row(
-            Modifier.statusBarsPadding().fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                ToolbarIconButton(L("Retour"), "chevron.left", onClick = onBack)
-            } else {
-                val retake = ToolbarIconItem(L("Reprendre"), "arrow.counterclockwise") { send(ScanReviewAction.Retake) }
-                ToolbarIconGroup(listOfNotNull(onClose?.let { ToolbarIconItem(L("Fermer"), "xmark", it) }, retake))
-            }
-            Text(L("Vérifier"), style = Shiori.type.headline, color = colors.label, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
-            Box {
-                ToolbarIconButton(L("Ajouter"), "plus", prominent = true, enabled = !isSaving && working == null) { addMenu = true }
-                MenuEntries(addChoices, addMenu) { addMenu = false }
-            }
-        }
+        // The bar of the tabs' lists: the name leaves as the page scrolls down, the close button and
+        // the "+", which offers everything the hero does, stay.
+        ScrollAwayBar(
+            L("Vérifier"),
+            bar,
+            showsAccount = false,
+            onBack = onBack,
+            onClose = { send(ScanReviewAction.Close) },
+            pinned = {
+                Box {
+                    ToolbarIconButton(L("Ajouter"), "plus", prominent = true, enabled = !isSaving && working == null) { addMenu = true }
+                    MenuEntries(addChoices, addMenu) { addMenu = false }
+                }
+            },
+        )
     }
 
     val dismiss = { sheet = null }

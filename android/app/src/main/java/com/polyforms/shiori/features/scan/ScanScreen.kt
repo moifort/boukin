@@ -109,7 +109,7 @@ fun ScanScreen(
         ) {
             when (action) {
                 is ScanReviewAction.Save -> on.save(action.draft, action.series)?.let { book -> said(Confirmation.addedToLibrary) { onAdded(book) } }
-                ScanReviewAction.Retake -> on.retake()
+                ScanReviewAction.Close -> onDismiss()
                 is ScanReviewAction.AwaitEdition -> said(Confirmation.awaited) { onAwait(action.draft, action.format) }
                 is ScanReviewAction.Wish -> if (on.wish(action.draft)) said(Confirmation.addedToWishlist, onWished)
                 is ScanReviewAction.LanguageOrFormatChanged -> coroutineScope {
@@ -160,7 +160,6 @@ fun ScanScreen(
                             wishable = viewModel.wishable,
                             wanted = viewModel.wanted,
                             loadRating = com.polyforms.shiori.features.book.CommunityRatingSources.named,
-                            onClose = onDismiss,
                         ) { action ->
                             perform(action, viewModel, ::confirm) { lacking ->
                                 navigator.push { ScanVolumeScreen(lacking, draft, client, perform = ::perform) }

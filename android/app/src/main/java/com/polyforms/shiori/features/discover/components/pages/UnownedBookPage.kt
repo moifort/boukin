@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.features.discover.components.organisms.StoreButtonLabel
 import com.polyforms.shiori.features.discover.Release
@@ -332,7 +333,7 @@ fun UnownedBookPage(
     }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberScrollState())) {
             BookHero(
                 book,
                 state = state,
