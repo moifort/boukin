@@ -818,8 +818,8 @@ describe('an edition awaited at a friend’s', () => {
 
     await BookCommand.add(reader, { title: BookTitle('Elantris'), authors: [] })
 
-    // The wishes, once; the editions awaited were read already.
-    expect(fake.queryReads - before.queries).toBe(1)
+    // Wishes and awaited editions both hit their cross-request caches.
+    expect(fake.queryReads - before.queries).toBe(0)
     expect(fake.docReads - before.docs).toBe(0)
   })
 })

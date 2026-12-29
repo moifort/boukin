@@ -162,8 +162,9 @@ describe('re-opening the most frequent screens', () => {
     // or monthly queue applies, serves awaited editions from the warm cache,
     // and reads the year's saga volumes off the Découvrir projections instead
     // of re-reading every catalogue and watch.
-    // The opinions are scanned while nobody has a heart, to rank whom to offer.
-    expect(again.queryReads).toBe(6)
+    // The opinions, hearted authors/narrators and award dismissals now hit the
+    // cross-request user collection cache validated via `users/{reader}`.
+    expect(again.queryReads).toBe(2)
     // Twelve of them the portraits of the authors offered to heart, none having
     // one; one the index of the releases known, for the readers' vote.
     expect(again.docReads).toBe(19)
@@ -175,9 +176,9 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    // One of them counts the influencers met, a count() aggregation billed as
-    // one read, for the « Influenceurs » row.
-    expect(again.queryReads).toBe(4)
+    // Only the influencers count() aggregation remains; opinions, hearted
+    // authors and hearted narrators hit the cross-request cache.
+    expect(again.queryReads).toBe(1)
     expect(again.docReads).toBe(25)
   })
 
@@ -217,10 +218,11 @@ describe('re-opening the most frequent screens', () => {
 
     expect(first.data).toMatchObject({ shareLists: [{ kind: 'GIFT_IDEAS', count: 2 }, {}, {}] })
     expect(again.data).toEqual(first.data)
-    // Awaited editions hit the warm cache on the second request; only the wish is queried.
-    expect(again.queriedDocs).toBe(1)
-    // One more query, the wishes; the awaited editions, library and saga opinions are cached/shared.
-    expect(again.queryReads).toBe(5)
+    // Awaited editions and wishes both hit the warm cache on the second request.
+    expect(again.queriedDocs).toBe(0)
+    // Only the influencers count() aggregation remains; opinions, hearts,
+    // wishes and awaited editions all hit the cross-request cache.
+    expect(again.queryReads).toBe(1)
     // Two more documents, the wish's release and the edition's.
     expect(again.docReads).toBe(27)
   })
@@ -231,7 +233,7 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    expect(again.queryReads).toBe(1)
+    expect(again.queryReads).toBe(0)
     expect(again.docReads).toBe(25)
   })
 
@@ -241,9 +243,8 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    // One series-opinions scan shared across every book's `seriesRating`,
-    // instead of one unbatched doc read per read saga volume.
-    expect(again.queryReads).toBe(1)
+    // Series opinions hit the cross-request cache validated by `users/{reader}`.
+    expect(again.queryReads).toBe(0)
     expect(again.docReads).toBe(1)
   })
 
@@ -322,14 +323,14 @@ describe('re-opening the most frequent screens', () => {
     const againSides = await measure('DiscoverSides', { withAwards: true, awardsFormat: 'BOOK' })
     expect(againSides.data).toEqual(firstSides.data)
     expect(againSides.queriedDocs).toBe(0)
-    expect(againSides.queryReads).toBe(2)
+    expect(againSides.queryReads).toBe(1)
     expect(againSides.docReads).toBe(1)
 
     const firstAuthors = await measure('MyAuthorsPage', { limit: 30 })
     const againAuthors = await measure('MyAuthorsPage', { limit: 30 })
     expect(againAuthors.data).toEqual(firstAuthors.data)
     expect(againAuthors.queriedDocs).toBe(0)
-    expect(againAuthors.queryReads).toBe(2)
+    expect(againAuthors.queryReads).toBe(0)
     expect(againAuthors.docReads).toBe(1)
   })
 

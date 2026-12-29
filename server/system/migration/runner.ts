@@ -2,10 +2,25 @@ import { sortBy } from 'lodash-es'
 import { clearAwaitedCache } from '~/domain/awaited-edition/infrastructure/awaited-cache'
 import { clearLibraryCache } from '~/domain/book/infrastructure/library-cache'
 import { db } from '~/system/firebase'
-import { bumpAwaitedVersions, bumpLibraryVersions } from '~/system/library-version'
+import {
+  bumpAwaitedVersions,
+  bumpLibraryVersions,
+  bumpUserCollectionVersions,
+} from '~/system/library-version'
 import { createLogger } from '~/system/logger'
 import { MigrationVersion } from '~/system/migration/primitives'
 import type { Migration, MigrationMeta } from '~/system/migration/types'
+import { clearUserCollectionCache } from '~/system/user-collection-cache'
+
+const CACHED_USER_COLLECTIONS = [
+  'series-opinions',
+  'author-favorites',
+  'narrator-favorites',
+  'suggestion-dismissals',
+  'acclaimed-dismissals',
+  'award-dismissals',
+  'wishes',
+] as const
 
 const log = createLogger('migration')
 
@@ -77,9 +92,11 @@ export const runMigrations = async (migrations: Migration[]) => {
     await Promise.all([
       bumpLibraryVersions(firestore, allUsers),
       bumpAwaitedVersions(firestore, allUsers),
+      bumpUserCollectionVersions(firestore, allUsers, CACHED_USER_COLLECTIONS),
     ])
     clearLibraryCache()
     clearAwaitedCache()
+    clearUserCollectionCache()
     if (stored.cachesStale)
       await metaRef.set({ version: stored.version, appliedAt: stored.appliedAt })
   }

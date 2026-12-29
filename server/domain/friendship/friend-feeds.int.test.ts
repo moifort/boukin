@@ -333,8 +333,8 @@ describe('the projections the feeds read', () => {
     await inConcurrentFakeRequests([favorites])
 
     // Friendships and lou's saga opinions: both the reader's and lou's
-    // libraries are served from the cross-request cache.
-    expect(fake.queryReads - before).toBe(2)
+    // libraries and series opinions are served from the cross-request caches.
+    expect(fake.queryReads - before).toBe(1)
     expect(fake.data('shared-hearts', lou)?.version).toBe(HEARTS_VERSION)
   })
 
