@@ -480,7 +480,7 @@ private fun factTiles(book: Book, onEdit: () -> Unit, onEditGenre: () -> Unit, o
 }
 
 /** The 50 dp of every book page's hero buttons (a suggestion, a friend's book). */
-private val HERO_BUTTON_HEIGHT = 50.dp
+internal val HERO_BUTTON_HEIGHT = 50.dp
 
 /**
  * A hero button: an action button, white for the first one, glass beside it, round when its icon

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import com.polyforms.shiori.features.book.components.pages.HERO_BUTTON_HEIGHT
 import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
@@ -7,7 +8,6 @@ import com.polyforms.shiori.shared.book.FactLogo
 import com.polyforms.shiori.shared.components.styles.ActionFill
 import com.polyforms.shiori.shared.components.styles.actionForeground
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
-import androidx.compose.ui.text.font.FontWeight
 import com.polyforms.shiori.shared.platform.pageEndRoom
 
 import androidx.compose.foundation.background
@@ -336,7 +336,7 @@ fun ScanReviewPage(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !isSaving && working == null)) {
             BookHero(book) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // "Ajouter" white, as the book's page sets its next step, every way in under its menu.
+                    // "Ajouter" white, at the size of the book page's own buttons, every way in under its menu.
                     Box(Modifier.discoveryTipTarget(if (canSave) listOf(DiscoveryTip.HIDE_SCANNED) else emptyList())) {
                         HeroButton(
                             null,
@@ -344,6 +344,7 @@ fun ScanReviewPage(
                             prominent = true,
                             menu = if (canSave) addChoices else emptyList(),
                             menuOnTap = true,
+                            height = HERO_BUTTON_HEIGHT,
                             content = { AddLabel(isWorking = working == HeroWork.BOOK) },
                         ) {}
                     }
@@ -523,19 +524,18 @@ internal fun ownedCopyFate(draft: BookDraft, copy: Book): OwnedCopyFate {
     return OwnedCopyFate.SecondCopy
 }
 
-/** "Ajouter" and its chevron, its symbol giving way to the working ring while its work is under way. */
+/** "Ajouter", its symbol giving way to the working ring while its work is under way. */
 @Composable
 private fun AddLabel(isWorking: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             if (rememberWorkingShown(isWorking)) {
                 WorkingRing(size = 18.dp, color = actionForeground(ActionFill.WHITE))
             } else {
-                Icon(Symbol("plus"), null, Modifier.size(18.dp), tint = actionForeground(ActionFill.WHITE))
+                Icon(Symbol("plus"), null, Modifier.size(20.dp), tint = actionForeground(ActionFill.WHITE))
             }
         }
-        Text(L("Ajouter"), style = Shiori.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = actionForeground(ActionFill.WHITE), maxLines = 1)
-        Icon(Symbol("chevron.down"), null, Modifier.size(12.dp), tint = actionForeground(ActionFill.WHITE))
+        Text(L("Ajouter"), style = Shiori.type.headline, color = actionForeground(ActionFill.WHITE), maxLines = 1)
     }
 }
 
