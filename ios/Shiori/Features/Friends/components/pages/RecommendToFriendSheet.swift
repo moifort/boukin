@@ -56,6 +56,7 @@ struct RecommendToFriendSheet: View {
             }
         }
         .presentationDetents([.height(560)])
+        .groupedSheet()
         .onAppear { if picked.isEmpty { picked = shownPicked } }
         .sensoryFeedback(.success, trigger: sent != nil)
         .sensoryFeedback(.selection, trigger: picked)
@@ -142,7 +143,7 @@ struct RecommendToFriendSheet: View {
                                 .foregroundStyle(Color(.systemBackground))
                                 .frame(width: 22, height: 22)
                                 .background(.primary, in: .circle)
-                                .overlay { Circle().strokeBorder(Color(.systemBackground), lineWidth: 2) }
+                                .overlay { Circle().strokeBorder(Color(.systemGroupedBackground), lineWidth: 2) }
                         }
                     }
                     .scaleEffect(isPicked ? 1.04 : 1)
@@ -203,7 +204,7 @@ private struct SentConfirmation: View {
                         ForEach(friends.prefix(3)) { friend in
                             AccountAvatarView(avatar: friend.avatar, firstName: friend.firstName, size: 48)
                                 .padding(3)
-                                .background(Color(.systemBackground), in: .circle)
+                                .background(Color(.systemGroupedBackground), in: .circle)
                         }
                     }
                     .offset(x: 18, y: 14)

@@ -143,6 +143,7 @@ struct FieldEditSheet: View {
             }
         }
         .presentationDetents([.height(field.isDate ? 480 : 200)])
+        .groupedSheet()
     }
 
     /// Bounded only by today, as the edit form is — never before a date

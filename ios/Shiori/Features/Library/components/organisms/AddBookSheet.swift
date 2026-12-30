@@ -99,6 +99,7 @@ struct AddBookSheet: View {
         .padding(padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .presentationDetents(detents)
+        .groupedSheet()
         .presentationDragIndicator(.visible)
         .task {
             #if DEBUG
@@ -120,7 +121,7 @@ struct AddBookSheet: View {
                     .font(.headline)
                     .foregroundStyle(.primary)
                     .frame(width: closeSide, height: closeSide)
-                    .background(Color(.secondarySystemBackground), in: .circle)
+                    .background(Color(.secondarySystemGroupedBackground), in: .circle)
                     // Touched on 44 pt whatever it is drawn on.
                     .contentShape(.rect.inset(by: -max(0, (44 - closeSide) / 2)))
             }
@@ -265,7 +266,7 @@ struct AddBookSheet: View {
     private func tileBackground(@ViewBuilder content: () -> some View) -> some View {
         content()
             .frame(width: tileSide, height: tileSide)
-            .background(Color(.secondarySystemBackground))
+            .background(Color(.secondarySystemGroupedBackground))
             .clipShape(.rect(cornerRadius: tileRadius))
     }
 
@@ -295,7 +296,7 @@ struct AddBookSheet: View {
         .foregroundStyle(.primary)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: rowHeight)
-        .background(Color(.secondarySystemBackground))
+        .background(Color(.secondarySystemGroupedBackground))
         .clipShape(.rect(cornerRadius: 18))
         .contentShape(.rect)
         .onTapGesture { titleFocused = true }
@@ -341,7 +342,7 @@ struct AddBookSheet: View {
                     candidateRow(candidate, at: index)
                 }
             }
-            .background(Color(.secondarySystemBackground))
+            .background(Color(.secondarySystemGroupedBackground))
             .clipShape(.rect(cornerRadius: 18))
         }
     }

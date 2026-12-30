@@ -43,6 +43,7 @@ struct ReadingDateSheet: View {
                 }
         }
         .presentationDetents([.height(480 * scale)])
+        .groupedSheet()
     }
 }
 

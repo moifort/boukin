@@ -94,6 +94,7 @@ struct DataReportSheet: View {
             if !writesNote { restingHeight = height }
         }
         .presentationDetents([.height(keptDetent ?? Self.height)])
+        .groupedSheet()
     }
 
     private var form: some View {

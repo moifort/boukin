@@ -118,6 +118,7 @@ struct PersonWordsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .groupedSheet()
     }
 
     /// What the form says now. Nil when both halves are empty: naming nobody

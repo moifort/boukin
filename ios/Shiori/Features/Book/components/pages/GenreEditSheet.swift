@@ -91,6 +91,7 @@ struct GenreEditSheet: View {
             .task { suggestions = await loadSubgenres() }
         }
         .presentationDetents([.medium, .large])
+        .groupedSheet()
     }
 
     private var correction: BookCorrection {

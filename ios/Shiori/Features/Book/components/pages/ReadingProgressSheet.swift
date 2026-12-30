@@ -77,6 +77,7 @@ struct ReadingProgressSheet: View {
             }
         }
         .presentationDetents([.height(542 * scale)])
+        .groupedSheet()
         .presentationDragIndicator(.visible)
     }
 

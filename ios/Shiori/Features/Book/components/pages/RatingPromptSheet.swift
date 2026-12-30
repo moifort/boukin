@@ -90,6 +90,7 @@ struct RatingPromptSheet: View {
             #endif
         }
         .presentationDetents([.height((current != nil && onRemove != nil ? 240 : 200) * scale)])
+        .groupedSheet()
     }
 
     private var title: LocalizedStringKey {

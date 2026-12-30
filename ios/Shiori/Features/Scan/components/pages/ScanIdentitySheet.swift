@@ -64,6 +64,7 @@ struct ScanIdentitySheet: View {
             }
         }
         .presentationDetents([.medium])
+        .groupedSheet()
     }
 
     private var trimmedTitle: String {

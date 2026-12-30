@@ -43,6 +43,7 @@ struct FinishedBookSheet: View {
                 }
         }
         .presentationDetents([.height(friends.isEmpty ? 460 : 580)])
+        .groupedSheet()
         .animation(.smooth, value: friends.isEmpty)
         .task { if !book.hidden { friends = await loadFriends() } }
         .sensoryFeedback(.selection, trigger: picked)

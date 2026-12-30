@@ -167,6 +167,9 @@ the reader home.
   one's. Whatever the opener's model holds for that page must outlive the page's pop.
 - **Sheets are for tasks** — editing, rating, a note, a scan, the search, the settings, an
   alert's options — and for nothing a reader merely opens.
+- **A sheet lower than the screen stands on the opaque grouped grey** (`groupedSheet()`, beside its
+  `presentationDetents`), its cells in `secondarySystemGroupedBackground`. Left alone, iOS draws it in
+  clear glass and the page's covers show through its rows.
 
 ## The iPhone Duo's postures
 

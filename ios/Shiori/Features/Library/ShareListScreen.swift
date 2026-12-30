@@ -25,9 +25,7 @@ struct ShareListScreen: View {
         }
         .presentationDetents([.height(680)])
         .presentationDragIndicator(.visible)
-        // Opaque: through the system's glass, the library's covers showed
-        // around the message and greyed the button.
-        .presentationBackground(Color(.systemGroupedBackground))
+        .groupedSheet()
     }
 }
 

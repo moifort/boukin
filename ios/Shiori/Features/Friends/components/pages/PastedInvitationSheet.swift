@@ -47,6 +47,7 @@ struct PastedInvitationSheet: View {
         .padding(.top, 34)
         .frame(maxWidth: .infinity)
         .presentationDetents([.height(430)])
+        .groupedSheet()
     }
 }
 

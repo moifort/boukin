@@ -96,6 +96,7 @@ struct SeriesJoinSheet: View {
             .task { suggestions = await loadVocabulary()?.sagas ?? [] }
         }
         .presentationDetents([.medium, .large])
+        .groupedSheet()
     }
 
     /// What the server would refuse, said before the round trip: a volume out

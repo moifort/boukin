@@ -38,6 +38,7 @@ struct GoodreadsSameBookSheet: View {
             .padding(.bottom, 8)
         }
         .presentationDetents([.height(560)])
+        .groupedSheet()
     }
 
     private func side(label: LocalizedStringKey, book: Book, title: String) -> some View {
