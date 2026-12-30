@@ -67,8 +67,8 @@ cut, from the commits since the previous one, under that release's version and d
 | Purpose | Command |
 |---|---|
 | Typecheck | `bun run typecheck` |
-| Tests | `bun test` |
-| Coverage | `bun test --coverage` |
+| Tests | `bun run test`, or one suite: `bun run test:unit`, `test:int`, `test:feat` (each file isolated; a bare `bun test` mixes their mocks) |
+| Coverage | `bun run test:coverage` |
 | Linter | `bun run lint` / `bun run lint:fix` |
 | GraphQL schema | `bun run generate:graphql` (then `cd ios && apollo-ios-cli generate`) |
 | Schema compatibility | `bun run schema:check` (breaking changes against `origin/main`) |
@@ -90,7 +90,7 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
 ## Workflow
 
 1. **Verify before committing.** `bun run typecheck` (`nitro prepare`
-   first when routes changed), `bun test`, `bun run lint`, and `bun run schema:check` when
+   first when routes changed), `bun run test`, `bun run lint`, and `bun run schema:check` when
    the schema changed; when `server/` changed, every page of a real library asked of the local
    server ([docs/local-server.md](docs/local-server.md#what-a-change-is-tried-on)); when `ios/`
    changed, a build of the app (`scripts/ios-build.sh`). CI is not a linter: a lint error is never discovered from a red pipeline. A ticket runs no iOS
@@ -271,6 +271,12 @@ Forward-only, sequential, no rollback, in `server/system/migration/migrations/`,
 stale data. **No migration needed** for a new optional field, a new collection, or changed
 query logic.
 
+**A migration that writes `releases` or `authors` itself deletes, once it has written, the compact
+indexes built from them**: `release-keys`, `edition-watches`, `release-summaries` and
+`chosen-covers` for the first, `author-portraits` for the second, each in its `current` document.
+They are rebuilt only while absent, at one read a document; one that writes through the domain's
+command keeps them itself.
+
 ## Backups and recovery
 
 The `(default)` database has delete protection and seven-day point-in-time recovery; there is
@@ -306,7 +312,7 @@ line is absent and nothing else changes; in production it is the GitHub secret
 `ANTHROPIC_API_KEY`, carried by Terraform into Secret Manager.
 
 The Firestore emulator needs a JDK and the Firebase CLI, neither of which is required for
-`bun test` — the integration tests run against the in-memory fake.
+`bun run test` — the integration tests run against the in-memory fake.
 
 ## Identifiers
 
