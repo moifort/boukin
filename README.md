@@ -93,9 +93,9 @@ Discover is where the next book comes from:
   <img src="docs/screenshots/appstore/en/07-amis.png" alt="Recommending Project Hail Mary to a friend" width="300">
 </p>
 
-Invite your friends: you each see the other's library, favorites and current reads. Pick up an
-idea from their shelves in one tap, and set each other a reading challenge for the year. Your
-notes stay private, and a hidden book is never shared.
+Invite your friends: you each see the other's library, favorites, current reads and what they
+wrote about a book. Pick up an idea from their shelves in one tap, and set each other a reading
+challenge for the year. A hidden book is never shared.
 
 ---
 

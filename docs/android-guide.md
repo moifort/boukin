@@ -166,8 +166,9 @@ A lost upload key is reset through Play Console support, never by changing the a
 **Fingerprints.** Google sign-in (Firebase) and the invitation App Links
 (`/.well-known/assetlinks.json`) trust the certificates listed in the repository variables
 `ANDROID_CERT_SHA1` / `ANDROID_CERT_SHA256` (bare hex JSON lists), applied by the Deploy
-workflow: the debug key, the upload key, and the Play app signing key (Play Console > Test and
-release > App integrity), which must be added once the app exists.
+workflow: the debug key, the upload key, and the Play app signing keys (Play Console > Protected
+with Play > App signing). Play holds three: the classic key, its post-quantum twin and the first
+key it issued; all of them are listed, since a phone can get a build signed with any.
 
 **Access.** The upload signs in as `shiori-play-publisher` (`infra/android.tf`) through Workload
 Identity Federation: no key to store or rotate. Only a job of the GitHub environment
