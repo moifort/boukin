@@ -6,14 +6,6 @@
 	     Declares the shiori:// scheme the invitation web page's "Ouvrir dans Shiori"
 	     button uses: a universal link cannot re-trigger from the page it already
 	     landed on, so that page needs a scheme to reopen the app with. -->
-	<!-- Without it an iPad ignores the orientations the app declares and turns
-	     to landscape. The plain key is the one App Store Connect reads; it is
-	     taken back on iPhone, where it would change how the app is resized when
-	     a Duo is unfolded. -->
-	<key>UIRequiresFullScreen</key>
-	<true/>
-	<key>UIRequiresFullScreen~iphone</key>
-	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<!-- Analytics starts from ShioriApp.init() via startAnalytics(), only in a

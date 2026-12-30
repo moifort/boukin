@@ -39,6 +39,10 @@ final class CameraViewController: UIViewController {
     private let photoOutput = AVCapturePhotoOutput()
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private let delegateHandler = PhotoCaptureDelegate()
+    /// Which way up the camera is held, on an iPad, whose screen turns with it.
+    /// The iPhone's stays upright, and so does its image.
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var rotationWatch: NSKeyValueObservation?
     /// Opening and closing a session blocks its caller, and both must stay
     /// ordered: they run one after the other on this queue, never on the main one.
     private let sessionQueue = DispatchQueue(label: "shiori.camera.session", qos: .userInitiated)
@@ -74,8 +78,28 @@ final class CameraViewController: UIViewController {
         preview.videoGravity = .resizeAspectFill
         view.layer.addSublayer(preview)
         self.previewLayer = preview
+        if traitCollection.userInterfaceIdiom == .pad { followRotation(of: camera, in: preview) }
 
         openSession()
+    }
+
+    private func followRotation(of camera: AVCaptureDevice, in preview: AVCaptureVideoPreviewLayer) {
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: preview)
+        rotation = coordinator
+        levelPreview()
+        rotationWatch = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview) { [weak self] _, _ in
+            Task { @MainActor in self?.levelPreview() }
+        }
+    }
+
+    private func levelPreview() {
+        guard let rotation else { return }
+        turn(previewLayer?.connection, to: rotation.videoRotationAngleForHorizonLevelPreview)
+    }
+
+    private func turn(_ connection: AVCaptureConnection?, to angle: CGFloat) {
+        guard let connection, connection.isVideoRotationAngleSupported(angle) else { return }
+        connection.videoRotationAngle = angle
     }
 
     func capturePhoto() {
@@ -84,6 +108,9 @@ final class CameraViewController: UIViewController {
         guard captureSession.isRunning else { return }
         let settings = AVCapturePhotoSettings()
         delegateHandler.maxDimension = maxDimension
+        if let rotation {
+            turn(photoOutput.connection(with: .video), to: rotation.videoRotationAngleForHorizonLevelCapture)
+        }
         photoOutput.capturePhoto(with: settings, delegate: delegateHandler)
     }
 
@@ -118,6 +145,8 @@ final class CameraViewController: UIViewController {
     /// stopping, it froze the app for ten seconds when the scanner was dismissed.
     /// Queued after the stop, the last reference dies once the session is idle.
     func releaseCamera() {
+        rotationWatch = nil
+        rotation = nil
         guard let preview = previewLayer else { return closeSession() }
         preview.removeFromSuperlayer()
         previewLayer = nil

@@ -94,6 +94,8 @@ struct PlayerPage: View {
     private static let bleedColumnWidth: CGFloat = 820
     /// The controls under such a cover, kept within one hand's reach.
     private static let bleedControlsWidth: CGFloat = 460
+    /// The heading and the controls beside the cover, on an iPad held wide.
+    private static let besideColumnWidth: CGFloat = 480
     /// How close to an edge of the list the finger scrolls it.
     private static let autoScrollZone: CGFloat = 70
 
@@ -113,20 +115,30 @@ struct PlayerPage: View {
             // A column on a wide screen: the controls stay under one hand.
             let foot = Self.coverFoot(in: proxy.size, hasCover: item.coverURL != nil, sizeClass: sizeClass)
             let bleeds = foot != nil
-            let column = bleeds
-                ? min(proxy.size.width * 0.9, Self.bleedColumnWidth)
-                : min(proxy.size.width, Self.columnWidth)
+            let beside = Self.coverBeside(in: proxy.size, sizeClass: sizeClass)
+            let column = if let beside {
+                min(proxy.size.width, beside + QueueRevealLayout.besideGap + Self.besideColumnWidth + 2 * Self.sideMargin)
+            } else if bleeds {
+                min(proxy.size.width * 0.9, Self.bleedColumnWidth)
+            } else {
+                min(proxy.size.width, Self.columnWidth)
+            }
             let width = column - 2 * Self.sideMargin
             let progress = queueProgress
             let full = bleeds
                 ? proxy.size.width
-                : QueueRevealLayout.artworkSize(in: CGSize(width: width, height: proxy.size.height))
-            let scale = mix(1, QueueRevealLayout.bannerArtwork / full, progress)
+                : beside ?? QueueRevealLayout.artworkSize(in: CGSize(width: width, height: proxy.size.height))
+            // Beside the controls, the cover stays whole while the queue rises.
+            let scale = beside == nil ? mix(1, QueueRevealLayout.bannerArtwork / full, progress) : 1
             // The handle travels from the foot of the page to under the
             // controls: the finger and the handle move together.
             let travel = max(240, proxy.size.height - 330)
-            QueueRevealLayout(progress: progress, bleed: bleeds ? full : nil) {
-                PlayerArtwork(url: item.coverURL, size: full, cornerRadius: mix(bleeds ? 0 : 12, 8, progress) / scale)
+            QueueRevealLayout(progress: progress, bleed: bleeds ? full : nil, beside: beside) {
+                PlayerArtwork(
+                    url: item.coverURL,
+                    size: full,
+                    cornerRadius: beside == nil ? mix(bleeds ? 0 : 12, 8, progress) / scale : 12
+                )
                     .modifier(PlayerCoverBleed(
                         url: bleeds ? item.coverURL : nil,
                         side: full,
@@ -207,6 +219,13 @@ struct PlayerPage: View {
         let foot = size.height - QueueRevealLayout.roomUnderHeading
         guard hasCover, TabSelection.standAtTop(in: sizeClass), foot >= size.width * 0.8 else { return nil }
         return foot
+    }
+
+    /// The cover's side where it stands beside the controls: on an iPad's
+    /// screen wider than tall, which has no room for both one under the other.
+    static func coverBeside(in size: CGSize, sizeClass: UserInterfaceSizeClass?) -> CGFloat? {
+        guard TabSelection.standAtTop(in: sizeClass), size.width > size.height else { return nil }
+        return max(240, min(size.width * 0.42, size.height - 160))
     }
 
     // MARK: - Pulling the queue
@@ -877,6 +896,9 @@ private struct QueueRevealLayout: Layout {
     /// The cover's side when it spans the page, wider than the column: it then
     /// starts at the page's very top, and the parts under it hang from the foot.
     var bleed: CGFloat?
+    /// The cover's side when it stands left of everything else, still while
+    /// the queue rises on its right.
+    var beside: CGFloat?
 
     var animatableData: CGFloat {
         get { progress }
@@ -885,6 +907,8 @@ private struct QueueRevealLayout: Layout {
 
     static let bannerArtwork: CGFloat = 64
     static let controlsScale: CGFloat = 0.8
+    /// Between the cover and what stands beside it.
+    static let besideGap: CGFloat = 56
     private static let handleHeight: CGFloat = 60
 
     /// The cover's side on the whole player. A phone keeps it at 300 points; in
@@ -922,11 +946,13 @@ private struct QueueRevealLayout: Layout {
             )
         }
 
-        let width = bounds.width
-        let full = bleed ?? Self.artworkSize(in: bounds.size)
+        // What stands beside the cover starts past it.
+        let left = beside.map { $0 + Self.besideGap } ?? 0
+        let width = max(0, bounds.width - left)
+        let full = bleed ?? beside ?? Self.artworkSize(in: bounds.size)
         let small = Self.bannerArtwork
         let headingHeight = height(1, width: width)
-        let bannerHeight = height(2, width: width - small - 14)
+        let bannerHeight = height(2, width: beside == nil ? width - small - 14 : width)
         let barHeight = height(3, width: width)
         let controlsHeight = height(4, width: width)
         let sleepHeight = height(5, width: width)
@@ -938,9 +964,14 @@ private struct QueueRevealLayout: Layout {
         // Under a cover that spans the page, large text or a failure's line
         // climbs over it rather than down onto the handle.
         let underHeading = headingHeight + 22 + barHeight + 26 + controlsHeight + 26 + sleepHeight + 12
-        let foldedHeading = bleed == nil
-            ? foldedCover + full + 30
-            : min(bounds.height - Self.roomUnderHeading, foldedHandle - underHeading)
+        let foldedHeading: CGFloat = if beside != nil {
+            // Centred on the cover, unless large text needs the room above.
+            max(40, min((bounds.height - underHeading) / 2, foldedHandle - underHeading))
+        } else if bleed != nil {
+            min(bounds.height - Self.roomUnderHeading, foldedHandle - underHeading)
+        } else {
+            foldedCover + full + 30
+        }
         // The queue pulled up.
         // Clear of the status bar and the grabber where the page starts under them.
         let openCover: CGFloat = bleed == nil ? 40 : 72
@@ -952,22 +983,30 @@ private struct QueueRevealLayout: Layout {
         // crosses on the way: the heading's room closes as it fades.
         let coverSide = mix(full, small)
         let coverY = mix(foldedCover, openCover)
-        place(0, x: mix((width - full) / 2, 0), y: coverY, width: full, height: full)
+        if beside != nil {
+            place(0, y: (bounds.height - full) / 2, width: full, height: full)
+        } else {
+            place(0, x: mix((width - full) / 2, 0), y: coverY, width: full, height: full)
+        }
         let headingY = mix(foldedHeading, openCover + small + 30)
-        place(1, y: headingY, width: width)
-        let bannerLeft = coverSide + 14
-        place(2, x: bannerLeft, y: coverY + (coverSide - bannerHeight) / 2, width: max(0, width - bannerLeft))
+        place(1, x: left, y: headingY, width: width)
+        if beside != nil {
+            place(2, x: left, y: openCover + (small - bannerHeight) / 2, width: width)
+        } else {
+            let bannerLeft = coverSide + 14
+            place(2, x: bannerLeft, y: coverY + (coverSide - bannerHeight) / 2, width: max(0, width - bannerLeft))
+        }
         let barY = headingY + mix(headingHeight + 22, 0)
-        place(3, y: barY, width: width)
+        place(3, x: left, y: barY, width: width)
         let controlsY = barY + barHeight + mix(26, 14)
-        place(4, y: controlsY, width: width)
+        place(4, x: left, y: controlsY, width: width)
         let controlsShown = controlsHeight * mix(1, Self.controlsScale)
-        place(5, y: controlsY + controlsShown + 26, width: width)
+        place(5, x: left, y: controlsY + controlsShown + 26, width: width)
         let handleY = mix(foldedHandle, openHeader)
-        place(6, y: handleY, width: width, height: Self.handleHeight)
-        place(7, y: handleY, width: width)
+        place(6, x: left, y: handleY, width: width, height: Self.handleHeight)
+        place(7, x: left, y: handleY, width: width)
         let listY = handleY + headerHeight + 10
-        place(8, y: listY, width: width, height: max(0, bounds.height - listY))
+        place(8, x: left, y: listY, width: width, height: max(0, bounds.height - listY))
     }
 }
 
@@ -1072,6 +1111,12 @@ extension PlayerPage.Item {
 
 #Preview("Playing") {
     PlayerPage(item: .preview) { _ in }
+}
+
+/// Beside the controls on an iPad's canvas alone.
+#Preview("iPad held wide", traits: .fixedLayout(width: 1133, height: 744)) {
+    PlayerPage(item: .preview.withQueue(ListeningQueueEntry.previews)) { _ in }
+        .environment(\.horizontalSizeClass, .regular)
 }
 
 #Preview("Loading") {

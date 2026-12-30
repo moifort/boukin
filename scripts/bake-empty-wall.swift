@@ -3,25 +3,27 @@
 // artboard « Variantes — accueil vide » (A′) draws it. Baked once, so the page
 // scrolls over a still image and never runs a live blur.
 //
-//   swift scripts/bake-empty-wall.swift <covers-dir> <out.jpg>
+//   swift scripts/bake-empty-wall.swift <covers-dir> <out.jpg> [wide]
 //
 // <covers-dir> holds the covers by slug (`<slug>.jpg`), as the board's
 // `project/covers/` does. The output is 1206 × 2622 px: a 402 × 874 pt phone at 3x.
+// `wide` bakes 2064 × 1548 px, the shape of an iPad held wide.
 import AppKit
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
 let arguments = CommandLine.arguments
-guard arguments.count == 3 else {
-    FileHandle.standardError.write("usage: swift scripts/bake-empty-wall.swift <covers-dir> <out.jpg>\n".data(using: .utf8)!)
+let isWide = arguments.count == 4 && arguments[3] == "wide"
+guard arguments.count == 3 || isWide else {
+    FileHandle.standardError.write("usage: swift scripts/bake-empty-wall.swift <covers-dir> <out.jpg> [wide]\n".data(using: .utf8)!)
     exit(2)
 }
 let coversDirectory = URL(fileURLWithPath: arguments[1])
 let output = URL(fileURLWithPath: arguments[2])
 
 let scale: CGFloat = 3
-let size = CGSize(width: 402, height: 874)
-let columns: [(offset: CGFloat, slugs: [String])] = [
+let size = isWide ? CGSize(width: 688, height: 516) : CGSize(width: 402, height: 874)
+let phoneColumns: [(offset: CGFloat, slugs: [String])] = [
     (-40, ["seul-sur-mars", "foret-sombre", "messie-de-dune", "red-rising", "piranesi-en", "klara"]),
     (-110, ["klara", "the-martian-audio", "androides", "hyperion", "fondation", "trois-corps"]),
     (-20, ["trois-corps", "nuit-des-temps", "servante-ecarlate", "dune", "golden-son", "seul-sur-mars"]),
@@ -29,6 +31,12 @@ let columns: [(offset: CGFloat, slugs: [String])] = [
     (-60, ["dcc-01", "golden-son", "morning-star", "seul-sur-mars", "messie-de-dune", "nuit-des-temps"]),
     (-130, ["dune", "red-rising", "klara", "trois-corps", "androides", "fondation", "1984"]),
 ]
+// Two more across the wide wall, on covers its sharp top does not show yet.
+let wideColumns: [(offset: CGFloat, slugs: [String])] = [
+    (-70, ["androides", "nuit-des-temps", "hyperion", "piranesi-en", "klara", "1984"]),
+    (-30, ["hyperion", "servante-ecarlate", "messie-de-dune", "morning-star", "ubik", "dune"]),
+]
+let columns = isWide ? phoneColumns + wideColumns : phoneColumns
 let cover = CGSize(width: 92, height: 138)
 let gap: CGFloat = 10
 
@@ -91,6 +99,7 @@ context.restoreGState()
 // Sharp over the top, then its own blur, saturated, whole by 21 % of the height: the promise
 // starts at 22 % on a phone and on every iPad, and no cover's print may show behind it. The
 // gamma deepens the pale covers' colours, so white text holds 4.5:1 anywhere on the blur.
+// Held wide, the promise starts at 26 %, and the blur is whole by 24 %.
 let sharp = CIImage(cgImage: context.makeImage()!)
 let extent = sharp.extent
 let blurred = sharp.clampedToExtent()
@@ -100,8 +109,8 @@ let blurred = sharp.clampedToExtent()
     .cropped(to: extent)
 let fade = CIFilter.smoothLinearGradient()
 // Core Image counts from the foot.
-fade.point0 = CGPoint(x: 0, y: extent.height * (1 - 0.07))
-fade.point1 = CGPoint(x: 0, y: extent.height * (1 - 0.21))
+fade.point0 = CGPoint(x: 0, y: extent.height * (1 - (isWide ? 0.09 : 0.07)))
+fade.point1 = CGPoint(x: 0, y: extent.height * (1 - (isWide ? 0.24 : 0.21)))
 fade.color0 = CIColor.clear
 fade.color1 = CIColor.white
 let baked = blurred.applyingFilter("CIBlendWithAlphaMask", parameters: [

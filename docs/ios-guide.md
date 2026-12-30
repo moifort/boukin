@@ -198,10 +198,10 @@ branch on the device model, the orientation or the hinge angle.
 
 ## The iPad
 
-The app runs on the iPad in portrait only, as on the iPhone. The orientations are declared in the
-project (`UISupportedInterfaceOrientations_iPad`), and `UIRequiresFullScreen` in `Info.plist`,
-taken back on iPhone, makes iPadOS respect them. The reader can still put the app in a smaller
-window, where it takes the phone's layout once the width is compact.
+The app turns every way on the iPad; the iPhone stays in portrait. The orientations are declared in
+the project (`UISupportedInterfaceOrientations_iPad`), all four, which is what lets the app do
+without `UIRequiresFullScreen`. The reader can put it in a smaller window, where it takes the
+phone's layout once the width is compact.
 
 - **A page is the phone's page, wider**: a detail is pushed over it, never set beside it, which stays
   the Duo's.
@@ -227,13 +227,17 @@ window, where it takes the phone's layout once the width is compact.
   of a `TabSection`, the system adds the section to the bar once one is chosen, whatever its default
   visibility. A row of the app's own closes the sidebar itself (`SidebarHandle`). The selected tab is a
   plate of the tint under white words, so the tabs take a grey one in the dark and `TabPage` gives the
-  pages theirs back. A narrow window has no sidebar.
+  pages theirs back. A narrow window has no sidebar. Held wide, the sidebar opens beside the page and
+  stays there when a row is chosen; upright, it covers the page and closes.
 - **The title playing floats in a capsule** (`PlayerCapsule`), centred in what the sidebar leaves of the
   page and level with the plus, never in the system's slot, which spans the screen. `TabPage` floats
   it over each tab.
 - **The open player draws its cover from edge to edge** (`PlayerCoverBleed`), melting at its foot into
   its own blur where the title and the controls stand. A page too short to show most of the cover
-  keeps the centred column.
+  keeps the centred column. Held wide, the cover stands left of the controls instead
+  (`coverBeside`), still while the queue rises beside it.
+- **The camera turns with the iPad** (`CameraView`, `RotationCoordinator`): its image and the photo
+  taken follow the way the screen is held. The iPhone's stay upright.
 - **Adding a book is a large plus in the bottom trailing corner** (`FloatingAddButton`, over every tab),
   never an entry of the bar at the top. Pages keep room at their foot for it (`TabPage`), and what else
   floats in that corner, a cover put away, stands above it. Its sheet grows out of the button and
@@ -245,8 +249,9 @@ window, where it takes the phone's layout once the width is compact.
 - **The action a page is opened for stays in the bar** (`keptInBar()`): beside the tabs, a mini and an
   11 inches hold two buttons, and iOS folds the others into the overflow menu.
 - **Copy says « appareil », never « iPhone »**, for the device the app runs on.
-- **Three widths cover the range**: 744 pt (mini), 820 pt (11 inches), 1032 pt (13 inches). A grid's
-  minimum is checked at the three.
+- **Three widths cover the range upright**: 744 pt (mini), 820 pt (11 inches), 1032 pt (13 inches). A
+  grid's minimum is checked at the three. Held wide, the mini is the tight one: 744 pt tall, and
+  about 850 pt wide beside the sidebar.
 
 ## Primitive-first leaves
 
