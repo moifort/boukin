@@ -249,13 +249,45 @@ jobs:
         if: steps.plan-mode.outputs.need_tf == 'true'
         working-directory: infra
         env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           TF_PLUGIN_CACHE_DIR: /home/runner/.terraform.d/plugin-cache
           SERVER_IMAGE: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server@${{ steps.docker.outputs.digest }}
         run: |
           set -euo pipefail
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
           terraform init -input=false
+
+          # Zero-downtime migration of attachments from EU multi-region to europe-west3:
+          # create the regional bucket and copy existing objects before Cloud Run switches
+          # over, then catch up any writes from the rollout window without clobbering new ones.
+          migrated_attachments="false"
+          if gcloud storage buckets describe "gs://${GCP_PROJECT_ID}-attachments" >/dev/null 2>&1 \
+            && ! gcloud storage buckets describe "gs://${GCP_PROJECT_ID}-attachments-eu3" >/dev/null 2>&1; then
+            terraform apply -auto-approve -input=false \
+              -target=google_storage_bucket.attachments_regional \
+              -target=google_storage_bucket_iam_member.function_attachments_regional \
+              -var="server_image=${SERVER_IMAGE}"
+            gcloud storage rsync -r \
+              "gs://${GCP_PROJECT_ID}-attachments" \
+              "gs://${GCP_PROJECT_ID}-attachments-eu3"
+            migrated_attachments="true"
+          fi
+
           terraform apply -auto-approve -input=false -var="server_image=${SERVER_IMAGE}"
+
+          if [ "$migrated_attachments" = "true" ]; then
+            gcloud storage rsync -r --no-clobber \
+              "gs://${GCP_PROJECT_ID}-attachments" \
+              "gs://${GCP_PROJECT_ID}-attachments-eu3"
+          fi
+
+          # One-time cleanup of the retired Docker Buildx registry cache package
+          # (replaced by type=gha cache in PR #196).
+          if gcloud artifacts packages describe shiori-server-cache \
+            --repository=gcf-artifacts --location=europe-west3 --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+            gcloud artifacts packages delete shiori-server-cache \
+              --repository=gcf-artifacts --location=europe-west3 --project="$GCP_PROJECT_ID" --quiet
+          fi
 
       - name: Roll out new Cloud Run revision (fast path)
         if: steps.plan-mode.outputs.need_tf != 'true'
