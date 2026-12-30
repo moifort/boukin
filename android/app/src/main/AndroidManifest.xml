@@ -46,9 +46,12 @@
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="release-alerts" />
 
+        <!-- Portrait only, as on the iPhone. Android ignores the lock on a screen at least 600 dp
+             wide (a tablet, an open foldable), with no opt-out since target SDK 37. -->
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

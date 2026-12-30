@@ -105,6 +105,10 @@ translucent fills (`styles/Glass.kt`), the floating tab bar and the floating bar
 screen. Android conventions win only where the platform imposes them: the back gesture,
 system bars, the share sheet, permissions, date pickers.
 
+The app is portrait only, as on the iPhone (`screenOrientation` of `MainActivity`). Android
+ignores that lock on a screen at least 600 dp wide (a tablet, an open foldable), with no opt-out
+since target SDK 37: there the app still turns.
+
 A fade that changes — disabled, in progress, set aside — is `graphicsLayer { alpha = … }`, never
 `Modifier.alpha(…)`: the latter drops its layer at 1, and in a sheet the reshaped node stopped
 drawing. `scripts/check-android-components.ts` refuses it in components.
