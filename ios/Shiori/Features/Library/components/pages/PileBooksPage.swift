@@ -81,7 +81,7 @@ struct PileBooksPage: View {
         }
         .aspectRatio(2 / 3, contentMode: .fit)
         .overlay(alignment: .bottom) {
-            if !caption.isEmpty { CoverFoot(text: caption) }
+            if !caption.isEmpty { CoverFoot(book: book, text: caption) }
         }
         .clipped()
         .contentShape(.rect)

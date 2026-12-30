@@ -709,6 +709,10 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   by `AuthRoot`), never a count of its own; its covers' feet grow with it. The rails, the series'
   cards and the genres' tiles keep their size. `-- -cover-grid-size large` captures a screen at
   another size.
+- **A mosaic's cover carries no live effect and no loader of its own**: its foot is `CoverFoot`,
+  whose blur is computed once (`CoverEffect.foot`) and read straight from memory, its stars one
+  image per rating. A grid that changes size zooms between grids already drawn, as the preview of
+  « Taille des grilles » does; it never resizes its covers on each frame.
 
 ## Localisation
 

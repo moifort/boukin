@@ -204,7 +204,7 @@ struct BookMosaicPage: View {
                                     .overlay { if isShowingDropped { Color.black.opacity(PosterLabel.setAsideDimming) } }
                                 }
                                 .aspectRatio(2 / 3, contentMode: .fit)
-                                .overlay(alignment: .bottom) { MosaicRating(book: book) }
+                                .overlay(alignment: .bottom) { MosaicRating(book: book, isGreyed: isShowingDropped) }
                                 .clipped()
                                 .contentShape(.rect)
                             }

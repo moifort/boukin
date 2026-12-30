@@ -169,7 +169,7 @@ struct WishlistBooksPage: View {
         }
         .aspectRatio(2 / 3, contentMode: .fit)
         .overlay(alignment: .bottom) {
-            CoverFoot(text: foot.text)
+            CoverFoot(book: entry.cover, isGreyed: entry.isUnavailable, text: foot.text)
         }
         .clipped()
         .contentShape(.rect)
