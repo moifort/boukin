@@ -201,7 +201,12 @@ taken back on iPhone, makes iPadOS respect them. The reader can still put the ap
 window, where it takes the phone's layout once the width is compact.
 
 - **A page is the phone's page, wider**: a detail is pushed over it, never set beside it, which stays
-  the Duo's. The home alone sets its rows in two columns.
+  the Duo's.
+- **The home takes the phone's components, larger** (`HomePage(isCompact: true, isTablet: true)`): the
+  carousel, « En cours », the posters with their line in the cover, the series cards, each through its
+  `isLarge` or its `coverWidth`, and `largerText()` for the words beside a grown cover. Its name heads
+  the page and its figures close the hero, whose colours fade out past them. The two columns are the
+  Duo's alone.
 - **What repeats gains columns, what is read or pressed keeps its size.** A wide screen is
   `horizontalSizeClass == .regular`, the unfolded Duo included:
   - covers: `gridSize.gridItems(in:isWide:)`, and `footScale(isWide:)` for the mark at their foot;

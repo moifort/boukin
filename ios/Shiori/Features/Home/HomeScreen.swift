@@ -298,7 +298,7 @@ struct HomeScreen: View {
     /// or the month's choice is ready, or the empty shelf's prompt before the
     /// first book.
     private var opensOnHero: Bool {
-        guard !isSplit else { return false }
+        guard !isSplit, !isTablet else { return false }
         return HomePage.opensOnHero(
             dashboard: viewModel.dashboard,
             recommendations: viewModel.recommendations,
@@ -314,7 +314,11 @@ struct HomeScreen: View {
     }
 
     /// Whether a detail opens beside the dashboard: the Duo's inner screen.
-    private var isSplit: Bool { sizeClass == .regular }
+    private var isSplit: Bool { sizeClass == .regular && !isTablet }
+
+    /// An iPad, but for a window as narrow as a phone: the phone's page,
+    /// larger, under a bar that holds the tabs and stays.
+    private var isTablet: Bool { sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad }
 
     /// The card's "Inviter": the link straight into the share sheet, as the
     /// Amis tab sends it.
@@ -415,8 +419,9 @@ struct HomeScreen: View {
                     discoveries: viewModel.discoveries,
                     popular: viewModel.popular,
                     isSearchingDiscoveries: viewModel.isSearchingDiscoveries,
-                    isSideBySide: isSplit,
+                    isSideBySide: isSplit && detail == nil,
                     isCompact: !isSplit,
+                    isTablet: isTablet,
                     onBarCalled: { bar.call($0) },
                     onLeftTop: { bar.leaveTop($0) },
                     onDiscoveryChoice: viewModel.choose,

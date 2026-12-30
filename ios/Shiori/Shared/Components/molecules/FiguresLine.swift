@@ -13,6 +13,9 @@ struct FiguresLine: View {
     }
 
     let items: [Item]
+    /// The hairlines between the columns. Off on an iPad's home, where the
+    /// width alone keeps the figures apart.
+    var isParted = true
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -32,7 +35,7 @@ struct FiguresLine: View {
     private func columns(spread: Bool) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                if index > 0 {
+                if index > 0, isParted {
                     Divider().frame(height: 30)
                 }
                 column(item)
@@ -77,5 +80,14 @@ struct FiguresLine: View {
         .init(value: "1", label: "annoncé"),
         .init(value: FiguresLine.compact(2900), label: "pages"),
     ])
+    .padding()
+}
+
+#Preview("Without hairlines") {
+    FiguresLine(items: [
+        .init(value: "4", label: "lus"),
+        .init(value: FiguresLine.compact(2900), label: "pages"),
+        .init(value: "6", label: "favoris"),
+    ], isParted: false)
     .padding()
 }

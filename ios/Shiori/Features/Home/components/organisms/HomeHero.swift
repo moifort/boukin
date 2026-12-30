@@ -46,17 +46,7 @@ struct HomeHero: View {
         }
     }
 
-    private var heading: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("Accueil")
-                .font(.largeTitle.weight(.bold))
-                .accessibilityAddTraits(.isHeader)
-            Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .font(.subheadline)
-                .foregroundStyle(.heroSecondary)
-                .lineLimit(1)
-        }
-    }
+    private var heading: some View { HomeHeading(date: date) }
 
     private func feature(_ suggestion: Suggestion) -> some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -86,7 +76,6 @@ struct HomeHero: View {
                             .foregroundStyle(Color.primary.opacity(0.75))
                             .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 560, alignment: .leading)
                             .padding(.top, 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

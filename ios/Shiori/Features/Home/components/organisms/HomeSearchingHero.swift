@@ -14,6 +14,8 @@ struct HomeSearchingHero: View {
     let bookCount: Int
     /// The cover whose colours the hero takes; none draws the neutral ground.
     var backdropCover: URL?
+    /// How far the colours run on under the hero, behind what follows it.
+    var backdropDrop: CGFloat = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -56,6 +58,7 @@ struct HomeSearchingHero: View {
             CoverBackdrop(url: backdropCover, fadeHeight: Self.fadeHeight)
                 // Up under the bars and the status bar, as the carousel's.
                 .padding(.top, -400)
+                .padding(.bottom, -backdropDrop)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home-searching")

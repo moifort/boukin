@@ -16,14 +16,21 @@ struct SeriesCardRail: View {
     /// The page's own margin, inside the rail so the cards scroll to the
     /// edge; zero where the page already pads its rows, as the home does.
     var inset: CGFloat = 20
+    /// Larger cards, for an iPad's home.
+    var isLarge = false
 
     static let cardSize = CGSize(width: 200, height: 128)
+    /// The same shape, so the cover melts at the same place under the name.
+    static let largeCardSize = CGSize(width: 275, height: 176)
     /// Fewer and a second row would stand half empty.
     static let twoRowsFrom = 4
 
-    init(cards: [Card], inset: CGFloat = 20) {
+    private var size: CGSize { isLarge ? Self.largeCardSize : Self.cardSize }
+
+    init(cards: [Card], inset: CGFloat = 20, isLarge: Bool = false) {
         self.cards = cards
         self.inset = inset
+        self.isLarge = isLarge
     }
 
     init(series: [FollowedSeries], onOpen: @escaping (FollowedSeries) -> Void) {
@@ -34,14 +41,15 @@ struct SeriesCardRail: View {
         ScrollView(.horizontal) {
             LazyHGrid(
                 rows: Array(
-                    repeating: GridItem(.fixed(Self.cardSize.height), spacing: 13),
+                    repeating: GridItem(.fixed(size.height), spacing: 13),
                     count: cards.count >= Self.twoRowsFrom ? 2 : 1
                 ),
                 spacing: 13
             ) {
                 ForEach(cards) { card in
                     SeriesShowCard(series: card.progress, tag: card.tag, isCompact: true, onOpen: card.open)
-                        .frame(width: Self.cardSize.width, height: Self.cardSize.height)
+                        .largerText(isOn: isLarge)
+                        .frame(width: size.width, height: size.height)
                         .transition(.homeCard)
                 }
             }

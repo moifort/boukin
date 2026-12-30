@@ -25,11 +25,13 @@ struct HomeFiguresLine: View {
     let hoursListened: Int
     /// Draws the pages even at zero, which the line otherwise leaves out.
     var showsPagesAtZero = false
+    /// The hairlines between the figures.
+    var isParted = true
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
-            FiguresLine(items: items)
+            FiguresLine(items: items, isParted: isParted)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -292,9 +294,7 @@ struct CoverRow: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            // Not lazy: a lazy row is measured before its covers are, and the
-            // next one slid up under them.
-            HStack(alignment: .top, spacing: 14) {
+            LazyHStack(alignment: .top, spacing: 14) {
                 ForEach(items) { item in
                     Button { onOpen(item.book) } label: {
                         VStack(alignment: .leading, spacing: 5) {
@@ -321,9 +321,8 @@ struct CoverRow: View {
             .scrollTargetLayout()
         }
         .scrollIndicators(.hidden)
-        // Clipped at its edges: beside another column, the covers past the
-        // width would run under it.
         .scrollTargetBehavior(.viewAligned)
+        .scrollClipDisabled()
     }
 }
 

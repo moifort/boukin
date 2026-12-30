@@ -29,9 +29,6 @@ extension EnvironmentValues {
     /// Set by whatever opens a detail: a sheet unless told otherwise, as
     /// every screen was presented before details were pushed.
     @Entry var detailClosing: DetailClosing = .sheet
-    /// Whether a detail is open beside the page, which then has a column rather
-    /// than the screen. False once the detail is pushed over it.
-    @Entry var isBesideDetail = false
 }
 
 extension View {
@@ -136,7 +133,6 @@ struct DetailSplit<Item: Identifiable, Page: View, Detail: View>: View {
             } else if sizeClass == .regular, posture != .single, let shown = item ?? (posture.isFolded ? resting : nil) {
                 NavigationSplitView(columnVisibility: $columns) {
                     page()
-                        .environment(\.isBesideDetail, true)
                 } detail: {
                     NavigationStack {
                         detail(shown)
@@ -169,7 +165,6 @@ struct DetailSplit<Item: Identifiable, Page: View, Detail: View>: View {
     private var stacked: some View {
         TwoPages {
             NavigationStack { page() }
-                .environment(\.isBesideDetail, item != nil)
         } second: {
             NavigationStack {
                 if let shown = item ?? resting {

@@ -64,7 +64,7 @@ enum HomeAction {
 /// TV app's carousel, one page each under empty bars. Laid wide on the Duo's
 /// inner screen with nothing open beside it, the rows stand in two columns
 /// under a hero that shows the month's other discoveries too; beside a detail,
-/// one column under the same hero.
+/// one column under the same hero. An iPad takes the phone's page, larger.
 struct HomePage: View {
     let dashboard: Dashboard
     /// The volumes just out, the oldest first, then the next one announced of
@@ -88,10 +88,13 @@ struct HomePage: View {
     var popular: [AcclaimedBook] = []
     /// The month's selection is being made: a phone's hero waits on it.
     var isSearchingDiscoveries = false
-    /// Whether the screen is wide: the Duo's inner one, or an iPad's.
+    /// Whether the page has the Duo's inner screen to itself.
     var isSideBySide = false
     /// A phone or the folded Duo: the discoveries open the page as a carousel.
     var isCompact = false
+    /// An iPad: the phone's page, its covers and cards larger, under the page's
+    /// name and with the figures at the hero's foot. Comes with `isCompact`.
+    var isTablet = false
     var today: Date = .now
     /// Whether the bar's title and buttons are called for over the hero:
     /// hidden as the page opens, scrolled by the bar's height, and while the
@@ -131,6 +134,8 @@ struct HomePage: View {
     /// Where the page stands, set once to open it under the bar.
     @State private var position = ScrollPosition()
     @State private var openedUnderBar = false
+    /// How tall an iPad's figures stand, which the hero's colours run behind.
+    @State private var figuresHeight: CGFloat = 0
 
     /// How far a page that opens on a hero is scrolled as it opens: the
     /// bar's height, so the page starts just under the status bar with the
@@ -141,8 +146,6 @@ struct HomePage: View {
     /// above it, the bar would land over the figures.
     private static let figuresClearance: CGFloat = 70
 
-    @Environment(\.isBesideDetail) private var isBesideDetail
-
     var body: some View {
         // Compute hero items once per body pass rather than re-running
         // `HomeHeroItem.items(...)` for each branch below.
@@ -151,9 +154,18 @@ struct HomePage: View {
         let doneMonth = discoveries?.doneMonth(today: today)
         let opensOnHero = isCompact && (dashboard.libraryIsEmpty || !heroItems.isEmpty || isSearchingDiscoveries || doneMonth != nil)
         let opensOnBareBackdrop = opensOnHero && !showsCarousel && !dashboard.libraryIsEmpty && !isSearchingDiscoveries && doneMonth != nil
+        // The hero's colours run on behind an iPad's figures and fade out past them.
+        let backdropDrop = isTablet ? figuresHeight + Self.backdropTail : 0
         ScrollView {
             VStack(spacing: 0) {
-                if opensOnHero, !dashboard.libraryIsEmpty {
+                if isTablet, !dashboard.libraryIsEmpty {
+                    HomeHeading(date: today)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 4)
+                        .modifier(PinnedWhilePulled(pull: pull, isOn: showsCarousel))
+                        .zIndex(1)
+                } else if opensOnHero, !dashboard.libraryIsEmpty {
                     // The figures head the page, over the hero's colours,
                     // drawn above the backdrop that runs up under them. Not
                     // before the first book: four zeros greet no one.
@@ -190,7 +202,9 @@ struct HomePage: View {
                         backdropCover: dashboard.leadCoverURL,
                         discoveryMonth: discoveries?.month ?? MonthlyDiscoveries.month(of: today),
                         pull: pull,
-                        focus: heroFocus
+                        focus: heroFocus,
+                        isLarge: isTablet,
+                        backdropDrop: backdropDrop
                     )
                 } else if dashboard.libraryIsEmpty, opensOnHero {
                     HomeEmptyHero(
@@ -206,35 +220,41 @@ struct HomePage: View {
                     HomeSearchingHero(
                         month: discoveries?.month ?? MonthlyDiscoveries.month(of: today),
                         bookCount: dashboard.readCount + dashboard.reading.count + dashboard.toReadCount,
-                        backdropCover: dashboard.leadCoverURL
+                        backdropCover: dashboard.leadCoverURL,
+                        backdropDrop: backdropDrop
                     )
-                } else {
+                } else if !isTablet {
                     HomeHero(
                         discoveries: shownDiscoveries,
                         date: today,
-                        isWide: hasTwoColumns,
+                        isWide: isSideBySide,
                         onOpen: { onAction(.openDiscovery($0)) }
                     )
+                }
+                if isTablet, !dashboard.libraryIsEmpty {
+                    // Drawn over the backdrop, which runs down behind them.
+                    figures
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 18)
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { figuresHeight = $0 }
                 }
                 VStack(alignment: .leading, spacing: 30) {
                     if dashboard.libraryIsEmpty {
                         // A phone's hero holds the scan and the imports.
                         if !opensOnHero { scanPrompt }
-                    } else if !opensOnHero {
+                    } else if !opensOnHero, !isTablet {
                         figures
                     }
-                    if hasTwoColumns, fillsBothColumns {
+                    if isSideBySide {
                         HStack(alignment: .top, spacing: 36) {
                             VStack(alignment: .leading, spacing: 30) {
                                 readingRow
                                 pileRow
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 30) {
-                                newsRow
                                 wishRow
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            newsRow
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     } else {
                         readingRow
@@ -263,13 +283,14 @@ struct HomePage: View {
         #endif
         .onChange(of: opensOnHero, initial: true) { _, shows in
             // With no hero the bar keeps its title in view, as the board draws it.
-            guard shows, !openedUnderBar, !opensOnBareBackdrop else { return }
+            // An iPad's holds its tabs, and stays.
+            guard shows, !openedUnderBar, !opensOnBareBackdrop, !isTablet else { return }
             openedUnderBar = true
             position.scrollTo(y: Self.openingOffset)
         }
         .onChange(of: heroFocus) { _, focus in
             guard focus != nil else { return }
-            withAnimation(.smooth) { position.scrollTo(y: opensOnHero ? Self.openingOffset : 0) }
+            withAnimation(.smooth) { position.scrollTo(y: opensOnHero && !isTablet ? Self.openingOffset : 0) }
         }
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top
@@ -301,17 +322,6 @@ struct HomePage: View {
         .contentTransition(.numericText())
     }
 
-    /// Two columns while the page has the wide screen to itself.
-    private var hasTwoColumns: Bool { isSideBySide && !isBesideDetail }
-
-    /// A side with nothing to hold would leave half the page blank: the rows
-    /// then stand one under the other.
-    private var fillsBothColumns: Bool {
-        let left = !dashboard.reading.isEmpty || !dashboard.toRead.isEmpty
-        let right = !wishlist.recentlyAdded.isEmpty || !(dashboard.libraryIsEmpty || newsTiles.isEmpty)
-        return left && right
-    }
-
     private var shownDiscoveries: [Suggestion] {
         discoveries?.shownOnHome ?? []
     }
@@ -337,6 +347,12 @@ struct HomePage: View {
     private static let bareBackdropHeight: CGFloat = 250
     /// How tall its fade into the page is, down to the first row.
     private static let bareFadeHeight: CGFloat = 110
+    /// How far past an iPad's figures the hero's colours take to fade out.
+    private static let backdropTail: CGFloat = 150
+
+    /// The covers of a poster row, in a phone's hand or on an iPad, where the
+    /// last one in view is cut at each of the three widths: the row scrolls.
+    private var posterWidth: CGFloat { isTablet ? 160 : 102 }
 
     /// The same test for the coordinator, which sets the bar up for a hero:
     /// on a phone, the carousel once a release is due this week or the
@@ -389,7 +405,8 @@ struct HomePage: View {
             hoursListened: dashboard.hoursThisYear,
             // A fourth column before the first book, so the line keeps the
             // balance it will have.
-            showsPagesAtZero: dashboard.libraryIsEmpty
+            showsPagesAtZero: dashboard.libraryIsEmpty,
+            isParted: !isTablet
         ) {
             onAction(.showStatistics)
         }
@@ -410,7 +427,7 @@ struct HomePage: View {
                 // Duo keeps the compact lead card, the others lined up under it.
                 if isCompact {
                     ScrollView(.horizontal) {
-                        LazyHStack(alignment: .top, spacing: 12) {
+                        LazyHStack(alignment: .top, spacing: ReadingFeatureCard.rowSpacing) {
                             ForEach(dashboard.reading) { book in
                                 ReadingFeatureCard(
                                     book: book,
@@ -423,12 +440,17 @@ struct HomePage: View {
                                     onListen: {
                                         if let state = listeningState(book) { onAction(.listen(book, state)) }
                                     },
-                                    isDownloaded: isDownloaded(book)
+                                    isDownloaded: isDownloaded(book),
+                                    isLarge: isTablet
                                 )
                                 // The next card shows past the edge, so the row
                                 // reads as scrolling; a lone one takes the width.
                                 .containerRelativeFrame(.horizontal) { width, _ in
-                                    dashboard.reading.count > 1 ? width - 32 : width
+                                    if isTablet {
+                                        ReadingFeatureCard.largeWidth(in: width, count: dashboard.reading.count)
+                                    } else {
+                                        dashboard.reading.count > 1 ? width - 32 : width
+                                    }
                                 }
                                 .transition(.homeCard)
                             }
@@ -474,7 +496,8 @@ struct HomePage: View {
                 // each cover; the open Duo keeps the titles under them.
                 if isCompact {
                     PosterRow(
-                        items: dashboard.toRead.map { .init(book: $0, caption: Self.shelvedCaption($0)) }
+                        items: dashboard.toRead.map { .init(book: $0, caption: Self.shelvedCaption($0)) },
+                        coverWidth: posterWidth
                     ) { onAction(.openBook($0)) }
                 } else {
                     CoverRow(
@@ -500,7 +523,7 @@ struct HomePage: View {
                     onAction(.showLibrary(LibraryRequest(opensWishlist: true)))
                 }
                 if isCompact {
-                    PosterRow(items: entries.map(wishItem)) { _ in }
+                    PosterRow(items: entries.map(wishItem), coverWidth: posterWidth) { _ in }
                 } else {
                     CoverRow(
                         items: entries.map { .init(book: $0.cover, caption: $0.homeFoot) }
@@ -542,7 +565,8 @@ struct HomePage: View {
                 // on each cover; the open Duo keeps its tiles.
                 if isCompact {
                     PosterRow(
-                        items: tiles.map { .init(book: $0.book, label: $0.label, open: $0.open) }
+                        items: tiles.map { .init(book: $0.book, label: $0.label, open: $0.open) },
+                        coverWidth: posterWidth
                     ) { _ in }
                 } else {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
@@ -573,10 +597,11 @@ struct HomePage: View {
                                 onAction(.openSeries(series.id, SeriesOpening(series)))
                             }
                         },
-                        inset: 0
+                        inset: 0,
+                        isLarge: isTablet
                     )
                 } else {
-                    let columns = hasTwoColumns ? 4 : 2
+                    let columns = isSideBySide ? 4 : 2
                     // Whole rows only, past the first, and three at most: the
                     // rest is a tap away.
                     let rows = min(dashboard.series.count / columns, 3)
@@ -673,7 +698,6 @@ struct HomePage: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
-        .readableColumn()
     }
 
     // MARK: - Captions
@@ -950,5 +974,19 @@ extension Dashboard {
 #Preview("Unfolded", traits: .fixedLayout(width: 859, height: 669)) {
     NavigationStack {
         HomePage(dashboard: .preview, discoveries: .preview, isSideBySide: true) { _ in }
+    }
+}
+
+#Preview("iPad", traits: .fixedLayout(width: 820, height: 1180)) {
+    NavigationStack {
+        HomePage(
+            dashboard: .preview, wishlist: .preview, discoveries: .preview, isCompact: true, isTablet: true
+        ) { _ in }
+    }
+}
+
+#Preview("iPad, no hero", traits: .fixedLayout(width: 820, height: 1180)) {
+    NavigationStack {
+        HomePage(dashboard: .preview, isCompact: true, isTablet: true) { _ in }
     }
 }

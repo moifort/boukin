@@ -284,6 +284,11 @@ struct HomeHeroCarousel: View {
     /// Changed when a release alert is tapped: the carousel turns to the
     /// release it told.
     var focus: HeroFocus?
+    /// A larger cover and larger text, for an iPad.
+    var isLarge = false
+    /// How far each backdrop runs on under the carousel, behind what follows
+    /// it: an iPad's figures, which the colours fade out after.
+    var backdropDrop: CGFloat = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current: HomeHeroItem.ID?
@@ -311,8 +316,11 @@ struct HomeHeroCarousel: View {
 
     /// The cover's width: its height, half as much again, is the room a why
     /// of 25 words — the most the server writes — takes beside it.
-    private static let coverWidth: CGFloat = 124
-    private static let coverHeight: CGFloat = coverWidth * 1.5
+    private static let phoneCoverWidth: CGFloat = 124
+    private var coverWidth: CGFloat { isLarge ? 200 : Self.phoneCoverWidth }
+    private var coverHeight: CGFloat { coverWidth * 1.5 }
+    /// The blank covers of a page without a book, drawn for the phone's room.
+    private var stackScale: CGFloat { 0.84 * coverWidth / Self.phoneCoverWidth }
     /// Above the cover, clear of the figures.
     private static let topPadding: CGFloat = 26
     /// Between the cover and the buttons.
@@ -334,9 +342,10 @@ struct HomeHeroCarousel: View {
     /// buttons and the dots. A short page no longer takes the tallest one's
     /// room, which left a gap between its cover and its buttons.
     private var height: CGFloat {
-        let top = max(Self.coverHeight, shownID.flatMap { topHeights[$0] } ?? 0)
-        return Self.topPadding + top + Self.buttonsGap + Self.buttonsHeight
-            + Self.dotsGap + Self.dotsHeight + Self.bottomPadding
+        let top = max(coverHeight, shownID.flatMap { topHeights[$0] } ?? 0)
+        // On an iPad the buttons stand beside the cover, within its height.
+        let buttons = isLarge ? 0 : Self.buttonsGap + Self.buttonsHeight
+        return Self.topPadding + top + buttons + Self.dotsGap + Self.dotsHeight + Self.bottomPadding
     }
 
     var body: some View {
@@ -668,7 +677,7 @@ struct HomeHeroCarousel: View {
         let open = { onOpenRecommendation(recommendation) }
         return layout(id: id) {
             Button(action: open) {
-                BookCover(book: recommendation.cover, width: Self.coverWidth, showsAudioTag: false, isBound: true)
+                BookCover(book: recommendation.cover, width: coverWidth, showsAudioTag: false, isBound: true)
                     .saturation(isDismissed ? 0 : 1)
                     .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
             }
@@ -889,7 +898,7 @@ struct HomeHeroCarousel: View {
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
         return layout(id: id) {
-            BookCover(book: book, width: Self.coverWidth, showsAudioTag: false, isBound: true)
+            BookCover(book: book, width: coverWidth, showsAudioTag: false, isBound: true)
                 .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
         } side: {
             Text(MonthlyDiscoveries.title(month: month))
@@ -969,8 +978,8 @@ struct HomeHeroCarousel: View {
     private func needsRatingsPage(_ month: String, id: HomeHeroItem.ID) -> some View {
         layout(id: id) {
             DoneStack(symbol: "star.fill")
-                .scaleEffect(0.84)
-                .frame(width: Self.coverWidth, height: Self.coverHeight)
+                .scaleEffect(stackScale)
+                .frame(width: coverWidth, height: coverHeight)
         } side: {
             Text(MonthlyDiscoveries.title(month: month))
                 .font(.footnote.weight(.semibold))
@@ -1010,8 +1019,8 @@ struct HomeHeroCarousel: View {
     private func fewBooksPage(_ goal: SelectionGoal, id: HomeHeroItem.ID) -> some View {
         layout(id: id) {
             SelectionGoalStack(held: goal.held, required: goal.required, isShown: shownID == id)
-                .scaleEffect(0.84)
-                .frame(width: Self.coverWidth, height: Self.coverHeight)
+                .scaleEffect(stackScale)
+                .frame(width: coverWidth, height: coverHeight)
         } side: {
             Text(MonthlyDiscoveries.title(month: goal.month))
                 .font(.footnote.weight(.semibold))
@@ -1053,8 +1062,8 @@ struct HomeHeroCarousel: View {
         let isDismissed = dismissedPrompts.contains(prompt)
         return layout(id: id) {
             DoneStack(mark: prompt.mark)
-                .scaleEffect(0.84)
-                .frame(width: Self.coverWidth, height: Self.coverHeight)
+                .scaleEffect(stackScale)
+                .frame(width: coverWidth, height: coverHeight)
                 .saturation(isDismissed ? 0 : 1)
         } side: {
             Text(prompt.badge)
@@ -1133,7 +1142,7 @@ struct HomeHeroCarousel: View {
     ) -> some View {
         layout(id: id, leafDate: leafDate) {
             Button(action: onOpen) {
-                BookCover(book: cover, width: Self.coverWidth, showsAudioTag: false, isBound: true)
+                BookCover(book: cover, width: coverWidth, showsAudioTag: false, isBound: true)
                     // Turned down from the eye: black and white, as on its page.
                     .saturation(isTurnedDown ? 0 : 1)
                     .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
@@ -1239,18 +1248,20 @@ struct HomeHeroCarousel: View {
     private func pageBackdrop(_ url: URL?) -> some View {
         CoverBackdrop(url: url, fadeHeight: Self.fadeHeight)
             .padding(.top, -Self.backdropRise)
+            .padding(.bottom, -backdropDrop)
             // Pulled down, the backdrop grows from its foot as the TV app's
             // artwork does: its top stays above the screen, where the blurred
             // cover turns to other colours — a red band showed through the
             // pull.
-            .modifier(PullGrowth(pull: pull, height: height + Self.backdropRise))
+            .modifier(PullGrowth(pull: pull, height: height + Self.backdropRise + backdropDrop))
             // Grown, it stays within its page's width: the next page's spread
             // over the one shown, a band of its colours down the right edge.
             .clipShape(PageColumn())
     }
 
     /// Every page's frame: the cover and its side held at the top, both
-    /// measured, the buttons at the foot over the dots.
+    /// measured, the buttons at the foot over the dots; on an iPad at the
+    /// foot of the side, where a short text leaves the cover's height free.
     private func layout(
         id: HomeHeroItem.ID,
         leafDate: String? = nil,
@@ -1259,13 +1270,23 @@ struct HomeHeroCarousel: View {
         @ViewBuilder buttons: () -> some View
     ) -> some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 18) {
+            HStack(alignment: .top, spacing: isLarge ? 28 : 18) {
                 cover()
                 VStack(alignment: .leading, spacing: 0) {
-                    side()
+                    VStack(alignment: .leading, spacing: 0) { side() }
+                        .largerText(isOn: isLarge)
+                    if isLarge {
+                        Spacer(minLength: Self.buttonsGap)
+                        buttons()
+                            .frame(height: Self.buttonsHeight)
+                    }
                 }
+                // A line of text stays short enough to read across an iPad.
+                .frame(maxWidth: isLarge ? 560 : .infinity, maxHeight: isLarge ? .infinity : nil, alignment: .topLeading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // As tall as its tallest side, so the column fills the cover's.
+            .fixedSize(horizontal: false, vertical: isLarge)
             // The day a release is out or came out, in the corner level with the cover's
             // top, as the book page pins it.
             .overlay(alignment: .topTrailing) {
@@ -1275,9 +1296,11 @@ struct HomeHeroCarousel: View {
             }
             .foregroundStyle(Color.primary)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { topHeights[id] = $0 }
-            Spacer(minLength: Self.buttonsGap)
-            buttons()
-                .frame(height: Self.buttonsHeight)
+            if !isLarge {
+                Spacer(minLength: Self.buttonsGap)
+                buttons()
+                    .frame(height: Self.buttonsHeight)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, Self.topPadding)
@@ -1377,6 +1400,22 @@ private struct DoneStack: View {
             onOpen: { _ in },
             onChoice: { _, _ in true },
             choices: DiscoveryChoices()
+        )
+        Color.clear.frame(height: 600)
+    }
+    .background(Color(.systemGroupedBackground))
+}
+
+#Preview("iPad", traits: .fixedLayout(width: 820, height: 600)) {
+    ScrollView {
+        HomeHeroCarousel(
+            items: MonthlyDiscoveries.preview.suggestions.map(HomeHeroItem.discovery),
+            onOpenRelease: { _ in },
+            onOpen: { _ in },
+            onChoice: { _, _ in true },
+            choices: DiscoveryChoices(),
+            isLarge: true,
+            backdropDrop: 200
         )
         Color.clear.frame(height: 600)
     }

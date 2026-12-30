@@ -24,6 +24,8 @@ struct ReadingFeatureCard: View {
     /// An Audible title kept on the iPhone: a download symbol tagged after
     /// "Audio".
     var isDownloaded = false
+    /// A larger cover and larger text, for an iPad.
+    var isLarge = false
 
     /// The text's and the buttons' heights, which the cover stretches to.
     @State private var leadHeight: CGFloat = 0
@@ -34,6 +36,20 @@ struct ReadingFeatureCard: View {
 
     /// Its cover's width, which Actualité's large cards share.
     static let coverWidth: CGFloat = 96
+    private static let largeCoverWidth: CGFloat = 140
+
+    /// Between two cards of the row.
+    static let rowSpacing: CGFloat = 12
+
+    /// How wide a large card stands in a row of `count` across `width`: cards
+    /// that all fit share it, else each keeps a card's width and the next one
+    /// shows past the edge.
+    static func largeWidth(in width: CGFloat, count: Int) -> CGFloat {
+        let card: CGFloat = 440
+        let fitting = Int((width + rowSpacing) / (card + rowSpacing))
+        guard count > 0, count <= max(fitting, 1) else { return min(card, width) }
+        return (width - rowSpacing * CGFloat(count - 1)) / CGFloat(count)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -41,7 +57,7 @@ struct ReadingFeatureCard: View {
                 // Edge to edge, the card's corners rounding it.
                 BookCover(
                     book: book,
-                    width: Self.coverWidth,
+                    width: isLarge ? Self.largeCoverWidth : Self.coverWidth,
                     showsAudioTag: false,
                     minHeight: leadHeight + Self.actionsSpacing + actionsHeight
                         + Self.verticalPadding * 2,
@@ -78,6 +94,7 @@ struct ReadingFeatureCard: View {
                 actions
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
             }
+            .largerText(isOn: isLarge)
             .padding(.vertical, Self.verticalPadding)
             .padding(.trailing, 14)
             .frame(maxHeight: .infinity, alignment: .top)
