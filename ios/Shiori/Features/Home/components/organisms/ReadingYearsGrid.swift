@@ -11,8 +11,8 @@ import SwiftUI
 /// « Voir plus » unfolds every other.
 ///
 /// A tap anywhere on a year enlarges its covers in place, as many to a row as
-/// in « Livres » (`CoverGridSize`), across the width with their heart or stars: too small to aim at before, they open
-/// their book only then. Its figure folds them back, and so does a tap outside
+/// in « Livres » (`CoverGridSize`), across the width with their heart or stars:
+/// too small to aim at before, they open their book only then. Its figure folds them back, and so does a tap outside
 /// the year (`foldsEnlargedYearOnTap`). One year at a time.
 ///
 /// Plain thumbnails, decoded at the size they are drawn: a few dozen of them

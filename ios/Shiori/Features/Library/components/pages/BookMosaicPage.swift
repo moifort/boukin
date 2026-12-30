@@ -13,9 +13,9 @@ enum BookShelfAction {
     case refresh
 }
 
-/// "Livres", as Photos lays out a library: the covers alone, five by
-/// row unless the reader sized the grids otherwise, edge to edge, under the month each was shelved in — the whole library
-/// at a glance. No title: each cover's foot carries how far a book under way
+/// "Livres", as Photos lays out a library: the covers alone, five by row
+/// unless the reader sized the grids otherwise (`CoverGridSize`), edge to
+/// edge, under the month each was shelved in — the whole library at a glance. No title: each cover's foot carries how far a book under way
 /// has got, "60%", else its stars, a white heart for a favourite, and a tap
 /// opens the book. A menu in the toolbar narrows
 /// the mosaic to one reading status and to the favourites — then titled

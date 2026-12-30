@@ -11,8 +11,8 @@ enum PileBooksAction {
 }
 
 /// The pile's "Livres", as the wish list's: the covers alone, as many to
-/// a row (`CoverGridSize`), edge to edge, under the month each was added in. A cover says at its foot
-/// where it came from, as a wish does — never a date, which the months
+/// a row (`CoverGridSize`), edge to edge, under the month each was added in. A
+/// cover says at its foot where it came from, as a wish does — never a date, which the months
 /// already give. The pills narrow it to a genre, the
 /// toolbar's menu to one reason: the pile's sections, "À finir" to "Nouveaux
 /// auteurs".
