@@ -79,8 +79,15 @@ struct LookedUpCommunityRatingLine: View {
     var active: Bool = true
 
     @Environment(\.communityRatingSource) private var communityRatingSource
-    @State private var lookedUp: CommunityRating?
-    @State private var lookedUpFor: CommunityRatingAsk?
+    /// The rating found, with the book it is of. Never an answer without one: the
+    /// source gives the same nothing for a book nobody rated, which it remembers,
+    /// and for a lookup that failed, which is asked again when the card comes back.
+    @State private var lookedUp: Answer?
+
+    private struct Answer {
+        let ask: CommunityRatingAsk
+        let rating: CommunityRating
+    }
 
     private struct TaskKey: Hashable {
         let ask: CommunityRatingAsk
@@ -90,24 +97,18 @@ struct LookedUpCommunityRatingLine: View {
     var body: some View {
         let ask = CommunityRatingAsk(book: book)
         VStack(alignment: .leading, spacing: 0) {
-            if let rating = book.shownCommunityRating ?? (lookedUpFor == ask ? lookedUp : nil) {
+            if let rating = book.shownCommunityRating ?? (lookedUp?.ask == ask ? lookedUp?.rating : nil) {
                 CommunityRatingLine(rating: rating)
                     .padding(.top, topPadding)
                     .transition(.opacity)
             }
         }
         .task(id: TaskKey(ask: ask, active: active)) {
-            if lookedUpFor != ask {
-                lookedUp = nil
-                lookedUpFor = nil
-            }
-            guard active, book.shownCommunityRating == nil, lookedUpFor != ask, let communityRatingSource else { return }
+            if lookedUp?.ask != ask { lookedUp = nil }
+            guard active, book.shownCommunityRating == nil, lookedUp == nil, let communityRatingSource else { return }
             let rating = await communityRatingSource(book)
-            guard !Task.isCancelled else { return }
-            withAnimation(.smooth) {
-                lookedUp = rating
-                lookedUpFor = ask
-            }
+            guard !Task.isCancelled, let rating else { return }
+            withAnimation(.smooth) { lookedUp = Answer(ask: ask, rating: rating) }
         }
     }
 }
