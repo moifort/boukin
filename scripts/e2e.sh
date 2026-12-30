@@ -137,8 +137,8 @@ export NITRO_ANTHROPIC_API_KEY=
 export NITRO_SENTRY_DSN=
 export NITRO_DEV_USER_ID=
 export NITRO_PUBLIC_BASE_URL="http://127.0.0.1:$NITRO_PORT"
-export NITRO_TEST_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com"
-export NITRO_PREMIUM_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com"
+export NITRO_TEST_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com,shiori.e2e.c@gmail.com"
+export NITRO_PREMIUM_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com,shiori.e2e.c@gmail.com"
 
 # Pinned to the version verified on pi6 (Node/Java 21) and macOS; --ignore-scripts skips
 # building the optional native `re2` dependency.

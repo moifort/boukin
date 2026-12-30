@@ -398,7 +398,7 @@ if [ "$run_local" = 1 ]; then
     || abort "adb reverse refused"
 
   # Fresh emulators hold no leftover account A, so 00-reset is skipped in local mode.
-  export REPO APP_ID RUN use_maestro fast_runner full_run
+  export REPO APP_ID RUN E2E_DATA use_maestro fast_runner full_run
   local_cmd=$(printf '%q' "$REPO/android/e2e/play-local.sh")
   for flow in "${flows[@]}"; do local_cmd+=" $(printf '%q' "$flow")"; done
   # The emulators' tools unpack in the temp directory: on disk, /tmp being a memory disk on pi6.
@@ -425,8 +425,9 @@ if [ "$run_local" = 1 ]; then
   adb reverse --remove tcp:9099 >/dev/null 2>&1 || true
   # The comparator of the routine reads « Deletion of A » as the mark of a whole night.
   if [ "$full_run" = 1 ] && [ -f "$RUN/.local-result" ]; then
-    phases+=("Local stack|$(($(date +%s) - local_from - journeys_seconds - monkey_seconds - deletion_seconds))" \
-      "Journeys|$journeys_seconds" "Monkey|$monkey_seconds" "Deletion of A|$deletion_seconds")
+    phases+=("Local stack|$(($(date +%s) - local_from - journeys_seconds - monkey_seconds - deletion_seconds - owner_seconds))" \
+      "Journeys|$journeys_seconds" "Monkey|$monkey_seconds" "Deletion of A|$deletion_seconds" \
+      "A real library|$owner_seconds")
     phase_start=$(date +%s)
   else
     phase_done "Local journeys"
@@ -522,7 +523,7 @@ find "$RUN/artifacts" -path '*/takeScreenshot/screens/*.png' -exec cp {} "$E2E_D
   printf -- '- APK: main `%s`\n- Android catch-up tonight: %s\n- Battery at start: %s%%\n- Verdict: **%s**\n\n' \
     "${apk_sha:0:8}" "$catch_up" "$battery" "$([ $status -eq 0 ] && echo 'all green' || echo 'FAILED')"
   printf '| Flow | Result | Time |\n|---|---|---|\n'
-  junits=$(ls "$RUN"/junit.xml "$RUN"/junit-link-*.xml "$RUN"/junit-end.xml "$RUN"/junit-smoke-prod.xml 2>/dev/null)
+  junits=$(ls "$RUN"/junit.xml "$RUN"/junit-link-*.xml "$RUN"/junit-end.xml "$RUN"/junit-owner.xml "$RUN"/junit-smoke-prod.xml 2>/dev/null)
   if [ -n "$junits" ]; then
     # shellcheck disable=SC2086 # one path per line, none with a space
     python3 - $junits <<'PY'
@@ -538,6 +539,9 @@ PY
     [ "$monkey_status" -eq 0 ] || monkey_verdict='FAIL: crash or ANR, see monkey-crash.log'
     [ -n "$monkey_from" ] || monkey_verdict='not played (E2E_MONKEY=1 plays it)'
     printf '| Monkey (3000 events, seed %s) | %s | |\n' "$seed" "$monkey_verdict"
+  fi
+  if [ -f "$RUN/.owner-result" ]; then
+    printf '| A real library, every page asked of the server | %s | |\n' "$(cat "$RUN/.owner-result")"
   fi
   total=$(( $(date +%s) - run_start ))
   printf '\n## Time\n\n- Started %s, ended %s: **%s** in all\n' \

@@ -49,14 +49,41 @@ run_link_flow() { # <flow.yaml>
   run_maestro_local "junit-link-$(basename "$flow" .yaml).xml" "$flow"
 }
 
+# A real library, copied once and kept on pi6 only (README, « A real library »): loaded as E2E-C, asked
+# every page by the server's own check, then walked on the phone. Last, its catalogues taking the place
+# of the seed's. A host without the file skips it: the report says so.
+OWNER_LIBRARY=${E2E_DATA:?}/owner-library.json.gz
+play_owner() {
+  local owner_status=0
+  if [ ! -f "$OWNER_LIBRARY" ]; then
+    printf 'not played (no copy on this host)' >"$RUN/.owner-result"
+    log "a real library: no $OWNER_LIBRARY, not played"
+    return 0
+  fi
+  if (cd "$REPO" && bun scripts/e2e-owner-load.ts "$OWNER_LIBRARY" \
+    && bun scripts/e2e-check.ts shiori.e2e.c@gmail.com --pages) >"$RUN/owner.log" 2>&1 9>&-; then
+    printf 'pass' >"$RUN/.owner-result"
+  else
+    printf 'FAIL: see owner.log' >"$RUN/.owner-result"
+    owner_status=1
+  fi
+  log "a real library (server) exit $owner_status"
+  run_maestro_local junit-owner.xml "$REPO/android/e2e/flows/owner" || owner_status=1
+  log "a real library exit $owner_status"
+  return "$owner_status"
+}
+
 # Each part's length, for the report's « Time » section.
 journeys_from=$(date +%s)
-journeys_seconds=0 monkey_seconds=0 deletion_seconds=0
+journeys_seconds=0 monkey_seconds=0 deletion_seconds=0 owner_seconds=0
 
 status=0
 plain=()
+owner=$full_run
 for flow in "$@"; do
-  if [[ $flow == */links/*.yaml ]]; then
+  if [[ $flow == */owner* ]]; then
+    owner=1
+  elif [[ $flow == */links/*.yaml ]]; then
     run_link_flow "$flow" || status=1
   else
     plain+=("$flow")
@@ -115,9 +142,14 @@ if [ "$full_run" = 1 ]; then
   [ "$end_status" -ne 0 ] && status=1
   [ "$monkey_status" -ne 0 ] && status=1
 fi
+if [ "$owner" = 1 ]; then
+  owner_from=$(date +%s)
+  play_owner || status=1
+  owner_seconds=$(($(date +%s) - owner_from))
+fi
 
 printf 'local_status=%s\nmonkey_status=%s\nmonkey_from=%s\nseed=%s\n' \
   "$status" "$monkey_status" "$monkey_from" "$seed" >"$RUN/.local-result"
-printf 'journeys_seconds=%s\nmonkey_seconds=%s\ndeletion_seconds=%s\n' \
-  "$journeys_seconds" "$monkey_seconds" "$deletion_seconds" >>"$RUN/.local-result"
+printf 'journeys_seconds=%s\nmonkey_seconds=%s\ndeletion_seconds=%s\nowner_seconds=%s\n' \
+  "$journeys_seconds" "$monkey_seconds" "$deletion_seconds" "$owner_seconds" >>"$RUN/.local-result"
 exit "$status"

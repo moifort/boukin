@@ -1,0 +1,80 @@
+# The main screens on a real library: hundreds of books of every age, loaded as the reader E2E-C
+# once the other journeys are over (scripts/e2e-owner-load.ts). Reads only, names no book and takes
+# no capture: the library is somebody's, and its content changes with each copy.
+appId: ${APP_ID}
+name: Une vraie bibliothèque
+---
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      ACCOUNT: "shiori.e2e.c@gmail.com"
+      NAME: "E2E-C"
+- runFlow:
+    when:
+      visible: "Une invitation vous attend"
+    commands:
+      - tapOn: "Plus tard"
+- runFlow: ../common/home.yaml
+- extendedWaitUntil:
+    visible: "LUS EN .*"
+    timeout: 30000
+- tapOn: "LUS EN .*"
+- extendedWaitUntil:
+    visible: "STATISTIQUES"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Livres lus, année par année"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Genres lus"
+    direction: DOWN
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: "Bibliothèque"
+- extendedWaitUntil:
+    visible: "Récemment"
+    timeout: 30000
+- tapOn: "Livres"
+- runFlow: ../common/open-first-cover.yaml
+- extendedWaitUntil:
+    visible: "Plus d'actions"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Informations"
+    direction: DOWN
+- runFlow: ../common/home.yaml
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: "Bibliothèque"
+- tapOn:
+    text: "Séries"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Séries à continuer|.* sur [0-9]+ (lus|écoutés)"
+    timeout: 30000
+- back
+- tapOn:
+    text: "Auteurs"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Récents"
+    timeout: 30000
+- back
+- tapOn:
+    text: "Liste d'envies"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Récemment ajoutés|Importés de Goodreads|Prochaines sorties|Disponibles|Découvertes|Scannés|Pas encore annoncés"
+    timeout: 30000
+- back
+- runFlow:
+    file: ../common/tab.yaml
+    env:
+      TAB: "Découvrir"
+- extendedWaitUntil:
+    visible: "À la une|Sorties à venir|L'agenda|Séries suivies|Auteurs préférés|Narrateurs préférés"
+    timeout: 30000
+- runFlow: ../common/home.yaml
