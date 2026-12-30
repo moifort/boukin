@@ -153,12 +153,12 @@ struct NamedCommunityRatingKey: Hashable, Sendable {
 actor CommunityRatingCache<Key: Hashable & Sendable> {
     private enum Entry: Sendable {
         case found(CommunityRating)
-        case none
+        case absent
 
         var rating: CommunityRating? {
             switch self {
             case let .found(rating): rating
-            case .none: nil
+            case .absent: nil
             }
         }
     }
@@ -176,7 +176,7 @@ actor CommunityRatingCache<Key: Hashable & Sendable> {
         inFlight[key] = task
         do {
             let result = try await task.value
-            cached[key] = result.map(Entry.found) ?? .none
+            cached[key] = result.map(Entry.found) ?? Entry.absent
             inFlight[key] = nil
             return result
         } catch {
