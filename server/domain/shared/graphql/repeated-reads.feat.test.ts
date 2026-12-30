@@ -177,10 +177,11 @@ describe('re-opening the most frequent screens', () => {
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
     // Only the influencers count() aggregation remains; opinions, hearted
-    // authors and hearted narrators hit the cross-request cache, and author
-    // portraits come from the single `author-portraits/current` index.
+    // authors and hearted narrators hit the cross-request cache, author
+    // portraits come from `author-portraits/current`, and series catalogues
+    // come from `series-index/current` (1 doc read instead of 12).
     expect(again.queryReads).toBe(1)
-    expect(again.docReads).toBe(14)
+    expect(again.docReads).toBe(3)
   })
 
   test('LibraryShelves with the lists to share adds the wishes, the awaited editions and their releases alone', async () => {
@@ -225,7 +226,7 @@ describe('re-opening the most frequent screens', () => {
     // wishes and awaited editions all hit the cross-request cache.
     expect(again.queryReads).toBe(1)
     // Two more documents, the wish's release and the edition's.
-    expect(again.docReads).toBe(16)
+    expect(again.docReads).toBe(5)
   })
 
   test('MySeriesPage skips the library scan on a second request and answers identically', async () => {
@@ -235,7 +236,8 @@ describe('re-opening the most frequent screens', () => {
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
     expect(again.queryReads).toBe(0)
-    expect(again.docReads).toBe(25)
+    // 1 `users/{reader}` + 1 `series-index/current` (down from 12 catalogues) + 12 saga watches.
+    expect(again.docReads).toBe(14)
   })
 
   test('LibrarySearchIndex skips the library scan on a second request and answers identically', async () => {

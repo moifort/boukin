@@ -22,6 +22,8 @@ const compactIndexesIn = (repository: string): string[] =>
 const INDEXES = {
   releases: compactIndexesIn('release/infrastructure/repository.ts'),
   authors: compactIndexesIn('author/infrastructure/repository.ts'),
+  series: compactIndexesIn('series/infrastructure/repository.ts'),
+  narrators: compactIndexesIn('narrator/infrastructure/repository.ts'),
 }
 
 /** The indexes a migration leaves as they were although it opens the collection
@@ -38,6 +40,8 @@ describe('a migration and the compact indexes of the collection it opens', () =>
     expect(INDEXES).toEqual({
       releases: ['chosen-covers', 'edition-watches', 'release-keys', 'release-summaries'],
       authors: ['author-portraits'],
+      series: ['series-index'],
+      narrators: ['narrator-portraits'],
     })
   })
 
