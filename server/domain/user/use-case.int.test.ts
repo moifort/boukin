@@ -69,6 +69,7 @@ const shared = new Set([
   'award-winners',
   'chosen-covers',
   'cover-copies',
+  'cover-copy-index',
   'discovery-pass',
   'edition-pass',
   'edition-watches',

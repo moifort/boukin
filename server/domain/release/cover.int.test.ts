@@ -442,4 +442,37 @@ describe('chosen covers index read budget', () => {
     expect(await readAnew()).toMatchObject({ date: '2027-01-08' })
     expect(first).toMatchObject({ date: '2026-12-15' })
   })
+
+  test('coversKept reads release-summaries once instead of scanning every release document', async () => {
+    const fake = resetFakeFirestore()
+    for (let i = 0; i < 25; i += 1) {
+      const k = releaseKeyOf(`Cover Book ${i}`, `Author ${i}`, 'book', 'fr')
+      fake.seed('releases', k, {
+        key: k,
+        title: `Cover Book ${i}`,
+        author: `Author ${i}`,
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: new Date('2026-12-01'),
+        found: {
+          title: `Livre ${i}`,
+          date: '2026-12-15',
+          coverUrl: `https://covers.example/${i}.jpg`,
+        },
+      })
+    }
+
+    // First call lazily backfills `release-summaries/current`.
+    startFakeRequest()
+    expect(await ReleaseQuery.coversKept()).toHaveLength(25)
+
+    // Steady state: 1 docRead, 0 queryReads.
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    const covers = await ReleaseQuery.coversKept()
+    expect(covers).toHaveLength(25)
+    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.queryReads - before.queries).toBe(0)
+  })
 })
