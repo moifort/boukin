@@ -45,10 +45,17 @@ enum TabSelection: Int, CaseIterable, Identifiable {
         return .search
     }
 
-    /// Whether adding a book is the large plus in the corner rather than an
-    /// entry of the bar: on an iPad's whole screen, whose bar stands at the top.
-    @MainActor static func addFloats(in sizeClass: UserInterfaceSizeClass?) -> Bool {
+    /// Whether the tabs stand in the bar at the top: on an iPad's whole screen,
+    /// never in a narrow window nor on the unfolded Duo, which keep them at the
+    /// foot.
+    @MainActor static func standAtTop(in sizeClass: UserInterfaceSizeClass?) -> Bool {
         sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
+    }
+
+    /// Whether adding a book is the large plus in the corner rather than an
+    /// entry of the bar: wherever the bar stands at the top.
+    @MainActor static func addFloats(in sizeClass: UserInterfaceSizeClass?) -> Bool {
+        standAtTop(in: sizeClass)
     }
 }
 
@@ -694,14 +701,18 @@ struct ContentView: View {
 /// one left the text readable under the time and the back button, two lines
 /// over each other (a tester's recording, 2026-12-11). In dark the covers'
 /// colours run up under the bar, and the soft edge stays. A page that sets
-/// its own edge (the bars that scroll away) keeps it.
+/// its own edge (the bars that scroll away) keeps it. An iPad's tabs float
+/// over the page on their own glass, and nothing is drawn behind them.
 private struct LightBarEdge: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
         // One view either way: a switch of appearance must not rebuild the
         // tabs and lose where the reader stands.
-        content.scrollEdgeEffectStyle(colorScheme == .light ? .hard : .automatic, for: .top)
+        content
+            .scrollEdgeEffectStyle(colorScheme == .light ? .hard : .automatic, for: .top)
+            .scrollEdgeEffectHidden(TabSelection.standAtTop(in: sizeClass), for: .top)
     }
 }
 

@@ -648,7 +648,8 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   light as soon as the page is off its top. A page named in its bar takes `scrollAwayBar`: the name
   leaves, Back and the page's buttons stay, and only on a tab's own page does everything leave. A
   page named by its hero takes `heroBarEdge`. Never `scrollEdgeEffectHidden` nor a hidden
-  `toolbarBackground` by hand. Sheets, forms, settings and imports keep the system's bar.
+  `toolbarBackground` by hand. On an iPad's whole screen the tabs float over the page on their own
+  glass, and no page draws a ground behind them, in light or in dark. Sheets, forms, settings and imports keep the system's bar.
 - **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): a flat blur without a
   rim or a shadow, never glass, an arrow on the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
   page, the reader who uses the feature already included, until « Compris » is pressed; one an

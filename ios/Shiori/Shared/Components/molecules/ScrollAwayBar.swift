@@ -49,11 +49,7 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
     @State private var bar = ScrollBarState()
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    /// The tabs stand in the bar, on an iPad's whole screen: never in a narrow
-    /// window, nor on the unfolded Duo, which keep them at the foot.
-    private var hasTabsInBar: Bool {
-        sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
-    }
+    private var hasTabsInBar: Bool { TabSelection.standAtTop(in: sizeClass) }
 
     /// A tab's own page, the one that brings its buttons.
     private var isTabRoot: Bool { Trailing.self != EmptyView.self }
@@ -155,6 +151,7 @@ private struct ScrollBarGround: ViewModifier {
     let always: Bool
     let leavesWhole: Bool
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
         // In light, a page off its top always fades into a hard edge, bar
@@ -162,11 +159,13 @@ private struct ScrollBarGround: ViewModifier {
         // each other on a pale ground. At the top nothing runs under the
         // time, and a hard edge would only veil the page's first line. In
         // dark the covers run up under the clock, and the soft edge shows
-        // only under a called bar.
+        // only under a called bar. An iPad's bar holds its tabs, on glass that
+        // reads over any page: no edge there, which drew a milky band behind.
         let light = colorScheme == .light
+        let isBare = TabSelection.standAtTop(in: sizeClass)
         content
             .scrollEdgeEffectStyle(light ? .hard : .soft, for: .top)
-            .scrollEdgeEffectHidden(light ? !bar.isOffTop : !always && !bar.coversPage, for: .top)
+            .scrollEdgeEffectHidden(isBare || (light ? !bar.isOffTop : !always && !bar.coversPage), for: .top)
             .background { NavigationBarTouches(passThrough: leavesWhole && !bar.isCalled) }
     }
 }
