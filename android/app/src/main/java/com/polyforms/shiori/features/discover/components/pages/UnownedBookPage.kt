@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -196,9 +197,19 @@ fun UnownedBookPage(
     onRemoveFromList: (suspend () -> Unit)? = null,
     /** "Couverture" in the "…" of the bar: another cover picked for the book, for every reader. */
     onChooseCover: (() -> Unit)? = null,
-    /** The friend the book was wished for or awaited at: their first name over their word on it. */
+    /**
+     * « Conseillé par » in the "…", and a tap on the bubble: who recommended a book on the wish
+     * list, and what they said of it. Null where nothing keeps it.
+     */
+    onEditRecommendation: (() -> Unit)? = null,
+    /**
+     * Who recommended it — whom the reader named, else the friend the book was wished for or awaited
+     * at —, over their word on it. Nothing is drawn without a name or a word.
+     */
     recommendedBy: String? = null,
-    /** The page of whoever recommended it, from their words, their name or their face. */
+    /** What they said of it, as the reader wrote it. */
+    recommendationComment: String? = null,
+    /** The page of whoever recommended it, from their name or their face, and from their words where they are not edited. */
     onOpenRecommender: (() -> Unit)? = null,
     /** What they wear beside their words, when they are known here; else their account's picture. */
     recommenderAvatar: AccountAvatar? = null,
@@ -237,6 +248,22 @@ fun UnownedBookPage(
     // On the shelf already, from this page.
     val drawnTaken = shownTaken.let { if (it != null) it.orElse(null) else taken }
     val isTaken = drawnTaken != null
+    // Not once the book went on the shelf from here: it took the recommendation with it, and is
+    // edited on its own page.
+    val editRecommendation = if (isTaken) null else onEditRecommendation
+
+    // Once written, the recommendation is scrolled to after its sheet has slid away, as a book's page
+    // does, so the reader sees what they wrote.
+    val scroll = rememberPageScrollState()
+    val words = listOf(recommendedBy, recommendationComment)
+    var knownWords by remember { mutableStateOf(words) }
+    LaunchedEffect(words) {
+        if (words == knownWords) return@LaunchedEffect
+        knownWords = words
+        if (words.all { it == null }) return@LaunchedEffect
+        delay(450)
+        scroll.animateScrollTo(scroll.maxValue)
+    }
     // A recording awaited, out, with no store once the description, which may bring one, has
     // settled: the web is searched instead.
     val isUnsoldRecording = awaited == ReleaseFormat.AUDIOBOOK && !isUpcoming && store == null && storeAnswer != StoreAnswer.WAITING && !isTaken
@@ -334,7 +361,7 @@ fun UnownedBookPage(
     }
 
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberPageScrollState())) {
+        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(scroll)) {
             BookHero(
                 book,
                 state = state,
@@ -438,16 +465,17 @@ fun UnownedBookPage(
                     }
                     FactGrid(listOf(FactGroup(leadingTiles + tiles)), listOfNotNull(store?.factLink))
                 }
-                // Who recommended it, as the page of a book in the library says it.
-                if (recommendedBy != null) {
+                // Who recommended it, as the page of a book in the library says it. A tap edits it where
+                // the reader may, else opens the recommender's page, as their name does.
+                if (recommendedBy != null || recommendationComment != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RowHeader(L("Commentaires"))
                         MessageBubble(
-                            L("Je te le conseille."),
-                            sender = recommendedBy,
+                            recommendationComment ?: L("Je te le conseille."),
+                            sender = recommendedBy ?: L("Conseillé"),
                             avatar = recommenderAvatar,
                             portraitURL = recommenderPortrait,
-                            action = onOpenRecommender,
+                            action = editRecommendation ?: onOpenRecommender,
                             onOpenSender = onOpenRecommender,
                         )
                     }
@@ -462,7 +490,13 @@ fun UnownedBookPage(
         ScreenBar {
             PutAwayToolbarItem()
             barTag?.invoke()
-            UnownedBookActionsMenu(onChooseCover ?: onEditionCover?.let { { choosing = true } }, book = book, extra = shelfEntries, onRemoveFromList = onRemoveFromList)
+            UnownedBookActionsMenu(
+                onChooseCover ?: onEditionCover?.let { { choosing = true } },
+                onRecommend = editRecommendation,
+                book = book,
+                extra = shelfEntries,
+                onRemoveFromList = onRemoveFromList,
+            )
         }
         GeneratingPillHost(isDescribing)
     }

@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.discover
 
 import com.polyforms.shiori.features.book.PutsAway
+import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
 import com.polyforms.shiori.features.discover.components.pages.store
@@ -20,6 +21,7 @@ import com.polyforms.shiori.features.influencers.rememberRecommenderOpener
 import com.polyforms.shiori.features.people.LocalKnownPeople
 import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.components.molecules.TakenState
@@ -29,7 +31,10 @@ import com.polyforms.shiori.shared.platform.currentNavigator
 import com.polyforms.shiori.shared.reportError
 
 /** An awaited edition's page: its description, asked for when it opens, and the saga of the reader's copy. */
-class AwaitedEditionViewModel(val edition: AwaitedEdition, private val client: DiscoverClient) {
+class AwaitedEditionViewModel(edition: AwaitedEdition, private val client: DiscoverClient) {
+    /** Its recommendation is replaced once the reader says who gave it. */
+    var edition by mutableStateOf(edition)
+        private set
     private val describer = ReleaseDescriber(edition.release) { client.describe(ReleaseItem.AwaitedEdition(edition.id)) }
 
     /** The saga of the reader's copy, else the saga the server names on the edition: its row, this edition or the copy ringed in it. */
@@ -91,6 +96,19 @@ class AwaitedEditionViewModel(val edition: AwaitedEdition, private val client: D
         refusals += 1
         actionError = reportError(error)
         false
+    }
+
+    /**
+     * Records who recommended it; null forgets them. Answers null once saved, or what the sheet,
+     * which stays open, says of the failure. The rest of the page stays as described.
+     */
+    suspend fun setRecommendation(recommendation: BookRecommendation?): String? = try {
+        val updated = client.setRecommendation(edition.id, recommendation)
+        edition = edition.copy(recommendation = updated.recommendation, recommendedBy = updated.recommendedBy)
+        null
+    } catch (error: Throwable) {
+        if (isCancellation(error)) throw error
+        reportError(error)
     }
 
     /** Onto the pile as shown, or read already. */
@@ -162,6 +180,7 @@ fun AwaitedEditionScreen(
 ) {
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
+    var editsRecommendation by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
     ReloadsOnWideChange {
@@ -170,8 +189,11 @@ fun AwaitedEditionScreen(
     }
     val known = LocalKnownPeople.current
     val openRecommender = rememberRecommenderOpener(portrait)
-    LaunchedEffect(edition.id) { portrait.load(edition.recommender?.accountName) }
-    LaunchedEffect(edition.id) { known?.recognize(listOf(edition.recommendedBy)) }
+    val recommender = viewModel.edition.recommender
+    LaunchedEffect(recommender) {
+        known?.recognize(listOf(viewModel.edition.recommendedBy))
+        portrait.load(recommender?.accountName)
+    }
     // Taken up again, the page that opened it may be gone: it stops the wait itself.
     PutsAway("awaited-${edition.id}", viewModel.shown, page = { AwaitedEditionScreen(edition, client, coverClient, viewModel, portrait) }) {
     AwaitedEditionPage(
@@ -186,7 +208,7 @@ fun AwaitedEditionScreen(
         sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
-        recommenderAvatar = known?.avatar(edition.recommendedBy),
+        recommenderAvatar = known?.avatar(viewModel.edition.recommendedBy),
         recommenderPortrait = portrait.url,
     ) { action ->
         when (action) {
@@ -203,12 +225,16 @@ fun AwaitedEditionScreen(
             is AwaitedEditionAction.OpenLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
             AwaitedEditionAction.OpenSaga -> viewModel.saga.open(viewModel.saga.destination, navigator)
             AwaitedEditionAction.ChooseCover -> choosesCover = true
+            AwaitedEditionAction.EditRecommendation -> editsRecommendation = true
             is AwaitedEditionAction.OpenRecommender -> openRecommender(action.recommender.resolved(Recommender.friendsKept))
         }
     }
     }
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)
+    }
+    if (editsRecommendation) {
+        RecommendationSheet(viewModel.edition.recommendation, onDismiss = { editsRecommendation = false }, onSave = viewModel::setRecommendation)
     }
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }

@@ -10,6 +10,7 @@ import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.BookGenre
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
@@ -24,6 +25,9 @@ interface WishlistClient {
     suspend fun addBook(draft: BookDraft)
     suspend fun stopAwaiting(editionId: String)
 
+    /** Who recommended a wish and what they said of it; null forgets them. */
+    suspend fun setRecommendation(wishId: String, recommendation: BookRecommendation?): Wish
+
     companion object {
         val live: WishlistClient = object : WishlistClient {
             override suspend fun wishlist() = WishlistApi.wishlist()
@@ -32,6 +36,7 @@ interface WishlistClient {
                 BookAddition.add(draft, source = AnalyticsEvent.BookSource.MANUAL)
             }
             override suspend fun stopAwaiting(editionId: String) = AwaitedApi.stop(editionId)
+            override suspend fun setRecommendation(wishId: String, recommendation: BookRecommendation?) = WishlistApi.setRecommendation(wishId, recommendation)
         }
     }
 }

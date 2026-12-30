@@ -6,6 +6,7 @@ import com.polyforms.shiori.features.authors.PortraitChoice
 import com.polyforms.shiori.features.friends.Friend
 import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.BookRecommendation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,6 +34,28 @@ class RecommenderTest {
         val edition = DebugFixtures.discoverAwaited[0].copy(recommendedBy = "Camille", origin = Wish.Origin.FRIEND)
         assertEquals(edition.ownerId, friendId(edition.recommender))
         assertEquals("c-1", friendId(wish(Wish.Origin.FRIEND, "Camille", "c-1").recommender))
+    }
+
+    // Someone else than the friend at whose place it was seen: never that friend's page under another name.
+    @Test
+    fun `a name the reader wrote wins over the friend it came from`() {
+        val edition = DebugFixtures.discoverAwaited[0].copy(
+            recommendedBy = "Marie", origin = Wish.Origin.FRIEND, recommendation = BookRecommendation("Marie", "Lis-le cet été."),
+        )
+        assertEquals(Recommender.Account("Marie"), edition.recommender)
+
+        val wished = wish(Wish.Origin.FRIEND, "Camille", "c-1").copy(recommendation = BookRecommendation("Marie"))
+        assertEquals("Marie", wished.recommendedBy)
+        assertEquals(Recommender.Account("Marie"), wished.recommender)
+        // Words alone leave the friend as who recommended it.
+        assertEquals("c-1", friendId(wished.copy(recommendation = BookRecommendation(comment = "Lis-le cet été.")).recommender))
+    }
+
+    @Test
+    fun `any wish may be recommended`() {
+        val wished = wish(Wish.Origin.DISCOVERY, null)
+        assertNull(wished.recommendedBy)
+        assertEquals(Recommender.Account("Marie"), wished.copy(recommendation = BookRecommendation("Marie")).recommender)
     }
 
     @Test

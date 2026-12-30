@@ -400,8 +400,7 @@ object BookApi {
         GraphQLClient.perform(SetBookFavoriteMutation(id, favorite), DataChange.BookChange(id)).setBookFavorite.bookDetail.asBook
 
     suspend fun setRecommendation(id: String, recommendation: BookRecommendation?): Book {
-        val input = recommendation?.let { RecommendationInput(comment = it.comment.asOptional(), recommenderName = it.recommenderName.asOptional()) }
-        return GraphQLClient.perform(SetBookRecommendationMutation(id, Optional.present(input)), DataChange.BookChange(id))
+        return GraphQLClient.perform(SetBookRecommendationMutation(id, recommendation.graphQL), DataChange.BookChange(id))
             .setBookRecommendation.bookDetail.asBook
     }
 
@@ -425,3 +424,16 @@ object BookApi {
         GraphQLClient.perform(DeleteBookMutation(id), DataChange.BookChange(id))
     }
 }
+
+/** As the recommendation mutations take it, on a book, a wish and an edition awaited alike: null forgets the one there. */
+val BookRecommendation?.graphQL: Optional<RecommendationInput?>
+    get() = Optional.present(
+        this?.let { RecommendationInput(comment = it.comment.asOptional(), recommenderName = it.recommenderName.asOptional()) },
+    )
+
+/**
+ * What a scan's review sends as the book goes on the wish list: the words typed there, with their
+ * name. A name alone, which the screenshot may have given, goes as where the book came from.
+ */
+val BookRecommendation?.wordsOnTheList: Optional<RecommendationInput?>
+    get() = if (this?.comment.isNullOrBlank()) Optional.Absent else graphQL
