@@ -186,8 +186,8 @@ fun UnownedBookPage(
     onAwait: suspend (ReleaseFormat) -> Unit = {},
     onOpenSaga: () -> Unit = {},
     onOpenVolume: (Book) -> Unit = {},
-    /** The page of a volume of the saga the reader lacks. Null opens the saga. */
-    onOpenLacking: ((DiscoveredVolume) -> Unit)? = null,
+    /** The page of a volume of the saga the reader lacks. */
+    onOpenLacking: (DiscoveredVolume) -> Unit = {},
     /**
      * "Retirer de la liste", last in the "…", in red and asked first, as a book's "Supprimer" is: an
      * edition awaited leaves the wish list. Given, the hero draws no bell: the wish is taken off here,

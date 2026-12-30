@@ -211,7 +211,7 @@ fun BookPage(
     onStopAwaiting: (AwaitedEdition) -> Unit = {},
     isComposingNote: Boolean = false,
     /** The page of a volume of the saga the reader lacks. */
-    onOpenLacking: ((DiscoveredVolume) -> Unit)? = null,
+    onOpenLacking: (DiscoveredVolume) -> Unit = {},
     /**
      * The play button of an Audible audiobook, in a build with the player: it leads the hero, and
      * the rating and the remarks stand beside it. Null draws the hero as for any book.

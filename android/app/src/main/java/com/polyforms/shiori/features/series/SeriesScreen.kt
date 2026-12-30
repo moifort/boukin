@@ -32,6 +32,7 @@ import com.polyforms.shiori.features.series.components.pages.SeriesAction
 import com.polyforms.shiori.features.series.components.pages.SeriesEditSheet
 import com.polyforms.shiori.features.series.components.pages.SeriesPage
 import com.polyforms.shiori.features.series.components.pages.VolumeCountSheet
+import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.AsyncToolbarButton
@@ -75,6 +76,11 @@ fun SeriesScreen(
         viewModel.loadReleases()
     }
 
+    // The reader's own copy of a volume the friend lacks.
+    fun open(copy: Book) = navigator.push(onPop = { scope.launch { viewModel.load() } }) {
+        BookScreen(copy.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } }, seed = copy)
+    }
+
     DiscoveryTipHost(listOf(DiscoveryTip.SERIES), Modifier.background(Shiori.colors.groupedBackground)) {
         SeriesPage(
             series = viewModel.series,
@@ -107,8 +113,10 @@ fun SeriesScreen(
                 SeriesAction.EditGenre -> sheet = SeriesSheet.GENRE
                 is SeriesAction.SetFollowed -> viewModel.setFollowed(action.followed)
                 is SeriesAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name) }
-                is SeriesAction.OpenAnnounced -> viewModel.announcedSaga?.let { saga -> navigator.push { AnnouncedVolumeScreen(saga, action.volume, linksToSaga = false) } }
-                is SeriesAction.OpenAnnex -> navigator.push {
+                is SeriesAction.OpenAnnounced -> viewModel.copyOf(action.volume)?.let(::open) ?: viewModel.announcedSaga?.let { saga ->
+                    navigator.push(onPop = { scope.launch { viewModel.load() } }) { AnnouncedVolumeScreen(saga, action.volume, linksToSaga = false) }
+                }
+                is SeriesAction.OpenAnnex -> viewModel.copyOf(action.annex.volume)?.let(::open) ?: navigator.push {
                     AnnexVolumeScreen(action.annex) { status, format, hidden ->
                         additions.async { viewModel.add(action.annex.volume, action.annex.author, format, status, hidden) }.await()
                     }

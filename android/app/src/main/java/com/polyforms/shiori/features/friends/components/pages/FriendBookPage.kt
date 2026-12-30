@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SystemTint
@@ -92,6 +93,9 @@ sealed interface FriendBookAction {
     data object OpenSeries : FriendBookAction
     /** Another volume of the saga, as the friend holds it. */
     data class OpenVolume(val volume: Book) : FriendBookAction
+
+    /** A volume of the saga the friend lacks, opened on its own page. */
+    data class OpenLacking(val volume: DiscoveredVolume) : FriendBookAction
     data class OpenAuthor(val author: PersonDestination) : FriendBookAction
     data class OpenNarrator(val narrator: PersonDestination) : FriendBookAction
     data class OpenAwaited(val edition: AwaitedEdition) : FriendBookAction
@@ -202,7 +206,7 @@ fun FriendBookPage(
                 } else {
                     listOf(SeriesStripItem.Owned(book))
                 }
-                SeriesVolumesRow(membership.name, volumes, book.id, { act(FriendBookAction.OpenSeries) }, { act(FriendBookAction.OpenVolume(it)) })
+                SeriesVolumesRow(membership.name, volumes, book.id, { act(FriendBookAction.OpenSeries) }, { act(FriendBookAction.OpenVolume(it)) }, { act(FriendBookAction.OpenLacking(it)) })
             }
             // What the book is; not the friend's days: the hero says when they read it.
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

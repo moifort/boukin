@@ -314,7 +314,7 @@ private fun posters(volumes: List<Volume>, owned: List<Book>): List<Poster> = vo
 
 private val combiningMarks = Regex("\\p{M}+")
 
-private fun folded(title: String) = Normalizer.normalize(title.lowercase(), Normalizer.Form.NFD).replace(combiningMarks, "")
+internal fun folded(title: String) = Normalizer.normalize(title.lowercase(), Normalizer.Form.NFD).replace(combiningMarks, "")
 
 private fun annexPosters(volumes: List<Volume>, owned: List<Book>): List<Poster> {
     val annexes = owned.filter { it.series?.isAnnex == true }
@@ -378,9 +378,14 @@ private fun PosterView(
     val haptics = LocalHapticFeedback.current
     // Out, a tap opens the volume's page and a long press offers to add it; an annex, filed at no
     // number, opens a page of its own, the long press adding it at once on both. Announced, a tap
-    // opens its page once the release watch found one.
+    // opens its page once the release watch found one. On a friend's shelf the page opens alike,
+    // with no long press.
     val page = if (forthcoming) announcedVolume(volume) else unownedVolume(volume)
     val adds = !forthcoming && friend == null
+    val offerToAdd: (() -> Unit)? = if (adds) ({
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        menu = true
+    }) else null
     Box(
         Modifier.then(
             when {
@@ -388,19 +393,13 @@ private fun PosterView(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     enabled = addingTitle == null || forthcoming,
-                    onLongClick = if (adds) ({
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menu = true
-                    }) else null,
+                    onLongClick = offerToAdd,
                 ) { act(SeriesAction.OpenAnnounced(page)) }
-                adds -> Modifier.combinedClickable(
+                !forthcoming -> Modifier.combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     enabled = addingTitle == null,
-                    onLongClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menu = true
-                    },
+                    onLongClick = offerToAdd,
                 ) { act(SeriesAction.OpenAnnex(AnnexVolume(volume, title, coverURL, series.author, takenFormat))) }
                 else -> Modifier
             },

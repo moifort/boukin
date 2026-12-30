@@ -371,10 +371,10 @@ fun ScanReviewPage(
                         onOpenSeries = { sheet = ReviewSheet.SERIES },
                         onOpenVolume = {},
                         // The page of a volume the reader lacks, the saga read as this edition's.
-                        onOpenLacking = if (renamed == null) { volume ->
+                        onOpenLacking = { volume ->
                             val saga = SagaDiscovery.holding(book, membership, sagaVolumes.count { it is SeriesStripItem.Owned })
                             send(ScanReviewAction.OpenLacking(DiscoveryVolume(saga, volume)))
-                        } else null,
+                        },
                         isCataloguing = renamed == null && isCataloguingSaga,
                     )
                 }
