@@ -267,10 +267,10 @@ struct BookHero<Actions: View>: View {
             // Only while the book is under way, or where it was given up: a
             // finished one has nothing left.
             if let progress = book.unfinishedListeningProgress {
-                ListeningProgressLine(progress: progress, durationMinutes: book.durationMinutes)
+                ListeningProgressLine(progress: progress, durationMinutes: book.durationMinutes, ink: .primary)
             }
             // Always there, so the first page recorded rises off it too.
-            ReadingPageLine(page: book.unfinishedReadingPage, pageCount: book.pageCount, onOpen: onOpenProgress)
+            ReadingPageLine(page: book.unfinishedReadingPage, pageCount: book.pageCount, ink: .primary, onOpen: onOpenProgress)
         }
     }
 

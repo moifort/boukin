@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Where the reader is in a printed or digital book, as the hero draws a
-/// recording's progress: a small white bar, then "page 214 · 32%". When the
+/// recording's progress: a small bar, then "page 214 · 32%". When the
 /// page moves on, the pages just read rise off the line — "+34 pages" — and
 /// the bar and the figure move to the new page under them.
 ///
@@ -16,6 +16,8 @@ struct ReadingPageLine: View {
     var pageCount: Int?
     /// Opens the page sheet from the line. Nil draws the line alone.
     var onOpen: (() -> Void)? = nil
+    /// The colour of the lines it stands with: white on a card's dark cover.
+    var ink: Color
 
     /// The page drawn, which follows `page` once the sheet is gone.
     @State private var shown: Int?
@@ -29,9 +31,10 @@ struct ReadingPageLine: View {
     /// How long a sheet takes to slide away, which the line waits out.
     private static let sheetDismissal: Duration = .milliseconds(550)
 
-    init(page: Int?, pageCount: Int? = nil, onOpen: (() -> Void)? = nil) {
+    init(page: Int?, pageCount: Int? = nil, ink: Color = .white, onOpen: (() -> Void)? = nil) {
         self.page = page
         self.pageCount = pageCount
+        self.ink = ink
         self.onOpen = onOpen
         _shown = State(initialValue: page)
     }
@@ -74,17 +77,17 @@ struct ReadingPageLine: View {
         return HStack(spacing: 8) {
             if drawsBar, let progress {
                 Capsule()
-                    .fill(.white.opacity(0.3))
+                    .fill(ink.opacity(0.3))
                     .frame(width: Self.width, height: 4)
                     .overlay(alignment: .leading) {
                         Capsule()
-                            .fill(.white)
+                            .fill(ink)
                             .frame(width: Self.width * CGFloat(progress) / 100, height: 4)
                     }
             }
             Text(progress.map { String(localized: "page \(page) · \($0)%") } ?? String(localized: "page \(page)"))
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(ink)
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .lineLimit(1)
@@ -93,7 +96,7 @@ struct ReadingPageLine: View {
             if let gain {
                 Text("+\(gain) pages")
                     .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                     .shadow(color: .white.opacity(0.7), radius: 6)
                     .shadow(color: .black.opacity(0.5), radius: 3, y: 2)
                     .fixedSize()
@@ -147,4 +150,9 @@ struct ReadingPageLine: View {
     }
     .padding(40)
     .background(.black)
+}
+
+#Preview("On a hero in light") {
+    ReadingPageLine(page: 214, pageCount: 662, ink: .primary)
+        .padding(40)
 }

@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// A prize between its laurels, taller than its lines so they frame it: its
-/// name, its year, what it crowns. On an image, so always in white.
+/// name, its year, what it crowns. White on an image; a page's hero gives it the
+/// ink of its title.
 struct AwardLaurels: View {
     let mention: AwardMention
     /// The small emblem a card's side wears over its title.
     var compact = false
+    var ink: Color = .white
 
     var body: some View {
         HStack(spacing: compact ? 3 : 4) {
@@ -20,13 +22,13 @@ struct AwardLaurels: View {
                     .monospacedDigit()
                 Text(mention.category?.name ?? mention.award.categoryName)
                     .font(.system(size: compact ? 10 : 12))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(ink.opacity(0.85))
             }
             .lineLimit(1)
             .fixedSize()
             Image(systemName: "laurel.trailing").font(.system(size: compact ? 30 : 56))
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(ink)
         .accessibilityElement(children: .combine)
     }
 }
@@ -50,4 +52,9 @@ extension LiteraryAward {
     }
         .padding()
         .background(.black)
+}
+
+#Preview("On a hero in light") {
+    AwardLaurels(mention: AwardMention(award: .hugo, year: 2026), ink: .primary)
+        .padding()
 }

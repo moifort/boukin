@@ -3,13 +3,15 @@ import SwiftUI
 /// How far a recording got, on a small bar, and what is left to hear, as the
 /// TV app says the minutes left of an episode: "11h18 restantes", the units
 /// set against their figures, then the share heard: "11h18 restantes · 46%",
-/// the sign against its figure. Without a running time, the share alone. Drawn
-/// in white: it sits on a cover's colours, on the home's card and a book's
-/// hero alike.
+/// the sign against its figure. Without a running time, the share alone. White
+/// on the home's card, whose cover stays dark; a book's hero gives it the ink
+/// of the lines above.
 struct ListeningProgressLine: View {
     let progress: Int
     /// The recording's length, for the time left. Nil says the share heard.
     var durationMinutes: Int?
+    /// The colour of the lines it stands with.
+    var ink: Color = .white
 
     private static let width: CGFloat = 56
 
@@ -38,17 +40,17 @@ struct ListeningProgressLine: View {
         HStack(spacing: 8) {
             if withBar {
                 Capsule()
-                    .fill(.white.opacity(0.3))
+                    .fill(ink.opacity(0.3))
                     .frame(width: Self.width, height: 4)
                     .overlay(alignment: .leading) {
                         Capsule()
-                            .fill(.white)
+                            .fill(ink)
                             .frame(width: Self.width * CGFloat(clamped) / 100, height: 4)
                     }
             }
             Text(label)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(ink)
                 .lineLimit(1)
         }
     }
@@ -75,4 +77,9 @@ struct ListeningProgressLine: View {
     }
     .padding()
     .background(.black)
+}
+
+#Preview("On a hero in light") {
+    ListeningProgressLine(progress: 46, durationMinutes: 969, ink: .primary)
+        .padding()
 }

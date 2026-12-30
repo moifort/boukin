@@ -96,7 +96,7 @@ struct AwardWinnerPage: View {
             book: shown,
             state: state,
             stateTag: winner.watched && winner.state == .unannounced ? String(localized: "Pas annoncé") : nil,
-            overTitle: winner.mentions.first.map { AnyView(AwardLaurels(mention: $0)) },
+            overTitle: winner.mentions.first.map { AnyView(AwardLaurels(mention: $0, ink: .primary)) },
             status: choices.isTurnedDown(winner) ? .notInterested : nil,
             isSetAside: choices.isTurnedDown(winner)
         ) {
