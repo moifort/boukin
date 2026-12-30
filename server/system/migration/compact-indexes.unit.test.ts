@@ -24,6 +24,7 @@ const INDEXES = {
   authors: compactIndexesIn('author/infrastructure/repository.ts'),
   series: compactIndexesIn('series/infrastructure/repository.ts'),
   narrators: compactIndexesIn('narrator/infrastructure/repository.ts'),
+  'cover-copies': compactIndexesIn('cover-copy/infrastructure/repository.ts'),
 }
 
 /** The indexes a migration leaves as they were although it opens the collection
@@ -42,6 +43,7 @@ describe('a migration and the compact indexes of the collection it opens', () =>
       authors: ['author-portraits'],
       series: ['series-index'],
       narrators: ['narrator-portraits'],
+      'cover-copies': ['cover-copy-index', 'lost-covers'],
     })
   })
 

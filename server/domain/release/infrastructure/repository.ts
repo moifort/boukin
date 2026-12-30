@@ -159,8 +159,9 @@ const watchSummaryOf = (release: Partial<Release> | undefined): WatchSummary | u
 const summaryOf = (release: Partial<Release> | undefined): ReleaseSummary | undefined => {
   const overlay = overlayOf(release)
   const watch = watchSummaryOf(release)
-  if (!overlay && !watch) return undefined
-  return { ...overlay, ...watch }
+  const found = !watch && release?.found ? { found: release.found } : undefined
+  if (!overlay && !watch && !found) return undefined
+  return { ...overlay, ...watch, ...found }
 }
 
 const mergeSummary = (
@@ -634,9 +635,22 @@ export const findChosenCovers = (): Promise<ReadonlyMap<string, CoverUrl>> =>
   )
 
 /** Every cover the releases draw — the one picked, the edition's, its
- *  translation's, its descriptions' — for the nightly pass that copies them. */
-export const findCoverUrls = async (): Promise<CoverUrl[]> =>
-  (
+ *  translation's, its descriptions' — for the nightly pass that copies them.
+ *  Served from the compact `release-summaries/current` index (1 doc read
+ *  instead of scanning every release document), falling back to a collection
+ *  scan only past Firestore's document ceiling. */
+export const findCoverUrls = async (): Promise<CoverUrl[]> => {
+  const summaries = await findAllReleaseSummaries()
+  if (summaries !== 'unindexed')
+    return [...summaries.values()].flatMap(({ chosenCover, found, translation, descriptions }) =>
+      [
+        chosenCover?.url,
+        found?.coverUrl,
+        translation?.edition?.coverUrl,
+        ...Object.values(descriptions ?? {}).map(({ description }) => description.book.coverUrl),
+      ].filter(isPresent),
+    )
+  return (
     await releases().select('chosenCover', 'found', 'translation', 'descriptions').get()
   ).docs.flatMap((doc) => {
     const { chosenCover, found, translation, descriptions } = doc.data() as Partial<Release>
@@ -647,6 +661,7 @@ export const findCoverUrls = async (): Promise<CoverUrl[]> =>
       ...Object.values(descriptions ?? {}).map(({ description }) => description.book.coverUrl),
     ].filter(isPresent)
   })
+}
 
 /** The releases found out on a day between `since` and `until`, both
  *  included: one range query on `found.date`, which its automatic
