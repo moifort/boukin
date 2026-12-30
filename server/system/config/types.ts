@@ -26,4 +26,5 @@ export type ApnsPrivateKey = Brand<string, 'ApnsPrivateKey'>
 export type ApnsTeamId = Brand<string, 'ApnsTeamId'>
 /** Development only: the origin this server is reachable at, used to address the
  *  local object store from the simulator. */
+export type AiSimulatorUrl = Brand<string, 'AiSimulatorUrl'>
 export type PublicBaseUrl = Brand<string, 'PublicBaseUrl'>

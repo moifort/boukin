@@ -1,10 +1,11 @@
+import { aiOriginOf } from '~/system/ai-origin'
 import { config } from '~/system/config'
 import { requireSubscriber, takePaidCall } from '~/system/subscriber-gate'
 
 /** The Anthropic Messages API, shared by every caller of Claude. Each caller
  *  keeps its own model, token ceiling, timeout and tools: this is the
  *  transport — the endpoint, the key, the headers and what a refusal throws. */
-const API_URL = 'https://api.anthropic.com/v1/messages'
+const apiUrl = () => `${aiOriginOf('https://api.anthropic.com')}/v1/messages`
 
 export type ClaudeBlock = { type: string; text?: string }
 
@@ -69,7 +70,7 @@ export const askClaude = async (
   await requireSubscriber()
   if (Date.now() < pausedUntil) throw new ClaudeSpendLimitReached(pausedOn)
   await takePaidCall()
-  const response = await fetch(API_URL, {
+  const response = await fetch(apiUrl(), {
     method: 'POST',
     headers: {
       'x-api-key': key,

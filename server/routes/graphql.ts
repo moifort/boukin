@@ -4,6 +4,7 @@ import { EntitlementUseCase } from '~/domain/entitlement/use-case'
 import { QuotaCommand } from '~/domain/quota/command'
 import type { UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
+import { isAiSimulated } from '~/system/ai-origin'
 import { isTestReader } from '~/system/auth/password-sign-in'
 import { config } from '~/system/config'
 import type { SubscriberGateContext } from '~/system/subscriber-gate'
@@ -25,7 +26,8 @@ export default defineEventHandler(async (event) => {
   // A test account, Premium as it is, makes none.
   const gate = event.context as SubscriberGateContext
   gate._isSubscriber = async () => (await EntitlementQuery.planOf(userId)) === 'premium'
-  gate._isTestAccount = isTestReader(event.context.userEmail, config().testUserEmails)
+  gate._isTestAccount =
+    !isAiSimulated() && isTestReader(event.context.userEmail, config().testUserEmails)
   gate._takePaidCall = () => QuotaCommand.takeDailyCall(userId)
   // No loader set: a book carries its series name and volume number, so grouping
   // a library reads no catalogue document. The request cache in the repositories

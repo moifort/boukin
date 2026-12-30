@@ -19,6 +19,11 @@ NITRO_PORT="${E2E_NITRO_PORT:-3000}"
 AUTH_PORT="${E2E_AUTH_PORT:-9099}"
 FIRESTORE_PORT="${E2E_FIRESTORE_PORT:-8080}"
 COMMAND="${E2E_COMMAND:-}"
+# The emulators' ports and rules; `bun run local` gives its own, so that several stacks run side by side.
+FIREBASE_CONFIG="${E2E_FIREBASE_CONFIG:-$PWD/firebase.json}"
+# The simulated models (scripts/local/ai.ts). Without them the scan answers a fixed book and every
+# other step is refused.
+AI_SIMULATOR_URL="${E2E_AI_SIMULATOR_URL:-}"
 
 port_taken() {
   if command -v lsof >/dev/null 2>&1; then
@@ -67,8 +72,26 @@ if [ "${1:-}" = "--inner" ]; then
   SERVER_LOG="${E2E_SERVER_LOG:-$(mktemp "${TMPDIR:-/tmp}/shiori-e2e-server.XXXXXX")}"
   echo "==> Starting Nitro dev server on :$NITRO_PORT (project=$PROJECT_ID, log=$SERVER_LOG)"
   set -m
-  NODE_OPTIONS="--require $PWD/scripts/e2e-keep-alive.cjs" PORT="$NITRO_PORT" \
-    bun run dev >"$SERVER_LOG" 2>&1 &
+  if [ -n "${E2E_BUILT_SERVER:-}" ]; then
+    # `bun run local --rebuild` puts a new build in its place, leaves `.restart` beside it, then ends it:
+    # started again, its data kept. Any other end is a crash, and stays one.
+    (
+      trap 'kill "$!" 2>/dev/null; exit 0' TERM
+      while :; do
+        PORT="$NITRO_PORT" bun "$E2E_BUILT_SERVER/server/index.mjs" >>"$SERVER_LOG" 2>&1 &
+        echo "$!" >"$E2E_BUILT_SERVER.pid"
+        ended=0
+        wait "$!" || ended=$?
+        if ! rm "$E2E_BUILT_SERVER.restart" 2>/dev/null; then
+          echo "error: the local server ended (exit $ended): see $SERVER_LOG" >&2
+          exit "$ended"
+        fi
+      done
+    ) &
+  else
+    NODE_OPTIONS="--require $PWD/scripts/e2e-keep-alive.cjs" PORT="$NITRO_PORT" \
+      bun run dev >"$SERVER_LOG" 2>&1 &
+  fi
   SERVER_PID=$!
   set +m
   # shellcheck disable=SC2317
@@ -131,13 +154,17 @@ export GCLOUD_PROJECT="$PROJECT_ID"
 export GOOGLE_CLOUD_PROJECT="$PROJECT_ID"
 export FIRESTORE_EMULATOR_HOST="127.0.0.1:$FIRESTORE_PORT"
 export FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$AUTH_PORT"
-export NITRO_SCAN_STUB=bel-ami
 export NITRO_GOOGLE_API_KEY=stub
-export NITRO_ANTHROPIC_API_KEY=
+if [ -n "$AI_SIMULATOR_URL" ]; then
+  export NITRO_AI_SIMULATOR_URL="$AI_SIMULATOR_URL" NITRO_ANTHROPIC_API_KEY=simulated NITRO_SCAN_STUB=
+else
+  export NITRO_AI_SIMULATOR_URL= NITRO_ANTHROPIC_API_KEY= NITRO_SCAN_STUB=bel-ami
+fi
 export NITRO_SENTRY_DSN=
-export NITRO_DEV_USER_ID=
-export NITRO_PUBLIC_BASE_URL="http://127.0.0.1:$NITRO_PORT"
-export NITRO_TEST_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com,shiori.e2e.c@gmail.com"
+export NITRO_DEV_USER_ID="${E2E_DEV_USER_ID:-}"
+export NITRO_PUBLIC_BASE_URL="${E2E_PUBLIC_URL:-http://127.0.0.1:$NITRO_PORT}"
+export NITRO_TEST_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com,shiori.e2e.c@gmail.com,shiori.e2e.d@gmail.com"
+# E2E-D has no subscription: the wall is what it sees.
 export NITRO_PREMIUM_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com,shiori.e2e.c@gmail.com"
 
 # Pinned to the version verified on pi6 (Node/Java 21) and macOS; --ignore-scripts skips
@@ -146,4 +173,5 @@ FIREBASE_TOOLS=firebase-tools@15.40.0
 exec bunx --ignore-scripts "$FIREBASE_TOOLS" emulators:exec \
   --only "auth,firestore" \
   --project "$PROJECT_ID" \
+  --config "$FIREBASE_CONFIG" \
   "$SELF --inner"

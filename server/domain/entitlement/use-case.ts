@@ -10,6 +10,7 @@ import { EntitlementQuery } from '~/domain/entitlement/query'
 import type { Entitlement } from '~/domain/entitlement/types'
 import { QuotaCommand } from '~/domain/quota/command'
 import type { UserId } from '~/domain/shared/types'
+import { isAiSimulated } from '~/system/ai-origin'
 import { Apple } from '~/system/apple'
 import type { AppleTransaction } from '~/system/apple/types'
 import { AppStoreConnect } from '~/system/appstore-connect'
@@ -170,7 +171,8 @@ export namespace EntitlementUseCase {
     // the grant at the next daily check, which asks App Store Connect as for anyone.
     const { premiumUserEmails, testUserEmails } = config()
     const normalized = normalizedEmail(email)
-    const isTestAccount = testUserEmails.includes(normalized)
+    // Beside simulated models, the local stack's accounts hold what their list says: one has no plan.
+    const isTestAccount = !isAiSimulated() && testUserEmails.includes(normalized)
     const comped = isTestAccount || premiumUserEmails.includes(normalized)
     const source = isTestAccount ? 'test' : 'testflight'
     if (comped && grant?.active && grant.source === source) return
