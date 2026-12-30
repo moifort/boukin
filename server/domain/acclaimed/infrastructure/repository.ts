@@ -1,4 +1,5 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { STORE_CHARTS } from '~/domain/acclaimed/business-rules'
 import type { AcclaimedChart, AcclaimedDismissal } from '~/domain/acclaimed/types'
 import { db } from '~/system/firebase'
 import {
@@ -8,6 +9,7 @@ import {
   rememberInRequestCache,
 } from '~/system/request-cache'
 import {
+  findDocuments,
   findDocumentsPerRequest,
   genericDataConverter,
   transactionally,
@@ -20,20 +22,25 @@ import { oneDocumentPerUserAndKey } from '~/utils/user-documents'
 const charts = () =>
   db().collection('acclaimed-charts').withConverter(genericDataConverter<AcclaimedChart>())
 
-// All store charts packed into one compact gzipped document (~4.5 KiB gzipped,
-// written once a month) so HomeOpening pays 1 document read instead of 5–6
-// individual `acclaimed-charts/{id}` reads on every open. Past Firestore's
-// document ceiling, falls back transparently to `findDocumentsPerRequest`.
+// All store charts of a language packed into one compact gzipped document
+// (~2 KiB gzipped, written once a month) so HomeOpening and genreInsights pay
+// 1 document read instead of 5–9 individual `acclaimed-charts/{id}` reads on
+// every open. Past Firestore's document ceiling, falls back transparently to
+// `findDocumentsPerRequest`.
 type AcclaimedChartsIndex = { entries?: string; overflow?: boolean; updatedAt: Date }
-const chartsIndexDoc = () =>
+const chartsIndexDoc = (language: string) =>
   db()
     .collection('acclaimed-charts-index')
     .withConverter(genericDataConverter<AcclaimedChartsIndex>())
-    .doc('current')
+    .doc(language)
 
 const MAX_STORED_CHARTS_INDEX = 850_000
-const CHARTS_INDEX_CACHE_KEY = 'acclaimed-charts:index'
+const chartsIndexCacheKey = (language: string) => `acclaimed-charts:index:${language}`
 const chartCacheKey = (id: string) => `acclaimed-chart:${id}`
+const chartLanguageOf = (id: string): string | undefined => {
+  const sep = id.indexOf('~')
+  return sep > 0 ? id.slice(0, sep) : undefined
+}
 const DATE_MARK = '$date'
 
 const encodeChartsIndex = (entries: ReadonlyMap<string, AcclaimedChart>): string =>
@@ -58,44 +65,62 @@ const decodeChartsFresh = (raw: string | undefined): Map<string, AcclaimedChart>
   return new Map(Object.entries(parsed as Record<string, AcclaimedChart>))
 }
 
-let lastChartsDecoded: { raw: string; entries: ReadonlyMap<string, AcclaimedChart> } | undefined
+const lastChartsDecoded = new Map<
+  string,
+  { raw: string; entries: ReadonlyMap<string, AcclaimedChart> }
+>()
 
-const decodeChartsIndex = (raw: string | undefined): ReadonlyMap<string, AcclaimedChart> => {
+const decodeChartsIndex = (
+  language: string,
+  raw: string | undefined,
+): ReadonlyMap<string, AcclaimedChart> => {
   if (!raw) return new Map()
-  if (lastChartsDecoded?.raw !== raw) lastChartsDecoded = { raw, entries: decodeChartsFresh(raw) }
-  return lastChartsDecoded.entries
+  const cached = lastChartsDecoded.get(language)
+  if (cached?.raw !== raw) {
+    const entries = decodeChartsFresh(raw)
+    lastChartsDecoded.set(language, { raw, entries })
+    return entries
+  }
+  return cached.entries
 }
 
-const findAllChartsIndex = (): Promise<ReadonlyMap<string, AcclaimedChart> | 'unindexed'> =>
+const findLanguageChartsIndex = (
+  language: string,
+): Promise<ReadonlyMap<string, AcclaimedChart> | 'unindexed'> =>
   memoizedPerRequest(
-    CHARTS_INDEX_CACHE_KEY,
+    chartsIndexCacheKey(language),
     async () => {
-      const ref = chartsIndexDoc()
+      const ref = chartsIndexDoc(language)
       const kept = (await ref.get()).data()
-      if (kept) return kept.overflow ? 'unindexed' : decodeChartsIndex(kept.entries)
-      const snapshot = await charts().get()
+      if (kept) return kept.overflow ? 'unindexed' : decodeChartsIndex(language, kept.entries)
+      const langIds = STORE_CHARTS.filter((chart) => chart.language === language).map(
+        (chart) => chart.id,
+      )
+      if (langIds.length === 0) return 'unindexed'
+      // Backfill via fixed language chart ids (`getAll`, 0 query reads) so
+      // read-only queries on an unseeded database neither scan nor write.
+      const found = await findDocuments(charts(), langIds)
+      if (found.length === 0) return new Map()
       const backfilled = new Map<string, AcclaimedChart>()
-      for (const doc of snapshot.docs) backfilled.set(doc.id, doc.data())
+      for (const chart of found) backfilled.set(chart.id, chart)
       const encoded = encodeChartsIndex(backfilled)
       const overflow = encoded.length > MAX_STORED_CHARTS_INDEX
-      return transactionally(async (tx) => {
-        const current = (await tx.get(ref)).data()
-        if (current) return current.overflow ? 'unindexed' : decodeChartsIndex(current.entries)
-        tx.set(
-          ref,
-          overflow
-            ? { overflow: true, updatedAt: new Date() }
-            : { entries: encoded, updatedAt: new Date() },
-        )
-        return overflow ? 'unindexed' : backfilled
-      })
+      await ref.set(
+        overflow
+          ? { overflow: true, updatedAt: new Date() }
+          : { entries: encoded, updatedAt: new Date() },
+      )
+      return overflow ? 'unindexed' : backfilled
     },
     { shareInFlight: true },
   )
 
-const registerChartEntries = (updates: ReadonlyMap<string, AcclaimedChart>): Promise<void> =>
+const registerChartEntries = (
+  language: string,
+  updates: ReadonlyMap<string, AcclaimedChart>,
+): Promise<void> =>
   transactionally(async (tx) => {
-    const ref = chartsIndexDoc()
+    const ref = chartsIndexDoc(language)
     const index = (await tx.get(ref)).data()
     if (!index || index.overflow) return
     const known = decodeChartsFresh(index.entries)
@@ -109,21 +134,31 @@ const registerChartEntries = (updates: ReadonlyMap<string, AcclaimedChart>): Pro
     )
   })
 
-let lastChartRegistration: Promise<void> = Promise.resolve()
-let gatheringCharts: { entries: Map<string, AcclaimedChart>; registered: Promise<void> } | undefined
+const lastChartRegistration = new Map<string, Promise<void>>()
+const gatheringCharts = new Map<
+  string,
+  { entries: Map<string, AcclaimedChart>; registered: Promise<void> }
+>()
 
 const registerChartEntry = (chart: AcclaimedChart): Promise<void> => {
-  if (!gatheringCharts) {
+  const language = chart.language
+  let gathering = gatheringCharts.get(language)
+  if (!gathering) {
     const entries = new Map<string, AcclaimedChart>()
-    const registered = lastChartRegistration.then(() => {
-      gatheringCharts = undefined
-      return registerChartEntries(entries)
+    const prev = lastChartRegistration.get(language) ?? Promise.resolve()
+    const registered = prev.then(() => {
+      gatheringCharts.delete(language)
+      return registerChartEntries(language, entries)
     })
-    gatheringCharts = { entries, registered }
-    lastChartRegistration = registered.catch(() => undefined)
+    gathering = { entries, registered }
+    gatheringCharts.set(language, gathering)
+    lastChartRegistration.set(
+      language,
+      registered.catch(() => undefined),
+    )
   }
-  gatheringCharts.entries.set(chart.id, chart)
-  return gatheringCharts.registered
+  gathering.entries.set(chart.id, chart)
+  return gathering.registered
 }
 
 /** Direct lookup from `acclaimed-charts` (bypasses the compact index), used by
@@ -136,9 +171,14 @@ export const findChartsByIds = async (ids: readonly string[]): Promise<Acclaimed
   if (unique.length === 0) return []
   const uncached = unique.filter((id) => !isInRequestCache(chartCacheKey(id)))
   if (uncached.length === 0) return findDocumentsPerRequest(charts(), unique, chartCacheKey)
-  if (uncached.length === 1 && !isInRequestCache(CHARTS_INDEX_CACHE_KEY))
+  const languages = [...new Set(uncached.map(chartLanguageOf))]
+  if (
+    languages.length !== 1 ||
+    !languages[0] ||
+    (uncached.length === 1 && !isInRequestCache(chartsIndexCacheKey(languages[0])))
+  )
     return findDocumentsPerRequest(charts(), unique, chartCacheKey)
-  const index = await findAllChartsIndex()
+  const index = await findLanguageChartsIndex(languages[0])
   if (index === 'unindexed') return findDocumentsPerRequest(charts(), unique, chartCacheKey)
   const result: AcclaimedChart[] = []
   for (const id of unique) {
@@ -158,7 +198,7 @@ export const saveChart = async (chart: AcclaimedChart): Promise<void> => {
   const cleaned = withoutAbsentFields({ ...chart, books: chart.books.map(withoutAbsentFields) })
   await charts().doc(chart.id).set(cleaned)
   evictFromRequestCache(chartCacheKey(chart.id))
-  evictFromRequestCache(CHARTS_INDEX_CACHE_KEY)
+  evictFromRequestCache(chartsIndexCacheKey(chart.language))
   await registerChartEntry(cleaned)
 }
 

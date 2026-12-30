@@ -409,19 +409,14 @@ describe('the rail', () => {
   test('reads multiple store charts from the compact acclaimed-charts-index in 1 docRead', async () => {
     fake = resetFakeFirestore()
     const { AcclaimedQuery } = await import('~/domain/acclaimed/query')
-    const ids = [
-      'fr~science-fiction',
-      'fr~fantasy',
-      'fr~romance',
-      'fr~thriller',
-      'fr~history',
-      'fr~biography',
-    ]
-    for (const id of ids) {
-      fake.seed('acclaimed-charts', id, {
-        id,
-        language: 'fr',
-        genres: [id.split('~')[1]],
+    const { STORE_CHARTS } = await import('~/domain/acclaimed/business-rules')
+    const picked = STORE_CHARTS.slice(0, 6)
+    const ids = picked.map((chart) => chart.id)
+    for (const chart of picked) {
+      fake.seed('acclaimed-charts', chart.id, {
+        id: chart.id,
+        language: chart.language,
+        genres: [...chart.genres],
         books: [],
         readAt: now,
         reading: 4,

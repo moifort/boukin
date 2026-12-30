@@ -13,7 +13,7 @@ const LAST_UNGUARDED = 107
 const compactIndexesIn = (repository: string): string[] =>
   [
     ...readFileSync(join(DOMAINS, repository), 'utf8').matchAll(
-      /\.collection\('([^']+)'\)\s*\.withConverter\([^\n]*\)\s*\.doc\('current'\)/g,
+      /\.collection\('([^']+)'\)\s*\.withConverter\([^\n]*\)\s*\.doc\((?:'current'|language)\)/g,
     ),
   ]
     .flatMap(([, name]) => name ?? [])
