@@ -49,6 +49,14 @@ builder.queryFields((t) => ({
           authors: book.authors ?? [],
           format: heldAs(book.format).format ?? 'book',
           ...(book.language ? { language: book.language } : {}),
+          ...(book.series
+            ? {
+                series: {
+                  name: book.series.name,
+                  ...(book.series.volume != null ? { volume: book.series.volume } : {}),
+                },
+              }
+            : {}),
         },
         await languageOfReader(context),
       ),

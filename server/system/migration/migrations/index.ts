@@ -108,6 +108,7 @@ import { booksCaughtUpOnDecember28 } from '~/system/migration/migrations/103-boo
 import { booksCaughtUpOnDecember29 } from '~/system/migration/migrations/104-books-caught-up-2026-12-29'
 import { endersGamePages } from '~/system/migration/migrations/105-enders-game-pages'
 import { awaitedEditionsTakeTheirRecommendation } from '~/system/migration/migrations/106-awaited-editions-take-their-recommendation'
+import { booksCaughtUpOnDecember30 } from '~/system/migration/migrations/107-books-caught-up-2026-12-30'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -213,4 +214,5 @@ export const migrations: Migration[] = [
   booksCaughtUpOnDecember29,
   endersGamePages,
   awaitedEditionsTakeTheirRecommendation,
+  booksCaughtUpOnDecember30,
 ]
