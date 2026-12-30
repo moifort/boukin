@@ -70,6 +70,28 @@ if [ "${1:-}" = "--inner" ]; then
   fi
 
   SERVER_LOG="${E2E_SERVER_LOG:-$(mktemp "${TMPDIR:-/tmp}/shiori-e2e-server.XXXXXX")}"
+  # When `bun run local` builds the server in parallel with the emulators, seed first (it talks
+  # only to Auth and Firestore), then wait for the build to land before booting Nitro.
+  if [ -n "${E2E_BUILD_MARKER:-}" ]; then
+    if [ "${E2E_SKIP_SEED:-0}" != "1" ]; then
+      echo "==> Seeding local emulators (scripts/e2e-seed.ts)"
+      bun scripts/e2e-seed.ts
+    fi
+    for _ in $(seq 360); do
+      if [ -f "${E2E_BUILD_MARKER}.ok" ]; then break; fi
+      if [ -f "${E2E_BUILD_MARKER}.err" ]; then
+        echo "error: local server build failed:" >&2
+        cat "${E2E_BUILD_MARKER}.err" >&2
+        exit 1
+      fi
+      sleep 0.5
+    done
+    if [ ! -f "${E2E_BUILD_MARKER}.ok" ]; then
+      echo "error: local server build did not finish in time" >&2
+      exit 1
+    fi
+  fi
+
   echo "==> Starting Nitro dev server on :$NITRO_PORT (project=$PROJECT_ID, log=$SERVER_LOG)"
   set -m
   if [ -n "${E2E_BUILT_SERVER:-}" ]; then
@@ -116,9 +138,11 @@ if [ "${1:-}" = "--inner" ]; then
     exit 1
   fi
 
-  if [ "${E2E_SKIP_SEED:-0}" != "1" ]; then
+  if [ -z "${E2E_BUILD_MARKER:-}" ] && [ "${E2E_SKIP_SEED:-0}" != "1" ]; then
     echo "==> Seeding local emulators (scripts/e2e-seed.ts)"
     bun scripts/e2e-seed.ts
+  fi
+  if [ "${E2E_SKIP_SEED:-0}" != "1" ] && [ "${E2E_SKIP_CHECK:-0}" != "1" ]; then
     bun scripts/e2e-check.ts shiori.e2e.b@gmail.com
   fi
 
@@ -170,8 +194,13 @@ export NITRO_PREMIUM_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.
 # Pinned to the version verified on pi6 (Node/Java 21) and macOS; --ignore-scripts skips
 # building the optional native `re2` dependency.
 FIREBASE_TOOLS=firebase-tools@15.40.0
+IMPORT_ARGS=()
+if [ -n "${E2E_FIREBASE_IMPORT:-}" ]; then
+  IMPORT_ARGS=(--import "$E2E_FIREBASE_IMPORT")
+fi
 exec bunx --ignore-scripts "$FIREBASE_TOOLS" emulators:exec \
   --only "auth,firestore" \
   --project "$PROJECT_ID" \
   --config "$FIREBASE_CONFIG" \
+  "${IMPORT_ARGS[@]}" \
   "$SELF --inner"

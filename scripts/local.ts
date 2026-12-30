@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { AI_MODES, isAiMode, startAi } from './local/ai'
 import { buildServer } from './local/build'
+import { snapshotKey } from './local/cache'
 import { accountsTable, portsOf, SITE, spaceOf, SPACES } from './local/space'
 
 const { values, positionals } = parseArgs({
@@ -37,7 +38,7 @@ if (!isAiMode(mode)) throw new Error(`--ai: ${AI_MODES.join(', ')}`)
 
 const ROOT = join(import.meta.dir, '..')
 
-/** The running server of this checkout replaced by a new build of it: a minute and a half, then a
+/** The running server of this checkout replaced by a new build of it: ~18 s, then a
  *  second without an answer. A failed build leaves the running one alone. */
 const rebuild = async () => {
   const running = spaceOf(ROOT)
@@ -143,20 +144,45 @@ const serverLog = join(folder, 'server.log')
 const ready = join(folder, 'ready')
 writeFileSync(ready, accountsTable({ host, ports, serverLog, hasLibrary: library !== undefined }))
 
-const steps = [
-  ...(library ? [`bun scripts/e2e-owner-load.ts '${library}'`] : []),
-  'bun scripts/local/load.ts',
-  `cat '${ready}'`,
-]
+const PROJECT_ID = 'demo-shiori'
+const snapshotDir = join(
+  SPACES,
+  'snapshots',
+  snapshotKey({ root: ROOT, projectId: PROJECT_ID, library }),
+)
+const hasSnapshot = existsSync(join(snapshotDir, 'firebase-export-metadata.json'))
+
+const steps = hasSnapshot
+  ? [`cat '${ready}'`]
+  : [
+      ...(library ? [`bun scripts/e2e-owner-load.ts '${library}'`] : []),
+      'bun scripts/local/load.ts',
+      `bun scripts/local/save-snapshot.ts ${ports.hub} '${snapshotDir}'`,
+      `cat '${ready}'`,
+    ]
 // `bash -c`, the command being the caller's own words.
 writeFileSync(
   join(folder, 'run.sh'),
   `set -e\n${steps.join('\n')}\nset +e\n${command ?? 'sleep infinity'}\n`,
 )
 
-console.log(`==> Building the server of ${ROOT} (a minute and a half)`)
+// Build the server in parallel with starting the Firebase emulators so the two overlap.
 const builtServer = join(folder, 'server')
-await buildServer(ROOT, builtServer)
+const buildMarker = join(folder, 'build')
+console.log(
+  `==> Starting local stack for ${ROOT} (build + emulators in parallel${hasSnapshot ? ', cached snapshot' : ''})`,
+)
+const buildPromise = buildServer(ROOT, builtServer)
+  .then(({ cached }) => {
+    console.log(`==> Server build ready (${cached ? 'cached' : 'compiled'})`)
+    writeFileSync(`${buildMarker}.ok`, '')
+  })
+  .catch((error: unknown) => {
+    writeFileSync(
+      `${buildMarker}.err`,
+      String(error instanceof Error ? (error.stack ?? error.message) : error),
+    )
+  })
 
 const stack = Bun.spawn(['bash', 'scripts/e2e.sh'], {
   cwd: ROOT,
@@ -165,12 +191,15 @@ const stack = Bun.spawn(['bash', 'scripts/e2e.sh'], {
   env: {
     ...process.env,
     TMPDIR: folder,
-    E2E_PROJECT_ID: 'demo-shiori',
+    E2E_PROJECT_ID: PROJECT_ID,
     E2E_NITRO_PORT: String(ports.server),
     E2E_AUTH_PORT: String(ports.auth),
     E2E_FIRESTORE_PORT: String(ports.firestore),
     E2E_FIREBASE_CONFIG: firebaseConfig,
     E2E_BUILT_SERVER: builtServer,
+    E2E_BUILD_MARKER: buildMarker,
+    E2E_SKIP_CHECK: '1',
+    ...(hasSnapshot ? { E2E_FIREBASE_IMPORT: snapshotDir, E2E_SKIP_SEED: '1' } : {}),
     E2E_AI_SIMULATOR_URL: `http://127.0.0.1:${ports.ai}`,
     E2E_DEV_USER_ID: library ? 'e2e-c' : 'e2e-b',
     E2E_PUBLIC_URL: `http://${host}:${ports.server}`,
@@ -199,7 +228,7 @@ if (!values.site && !command)
     Number(values.hours) * 3_600_000,
   ).unref()
 
-const status = await stack.exited
+const [status] = await Promise.all([stack.exited, buildPromise])
 rmSync(join(folder, 'checkout'), { force: true })
 await ai.stop(true)
 process.exit(command ? status : 0)

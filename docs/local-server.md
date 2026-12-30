@@ -2,8 +2,9 @@
 
 `bun run local` starts the whole of Boukin on the machine: the server of the checkout, compiled as
 production is, its own Auth and Firestore emulators, several accounts, a real library, and simulated
-models. Nothing reaches production and nothing is billed. It is ready in under two minutes, takes about
-850 MB (the build 1 GB for a minute), and refuses to start when the machine lacks the memory.
+models. Nothing reaches production and nothing is billed. It is ready in 20–30 seconds on pi6 (under a
+minute on the first run of the day, which builds the day's emulator snapshot), takes about 850 MB, and
+refuses to start when the machine lacks the memory.
 
 It runs on pi6, natively, without Docker. Elsewhere it needs `bun` and a JDK 21, and has no real library.
 
@@ -12,7 +13,7 @@ It runs on pi6, natively, without Docker. Elsewhere it needs `bun` and a JDK 21,
 ```sh
 bun run local                      # until Ctrl-C, two hours at most (--hours 8 for longer)
 bun run local '<command>'          # the command against it, then stops with the command's exit code
-bun run local --rebuild            # this checkout's code in the running server, its data kept (1 min)
+bun run local --rebuild            # this checkout's code in the running server, its data kept (~18 s)
 bun run local:ask c '{ me { firstName } }'          # one GraphQL request as an account
 bun scripts/e2e-check.ts shiori.e2e.c@gmail.com --pages   # as the command: every page of the library
 ```

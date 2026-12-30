@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { AUTHOR_SCHEMA } from '~/domain/author/schemas'
 import { EDITION_SCHEMA } from '~/domain/awaited-edition/schemas'
 import { AUTHOR_RELEASES_SCHEMA, RELEASES_SCHEMA } from '~/domain/discovery/schemas'
@@ -15,6 +18,7 @@ import {
 import { suggestionsOf } from '~/domain/suggestion/parsing'
 import { answerShape } from '~/system/gemini/json-answer'
 import { answerTo, askedIn, type Schema, schemaIn } from './ai-answers'
+import { localDay, pruneOldEntries, serverBuildKey, snapshotKey } from './cache'
 import { portsOf } from './space'
 
 const today = new Date('2027-01-01T12:00:00Z')
@@ -95,5 +99,56 @@ describe('the spaces', () => {
   test('share no port, with one another nor with the night’s suites', () => {
     const ports = Array.from({ length: 10 }, (_, space) => Object.values(portsOf(space))).flat()
     expect(new Set([...ports, 3000, 8080, 9099, 4400, 4500]).size).toBe(ports.length + 5)
+  })
+})
+
+describe('the local caches', () => {
+  test('invalidate the snapshot when the day, project, or library changes', () => {
+    const root = join(import.meta.dir, '../..')
+    const base = snapshotKey({
+      root,
+      projectId: 'demo-shiori',
+      library: undefined,
+      day: '2026-12-30',
+    })
+    expect(base).toHaveLength(16)
+    expect(
+      snapshotKey({ root, projectId: 'demo-shiori', library: undefined, day: '2026-12-31' }),
+    ).not.toBe(base)
+    expect(
+      snapshotKey({ root, projectId: 'other-project', library: undefined, day: '2026-12-30' }),
+    ).not.toBe(base)
+    expect(localDay(new Date(2026, 11, 30))).toBe('2026-12-30')
+  })
+
+  test('hash the server build inputs deterministically', () => {
+    const root = join(import.meta.dir, '../..')
+    const first = serverBuildKey(root)
+    expect(first).toHaveLength(16)
+    expect(serverBuildKey(root)).toBe(first)
+  })
+
+  test('prune old cache folders while keeping the newest and excluded ones', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'boukin-cache-test-'))
+    try {
+      for (const [name, sec] of [
+        ['old', 1_000],
+        ['mid', 2_000],
+        ['new', 3_000],
+        ['pinned', 500],
+      ] as const) {
+        const sub = join(dir, name)
+        mkdirSync(sub)
+        writeFileSync(join(sub, 'f'), name)
+        utimesSync(sub, sec, sec)
+      }
+      pruneOldEntries(dir, 2, 'pinned')
+      expect(existsSync(join(dir, 'new'))).toBe(true)
+      expect(existsSync(join(dir, 'mid'))).toBe(true)
+      expect(existsSync(join(dir, 'pinned'))).toBe(true)
+      expect(existsSync(join(dir, 'old'))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
