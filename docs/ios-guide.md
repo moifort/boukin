@@ -204,9 +204,9 @@ window, where it takes the phone's layout once the width is compact.
   the Duo's.
 - **The home takes the phone's components, larger** (`HomePage(isCompact: true, isTablet: true)`): the
   carousel, « En cours », the posters with their line in the cover, the series cards, each through its
-  `isLarge` or its `coverWidth`, and `largerText()` for the words beside a grown cover. Its name heads
-  the page and its figures close the hero, whose colours fade out past them. The two columns are the
-  Duo's alone.
+  `isLarge` or its `coverWidth`, and `largerText()` for the words beside a grown cover. The hero
+  opens the page, the figures at its foot, and its colours fade out past them. The two columns are
+  the Duo's alone.
 - **What repeats gains columns, what is read or pressed keeps its size.** A wide screen is
   `horizontalSizeClass == .regular`, the unfolded Duo included:
   - covers: `gridSize.gridItems(in:isWide:)`, and `footScale(isWide:)` for the mark at their foot;
@@ -218,8 +218,9 @@ window, where it takes the phone's layout once the width is compact.
   keeps its tabs in the middle of the bar, and the item would open a second, blank row.
 - **The add tab is a symbol alone on iPad** (`TabSelection.scanRole`): written out, five tabs are
   wider than a mini's bar, which hides the last one behind a chevron.
-- **A page's name is a large title under the bar** (`scrollAwayBar`), as « Accueil » is: the tabs
-  leave it no room in the bar, where iOS would send it to an overflow menu.
+- **A tab's own page draws no name**: its tab, in the bar above, already says it. A pushed page's
+  name is a large title under the bar (`scrollAwayBar`): the tabs leave it no room in the bar, where
+  iOS would send it to an overflow menu.
 - **The action a page is opened for stays in the bar** (`keptInBar()`): beside the tabs, a mini and an
   11 inches hold two buttons, and iOS folds the others into the overflow menu.
 - **Copy says « appareil », never « iPhone »**, for the device the app runs on.

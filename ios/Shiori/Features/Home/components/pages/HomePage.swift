@@ -94,8 +94,9 @@ struct HomePage: View {
     var isSideBySide = false
     /// A phone or the folded Duo: the discoveries open the page as a carousel.
     var isCompact = false
-    /// An iPad: the phone's page, its covers and cards larger, under the page's
-    /// name and with the figures at the hero's foot. Comes with `isCompact`.
+    /// An iPad: the phone's page, its covers and cards larger, the hero first
+    /// and the figures at its foot. It draws no name: the tab in the bar above
+    /// says it. Comes with `isCompact`.
     var isTablet = false
     var today: Date = .now
     /// Whether the bar's title and buttons are called for over the hero:
@@ -160,14 +161,7 @@ struct HomePage: View {
         let backdropDrop = isTablet ? figuresHeight + Self.backdropTail : 0
         ScrollView {
             VStack(spacing: 0) {
-                if isTablet, !dashboard.libraryIsEmpty {
-                    HomeHeading(date: today)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 4)
-                        .modifier(PinnedWhilePulled(pull: pull, isOn: showsCarousel))
-                        .zIndex(1)
-                } else if opensOnHero, !dashboard.libraryIsEmpty {
+                if opensOnHero, !isTablet, !dashboard.libraryIsEmpty {
                     // The figures head the page, over the hero's colours,
                     // drawn above the backdrop that runs up under them. Not
                     // before the first book: four zeros greet no one.

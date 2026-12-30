@@ -16,7 +16,8 @@ extension View {
     /// system sets it beside the name rather than under it.
     ///
     /// An iPad holds its tabs in the bar, which leaves the name no room: there
-    /// it is a large title under the bar, which rolls away with the page. The
+    /// it is a large title under the bar, which rolls away with the page. A
+    /// tab's own page draws none, its tab above already says it. The
     /// bar draws none in its place: a name that does not fit takes a row of its
     /// own, blank until the page scrolls.
     ///
@@ -54,14 +55,17 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
         sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
     }
 
+    /// A tab's own page, the one that brings its buttons.
+    private var isTabRoot: Bool { Trailing.self != EmptyView.self }
+
     func body(content: Content) -> some View {
         content
             .scrollCallsBar(bar)
-            .navigationBarTitleDisplayMode(hasTabsInBar ? .large : .inline)
+            .navigationBarTitleDisplayMode(hasTabsInBar && !isTabRoot ? .large : .inline)
             // The bar stays clear over the top of the page, as the TV app's
             // does. Called back further down, its name would sit on a rail's
             // title: the page then blurs under it, never darkened.
-            .scrollBarGround(bar, leavesWhole: Trailing.self != EmptyView.self)
+            .scrollBarGround(bar, leavesWhole: isTabRoot)
             .blankBarTitle()
             .toolbar {
                 if let onClose {
@@ -70,10 +74,12 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
                     }
                 }
                 if hasTabsInBar {
-                    ToolbarItem(placement: .largeTitle) {
-                        lines(name: .largeTitle, subtitle: .body)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 8)
+                    if !isTabRoot {
+                        ToolbarItem(placement: .largeTitle) {
+                            lines(name: .largeTitle, subtitle: .body)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 8)
+                        }
                     }
                 } else {
                     ToolbarItem(placement: .topBarLeading) {
@@ -83,7 +89,7 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
                     }
                     .sharedBackgroundVisibility(.hidden)
                 }
-                if Trailing.self != EmptyView.self {
+                if isTabRoot {
                     ToolbarItem(placement: .topBarTrailing) {
                         ScrollBarItem(bar: bar) {
                             HStack(spacing: 10) { trailing }

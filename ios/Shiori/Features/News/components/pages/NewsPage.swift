@@ -51,6 +51,11 @@ struct NewsPage: View {
     let isLoading: Bool
     let errorMessage: String?
     let onAction: (NewsAction) async -> Void
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// An iPad draws no name over the first rail, whose title would touch the
+    /// bar without some air.
+    private var isTablet: Bool { sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad }
 
     private func heart(_ person: PersonToHeart, _ isHearted: Bool) async {
         await onAction(.heart(person, isHearted))
@@ -90,7 +95,8 @@ struct NewsPage: View {
                 VStack(alignment: .leading, spacing: 30) {
                     shelves
                 }
-                // The first cover's colours run up under the title and fade
+                .padding(.top, isTablet ? 14 : 0)
+                // The first cover's colours run up under the bar and fade
                 // into the page.
                 .background(alignment: .top) {
                     CoverBackdrop(url: backdropCard?.cover.coverURL, fadeHeight: 160, ground: Color(.systemBackground))
