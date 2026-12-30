@@ -27,6 +27,8 @@ struct AuthRoot: View {
     /// reader is in the app.
     @State private var goodreadsFile: GoodreadsFile?
     @Environment(\.scenePhase) private var scenePhase
+    /// The size the reader gave the grids of covers, in the settings.
+    @AppStorage(CoverGridSize.storageKey) private var coverGridSize = CoverGridSize.standard
     /// The library steps still ahead of the account, read when it signs in.
     @State private var librariesPending = false
     /// The launch curtain is gone: a word meant to be seen waits for it.
@@ -66,6 +68,7 @@ struct AuthRoot: View {
         .environment(\.accountAvatar, gate.avatar)
         .environment(\.showAccountAvatar, ShowAccountAvatar { gate.showAvatar($0) })
         .environment(\.communityRatingSource, .named)
+        .environment(\.coverGridSize, coverGridSize)
         .task {
             guard !isShowcase else { return }
             await supportGate.check()

@@ -32,15 +32,16 @@ extension CoverFoot where Content == CoverFootText {
 }
 
 /// The text of a cover's foot: small, on one line, shrunk a little rather than
-/// cut, and grown with the reader's text size.
+/// cut, and grown with the reader's text size and the grid's covers.
 struct CoverFootText: View {
     let text: String
 
     @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 10
+    @Environment(\.coverGridSize) private var gridSize
 
     var body: some View {
         Text(text)
-            .font(.system(size: size, weight: .semibold))
+            .font(.system(size: size * gridSize.footScale, weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
     }

@@ -25,7 +25,7 @@ struct PortraitPickerSheet: View {
     @State private var errorMessage: String?
 
     private static let portraitSize: CGFloat = 92
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 3)
+    @Environment(\.coverGridSize) private var gridSize
 
     var body: some View {
         NavigationStack {
@@ -75,7 +75,7 @@ struct PortraitPickerSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 32)
             } else {
-                LazyVGrid(columns: columns, spacing: 22) {
+                LazyVGrid(columns: gridSize.pickerItems, spacing: 22) {
                     ForEach(offered) { choice in
                         tile(choice)
                     }
@@ -108,7 +108,7 @@ struct PortraitPickerSheet: View {
             picked = choice.url
         } label: {
             VStack(spacing: 8) {
-                AuthorAvatar(initials: initials, portraitURL: choice.url, size: Self.portraitSize)
+                AuthorAvatar(initials: initials, portraitURL: choice.url, size: Self.portraitSize * gridSize.pickerScale)
                     .overlay(alignment: .bottom) {
                         if choice.isCurrent {
                             Text("Actuel")

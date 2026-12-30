@@ -4,6 +4,7 @@ import SwiftUI
 enum SettingsDestination: Hashable {
     case profile
     case notifications
+    case gridSize
     case changelog
 }
 
@@ -39,6 +40,8 @@ struct SettingsHomePage: View {
     let buildNumber: String
     let onAction: (SettingsHomeAction) -> Void
 
+    @Environment(\.coverGridSize) private var gridSize
+
     private var notificationsSubtitle: String {
         switch notifications {
         case .blocked: String(localized: "Désactivées dans les réglages de l'iPhone")
@@ -73,6 +76,11 @@ struct SettingsHomePage: View {
                 }
                 .refusalShake(trigger: audibleOnlyRefusals)
                 .accessibilityIdentifier("settings-audible-only")
+
+                NavigationLink(value: SettingsDestination.gridSize) {
+                    SettingsRow(icon: "square.grid.2x2.fill", title: "Taille des grilles", subtitle: gridSize.label)
+                }
+                .accessibilityIdentifier("settings-grid-size")
             }
 
             Section("Sources") {
