@@ -112,6 +112,20 @@ const decodeDateMap = <T>(raw: string | undefined): Map<string, T> => {
   return new Map(Object.entries(parsed as Record<string, T>))
 }
 
+// The release summaries as last decoded on this instance. Every list screen reads
+// this one document, and it grows with the whole catalogue while it changes a few
+// times a day: the same text is not decoded again. Shared by requests, so never
+// written to: a registration decodes a copy of its own.
+let lastSummariesDecoded:
+  { raw: string; summaries: ReadonlyMap<string, ReleaseSummary> } | undefined
+
+const decodeReleaseSummaries = (raw: string | undefined): ReadonlyMap<string, ReleaseSummary> => {
+  if (!raw) return new Map()
+  if (lastSummariesDecoded?.raw !== raw)
+    lastSummariesDecoded = { raw, summaries: decodeDateMap<ReleaseSummary>(raw) }
+  return lastSummariesDecoded.summaries
+}
+
 const encodeWatchSummaries = (entries: ReadonlyMap<string, WatchSummary>): string =>
   encodeDateMap(entries)
 
@@ -169,7 +183,7 @@ const findAllReleaseSummaries = (): Promise<ReadonlyMap<string, ReleaseSummary> 
     async () => {
       const ref = releaseSummariesDoc()
       const kept = (await ref.get()).data()
-      if (kept) return kept.overflow ? 'unindexed' : decodeDateMap<ReleaseSummary>(kept.entries)
+      if (kept) return kept.overflow ? 'unindexed' : decodeReleaseSummaries(kept.entries)
       const snapshot = await releases()
         .select(
           'checkedAt',
