@@ -11,6 +11,7 @@ import com.polyforms.shiori.shared.Analytics
 import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookLanguage
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.features.series.SeriesApi
 import com.polyforms.shiori.features.series.asDomain
