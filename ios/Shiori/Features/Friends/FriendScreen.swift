@@ -164,7 +164,8 @@ struct FriendScreen: View {
                 isLoading = false
             }
             if friend == nil { cache.forget() } else { saveSnapshot() }
-            CoverImages.prefetch((newStatistics?.years.prefix(2).flatMap { $0.books.compactMap(\.coverURL) }) ?? [])
+            let covers = newStatistics?.years.prefix(2).flatMap { $0.books.compactMap(\.coverURL) } ?? []
+            CoverImages.prefetch(Array(covers.prefix(ReadingYearsGrid.coversPrefetched)))
         } catch {
             guard !isCancellation(error), requested == generation else { return }
             // Over the page already drawn, a failure is reported, never shown.

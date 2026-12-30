@@ -3,6 +3,13 @@ import type { UserId } from '~/domain/shared/types'
 import type { Dismissal, Suggestion, SuggestionQueue } from '~/domain/suggestion/types'
 import { db } from '~/system/firebase'
 import {
+  newLibraryVersion,
+  noteUserCollectionVersion,
+  stampUserCollectionVersionInTransaction,
+} from '~/system/library-version'
+import { evictFromRequestCache } from '~/system/request-cache'
+import { recordLocalUserCollectionWrite } from '~/system/user-collection-cache'
+import {
   compositeId,
   deleteAllOwnedBy,
   genericDataConverter,
@@ -58,6 +65,7 @@ export const dismissFromQueue = async (
   key: string,
   dismissalOf: (suggestion: Suggestion, position: number) => Dismissal,
 ): Promise<Dismissal | undefined> => {
+  const version = newLibraryVersion()
   const dismissed = await transactionally(async (tx) => {
     const ref = queues().doc(userId)
     const queue = (await tx.get(ref)).data()
@@ -73,9 +81,14 @@ export const dismissFromQueue = async (
         suggestions: queue.suggestions.filter((candidate) => candidate.key !== key),
       }),
     )
+    stampUserCollectionVersionInTransaction(userId, 'suggestion-dismissals', version, tx)
     return dismissal
   })
-  // Written outside the helper's own save: the request forgets the dismissal and the list.
+  // Written outside the helper's own save: the request and cross-request caches forget it.
+  if (dismissed) {
+    noteUserCollectionVersion(userId, 'suggestion-dismissals', version)
+    recordLocalUserCollectionWrite('suggestion-dismissals', userId, version)
+  }
   dismissals.forget(userId, key)
   return dismissed
 }
@@ -136,5 +149,8 @@ export const {
 } = dismissals
 
 /** The reader's selection and every "Pas intéressé" they said (account deletion). */
-export const removeAllByUser = (userId: UserId): Promise<void> =>
-  deleteAllOwnedBy(dismissalCollection(), userId, [queues().doc(userId)])
+export const removeAllByUser = async (userId: UserId): Promise<void> => {
+  await deleteAllOwnedBy(dismissalCollection(), userId, [queues().doc(userId)])
+  recordLocalUserCollectionWrite('suggestion-dismissals', userId)
+  evictFromRequestCache(`suggestion-dismissals:all:${userId}`)
+}

@@ -1223,8 +1223,9 @@ const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[
     UserQuery.isAudibleOnly(userId),
   ])
   const today = todayOf(now)
-  return awaited.map((edition) =>
-    viewOf(edition, releases.get(edition.watchKey), today, audibleOnly),
+  return AwaitedEditionQuery.named(
+    userId,
+    awaited.map((edition) => viewOf(edition, releases.get(edition.watchKey), today, audibleOnly)),
   )
 }
 

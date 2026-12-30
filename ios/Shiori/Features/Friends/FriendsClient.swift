@@ -55,7 +55,26 @@ struct FriendSagaShelf: Sendable {
     var volumes: [Book]
     var spine: [Volume] = []
     var catalogedAt: Date?
+    /// The reader's own volumes of it: one the friend lacks opens the
+    /// reader's copy, never a page offering to add it again.
+    var mine: [Book] = []
 }
+
+/// Where a volume the friend lacks leads.
+enum FriendLackingVolume: Identifiable {
+    /// The reader holds it: their own copy.
+    case mine(Book)
+    /// Neither holds it: its page, as a book's own saga row opens it.
+    case unowned(DiscoveryVolume)
+
+    var id: String {
+        switch self {
+        case let .mine(book): "mine-\(book.id)"
+        case let .unowned(volume): "unowned-\(volume.id)"
+        }
+    }
+}
+
 
 extension FriendsClient {
     static let live = FriendsClient(

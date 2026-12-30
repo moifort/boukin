@@ -284,16 +284,18 @@ describe('the projections the feeds read', () => {
       shelve(camille, `noise-${index}`, { title: `Livre ${index}`, authors: ['Auteur'] })
     await inConcurrentFakeRequests([favorites])
 
-    // Découvrir also reads, in one batch, the catalogue of the three authors
-    // it shows, for their faces. `favorites` hits the cached `names` tier
-    // (1 query, 3 friendships); `recommendations` needs the full shelf once,
-    // upgrading the cache so a subsequent `recommendations` reads no book.
-    // Drawn covers check the single shared `chosen-covers/current` index
-    // (one document per request, regardless of how many books are shown).
+    // Découvrir reads the single compact `author-portraits/current` index for
+    // the three authors' faces (1 doc read instead of 3). Warm it once so the
+    // loop measures steady-state reads. `favorites` hits the cached `names`
+    // tier (1 query, 3 friendships); `recommendations` needs the full shelf
+    // once, upgrading the cache so a subsequent `recommendations` reads no
+    // book. Drawn covers check the single shared `chosen-covers/current` index.
+    const { AuthorQuery } = await import('~/domain/author/query')
+    await AuthorQuery.portraitsOf(['warm-1' as never, 'warm-2' as never])
     for (const [feed, faces, expectedQueries, expectedQueried] of [
       [favorites, 0, 1, 3],
-      [recommendations, 3, 2, 3 + 2],
-      [recommendations, 3, 1, 3],
+      [recommendations, 1, 2, 3 + 2],
+      [recommendations, 1, 1, 3],
     ] as const) {
       const before = { docs: fake.docReads, queries: fake.queryReads, queried: fake.queriedDocs }
       await inConcurrentFakeRequests<unknown>([feed])
@@ -333,8 +335,8 @@ describe('the projections the feeds read', () => {
     await inConcurrentFakeRequests([favorites])
 
     // Friendships and lou's saga opinions: both the reader's and lou's
-    // libraries are served from the cross-request cache.
-    expect(fake.queryReads - before).toBe(2)
+    // libraries and series opinions are served from the cross-request caches.
+    expect(fake.queryReads - before).toBe(1)
     expect(fake.data('shared-hearts', lou)?.version).toBe(HEARTS_VERSION)
   })
 

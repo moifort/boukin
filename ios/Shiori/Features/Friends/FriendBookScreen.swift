@@ -30,6 +30,7 @@ struct FriendBookScreen: View {
     @State private var openAuthor: AuthorDestination?
     @State private var openNarrator: NarratorDestination?
     @State private var openVolume: Book?
+    @State private var openLacking: FriendLackingVolume?
     @State private var openFriend: FriendPageDestination?
 
     init(
@@ -98,6 +99,7 @@ struct FriendBookScreen: View {
                     case let .awaitEdition(format): viewModel.awaitEdition(format)
                     case let .wish(format): await viewModel.wish(format)
                     case let .openVolume(volume): openVolume = volume
+                    case let .openLacking(volume): openLacking = viewModel.destination(ofLacking: volume)
                     case .chooseCover: choosesCover = true
                     case .openFriend:
                         openFriend = FriendPageDestination(
@@ -155,6 +157,13 @@ struct FriendBookScreen: View {
                 friendName: friendName,
                 seed: volume
             )
+        }
+        // Added from its page, it opens as the reader's own from then on.
+        .pushesDetail(item: $openLacking, onClose: { _ in Task { await viewModel.loadSagaVolumes() } }) { lacking in
+            switch lacking {
+            case let .mine(book): BookScreen(book: book)
+            case let .unowned(volume): AnnouncedVolumeScreen(saga: volume.saga, volume: volume.volume)
+            }
         }
         .pushesDetail(item: $openFriend) { friend in
             FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)

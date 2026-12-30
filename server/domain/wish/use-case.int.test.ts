@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { UserId } from '~/domain/shared/types'
+import type { WishOrigin } from '~/domain/wish/types'
 import {
   fakeDb,
   type FakeFirestore,
@@ -12,6 +13,7 @@ mock.module('~/system/firebase', () => ({ db: fakeDb }))
 const { WishUseCase } = await import('~/domain/wish/use-case')
 const { BookCommand } = await import('~/domain/book/command')
 const { WishCommand } = await import('~/domain/wish/command')
+const { RecommendationComment } = await import('~/domain/book/primitives')
 const { AuthorName, BookTitle, PersonName } = await import('~/domain/shared/primitives')
 
 const bob = 'bob' as UserId
@@ -200,6 +202,41 @@ describe('a story the library comes to hold', () => {
     const book = await BookCommand.add(bob, { title: BookTitle('Piranesi'), authors: clarke })
 
     expect(book.recommendation).toBeUndefined()
+  })
+
+  test('a book arrives recommended by whom the reader recorded on its wish, their words with it', async () => {
+    const marie = {
+      recommenderName: PersonName('Marie'),
+      comment: RecommendationComment('Lis-le cet été.'),
+    }
+    await wish('Piranesi', new Date('2026-11-01'))
+    const [wished] = await WishUseCase.wishes(bob, 'fr')
+    if (!wished) throw new Error('expected the wish')
+    await WishCommand.recommend(bob, wished.id, marie)
+    await wish('Piranesi', new Date('2026-11-02'))
+
+    const book = await BookCommand.add(bob, { title: BookTitle('Piranesi'), authors: clarke })
+
+    expect(book.recommendation).toEqual(marie)
+  })
+
+  test('words recorded with no name keep the friend’s, and never take an award’s', async () => {
+    const comment = RecommendationComment('Lis-le cet été.')
+    const book = (title: string) => ({ title: BookTitle(title), authors: clarke })
+    const recorded = async (title: string, origin: WishOrigin) => {
+      const wished = await WishUseCase.wish(bob, { ...book(title), format: 'book' }, origin)
+      if (typeof wished === 'string') throw new Error(wished)
+      await WishCommand.recommend(bob, wished.id, { comment })
+      return (await BookCommand.add(bob, book(title))).recommendation
+    }
+
+    expect(await recorded('Piranesi', { kind: 'friend', label: 'Guillaume' })).toEqual({
+      recommenderName: PersonName('Guillaume'),
+      comment,
+    })
+    expect(await recorded('Jonathan Strange', { kind: 'award', label: 'Hugo 2005' })).toEqual({
+      comment,
+    })
   })
 
   test('the reader’s own word on who recommended it is kept', async () => {

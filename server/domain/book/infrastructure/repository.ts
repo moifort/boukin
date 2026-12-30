@@ -48,6 +48,7 @@ import {
   newLibraryVersion,
   newWritingLibraryVersion,
   readLibraryVersion,
+  readUserDoc,
   stampLibraryVersion,
   stampLibraryVersionInTransaction,
   userDocRef,
@@ -450,6 +451,59 @@ export const findCopiesByTitle = async (
  *  by code point rather than by locale.
  *
  *  Each filter combination needs its composite index (firestore.indexes.json). */
+/** Return the reader's shelf from the in-memory library cache or fresh
+ *  one-document snapshot without falling back to a full collection scan.
+ *  Used by `libraryPage` so default/status/format pagination pays 0 query reads
+ *  when warm (or 1 snapshot doc read when cold) instead of scanning `limit + 1`
+ *  book documents on every load, while falling back to the indexed cursor query
+ *  whenever no warm cache or snapshot exists. */
+export const findCachedShelfByUser = async (
+  userId: UserId,
+  checkSnapshot = true,
+): Promise<ShelfBook[] | undefined> => {
+  if (hasActiveWriteSession(userId)) return undefined
+  if (isInRequestCache(allCacheKey(userId)) || isJoinableInFlight(allCacheKey(userId)))
+    return findAllByUser(userId)
+  if (isInRequestCache(shelfCacheKey(userId)) || isJoinableInFlight(shelfCacheKey(userId)))
+    return findShelfByUser(userId)
+
+  const markNoSynopsis = (rows: ShelfBook[]): ShelfBook[] => {
+    const withoutSynopsis = readWithoutSynopsis(userId)
+    for (const book of rows) if (!seenCopies(userId).has(book.id)) withoutSynopsis.add(book.id)
+    return rows
+  }
+
+  const cached = peekCachedLibrary(userId)
+  if (cached && cached.tier !== 'names') {
+    const version = await readLibraryVersion(userId)
+    if (isWritingLibraryVersion(version)) {
+      evictCachedLibrary(userId)
+      forgetLastWrittenVersion(userId)
+      return undefined
+    }
+    const hit = readCachedLibrary(userId, 'shelf', version)
+    if (hit) return markNoSynopsis(hit)
+  }
+
+  if (!checkSnapshot && !isUserDocInRequestCache(userId)) return undefined
+  const userDoc = await readUserDoc(userId)
+  const version = userDoc?.libraryVersion
+  if (
+    version === undefined ||
+    isWritingLibraryVersion(version) ||
+    userDoc?.librarySnapshotVersion !== version
+  )
+    return undefined
+
+  const epochBefore = writeEpochOf(userId)
+  const kept = await findLibrarySnapshot(userId, version, SHELF_FIELDS_MARK)
+  if (!kept) return undefined
+  if (writeEpochOf(userId) === epochBefore && !hasActiveWriteSession(userId)) {
+    storeCachedLibrary(userId, { tier: 'shelf', version, books: kept })
+  }
+  return markNoSynopsis(kept)
+}
+
 export const findShelfPage = async (
   userId: UserId,
   view: { statuses?: readonly ReadingStatus[]; format?: BookFormat },

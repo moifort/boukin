@@ -115,18 +115,17 @@ describe('influencer', () => {
     expect(result.data?.influencer).toBeNull()
   })
 
-  // The sighting, the heart, the reader's profile for their language, the books
-  // by an equality on their recommender, and the wishes — the awaited editions
-  // come from the warm cache, and never the library, for a reader whose wishlist
-  // holds none of theirs.
-  test('reads three documents and two queries', async () => {
+  // The sighting, the heart, the reader's profile for their language, and the
+  // books by an equality on their recommender — both wishes and awaited
+  // editions come from their warm caches, and never the library.
+  test('reads three documents and one query', async () => {
     await addRecommended('Dune', '@lecturesdelea')
 
     startFakeRequest()
     const before = { docs: fake.docReads, queries: fake.queryReads }
     await execute('{ influencer(name: "@lecturesdelea") { handle toRead { title } } }')
 
-    expect(fake.queryReads - before.queries).toBe(2)
+    expect(fake.queryReads - before.queries).toBe(1)
     expect(fake.docReads - before.docs).toBe(3)
   })
 

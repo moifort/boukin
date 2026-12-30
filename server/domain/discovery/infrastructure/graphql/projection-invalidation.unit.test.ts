@@ -82,6 +82,7 @@ const REDRAW_DISCOVERY = [
   'seekGoodreadsCovers',
   'setAudibleOnly',
   'setAuthorFavorite',
+  'setAwaitedEditionRecommendation',
   'setBookFavorite',
   'setBookHidden',
   'setBookNote',

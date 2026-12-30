@@ -22,7 +22,9 @@ data class SeriesFriend(val id: String, val name: String)
 interface SeriesClient {
     suspend fun screen(id: String, proposal: SeriesProposal?): SeriesScreenData
     suspend fun catalogue(id: String, proposal: SeriesProposal?): BookSeries?
-    suspend fun friendScreen(friendId: String, seriesId: String): Pair<BookSeries?, FriendSaga?>
+
+    /** A saga opened from a friend's shelf: the catalogue, where they stand, and the reader's own volumes of it. */
+    suspend fun friendScreen(friendId: String, seriesId: String): Triple<BookSeries?, FriendSaga?, List<Book>>
     suspend fun releases(seriesId: String): SagaReleases
     suspend fun lookUpReleases(seriesId: String): SagaReleases
     suspend fun rate(seriesId: String, stars: Double): SeriesOpinion

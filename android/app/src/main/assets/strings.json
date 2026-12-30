@@ -4304,12 +4304,6 @@
  "en cours %@": {
   "en": "reading %@"
  },
- "et %lld autres": {
-  "en": "and %lld more"
- },
- "et 1 autre": {
-  "en": "and 1 more"
- },
  "favoris": {
   "en": "favourites"
  },

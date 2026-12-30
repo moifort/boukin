@@ -7,6 +7,9 @@ struct DiscoverClient: Sendable {
     var discovery: @Sendable (ReleaseFormat) async throws -> DiscoveryPage
     var awaited: @Sendable (ReleaseFormat) async throws -> [AwaitedEdition]
     var stopAwaiting: @Sendable (_ editionId: String) async throws -> Void
+    /// Who recommended an edition awaited and what they said of it; nil
+    /// forgets them.
+    var setRecommendation: @Sendable (_ editionId: String, BookRecommendation?) async throws -> AwaitedEdition
     /// Awaits a book not in the library, and answers with the edition the
     /// server now watches.
     var awaitEdition: @Sendable (BookDraft, ReleaseFormat, Wish.Origin) async throws -> AwaitedEdition
@@ -52,6 +55,7 @@ extension DiscoverClient {
         discovery: { try await DiscoverAPI.discovery(format: $0) },
         awaited: { try await AwaitedAPI.awaited(format: $0) },
         stopAwaiting: { try await AwaitedAPI.stop(id: $0) },
+        setRecommendation: { try await AwaitedAPI.setRecommendation(id: $0, recommendation: $1) },
         awaitEdition: { try await AwaitedAPI.awaitScanned($0, format: $1, origin: $2) },
         editionOffer: { try await AwaitedAPI.offer(draft: $0) },
         dismissSuggestion: { try await SuggestionsAPI.dismiss(id: $0, reason: $1) },
@@ -79,6 +83,12 @@ extension DiscoverClient {
         discovery: { DiscoveryFeed.preview.page($0) },
         awaited: { DiscoveryFeed.preview.awaited[$0] ?? [] },
         stopAwaiting: { _ in },
+        setRecommendation: { _, recommendation in
+            var edition = AwaitedEdition.preview
+            edition.recommendation = recommendation
+            edition.recommendedBy = recommendation?.recommenderName
+            return edition
+        },
         awaitEdition: { draft, format, _ in .pending(format: format, of: draft) },
         editionOffer: { draft in EditionOffer(formats: draft.format == .audiobook ? [] : [.audiobook]) },
         dismissSuggestion: { _, _ in },

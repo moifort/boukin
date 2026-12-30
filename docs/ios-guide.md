@@ -558,6 +558,9 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   in place (Découvrir's favourite authors and narrators while none has a heart: portraits to
   heart, `MissingFavoriteShelf`). The server says when and whom, never the emptiness alone, and
   the card stays until the next visit once used.
+- **A cover always opens its own book**, held or not, in a saga's row and on its screen, a
+  friend's included; only the row's title opens the saga. A volume a friend lacks opens the
+  reader's own copy when they hold it, else the page of a book not in the library.
 - **Icons beside a title and description sit at the top** (`HStack(alignment: .top)`), never
   centred.
 - **No hint text under sections** — no `footer:` caption explaining a picker. A message that

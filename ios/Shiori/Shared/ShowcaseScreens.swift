@@ -523,7 +523,7 @@ extension Showcase {
         let byYear = Dictionary(grouping: read) { calendar.component(.year, from: $0.finishedAt!) }
         return byYear.keys.sorted(by: >).map { year in
             let books = byYear[year] ?? []
-            return ReadingYear(year: year, count: books.count, books: Array(books.prefix(63)))
+            return ReadingYear(year: year, count: books.count, books: books)
         }
     }
 

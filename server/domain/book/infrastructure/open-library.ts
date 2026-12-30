@@ -6,8 +6,8 @@ import {
   probeOpenLibraryImage,
   searchOpenLibrary,
 } from '~/system/open-library'
-import { isTimeout, USER_AGENT } from '~/utils/fetch'
-import { hasTimedOut, rememberTimeout } from '~/utils/timed-out-sources'
+import { isThrottled, isTimeout, USER_AGENT } from '~/utils/fetch'
+import { hasTimedOut, rememberThrottling, rememberTimeout } from '~/utils/timed-out-sources'
 
 const logger = createLogger('open-library')
 
@@ -111,7 +111,10 @@ export const openLibraryIsbnsOf = async (book: PrintedBook): Promise<string[]> =
     if (isTimeout(error)) {
       rememberTimeout('open-library-search')
       logger.info('Open Library ISBN search timed out', { typed: { title: book.title } })
-    } else logger.warn('Open Library ISBN search failed', { error, typed: { title: book.title } })
+    } else {
+      if (isThrottled(error)) rememberThrottling('open-library-search')
+      logger.warn('Open Library ISBN search failed', { error, typed: { title: book.title } })
+    }
     return []
   }
 }
@@ -178,7 +181,10 @@ export const openLibraryWorksOf = async (book: PrintedBook): Promise<OpenLibrary
     if (isTimeout(error)) {
       rememberTimeout('open-library-search')
       logger.info('Open Library work search timed out', { typed: { title: book.title } })
-    } else logger.warn('Open Library work search failed', { error, typed: { title: book.title } })
+    } else {
+      if (isThrottled(error)) rememberThrottling('open-library-search')
+      logger.warn('Open Library work search failed', { error, typed: { title: book.title } })
+    }
     return []
   }
 }

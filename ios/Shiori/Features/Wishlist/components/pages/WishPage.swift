@@ -19,6 +19,8 @@ struct WishPage: View {
     let onRemove: () async -> Void
     /// Another cover picked for the book, for every reader.
     var onChooseCover: (() -> Void)? = nil
+    /// Who recommended it, and what they said of it.
+    var onEditRecommendation: (() -> Void)? = nil
     /// Its saga's volumes, this book in its place; empty draws no row.
     var sagaVolumes: [SeriesStripItem] = []
     /// The saga's catalogue is being built: covers wait in the row.
@@ -62,7 +64,9 @@ struct WishPage: View {
             onOpenVolume: onOpenSagaVolume,
             onOpenLacking: onOpenSagaLacking,
             onChooseCover: onChooseCover,
+            onEditRecommendation: onEditRecommendation,
             recommendedBy: wish.recommendedBy,
+            recommendationComment: wish.recommendation?.comment,
             recommenderAvatar: recommenderAvatar,
             recommenderPortrait: recommenderPortrait,
             onOpenRecommender: wish.recommender.flatMap { recommender in

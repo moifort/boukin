@@ -81,6 +81,33 @@ describe('the flows', () => {
     },
   )
 
+  // The next journey may start with a "back", which closes an app still opening and uncovers
+  // whatever lies under it, the owner's own Boukin included.
+  test('no journey ends on a launch it does not wait for', () => {
+    const last = (file: string) => everyCommand(parse(file).commands.slice(-1)).at(-1)?.name
+    const unwaited = files.filter((file) => dirname(file) === FLOWS && last(file) === 'launchApp')
+    expect(unwaited.map((file) => relative(FLOWS, file))).toEqual([])
+  })
+
+  // One red journey must not leave its book behind and turn the next ones red.
+  test('every journey that scans Bel-Ami puts it away however it ends', () => {
+    const calls = (commands: Command[] = []) =>
+      everyCommand(commands).flatMap((command) => calledBy(command) ?? [])
+    const scans = files.filter((file) => {
+      const { commands } = parse(file)
+      const picksPhoto = everyCommand(commands).some(({ value }) => value === 'Choisir une photo')
+      return (
+        dirname(file) === FLOWS &&
+        (picksPhoto || calls(commands).includes('common/scan-bel-ami.yaml'))
+      )
+    })
+    expect(scans.length).toBeGreaterThan(0)
+    const leftBehind = scans.filter(
+      (file) => !calls(parse(file).header.onFlowComplete).includes('common/forget-bel-ami.yaml'),
+    )
+    expect(leftBehind.map((file) => relative(FLOWS, file))).toEqual([])
+  })
+
   test('every journey is in the order once, and the order names nothing else', () => {
     const config = Bun.YAML.parse(readFileSync(join(FLOWS, 'config.yaml'), 'utf8')) as {
       executionOrder: { flowsOrder: string[] }

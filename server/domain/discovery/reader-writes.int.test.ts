@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import type { AwaitedEdition } from '~/domain/awaited-edition/types'
 import type { UserId } from '~/domain/shared/types'
 import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
@@ -97,6 +98,10 @@ describe('the library remembered for a reader', () => {
 })
 
 describe('the alert of an awaited edition', () => {
+  const inEnglish = (stored: AwaitedEdition): AwaitedEdition => ({
+    ...stored,
+    source: { ...stored.source, language: 'en' as never },
+  })
   const awaited = {
     id: 'reader-1~edition',
     userId: reader,
@@ -125,7 +130,7 @@ describe('the alert of an awaited edition', () => {
   test('stays when a catalogue corrects the language of its book afterwards', async () => {
     fake.seed('awaited-editions', awaited.id, { ...awaited, notifiedAt: now })
 
-    await AwaitedEditionCommand.correctSourceLanguage(awaited as never, 'en' as never)
+    await AwaitedEditionCommand.revise(awaited as never, inEnglish)
 
     expect(fake.data('awaited-editions', awaited.id)).toMatchObject({
       source: { title: 'Le Nom du vent', language: 'en' },
@@ -134,9 +139,7 @@ describe('the alert of an awaited edition', () => {
   })
 
   test('is not brought back by that correction either, once no longer awaited', async () => {
-    expect(
-      await AwaitedEditionCommand.correctSourceLanguage(awaited as never, 'en' as never),
-    ).toBeUndefined()
+    expect(await AwaitedEditionCommand.revise(awaited as never, inEnglish)).toBeUndefined()
 
     expect(fake.data('awaited-editions', awaited.id)).toBeNull()
   })

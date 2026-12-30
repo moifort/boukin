@@ -13,7 +13,8 @@ final class AwaitedEditionViewModel {
         describer = ReleaseDescriber(release: edition.release) { try await client.describe(item) }
     }
 
-    let edition: AwaitedEdition
+    /// Its recommendation is replaced once the reader says who gave it.
+    private(set) var edition: AwaitedEdition
     private let client: DiscoverClient
     private let describer: ReleaseDescriber
 
@@ -103,6 +104,22 @@ final class AwaitedEditionViewModel {
         } catch {
             refusals += 1
             actionError = reportError(error)
+        }
+    }
+
+    /// Records who recommended it; nil forgets them. Answers nil once saved,
+    /// or what the sheet, which stays open, says of the failure. The rest of
+    /// the page stays as described.
+    func setRecommendation(_ recommendation: BookRecommendation?) async -> String? {
+        do {
+            let updated = try await client.setRecommendation(edition.id, recommendation)
+            withAnimation(.smooth) {
+                edition.recommendation = updated.recommendation
+                edition.recommendedBy = updated.recommendedBy
+            }
+            return nil
+        } catch {
+            return reportError(error)
         }
     }
 

@@ -156,6 +156,7 @@ private struct GeneratingPillHost: ViewModifier {
             .overlay(alignment: .bottom) {
                 GeneratingPill(stage: stage, label: label)
                     .padding(.bottom, bottomPadding)
+                    .animation(.smooth, value: bottomPadding)
                     .allowsHitTesting(false)
             }
             .onChange(of: isGenerating, initial: true) { _, isOn in

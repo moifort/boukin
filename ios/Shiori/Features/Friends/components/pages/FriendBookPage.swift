@@ -23,6 +23,8 @@ enum FriendBookAction {
     case wish(ReleaseFormat)
     /// Another volume of the saga, as the friend holds it.
     case openVolume(Book)
+    /// A volume of the saga the friend lacks, opened on its own page.
+    case openLacking(DiscoveredVolume)
     /// "Couverture" in the "…": another cover for the edition, for every
     /// reader; the friend's own copy keeps theirs.
     case chooseCover
@@ -362,7 +364,7 @@ struct FriendBookPage: View {
 
     /// The saga under its own name, every volume of it as its screen lists
     /// them, the friend's in place and this one ringed; the book alone until
-    /// they come. A volume the friend lacks opens the saga.
+    /// they come. A volume the friend lacks opens its own page.
     @ViewBuilder private var series: some View {
         if let membership = book.series {
             SeriesVolumesRow(
@@ -374,7 +376,8 @@ struct FriendBookPage: View {
                     : [.owned(book)],
                 currentId: book.id,
                 onOpenSeries: { Task { await onAction(.openSeries) } },
-                onOpenVolume: { volume in Task { await onAction(.openVolume(volume)) } }
+                onOpenVolume: { volume in Task { await onAction(.openVolume(volume)) } },
+                onOpenLacking: { volume in Task { await onAction(.openLacking(volume)) } }
             )
         }
     }

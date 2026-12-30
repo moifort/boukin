@@ -181,17 +181,16 @@ export namespace AuthorUseCase {
     return shelvedAuthorsOf(books, opinions)
   }
 
-  /** These authors with their portraits, the catalogues read in one getAll:
-   *  only the rows about to be drawn should be passed. */
+  /** These authors with their portraits, served from the single compact
+   *  `author-portraits/current` index (1 read regardless of list length). */
   export const withPortraits = async (
     authors: readonly ShelvedAuthor<Book>[],
     userId?: UserId,
   ): Promise<FollowedAuthor[]> => {
-    const [catalogues, hearted] = await Promise.all([
-      AuthorQuery.byKeys(authors.map((author) => author.key)),
+    const [portraits, hearted] = await Promise.all([
+      AuthorQuery.portraitsOf(authors.map((author) => author.key)),
       userId ? AuthorQuery.favoriteKeys(userId) : new Set<AuthorKey>(),
     ])
-    const portraits = new Map(catalogues.map((catalogue) => [catalogue.key, catalogue.portraitUrl]))
     return authors.map((author) => ({
       ...author,
       portraitUrl: portraits.get(author.key),

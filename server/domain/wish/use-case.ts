@@ -1,15 +1,22 @@
+import { recommendationLeftBy as recommendationLeftByAwaited } from '~/domain/awaited-edition/business-rules'
+import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
+import type { AwaitedEdition } from '~/domain/awaited-edition/types'
+import { completedRecommendation } from '~/domain/book/business-rules'
 import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
-import type { RecommenderKey } from '~/domain/book/types'
+import type { Recommendation, RecommenderKey } from '~/domain/book/types'
 import { keptDescriptionOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { Language } from '~/domain/shared/language'
+import { PersonName } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
+import { UserQuery } from '~/domain/user/query'
 import {
   accountBehind,
   isHeld,
+  namedBy,
   newestFirst,
   releaseIdentityOf,
   releaseShownOf,
@@ -22,16 +29,31 @@ import type { Wish, WishedBook, WishId, WishOrigin } from '~/domain/wish/types'
 
 export type WishOutcome = Wish | 'in-library'
 
+/** What an edition awaited leaves to its book, now wished for: the friend it
+ *  was awaited at is named, unless the wish is made at theirs. */
+const leftByAwaited = async (awaited: AwaitedEdition, userId: UserId, origin: WishOrigin) => {
+  const friendId = awaited.source.ownerId
+  const isFriendGone = friendId !== userId && friendId !== origin.friendId
+  const name = isFriendGone ? (await UserQuery.namesOf([friendId])).get(friendId) : undefined
+  return recommendationLeftByAwaited(awaited, name ? PersonName(name) : undefined, {
+    ownerId: origin.friendId ?? userId,
+    name: namedBy(origin),
+  })
+}
+
 export namespace WishUseCase {
   /** Wish for a book the reader came across — a friend's, a discovery, a
    *  scan. Wishing for it twice keeps the one wish, brought to the top and
    *  credited to where it came from the second time, in the format then
-   *  wished for. A story the library holds already is not wished for. */
+   *  wished for. Who recommended it, as the reader wrote it here or on an
+   *  edition of it they await, is kept. A story the library holds already is
+   *  not wished for. */
   export const wish = async (
     userId: UserId,
     book: WishedBook,
     origin: WishOrigin,
     now = new Date(),
+    given?: Recommendation,
   ): Promise<WishOutcome> => {
     const [shelfKeys, all] = await Promise.all([
       BookQuery.shelfKeys(userId),
@@ -40,8 +62,23 @@ export namespace WishUseCase {
     if (isHeld(book, shelfKeys)) return 'in-library'
     const id = wishIdOf(userId, book)
     const known = all.find((wish) => wish.id === id)
-    if (known) return WishCommand.save(rewishedOf(known, book, origin, now))
-    return WishCommand.save({ ...book, id, userId, origin, wishedAt: now })
+    const awaited = await AwaitedEditionQuery.recommendedBehind(userId, book)
+    const recommendation = completedRecommendation(
+      given,
+      awaited && (await leftByAwaited(awaited, userId, origin)),
+    )
+    if (known)
+      return WishCommand.revise(known, (wish) =>
+        rewishedOf(wish, book, origin, now, recommendation),
+      )
+    return WishCommand.save({
+      ...book,
+      id,
+      userId,
+      origin,
+      ...(recommendation ? { recommendation } : {}),
+      wishedAt: now,
+    })
   }
 
   /** Drop a wish. False when the reader has none by that id. */

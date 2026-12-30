@@ -9,9 +9,10 @@ struct SeriesClient: Sendable {
     var screen: @Sendable (_ id: String, SeriesProposal?) async throws -> SeriesScreenData
     /// The catalogue the AI builds for a saga the screen found awaiting one.
     var catalogue: @Sendable (_ id: String, SeriesProposal?) async throws -> BookSeries?
-    /// A saga opened from a friend's shelf: the catalogue, and where they stand.
+    /// A saga opened from a friend's shelf: the catalogue, where they stand, and
+    /// the reader's own volumes of it.
     var friendScreen: @Sendable (_ friendId: String, _ seriesId: String)
-        async throws -> (series: BookSeries?, saga: FriendSaga?)
+        async throws -> (series: BookSeries?, saga: FriendSaga?, mine: [Book])
     var releases: @Sendable (_ seriesId: String) async throws -> SagaReleases
     /// Looks the saga up on the web in an edition nobody watched yet.
     var lookUpReleases: @Sendable (_ seriesId: String) async throws -> SagaReleases

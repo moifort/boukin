@@ -9,6 +9,7 @@ import type {
   Genre,
   Isbn13,
   Publisher,
+  Recommendation,
 } from '~/domain/book/types'
 import type { ReleaseFormat, Seller } from '~/domain/discovery/types'
 import type { Release } from '~/domain/release/types'
@@ -77,6 +78,11 @@ export type AwaitedEdition = {
   language: BookLanguage
   source: AwaitedSource
   watchKey: string
+  /** Who recommended the book, and what they said of it: as the reader
+   *  recorded them on its page, or on their own copy it was awaited from. It
+   *  comes before whom the source names, outlives every await made again, and
+   *  the book takes it on arrival. Private. */
+  recommendation?: Recommendation
   awaitedAt: Date
   /** Where a book on no shelf was awaited from — Découvrir, an award, an
    *  author's news, a scan — as a wish names where it came from. Absent for
@@ -133,10 +139,10 @@ export type AwaitedEditionView = AwaitedEdition & {
   /** When it became one the reader could have, once out: see
    *  `availableSinceOf`. Absent while it is not out. */
   availableSince?: Date
-  /** Who recommended it: the first name of the friend whose book it was
-   *  awaited from, else whom the scan's review named. Absent for one awaited
-   *  from the reader's own shelf or a scan that named nobody, and for a friend
-   *  with no profile. */
+  /** Whom the place it was awaited from names: the first name of the friend
+   *  whose book it is, else whom the scan's review named, as the reader
+   *  corrected them. Whom the reader recorded otherwise is in
+   *  `recommendation`, which comes first. Absent when nobody is named. */
   recommendedBy?: string
 }
 

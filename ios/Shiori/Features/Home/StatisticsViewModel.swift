@@ -60,7 +60,7 @@ final class StatisticsViewModel {
             // The years the page opens on, up to « Voir plus »: the wall and
             // the first rows. Never every cover ever read.
             let shown = Array(fetched.prefix(ReadingYearsGrid.shownCount(of: fetched, pages: 1)))
-            CoverImages.prefetch(shown.flatMap { $0.books.compactMap(\.coverURL) })
+            CoverImages.prefetch(Array(shown.flatMap { $0.books.compactMap(\.coverURL) }.prefix(ReadingYearsGrid.coversPrefetched)))
             if let yearsCache { Task.detached { yearsCache.write(shown) } }
         } catch {
             guard !isCancellation(error) else { return }

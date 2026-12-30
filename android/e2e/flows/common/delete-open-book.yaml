@@ -17,3 +17,4 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     notVisible: "Supprimer ce livre ?"
     timeout: 15000
+- evalScript: ${output.holdsBelAmi = false}

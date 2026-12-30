@@ -10,6 +10,7 @@ import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.SagaDiscovery
 import com.polyforms.shiori.features.discover.SagaReleases
 import com.polyforms.shiori.features.discover.SagaReleasesCache
+import com.polyforms.shiori.features.series.components.pages.folded
 import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.ApiError
 import com.polyforms.shiori.shared.Book
@@ -25,6 +26,7 @@ import com.polyforms.shiori.shared.SeriesOpinion
 import com.polyforms.shiori.shared.SnapshotCache
 import com.polyforms.shiori.shared.Volume
 import com.polyforms.shiori.shared.VolumeKind
+import com.polyforms.shiori.shared.copyOf
 import com.polyforms.shiori.shared.datedUpTo
 import com.polyforms.shiori.shared.isCancellation
 import com.polyforms.shiori.shared.reportError
@@ -45,7 +47,14 @@ class SeriesViewModel(
     caching: Boolean = true,
 ) {
     @Serializable
-    data class Snapshot(val series: BookSeries?, val owned: List<Book>, val opinion: SeriesOpinion?, val releases: SagaReleases?)
+    data class Snapshot(
+        val series: BookSeries?,
+        val owned: List<Book>,
+        val opinion: SeriesOpinion?,
+        val releases: SagaReleases?,
+        /** Defaulted so the snapshots written before it still decode. */
+        val mine: List<Book> = emptyList(),
+    )
 
     private val cache = if (caching) SnapshotCache("series-$seriesId${friend?.let { "-friend-${it.id}" } ?: ""}", 1, Snapshot.serializer()) else null
 
@@ -53,6 +62,12 @@ class SeriesViewModel(
         private set
     var owned by mutableStateOf<List<Book>>(emptyList())
         private set
+
+    /** The reader's own volumes, on a friend's shelf: a volume the friend lacks opens the reader's copy when they hold it. */
+    private var mine by mutableStateOf<List<Book>>(emptyList())
+
+    /** What the reader holds of the saga, on whichever shelf it was opened. */
+    private val held: List<Book> get() = if (friend == null) owned else mine
     var opinion by mutableStateOf<SeriesOpinion?>(null)
         private set
     var isLoading by mutableStateOf(true)
@@ -78,13 +93,14 @@ class SeriesViewModel(
             owned = it.owned
             opinion = it.opinion
             releases = it.releases
+            mine = it.mine
         }
     }
 
     private fun keepSnapshot() {
         val cache = cache ?: return
         if (series == null && owned.isEmpty()) return
-        val snapshot = Snapshot(series, owned, opinion, releases)
+        val snapshot = Snapshot(series, owned, opinion, releases, mine)
         scope.launch(Dispatchers.IO) { cache.write(snapshot) }
     }
 
@@ -164,7 +180,8 @@ class SeriesViewModel(
 
     private suspend fun loadFriendShelf(friend: SeriesFriend) {
         try {
-            val (catalogue, saga) = client.friendScreen(friend.id, seriesId)
+            val (catalogue, saga, own) = client.friendScreen(friend.id, seriesId)
+            mine = own
             series = catalogue
             owned = saga?.volumes.orEmpty()
             opinion = saga?.let { SeriesOpinion(seriesId, it.rating, it.favorite) }
@@ -310,21 +327,37 @@ class SeriesViewModel(
             if (chosen == BookFormat.AUDIOBOOK && volume.kind == VolumeKind.MAIN && number != null) {
                 val heard = addHeard(number, status, hidden)
                 if (heard != null) {
-                    owned = owned + heard
+                    took(heard)
                     return null
                 }
             }
-            val media = owned.firstOrNull { it.format != BookFormat.AUDIOBOOK }?.media?.ifEmpty { null } ?: listOf(BookMedium.PRINT)
+            // A saga read on the Kindle goes on being read there.
+            val media = held.firstOrNull { it.format != BookFormat.AUDIOBOOK }?.media?.ifEmpty { null } ?: listOf(BookMedium.PRINT)
             val membership = SeriesMembership(seriesId, series?.name ?: owned.firstOrNull()?.series?.name ?: volume.title, volume.number, volume.kind)
             val draft = BookDraft(title = volume.title, authors = listOf(author), format = chosen, media = media, series = membership, language = language, status = status, hidden = hidden)
             val lookUp = if (series?.isProvisional == true) null else BookAddition.LookUp.Volume(volume.title, author, membership, chosen, media, language)
-            owned = owned + client.addBook(draft, lookUp)
+            took(client.addBook(draft, lookUp))
             return null
         } catch (error: Exception) {
             return reportError(error).also { errorMessage = it }
         } finally {
             addingTitle = null
         }
+    }
+
+    /** A volume just added joins the reader's: the ones listed, or on a friend's shelf, whose list is the friend's, the ones kept beside it. */
+    private fun took(book: Book) {
+        if (friend == null) owned = owned + book else mine = mine + book
+        keepSnapshot()
+    }
+
+    /** The reader's own copy of a volume the friend lacks. Null on the reader's own saga, where what they hold is listed as such. */
+    fun copyOf(volume: DiscoveredVolume): Book? = mine.copyOf(volume, heard = takenFormat == BookFormat.AUDIOBOOK)
+
+    /** By title too: readers file an annex under another kind than the catalogue's, as the saga's page places them. */
+    fun copyOf(annex: Volume): Book? = mine.firstOrNull { book ->
+        (book.format == BookFormat.AUDIOBOOK) == (takenFormat == BookFormat.AUDIOBOOK) &&
+            (annex.matches(book) || (book.series?.isAnnex == true && folded(book.title) == folded(annex.title)))
     }
 
     private suspend fun addHeard(number: Int, status: ReadingStatus, hidden: Boolean): Book? {
@@ -380,7 +413,6 @@ class SeriesViewModel(
     val announcedSaga: SagaDiscovery?
         get() {
             val series = series ?: return null
-            val language = language ?: return null
             val followed = FollowedSeries(
                 seriesId = seriesId,
                 name = series.name,
@@ -389,7 +421,7 @@ class SeriesViewModel(
                 language = language,
                 state = null,
                 genre = owned.firstOrNull()?.genre,
-                ownedCount = owned.size,
+                ownedCount = held.size,
                 openedFormat = takenFormat,
             )
             return SagaDiscovery(followed, releases ?: SagaReleases(true, null))

@@ -1,10 +1,27 @@
 import type { CollectionReference, DocumentData, WriteBatch } from 'firebase-admin/firestore'
+import type { UserId } from '~/domain/shared/types'
+import { db } from '~/system/firebase'
+import {
+  enlistUserCollectionVersionStamp,
+  isUserDocInRequestCache,
+  newLibraryVersion,
+  noteUserCollectionVersion,
+  readUserCollectionVersion,
+} from '~/system/library-version'
 import {
   evictFromRequestCache,
   isInRequestCache,
   memoizedPerRequest,
   rememberInRequestCache,
 } from '~/system/request-cache'
+import {
+  lastWrittenUserCollectionVersionOf,
+  peekCachedUserCollection,
+  readCachedUserCollection,
+  recordLocalUserCollectionWrite,
+  storeCachedUserCollection,
+  userCollectionWriteEpochOf,
+} from '~/system/user-collection-cache'
 import {
   compositeId,
   deleteAllOwnedBy,
@@ -155,9 +172,37 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
     return [...byKey.values()]
   }
 
+  const readAllCached = async (userId: T['userId']): Promise<T[]> => {
+    if (!cacheTag) return readAll(userId)
+    const uid = userId as UserId
+    const scanAt = async (version: string | undefined): Promise<T[]> => {
+      const epochBefore = userCollectionWriteEpochOf(cacheTag, uid)
+      const scanned = await readAll(userId)
+      if (userCollectionWriteEpochOf(cacheTag, uid) === epochBefore) {
+        storeCachedUserCollection(cacheTag, uid, version, scanned)
+      }
+      return scanned
+    }
+    const peeked = peekCachedUserCollection(cacheTag, uid)
+    if (peeked && (isUserDocInRequestCache(uid) || peeked.count >= 2)) {
+      const version = await readUserCollectionVersion(uid, cacheTag)
+      const hit = readCachedUserCollection<T>(cacheTag, uid, version)
+      if (hit) return hit
+      return scanAt(version)
+    }
+    if (isUserDocInRequestCache(uid)) {
+      return scanAt(await readUserCollectionVersion(uid, cacheTag))
+    }
+    const localVersion = lastWrittenUserCollectionVersionOf(cacheTag, uid)
+    if (localVersion !== undefined) return scanAt(localVersion)
+    return readAll(userId)
+  }
+
   const findAllByUser = (userId: T['userId']): Promise<T[]> =>
     cacheTag
-      ? memoizedPerRequest(allCacheKey(userId), () => readAll(userId), { shareInFlight: true })
+      ? memoizedPerRequest(allCacheKey(userId), () => readAllCached(userId), {
+          shareInFlight: true,
+        })
       : readAll(userId)
 
   const readOne = async (userId: T['userId'], key: string): Promise<T | undefined> => {
@@ -193,6 +238,32 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
     return { keys, read }
   }
 
+  /** A write, in the caller's batch or in one of its own, with the stamp that
+   *  tells every instance its kept collection is out of date. */
+  const write = async (
+    userId: T['userId'],
+    enlist: (batch: WriteBatch) => void,
+    batch?: WriteBatch,
+  ): Promise<void> => {
+    const target = batch ?? db().batch()
+    enlist(target)
+    if (!cacheTag) {
+      if (!batch) await target.commit()
+      return
+    }
+    const uid = userId as UserId
+    if (batch) {
+      enlistUserCollectionVersionStamp(uid, cacheTag, batch)
+      recordLocalUserCollectionWrite(cacheTag, uid)
+      return
+    }
+    const version = newLibraryVersion()
+    enlistUserCollectionVersionStamp(uid, cacheTag, target, version, false)
+    await target.commit()
+    noteUserCollectionVersion(uid, cacheTag, version)
+    recordLocalUserCollectionWrite(cacheTag, uid, version)
+  }
+
   return {
     findAllByUser,
     forget,
@@ -203,6 +274,13 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
         return (await findAllByUser(userId)).find((document) => keyOf(document) === key)
       const lookups = lookupsOf(userId)
       if (lookups.enlisted.has(key)) return readOne(userId, key)
+      // The collection kept between requests answers for the price of the
+      // reader's document, which this request already holds.
+      if (
+        isUserDocInRequestCache(userId as UserId) &&
+        peekCachedUserCollection(cacheTag, userId as UserId) !== undefined
+      )
+        return (await findAllByUser(userId)).find((document) => keyOf(document) === key)
       const known = lookups.documents.get(key)
       if (known) return known
       lookups.gathering ??= gather(userId, lookups)
@@ -216,8 +294,7 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
     save: async (document: T, batch?: WriteBatch): Promise<T> => {
       const ref = collection().doc(idOf(document.userId, keyOf(document)))
       const data = withoutAbsentFields(document)
-      if (batch) batch.set(ref, data)
-      else await ref.set(data)
+      await write(document.userId, (target) => target.set(ref, data), batch)
       forget(document.userId, keyOf(document), batch)
       return document
     },
@@ -228,15 +305,19 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
       const refs = [idOf(userId, key), ...(legacyIdOf ? [legacyIdOf(userId, key)] : [])].map((id) =>
         collection().doc(id),
       )
-      for (const ref of refs) {
-        if (batch) batch.delete(ref)
-        else await ref.delete()
-      }
+      await write(
+        userId,
+        (target) => {
+          for (const ref of refs) target.delete(ref)
+        },
+        batch,
+      )
       forget(userId, key, batch)
     },
 
     removeAllByUser: async (userId: T['userId']): Promise<void> => {
       await deleteAllOwnedBy(collection(), userId)
+      if (cacheTag) recordLocalUserCollectionWrite(cacheTag, userId as UserId)
       forgetAll(userId)
     },
   }

@@ -57,7 +57,8 @@ enum WishlistAPI {
                 book: book,
                 origin: .case(origin.graphQL),
                 originLabel: GraphQLHelpers.graphQLNullable(label),
-                sharedOn: GraphQLHelpers.graphQLNullable(sharedOn.map { .case($0.graphQL) })
+                sharedOn: GraphQLHelpers.graphQLNullable(sharedOn.map { .case($0.graphQL) }),
+                recommendation: draft.recommendation.wordsOnTheList
             ),
             changesLibrary: false
         )
@@ -83,6 +84,21 @@ enum WishlistAPI {
         )
         await announce()
         return Wish(fields: data.wishFriendBook.fragments.wishFields)
+    }
+
+    /// Records who recommended a wish, replacing what was there; nil forgets
+    /// it. The book takes it once the library holds the story.
+    static func setRecommendation(id: String, recommendation: BookRecommendation?) async throws -> Wish {
+        #if DEBUG
+        if Showcase.isOn { return try await WishlistClient.preview.setRecommendation(id, recommendation) }
+        #endif
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.SetWishRecommendationMutation(id: id, recommendation: recommendation.graphQL),
+            changesLibrary: false
+        )
+        await announce()
+        return Wish(fields: data.setWishRecommendation.fragments.wishFields)
     }
 
     static func remove(id: String) async throws {
@@ -142,7 +158,10 @@ extension Wish {
             originLabel: fields.originLabel,
             friendId: fields.friendId,
             wishedAt: GraphQLHelpers.parseISO8601(fields.wishedAt) ?? .now,
-            sharedOn: fields.sharedOn?.asDomain
+            sharedOn: fields.sharedOn?.asDomain,
+            recommendation: fields.recommendation.map {
+                BookRecommendation(recommenderName: $0.recommenderName, comment: $0.comment)
+            }
         )
     }
 }

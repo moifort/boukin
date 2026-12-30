@@ -11,6 +11,20 @@ export const isTimeout = (error: unknown): boolean => {
   return false
 }
 
+/** An answer that is not a success, thrown by `fetchJson` with its status. */
+class RefusedRequest extends Error {
+  constructor(
+    host: string,
+    readonly status: number,
+  ) {
+    super(`${host} answered ${status}`)
+  }
+}
+
+/** Whether `fetchJson` failed because the host asks for fewer requests (429). */
+export const isThrottled = (error: unknown): boolean =>
+  error instanceof RefusedRequest && error.status === 429
+
 /** Who the server says it is to the free APIs it calls — Open Library,
  *  Wikimedia, the BnF — which ask every client to name itself, and throttle or
  *  refuse those that don't. */
@@ -44,6 +58,6 @@ export const fetchJson = async <T>(
     headers: { 'user-agent': USER_AGENT, ...headers },
     signal,
   })
-  if (!response.ok) throw new Error(`${new URL(url).host} answered ${response.status}`)
+  if (!response.ok) throw new RefusedRequest(new URL(url).host, response.status)
   return (await response.json()) as T
 }

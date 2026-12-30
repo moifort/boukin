@@ -24,17 +24,23 @@ struct Wish: Identifiable, Hashable, Codable, Sendable {
     var genre: BookGenre? = nil
     let origin: Origin
     /// The friend's first name, the award's: what the cover is labelled with.
-    let originLabel: String?
+    var originLabel: String?
     let friendId: String?
     let wishedAt: Date
     /// For a scan, the network its screenshot was posted on, `other` for what
     /// was shared to the app from anywhere else. Nil for a cover photographed.
     var sharedOn: SocialPlatform? = nil
 
-    /// Who recommended it: the friend it was seen at, else whom the scan's
-    /// review named, as the account that posted a shared screenshot.
+    /// Who recommended it and what they said of it, as the reader wrote them,
+    /// else whom the scan's review named. Nil for a friend's book the reader
+    /// wrote nothing of.
+    var recommendation: BookRecommendation? = nil
+
+    /// Who recommended it: whom the reader named, else the friend it was seen
+    /// at, else whom the scan's review named, as the account that posted a
+    /// shared screenshot.
     var recommendedBy: String? {
-        origin == .friend || origin == .scan ? originLabel : nil
+        recommendation?.recommenderName ?? (origin == .friend || origin == .scan ? originLabel : nil)
     }
 
     /// Under its cover in the pile and under its author on its page:
@@ -92,7 +98,7 @@ extension SnapshotCache where Value == Wishlist {
     /// The one wishlist snapshot, shared by the wishlist screen and the pile's
     /// rail: whichever loaded last leaves it for the other to open on. Bump
     /// the version whenever `Wishlist` changes shape.
-    static var wishlist: SnapshotCache<Wishlist> { SnapshotCache("wishlist", version: 4) }
+    static var wishlist: SnapshotCache<Wishlist> { SnapshotCache("wishlist", version: 5) }
 }
 
 /// Everything the reader would like and does not hold: the books wished for

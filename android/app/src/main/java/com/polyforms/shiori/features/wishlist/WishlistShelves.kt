@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.wishlist
 
 import com.polyforms.shiori.features.influencers.SocialPlatform
+import com.polyforms.shiori.features.influencers.recommender
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.LiteraryAward
@@ -96,13 +97,13 @@ val WishlistEntry.recommendedBy: String?
     }?.trim()?.ifEmpty { null }
 
 /**
- * The account that posted the screenshot it was scanned from: whose influencer page its section of
- * "Conseillé par" opens. Null for a friend's, who has a page of their own.
+ * Whom the reader named, or the account that posted the screenshot it was scanned from: whose page
+ * its section of "Conseillé par" opens. Null for the friend it was seen at, who has a page of their own.
  */
 val WishlistEntry.postedBy: String?
     get() = when (this) {
-        is WishlistEntry.OfWish -> if (wish.origin == Wish.Origin.SCAN) recommendedBy else null
-        is WishlistEntry.OfEdition -> if (edition.origin == Wish.Origin.SCAN) recommendedBy else null
+        is WishlistEntry.OfWish -> if (wish.recommender?.accountName == null) null else recommendedBy
+        is WishlistEntry.OfEdition -> if (edition.recommender?.accountName == null) null else recommendedBy
     }
 
 /** A recommender as a cover's foot has room for: an account's handle whole, "@lecturesdelea", a friend by their first name. */
@@ -215,7 +216,7 @@ val WishlistEntry.availability: WishlistAvailability
 val AwaitedEdition.source: WishlistSource
     get() = when {
         origin != null -> origin.source
-        recommendedBy != null -> WishlistSource.FRIEND
+        recommendedBy != null && recommendation?.recommenderName == null -> WishlistSource.FRIEND
         bookId == null -> WishlistSource.SCAN
         else -> WishlistSource.LIBRARY
     }

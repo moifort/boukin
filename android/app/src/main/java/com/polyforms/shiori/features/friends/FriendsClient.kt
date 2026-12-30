@@ -5,6 +5,7 @@ import com.polyforms.shiori.features.book.FriendOpinions
 import com.polyforms.shiori.features.book.BookApi
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.AwaitedEdition
+import com.polyforms.shiori.features.discover.DiscoveryVolume
 import com.polyforms.shiori.features.discover.EditionOffer
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.wishlist.WishlistApi
@@ -19,7 +20,22 @@ import java.time.Instant
  * (empty until somebody built it), so the row under one of their books lists every volume, as the
  * saga's screen does.
  */
-data class FriendSagaShelf(val volumes: List<Book> = emptyList(), val spine: List<Volume> = emptyList(), val catalogedAt: Instant? = null)
+data class FriendSagaShelf(
+    val volumes: List<Book> = emptyList(),
+    val spine: List<Volume> = emptyList(),
+    val catalogedAt: Instant? = null,
+    /** The reader's own volumes of it: one the friend lacks opens the reader's copy, never a page offering to add it again. */
+    val mine: List<Book> = emptyList(),
+)
+
+/** Where a volume the friend lacks leads. */
+sealed interface FriendLackingVolume {
+    /** The reader holds it: their own copy. */
+    data class Mine(val book: Book) : FriendLackingVolume
+
+    /** Neither holds it: its page, as a book's own saga row opens it. */
+    data class Unowned(val volume: DiscoveryVolume) : FriendLackingVolume
+}
 
 /** Everything the friends' screens ask of the server: `live` goes through `FriendsApi`. */
 interface FriendsClient {

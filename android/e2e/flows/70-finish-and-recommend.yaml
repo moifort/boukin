@@ -6,6 +6,8 @@
 # what it sent to B.
 appId: ${APP_ID}
 name: Livre terminé et conseillé depuis la Bibliothèque
+onFlowComplete:
+  - runFlow: common/forget-bel-ami.yaml
 ---
 - runFlow: common/home.yaml
 - runFlow: common/scan-bel-ami.yaml

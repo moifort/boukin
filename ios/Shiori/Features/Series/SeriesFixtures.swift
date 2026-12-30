@@ -15,7 +15,7 @@ extension SeriesClient {
     static let preview = SeriesClient(
         screen: { id, _ in Showcase.seriesScreen(id: id) },
         catalogue: { id, _ in Showcase.seriesScreen(id: id).series },
-        friendScreen: { _, id in (Showcase.seriesScreen(id: id).series, nil) },
+        friendScreen: { _, id in (Showcase.seriesScreen(id: id).series, nil, []) },
         releases: { id in Showcase.sagaReleases(seriesId: id) },
         lookUpReleases: { id in Showcase.sagaReleases(seriesId: id) },
         rate: { id, stars in SeriesOpinion(seriesId: id, rating: stars, favorite: false) },

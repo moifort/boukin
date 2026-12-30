@@ -18,9 +18,8 @@ struct SeriesVolumesRow: View {
     let currentId: String
     let onOpenSeries: () -> Void
     let onOpenVolume: (Book) -> Void
-    /// The page of a volume the reader lacks, as the list knows it. Nil where
-    /// the row has none to give, a lacking cover then opening the saga.
-    var onOpenLacking: ((DiscoveredVolume) -> Void)? = nil
+    /// The page of a volume lacking, as the list knows it.
+    let onOpenLacking: (DiscoveredVolume) -> Void
     /// The saga's catalogue is being built: a few covers wait after the
     /// volumes already known, so the row says more is on its way rather than
     /// looking complete. The volumes take their place as they arrive.
@@ -115,11 +114,9 @@ struct SeriesVolumesRow: View {
         // Its own page when the row has one to give and it has a number to be
         // filed at; else the saga's screen, where it is added.
         let page = number.flatMap { number in
-            onOpenLacking.map { open in
-                { open(DiscoveredVolume(
-                    number: number, title: title, date: date, isbn13: nil, coverURL: coverURL, isOut: !forthcoming
-                )) }
-            }
+            { onOpenLacking(DiscoveredVolume(
+                number: number, title: title, date: date, isbn13: nil, coverURL: coverURL, isOut: !forthcoming
+            )) }
         }
         return Button(action: page ?? onOpenSeries) {
             PosterCover(
@@ -206,7 +203,8 @@ private struct WaitingCover: View {
         ],
         currentId: "op-9",
         onOpenSeries: {},
-        onOpenVolume: { _ in }
+        onOpenVolume: { _ in },
+        onOpenLacking: { _ in }
     )
     .padding()
 }
@@ -224,6 +222,7 @@ private struct WaitingCover: View {
         currentId: "kkc-1",
         onOpenSeries: {},
         onOpenVolume: { _ in },
+        onOpenLacking: { _ in },
         isCataloguing: true
     )
     .padding(20)

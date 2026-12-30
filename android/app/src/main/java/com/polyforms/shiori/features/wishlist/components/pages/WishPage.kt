@@ -37,6 +37,8 @@ fun WishPage(
     onRemove: suspend () -> Unit,
     /** Another cover picked for the book, for every reader. */
     onChooseCover: (() -> Unit)? = null,
+    /** Who recommended it, and what they said of it. */
+    onEditRecommendation: (() -> Unit)? = null,
     /** Its saga's volumes, this book in its place; empty draws no row. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
     /** The saga's catalogue is being built: covers wait in the row. */
@@ -75,7 +77,9 @@ fun WishPage(
         onOpenVolume = onOpenSagaVolume,
         onOpenLacking = onOpenSagaLacking,
         onChooseCover = onChooseCover,
+        onEditRecommendation = onEditRecommendation,
         recommendedBy = wish.recommendedBy,
+        recommendationComment = wish.recommendation?.comment,
         onOpenRecommender = wish.recommender?.let { recommender -> { onOpenRecommender(recommender) } },
         recommenderAvatar = recommenderAvatar,
         recommenderPortrait = recommenderPortrait,

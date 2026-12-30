@@ -11,8 +11,16 @@ import type {
   EditionWatch,
   FoundEdition,
 } from '~/domain/awaited-edition/types'
-import { drawnFormatOf, isbn10Of, shelfKeyOf } from '~/domain/book/business-rules'
-import type { Book, BookFormat, BookLanguage } from '~/domain/book/types'
+import {
+  completedRecommendation,
+  drawnFormatOf,
+  isbn10Of,
+  recommendationAskedAgain,
+  sameAuthor,
+  shelfKeyOf,
+  storedRecommendation,
+} from '~/domain/book/business-rules'
+import type { Book, BookFormat, BookLanguage, Recommendation } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import { monthOf, renewsOn } from '~/domain/quota/business-rules'
@@ -24,6 +32,7 @@ import type {
   ReleaseView,
   TranslatedEdition,
 } from '~/domain/release/types'
+import type { VolumeNumber } from '~/domain/series/types'
 import { AMAZON_FR_ASSOCIATE_TAG, AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import type { Language } from '~/domain/shared/language'
 import { dayMinus, lastDayOf } from '~/domain/shared/release-date'
@@ -75,16 +84,40 @@ export const awaitedFrom = (origin?: AwaitOrigin): Pick<AwaitedEdition, 'origin'
   ...(origin?.sharedOn ? { sharedOn: origin.sharedOn } : {}),
 })
 
+/** What an edition awaited leaves to the book asked for again from elsewhere,
+ *  awaited or wished for. `friendName` names the friend whose shelf it was
+ *  awaited from; `next` is where the book is asked for now: whose shelf, and
+ *  whoever that place names. */
+export const recommendationLeftBy = (
+  { userId, source, recommendation }: Pick<AwaitedEdition, 'userId' | 'source' | 'recommendation'>,
+  friendName: PersonName | undefined,
+  next: { ownerId: UserId; name?: string },
+  given?: Recommendation,
+): Recommendation | undefined => {
+  const isFriends = source.ownerId !== userId
+  const before = isFriends ? friendName : source.recommenderName
+  const isStillBehind = isFriends ? next.ownerId === source.ownerId : next.name === before
+  return recommendationAskedAgain(
+    recommendation,
+    given,
+    isStillBehind ? undefined : before,
+    next.ownerId !== userId || !!next.name,
+  )
+}
+
 /** The edition a book awaited again turns into: the one awaited, brought to
  *  the top of the wishlist on the day it was asked again and credited to
  *  where it came from this time — the friend whose book it is, or whom a
  *  scan's review named — so the reader sees what they just did. What was
- *  found of it and its alert stay. */
+ *  found of it and its alert stay, and so does whoever recommended it: the
+ *  reader's own word always, the scan's or the friend's (`friendName`, whose
+ *  shelf it was awaited from) unless this time names somebody too. */
 export const reawaitedOf = (
   known: AwaitedEdition,
   source: AwaitedSource,
   now: Date,
   origin?: AwaitOrigin,
+  { recommendation, friendName }: { recommendation?: Recommendation; friendName?: PersonName } = {},
 ): AwaitedEdition => {
   const {
     bookId: _bookId,
@@ -93,10 +126,17 @@ export const reawaitedOf = (
     recommenderName: _recommenderName,
     ...kept
   } = known.source
-  const { origin: _origin, sharedOn: _sharedOn, ...rest } = known
+  const recommended = recommendationLeftBy(
+    known,
+    friendName,
+    { ownerId: source.ownerId, name: source.recommenderName },
+    recommendation,
+  )
+  const { origin: _origin, sharedOn: _sharedOn, recommendation: _recommendation, ...rest } = known
   return {
     ...rest,
     source: { ...kept, ...source },
+    ...(recommended ? { recommendation: recommended } : {}),
     awaitedAt: now,
     ...awaitedFrom(origin),
   }
@@ -402,24 +442,25 @@ export const isHeld = (
   )
 }
 
-/** Where an arriving book was awaited from with someone behind it, if
- *  anywhere: an edition awaited from a friend's shelf, or from a scan that
- *  named who recommended it, that tells the same story — the book as it was
- *  awaited, or the edition found of it, whose title a translation changes.
+/** The edition an arriving book was awaited as with someone behind it, if
+ *  any: one whose recommender the reader recorded, before one awaited from a
+ *  friend's shelf or from a scan that named who recommended it, that tells the
+ *  same story — the book as it was awaited, or the edition found of it, or its
+ *  translation as a catalogue lists it, whose title differs.
  *  Whatever the format: a recording awaited and then bought in print still
  *  came from them. */
 export const recommendedAwaitedOf = (
   awaited: readonly AwaitedEdition[],
-  releases: ReadonlyMap<string, Pick<Release, 'found' | 'checkedAt'>>,
-  userId: UserId,
+  releases: ReadonlyMap<string, Pick<Release, 'found' | 'checkedAt' | 'translation'>>,
   book: Pick<Book, 'title' | 'authors' | 'audibleAsin' | 'isbn13'>,
-): AwaitedSource | undefined => {
+): AwaitedEdition | undefined => {
   const key = shelfKeyOf(book.title, book.authors[0])
-  return awaited.find((edition) => {
-    if (!isRecommended(edition, userId)) return false
+  const tellsIt = (edition: AwaitedEdition): boolean => {
     const author = edition.source.authors[0]
     if (shelfKeyOf(edition.source.title, author) === key) return true
     const release = releases.get(edition.watchKey)
+    const translated = release?.translation?.edition?.title
+    if (translated && shelfKeyOf(translated, author) === key) return true
     const found = release?.checkedAt ? release.found : undefined
     return (
       found !== undefined &&
@@ -427,20 +468,146 @@ export const recommendedAwaitedOf = (
         (found.isbn13 !== undefined && book.isbn13 === found.isbn13) ||
         shelfKeyOf(found.title, author) === key)
     )
-  })?.source
+  }
+  const recommended = awaited.filter((edition) => isRecommended(edition) && tellsIt(edition))
+  return (
+    recommended.find((edition) => edition.recommendation?.recommenderName) ??
+    recommended.find((edition) => edition.recommendation) ??
+    recommended[0]
+  )
 }
 
-/** Whether someone is behind an awaited edition: the friend it was awaited
- *  at, or whom the scan's review named. */
-export const isRecommended = (edition: Pick<AwaitedEdition, 'source'>, userId: UserId): boolean =>
-  edition.source.ownerId !== userId || !!edition.source.recommenderName
+/** What a recording's title adds when its store splits the volume in parts:
+ *  "La Voie des rois, volume 1 - Les archives de Roshar, tome 1". */
+const SPLIT_PART = /\s*[,:(–—-]\s*(?:vol(?:ume)?\.?|tome|partie|part)\s*\d+.*$/iu
 
-/** The account that posted the screenshot an edition was awaited from, as the
- *  scan's review named it. Nothing for a friend's: they have their own page. */
-export const accountBehind = (
+type Volumed = { series?: { volume?: VolumeNumber } }
+
+/** Whether two books name different volumes of their saga: a same title or a
+ *  same edition found for both is then a mistake, not one story. */
+const areOtherVolumes = (left: Volumed, right: Volumed): boolean =>
+  left.series?.volume !== undefined &&
+  right.series?.volume !== undefined &&
+  left.series.volume !== right.series.volume
+
+/** Whether a store knows two editions found by one number. */
+export const isSameEdition = (
+  left: Pick<FoundEdition, 'asin' | 'isbn13'> | undefined,
+  right: Pick<FoundEdition, 'asin' | 'isbn13'> | undefined,
+): boolean =>
+  (left?.asin !== undefined && left.asin === right?.asin) ||
+  (left?.isbn13 !== undefined && left.isbn13 === right?.isbn13)
+
+/** Whether an edition awaited under another title is the one a book would be
+ *  awaited as: the novel awaited from its original, seen again under the title
+ *  of its translation, or the other way round. Known by the edition found of
+ *  each, else by the title found or listed. The catalogue's translation of a
+ *  saga's volume may be its neighbour's (see `audibleTitlesOf`): it counts
+ *  only once the edition found bears it too. */
+export const isAwaitedAs = (
   { source }: Pick<AwaitedEdition, 'source'>,
-  userId: UserId,
-): PersonName | undefined => (source.ownerId === userId ? source.recommenderName : undefined)
+  release: Pick<Release, 'found' | 'checkedAt' | 'translation'> | undefined,
+  book: Pick<Book, 'title' | 'authors'> & Volumed,
+  bookRelease?: Pick<Release, 'found' | 'checkedAt'>,
+): boolean => {
+  const author = source.authors[0]
+  if (!sameAuthor(author, book.authors[0]) || areOtherVolumes(source, book)) return false
+  const found = release?.checkedAt ? release.found : undefined
+  if (isSameEdition(found, bookRelease?.checkedAt ? bookRelease.found : undefined)) return true
+  const key = shelfKeyOf(book.title, author)
+  if (shelfKeyOf(source.title, author) === key) return true
+  if (found && shelfKeyOf(found.title, author) === key) return true
+  const translated = release?.translation?.edition?.title
+  if (!translated || shelfKeyOf(translated, author) !== key) return false
+  return (
+    !source.series ||
+    (found !== undefined && shelfKeyOf(found.title.replace(SPLIT_PART, ''), author) === key)
+  )
+}
+
+/** The editions that repeat another of the same reader's: one edition found
+ *  for two titles, the original and its translation, awaited before either was
+ *  found. The one somebody recommended is kept, else the first awaited; every
+ *  one with a recommendation of its own is. */
+export const repeatedOf = <
+  View extends Pick<
+    AwaitedEditionView,
+    'userId' | 'format' | 'language' | 'source' | 'found' | 'awaitedAt' | 'recommendation'
+  >,
+>(
+  views: readonly View[],
+): View[] => {
+  const kept: View[] = []
+  const repeated: View[] = []
+  const byWeight = [...views].sort(
+    (left, right) =>
+      Number(isRecommended(right)) - Number(isRecommended(left)) ||
+      left.awaitedAt.getTime() - right.awaitedAt.getTime(),
+  )
+  for (const view of byWeight) {
+    const isRepeat =
+      !isRecommended(view) &&
+      kept.some(
+        (other) =>
+          other.format === view.format &&
+          other.language === view.language &&
+          isSameEdition(other.found, view.found) &&
+          sameAuthor(other.source.authors[0], view.source.authors[0]) &&
+          !areOtherVolumes(other.source, view.source),
+      )
+    ;(isRepeat ? repeated : kept).push(view)
+  }
+  return repeated
+}
+
+/** Whether an edition awaited may tell the story of a book: one by the same
+ *  author, or any when a store's own number may recognise the book. Spares the
+ *  release of every other edition. */
+export const mayTell = (
+  { source }: Pick<AwaitedEdition, 'source'>,
+  book: Pick<Book, 'authors' | 'audibleAsin' | 'isbn13'>,
+): boolean => !!book.audibleAsin || !!book.isbn13 || sameAuthor(source.authors[0], book.authors[0])
+
+/** Whether someone is behind an awaited edition: whom the reader recorded,
+ *  the friend it was awaited at, or whom the scan's review named. */
+export const isRecommended = (
+  edition: Pick<AwaitedEdition, 'userId' | 'source' | 'recommendation'>,
+): boolean => edition.source.ownerId !== edition.userId || !!recommendationOf(edition)
+
+/** The recommendation the reader may correct or take back: the one they
+ *  recorded, else whom the scan's review named. Nothing for an edition awaited
+ *  at a friend's they said nothing of: the friend is where it came from. */
+export const recommendationOf = ({
+  userId,
+  source,
+  recommendation,
+}: Pick<AwaitedEdition, 'userId' | 'source' | 'recommendation'>): Recommendation | undefined =>
+  completedRecommendation(
+    recommendation,
+    source.ownerId === userId && source.recommenderName
+      ? { recommenderName: source.recommenderName }
+      : undefined,
+  )
+
+/** The edition with who recommended it as the reader now says, or nobody.
+ *  Their word replaces the name a scan's review left, which would otherwise
+ *  come back once theirs is taken back. */
+export const recommendedAs = (
+  edition: AwaitedEdition,
+  recommendation: Recommendation | undefined,
+): AwaitedEdition => {
+  const { recommendation: _recommendation, ...rest } = edition
+  const { recommenderName: _recommenderName, ...source } = edition.source
+  const stored = storedRecommendation(recommendation)
+  return { ...rest, source, ...(stored ? { recommendation: stored } : {}) }
+}
+
+/** Whom the reader recorded as recommending an edition, else the account that
+ *  posted the screenshot it was awaited from. Nothing for a friend's the
+ *  reader said nothing of: they have their own page. */
+export const accountBehind = (
+  edition: Pick<AwaitedEdition, 'userId' | 'source' | 'recommendation'>,
+): PersonName | undefined => recommendationOf(edition)?.recommenderName
 
 /** Whether an edition held stops being awaited: once the library holds it,
  *  but never on the day it comes out — a recording pre-ordered reaches the

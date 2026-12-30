@@ -11,6 +11,7 @@ import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.influencers.Recommender
 import com.polyforms.shiori.features.influencers.recommender
 import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReleaseDateText
@@ -44,6 +45,9 @@ sealed interface AwaitedEditionAction {
 
     /** Another cover picked for it, for every reader. */
     data object ChooseCover : AwaitedEditionAction
+
+    /** Who recommended it, and what they said of it. */
+    data object EditRecommendation : AwaitedEditionAction
 
     /** The page of whoever recommended it. */
     data class OpenRecommender(val recommender: Recommender) : AwaitedEditionAction
@@ -119,7 +123,9 @@ fun AwaitedEditionPage(
         onOpenLacking = { act(AwaitedEditionAction.OpenLacking(it)) },
         onRemoveFromList = { onAction(AwaitedEditionAction.StopAwaiting) },
         onChooseCover = { act(AwaitedEditionAction.ChooseCover) },
+        onEditRecommendation = { act(AwaitedEditionAction.EditRecommendation) },
         recommendedBy = edition.recommendedBy,
+        recommendationComment = edition.recommendation?.comment,
         onOpenRecommender = edition.recommender?.let { recommender -> { act(AwaitedEditionAction.OpenRecommender(recommender)) } },
         recommenderAvatar = recommenderAvatar,
         recommenderPortrait = recommenderPortrait,
@@ -129,6 +135,6 @@ fun AwaitedEditionPage(
 @Preview(showBackground = true)
 @Composable
 private fun AwaitedEditionPagePreview() = PreviewSurface {
-    val edition = DebugFixtures.discoverAwaited[0].copy(recommendedBy = "Léa")
+    val edition = DebugFixtures.discoverAwaited[0].copy(recommendedBy = "Léa", recommendation = BookRecommendation("Léa", "Lis-le cet été, d'une traite."))
     AwaitedEditionPage(edition, edition.cover, edition.release.store, isDescribing = false) {}
 }

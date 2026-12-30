@@ -17,6 +17,8 @@ enum AwaitedEditionAction {
     case openLacking(DiscoveredVolume)
     /// Another cover picked for it, for every reader.
     case chooseCover
+    /// Who recommended it, and what they said of it.
+    case editRecommendation
     /// The page of the friend it was awaited at, or of the account whose
     /// screenshot it was scanned from.
     case openRecommender(Recommender)
@@ -89,7 +91,9 @@ struct AwaitedEditionPage: View {
             onOpenLacking: { act(.openLacking($0)) },
             onRemoveFromList: { await onAction(.stopAwaiting) },
             onChooseCover: { act(.chooseCover) },
+            onEditRecommendation: { act(.editRecommendation) },
             recommendedBy: edition.recommendedBy,
+            recommendationComment: edition.recommendation?.comment,
             recommenderAvatar: recommenderAvatar,
             recommenderPortrait: recommenderPortrait,
             onOpenRecommender: edition.recommender.map { recommender in { act(.openRecommender(recommender)) } }
@@ -151,6 +155,18 @@ struct AwaitedEditionPage: View {
             store: AwaitedEdition.previewFromFriend.release.store,
             isDescribing: false
         ) { _ in }
+    }
+}
+
+#Preview("Recommended") {
+    let edition = {
+        var edition = AwaitedEdition.preview
+        edition.recommendedBy = "Camille"
+        edition.recommendation = BookRecommendation(recommenderName: "Camille", comment: "Lis-le cet été, d'une traite.")
+        return edition
+    }()
+    NavigationStack {
+        AwaitedEditionPage(edition: edition, shown: edition.cover, store: nil, isDescribing: false) { _ in }
     }
 }
 

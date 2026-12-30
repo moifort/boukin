@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  AndroidFastDriver,
   decodeProtoFields,
   encodeInt,
   encodeString,
@@ -202,6 +203,39 @@ describe('fast-runner waits for the screen instead of a fixed delay', () => {
     expect(isSamePage(series, book)).toBe(false)
     expect(isSamePage(series, series)).toBe(true)
     expect(isSamePage(series, series.slice(1))).toBe(true)
+  })
+
+  describe("the owner's own Boukin on the same phone", () => {
+    const phone = (staysInFront = false) => {
+      const driver = new AndroidFastDriver('test')
+      driver.appId = 'com.polyforms.shiori.app.e2e'
+      const launched: string[] = []
+      driver.state = async () =>
+        launched.length > 0 && !staysInFront
+          ? '7 w u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity'
+          : '7 w u0 com.polyforms.shiori.app/com.polyforms.shiori.MainActivity'
+      driver.launchApp = async (appId) => {
+        launched.push(appId)
+      }
+      driver.viewHierarchy = async () =>
+        parseHierarchy(`<hierarchy>
+          <node text="Réglages" package="com.polyforms.shiori.app" bounds="[0,0][100,50]" clickable="true"/>
+          <node text="Accueil" package="com.polyforms.shiori.app.e2e" bounds="[0,60][100,90]"/>
+        </hierarchy>`)
+      return { driver, launched }
+    }
+
+    test('is never read: the app under test comes back over it', async () => {
+      const { driver, launched } = phone()
+      const { nodes } = await driver.screen()
+      expect(launched).toEqual(['com.polyforms.shiori.app.e2e'])
+      expect(nodes.map(({ text }) => text)).toEqual(['Accueil'])
+    })
+
+    test('stops the journey when it stays in front', async () => {
+      const { driver } = phone(true)
+      expect(driver.screen()).rejects.toThrow("The owner's app stays in front")
+    })
   })
 
   test('a raw capture becomes a valid PNG', async () => {

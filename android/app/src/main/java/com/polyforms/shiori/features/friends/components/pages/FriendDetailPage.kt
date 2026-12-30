@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -130,7 +129,6 @@ private fun Portrait(avatar: AccountAvatar, name: String) {
     AccountAvatarView(avatar, name, PortraitSize, Modifier.padding(top = 128.dp).shadow(18.dp, CircleShape))
 }
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Content(
     friend: Friend,
@@ -161,7 +159,7 @@ private fun Content(
         }
         statistics?.let { StatisticsSections(it.dashboard, it.years, { book -> send(FriendAction.OpenBook(book)) }, booksOnly = true, parts = setOf(StatisticsPart.CHART)) }
         // What the Amis tab's rows opened: their books, series, pile and wishlist.
-        Column(Modifier.padding(horizontal = 20.dp).semantics { testTagsAsResourceId = true }) {
+        Column(Modifier.padding(horizontal = 20.dp)) {
             LibraryLinkRow("heart", BookShelf.LOVED.title) { send(FriendAction.OpenLoved) }
             LibraryLinkRow("book.pages", L("Livres"), Modifier.testTag("friend-library")) { send(FriendAction.OpenLibrary) }
             LibraryLinkRow("square.stack", L("Séries"), Modifier.testTag("friend-series")) { send(FriendAction.OpenSeries) }

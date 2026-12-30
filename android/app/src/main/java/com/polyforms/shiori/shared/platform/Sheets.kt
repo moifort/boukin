@@ -65,7 +65,7 @@ fun ShioriSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(dismiss
         // Material consumes the IME and system bars here, including when a short sheet grows.
         // The tab bar stays behind the sheet.
         androidx.compose.runtime.CompositionLocalProvider(LocalBottomCovered provides null) {
-            Column(Modifier.fillMaxWidth().statusBarsPadding()) { content(dismiss) }
+            Column(Modifier.tagsAreIdentifiers().fillMaxWidth().statusBarsPadding()) { content(dismiss) }
         }
     }
 }
@@ -80,7 +80,7 @@ fun FullScreenCover(onDismiss: () -> Unit, content: @Composable () -> Unit) {
         androidx.compose.runtime.CompositionLocalProvider(LocalBottomCovered provides null) {
             val shown = remember { MutableTransitionState(false).apply { targetState = true } }
             AnimatedVisibility(shown, enter = slideInVertically(initialOffsetY = { it })) {
-                Box(Modifier.fillMaxSize().background(Shiori.colors.background).imePadding()) { content() }
+                Box(Modifier.tagsAreIdentifiers().fillMaxSize().background(Shiori.colors.background).imePadding()) { content() }
             }
         }
     }

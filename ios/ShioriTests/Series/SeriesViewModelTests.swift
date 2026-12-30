@@ -62,7 +62,7 @@ struct SeriesViewModelTests {
         var client = SeriesClient.preview
         client.friendScreen = { friendId, seriesId in
             asked.record(friendId)
-            return (Showcase.seriesScreen(id: seriesId).series, nil)
+            return (Showcase.seriesScreen(id: seriesId).series, nil, [])
         }
         client.screen = { _, _ in
             asked.record("own")
@@ -74,6 +74,47 @@ struct SeriesViewModelTests {
 
         #expect(asked.all == ["camille"])
         #expect(viewModel.series != nil)
+    }
+
+    @Test func aVolumeTheFriendLacksIsTheReadersCopyWhenTheyHoldIt() async {
+        var client = SeriesClient.preview
+        client.friendScreen = { _, id in (Showcase.seriesScreen(id: id).series, nil, [FriendBook.previewSaga[1]]) }
+        let viewModel = model(client, friend: SeriesFriend(id: "camille", name: "Camille"))
+        await viewModel.load()
+
+        let second = DiscoveredVolume(number: 2, title: "T2", date: nil, isbn13: nil, coverURL: nil)
+        let fourth = DiscoveredVolume(number: 4, title: "T4", date: nil, isbn13: nil, coverURL: nil)
+        #expect(viewModel.copy(of: second)?.id == "kkc-2")
+        #expect(viewModel.copy(of: fourth) == nil)
+        #expect(viewModel.owned.isEmpty)
+        #expect(viewModel.announcedSaga?.series.ownedCount == 1)
+    }
+
+    @Test func aVolumeAddedFromAFriendsShelfJoinsTheReadersOwn() async {
+        let added = FriendBook.previewSaga[2]
+        var client = SeriesClient.preview
+        client.friendScreen = { _, id in (Showcase.seriesScreen(id: id).series, nil, []) }
+        client.addBook = { _, _ in added }
+        let viewModel = model(client, friend: SeriesFriend(id: "camille", name: "Camille"))
+        await viewModel.load()
+
+        await viewModel.add(
+            Volume(number: 3, title: "T3", publishedIn: nil, kind: .main), author: "Patrick Rothfuss", as: .book
+        )
+
+        let third = DiscoveredVolume(number: 3, title: "T3", date: nil, isbn13: nil, coverURL: nil)
+        #expect(viewModel.owned.isEmpty)
+        #expect(viewModel.copy(of: third)?.id == added.id)
+    }
+
+    @Test func aRecordingIsNotTheCopyOfAPrintedVolume() {
+        let heard = Book(
+            id: "a2", title: "T2", authors: [], format: .audiobook,
+            series: SeriesMembership(id: "s", name: "S", volume: 2, kind: .main), status: .read
+        )
+        let second = DiscoveredVolume(number: 2, title: "T2", date: nil, isbn13: nil, coverURL: nil)
+        #expect([heard].copy(of: second, heard: false) == nil)
+        #expect([heard].copy(of: second, heard: true)?.id == "a2")
     }
 
     @Test func zeroStarsTakesTheRatingBack() async {

@@ -5,10 +5,11 @@ import {
   BookLanguageEnum,
   GenreEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
-import { BookType } from '~/domain/book/infrastructure/graphql/types'
+import { BookType, RecommendationType } from '~/domain/book/infrastructure/graphql/types'
 import type { BookView } from '~/domain/book/types'
 import { SocialPlatformEnum } from '~/domain/influencer/infrastructure/graphql/enums'
 import { builder } from '~/domain/shared/graphql/builder'
+import { accountBehind, recommendationOf } from '~/domain/wish/business-rules'
 import type { Wish } from '~/domain/wish/types'
 
 export const WishOriginEnum = builder.enumType('WishOrigin', {
@@ -69,7 +70,20 @@ export const WishType = builder.objectRef<Wish>('Wish').implement({
       description:
         'Who or what it came from, as the cover labels it: the friend’s first name, the ' +
         'award’s. Null where the origin says it all.',
-      resolve: (wish) => wish.origin.label ?? null,
+      // A scan's label is who recommended the book, which installed builds
+      // read here: the reader's correction of it included.
+      resolve: (wish) =>
+        (wish.origin.kind === 'scan' ? accountBehind(wish) : wish.origin.label) ?? null,
+    }),
+    recommendation: t.field({
+      type: RecommendationType,
+      nullable: true,
+      description:
+        'Who recommended it and what they said of it, as the reader recorded them with ' +
+        '`setWishRecommendation`, else whom the scan’s review named. The book takes it on ' +
+        'arrival. Null for a friend’s book the reader said nothing of — `originLabel` ' +
+        'names the friend — and always null in `friendWishes`.',
+      resolve: (wish) => recommendationOf(wish) ?? null,
     }),
     friendId: t.field({
       type: 'UserId',

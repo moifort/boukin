@@ -157,41 +157,31 @@ export const save = async (awaited: AwaitedEdition): Promise<AwaitedEdition> => 
   return awaited
 }
 
-/** Change what is stored when the transaction runs, not the caller's copy: an
- *  edition the reader stopped awaiting meanwhile stays gone. Undefined when it
- *  is. */
-const revise = async (
+/** Rewrite an edition as it is stored when the transaction runs, not from a
+ *  copy read earlier: one the reader stopped awaiting meanwhile stays gone.
+ *  Undefined when it is, or when it is not that reader's. */
+export const revise = async (
+  userId: UserId,
   id: AwaitedEditionId,
-  change: (stored: AwaitedEdition) => AwaitedEdition,
+  change: (edition: AwaitedEdition) => AwaitedEdition,
 ): Promise<AwaitedEdition | undefined> => {
   const version = newLibraryVersion()
   const revised = await transactionally(async (tx) => {
     const ref = awaitedEditions().doc(id)
     const stored = (await tx.get(ref)).data()
-    if (!stored) return undefined
+    if (stored?.userId !== userId) return undefined
     const next = change(stored)
     tx.set(ref, withoutAbsentFields(next))
     stampAwaitedVersionInTransaction(stored.userId, version, tx)
     return next
   })
   if (revised) {
-    evictUserDocCache(revised.userId)
-    recordLocalAwaitedWrite(revised.userId, version)
-    forget(revised.userId, [id])
+    evictUserDocCache(userId)
+    recordLocalAwaitedWrite(userId, version)
   }
+  forget(userId, [id])
   return revised
 }
-
-export const markNotified = (
-  id: AwaitedEditionId,
-  notifiedAt: Date,
-): Promise<AwaitedEdition | undefined> => revise(id, (stored) => ({ ...stored, notifiedAt }))
-
-export const correctSourceLanguage = (
-  id: AwaitedEditionId,
-  language: AwaitedEdition['source']['language'],
-): Promise<AwaitedEdition | undefined> =>
-  revise(id, (stored) => ({ ...stored, source: { ...stored.source, language } }))
 
 const DELETE_BATCH_LIMIT = 400
 

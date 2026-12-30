@@ -51,8 +51,8 @@ fun SeriesVolumesRow(
     currentId: String,
     onOpenSeries: () -> Unit,
     onOpenVolume: (Book) -> Unit,
-    /** The page of a volume the reader lacks; null where the row has none, a lacking cover then opening the saga. */
-    onOpenLacking: ((DiscoveredVolume) -> Unit)? = null,
+    /** The page of a volume lacking, as the list knows it. */
+    onOpenLacking: (DiscoveredVolume) -> Unit,
     /**
      * The saga's catalogue is being built: a few covers wait after the volumes already known, so the
      * row says more is on its way rather than looking complete. The volumes take their place as they arrive.
@@ -92,10 +92,10 @@ fun SeriesVolumesRow(
                         val caption = item.number?.let { L("Tome %lld", it) } ?: item.title
                         // An announced volume shows its day, or "Annoncé" before it has one.
                         val day = if (item.forthcoming) item.date?.let(ReleaseDateText::short) ?: L("Annoncé") else null
-                        // Its own page when the row has one to give and it has a number to be filed
-                        // at, as a cover always opens its book; else the saga's screen.
+                        // Its own page when it has a number to be filed at, as a cover always opens
+                        // its book; else the saga's screen.
                         val number = item.number
-                        val open: () -> Unit = if (number != null && onOpenLacking != null) {
+                        val open: () -> Unit = if (number != null) {
                             { onOpenLacking(DiscoveredVolume(number, item.title, item.date, null, item.coverURL, isOut = !item.forthcoming)) }
                         } else {
                             onOpenSeries

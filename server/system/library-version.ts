@@ -10,7 +10,7 @@ import {
   memoizedPerRequest,
   reviseInRequestCache,
 } from '~/system/request-cache'
-import { genericDataConverter } from '~/utils/firestore'
+import { findDocumentsPerRequest, genericDataConverter } from '~/utils/firestore'
 
 // Per-reader library version, kept on `users/{userId}` so every GraphQL request
 // that already reads the reader's profile (for their language, via
@@ -30,6 +30,9 @@ export type StoredUserDoc = Record<string, unknown> & {
   awaitedVersion?: string
   /** The `awaitedVersion` the reader's awaited-editions snapshot holds, if any. */
   awaitedSnapshotVersion?: string
+  /** Version tokens stamped on every write to cached per-reader collections
+   *  (`series-opinions`, `author-favorites`, `wishes`, etc.), keyed by tag. */
+  userCollectionVersions?: Record<string, string>
 }
 
 const userDocs = () => db().collection('users').withConverter(genericDataConverter<StoredUserDoc>())
@@ -50,6 +53,18 @@ export const readUserDoc = <T extends StoredUserDoc = StoredUserDoc>(
     async () => (await userDocs().doc(userId).get()).data() as T | undefined,
     { shareInFlight: true },
   )
+
+/** Read many `users/{userId}` documents in one batched `getAll`, memoizing each
+ *  entry under the same request-cache key as `readUserDoc`. Calling
+ *  `UserQuery.namesOf(friendIds)` alongside `BookQuery.shared(friendId)` and
+ *  `SeriesOpinionQuery.all(friendId)` therefore reads each friend's profile
+ *  once instead of twice. */
+export const readUserDocs = <T extends StoredUserDoc = StoredUserDoc>(
+  userIds: readonly UserId[],
+): Promise<T[]> =>
+  findDocumentsPerRequest(userDocs(), userIds, (id) => userDocCacheKey(id as UserId)) as Promise<
+    T[]
+  >
 
 /** Whether this request has already started reading `users/{userId}`, or can
  *  join a concurrent request's read in flight at zero extra cost. */
@@ -77,6 +92,13 @@ export const readLibraryVersion = async (userId: UserId): Promise<string | undef
  *  request's profile read. */
 export const readAwaitedVersion = async (userId: UserId): Promise<string | undefined> =>
   (await readUserDoc(userId))?.awaitedVersion
+
+/** The current version token stored on `users/{userId}.userCollectionVersions[tag]`,
+ *  or undefined when no write has stamped one yet. Shares the request's profile read. */
+export const readUserCollectionVersion = async (
+  userId: UserId,
+  tag: string,
+): Promise<string | undefined> => (await readUserDoc(userId))?.userCollectionVersions?.[tag]
 
 /** A fresh, globally unique version token: no two writes on any instance ever
  *  collide, avoiding clock-skew and same-millisecond hazards. */
@@ -198,4 +220,83 @@ export const bumpAwaitedVersions = async (
     }
     await batch.commit()
   }
+}
+
+const stampedCollectionInBatch = new WeakMap<WriteBatch, Map<string, string>>()
+
+/** Stamp `users/{userId}.userCollectionVersions[tag]` inside an existing batch,
+ *  preserving every other field on the document. Deduplicated per
+ *  `(batch, userId, tag)`. Pass `evict = false` when the caller commits the
+ *  batch itself and updates the request cache in place with
+ *  `noteUserCollectionVersion`. */
+export const enlistUserCollectionVersionStamp = (
+  userId: UserId,
+  tag: string,
+  batch: WriteBatch,
+  version: string = newLibraryVersion(),
+  evict = true,
+): string => {
+  let seen = stampedCollectionInBatch.get(batch)
+  if (!seen) {
+    seen = new Map()
+    stampedCollectionInBatch.set(batch, seen)
+  }
+  const key = `${userId}~${tag}`
+  const existing = seen.get(key)
+  if (existing !== undefined) {
+    if (evict) evictUserDocCache(userId)
+    return existing
+  }
+  seen.set(key, version)
+  batch.set(userDocs().doc(userId), { userCollectionVersions: { [tag]: version } }, { merge: true })
+  if (evict) evictUserDocCache(userId)
+  return version
+}
+
+/** Stamp `users/{userId}.userCollectionVersions[tag]` inside an existing
+ *  transaction, preserving every other field on the document. */
+export const stampUserCollectionVersionInTransaction = (
+  userId: UserId,
+  tag: string,
+  version: string,
+  transaction: Transaction,
+): void => {
+  transaction.set(
+    userDocs().doc(userId),
+    { userCollectionVersions: { [tag]: version } },
+    { merge: true },
+  )
+}
+
+/** Bump every cached per-reader collection version after a migration ran. */
+export const bumpUserCollectionVersions = async (
+  firestore: Firestore,
+  userIds: Iterable<string>,
+  tags: readonly string[],
+): Promise<void> => {
+  const unique = [...new Set(userIds)].filter((id) => id.length > 0)
+  if (unique.length === 0 || tags.length === 0) return
+  const version = newLibraryVersion()
+  const versions = Object.fromEntries(tags.map((tag) => [tag, version]))
+  const collection = firestore.collection('users')
+  for (const slice of chunk(unique, BATCH_LIMIT)) {
+    const batch = firestore.batch()
+    for (const userId of slice) {
+      batch.set(collection.doc(userId), { userCollectionVersions: versions }, { merge: true })
+    }
+    await batch.commit()
+  }
+}
+
+/** Update the cached `users/{userId}` document in place after a committed
+ *  version stamp so the rest of the request does not pay a second profile read. */
+export const noteUserCollectionVersion = (userId: UserId, tag: string, version: string): void => {
+  if (!isInRequestCache(userDocCacheKey(userId))) return
+  reviseUserDocCache(userId, async (doc) => {
+    const known = await doc
+    return {
+      ...(known ?? {}),
+      userCollectionVersions: { ...(known?.userCollectionVersions ?? {}), [tag]: version },
+    }
+  })
 }

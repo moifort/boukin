@@ -98,14 +98,32 @@ mutation AwaitScannedEdition(
   $format: ReleaseFormat!
   $origin: WishOrigin
   $sharedOn: SocialPlatform
+  $recommendation: RecommendationInput
 ) {
-  awaitScannedEdition(book: $book, format: $format, origin: $origin, sharedOn: $sharedOn) {
+  awaitScannedEdition(
+    book: $book
+    format: $format
+    origin: $origin
+    sharedOn: $sharedOn
+    recommendation: $recommendation
+  ) {
     ...AwaitedEditionFields
   }
 }
 
 mutation StopAwaitingEdition($id: AwaitedEditionId!) {
   stopAwaitingEdition(id: $id)
+}
+
+# Who recommended an edition awaited, the same way as a wish's: the book takes
+# it on arrival.
+mutation SetAwaitedEditionRecommendation(
+  $id: AwaitedEditionId!
+  $recommendation: RecommendationInput
+) {
+  setAwaitedEditionRecommendation(id: $id, recommendation: $recommendation) {
+    ...AwaitedEditionFields
+  }
 }
 
 fragment EditionOfferFields on EditionOffer {
@@ -135,6 +153,10 @@ fragment AwaitedEditionFields on AwaitedEdition {
   availableSince
   sourceBookId
   ownerId
+  recommendation {
+    recommenderName
+    comment
+  }
   recommendedBy
   origin
   sharedOn
