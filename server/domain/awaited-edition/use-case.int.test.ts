@@ -1739,6 +1739,127 @@ describe('a book nobody here holds', () => {
   })
 })
 
+describe('one edition awaited under its original’s title, then its translation’s', () => {
+  const inEnglish = {
+    title: BookTitle('The Lies of Locke Lamora'),
+    authors: [AuthorName('Scott Lynch')],
+    language: 'en' as const,
+    format: 'book' as const,
+    series: { name: 'The Gentleman Bastard' as never, volume: 1 as never },
+  }
+  const inFrench = {
+    title: BookTitle('Les mensonges de Locke Lamora'),
+    authors: [AuthorName('Scott Lynch')],
+    language: 'fr' as const,
+    format: 'book' as const,
+  }
+  const recording = {
+    found: true,
+    title: 'Les mensonges de Locke Lamora, volume 1 - Les salauds gentilshommes',
+    date: '2026-09-20',
+    asin: 'B0DM67WR2V',
+  }
+  const awaitScanned = (book: typeof inEnglish | typeof inFrench, at = now) =>
+    AwaitedEditionUseCase.awaitScannedBook(reader, book, 'audiobook', 'fr', at)
+
+  test('is said to be awaited by the scan of its translation', async () => {
+    answers = { 'The Lies of Locke Lamora': recording }
+    await awaitScanned(inEnglish)
+    startFakeRequest()
+
+    const known = await AwaitedEditionUseCase.awaitedOfDraft(reader, inFrench, 'fr', now)
+    const formats = await AwaitedEditionUseCase.wantedFormatsForDraft(reader, inFrench, 'fr')
+    const offer = await AwaitedEditionUseCase.offerForDraft(reader, inFrench, 'fr', now)
+
+    expect(known.map((view) => view.source.title)).toEqual([inEnglish.title])
+    expect(formats).toEqual(['audiobook'])
+    expect(offer.awaited).toHaveLength(1)
+  })
+
+  test('is kept once, and nothing is searched again', async () => {
+    answers = { 'The Lies of Locke Lamora': recording }
+    await awaitScanned(inEnglish)
+    startFakeRequest()
+    asked.length = 0
+    const later = new Date(now.getTime() + 86_400_000)
+
+    const again = await awaitScanned(inFrench, later)
+
+    expect(asked).toEqual([])
+    const stored = [...fake.snapshot('awaited-editions').values()]
+    expect(stored).toHaveLength(1)
+    expect(stored[0]).toMatchObject({ source: { title: inEnglish.title, language: 'en' } })
+    expect(stored[0]?.awaitedAt).toEqual(later)
+    expect(again).toMatchObject({ state: 'available', found: { asin: 'B0FRSTORE1' } })
+  })
+
+  test('is kept once when only the search tells they are the same', async () => {
+    answers = {
+      'The Lies of Locke Lamora': recording,
+      'Locke Lamora, un mensonge': { ...recording, title: 'Locke Lamora' },
+    }
+    await awaitScanned(inEnglish)
+    startFakeRequest()
+
+    await awaitScanned({ ...inFrench, title: BookTitle('Locke Lamora, un mensonge') })
+
+    const stored = [...fake.snapshot('awaited-editions').values()]
+    expect(stored.map(({ source }) => (source as { title: string }).title)).toEqual([
+      inEnglish.title,
+    ])
+  })
+
+  test('is another volume’s own when the numbers differ', async () => {
+    answers = { 'The Lies of Locke Lamora': recording }
+    await awaitScanned(inEnglish)
+    startFakeRequest()
+
+    const known = await AwaitedEditionUseCase.awaitedOfDraft(
+      reader,
+      { ...inFrench, series: { name: 'Les salauds gentilshommes' as never, volume: 2 as never } },
+      'fr',
+      now,
+    )
+
+    expect(known).toEqual([])
+  })
+
+  test('awaited twice before it was found, is drawn and kept once', async () => {
+    await awaitScanned(inEnglish)
+    fake.seed('awaited-editions', 'reader--twin', {
+      ...[...fake.snapshot('awaited-editions').values()][0],
+      id: 'reader--twin',
+      watchKey: 'twin',
+      source: { ...inFrench, ownerId: reader },
+      awaitedAt: new Date(now.getTime() + 1000),
+    })
+    const found = { title: 'Les mensonges de Locke Lamora', asin: 'B0FRSTORE1' }
+    for (const { watchKey } of [...fake.snapshot('awaited-editions').values()])
+      fake.seed('releases', String(watchKey), {
+        ...fake.data('releases', String(watchKey)),
+        key: watchKey,
+        checkedAt: now,
+        found,
+      })
+    startFakeRequest()
+
+    const views = await AwaitedEditionUseCase.awaited(reader, 'audiobook', now)
+
+    expect(views.map((view) => view.source.title)).toEqual([inEnglish.title])
+    expect(fake.snapshot('awaited-editions').size).toBe(1)
+  })
+
+  test('reads no release for a reader who awaits nothing by that author', async () => {
+    await AwaitedEditionUseCase.awaitOwnBook(reader, await stock(reader), 'book', 'fr', now)
+    startFakeRequest()
+    const before = fake.docReads
+
+    await AwaitedEditionUseCase.awaitedOfDraft(reader, inFrench, 'fr', now)
+
+    expect(fake.docReads - before).toBe(0)
+  })
+})
+
 const { releaseKeyOf } = await import('~/domain/release/business-rules')
 
 describe('the formats a scanned book may be wished for in', () => {

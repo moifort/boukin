@@ -32,6 +32,7 @@ import type {
   ReleaseView,
   TranslatedEdition,
 } from '~/domain/release/types'
+import type { VolumeNumber } from '~/domain/series/types'
 import { AMAZON_FR_ASSOCIATE_TAG, AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import type { Language } from '~/domain/shared/language'
 import { dayMinus, lastDayOf } from '~/domain/shared/release-date'
@@ -474,6 +475,89 @@ export const recommendedAwaitedOf = (
     recommended.find((edition) => edition.recommendation) ??
     recommended[0]
   )
+}
+
+/** What a recording's title adds when its store splits the volume in parts:
+ *  "La Voie des rois, volume 1 - Les archives de Roshar, tome 1". */
+const SPLIT_PART = /\s*[,:(–—-]\s*(?:vol(?:ume)?\.?|tome|partie|part)\s*\d+.*$/iu
+
+type Volumed = { series?: { volume?: VolumeNumber } }
+
+/** Whether two books name different volumes of their saga: a same title or a
+ *  same edition found for both is then a mistake, not one story. */
+const areOtherVolumes = (left: Volumed, right: Volumed): boolean =>
+  left.series?.volume !== undefined &&
+  right.series?.volume !== undefined &&
+  left.series.volume !== right.series.volume
+
+/** Whether a store knows two editions found by one number. */
+export const isSameEdition = (
+  left: Pick<FoundEdition, 'asin' | 'isbn13'> | undefined,
+  right: Pick<FoundEdition, 'asin' | 'isbn13'> | undefined,
+): boolean =>
+  (left?.asin !== undefined && left.asin === right?.asin) ||
+  (left?.isbn13 !== undefined && left.isbn13 === right?.isbn13)
+
+/** Whether an edition awaited under another title is the one a book would be
+ *  awaited as: the novel awaited from its original, seen again under the title
+ *  of its translation, or the other way round. Known by the edition found of
+ *  each, else by the title found or listed. The catalogue's translation of a
+ *  saga's volume may be its neighbour's (see `audibleTitlesOf`): it counts
+ *  only once the edition found bears it too. */
+export const isAwaitedAs = (
+  { source }: Pick<AwaitedEdition, 'source'>,
+  release: Pick<Release, 'found' | 'checkedAt' | 'translation'> | undefined,
+  book: Pick<Book, 'title' | 'authors'> & Volumed,
+  bookRelease?: Pick<Release, 'found' | 'checkedAt'>,
+): boolean => {
+  const author = source.authors[0]
+  if (!sameAuthor(author, book.authors[0]) || areOtherVolumes(source, book)) return false
+  const found = release?.checkedAt ? release.found : undefined
+  if (isSameEdition(found, bookRelease?.checkedAt ? bookRelease.found : undefined)) return true
+  const key = shelfKeyOf(book.title, author)
+  if (shelfKeyOf(source.title, author) === key) return true
+  if (found && shelfKeyOf(found.title, author) === key) return true
+  const translated = release?.translation?.edition?.title
+  if (!translated || shelfKeyOf(translated, author) !== key) return false
+  return (
+    !source.series ||
+    (found !== undefined && shelfKeyOf(found.title.replace(SPLIT_PART, ''), author) === key)
+  )
+}
+
+/** The editions that repeat another of the same reader's: one edition found
+ *  for two titles, the original and its translation, awaited before either was
+ *  found. The one somebody recommended is kept, else the first awaited; every
+ *  one with a recommendation of its own is. */
+export const repeatedOf = <
+  View extends Pick<
+    AwaitedEditionView,
+    'userId' | 'format' | 'language' | 'source' | 'found' | 'awaitedAt' | 'recommendation'
+  >,
+>(
+  views: readonly View[],
+): View[] => {
+  const kept: View[] = []
+  const repeated: View[] = []
+  const byWeight = [...views].sort(
+    (left, right) =>
+      Number(isRecommended(right)) - Number(isRecommended(left)) ||
+      left.awaitedAt.getTime() - right.awaitedAt.getTime(),
+  )
+  for (const view of byWeight) {
+    const isRepeat =
+      !isRecommended(view) &&
+      kept.some(
+        (other) =>
+          other.format === view.format &&
+          other.language === view.language &&
+          isSameEdition(other.found, view.found) &&
+          sameAuthor(other.source.authors[0], view.source.authors[0]) &&
+          !areOtherVolumes(other.source, view.source),
+      )
+    ;(isRepeat ? repeated : kept).push(view)
+  }
+  return repeated
 }
 
 /** Whether an edition awaited may tell the story of a book: one by the same

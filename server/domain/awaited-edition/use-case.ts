@@ -13,10 +13,13 @@ import {
   editionWatchKeyOf,
   foundAtOf,
   inShelfOrder,
+  isAwaitedAs,
   isNoLongerAwaited,
   isOutUnconfirmed,
+  isSameEdition,
   lookupDeferredUntilOf,
   MAX_SEARCHED,
+  mayTell,
   PASS_CLOCK_MARGIN_MS,
   PASS_REBUILT_EVERY_MS,
   passCandidatesOf,
@@ -26,6 +29,7 @@ import {
   recordingToWishFor,
   releaseIdentityOf,
   releaseShownOf,
+  repeatedOf,
   viewOf,
   waitingForRoomOf,
   wantedFormatsOf,
@@ -171,25 +175,21 @@ export namespace AwaitedEditionUseCase {
   /** The formats a book not added yet — the one a scan proposes — is wanted
    *  in already: wished for, or its edition in the app's language awaited.
    *  The review says so, and wishing for it again brings it to the top. Two
-   *  queries, the reader's wishes and awaited editions; looks nothing up. */
+   *  queries, the reader's wishes and awaited editions, and the releases of
+   *  the same author's; looks nothing up. */
   export const wantedFormatsForDraft = async (
     userId: UserId,
-    draft: Pick<ScannedBook, 'title' | 'authors'>,
+    draft: AwaitedBook,
     appLanguage: Language,
   ): Promise<ReleaseFormat[]> => {
     const [wishes, awaited] = await Promise.all([
       WishQuery.byUser(userId),
-      AwaitedEditionQuery.byUser(userId),
+      awaitedAsBook(userId, draft, appLanguage),
     ])
     const wishId = wishIdOf(userId, draft)
-    const ids = new Set(
-      (['book', 'audiobook'] as const).map((format) =>
-        awaitedIdOf(userId, editionWatchKeyOf(draft, format, appLanguage)),
-      ),
-    )
     return wantedFormatsOf(
       wishes.find((wish) => wish.id === wishId),
-      awaited.filter((edition) => ids.has(edition.id)),
+      awaited,
     )
   }
 
@@ -198,16 +198,11 @@ export namespace AwaitedEditionUseCase {
    *  page. Reads the releases of those editions alone; looks nothing up. */
   export const awaitedOfDraft = async (
     userId: UserId,
-    draft: Pick<ScannedBook, 'title' | 'authors'>,
+    draft: AwaitedBook,
     appLanguage: Language,
     now = new Date(),
   ): Promise<AwaitedEditionView[]> => {
-    const ids = new Set(
-      (['book', 'audiobook'] as const).map((format) =>
-        awaitedIdOf(userId, editionWatchKeyOf(draft, format, appLanguage)),
-      ),
-    )
-    const mine = (await AwaitedEditionQuery.byUser(userId)).filter((awaited) => ids.has(awaited.id))
+    const mine = await awaitedAsBook(userId, draft, appLanguage)
     return inShelfOrder(await viewsFor(userId, mine, now), now)
   }
 
@@ -218,16 +213,11 @@ export namespace AwaitedEditionUseCase {
    *  releases; never looks anything up. */
   export const offerForDraft = async (
     userId: UserId,
-    draft: Pick<ScannedBook, 'title' | 'authors' | 'language' | 'format'>,
+    draft: AwaitedBook & Pick<ScannedBook, 'language' | 'format'>,
     appLanguage: Language,
     now = new Date(),
   ): Promise<EditionOffer> => {
-    const ids = new Set(
-      (['book', 'audiobook'] as const).map((format) =>
-        awaitedIdOf(userId, editionWatchKeyOf(draft, format, appLanguage)),
-      ),
-    )
-    const mine = (await AwaitedEditionQuery.byUser(userId)).filter((awaited) => ids.has(awaited.id))
+    const mine = await awaitedAsBook(userId, draft, appLanguage)
     const releases = mine.length
       ? await ReleaseQuery.byKeys(mine.map((awaited) => awaited.watchKey))
       : new Map()
@@ -260,11 +250,18 @@ export namespace AwaitedEditionUseCase {
         editionWatchKeyOf(source, format, appLanguage),
       ),
     )
-    const matching = (await AwaitedEditionQuery.byUser(userId)).filter((edition) =>
+    const all = await AwaitedEditionQuery.byUser(userId)
+    const own = all.filter((edition) =>
       edition.source.bookId
         ? edition.source.bookId === book.id && edition.source.ownerId === ownerId
         : unshelved.has(edition.watchKey),
     )
+    const matching = [
+      ...own,
+      ...(await underAnotherTitle(all, source, appLanguage)).filter(
+        (edition) => !own.some(({ format }) => format === edition.format),
+      ),
+    ]
     return {
       formats: awaitableFormatsOf(book, appLanguage),
       awaited: await viewsFor(userId, matching, now),
@@ -357,25 +354,36 @@ export namespace AwaitedEditionUseCase {
       AwaitedEditionQuery.watches([watchKey]),
       UserQuery.isAudibleOnly(userId),
     ])
-    const known = already.find((awaited) => awaited.id === id)
+    // The same edition awaited under its original's title, or its translation's,
+    // is the one awaited: nothing is searched for it a second time.
+    const known =
+      already.find((awaited) => awaited.id === id) ??
+      (await underAnotherTitle(already, source, appLanguage)).find(
+        (awaited) => awaited.format === format,
+      )
     // A book wished for keeps who recommended it, even once the wish is dropped.
     const wished = await WishQuery.byId(userId, wishIdOf(userId, source))
     const recommendation = completedRecommendation(
       given,
       wished && leftByWish(wished, userId, source),
     )
-    if (known) {
+    const awaitAgain = async (known: AwaitedEdition, watch: EditionWatch | undefined) => {
       const friendName = await friendBehind(known, source)
+      const seen = known.id === id ? source : { ...source, ...storyOf(known.source) }
       const awaitedAgain = (edition: AwaitedEdition) =>
-        reawaitedOf(edition, source, now, origin, { recommendation, friendName })
+        reawaitedOf(edition, seen, now, origin, { recommendation, friendName })
       const again =
         (await AwaitedEditionCommand.revise(known, awaitedAgain)) ??
         (await AwaitedEditionCommand.save(awaitedAgain(known)))
-      return (
-        await AwaitedEditionQuery.named(userId, [
-          viewOf(again, watches.get(watchKey), today, audibleOnly),
-        ])
-      )[0]
+      const [view] = await AwaitedEditionQuery.named(userId, [
+        viewOf(again, watch, today, audibleOnly),
+      ])
+      return view
+    }
+    if (known) {
+      const itsWatches =
+        known.id === id ? watches : await AwaitedEditionQuery.watches([known.watchKey])
+      return awaitAgain(known, itsWatches.get(known.watchKey))
     }
     // The first web search of an edition nobody looked up is the reader's to
     // pay once searches are paid, as a scan is: taken from their allowance, or,
@@ -427,6 +435,18 @@ export namespace AwaitedEditionUseCase {
         if (!isSubscriptionRequired(error))
           logger.warn('edition lookup failed', { error, watchKey })
       }
+    // Only the search could tell that it is one awaited already.
+    const [repeated] =
+      !searched && watch?.found
+        ? (await underAnotherTitle(already, source, appLanguage, watch)).filter(
+            (edition) => edition.format === format,
+          )
+        : []
+    if (repeated) {
+      await AwaitedEditionCommand.remove(userId, [id])
+      const itsWatches = await AwaitedEditionQuery.watches([repeated.watchKey])
+      return awaitAgain(repeated, itsWatches.get(repeated.watchKey))
+    }
     const [view] = await AwaitedEditionQuery.named(userId, [
       viewOf(awaited, watch, today, audibleOnly),
     ])
@@ -626,11 +646,17 @@ export namespace AwaitedEditionUseCase {
     // the edition was awaited in: one getAll for the pass.
     const languages = await UserQuery.languagesOf(all.map((awaited) => awaited.userId))
     const reached = new Set<UserId>()
+    const told: AwaitedEditionView[] = []
     for (const awaited of all) {
       const view = viewOf(awaited, watches.get(awaited.watchKey), today)
       if (view.notifiedAt || view.state !== 'available') continue
       try {
-        if (alertIsDue(view, today)) {
+        // One edition awaited under two titles is told once.
+        const isTold = told.some(
+          ({ userId, format, found }) =>
+            userId === view.userId && format === view.format && isSameEdition(found, view.found),
+        )
+        if (alertIsDue(view, today) && !isTold) {
           const delivery = await NotificationUseCase.notify(awaited.userId, {
             kind: 'translation',
             ...alertOf(
@@ -642,8 +668,9 @@ export namespace AwaitedEditionUseCase {
           })
           // No device heard it: it stays due while its grace lasts.
           if (delivery === 'undelivered') continue
+          told.push(view)
           if (delivery === 'delivered') reached.add(awaited.userId)
-        } else if (alertMayStillBeDue(view, today)) continue
+        } else if (!isTold && alertMayStillBeDue(view, today)) continue
         await AwaitedEditionCommand.markNotified(awaited, now)
       } catch (error) {
         logger.warn('edition alert failed', { error, userId: awaited.userId })
@@ -750,7 +777,8 @@ const editionsForThePass = async (now: Date) => {
 
 /** The given awaited editions as they stand. The ones the library now holds —
  *  bought and brought in by the Audible sync, or added by hand — are no longer
- *  awaited, and go. Only these editions read their releases and check the shelf. */
+ *  awaited, and go; so does one that repeats another of them, found since to be
+ *  the same edition. Only these editions read their releases and check the shelf. */
 const viewsFor = async (
   userId: UserId,
   editions: readonly AwaitedEdition[],
@@ -771,13 +799,77 @@ const viewsFor = async (
   if (!views.some((view) => view.found)) return views
   const books = await BookQuery.shelf(userId)
   const held = views.filter((view) => isNoLongerAwaited(view, books, today))
-  if (held.length === 0) return views
+  const awaited = views.filter((view) => !held.includes(view))
+  const gone = [...held, ...repeatedOf(awaited)]
+  if (gone.length === 0) return views
   await AwaitedEditionCommand.remove(
     userId,
-    held.map((view) => view.id),
+    gone.map((view) => view.id),
   )
-  return views.filter((view) => !held.includes(view))
+  return views.filter((view) => !gone.includes(view))
 }
+
+type AwaitedBook = Pick<ScannedBook, 'title' | 'authors' | 'series'>
+
+/** The editions of a book not held the reader awaits in the app's language,
+ *  under its own title, else under its original's or its translation's. */
+const awaitedAsBook = async (
+  userId: UserId,
+  book: AwaitedBook,
+  appLanguage: Language,
+): Promise<AwaitedEdition[]> => {
+  const ids = new Set(
+    (['book', 'audiobook'] as const).map((format) =>
+      awaitedIdOf(userId, editionWatchKeyOf(book, format, appLanguage)),
+    ),
+  )
+  const all = await AwaitedEditionQuery.byUser(userId)
+  const named = all.filter((awaited) => ids.has(awaited.id))
+  const others = await underAnotherTitle(all, book, appLanguage)
+  return [
+    ...named,
+    ...others.filter((awaited) => !named.some(({ format }) => format === awaited.format)),
+  ]
+}
+
+/** Those of these editions that are a book's, awaited under another title than
+ *  its own: see `isAwaitedAs`. Reads the releases of the same author's
+ *  editions and the book's, in one getAll; nothing when the reader awaits no
+ *  other of that author. `watch` is what a search just found of the book. */
+const underAnotherTitle = async (
+  editions: readonly AwaitedEdition[],
+  book: AwaitedBook,
+  appLanguage: Language,
+  watch?: EditionWatch,
+): Promise<AwaitedEdition[]> => {
+  const keyIn = (format: ReleaseFormat) => editionWatchKeyOf(book, format, appLanguage)
+  const others = editions.filter(
+    (edition) =>
+      edition.language === appLanguage &&
+      edition.watchKey !== keyIn(edition.format) &&
+      mayTell(edition, { authors: book.authors }),
+  )
+  if (others.length === 0) return []
+  const releases = await ReleaseQuery.byKeys([
+    ...new Set(others.flatMap(({ watchKey, format }) => [watchKey, keyIn(format)])),
+  ])
+  return others.filter((edition) =>
+    isAwaitedAs(
+      edition,
+      releases.get(edition.watchKey),
+      book,
+      watch ?? releases.get(keyIn(edition.format)),
+    ),
+  )
+}
+
+/** The story an edition is awaited of, which its release is keyed on. */
+const storyOf = ({ title, authors, language, series }: AwaitedSource) => ({
+  title,
+  authors,
+  language,
+  ...(series ? { series } : {}),
+})
 
 /** What a wish leaves to its book, now awaited. A friend's shelf names them by
  *  itself, known here by their id: a wish seen at that same friend's leaves
