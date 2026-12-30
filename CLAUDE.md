@@ -35,6 +35,7 @@ Firestore, Sentry projects, Xcode targets and module names.
 |---|---|
 | [docs/ios-guide.md](docs/ios-guide.md) | the iOS app: pure and connected views, atomic layout, loading, previews, builds, captures |
 | [docs/android-guide.md](docs/android-guide.md) | the Android mirror and its catch-up |
+| [docs/local-server.md](docs/local-server.md) | the local server: accounts, a real library, simulated models, what a change is tried on |
 | [docs/board.md](docs/board.md) | the design board and how it stays in sync with the app |
 | [docs/orchestrator.md](docs/orchestrator.md) | the parent session: standbys, tickets, checks |
 | [docs/reserve-brief.md](docs/reserve-brief.md) | what a standby session reads |
@@ -80,6 +81,7 @@ cut, from the commits since the previous one, under that release's version and d
 | Android build | `cd android && ./gradlew :app:assembleDebug` (JDK 21: `JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home`) |
 | Android tests | `cd android && ./gradlew :app:testDebugUnitTest` |
 | Android lint | `cd android && ./gradlew :app:lintDebug` (report in `app/build/reports/lint-results-debug.txt`) |
+| Local server | `bun run local` (accounts, a real library, simulated models; [guide](docs/local-server.md)) |
 | Dev server | `bun run dev` |
 | Build | `bun run build` |
 
@@ -89,8 +91,9 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
 
 1. **Verify before committing.** `bun run typecheck` (`nitro prepare`
    first when routes changed), `bun test`, `bun run lint`, and `bun run schema:check` when
-   the schema changed; when `ios/` changed, a build of the app (`scripts/ios-build.sh`). CI is
-   not a linter: a lint error is never discovered from a red pipeline. A ticket runs no iOS
+   the schema changed; when `server/` changed, every page of a real library asked of the local
+   server ([docs/local-server.md](docs/local-server.md#what-a-change-is-tried-on)); when `ios/`
+   changed, a build of the app (`scripts/ios-build.sh`). CI is not a linter: a lint error is never discovered from a red pipeline. A ticket runs no iOS
    test and no e2e suite: the full iOS suite and the Release compile run once per batch, at the
    push (`scripts/pre-push.sh`); the e2e suites run at night.
 2. **Commit freely**, grouping changes as you see fit, with an explicit pathspec. Never touch
@@ -276,6 +279,9 @@ database or project — follow [docs/data-recovery.md](docs/data-recovery.md) be
 never restore the whole database over live writes.
 
 ## Local development
+
+`bun run local` is the one to use: it needs no `.env`, no key and no real account
+([docs/local-server.md](docs/local-server.md)). What follows is `bun run dev`, the bare server.
 
 `bun run dev` serves on port 3000. `.env` (gitignored, see `.env.example`) needs
 `NITRO_DEV_USER_ID` for the dev auth bypass that lets Apollo Sandbox work without a Firebase

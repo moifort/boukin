@@ -48,6 +48,8 @@ export default defineNitroConfig({
     sentryRelease: process.env.SENTRY_RELEASE ?? '',
     devUserId: '',
     scanStub: '',
+    // Dev only: the simulator the models' calls go to (`bun run local`).
+    aiSimulatorUrl: '',
     appleEnvironment: '',
     premiumUserIds: '',
     premiumUserEmails: '',

@@ -1,4 +1,5 @@
 import { setTimeout } from 'node:timers/promises'
+import { aiOriginOf } from '~/system/ai-origin'
 import { config } from '~/system/config'
 import { searchedWithClaude } from '~/system/gemini/claude-search'
 import { answerOf, answerShape } from '~/system/gemini/json-answer'
@@ -31,7 +32,7 @@ export const GEMINI_VISION_MODEL = 'gemini-3.6-flash'
 export const GEMINI_SHELF_MODEL = GEMINI_VISION_MODEL
 
 const apiUrlOf = (model: string) =>
-  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
+  `${aiOriginOf('https://generativelanguage.googleapis.com')}/v1beta/models/${model}:generateContent`
 
 const logger = createLogger('scan')
 
