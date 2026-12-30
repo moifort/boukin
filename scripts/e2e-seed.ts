@@ -22,10 +22,10 @@ import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { authorKeyOf } from '~/domain/author/primitives'
-import { releaseDaysOf, watchKeyOf } from '~/domain/discovery/business-rules'
 import type { Author } from '~/domain/author/types'
 import { CoverUrl, Isbn13, Publisher, Subgenre, Synopsis } from '~/domain/book/primitives'
 import type { Book } from '~/domain/book/types'
+import { releaseDaysOf, watchKeyOf } from '~/domain/discovery/business-rules'
 import type { SagaWatch } from '~/domain/discovery/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
 import type { Narrator } from '~/domain/narrator/types'
@@ -307,9 +307,7 @@ for (const { title, isbn13, publishedIn, synopsis } of [
         publisher: Publisher('Bloomsbury'),
         firstPublishedIn: Year(publishedIn),
         isbn13: Isbn13(isbn13),
-        coverUrl: CoverUrl(
-          `https://covers.openlibrary.org/b/isbn/${isbn13}-M.jpg?default=false`,
-        ),
+        coverUrl: CoverUrl(`https://covers.openlibrary.org/b/isbn/${isbn13}-M.jpg?default=false`),
         genre: 'fantasy',
         subgenres: [Subgenre('Romantasy')],
         synopsis: Synopsis(synopsis),
@@ -596,12 +594,15 @@ const belAmiScan: Seeded<CachedScan>['result'] = {
 }
 
 for (const language of ['fr', 'en'] as const) {
-  await db.collection('scan-cache').doc(compositeId(coverHash, language)).set({
-    imageHash: coverHash,
-    language,
-    result: belAmiScan,
-    cachedAt: now,
-  } satisfies Seeded<CachedScan>)
+  await db
+    .collection('scan-cache')
+    .doc(compositeId(coverHash, language))
+    .set({
+      imageHash: coverHash,
+      language,
+      result: belAmiScan,
+      cachedAt: now,
+    } satisfies Seeded<CachedScan>)
 }
 
 console.log(

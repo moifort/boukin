@@ -21,7 +21,11 @@ const SEEDED: readonly (readonly [flow: string, text: string, inSeed?: string])[
   ['android/e2e/flows/56-author-narrator.yaml', 'Beth Brower'],
   ['android/e2e/flows/56-author-narrator.yaml', 'Pierre Forest'],
   ['android/e2e/flows/74-received-recommendation.yaml', "Chasseur d'épaves"],
-  ['android/e2e/flows/74-received-recommendation.yaml', 'YEAR: "2025"', "finishedAt: new Date('2025-"],
+  [
+    'android/e2e/flows/74-received-recommendation.yaml',
+    'YEAR: "2025"',
+    "finishedAt: new Date('2025-",
+  ],
   ['ios/e2e/flows/50-friend-library.yaml', 'E2E-B'],
 ]
 
