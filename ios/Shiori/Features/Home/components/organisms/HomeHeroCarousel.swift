@@ -908,7 +908,7 @@ struct HomeHeroCarousel: View {
             if !tags.isEmpty { tags.padding(.top, 8) }
             Text("Qu'en avez-vous pensé ?")
                 .font(.subheadline)
-                .foregroundStyle(Color.primary.opacity(0.7))
+                .foregroundStyle(.heroInk(0.7))
                 .padding(.top, 8)
             rateRow(book)
                 .padding(.top, 6)
@@ -976,7 +976,7 @@ struct HomeHeroCarousel: View {
                 .padding(.top, 10)
             Text("Donnez des étoiles ou un cœur à vos lectures pour recevoir vos livres du mois")
                 .font(.subheadline)
-                .foregroundStyle(Color.primary.opacity(0.75))
+                .foregroundStyle(.heroInk(0.75))
                 // Always in full: the carousel grows to the page's height.
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -1017,7 +1017,7 @@ struct HomeHeroCarousel: View {
                 .padding(.top, 10)
             Text("Des lectures choisies d'après vos goûts, chaque mois, dès que la bibliothèque compte \(goal.required) livres.")
                 .font(.subheadline)
-                .foregroundStyle(Color.primary.opacity(0.75))
+                .foregroundStyle(.heroInk(0.75))
                 // Always in full: the carousel grows to the page's height.
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -1061,7 +1061,7 @@ struct HomeHeroCarousel: View {
                 .padding(.top, 10)
             Text(prompt.pitch)
                 .font(.subheadline)
-                .foregroundStyle(Color.primary.opacity(0.75))
+                .foregroundStyle(.heroInk(0.75))
                 // Always in full: the carousel grows to the page's height.
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -1169,7 +1169,7 @@ struct HomeHeroCarousel: View {
                     if let reason, !reason.isEmpty {
                         Text(reason)
                             .font(.subheadline)
-                            .foregroundStyle(Color.primary.opacity(0.7))
+                            .foregroundStyle(.heroInk(0.7))
                             .lineSpacing(2)
                             .padding(.top, 8)
                     }

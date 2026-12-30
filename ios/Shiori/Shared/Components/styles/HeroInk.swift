@@ -4,16 +4,19 @@ import SwiftUI
 /// pale wash a cover leaves in light: never under 70 % of the page's ink, so
 /// they hold 4.5:1 over any cover, near-white, saturated or the placeholder
 /// (measured 2026-12-11: the system's secondary fell to 2.6:1 there). In
-/// dark, over a darkened ground, each keeps the ink it had.
+/// dark, over a darkened ground, each keeps the ink it had. Under a lighter
+/// wash (`coverWash`) the floor rises to 80 %, for the same contrast.
 struct HeroInk: ShapeStyle {
     /// The page's ink at this opacity; nil for the system's secondary.
     var opacity: Double?
 
     static let lightFloor = 0.7
+    static let vividFloor = 0.8
 
     func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
         if environment.colorScheme == .light {
-            return AnyShapeStyle(Color.primary.opacity(max(opacity ?? 0, Self.lightFloor)))
+            let floor = environment.coverWash <= .vividCoverWash ? Self.vividFloor : Self.lightFloor
+            return AnyShapeStyle(Color.primary.opacity(max(opacity ?? 0, floor)))
         }
         if let opacity { return AnyShapeStyle(Color.primary.opacity(opacity)) }
         return AnyShapeStyle(HierarchicalShapeStyle.secondary)

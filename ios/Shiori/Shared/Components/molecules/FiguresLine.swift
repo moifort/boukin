@@ -14,7 +14,8 @@ struct FiguresLine: View {
 
     let items: [Item]
     /// The hairlines between the columns. Off on an iPad's home, where the
-    /// width alone keeps the figures apart.
+    /// width alone keeps the figures apart; there they stand over the hero's
+    /// cover, and their labels take its ink.
     var isParted = true
 
     var body: some View {
@@ -53,7 +54,7 @@ struct FiguresLine: View {
             Text(item.label)
                 .font(.caption2.weight(.semibold))
                 .textCase(.uppercase)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(isParted ? AnyShapeStyle(.secondary) : AnyShapeStyle(.heroSecondary))
                 .lineLimit(1)
         }
         .fixedSize()

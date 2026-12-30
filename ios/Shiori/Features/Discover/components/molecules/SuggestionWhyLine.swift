@@ -28,7 +28,7 @@ struct SuggestionWhyLine: View {
                 if !covers.isEmpty { coverStack }
                 Text("Parce que vous avez aimé \(names)")
                     .font(.footnote)
-                    .foregroundStyle(Color.primary.opacity(0.7))
+                    .foregroundStyle(.heroInk(0.7))
                     .lineLimit(4)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -276,6 +276,7 @@ struct HomePage: View {
                 }
             }
         }
+        .environment(\.coverWash, isTablet ? .vividCoverWash : .paleCoverWash)
         .scrollPosition($position)
         #if DEBUG
         .showcaseDemoScroll("home", position: $position)

@@ -19,6 +19,7 @@ struct CoverBackdrop: View {
     static let fadeHeight: CGFloat = 36
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.coverWash) private var coverWash
 
     /// A pale wash in light: a page's hero. A card's ground (`ground: .clear`)
     /// sits over the page like the cover it shows, and stays dark in both.
@@ -44,7 +45,7 @@ struct CoverBackdrop: View {
                 if washes {
                     // A wash of the page over the cover: its hue stays, its
                     // depth goes, so dark text reads over any cover.
-                    Color(.systemBackground).opacity(url != nil || tint == nil ? 0.62 : 0.7)
+                    Color(.systemBackground).opacity(url != nil || tint == nil ? coverWash : 0.7)
                 } else if url != nil || tint == nil {
                     LinearGradient(
                         colors: [.black.opacity(0.45), .black.opacity(0.25), .black.opacity(0.4)],
@@ -76,7 +77,27 @@ struct CoverBackdrop: View {
     }
 }
 
+extension EnvironmentValues {
+    /// How much of the page washes over a hero's cover in light. The lighter
+    /// the wash, the more of the cover's colour shows, and the darker the ink
+    /// over it must be (`HeroInk`).
+    @Entry var coverWash = Double.paleCoverWash
+}
+
+extension Double {
+    static let paleCoverWash = 0.62
+    /// The wash of an iPad's home, whose hero is the size of a picture: the
+    /// lightest that keeps the page's ink at 4.5:1 over a black cover.
+    static let vividCoverWash = 0.45
+}
+
 #Preview {
     CoverBackdrop(url: Book.preview.coverURL)
         .frame(height: 300)
+}
+
+#Preview("Vivid") {
+    CoverBackdrop(url: Book.preview.coverURL)
+        .frame(height: 300)
+        .environment(\.coverWash, .vividCoverWash)
 }
