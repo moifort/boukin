@@ -15,10 +15,16 @@ const lookups = new AsyncLocalStorage<Set<Source>>()
 export const withTimeoutsRemembered = <T>(lookup: () => Promise<T>): Promise<T> =>
   lookups.getStore() ? lookup() : lookups.run(new Set(), lookup)
 
-/** Only for a timeout: an empty answer or a refusal costs no wait, and says
+/** For a timeout: an empty answer or an ordinary refusal costs no wait, and says
  *  nothing of the next search. Outside a lookup nothing is remembered. */
 export const rememberTimeout = (source: Source) => {
   lookups.getStore()?.add(source)
 }
 
+/** For a 429, which does speak of the next search: the source asks to be left
+ *  alone, so the later steps skip it as they skip a slow one. */
+export const rememberThrottling = rememberTimeout
+
+/** Whether this lookup already waited on the source in vain, or was told by it
+ *  to stop asking. */
 export const hasTimedOut = (source: Source): boolean => lookups.getStore()?.has(source) ?? false
