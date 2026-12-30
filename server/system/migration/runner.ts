@@ -1,6 +1,7 @@
 import { sortBy } from 'lodash-es'
 import { clearAwaitedCache } from '~/domain/awaited-edition/infrastructure/awaited-cache'
 import { clearLibraryCache } from '~/domain/book/infrastructure/library-cache'
+import { clearPublicRatingCache } from '~/domain/public-rating/infrastructure/repository'
 import { db } from '~/system/firebase'
 import {
   bumpAwaitedVersions,
@@ -97,6 +98,7 @@ export const runMigrations = async (migrations: Migration[]) => {
     clearLibraryCache()
     clearAwaitedCache()
     clearUserCollectionCache()
+    clearPublicRatingCache()
     if (stored.cachesStale)
       await metaRef.set({ version: stored.version, appliedAt: stored.appliedAt })
   }

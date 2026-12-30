@@ -1,3 +1,4 @@
+import type { Firestore } from 'firebase-admin/firestore'
 import {
   goodreadsWordsOf,
   isLookupFresh,
@@ -28,6 +29,19 @@ import type {
   RatingSource,
   SearchedBook,
 } from '~/domain/public-rating/types'
+import { db } from '~/system/firebase'
+
+const inFlightLookups = new WeakMap<Firestore, Map<string, Promise<PublicRating | undefined>>>()
+
+const inFlightOf = (): Map<string, Promise<PublicRating | undefined>> => {
+  const instance = db()
+  let map = inFlightLookups.get(instance)
+  if (!map) {
+    map = new Map()
+    inFlightLookups.set(instance, map)
+  }
+  return map
+}
 
 export namespace PublicRatingUseCase {
   /** What readers make of a book, as Goodreads' readers rate it — a recording
@@ -43,13 +57,22 @@ export namespace PublicRatingUseCase {
     now = new Date(),
   ): Promise<PublicRating | undefined> => {
     const key = ratingKeyOf(book)
-    const kept = await repository.findBy(key)
-    if (kept && isLookupFresh(kept, now)) return kept.rating
-    const lookup = await lookedUp(book, now)
-    // A store that could not be asked keeps the rating known before, if any.
-    const saved: RatingLookup = lookup.unreachable ? { ...lookup, rating: kept?.rating } : lookup
-    await repository.save(saved)
-    return saved.rating
+    const inFlight = inFlightOf()
+    const existing = inFlight.get(key)
+    if (existing) return existing
+    const promise = (async () => {
+      const kept = await repository.findBy(key)
+      if (kept && isLookupFresh(kept, now)) return kept.rating
+      const lookup = await lookedUp(book, now)
+      // A store that could not be asked keeps the rating known before, if any.
+      const saved: RatingLookup = lookup.unreachable ? { ...lookup, rating: kept?.rating } : lookup
+      await repository.save(saved)
+      return saved.rating
+    })().finally(() => {
+      if (inFlight.get(key) === promise) inFlight.delete(key)
+    })
+    inFlight.set(key, promise)
+    return promise
   }
 
   /** What the sources answer of a book now, nothing read nor kept: what
