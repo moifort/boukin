@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The settings, connected: the account from the auth session, the
 /// Premium mark from the store, the notification permission read on opening
-/// and each time the app comes back, the choice of Audible alone, the export of the library, and every sheet and push of
+/// and each time the app comes back, the choice of Audible alone, the app's
+/// appearance, the export of the library, and every sheet and push of
 /// `SettingsHomePage`.
 struct SettingsHomeScreen: View {
     private let client: SettingsClient
@@ -13,6 +14,8 @@ struct SettingsHomeScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accountFirstName) private var firstName
     @Environment(\.accountAvatar) private var avatar
+    /// Kept on the iPhone, drawn by the app's root.
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @State private var feedbackShown = false
     @State private var openSource: ImportSource?
     @State private var goodreadsShown = false
@@ -36,12 +39,14 @@ struct SettingsHomeScreen: View {
                 notifications: notifications,
                 audibleOnly: audibleOnly.isOn,
                 audibleOnlyRefusals: audibleOnly.refusals,
+                appearance: appearance,
                 export: libraryExport.state,
                 appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
                 buildNumber: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
             ) { action in
                 switch action {
                 case let .setAudibleOnly(enabled): Task { await audibleOnly.set(enabled) }
+                case let .setAppearance(choice): appearance = choice
                 case .showFeedback: feedbackShown = true
                 case let .openSource(source): openSource = source
                 case .openGoodreads: goodreadsShown = true

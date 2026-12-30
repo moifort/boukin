@@ -29,6 +29,8 @@ struct AuthRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The size the reader gave the grids of covers, in the settings.
     @AppStorage(CoverGridSize.storageKey) private var coverGridSize = CoverGridSize.standard
+    /// The appearance the reader gave the app, in the settings.
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     /// The library steps still ahead of the account, read when it signs in.
     @State private var librariesPending = false
     /// The launch curtain is gone: a word meant to be seen waits for it.
@@ -59,7 +61,7 @@ struct AuthRoot: View {
         // Down until the app knows where to open: the sign-in, or the account's
         // own route once the launch request has answered, whatever it said.
         .launchCurtain(until: session.user == nil || gate.state != .loading) { curtainLifted = true }
-        .preferredColorScheme(showcaseColorScheme)
+        .windowAppearance(interfaceStyle)
         .environment(session)
         .environment(subscriptions)
         .environment(knownPeople)
@@ -132,13 +134,12 @@ struct AuthRoot: View {
         return session.user?.uid
     }
 
-    /// The appearance a showcase capture asked for, else the phone's own.
-    private var showcaseColorScheme: ColorScheme? {
+    /// The appearance a showcase capture asked for, else the reader's choice.
+    private var interfaceStyle: UIUserInterfaceStyle {
         #if DEBUG
-        isShowcase ? ShowcaseDevice.colorScheme : nil
-        #else
-        nil
+        if isShowcase, let scheme = ShowcaseDevice.colorScheme { return UIUserInterfaceStyle(scheme) }
         #endif
+        return appearance.interfaceStyle
     }
 
     /// The App Store captures: signed in as the showcase reader, without Apple.
