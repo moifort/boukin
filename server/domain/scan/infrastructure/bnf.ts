@@ -7,7 +7,7 @@ import { addressFromCloudflare, fetchFromAddress } from '~/utils/dns-over-https'
 import { isTimeout, USER_AGENT } from '~/utils/fetch'
 import { isPresent, optionally } from '~/utils/input'
 import { slugify } from '~/utils/slug'
-import { hasTimedOut, rememberTimeout } from '~/utils/timed-out-sources'
+import { hasTimedOut, rememberThrottling, rememberTimeout } from '~/utils/timed-out-sources'
 
 const logger = createLogger('bnf')
 
@@ -55,6 +55,7 @@ export const bnfEditionsOf = async (book: CataloguedBook): Promise<LibraryEditio
   const query = `bib.title all "${cqlWords(words)}" and bib.author all "${cqlWords(surnameOf(book.author))}"`
   try {
     const response = await answered(sruUrlOf(query))
+    if (response.status === 429) rememberThrottling('bnf')
     if (!response.ok) {
       logger.warn('BnF lookup failed', { status: response.status, title: book.title })
       return []
