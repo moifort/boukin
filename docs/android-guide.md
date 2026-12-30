@@ -139,30 +139,37 @@ free D-U-N-S number. An organisation account has no closed-test requirement: pro
 once the listing and declarations are complete. A personal account would have needed 12 testers
 opted in to a closed test for 14 days in a row first.
 
-
-**While Google Play is not open, a release is iOS alone**: the tag is `ios-v<version>`, after
-the release catch-up above. Once the listing and declarations are accepted, every release
-ships both apps: the catch-up, the changed screens captured on the emulator, the build
-installed on the user's Pixel 8 and their validation, then one tag `v<version>`, which starts
-`release-ios.yml` and `release-android.yml` with the same version. `android-v<version>` (or a
-manual run of Release Android, which picks the track) reruns Android alone. The Android
-workflow:
+**One tag releases both stores, through CI alone.** `v<version>` starts `release-ios.yml` and
+`release-android.yml` with the same version and the same notes; each sends its app to its
+store's review, and each store publishes by itself once it accepts. Before the tag: the release
+catch-up above, the changed screens captured on the emulator, the build installed on the user's
+Pixel 8 and their validation. Google Play cannot go back to an earlier version: a bad release is
+answered by a newer one. `android-v<version>` reruns Android alone; a manual run of Release
+Android sends a build to a testing track, never to production. While Google has not accepted the
+app's first release, a release is iOS alone, tagged `ios-v<version>`. The Android workflow:
 
 - refuses a tag whose version is not the first heading of both changelogs, and sends their first
   section as Play's "What's new" (`scripts/play-notes.ts`: plain text, 500 characters each, only
   whole sentences);
 - builds a signed App Bundle with R8 (`bundleRelease`), `versionCode` = 1000 + the run number
   (Play refuses a code it has seen), `versionName` = the tag's version;
-- uploads it with its R8 mapping to the **internal** track. Promotion to closed, open or
-  production testing is done by hand in Play Console.
+- releases with `scripts/play-release.ts`, to **production** on a tag: the bundle, its R8 mapping,
+  its notes and the store listing of `infra/play/` in one Play edit, so all of it reaches the store
+  or none does. The texts, the icon, the feature graphic and the phone screenshots of the listed
+  languages replace what Play Console shows, a change made there by hand included. The video, the
+  contact details, the declarations (data safety, content rating) and the prices stay in the
+  Console. A run to a testing track only has Play check the listing;
+- refuses to send anything while Google reviews another change of the app, which would cancel that
+  review. A `v*` tag sends nothing when Google already has the version, so it can be posted again for
+  the other store; `android-v*` sends it again, since a version Google refused stays listed there.
 
 The API only knows an app that already has a bundle: the very first one is uploaded by hand in
 the Console, built locally as the workflow does with `-Pshiori.versionCode=1000`, below every code
 the workflow gives.
 
-Play accepts only drafts until the app's first release has been rolled out by hand in the
-Console. After that rollout, set the repository variable `PLAY_RELEASE_STATUS` to `completed`
-so the internal track goes live on its own. Production is promoted by hand.
+Play accepts only drafts until the app's first release, sent by hand in the Console, is on sale.
+The repository variable `PLAY_RELEASE_STATUS` is then set to `completed`, and a tag goes to
+review by itself; without it, the workflow refuses the tag before building anything.
 
 **Signing.** Play App Signing holds the app signing key. The upload key lives outside git, in `~/Code/.shiori-android/` (`upload.jks`, `upload.env`,
 mode 600, alias `upload`). CI reads it from the secrets `ANDROID_UPLOAD_KEYSTORE` (base64),
@@ -179,7 +186,8 @@ key it issued; all of them are listed, since a phone can get a build signed with
 **Access.** The upload signs in as `shiori-play-publisher` (`infra/android.tf`) through Workload
 Identity Federation: no key to store or rotate. Only a job of the GitHub environment
 `google-play` can, and that environment is open to `main` and the tags `v*` and `android-v*`
-alone. Play Console lists it as a user allowed to release to testing tracks, never to production.
+alone. Play Console lists it as a user of this app allowed to release to production and to the
+testing tracks, and to manage the store presence: whoever can push a `v*` tag can release.
 The server verifies purchases with its own runtime service
 account, which Play Console lists with "View financial data" and "Manage orders and
 subscriptions".

@@ -2,6 +2,8 @@ name: Release Android
 
 # One tag ships both apps: `v<version>` starts this workflow and release-ios.yml with the same
 # version. `android-v<version>` ships Android alone, to rerun a release that failed here only.
+# A tag goes to production, bundle and store listing together, and Google publishes it once its
+# review passes. A manual run only reaches a testing track.
 on:
   push:
     tags: ['v*', 'android-v*']
@@ -11,7 +13,7 @@ on:
         description: 'Version name shown on Google Play, e.g. 1.2 (the same as the iOS release)'
         required: true
       track:
-        description: 'Play track the bundle goes to'
+        description: 'Testing track the bundle goes to (production takes a tag)'
         required: false
         default: 'internal'
         type: choice
@@ -42,12 +44,17 @@ jobs:
         env:
           INPUT_VERSION: ${{ github.event.inputs.version_name }}
           INPUT_TRACK: ${{ github.event.inputs.track }}
+          STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             NAME="${GITHUB_REF_NAME#android-v}"
             NAME="${NAME#v}"
-            TRACK="internal"
+            TRACK="production"
+            if [ "$STATUS" != "completed" ]; then
+              echo "::error::PLAY_RELEASE_STATUS is not 'completed': Play takes no release from CI before the app's first one is on sale. Until then, tag ios-v<version>."
+              exit 1
+            fi
           else
             NAME="$INPUT_VERSION"
             TRACK="${INPUT_TRACK:-internal}"
@@ -65,6 +72,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile --ignore-scripts
 
       # The same notes as the App Store, as Play takes them (scripts/play-notes.ts). A tag must
       # name the version both changelogs open on.
@@ -142,17 +151,20 @@ jobs:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: shiori-play-publisher@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
 
-      # Until the app's first release has been rolled out by hand in Play Console, Play only
-      # accepts drafts. Set the repository variable PLAY_RELEASE_STATUS to `completed` after
-      # that first rollout; production is promoted by hand.
-      - name: Upload to Google Play
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJson: ${{ steps.play.outputs.credentials_file_path }}
-          packageName: com.polyforms.shiori.app
-          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
-          releaseName: ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }})
-          tracks: ${{ steps.version.outputs.track }}
-          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
-          mappingFile: android/app/build/outputs/mapping/release/mapping.txt
-          whatsNewDirectory: ${{ runner.temp }}/whatsnew
+      # Our own script (scripts/play-release.ts): one Play edit, committed once, that never cancels
+      # a review under way. Until the app's first release is on sale, Play only accepts drafts: the
+      # repository variable PLAY_RELEASE_STATUS is `completed` from then on, and Play reviews the
+      # release and publishes it by itself. `v*` skips a version Google already has; `android-v*`
+      # sends it again, after a refusal.
+      - name: Release on Google Play
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+          TRACK: ${{ steps.version.outputs.track }}
+          STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          AGAIN: ${{ github.event_name == 'push' && startsWith(github.ref_name, 'android-v') && 'yes' || '' }}
+        run: >-
+          bun scripts/play-release.ts --version "$VERSION" --code "$CODE" --track "$TRACK" --status "$STATUS"
+          --bundle android/app/build/outputs/bundle/release/app-release.aab
+          --mapping android/app/build/outputs/mapping/release/mapping.txt
+          --notes "$RUNNER_TEMP/whatsnew" ${AGAIN:+--again}

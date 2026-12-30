@@ -68,8 +68,8 @@ resource "google_identity_platform_default_supported_idp_config" "google" {
 }
 
 # What uploads the App Bundle to Google Play: Release Android impersonates it through the Workload
-# Identity pool, so no key exists. It holds no role here; its only right is the one Play Console
-# gives it, releasing to testing tracks: production is promoted by hand.
+# Identity pool, so no key exists. It holds no role here; its rights are the ones Play Console gives
+# it on this app: releasing, production included, and writing the store listing.
 resource "google_service_account" "play_publisher" {
   project      = google_project.this.project_id
   account_id   = "shiori-play-publisher"
