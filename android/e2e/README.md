@@ -49,6 +49,7 @@ Routine: `e2e-nightly` of the stack lib; task
 | `76-sheet-keyboard` | the title field focused on opening, its search button tapped above the keyboard against an empty fixture |
 | monkey | 3,000 random events in the e2e app, seed = the date; only with `E2E_MONKEY=1` (see below) |
 | `end/90-delete-account` | A deleted from the app |
+| `owner/80-real-library` | the main screens on a real library, as the reader E2E-C (see « A real library ») |
 | `smoke-prod/01-prod-smoke` | against production: A signs up through Google, sees its home, is deleted |
 
 ## The pieces
@@ -98,6 +99,17 @@ Routine: `e2e-nightly` of the stack lib; task
   widgets: an audiobook starts and its place is lost. Its random keys are off, the shade stays closed for
   the whole run whatever Do Not Disturb says, and it plays only with `E2E_MONKEY=1`, until a run watched
   with the owner shows that nothing starts.
+- **A real library** (`owner-library.json.gz`, in the task's data directory on pi6 only): the seed holds
+  what a journey names, this holds what nobody thought of. A copy of the owner's library, with their
+  agreement: about 200 books of every age and the shared catalogues, 4,400 documents. Loaded as E2E-C
+  after A's deletion, its catalogues taking the place of the seed's. The server is first asked every
+  query of the apps and every page (book, series, author) of that library, in about a minute
+  (`owner.log`), then the phone opens the main screens. The copy holds no email, no Audible or Kindle
+  connection, no photo, and nobody else's name, words or id (`scripts/e2e-owner.ts`, which refuses to
+  write a copy where one is left). A host without the file skips this part. To refresh it, read-only and
+  without a paid call: `CLOUDSDK_CONFIG=<observer> bun scripts/e2e-owner-snapshot.ts <first name> <file>`.
+  To play it without a phone: `E2E_COMMAND='bash -c "bun scripts/e2e-owner-load.ts <file> && bun
+  scripts/e2e-check.ts shiori.e2e.c@gmail.com --pages"' scripts/e2e.sh`.
 - **Data kept off the repository**: the Goodreads export (`goodreads-e2e.csv`, 150 lines,
   reviews and private notes emptied) lives in the task's data directory on pi6 only.
 
