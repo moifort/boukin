@@ -79,8 +79,9 @@ private struct MosaicFootMark: View {
     @Environment(\.coverGridSize) private var gridSize
     @Environment(\.displayScale) private var displayScale
     @Environment(\.legibilityWeight) private var legibilityWeight
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// Grown with the covers, so the stars keep their share of the width.
-    private var size: CGFloat { textSize * gridSize.footScale }
+    private var size: CGFloat { textSize * gridSize.footScale(isWide: sizeClass == .regular) }
 
     var body: some View {
         switch foot {

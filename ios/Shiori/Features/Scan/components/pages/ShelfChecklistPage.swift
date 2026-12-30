@@ -87,6 +87,8 @@ struct ShelfChecklistPage: View {
                 .padding(.top, 12)
             }
             .padding(.bottom, 24)
+            // The tick stays in sight of its title.
+            .readableColumn(maxWidth: 720)
         }
         .safeAreaInset(edge: .bottom) { addButton }
     }
@@ -198,6 +200,7 @@ struct ShelfChecklistPage: View {
         .disabled(ticked.isEmpty)
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
+        .readableColumn()
         .accessibilityIdentifier("shelf-add")
     }
 }

@@ -96,16 +96,18 @@ struct GenrePage: View {
     private func popular(_ books: [AcclaimedBook]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             NewsShelfHeader(title: books.isEmpty ? "Populaires" : LocalizedStringKey(NewsCardText.popularTitle()))
-            LazyVStack(spacing: 12) {
+            Group {
                 if books.isEmpty {
                     PendingChartCard()
                 } else {
-                    ForEach(books) { book in
-                        let card = NewsCard.acclaimed(book)
-                        NewsAgendaLead(
-                            card: card, isWished: wished.contains(card.key), wishes: wished, namesGenre: false
-                        ) { await onAction(.popular($0)) }
-                            .transition(.homeCard)
+                    CardGrid(spacing: 12, phoneColumns: 1, minimumWidth: 340) {
+                        ForEach(books) { book in
+                            let card = NewsCard.acclaimed(book)
+                            NewsAgendaLead(
+                                card: card, isWished: wished.contains(card.key), wishes: wished, namesGenre: false
+                            ) { await onAction(.popular($0)) }
+                                .transition(.homeCard)
+                        }
                     }
                 }
             }

@@ -28,6 +28,22 @@ enum TabSelection: Int, CaseIterable, Identifiable {
         case .scan: "plus"
         }
     }
+
+    /// The role that sets the "Scanner" entry apart from the content tabs. On a
+    /// phone, iOS 26 detaches the `.search` role; iOS 27 folded it back into the
+    /// row and introduced `.prominent` for a tab standing on its own. An iPad
+    /// writes a prominent tab out in words, and five of them are wider than a
+    /// mini's bar, which then hides adding a book behind a chevron: there the
+    /// search role keeps it to its symbol. `.prominent` sits behind the SDK that
+    /// defines it, so the app still builds with Xcode 26.
+    @MainActor static var scanRole: TabRole {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *), UIDevice.current.userInterfaceIdiom != .pad {
+            return .prominent
+        }
+        #endif
+        return .search
+    }
 }
 
 struct ContentView: View {
@@ -101,20 +117,6 @@ struct ContentView: View {
     @State private var playerPillFrame: CGRect = .zero
     /// Whether that pill has slid into the folded bar.
     @State private var pillPlacement = PlayerPillPlacement()
-
-    /// The trailing "Scanner" entry must stay detached from the content tabs.
-    /// iOS 26 separates the `.search` role; iOS 27 folded `.search` back into the
-    /// main tab row and introduced `.prominent` for a trailing-separated tab.
-    /// Pick the role that detaches on the running OS, guarding `.prominent`
-    /// behind the SDK that defines it so the app still builds with Xcode 26.
-    private var scanTabRole: TabRole {
-        #if compiler(>=6.4)
-        if #available(iOS 27.0, *) {
-            return .prominent
-        }
-        #endif
-        return .search
-    }
 
     /// The shelf import's opening step, boxed so a cover can be keyed on it.
     private struct ShelfStart: Identifiable {
@@ -481,7 +483,7 @@ struct ContentView: View {
                 TabSelection.scan.label,
                 systemImage: TabSelection.scan.symbol,
                 value: .scan,
-                role: scanTabRole
+                role: TabSelection.scanRole
             ) {
                 // Never rendered: the selection is handed back before this
                 // appears. The cover owns the camera.

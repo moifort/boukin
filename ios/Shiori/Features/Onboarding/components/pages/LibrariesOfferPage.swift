@@ -120,6 +120,7 @@ struct LibrariesOfferPage: View {
             .animation(.easeOut(duration: 0.4).delay(0.16), value: appeared)
         }
         .padding()
+        .readableColumn()
         .onAppear { appeared = true }
     }
 

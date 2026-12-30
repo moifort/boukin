@@ -88,7 +88,7 @@ struct HomePage: View {
     var popular: [AcclaimedBook] = []
     /// The month's selection is being made: a phone's hero waits on it.
     var isSearchingDiscoveries = false
-    /// Whether the page has the Duo's inner screen to itself.
+    /// Whether the screen is wide: the Duo's inner one, or an iPad's.
     var isSideBySide = false
     /// A phone or the folded Duo: the discoveries open the page as a carousel.
     var isCompact = false
@@ -140,6 +140,8 @@ struct HomePage: View {
     /// How far past that the page scrolls before scrolling up calls the bar:
     /// above it, the bar would land over the figures.
     private static let figuresClearance: CGFloat = 70
+
+    @Environment(\.isBesideDetail) private var isBesideDetail
 
     var body: some View {
         // Compute hero items once per body pass rather than re-running
@@ -210,7 +212,7 @@ struct HomePage: View {
                     HomeHero(
                         discoveries: shownDiscoveries,
                         date: today,
-                        isWide: isSideBySide,
+                        isWide: hasTwoColumns,
                         onOpen: { onAction(.openDiscovery($0)) }
                     )
                 }
@@ -221,16 +223,18 @@ struct HomePage: View {
                     } else if !opensOnHero {
                         figures
                     }
-                    if isSideBySide {
+                    if hasTwoColumns, fillsBothColumns {
                         HStack(alignment: .top, spacing: 36) {
                             VStack(alignment: .leading, spacing: 30) {
                                 readingRow
                                 pileRow
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 30) {
+                                newsRow
                                 wishRow
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            newsRow
-                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     } else {
                         readingRow
@@ -295,6 +299,17 @@ struct HomePage: View {
         // it changes — a count, the hours listened, how far into the book
         // being heard — rolls to its new value, so the reader sees what moved.
         .contentTransition(.numericText())
+    }
+
+    /// Two columns while the page has the wide screen to itself.
+    private var hasTwoColumns: Bool { isSideBySide && !isBesideDetail }
+
+    /// A side with nothing to hold would leave half the page blank: the rows
+    /// then stand one under the other.
+    private var fillsBothColumns: Bool {
+        let left = !dashboard.reading.isEmpty || !dashboard.toRead.isEmpty
+        let right = !wishlist.recentlyAdded.isEmpty || !(dashboard.libraryIsEmpty || newsTiles.isEmpty)
+        return left && right
     }
 
     private var shownDiscoveries: [Suggestion] {
@@ -561,7 +576,7 @@ struct HomePage: View {
                         inset: 0
                     )
                 } else {
-                    let columns = isSideBySide ? 4 : 2
+                    let columns = hasTwoColumns ? 4 : 2
                     // Whole rows only, past the first, and three at most: the
                     // rest is a tap away.
                     let rows = min(dashboard.series.count / columns, 3)
@@ -658,6 +673,7 @@ struct HomePage: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+        .readableColumn()
     }
 
     // MARK: - Captions

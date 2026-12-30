@@ -292,7 +292,9 @@ struct CoverRow: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: 14) {
+            // Not lazy: a lazy row is measured before its covers are, and the
+            // next one slid up under them.
+            HStack(alignment: .top, spacing: 14) {
                 ForEach(items) { item in
                     Button { onOpen(item.book) } label: {
                         VStack(alignment: .leading, spacing: 5) {
@@ -319,8 +321,9 @@ struct CoverRow: View {
             .scrollTargetLayout()
         }
         .scrollIndicators(.hidden)
+        // Clipped at its edges: beside another column, the covers past the
+        // width would run under it.
         .scrollTargetBehavior(.viewAligned)
-        .scrollClipDisabled()
     }
 }
 

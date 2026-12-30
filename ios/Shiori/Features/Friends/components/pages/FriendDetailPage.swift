@@ -158,7 +158,7 @@ struct FriendDetailPage: View {
     /// What the Amis tab's rows opened: their favourites, books, series, pile
     /// and wishlist.
     private var links: some View {
-        VStack(spacing: 0) {
+        LinkRowGrid {
             LibraryLinkRow(symbol: "heart", title: BookShelf.loved.title) { send(.openLoved) }
                 .accessibilityIdentifier("friend-loved")
             LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) { send(.openLibrary) }

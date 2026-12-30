@@ -36,6 +36,7 @@ struct GoodreadsProgressPage: View {
             Spacer()
         }
         .padding(.horizontal, 32)
+        .readableColumn()
         .navigationTitle("Import Goodreads")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()

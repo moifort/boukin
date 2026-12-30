@@ -70,7 +70,8 @@ struct LibraryPreparationView: View {
             PreparationChecklist(lines: lines)
         }
         .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .readableColumn()
+        .frame(maxHeight: .infinity)
         .accessibilityIdentifier("library-preparation")
         .task { await prepare() }
     }

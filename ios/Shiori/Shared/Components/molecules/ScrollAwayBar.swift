@@ -15,6 +15,11 @@ extension View {
     /// as the board draws it. Never `navigationSubtitle` beside this bar: the
     /// system sets it beside the name rather than under it.
     ///
+    /// An iPad holds its tabs in the bar, which leaves the name no room: there
+    /// it is a large title under the bar, which rolls away with the page. The
+    /// bar draws none in its place: a name that does not fit takes a row of its
+    /// own, blank until the page scrolls.
+    ///
     /// `onClose`, on a page closed by a button rather than by Back, draws that
     /// button before the name and keeps it: added by the page itself, the
     /// system sets it after the name.
@@ -41,40 +46,43 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
     let trailing: Trailing
 
     @State private var bar = ScrollBarState()
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// The tabs stand in the bar, on an iPad's whole screen: never in a narrow
+    /// window, nor on the unfolded Duo, which keep them at the foot.
+    private var hasTabsInBar: Bool {
+        sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
+    }
 
     func body(content: Content) -> some View {
         content
             .scrollCallsBar(bar)
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(hasTabsInBar ? .large : .inline)
             // The bar stays clear over the top of the page, as the TV app's
             // does. Called back further down, its name would sit on a rail's
             // title: the page then blurs under it, never darkened.
             .scrollBarGround(bar, leavesWhole: Trailing.self != EmptyView.self)
+            .blankBarTitle()
             .toolbar {
-                ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
                 if let onClose {
                     ToolbarItem(placement: .topBarLeading) {
                         ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onClose)
                     }
                 }
-                ToolbarItem(placement: .topBarLeading) {
-                    ScrollBarItem(bar: bar) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(verbatim: title)
-                                .font(.title2.weight(.bold))
-                                .accessibilityHidden(true)
-                            if let subtitle {
-                                Text(verbatim: subtitle)
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(.secondary)
-                                    .transition(.opacity)
-                            }
-                        }
-                        .fixedSize()
-                        .animation(.smooth, value: subtitle)
+                if hasTabsInBar {
+                    ToolbarItem(placement: .largeTitle) {
+                        lines(name: .largeTitle, subtitle: .body)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 8)
                     }
+                } else {
+                    ToolbarItem(placement: .topBarLeading) {
+                        ScrollBarItem(bar: bar) {
+                            lines(name: .title2, subtitle: .footnote).fixedSize()
+                        }
+                    }
+                    .sharedBackgroundVisibility(.hidden)
                 }
-                .sharedBackgroundVisibility(.hidden)
                 if Trailing.self != EmptyView.self {
                     ToolbarItem(placement: .topBarTrailing) {
                         ScrollBarItem(bar: bar) {
@@ -84,6 +92,22 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
                     .sharedBackgroundVisibility(.hidden)
                 }
             }
+    }
+
+    /// The page's name and, in grey under it, the list it belongs to.
+    private func lines(name: Font, subtitle grey: Font) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: title)
+                .font(name.weight(.bold))
+                .accessibilityHidden(true)
+            if let subtitle {
+                Text(verbatim: subtitle)
+                    .font(grey.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.smooth, value: subtitle)
     }
 }
 

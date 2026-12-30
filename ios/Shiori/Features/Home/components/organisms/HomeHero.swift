@@ -86,6 +86,7 @@ struct HomeHero: View {
                             .foregroundStyle(Color.primary.opacity(0.75))
                             .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: 560, alignment: .leading)
                             .padding(.top, 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

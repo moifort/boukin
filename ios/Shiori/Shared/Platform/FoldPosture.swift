@@ -10,7 +10,7 @@ import SwiftUI
 /// side of the crease; partly folded upright, it stands like a laptop, a screen
 /// above the crease and a keyboard below.
 enum FoldPosture: Equatable {
-    /// A phone, the Duo's outer screen, or a view the fold does not cross.
+    /// A phone, an iPad, the Duo's outer screen, or a view the fold does not cross.
     case single
     /// Laid flat: no crease to keep clear of, the pages part on its line.
     case flat(line: CGFloat)
@@ -31,13 +31,18 @@ enum FoldPosture: Equatable {
 }
 
 extension GeometryProxy {
-    /// The posture of the Duo across this view. `isRegular` is the view's
-    /// horizontal size class: where no fold is reported — before iOS 27.1, in
-    /// a preview — a regular width at least two phones wide still lays out as
-    /// a desk, so the two pages can be seen without the device.
+    /// The posture of the Duo across this view. A screen that reports no fold
+    /// is one page however wide: an iPad, held upright, reads as one.
+    /// `isRegular` is the view's horizontal size class, read by the previews
+    /// alone: a regular width at least two phones wide lays out there as a
+    /// desk, so the two pages can be seen without the device.
     func foldPosture(isRegular: Bool) -> FoldPosture {
         #if DEBUG
         if let forced = FoldPosture.forced(in: size) { return forced }
+        if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1",
+           isRegular, size.width >= FoldPosture.minimumSpread {
+            return .flat(line: size.width / 2)
+        }
         #endif
         #if canImport(SwiftUICore, _version: 8.0.85)
         if #available(iOS 27.1, *) {
@@ -46,7 +51,7 @@ extension GeometryProxy {
             }
         }
         #endif
-        return isRegular && size.width >= FoldPosture.minimumSpread ? .flat(line: size.width / 2) : .single
+        return .single
     }
 }
 

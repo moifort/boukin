@@ -119,7 +119,7 @@ struct ShowcaseScreen: View {
             }
             Tab(
                 TabSelection.scan.label, systemImage: TabSelection.scan.symbol,
-                value: TabSelection.scan, role: Self.scanRole
+                value: TabSelection.scan, role: TabSelection.scanRole
             ) {
                 Color.clear
             }
@@ -161,14 +161,6 @@ struct ShowcaseScreen: View {
                         .items.first { $0.seriesId == "dungeon-crawler-carl" }?.strip ?? []
                 ) { _ in }
             }
-    }
-
-    /// The scan tab's role, as ContentView sets it.
-    private static var scanRole: TabRole {
-        #if compiler(>=6.4)
-        if #available(iOS 27.0, *) { return .prominent }
-        #endif
-        return .search
     }
 
     /// Actu from its fixtures: the agenda with its large cards, the friends'

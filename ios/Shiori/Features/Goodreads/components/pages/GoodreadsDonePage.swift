@@ -58,6 +58,7 @@ struct GoodreadsDonePage: View {
             .controlSize(.large)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+            .readableColumn()
         }
         .navigationBarBackButtonHidden()
         .accessibilityIdentifier("goodreads-done")

@@ -63,10 +63,17 @@ struct CoverFootText: View {
 
     @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 10
     @Environment(\.coverGridSize) private var gridSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// Already large on a wide screen's covers: the reader's text size then
+    /// raises it to what they read, never past it.
+    private var fontSize: CGFloat {
+        sizeClass == .regular ? max(size, 10 * gridSize.footScale(isWide: true)) : size * gridSize.footScale(isWide: false)
+    }
 
     var body: some View {
         Text(text)
-            .font(.system(size: size * gridSize.footScale, weight: .semibold))
+            .font(.system(size: fontSize, weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
     }

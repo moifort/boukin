@@ -58,8 +58,10 @@ struct GoodreadsPreviewPage: View {
                             footnote("Ils prennent la note et la date de Goodreads quand ils n'en ont pas. Un livre papier et sa version Kindle restent un seul livre.")
                         }
                     }
-                    shelvesSection
-                    carriedSection
+                    CardGrid(spacing: 30, phoneColumns: 1, minimumWidth: 340) {
+                        shelvesSection
+                        carriedSection
+                    }
                 }
                 .padding(.top, 30)
                 .padding(.bottom, 32)
@@ -237,6 +239,7 @@ struct GoodreadsPreviewPage: View {
         .actionWorking(isImporting)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
+        .readableColumn()
         .accessibilityIdentifier("goodreads-import")
     }
 }

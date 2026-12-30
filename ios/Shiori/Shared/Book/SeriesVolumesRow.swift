@@ -59,9 +59,10 @@ struct SeriesVolumesRow: View {
                     }
                 }
                 .scrollTargetLayout()
-                // Room for the ring around the current cover.
-                .padding(6)
             }
+            // Room for the ring around the current cover. A margin, not a
+            // padding: a saga that fits whole would open scrolled by the padding.
+            .contentMargins(6, for: .scrollContent)
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
             .padding(-6)

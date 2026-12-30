@@ -41,8 +41,6 @@ struct SeriesShelfPage: View {
     var selectedFormat: BookFormat?
     let onAction: (SeriesShelfAction) -> Void
 
-    private let columns = [GridItem(.flexible(), spacing: 13), GridItem(.flexible(), spacing: 13)]
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
@@ -171,7 +169,7 @@ struct SeriesShelfPage: View {
                         .transition(.opacity)
                     }
                 }
-                LazyVGrid(columns: columns, spacing: 13) {
+                CardGrid {
                     ForEach(series) { saga in
                         SeriesShowCard(
                             series: saga.progress,
@@ -220,6 +218,9 @@ private struct SeriesReleaseRail: View {
     let onOpenVolume: (DiscoveryVolume) -> Void
 
     @State private var releaseInView: String?
+    /// Several cards at once say by themselves where the rail stands: the dots
+    /// are for a rail that shows one.
+    @State private var showsOne = true
 
     var body: some View {
         VStack(spacing: 10) {
@@ -254,7 +255,10 @@ private struct SeriesReleaseRail: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
             .scrollPosition(id: $releaseInView)
-            if releases.count > 1 {
+            .onGeometryChange(for: Bool.self) {
+                SeriesReleaseCard.cardsInView($0.size.width - 40) == 1
+            } action: { showsOne = $0 }
+            if releases.count > 1, showsOne {
                 HStack(spacing: 6) {
                     ForEach(releases, id: \.series.id) { entry in
                         Circle()

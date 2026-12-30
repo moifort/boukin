@@ -172,7 +172,8 @@ the reader home.
 
 A view the fold crosses reads its posture with `proxy.foldPosture(isRegular:)`
 (`Shared/Platform/FoldPosture.swift`), from the fold's `division` region: `flat` laid open,
-`book` partly folded on its side, `laptop` partly folded upright, `single` everywhere else. Never
+`book` partly folded on its side, `laptop` partly folded upright, `single` everywhere else, an
+iPad included. Never
 branch on the device model, the orientation or the hinge angle.
 
 - **`TwoPages`** lays a screen out as two pages, one each side of the crease — left and right
@@ -191,6 +192,34 @@ branch on the device model, the orientation or the hinge angle.
 - **Captures**: the simulator cannot be folded from the command line. Laid open, a Debug build
   launched with `-posture book` or `-posture laptop` lays the whole inner screen out as that
   posture.
+
+## The iPad
+
+The app runs on the iPad in portrait only, as on the iPhone. The orientations are declared in the
+project (`UISupportedInterfaceOrientations_iPad`), and `UIRequiresFullScreen` in `Info.plist`,
+taken back on iPhone, makes iPadOS respect them. The reader can still put the app in a smaller
+window, where it takes the phone's layout once the width is compact.
+
+- **A page is the phone's page, wider**: a detail is pushed over it, never set beside it, which stays
+  the Duo's. The home alone sets its rows in two columns.
+- **What repeats gains columns, what is read or pressed keeps its size.** A wide screen is
+  `horizontalSizeClass == .regular`, the unfolded Duo included:
+  - covers: `gridSize.gridItems(in:isWide:)`, and `footScale(isWide:)` for the mark at their foot;
+  - cards: `CardGrid`; rows that open a list: `LinkRowGrid`;
+  - a rail of large cards: `SeriesReleaseCard.railWidth`, several in view past 640 pt;
+  - a text, a progress capsule, the player's column: a `maxWidth`, never the page's width;
+  - an opening page, a form or a wide button outside a sheet: `readableColumn()`.
+- **A page that names itself uses `blankBarTitle()`**, never an empty `.principal` item: the iPad
+  keeps its tabs in the middle of the bar, and the item would open a second, blank row.
+- **The add tab is a symbol alone on iPad** (`TabSelection.scanRole`): written out, five tabs are
+  wider than a mini's bar, which hides the last one behind a chevron.
+- **A page's name is a large title under the bar** (`scrollAwayBar`), as « Accueil » is: the tabs
+  leave it no room in the bar, where iOS would send it to an overflow menu.
+- **The action a page is opened for stays in the bar** (`keptInBar()`): beside the tabs, a mini and an
+  11 inches hold two buttons, and iOS folds the others into the overflow menu.
+- **Copy says « appareil », never « iPhone »**, for the device the app runs on.
+- **Three widths cover the range**: 744 pt (mini), 820 pt (11 inches), 1032 pt (13 inches). A grid's
+  minimum is checked at the three.
 
 ## Primitive-first leaves
 

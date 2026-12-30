@@ -29,6 +29,9 @@ extension EnvironmentValues {
     /// Set by whatever opens a detail: a sheet unless told otherwise, as
     /// every screen was presented before details were pushed.
     @Entry var detailClosing: DetailClosing = .sheet
+    /// Whether a detail is open beside the page, which then has a column rather
+    /// than the screen. False once the detail is pushed over it.
+    @Entry var isBesideDetail = false
 }
 
 extension View {
@@ -91,8 +94,10 @@ private struct PushedDetail<Item: Identifiable, Destination: View>: ViewModifier
 /// A page and the detail it opens, as Mail sets a message beside its inbox:
 /// side by side in a regular width — an unfolded iPhone Duo, the split view
 /// moving both columns to either side of the fold — and pushed over the page
-/// in a compact one, a phone or a folded Duo. One state for both: folding with
-/// a detail open pushes it, unfolding sets it back beside the page.
+/// in a compact one, a phone or a folded Duo. An iPad pushes too: held upright,
+/// it leaves a column too narrow for the page, its buttons under the tabs. One
+/// state for both: folding with a detail open pushes it, unfolding sets it back
+/// beside the page.
 ///
 /// The Duo's postures each get their own arrangement:
 /// - Laid flat, without a detail, the page has the whole desk.
@@ -128,9 +133,10 @@ struct DetailSplit<Item: Identifiable, Page: View, Detail: View>: View {
         Group {
             if case .laptop = posture {
                 stacked
-            } else if sizeClass == .regular, let shown = item ?? (posture.isFolded ? resting : nil) {
+            } else if sizeClass == .regular, posture != .single, let shown = item ?? (posture.isFolded ? resting : nil) {
                 NavigationSplitView(columnVisibility: $columns) {
                     page()
+                        .environment(\.isBesideDetail, true)
                 } detail: {
                     NavigationStack {
                         detail(shown)
@@ -163,6 +169,7 @@ struct DetailSplit<Item: Identifiable, Page: View, Detail: View>: View {
     private var stacked: some View {
         TwoPages {
             NavigationStack { page() }
+                .environment(\.isBesideDetail, item != nil)
         } second: {
             NavigationStack {
                 if let shown = item ?? resting {

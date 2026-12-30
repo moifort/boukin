@@ -228,8 +228,8 @@ struct HomeScreen: View {
             // for VoiceOver and the Back button, and draws none of its own.
             .navigationTitle("Accueil")
             .navigationBarTitleDisplayMode(.inline)
+            .blankBarTitle()
             .toolbar {
-                ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
                 if opensOnHero {
                     // Over the hero the bar is empty; scrolling back up
                     // calls it, the page's name on the left and the avatar
@@ -415,7 +415,7 @@ struct HomeScreen: View {
                     discoveries: viewModel.discoveries,
                     popular: viewModel.popular,
                     isSearchingDiscoveries: viewModel.isSearchingDiscoveries,
-                    isSideBySide: isSplit && detail == nil,
+                    isSideBySide: isSplit,
                     isCompact: !isSplit,
                     onBarCalled: { bar.call($0) },
                     onLeftTop: { bar.leaveTop($0) },

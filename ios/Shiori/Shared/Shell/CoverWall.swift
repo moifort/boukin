@@ -64,6 +64,7 @@ struct OpeningProgress: View {
         .frame(height: 52)
         .glassEffect(.regular, in: .capsule)
         .padding(.horizontal, 20)
+        .readableColumn()
     }
 }
 

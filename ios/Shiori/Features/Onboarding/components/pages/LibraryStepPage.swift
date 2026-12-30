@@ -54,12 +54,14 @@ struct LibraryStepPage: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
+            .readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .top, spacing: 0) {
             OnboardingStepProgress(number: number, count: count)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
+                .readableColumn()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 12) {
@@ -86,6 +88,7 @@ struct LibraryStepPage: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+            .readableColumn()
         }
     }
 

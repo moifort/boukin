@@ -31,6 +31,7 @@ struct GoodreadsReadingPage: View {
                     .padding(.top, 16)
             }
             .padding(.horizontal, 20)
+            .readableColumn()
         }
         // Dark in both schemes: over the cover wall, the import is immersive.
         .environment(\.colorScheme, .dark)

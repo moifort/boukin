@@ -34,7 +34,7 @@ struct NotificationSettingsPage: View {
             case .notAsked:
                 permissionSection(
                     title: "Notifications pas encore activées",
-                    message: "Cet iPhone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver.",
+                    message: "Cet appareil n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver.",
                     button: "Activer les notifications",
                     action: .allow,
                     identifier: "notification-allow"
@@ -42,8 +42,8 @@ struct NotificationSettingsPage: View {
             case .blocked:
                 permissionSection(
                     title: "Notifications désactivées",
-                    message: "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'iPhone pour recevoir ces alertes.",
-                    button: "Ouvrir les réglages de l'iPhone",
+                    message: "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'appareil pour recevoir ces alertes.",
+                    button: "Ouvrir les réglages de l'appareil",
                     action: .openSystemSettings,
                     identifier: "notification-open-system-settings"
                 )

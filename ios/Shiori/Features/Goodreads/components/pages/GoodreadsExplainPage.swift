@@ -44,6 +44,7 @@ struct GoodreadsExplainPage: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
+            .readableColumn()
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 12) {
@@ -62,6 +63,7 @@ struct GoodreadsExplainPage: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+            .readableColumn()
         }
         .navigationTitle("Goodreads")
         .navigationBarTitleDisplayMode(.inline)

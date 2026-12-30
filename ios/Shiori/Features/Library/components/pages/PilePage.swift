@@ -95,7 +95,7 @@ struct PilePage: View {
     /// while a saga is to continue.
     @ViewBuilder private var linkRows: some View {
         if !sections.isEmpty || !upNext.isEmpty || selectedGenre != nil {
-            VStack(spacing: 0) {
+            LinkRowGrid {
                 LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) {
                     onAction(.openBooks(nil))
                 }

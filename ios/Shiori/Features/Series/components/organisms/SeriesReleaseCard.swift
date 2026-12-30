@@ -41,11 +41,26 @@ struct SeriesReleaseCard: View {
 
     /// A card's width in a rail of `count` cards, from the width
     /// `containerRelativeFrame` hands over — the rail's own, its 20 pt content
-    /// margins already taken off. A lone card spans all of it; from two on,
-    /// each is narrower so the next one peeks in.
+    /// margins already taken off. Cards that all fit share it; past that, each
+    /// is narrower so the next one peeks in.
     static func railWidth(_ width: CGFloat, count: Int) -> CGFloat {
-        count > 1 ? width - 50 : width
+        let inView = CGFloat(cardsInView(width))
+        return count > cardsInView(width)
+            ? (width - peek) / inView - railSpacing
+            : (width - railSpacing * (inView - 1)) / inView
     }
+
+    /// How many cards a rail that wide shows whole: one on a phone, more on a
+    /// wide screen, where a single card would stretch across the page. Never two
+    /// narrower than the smallest iPhone's one, whose buttons just fit.
+    static func cardsInView(_ width: CGFloat) -> Int {
+        width < 640 ? 1 : max(2, Int(width / 400))
+    }
+
+    /// Between two cards of a rail.
+    static let railSpacing: CGFloat = 12
+    /// How much of the next card shows at the edge.
+    private static let peek: CGFloat = 38
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {

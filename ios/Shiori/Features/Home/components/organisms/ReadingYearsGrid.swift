@@ -51,6 +51,7 @@ struct ReadingYearsGrid: View {
     @State private var frame: CGRect = .null
     @Environment(\.enlargedYearPageTap) private var pageTap
     @Environment(\.coverGridSize) private var gridSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How many of `years` the first `pages` pages hold: a year joins a page
@@ -215,7 +216,9 @@ struct ReadingYearsGrid: View {
     }
 
     private func covers(_ year: ReadingYear, isEnlarged: Bool) -> some View {
-        let columns = isEnlarged ? gridSize.columns : Self.columns
+        let columns = isEnlarged
+            ? gridSize.columns(in: width, spacing: Self.spacing, isWide: sizeClass == .regular)
+            : Self.columns
         let tile = tileWidth(columns: columns, in: isEnlarged ? width : width - 72)
         // Not before the width is known: tiles of no size would all fit on the
         // screen, and a big year would load every cover at once.
@@ -247,7 +250,7 @@ struct ReadingYearsGrid: View {
             }
         }
         // Small thumbnails while folded; enlarged, the size they are drawn at.
-        .environment(\.coverMaxPixelSize, isEnlarged ? nil : 120)
+        .environment(\.coverMaxPixelSize, isEnlarged ? nil : sizeClass == .regular ? 300 : 120)
     }
 }
 

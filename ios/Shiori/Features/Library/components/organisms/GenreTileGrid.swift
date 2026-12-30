@@ -7,7 +7,7 @@ struct GenreTileGrid: View {
     let onOpen: (BookGenre) -> Void
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+        CardGrid(spacing: 10) {
             ForEach(genres) { shelf in
                 Button { onOpen(shelf.genre) } label: { tile(shelf) }
                     .buttonStyle(.plain)

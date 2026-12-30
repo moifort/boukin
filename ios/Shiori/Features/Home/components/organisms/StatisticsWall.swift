@@ -109,27 +109,36 @@ private struct PageFade: View {
     }
 }
 
-/// Where each tile of the wall stands: five rows of five, every other row
-/// pushed half a tile along, the whole turned a little and scaled up past the
+/// Where each tile of the wall stands: five rows of five on a phone, of as many
+/// as cross a wide screen, every other row pushed half a tile along, the whole turned a little and scaled up past the
 /// edges so no corner shows.
 enum CoverWallLayout {
     static let tile = CGSize(width: 88, height: 132)
     static let gap: CGFloat = 8
     static let rows = 5
-    static let columns = 5
     static let angle = Angle.degrees(-6)
     static let scale: CGFloat = 1.12
+
+    /// The width the phone's five columns were set for, spread over any phone.
+    private static let phoneWidth: CGFloat = 402
+
+    /// Past a phone the tiles keep their size and more of them cross the wall:
+    /// spread as far, they would no longer be covers.
+    private static func isWide(_ width: CGFloat) -> Bool { width >= 600 }
+
+    static func columns(across width: CGFloat) -> Int {
+        isWide(width) ? Int((width / (tile.width + gap)).rounded(.up)) + 2 : 5
+    }
 
     /// Calls `draw` with each tile's rectangle in the wall's own frame, and its
     /// index, under the turn and scale `transform` gives.
     static func place(in size: CGSize, draw: (CGRect, Int) -> Void) {
+        let stretch = isWide(size.width) ? 1 : size.width / phoneWidth
         var index = 0
         for row in 0..<rows {
-            for column in 0..<columns {
+            for column in 0..<columns(across: size.width) {
                 let x = -34 + CGFloat(column) * (tile.width + gap) + (row.isMultiple(of: 2) ? 0 : 24)
                 let y = -30 + CGFloat(row) * (tile.height + gap)
-                // Spread over the width the phone gives, the layout's 402 points kept as its scale.
-                let stretch = size.width / 402
                 draw(CGRect(x: x * stretch, y: y, width: tile.width * stretch, height: tile.height), index)
                 index += 1
             }
@@ -144,7 +153,7 @@ enum CoverWallLayout {
             .translatedBy(x: -anchor.x, y: -anchor.y)
     }
 
-    static var tileCount: Int { rows * columns }
+    static func tileCount(across width: CGFloat) -> Int { rows * columns(across: width) }
 }
 
 /// The wall drawn into two images: the covers sharp, and the same wall
@@ -174,7 +183,7 @@ enum CoverWallRender {
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
     static func key(_ covers: [URL], size: CGSize, scale: CGFloat) -> String {
-        covers.prefix(CoverWallLayout.tileCount).map(CoverImages.key(for:)).joined(separator: "|")
+        covers.prefix(CoverWallLayout.tileCount(across: size.width)).map(CoverImages.key(for:)).joined(separator: "|")
             + "@\(Int(size.width))x\(Int(size.height))x\(Int(scale))"
     }
 
@@ -208,7 +217,7 @@ enum CoverWallRender {
         let keyString = key(covers, size: size, scale: scale)
         let key = keyString as NSString
         if let box = cache.object(forKey: key) { return box.images }
-        let urls = Array(covers.prefix(CoverWallLayout.tileCount))
+        let urls = Array(covers.prefix(CoverWallLayout.tileCount(across: size.width)))
         // Decoded at the size a tile is drawn; the covers already on the
         // shelves come from the disk cache, the others in parallel.
         let pixels = Int(CoverWallLayout.tile.height * scale)

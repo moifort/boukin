@@ -47,8 +47,8 @@ struct SettingsHomePage: View {
 
     private var notificationsSubtitle: String {
         switch notifications {
-        case .blocked: String(localized: "Désactivées dans les réglages de l'iPhone")
-        case .notAsked: String(localized: "Pas encore activées sur cet iPhone")
+        case .blocked: String(localized: "Désactivées dans les réglages de l'appareil")
+        case .notAsked: String(localized: "Pas encore activées sur cet appareil")
         case .allowed: String(localized: "Prochaine sortie et nouvelle disponibilité")
         }
     }

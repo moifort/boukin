@@ -27,6 +27,9 @@ struct PileBooksPage: View {
     let onAction: (PileBooksAction) -> Void
 
     @Environment(\.coverGridSize) private var gridSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The page's, which a wide screen's columns are counted from.
+    @State private var width: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -46,7 +49,7 @@ struct PileBooksPage: View {
                         .padding(.bottom, 8)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
-                    LazyVGrid(columns: gridSize.gridItems, spacing: 2) {
+                    LazyVGrid(columns: gridSize.gridItems(in: width, isWide: sizeClass == .regular), spacing: 2) {
                         ForEach(month.entries) { entry in
                             Button { onAction(.openBook(entry.book)) } label: { cell(entry.book, entry.footCaption) }
                                 .buttonStyle(.plain)
@@ -69,6 +72,7 @@ struct PileBooksPage: View {
         .toolbar {
             reasonMenu
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .refreshable(until: isLoading) { onAction(.refresh) }
         .overlay { emptyState }
     }

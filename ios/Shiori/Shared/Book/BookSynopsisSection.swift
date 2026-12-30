@@ -66,6 +66,8 @@ struct BookSynopsisBlock: View {
                 .accessibilityIdentifier("book-summary-toggle")
             }
         }
+        // A line longer than this loses the eye on its way back.
+        .frame(maxWidth: 720, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

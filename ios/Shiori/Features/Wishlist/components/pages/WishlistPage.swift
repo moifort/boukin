@@ -46,7 +46,7 @@ struct WishlistPage: View {
             VStack(alignment: .leading, spacing: 28) {
                 if !wishlist.isEmpty || selectedGenre != nil {
                     // As the library and a friend's page open their lists.
-                    VStack(spacing: 0) {
+                    LinkRowGrid {
                         LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) {
                             onAction(.openBooks(nil))
                         }

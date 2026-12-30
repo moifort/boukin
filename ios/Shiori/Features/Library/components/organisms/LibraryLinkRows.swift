@@ -14,7 +14,7 @@ struct LibraryLinkRows: View {
     let onAction: (LibraryShelvesAction) -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
+        LinkRowGrid {
             LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) {
                 onAction(.openShelf(.all))
             }

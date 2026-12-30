@@ -208,6 +208,7 @@ struct SeriesPage: View {
                     // over a saga they hold nothing of.
                     if followsHere { followButton }
                 }
+                .frame(maxWidth: 640)
             }
         }
     }
@@ -288,6 +289,7 @@ struct SeriesPage: View {
             SeriesReleaseCard(volume: next, author: series.author, isAudio: series.isAudio, language: language) {
                 Task { await onAction(.openAnnounced(next)) }
             }
+            .frame(maxWidth: 520)
         }
     }
 

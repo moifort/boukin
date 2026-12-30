@@ -58,6 +58,9 @@ struct BookMosaicPage: View {
     enum Verdict { case liked, loved }
 
     @Environment(\.coverGridSize) private var gridSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The page's, which a wide screen's columns are counted from.
+    @State private var width: CGFloat = 0
 
     /// The books given up on, in black and white and dimmed, as a poster
     /// draws one; their stars stay white.
@@ -190,7 +193,7 @@ struct BookMosaicPage: View {
                         .padding(.bottom, 8)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
-                    LazyVGrid(columns: gridSize.gridItems, spacing: 2) {
+                    LazyVGrid(columns: gridSize.gridItems(in: width, isWide: sizeClass == .regular), spacing: 2) {
                         ForEach(section.rows) { book in
                             Button { onAction(.openBook(book)) } label: {
                                 GeometryReader { proxy in
@@ -232,6 +235,7 @@ struct BookMosaicPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(title)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
             if sharesLoved {

@@ -22,8 +22,6 @@ struct WishlistSeriesPage: View {
     var isLoading = false
     let onAction: (WishlistSeriesAction) -> Void
 
-    private let columns = [GridItem(.flexible(), spacing: 13), GridItem(.flexible(), spacing: 13)]
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -33,7 +31,7 @@ struct WishlistSeriesPage: View {
                         selected: selectedGenre?.rawValue
                     ) { onAction(.selectGenre($0.flatMap(BookGenre.init(rawValue:)))) }
                 }
-                LazyVGrid(columns: columns, spacing: 13) {
+                CardGrid {
                     ForEach(series) { saga in
                         SeriesShowCard(series: saga.progress, isCompact: true, note: saga.countLine) {
                             onAction(.open(saga))

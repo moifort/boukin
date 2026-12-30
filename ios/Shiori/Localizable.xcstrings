@@ -4773,18 +4773,18 @@
         }
       }
     },
-    "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'iPhone pour recevoir ces alertes." : {
+    "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'appareil pour recevoir ces alertes." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boukin isn’t allowed to notify you. Turn its notifications on in the iPhone’s Settings to get these alerts."
+            "value" : "Boukin isn’t allowed to notify you. Turn its notifications on in the device’s Settings to get these alerts."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'iPhone pour recevoir ces alertes."
+            "value" : "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'appareil pour recevoir ces alertes."
           }
         }
       }
@@ -5269,18 +5269,18 @@
         }
       }
     },
-    "Cet iPhone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver." : {
+    "Cet appareil n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This iPhone does not allow notifications yet: none of these alerts can arrive."
+            "value" : "This device does not allow notifications yet: none of these alerts can arrive."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet iPhone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver."
+            "value" : "Cet appareil n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver."
           }
         }
       }
@@ -8149,18 +8149,18 @@
         }
       }
     },
-    "Désactivées dans les réglages de l'iPhone" : {
+    "Désactivées dans les réglages de l'appareil" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turned off in the iPhone’s Settings"
+            "value" : "Turned off in the device’s Settings"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactivées dans les réglages de l'iPhone"
+            "value" : "Désactivées dans les réglages de l'appareil"
           }
         }
       }
@@ -14965,18 +14965,18 @@
         }
       }
     },
-    "Ouvrir les réglages de l'iPhone" : {
+    "Ouvrir les réglages de l'appareil" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open the iPhone’s Settings"
+            "value" : "Open the device’s Settings"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir les réglages de l'iPhone"
+            "value" : "Ouvrir les réglages de l'appareil"
           }
         }
       }
@@ -15365,18 +15365,18 @@
         }
       }
     },
-    "Pas encore activées sur cet iPhone" : {
+    "Pas encore activées sur cet appareil" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not turned on on this iPhone yet"
+            "value" : "Not turned on on this device yet"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas encore activées sur cet iPhone"
+            "value" : "Pas encore activées sur cet appareil"
           }
         }
       }

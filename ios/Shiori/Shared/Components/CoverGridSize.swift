@@ -40,13 +40,30 @@ enum CoverGridSize: String, CaseIterable, Sendable {
         }
     }
 
-    /// How much a cover's foot, its stars or its line, grows with the cover.
-    var footScale: CGFloat {
+    /// The narrowest a cover gets on a wide screen, which holds as many as fit
+    /// rather than the phone's columns stretched.
+    var wideMinimum: CGFloat {
         switch self {
-        case .small: 0.75
-        case .standard: 1
-        case .large: 1.5
-        case .extraLarge: 2
+        case .small: 100
+        case .standard: 130
+        case .large: 200
+        case .extraLarge: 300
+        }
+    }
+
+    /// The covers to a row in a grid that wide.
+    func columns(in width: CGFloat, spacing: CGFloat, isWide: Bool) -> Int {
+        guard isWide else { return columns }
+        return max(columns, Int((width + spacing) / (wideMinimum + spacing)))
+    }
+
+    /// How much a cover's foot, its stars or its line, grows with the cover.
+    func footScale(isWide: Bool) -> CGFloat {
+        switch self {
+        case .small: isWide ? 1.25 : 0.75
+        case .standard: isWide ? 1.5 : 1
+        case .large: isWide ? 2.2 : 1.5
+        case .extraLarge: isWide ? 3 : 2
         }
     }
 
@@ -59,8 +76,13 @@ enum CoverGridSize: String, CaseIterable, Sendable {
         }
     }
 
-    /// The columns of a grid of covers, edge to edge.
-    var gridItems: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 2), count: columns) }
+    /// The columns of a grid of covers, edge to edge, on a page that wide. Before
+    /// the page is measured, a wide one holds as many as fit.
+    func gridItems(in width: CGFloat, isWide: Bool) -> [GridItem] {
+        if isWide, width <= 0 { return [GridItem(.adaptive(minimum: wideMinimum), spacing: 2)] }
+        let count = columns(in: width, spacing: 2, isWide: isWide)
+        return Array(repeating: GridItem(.flexible(), spacing: 2), count: count)
+    }
 
     /// The columns of a page that picks an image.
     var pickerItems: [GridItem] {

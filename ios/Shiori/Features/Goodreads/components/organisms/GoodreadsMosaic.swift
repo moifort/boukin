@@ -9,13 +9,22 @@ struct GoodreadsMosaic: View {
     let books: [Book]
     var height: CGFloat = 400
 
-    private static let columns = 8
+    /// Enough for any phone; a wider screen adds what it takes to be covered.
+    private static let phoneColumns = 8
     private static let rows = 4
     private static let coverWidth: CGFloat = 78
     /// How far the foot fades to black, as Android's veil does.
     private static let fade: CGFloat = 80
 
-    /// The wall is wider than any phone: it hangs in an overlay of the black
+    @State private var width: CGFloat = 0
+
+    /// The tilt and the shifted rows take the wall off both edges: it runs
+    /// two covers past them.
+    private var columns: Int {
+        max(Self.phoneColumns, Int((width / (Self.coverWidth + 8)).rounded(.up)) + 2)
+    }
+
+    /// The wall is wider than its screen: it hangs in an overlay of the black
     /// ground, so the page keeps the screen's width rather than the wall's.
     var body: some View {
         Color.black
@@ -35,6 +44,7 @@ struct GoodreadsMosaic: View {
                 }
             }
         .frame(height: height)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .clipped()
         .accessibilityHidden(true)
     }
@@ -43,7 +53,7 @@ struct GoodreadsMosaic: View {
         VStack(spacing: 8) {
             ForEach(0..<Self.rows, id: \.self) { row in
                 HStack(spacing: 8) {
-                    ForEach(0..<Self.columns, id: \.self) { column in
+                    ForEach(0..<columns, id: \.self) { column in
                         if let book = book(row: row, column: column) {
                             BookCover(book: book, width: Self.coverWidth, showsAudioTag: false)
                         }

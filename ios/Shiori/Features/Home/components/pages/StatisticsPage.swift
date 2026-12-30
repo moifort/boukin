@@ -61,11 +61,9 @@ struct StatisticsPage: View {
         .navigationTitle("Statistiques")
         .navigationBarTitleDisplayMode(.inline)
         .immersiveNavigationBar()
-        .toolbar {
-            // Said by the hero's own label; the title stays for VoiceOver and
-            // the back button's menu.
-            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-        }
+        // Said by the hero's own label; the title stays for VoiceOver and the
+        // back button's menu.
+        .blankBarTitle()
     }
 
     // MARK: - Hero

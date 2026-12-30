@@ -44,6 +44,7 @@ struct SubscriptionWallPage: View {
                 }
             }
             .padding()
+            .readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
@@ -56,6 +57,7 @@ struct SubscriptionWallPage: View {
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
+                .readableColumn()
             }
         }
     }

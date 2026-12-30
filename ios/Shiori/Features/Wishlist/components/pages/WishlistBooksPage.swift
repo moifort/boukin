@@ -57,6 +57,9 @@ struct WishlistBooksPage: View {
     let onAction: (WishlistBooksAction) -> Void
 
     @Environment(\.coverGridSize) private var gridSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The page's, which a wide screen's columns are counted from.
+    @State private var width: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -85,7 +88,7 @@ struct WishlistBooksPage: View {
                         .padding(.bottom, 8)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
-                    LazyVGrid(columns: gridSize.gridItems, spacing: 2) {
+                    LazyVGrid(columns: gridSize.gridItems(in: width, isWide: sizeClass == .regular), spacing: 2) {
                         ForEach(month.entries) { entry in
                             let foot = month.rail.map { entry.foot(in: $0) } ?? entry.mosaicFoot
                             Button { onAction(.open(entry)) } label: { cell(entry, foot: foot) }
@@ -108,6 +111,7 @@ struct WishlistBooksPage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(title)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .refreshable(until: isLoading) { onAction(.refresh) }
         .toolbar {
             if sharesGiftIdeas {

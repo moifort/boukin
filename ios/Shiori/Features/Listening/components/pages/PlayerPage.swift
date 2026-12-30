@@ -83,6 +83,8 @@ struct PlayerPage: View {
     /// The player's side margin, which the queue's rows keep and the lifted
     /// row's glass spans, from one edge of the screen to the other.
     private static let sideMargin: CGFloat = 32
+    /// The widest the player is drawn.
+    private static let columnWidth: CGFloat = 600
     /// How close to an edge of the list the finger scrolls it.
     private static let autoScrollZone: CGFloat = 70
 
@@ -99,9 +101,11 @@ struct PlayerPage: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width - 64
+            // A column on a wide screen: the controls stay under one hand.
+            let column = min(proxy.size.width, Self.columnWidth)
+            let width = column - 2 * Self.sideMargin
             let progress = queueProgress
-            let full = QueueRevealLayout.artworkSize(width: width)
+            let full = QueueRevealLayout.artworkSize(in: CGSize(width: width, height: proxy.size.height))
             let scale = mix(1, QueueRevealLayout.bannerArtwork / full, progress)
             // The handle travels from the foot of the page to under the
             // controls: the finger and the handle move together.
@@ -163,6 +167,7 @@ struct PlayerPage: View {
                 }
             }
             .padding(.horizontal, Self.sideMargin)
+            .frame(width: column)
             .frame(width: proxy.size.width)
         }
         .foregroundStyle(.white)
@@ -846,9 +851,19 @@ private struct QueueRevealLayout: Layout {
     static let controlsScale: CGFloat = 0.8
     private static let handleHeight: CGFloat = 60
 
-    static func artworkSize(width: CGFloat) -> CGFloat {
-        min(300, width - 38)
+    /// The cover's side on the whole player. A phone keeps it at 300 points; in
+    /// the wide column it spans the column, less where the height is short,
+    /// so the controls and the queue's handle always keep their room under it.
+    static func artworkSize(in size: CGSize) -> CGFloat {
+        guard size.width >= wideColumn else { return min(300, size.width - 38) }
+        return min(size.width, max(300, size.height - roomUnderCover))
     }
+
+    /// Wider than the column of any phone held upright.
+    private static let wideColumn: CGFloat = 480
+    /// The cover's top margin, the heading, the bar, the controls, the sleep
+    /// timer, a failure's line and the handle.
+    private static let roomUnderCover: CGFloat = 540
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -870,7 +885,7 @@ private struct QueueRevealLayout: Layout {
         }
 
         let width = bounds.width
-        let full = Self.artworkSize(width: width)
+        let full = Self.artworkSize(in: bounds.size)
         let small = Self.bannerArtwork
         let headingHeight = height(1, width: width)
         let bannerHeight = height(2, width: width - small - 14)

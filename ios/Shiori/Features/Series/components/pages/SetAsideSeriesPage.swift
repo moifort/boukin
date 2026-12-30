@@ -9,8 +9,6 @@ struct SetAsideSeriesPage: View {
     let onOpen: (FollowedSeries) -> Void
     let onFollow: (FollowedSeries) -> Void
 
-    private let columns = [GridItem(.flexible(), spacing: 13), GridItem(.flexible(), spacing: 13)]
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -18,7 +16,7 @@ struct SetAsideSeriesPage: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 20)
-                LazyVGrid(columns: columns, spacing: 13) {
+                CardGrid {
                     ForEach(series) { saga in
                         SeriesShowCard(series: saga.progress, isCompact: true, isSetAside: true) { onOpen(saga) }
                             .frame(height: 128)

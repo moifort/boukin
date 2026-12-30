@@ -502,6 +502,7 @@ struct BookScreen: View {
                 }
                 .accessibilityIdentifier("book-favorite")
               }
+              .keptInBar()
             }
             ToolbarItem(placement: .primaryAction) {
                 // The menu edits, shares and deletes the whole record: not

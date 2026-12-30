@@ -59,6 +59,7 @@ struct FirstNamePage: View {
             .entrance(appeared, delay: 0.16, sliding: !reduceMotion)
         }
         .padding()
+        .readableColumn()
         .sheet(isPresented: $pickingAvatar) {
             AvatarPickerSheet(current: avatar, firstName: trimmed) { avatar = $0 }
         }
