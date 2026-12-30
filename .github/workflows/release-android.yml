@@ -90,6 +90,12 @@ jobs:
           printf '%s' "$UPLOAD_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
           echo "SHIORI_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
 
+      # The bundle carries the id of its R8 mapping, sent to Sentry below under the same id.
+      - name: Name the mapping of this build
+        run: |
+          uuid="$(cat /proc/sys/kernel/random/uuid)"
+          echo "SHIORI_SENTRY_MAPPING_UUID=$uuid" >> "$GITHUB_ENV"
+
       - name: Lint, test and build the signed bundle
         working-directory: android
         env:
@@ -102,6 +108,32 @@ jobs:
           ./gradlew :app:lintDebug :app:testDebugUnitTest :app:bundleRelease
           -Pshiori.versionName=${{ steps.version.outputs.name }}
           -Pshiori.versionCode=${{ steps.version.outputs.code }}
+
+      - name: Cache sentry-cli
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/sentry-cli
+          key: sentry-cli-3.8.2-${{ runner.os }}-${{ runner.arch }}
+
+      # Its own step: the installer never sees the Sentry token.
+      - name: Install sentry-cli
+        run: |
+          set -euo pipefail
+          SENTRY_DIR="$HOME/.local/share/sentry-cli"
+          if [ ! -x "$SENTRY_DIR/sentry-cli" ]; then
+            mkdir -p "$SENTRY_DIR"
+            curl -fsSL --retry 3 https://sentry.io/get-cli/ | SENTRY_CLI_VERSION=3.8.2 INSTALL_DIR="$SENTRY_DIR" bash
+          fi
+
+      # Before the upload to Play: a build whose crashes could not be read never reaches readers.
+      - name: Send the R8 mapping to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: polyforms
+          SENTRY_PROJECT: shiori-android
+        run: >-
+          "$HOME/.local/share/sentry-cli/sentry-cli" upload-proguard --uuid "$SHIORI_SENTRY_MAPPING_UUID"
+          android/app/build/outputs/mapping/release/mapping.txt
 
       - name: Sign in to Google Play
         id: play

@@ -16,7 +16,9 @@ validated; `android/` is never edited during feature or fix work (CLAUDE.md, Wor
   installed by Google Play (`DistributionChannel.reportsToSentry`). Debug, e2e and benchmark
   builds and a release APK pushed by adb never report. Android cannot tell a Play testing track
   from production at runtime (the same bundle is promoted), so a Play tester's copy still
-  reports. Firebase Analytics is off in debug builds, e2e included (`Analytics.start`).
+  reports. The release workflow sends the R8 mapping to Sentry (`shiori-android`) under an id the
+  bundle carries in its manifest, so a crash reads with the source's names. Firebase Analytics is
+  off in debug builds, e2e included (`Analytics.start`).
 - One emulator, `Pixel_9_Pro` (Android 37, Play Store image), created once and reused.
 
 ## The mirror
