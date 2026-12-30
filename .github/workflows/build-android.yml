@@ -87,5 +87,5 @@ jobs:
         with:
           name: shiori-e2e-apk
           path: android/app/build/outputs/apk/e2e/app-e2e.apk
-          retention-days: 90
+          retention-days: 7
           if-no-files-found: error
