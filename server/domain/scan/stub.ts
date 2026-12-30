@@ -10,6 +10,26 @@ import type { ScanResult, SeenOnShelf } from '~/domain/scan/types'
 import { seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
 
+/** What the local Android/iOS E2E suites expect when scanning `cover.jpg`
+ *  (even after iOS re-encodes the JPEG so its hash differs from the raw file). */
+export const BEL_AMI_SCAN: ScanResult = {
+  recognized: true,
+  title: BookTitle('Bel-Ami'),
+  authors: [AuthorName('Guy de Maupassant')],
+  format: 'book',
+  language: 'fr',
+  publisher: Publisher('Gallimard'),
+  firstPublishedIn: Year(1885),
+  synopsis: Synopsis(
+    "Georges Duroy, ancien sous-officier sans fortune, s'élève dans la société parisienne " +
+      'de la fin du XIXe siècle grâce au journalisme et à ses conquêtes.',
+  ),
+  genre: 'literary-fiction',
+  subgenres: [Subgenre('Réalisme')],
+  pageCount: PageCount(384),
+  isbn13: Isbn13('9782070409334'),
+}
+
 /** What a stubbed scan answers. A complete book on purpose: the review screen
  *  shows every field, so a partial one would leave the end-to-end scenario blind
  *  to half of it. It carries a series so the grouping and the catalogue path are

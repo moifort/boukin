@@ -1,13 +1,12 @@
 #!/bin/bash
-# The nightly end-to-end run of Shiori on the test Pixel, against production.
+# The nightly end-to-end run of Shiori on the test Pixel:
+# - All 33 journeys and the 3,000-event monkey run locally against Firebase Auth + Firestore
+#   emulators and the Nitro dev server (scripts/e2e.sh), reached over USB (`adb reverse`). Zero
+#   production reads, zero AI calls.
+# - One short production smoke flow (< 3 min, no friend request) runs against production Cloud
+#   Run + Firebase Auth + Firestore, from throwaway account A's creation to its deletion.
 #
-# Runs in the holyclaude container on pi6 (taches/shiori-e2e-android), the Pixel on USB. It
-# installs the e2e build of main (application id com.polyforms.shiori.app.e2e, beside the owner's
-# own Shiori, which it never opens), wakes the phone, runs every Maestro flow of android/e2e/flows
-# with the test account, puts the phone back to sleep and writes a report. No Claude in the loop:
-# the routine only reads the report and analyses a failure.
-#
-# Usage: android/e2e/run.sh [--no-install] [--maestro] [flow.yaml ...]
+# Usage: android/e2e/run.sh [--no-install] [--maestro] [--local-only] [--prod-smoke] [flow.yaml ...]
 # Exit: 0 all green, 1 a flow failed, 2 the run could not start (phone, APK, tools).
 # Output: $E2E_DATA/runs/<stamp>/ with report.md, junit.xml, maestro.log and the screenshots of
 # every failed step; $E2E_DATA/runs/latest points at it.
@@ -39,16 +38,21 @@ export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=tru
 
 install=1
 use_maestro=0
+run_local=1
+run_prod_smoke=1
 while [ $# -gt 0 ]; do
   case "${1:-}" in
     --no-install) install=0; shift ;;
     --maestro) use_maestro=1; shift ;;
+    --local-only) run_prod_smoke=0; shift ;;
+    --prod-smoke) run_local=0; shift ;;
     *) break ;;
   esac
 done
 flows=("$@")
-full_run=$([ $# -eq 0 ] && echo 1 || echo 0)
-[ ${#flows[@]} -eq 0 ] && flows=("$REPO/android/e2e/flows")
+full_run=$([ $# -eq 0 ] && [ "$run_local" = 1 ] && echo 1 || echo 0)
+[ ${#flows[@]} -eq 0 ] && [ "$run_local" = 1 ] && flows=("$REPO/android/e2e/flows")
+[ $# -gt 0 ] && run_prod_smoke=0
 fast_runner="$REPO/android/e2e/fast-runner.ts"
 if [ "$use_maestro" -eq 0 ] && { ! command -v bun >/dev/null 2>&1 || [ ! -f "$fast_runner" ]; }; then
   use_maestro=1
@@ -280,6 +284,8 @@ start_driver() {
 release_phone() {
   stop_driver
   record_stop discard
+  adb reverse --remove tcp:3000 >/dev/null 2>&1 || true
+  adb reverse --remove tcp:9099 >/dev/null 2>&1 || true
   adb shell 'rm -f /data/local/tmp/e2e-shot-*.raw'
   adb shell am force-stop $APP_ID
   adb shell input keyevent KEYCODE_SLEEP
@@ -347,96 +353,87 @@ if [ -z "${RESET:-}" ]; then
 fi
 rm -f "$A_DELETED"
 
-run_maestro() { # <junit> <flows...>
-  local junit=$1; shift
+run_maestro() { # <junit> <local:0|1> <flows...>
+  local junit=$1 local_mode=$2; shift 2
   app_forward
   if [ "$use_maestro" -eq 0 ]; then
-    bun "$fast_runner" --device "$SERIAL" --reuse-server "$@" -e APP_ID=$APP_ID -e RESET=$RESET \
+    bun "$fast_runner" --device "$SERIAL" --reuse-server "$@" -e APP_ID=$APP_ID -e RESET=$RESET -e LOCAL="$local_mode" \
       --format junit --output "$RUN/$junit" --test-output-dir "$RUN/artifacts" \
       >>"$RUN/maestro.log" 2>&1 9>&-
   else
-    maestro --device "$SERIAL" test "$@" -e APP_ID=$APP_ID -e RESET=$RESET \
+    maestro --device "$SERIAL" test "$@" -e APP_ID=$APP_ID -e RESET=$RESET -e LOCAL="$local_mode" \
       --format junit --output "$RUN/$junit" --test-output-dir "$RUN/artifacts" \
       >>"$RUN/maestro.log" 2>&1 9>&-
   fi
 }
 
-# A flow of flows/links/ starts from a link the app is handed, as a tapped invitation would be:
-# its "# link:" line is sent by adb to the e2e app alone (the owner's Shiori answers the same
-# links, so the package is always named), then the flow plays.
-run_link_flow() { # <flow.yaml>
-  local flow=$1 link
-  link=$(sed -n 's/^# link: //p' "$flow" | head -1)
-  [ -n "$link" ] || { log "no '# link:' line in $flow"; return 1; }
-  log "link: $link → $APP_ID, then $(basename "$flow")"
-  adb shell am start -W -a android.intent.action.VIEW -d "'$link'" $APP_ID >>"$RUN/maestro.log" 2>&1
-  run_maestro "junit-link-$(basename "$flow" .yaml).xml" "$flow"
-}
-
-# 4. The journeys (flows/, ordered by flows/config.yaml; flows/links/ after them, A still
-# signed in), the monkey on A, then A's deletion.
+# 4. Phase A: all journeys + 3,000-event monkey against the local Nitro + Firebase emulators stack.
+# Phase B: one short production smoke test (< 3 min, no friend request, creation -> deletion of A).
 status=0
+monkey_status=0
+monkey_from=''
+seed=$(date +%Y%m%d)
+prod_smoke_status=0
+prod_smoke_seconds=0
 start_driver
 [ "$full_run" = 1 ] && record_start
-plain=()
-for flow in "${flows[@]}"; do
-  if [[ $flow == */links/*.yaml ]]; then
-    run_link_flow "$flow" || status=1
-  else
-    plain+=("$flow")
-  fi
-done
-if [ ${#plain[@]} -gt 0 ]; then
-  log "Maestro: ${plain[*]}"
-  run_maestro junit.xml "${plain[@]}"
-  status=$(( status || $? ))
-fi
-if [ "$full_run" = 1 ]; then
-  for flow in "$REPO"/android/e2e/flows/links/*.yaml; do
-    [ -e "$flow" ] && { run_link_flow "$flow" || status=1; }
-  done
-fi
-log "Maestro exit $status"
-phase_done "Journeys"
 
-monkey_status=0
-if [ "$full_run" = 1 ]; then
-  # Random taps, swipes and back presses inside the e2e app only, system keys off, camera
-  # revoked (no paid scan by accident); the seed is the date, so a crash replays.
-  seed=$(date +%Y%m%d)
-  adb shell pm revoke $APP_ID android.permission.CAMERA 2>/dev/null
-  adb logcat -c
-  log "monkey: 3000 events, seed $seed"
-  monkey_from=$(date +%s.%N)
-  adb shell touch /sdcard/Download/.e2e-monkey-start
-  adb shell monkey -p $APP_ID -s "$seed" --throttle 25 --pct-syskeys 0 --pct-appswitch 0 \
-    -v 3000 >"$RUN/monkey.log" 2>&1
-  # A random gesture can take a system screenshot: it would become the gallery's newest photo,
-  # which the scan flow picks, and the next night would pay to read it. Every picture the monkey
-  # left is deleted.
-  for f in $(adb shell "find /sdcard/Pictures /sdcard/DCIM -type f -newer /sdcard/Download/.e2e-monkey-start 2>/dev/null" | tr -d '\r'); do
-    log "monkey left $f: deleted"
-    adb shell rm -f "$f"
-    adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$f" >/dev/null
-  done
-  if grep -qE "// CRASH|// NOT RESPONDING|ANR in" "$RUN/monkey.log"; then
-    monkey_status=1
-    adb logcat -d -b crash >"$RUN/monkey-crash.log" 2>&1
-    adb exec-out screencap -p >"$RUN/monkey-crash.png"
-  fi
-  log "monkey exit $monkey_status"
-  phase_done "Monkey"
-  # A's deletion needs the network: online again, whatever the offline flow left.
+if [ "$run_local" = 1 ]; then
+  (cd "$REPO" && bun install --frozen-lockfile) >"$RUN/setup.log" 2>&1 || abort "bun install failed (setup.log)"
+  # Point E2eApplication at http://127.0.0.1:3000 + Auth emulator :9099 via files/e2e-target.
+  adb shell pm clear "$APP_ID" >/dev/null
+  adb shell pm grant "$APP_ID" android.permission.POST_NOTIFICATIONS 2>/dev/null
+  adb shell "run-as $APP_ID sh -c 'mkdir -p files && printf local > files/e2e-target'" \
+    || abort "could not write local e2e-target marker"
+  adb reverse tcp:3000 tcp:3000 >/dev/null && adb reverse tcp:9099 tcp:9099 >/dev/null \
+    || abort "adb reverse refused"
+
+  # Fresh emulators hold no leftover account A, so 00-reset is skipped in local mode.
+  export REPO APP_ID RUN use_maestro fast_runner full_run
+  local_cmd=$(printf '%q' "$REPO/android/e2e/play-local.sh")
+  for flow in "${flows[@]}"; do local_cmd+=" $(printf '%q' "$flow")"; done
+  RESET=0 E2E_PROJECT_ID=demo-shiori E2E_SERVER_LOG="$RUN/server.log" E2E_COMMAND="$local_cmd" \
+    "$REPO/scripts/e2e.sh" >"$RUN/stack.log" 2>&1 9>&-
+  local_rc=$?
+  [ -f "$RUN/.local-result" ] && . "$RUN/.local-result"
+  [ "$local_rc" -ne 0 ] && status=1
+  [ "$monkey_status" -ne 0 ] && status=1
+
+  adb shell am force-stop "$APP_ID"
+  adb reverse --remove tcp:3000 >/dev/null 2>&1 || true
+  adb reverse --remove tcp:9099 >/dev/null 2>&1 || true
+  phase_done "Local journeys & monkey"
+fi
+
+if [ "$run_prod_smoke" = 1 ]; then
+  # Clear files/e2e-target so E2eApplication boots against real production Cloud Run + Firebase.
   adb shell cmd connectivity airplane-mode disable
   adb shell svc wifi enable
-  run_maestro junit-end.xml "$REPO/android/e2e/flows/end"
-  end_status=$?
-  [ $end_status -eq 0 ] && date '+%Y-%m-%d_%H%M' >"$A_DELETED"
-  record_stop
-  phase_done "Deletion of A"
-  [ $end_status -ne 0 ] && status=1
-  [ $monkey_status -ne 0 ] && status=1
+  adb shell pm clear "$APP_ID" >/dev/null
+  adb shell pm grant "$APP_ID" android.permission.POST_NOTIFICATIONS 2>/dev/null
+  log "prod smoke: creation -> deletion of A against production (budget < 180 s)"
+  smoke_started=$(date +%s)
+  RESET=1 timeout 180 bash -c '
+    APP_ID="$1" SERIAL="$2" use_maestro="$3" fast_runner="$4" RUN="$5" FLOW="$6"
+    if [ "$use_maestro" -eq 0 ]; then
+      bun "$fast_runner" --device "$SERIAL" --reuse-server "$FLOW" -e APP_ID="$APP_ID" -e RESET=1 -e LOCAL=0 \
+        --format junit --output "$RUN/junit-smoke-prod.xml" --test-output-dir "$RUN/artifacts" \
+        >>"$RUN/maestro.log" 2>&1
+    else
+      maestro --device "$SERIAL" test "$FLOW" -e APP_ID="$APP_ID" -e RESET=1 -e LOCAL=0 \
+        --format junit --output "$RUN/junit-smoke-prod.xml" --test-output-dir "$RUN/artifacts" \
+        >>"$RUN/maestro.log" 2>&1
+    fi
+  ' _ "$APP_ID" "$SERIAL" "$use_maestro" "$fast_runner" "$RUN" "$REPO/android/e2e/flows/smoke-prod/01-prod-smoke.yaml" 9>&-
+  prod_smoke_status=$?
+  prod_smoke_seconds=$(($(date +%s) - smoke_started))
+  [ "$prod_smoke_status" -eq 0 ] && date '+%Y-%m-%d_%H%M' >"$A_DELETED"
+  [ "$prod_smoke_status" -ne 0 ] && status=1
+  log "prod smoke exit $prod_smoke_status (${prod_smoke_seconds}s)"
+  phase_done "Prod smoke"
 fi
+
+[ "$full_run" = 1 ] && record_stop
 
 release_phone || status=1
 
@@ -497,7 +494,7 @@ find "$RUN/artifacts" -path '*/takeScreenshot/screens/*.png' -exec cp {} "$E2E_D
   printf -- '- APK: main `%s`\n- Android catch-up tonight: %s\n- Battery at start: %s%%\n- Verdict: **%s**\n\n' \
     "${apk_sha:0:8}" "$catch_up" "$battery" "$([ $status -eq 0 ] && echo 'all green' || echo 'FAILED')"
   printf '| Flow | Result | Time |\n|---|---|---|\n'
-  junits=$(ls "$RUN"/junit.xml "$RUN"/junit-link-*.xml "$RUN"/junit-end.xml 2>/dev/null)
+  junits=$(ls "$RUN"/junit.xml "$RUN"/junit-link-*.xml "$RUN"/junit-end.xml "$RUN"/junit-smoke-prod.xml 2>/dev/null)
   if [ -n "$junits" ]; then
     # shellcheck disable=SC2086 # one path per line, none with a space
     python3 - $junits <<'PY'
