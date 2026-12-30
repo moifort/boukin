@@ -88,17 +88,20 @@ for (index, column) in columns.enumerated() {
 }
 context.restoreGState()
 
-// Sharp over the top, then its own blur, saturated, from 14 % to 34 % of the height.
+// Sharp over the top, then its own blur, saturated, whole by 21 % of the height: the promise
+// starts at 22 % on a phone and on every iPad, and no cover's print may show behind it. The
+// gamma deepens the pale covers' colours, so white text holds 4.5:1 anywhere on the blur.
 let sharp = CIImage(cgImage: context.makeImage()!)
 let extent = sharp.extent
 let blurred = sharp.clampedToExtent()
-    .applyingGaussianBlur(sigma: 36 * scale)
-    .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.9])
+    .applyingGaussianBlur(sigma: 44 * scale)
+    .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.7])
+    .applyingFilter("CIGammaAdjust", parameters: ["inputPower": 1.9])
     .cropped(to: extent)
 let fade = CIFilter.smoothLinearGradient()
 // Core Image counts from the foot.
-fade.point0 = CGPoint(x: 0, y: extent.height * (1 - 0.14))
-fade.point1 = CGPoint(x: 0, y: extent.height * (1 - 0.34))
+fade.point0 = CGPoint(x: 0, y: extent.height * (1 - 0.07))
+fade.point1 = CGPoint(x: 0, y: extent.height * (1 - 0.21))
 fade.color0 = CIColor.clear
 fade.color1 = CIColor.white
 let baked = blurred.applyingFilter("CIBlendWithAlphaMask", parameters: [

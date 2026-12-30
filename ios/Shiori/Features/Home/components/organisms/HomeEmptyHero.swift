@@ -1,25 +1,15 @@
 import SwiftUI
 
-/// A phone's home screen before the first book, the reader's first look at the
-/// app: a wall of bold covers, sharp under the status bar and melting below
-/// into their own colours, the promise over it, the two scans that keep it —
-/// a whole shelf first, it fills the library in one photo, then a single
-/// book — and the three libraries a reader can bring in at once. It fills the screen; the
-/// shelves come with the first book.
-///
-/// The wall is one image baked by `scripts/bake-empty-wall.swift`, blur
-/// included, so the page never runs a live blur.
+/// The home screen before the first book, the reader's first look at the app:
+/// the promise, the two scans that keep it — a whole shelf first, it fills the
+/// library in one photo, then a single book — and the three libraries a reader
+/// can bring in at once. It fills the screen, over the page's `HomeEmptyWall`;
+/// the shelves come with the first book.
 struct HomeEmptyHero: View {
     let onScan: () -> Void
     let onScanShelf: () -> Void
     let onConnect: (ImportSource) -> Void
     let onGoodreads: () -> Void
-
-    /// How far the wall runs up under the bars and the status bar, as the
-    /// carousel's backdrops run.
-    private static let underBars: CGFloat = 120
-    /// How tall the fade into the page is, at the foot.
-    private static let fadeHeight: CGFloat = 140
 
     @State private var appeared = false
 
@@ -36,7 +26,6 @@ struct HomeEmptyHero: View {
         .containerRelativeFrame(.vertical) { height, _ in height }
         // Dark in both schemes: white over the baked cover wall, the first look is immersive.
         .environment(\.colorScheme, .dark)
-        .background(alignment: .top) { wall }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-empty")
         .onAppear {
@@ -50,16 +39,10 @@ struct HomeEmptyHero: View {
     /// What the app does for the reader, and the two gestures that start it.
     private var promise: some View {
         VStack(spacing: 0) {
-            Text("Bienvenue dans Boukin")
-                .font(.footnote.weight(.bold))
-                .textCase(.uppercase)
-                .kerning(0.6)
-                .foregroundStyle(.white.opacity(0.9))
             Text("Ne ratez plus jamais le prochain tome")
                 .font(.title.weight(.heavy))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
             Text("Photographiez une étagère, ou un seul livre : Boukin suit vos séries et vous prévient dès que la suite sort.")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.88))
@@ -115,40 +98,6 @@ struct HomeEmptyHero: View {
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 20)
     }
-
-    /// The baked wall, up under the bars, faded into the page at the foot.
-    private var wall: some View {
-        // Sized to the hero plus the room under the bars, clipped there, then
-        // moved up: clipping after a negative padding would cut that room off.
-        GeometryReader { geometry in
-            wallImage
-                .frame(width: geometry.size.width, height: geometry.size.height + Self.underBars, alignment: .top)
-                .clipped()
-                .overlay(alignment: .bottom) { fade }
-                .offset(y: -Self.underBars)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private var wallImage: some View {
-        Image("empty-home-wall")
-            .resizable()
-            .scaledToFill()
-    }
-
-    /// Into the page at the foot, eased at both ends.
-    private var fade: some View {
-        LinearGradient(
-            stops: (0...12).map { step in
-                let t = Double(step) / 12
-                return .init(color: Color(.systemGroupedBackground).opacity(t * t * (3 - 2 * t)), location: t)
-            },
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .frame(height: Self.fadeHeight)
-    }
 }
 
 /// One library to bring in: its app icon, its name, what comes over, on a
@@ -197,5 +146,5 @@ private struct ImportCard: View {
     ScrollView {
         HomeEmptyHero(onScan: {}, onScanShelf: {}, onConnect: { _ in }, onGoodreads: {})
     }
-    .background(Color(.systemGroupedBackground))
+    .background { HomeEmptyWall() }
 }

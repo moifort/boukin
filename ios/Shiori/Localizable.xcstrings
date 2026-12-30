@@ -4645,22 +4645,6 @@
         }
       }
     },
-    "Bienvenue dans Boukin" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Welcome to Boukin"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bienvenue dans Boukin"
-          }
-        }
-      }
-    },
     "Bilan de lecture" : {
       "localizations" : {
         "en" : {

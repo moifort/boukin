@@ -315,7 +315,15 @@ struct HomePage: View {
         } action: { _, pulled in
             pull.distance = pulled
         }
-        .background(Color(.systemGroupedBackground))
+        .background {
+            if dashboard.libraryIsEmpty, opensOnHero {
+                HomeEmptyWall()
+                    .transition(.opacity)
+            } else {
+                Color(.systemGroupedBackground)
+                    .ignoresSafeArea()
+            }
+        }
         // A refresh is assigned inside an animation: every figure and caption
         // it changes — a count, the hours listened, how far into the book
         // being heard — rolls to its new value, so the reader sees what moved.
