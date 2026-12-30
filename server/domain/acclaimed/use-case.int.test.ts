@@ -405,4 +405,40 @@ describe('the rail', () => {
       'not-found',
     )
   })
+
+  test('reads multiple store charts from the compact acclaimed-charts-index in 1 docRead', async () => {
+    fake = resetFakeFirestore()
+    const { AcclaimedQuery } = await import('~/domain/acclaimed/query')
+    const ids = [
+      'fr~science-fiction',
+      'fr~fantasy',
+      'fr~romance',
+      'fr~thriller',
+      'fr~history',
+      'fr~biography',
+    ]
+    for (const id of ids) {
+      fake.seed('acclaimed-charts', id, {
+        id,
+        language: 'fr',
+        genres: [id.split('~')[1]],
+        books: [],
+        readAt: now,
+        reading: 4,
+      })
+    }
+
+    // First multi-chart read backfills `acclaimed-charts-index/current`.
+    startFakeRequest()
+    expect(await AcclaimedQuery.chartsByIds(ids)).toHaveLength(6)
+
+    // Subsequent requests pay 1 docRead total instead of 6, and 0 queryReads.
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    const found = await AcclaimedQuery.chartsByIds(ids)
+    expect(found).toHaveLength(6)
+    expect(found[0]?.readAt).toBeInstanceOf(Date)
+    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.queryReads - before.queries).toBe(0)
+  })
 })

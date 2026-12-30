@@ -162,9 +162,10 @@ describe('re-opening the most frequent screens', () => {
     // or monthly queue applies, serves awaited editions from the warm cache,
     // and reads the year's saga volumes off the Découvrir projections instead
     // of re-reading every catalogue and watch.
-    // The opinions, hearted authors/narrators and award dismissals now hit the
-    // cross-request user collection cache validated via `users/{reader}`.
-    expect(again.queryReads).toBe(2)
+    // The opinions, hearted authors/narrators, award dismissals and received
+    // recommendations now hit the cross-request user collection cache validated
+    // via `users/{reader}` (only friendships remains).
+    expect(again.queryReads).toBe(1)
     // One read of the compact `author-portraits/current` index replaces the
     // twelve per-author portrait reads; one the index of releases known.
     expect(again.docReads).toBe(8)

@@ -61,6 +61,7 @@ const perReader: Record<string, (userId: UserId) => string> = {
 // Shared by every reader and naming none: an account deletion leaves them.
 const shared = new Set([
   'acclaimed-charts',
+  'acclaimed-charts-index',
   'ai-daily-calls',
   'author-misses',
   'author-portraits',
@@ -79,6 +80,7 @@ const shared = new Set([
   'lost-covers',
   'narrator-portraits',
   'narrator-watches',
+  'narrator-watches-index',
   'narrators',
   'public-ratings',
   'release-descriptions',

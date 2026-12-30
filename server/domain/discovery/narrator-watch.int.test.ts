@@ -167,4 +167,52 @@ describe('the narrators’ news', () => {
     expect(narrated.map((release) => String(release.title))).toEqual(['Terre et Fondation'])
     expect(narrated[0]).toMatchObject({ format: 'audiobook', narrator: 'Bernard Gabay' })
   })
+
+  test('reads 15 narrator watches from the compact index in 1 docRead and reflects saves immediately', async () => {
+    const keys = Array.from({ length: 15 }, (_, index) => `narrator-${index}--fr`)
+    for (const [index, key] of keys.entries()) {
+      fake.seed('narrator-watches', key, {
+        key,
+        narratorKey: `narrator-${index}`,
+        name: `Narrator ${index}`,
+        language: 'fr',
+        checkedAt: now,
+        works: [{ title: `Book ${index}`, authors: ['Author'], date: '2026-10-20' }],
+      })
+    }
+
+    // First multi-key lookup backfills `narrator-watches-index/current`.
+    startFakeRequest()
+    const initial = await DiscoveryQuery.narratorWatches(keys)
+    expect(initial.size).toBe(15)
+
+    // Subsequent requests pay 1 docRead total instead of 15, and 0 queryReads.
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    const found = await DiscoveryQuery.narratorWatches(keys)
+    expect(found.size).toBe(15)
+    expect(found.get(keys[0]!)?.checkedAt).toBeInstanceOf(Date)
+    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.queryReads - before.queries).toBe(0)
+
+    // Saving an updated watch refreshes `narrator-watches-index/current`.
+    const { DiscoveryCommand } = await import('~/domain/discovery/command')
+    await DiscoveryCommand.saveNarratorWatch({
+      key: keys[0]!,
+      narratorKey: 'narrator-0' as never,
+      name: 'Narrator 0' as never,
+      language: 'fr',
+      checkedAt: new Date('2026-11-02T08:00:00Z'),
+      works: [
+        {
+          title: 'Nouvelle sortie' as never,
+          authors: ['Author' as never],
+          date: '2026-11-01' as never,
+        },
+      ],
+    })
+    startFakeRequest()
+    const updated = await DiscoveryQuery.narratorWatches(keys)
+    expect(String(updated.get(keys[0]!)?.works[0]?.title)).toBe('Nouvelle sortie')
+  })
 })
