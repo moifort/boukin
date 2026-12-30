@@ -47,7 +47,7 @@ Routine: `e2e-nightly` of the stack lib; task
 | `71-statistics-links` | the Statistics' links: the pile, and a book of one year |
 | `72-silence-all-notifications` | every alert silenced, then back on |
 | `76-sheet-keyboard` | the title field focused on opening, its search button tapped above the keyboard against an empty fixture |
-| monkey | 3,000 random events in the e2e app, seed = the date |
+| monkey | 3,000 random events in the e2e app, seed = the date; only with `E2E_MONKEY=1` (see below) |
 | `end/90-delete-account` | A deleted from the app |
 | `smoke-prod/01-prod-smoke` | against production: A signs up through Google, sees its home, is deleted |
 
@@ -93,6 +93,11 @@ Routine: `e2e-nightly` of the stack lib; task
   the monkey makes (a random gesture can take a system screenshot) is deleted right after it;
   otherwise the next night would scan it, and be refused. The monkey can open paid paths (a
   series page, "Guetter"): they are refused too.
+- **The owner's audio is never started.** The Pixel is a personal phone. The monkey's random keys include
+  « play », which Android hands to the last player used, and its gestures reach the home screen and its
+  widgets: an audiobook starts and its place is lost. Its random keys are off, the shade stays closed for
+  the whole run whatever Do Not Disturb says, and it plays only with `E2E_MONKEY=1`, until a run watched
+  with the owner shows that nothing starts.
 - **Data kept off the repository**: the Goodreads export (`goodreads-e2e.csv`, 150 lines,
   reviews and private notes emptied) lives in the task's data directory on pi6 only.
 

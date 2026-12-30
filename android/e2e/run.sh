@@ -1,6 +1,6 @@
 #!/bin/bash
 # The nightly end-to-end run of Shiori on the test Pixel:
-# - All 33 journeys and the 3,000-event monkey run locally against Firebase Auth + Firestore
+# - All 33 journeys, and the 3,000-event monkey when E2E_MONKEY=1, run locally against Firebase Auth + Firestore
 #   emulators and the Nitro dev server (scripts/e2e.sh), reached over USB (`adb reverse`). Zero
 #   production reads, zero AI calls.
 # - One short production smoke flow (< 3 min, no friend request) runs against production Cloud
@@ -534,7 +534,10 @@ for case in (c for path in sys.argv[1:] for c in ET.parse(path).iter('testcase')
 PY
   fi
   if [ "$full_run" = 1 ]; then
-    printf '| Monkey (3000 events, seed %s) | %s | |\n' "$seed" "$([ $monkey_status -eq 0 ] && echo pass || echo 'FAIL: crash or ANR, see monkey-crash.log')"
+    monkey_verdict=pass
+    [ "$monkey_status" -eq 0 ] || monkey_verdict='FAIL: crash or ANR, see monkey-crash.log'
+    [ -n "$monkey_from" ] || monkey_verdict='not played (E2E_MONKEY=1 plays it)'
+    printf '| Monkey (3000 events, seed %s) | %s | |\n' "$seed" "$monkey_verdict"
   fi
   total=$(( $(date +%s) - run_start ))
   printf '\n## Time\n\n- Started %s, ended %s: **%s** in all\n' \

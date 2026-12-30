@@ -78,13 +78,17 @@ log "Maestro (local) exit $status"
 monkey_status=0
 monkey_from=''
 seed=$(date +%Y%m%d)
-if [ "$full_run" = 1 ]; then
+# The phone is somebody's: the monkey's random keys (« play » among them) reach the player of the
+# owner's audiobook and lose their place, and its gestures reach the home screen. The keys are off
+# and the shade is closed (phone-guard.sh), but it plays only when asked (E2E_MONKEY=1), until a run
+# watched with the owner shows that nothing starts.
+if [ "$full_run" = 1 ] && [ "${E2E_MONKEY:-0}" = 1 ]; then
   adb shell pm revoke "$APP_ID" android.permission.CAMERA 2>/dev/null
   adb logcat -c
   log "monkey (local): 3000 events, seed $seed"
   monkey_from=$(date +%s.%N)
   adb shell touch /sdcard/Download/.e2e-monkey-start
-  adb shell monkey -p "$APP_ID" -s "$seed" --throttle 25 --pct-syskeys 0 --pct-appswitch 0 \
+  adb shell monkey -p "$APP_ID" -s "$seed" --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 \
     -v 3000 >"$RUN/monkey.log" 2>&1
   for f in $(adb shell "find /sdcard/Pictures /sdcard/DCIM -type f -newer /sdcard/Download/.e2e-monkey-start 2>/dev/null" | tr -d '\r'); do
     log "monkey left $f: deleted"
@@ -98,6 +102,8 @@ if [ "$full_run" = 1 ]; then
   fi
   monkey_seconds=$(($(date +%s) - ${monkey_from%.*}))
   log "monkey (local) exit $monkey_status"
+fi
+if [ "$full_run" = 1 ]; then
   # Re-enable connectivity after offline flow/monkey, then delete local A to exercise deletion too.
   deletion_from=$(date +%s)
   adb shell cmd connectivity airplane-mode disable
