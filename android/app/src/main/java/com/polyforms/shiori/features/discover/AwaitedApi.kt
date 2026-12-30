@@ -13,6 +13,7 @@ import com.polyforms.shiori.graphql.DraftEditionFormatsQuery
 import com.polyforms.shiori.graphql.DraftWishableFormatsQuery
 import com.polyforms.shiori.graphql.DraftEditionOfferQuery
 import com.polyforms.shiori.graphql.FriendBookEditionOfferQuery
+import com.polyforms.shiori.graphql.SetAwaitedEditionRecommendationMutation
 import com.polyforms.shiori.graphql.StopAwaitingEditionMutation
 import com.polyforms.shiori.graphql.fragment.AwaitedEditionFields
 import com.polyforms.shiori.graphql.fragment.EditionOfferFields
@@ -22,11 +23,15 @@ import com.polyforms.shiori.graphql.type.WishOrigin
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.graphql.type.SeriesPlacementInput
+import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.features.book.graphQL
+import com.polyforms.shiori.features.book.wordsOnTheList
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.shared.BookOrigin
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.GraphQLClient
 import com.polyforms.shiori.shared.InstantSerializer
 import com.polyforms.shiori.shared.L
@@ -89,8 +94,13 @@ data class AwaitedEdition(
     val bookId: String?,
     /** The reader's own id for their copy, a friend's for theirs. */
     val ownerId: String,
-    /** The first name of the friend it was awaited at: who recommended it. */
+    /** Who recommended it: whom the reader named, else the first name of the friend it was awaited at, else whom the scan's review named. */
     val recommendedBy: String? = null,
+    /**
+     * Who recommended it and what they said of it, as the reader wrote them here or on their copy,
+     * else whom the scan's review named. Null for a friend's book the reader wrote nothing of.
+     */
+    val recommendation: BookRecommendation? = null,
     /**
      * The last time something new was seen of it: found announced or dated, or out on its day.
      * What "Récemment ajoutés" files it at when later than `awaitedAt`.
@@ -244,7 +254,9 @@ val AwaitedEditionFields.asDomain: AwaitedEdition
         awaitedAt = parseISO8601(awaitedAt),
         bookId = sourceBookId,
         ownerId = ownerId,
-        recommendedBy = recommendedBy,
+        // The reader's own word comes before whom the place it was awaited from names.
+        recommendedBy = recommendation?.recommenderName ?: recommendedBy,
+        recommendation = recommendation?.let { BookRecommendation(it.recommenderName, it.comment) },
         seenAt = seenAt?.let(::parseISO8601),
         availableSince = availableSince?.let(::parseISO8601),
         origin = origin?.let { kept -> Wish.Origin.entries.firstOrNull { it.name == kept.rawValue } },
@@ -308,6 +320,7 @@ object AwaitedApi {
                 format = format.graphQL,
                 origin = Optional.present(WishOrigin.safeValueOf(origin.name)),
                 sharedOn = Optional.presentIfNotNull(draft.sharedOn?.graphQL),
+                recommendation = draft.recommendation.wordsOnTheList,
             ),
             changesLibrary = false,
         )
@@ -337,6 +350,18 @@ object AwaitedApi {
             series = draft.series?.let { SeriesPlacementInput(name = it.name, volume = it.volume.present()) }.present(),
             title = draft.title,
         )
+
+    /** Records who recommended an edition awaited, replacing what was there; null forgets it. The book takes it on arrival. */
+    suspend fun setRecommendation(id: String, recommendation: BookRecommendation?): AwaitedEdition {
+        if (Showcase.isOn) {
+            DebugFixtures.discoverAwaited.firstOrNull { it.id == id }?.let {
+                return it.copy(recommendation = recommendation, recommendedBy = recommendation?.recommenderName)
+            }
+        }
+        val data = GraphQLClient.perform(SetAwaitedEditionRecommendationMutation(id, recommendation.graphQL), changesLibrary = false)
+        changes.tryEmit(null)
+        return data.setAwaitedEditionRecommendation.awaitedEditionFields.asDomain
+    }
 
     suspend fun stop(id: String) {
         GraphQLClient.perform(StopAwaitingEditionMutation(id), changesLibrary = false)

@@ -10,7 +10,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Replay30
@@ -270,6 +273,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "crown.fill" -> Icons.Filled.WorkspacePremium
     "building.2" -> Icons.Outlined.Business
     "building.2.fill" -> Icons.Filled.Business
+    "building.columns" -> Icons.Outlined.AccountBalance
     "building.columns.fill" -> Icons.Filled.AccountBalance
     "arrow.clockwise" -> Icons.Outlined.Refresh
     "pip.enter" -> Icons.Outlined.PictureInPictureAlt
@@ -331,7 +335,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "bolt" -> Icons.Outlined.Bolt
     "banknote.fill" -> Icons.Filled.Payments
     "balloon.fill" -> Icons.Filled.Celebration
-    "feedback.kind" -> Icons.Outlined.Feedback
+    "feedback.kind", "exclamationmark.bubble" -> Icons.Outlined.Feedback
     "photo.stack", "rectangle.stack" -> Icons.Outlined.Collections
     "image" -> Icons.Outlined.Image
     "flag" -> Icons.Outlined.Flag
@@ -365,6 +369,8 @@ fun Symbol(name: String): ImageVector = when (name) {
     "hand.tap" -> Icons.Outlined.TouchApp
     "cart.fill" -> Icons.Filled.ShoppingCart
     "moon" -> Icons.Outlined.Bedtime
+    "moon.fill" -> Icons.Filled.Bedtime
+    "text.alignleft" -> Icons.AutoMirrored.Outlined.FormatAlignLeft
     "person.badge.minus" -> Icons.Outlined.PersonRemove
     "shield" -> Icons.Outlined.Shield
     "text.line.first.and.arrowtriangle.forward" -> Icons.AutoMirrored.Outlined.PlaylistPlay

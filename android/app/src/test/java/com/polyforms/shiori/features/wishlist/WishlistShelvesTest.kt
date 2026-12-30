@@ -7,6 +7,7 @@ import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.BookLanguage
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.DateText
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReleaseDateText
@@ -37,6 +38,9 @@ class WishlistShelvesTest {
         assertEquals(WishlistSource.LIBRARY, edition("own", AwaitedState.UNANNOUNCED).source)
         assertEquals(WishlistSource.FRIEND, edition("friend", AwaitedState.UNANNOUNCED, recommendedBy = "Sophie").source)
         assertEquals(WishlistSource.SCAN, edition("scan", AwaitedState.UNANNOUNCED, bookId = null).source)
+        // Awaited from the reader's own shelf, whoever they say recommended it.
+        val advised = edition("own", AwaitedState.UNANNOUNCED, recommendedBy = "Marie").copy(recommendation = BookRecommendation("Marie"))
+        assertEquals(WishlistSource.LIBRARY, advised.source)
     }
 
     @Test

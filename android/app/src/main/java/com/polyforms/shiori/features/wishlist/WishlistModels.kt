@@ -12,6 +12,7 @@ import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.shared.BookOrigin
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.InstantSerializer
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
@@ -43,11 +44,20 @@ data class Wish(
      * from anywhere else. Null for a cover photographed.
      */
     val sharedOn: SocialPlatform? = null,
+    /**
+     * Who recommended it and what they said of it, as the reader wrote them, else whom the scan's
+     * review named. Null for a friend's book the reader wrote nothing of.
+     */
+    val recommendation: BookRecommendation? = null,
 ) {
     enum class Origin { FRIEND, DISCOVERY, AWARD, AUTHOR, SCAN, GOODREADS }
 
+    /**
+     * Who recommended it: whom the reader named, else the friend it was seen at, else whom the scan's
+     * review named, as the account that posted a shared screenshot.
+     */
     val recommendedBy: String?
-        get() = if (origin == Origin.FRIEND || origin == Origin.SCAN) originLabel else null
+        get() = recommendation?.recommenderName ?: if (origin == Origin.FRIEND || origin == Origin.SCAN) originLabel else null
 
     /**
      * Under its cover in the pile and under its author on its page: where it came from — the
@@ -121,7 +131,7 @@ data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<Awai
         const val RECENTLY_ADDED_LIMIT = 10
 
         /** Bump the version whenever `Wishlist` changes shape. */
-        val cache get() = SnapshotCache("wishlist", 4, serializer())
+        val cache get() = SnapshotCache("wishlist", 5, serializer())
     }
 }
 

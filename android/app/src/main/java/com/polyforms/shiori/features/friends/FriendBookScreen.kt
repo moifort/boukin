@@ -20,10 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.features.authors.AuthorScreen
+import com.polyforms.shiori.features.book.BookScreen
+import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
+import com.polyforms.shiori.features.discover.DiscoveryVolume
 import com.polyforms.shiori.features.discover.EditionOffer
 import com.polyforms.shiori.features.discover.ReleaseFormat
+import com.polyforms.shiori.features.discover.SagaDiscovery
+import com.polyforms.shiori.features.discover.editionLanguage
 import com.polyforms.shiori.features.friends.components.pages.FriendBookAction
 import com.polyforms.shiori.features.friends.components.pages.FriendBookPage
 import com.polyforms.shiori.features.narrators.NarratorScreen
@@ -31,9 +36,11 @@ import com.polyforms.shiori.features.series.SeriesFriend
 import com.polyforms.shiori.features.series.SeriesScreen
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.SnapshotCache
+import com.polyforms.shiori.shared.copyOf
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.styles.Shiori
@@ -193,10 +200,24 @@ class FriendBookViewModel(
         val book = entry?.book ?: return
         val series = book.series ?: return
         try {
-            sagaVolumes = friendSagaRow(book, client.sagaVolumes(friendId, series.id))
+            val shelf = client.sagaVolumes(friendId, series.id)
+            mySagaVolumes = shelf.mine
+            sagaVolumes = friendSagaRow(book, shelf)
         } catch (error: Throwable) {
             if (!isCancellation(error)) reportError(error)
         }
+    }
+
+    /** The reader's own volumes of the saga. */
+    private var mySagaVolumes: List<Book> = emptyList()
+
+    /** Where a volume the friend lacks leads: the reader's own copy when they hold it, else its page. */
+    fun destinationOfLacking(volume: DiscoveredVolume): FriendLackingVolume? {
+        val book = entry?.book ?: return null
+        val series = book.series ?: return null
+        mySagaVolumes.copyOf(volume, heard = book.format == BookFormat.AUDIOBOOK)?.let { return FriendLackingVolume.Mine(it) }
+        val edition = book.copy(language = series.editionLanguage ?: book.language)
+        return FriendLackingVolume.Unowned(DiscoveryVolume(SagaDiscovery.holding(edition, series, mySagaVolumes.size), volume))
     }
 
     suspend fun loadOffer() {
@@ -339,6 +360,15 @@ fun FriendBookScreen(
                     }
                     // Offered as Découvrir offers a friend's loved author.
                     is FriendBookAction.OpenVolume -> navigator.push { FriendBookScreen(friendId, action.volume.id, friendName, client = client) }
+                    // Added from its page, it opens as the reader's own from then on.
+                    is FriendBookAction.OpenLacking -> viewModel.destinationOfLacking(action.volume)?.let { lacking ->
+                        navigator.push(onPop = { scope.launch { viewModel.loadSagaVolumes() } }) {
+                            when (lacking) {
+                                is FriendLackingVolume.Mine -> BookScreen(lacking.book.id, seed = lacking.book)
+                                is FriendLackingVolume.Unowned -> AnnouncedVolumeScreen(lacking.volume.saga, lacking.volume.volume)
+                            }
+                        }
+                    }
                     is FriendBookAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name, isOffered = true) }
                     is FriendBookAction.OpenNarrator -> navigator.push { NarratorScreen(action.narrator.key, action.narrator.name) }
                     is FriendBookAction.OpenAwaited -> navigator.push {

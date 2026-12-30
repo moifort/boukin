@@ -55,6 +55,7 @@ import com.polyforms.shiori.shared.platform.NavigationStack
 import com.polyforms.shiori.shared.platform.Navigator
 import com.polyforms.shiori.shared.platform.TabBarFold
 import com.polyforms.shiori.shared.platform.LocalBarFold
+import com.polyforms.shiori.shared.platform.comesDownWithBar
 import com.polyforms.shiori.shared.platform.animatedBarFold
 import com.polyforms.shiori.shared.platform.BottomRoom
 import com.polyforms.shiori.shared.platform.LocalBottomCovered
@@ -240,10 +241,11 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
     // One spring for the bar's fold, shared by the bar, the capsule riding it and the player
     // shrinking back into that capsule.
     val barFold = animatedBarFold(fold.isMinimized)
+    val accessoryHeight = if (accessory != null) PlayerAccessoryHeight else null
     // What the bar and the title playing cover, handed to every page beneath for its foot.
     val covered = BottomRoom.covered(
         navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-        accessory = if (accessory != null) PlayerAccessoryHeight else null,
+        accessory = accessoryHeight,
     )
     CompositionLocalProvider(LocalBottomCovered provides covered) {
     Box(Modifier.fillMaxSize().nestedScroll(fold.connection)) {
@@ -307,11 +309,11 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
             }
         }
         // The shelf books the AI is bringing in, counted over the tab bar whatever tab is open.
-        Box(Modifier.matchParentSize().zIndex(3f)) {
+        Box(Modifier.matchParentSize().zIndex(3f).comesDownWithBar(accessoryHeight, barFold)) {
             GeneratingPillHost(com.polyforms.shiori.features.scan.AIImport.isRunning, com.polyforms.shiori.features.scan.AIImport.label)
         }
-        // Over the tab bar, over the player's pill when a title is in it.
-        ArrivalFloat(arrivals, desk, pages, Modifier.align(Alignment.BottomEnd).zIndex(3f)) { page -> router.openLibrary(LibraryRequest(opens = page)) }
+        // Over the tab bar, or over the player's pill while it sits on the bar.
+        ArrivalFloat(arrivals, desk, pages, Modifier.align(Alignment.BottomEnd).zIndex(3f).comesDownWithBar(accessoryHeight, barFold)) { page -> router.openLibrary(LibraryRequest(opens = page)) }
     }
     }
         AddBookFlow(router, desk, pages, arrivals)

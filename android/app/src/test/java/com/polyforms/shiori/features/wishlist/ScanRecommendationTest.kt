@@ -1,7 +1,10 @@
 package com.polyforms.shiori.features.wishlist
 
 import com.apollographql.apollo.api.Optional
+import com.apollographql.apollo.api.getOrNull
 import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.features.book.graphQL
+import com.polyforms.shiori.features.book.wordsOnTheList
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookRecommendation
@@ -21,6 +24,17 @@ class ScanRecommendationTest {
         assertEquals(Optional.Present("@reader"), AwaitedApi.scannedInput(draft).recommenderName)
         val anonymous = draft.copy(recommendation = BookRecommendation(comment = "Read this"))
         assertEquals(Optional.Absent, AwaitedApi.scannedInput(anonymous).recommenderName)
+    }
+
+    @Test fun onlyTheWordsTypedInTheReviewGoAsARecommendation() {
+        val nobody: BookRecommendation? = null
+        assertEquals(Optional.Absent, nobody.wordsOnTheList)
+        assertEquals(Optional.Absent, BookRecommendation("@reader").wordsOnTheList)
+        val sent = BookRecommendation("@reader", "Read this").wordsOnTheList.getOrNull()
+        assertEquals(Optional.Present("@reader"), sent?.recommenderName)
+        assertEquals(Optional.Present("Read this"), sent?.comment)
+        // Null is said, to forget the one there.
+        assertEquals(Optional.Present(null), nobody.graphQL)
     }
 
     @Test fun wishesCreditScansAndFriendsButKeepOtherSourceCaptions() {

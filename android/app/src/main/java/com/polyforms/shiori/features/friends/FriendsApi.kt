@@ -43,6 +43,7 @@ import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SeriesMembership
 import com.polyforms.shiori.shared.SeriesState
 import com.polyforms.shiori.shared.Showcase
+import com.polyforms.shiori.shared.asBook
 import com.polyforms.shiori.shared.asDomain
 import com.polyforms.shiori.shared.asVolume
 import com.polyforms.shiori.shared.graphQL
@@ -149,9 +150,14 @@ object FriendsApi {
         return page.sagas.map { it.friendSagaRow.asDomain } to page.hasMore
     }
 
-    suspend fun sagaScreen(friendId: String, seriesId: String): Pair<BookSeries?, FriendSaga?> {
+    /** The catalogue, where the friend stands in it, and the reader's own volumes. */
+    suspend fun sagaScreen(friendId: String, seriesId: String): Triple<BookSeries?, FriendSaga?, List<Book>> {
         val data = GraphQLClient.fetch(FriendSeriesScreenQuery(friendId, seriesId))
-        return data.series?.seriesCatalogue?.asSeries to data.friendSaga?.friendSagaRow?.asDomain
+        return Triple(
+            data.series?.seriesCatalogue?.asSeries,
+            data.friendSaga?.friendSagaRow?.asDomain,
+            data.mySeriesVolumes.map { it.bookSummary.asBook },
+        )
     }
 
     suspend fun picks(): FriendPicks {
@@ -193,6 +199,7 @@ object FriendsApi {
             volumes = data.friendSaga?.volumes?.map { it.friendBookRow.asBook }.orEmpty(),
             spine = catalogue?.spine?.map { it.volumeEntry.asVolume }.orEmpty(),
             catalogedAt = catalogue?.let { parseISO8601(it.catalogedAt) },
+            mine = data.mySeriesVolumes.map { it.bookSummary.asBook },
         )
     }
 

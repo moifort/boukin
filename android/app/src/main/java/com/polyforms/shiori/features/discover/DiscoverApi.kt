@@ -11,6 +11,7 @@ import com.polyforms.shiori.shared.Analytics
 import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookLanguage
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.features.series.SeriesApi
 import com.polyforms.shiori.features.series.asDomain
@@ -57,6 +58,9 @@ object DiscoverApi {
 interface DiscoverClient {
     suspend fun stopAwaiting(editionId: String)
 
+    /** Who recommended an edition awaited and what they said of it; null forgets them. */
+    suspend fun setRecommendation(editionId: String, recommendation: BookRecommendation?): AwaitedEdition
+
     /** Awaits a book not in the library, saying where it was awaited from, and answers with the edition the server now watches. */
     suspend fun awaitEdition(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin): AwaitedEdition
 
@@ -102,6 +106,7 @@ interface DiscoverClient {
     companion object {
         val live: DiscoverClient = object : DiscoverClient {
             override suspend fun stopAwaiting(editionId: String) = AwaitedApi.stop(editionId)
+            override suspend fun setRecommendation(editionId: String, recommendation: BookRecommendation?) = AwaitedApi.setRecommendation(editionId, recommendation)
             override suspend fun awaitEdition(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = AwaitedApi.awaitScanned(draft, format, origin)
             override suspend fun editionOffer(draft: BookDraft) = AwaitedApi.offer(draft)
             override suspend fun dismissSuggestion(id: String, reason: DismissalReason) = SuggestionsApi.dismiss(id, reason)

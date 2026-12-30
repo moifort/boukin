@@ -559,6 +559,15 @@ data class Volume(
     }
 }
 
+/**
+ * The copy of a volume of the cycle among these, heard or read as asked: a saga held both ways is
+ * two sagas. By its number, or by its title when it was filed without one.
+ */
+fun List<Book>.copyOf(volume: DiscoveredVolume, heard: Boolean): Book? {
+    val place = Volume(volume.number, volume.title, null, VolumeKind.MAIN)
+    return firstOrNull { (it.format == BookFormat.AUDIOBOOK) == heard && place.matches(it) }
+}
+
 /** The highest volume the edition has a date for, on a catalogue built before editions split. */
 fun List<Volume>.datedUpTo(language: BookLanguage?, catalogedAt: Instant? = null): Int? {
     if (language == null) return null
