@@ -150,7 +150,7 @@ flow, the app or the server replays `run.sh` whole on the fix, repairs what it s
 replays again, merges, then replays it on `main` with the APK of `main`. The work is done once that
 last suite is green: every journey, the monkey and A's deletion.
 
-`.github/workflows/test-e2e-android.yml` checks each pull request on `android/e2e` without a phone:
+`.github/workflows/test-e2e-scripts.yml` checks each pull request on `android/e2e` or `ios/e2e` without a phone:
 the scripts, the guard, the runner and the flows (`flows.unit.test.ts`: known commands, existing
 files, every journey in the order). It proves the flows can run, not that they pass.
 
