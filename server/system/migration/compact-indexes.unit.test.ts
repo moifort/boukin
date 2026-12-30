@@ -13,7 +13,7 @@ const LAST_UNGUARDED = 107
 const compactIndexesIn = (repository: string): string[] =>
   [
     ...readFileSync(join(DOMAINS, repository), 'utf8').matchAll(
-      /\.collection\('([^']+)'\)\s*\.withConverter\([^\n]*\)\s*\.doc\('current'\)/g,
+      /\.collection\('([^']+)'\)\s*\.withConverter\([^\n]*\)\s*\.doc\((?:'current'|language)\)/g,
     ),
   ]
     .flatMap(([, name]) => name ?? [])
@@ -25,6 +25,8 @@ const INDEXES = {
   series: compactIndexesIn('series/infrastructure/repository.ts'),
   narrators: compactIndexesIn('narrator/infrastructure/repository.ts'),
   'cover-copies': compactIndexesIn('cover-copy/infrastructure/repository.ts'),
+  'narrator-watches': compactIndexesIn('discovery/infrastructure/repository.ts'),
+  'acclaimed-charts': compactIndexesIn('acclaimed/infrastructure/repository.ts'),
 }
 
 /** The indexes a migration leaves as they were although it opens the collection
@@ -44,6 +46,8 @@ describe('a migration and the compact indexes of the collection it opens', () =>
       series: ['series-index'],
       narrators: ['narrator-portraits'],
       'cover-copies': ['cover-copy-index', 'lost-covers'],
+      'narrator-watches': ['narrator-watches-index'],
+      'acclaimed-charts': ['acclaimed-charts-index'],
     })
   })
 
