@@ -12,7 +12,7 @@ struct CoverGridSizePage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Enough covers to fill the preview at the smallest size.
-    static let previewCount = 49
+    static let previewCount = 63
 
     private var step: Binding<Double> {
         Binding { Double(size.step) } set: { onSelect(CoverGridSize(step: Int($0.rounded()))) }
