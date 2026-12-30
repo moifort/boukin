@@ -46,7 +46,8 @@ name: Série parcourue de tome en tome
 - assertVisible: "A Court of Wings and Ruin"
 - back
 - back
-# Back on A's own volume: the series section's title opens the series again.
+# Back on A's own volume: the series section's title opens the series again. The first, from the top:
+# a volume without a cover has the same title written on its tile.
 - extendedWaitUntil:
     visible: "A Court of Thorns and Roses · Tome 2"
     timeout: 10000
@@ -55,7 +56,7 @@ name: Série parcourue de tome en tome
     direction: DOWN
 - tapOn:
     text: "A Court of Thorns and Roses"
-    above: "Tome 3"
+    index: 0
 - extendedWaitUntil:
     visible: "TOMES"
     timeout: 15000

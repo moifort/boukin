@@ -1,7 +1,8 @@
 # From the sign-in screen, ${ACCOUNT} tapped in Google's picker, until the app opens. Google can
 # leave its answer hanging, the app's button turning with no error, when a sign-in otherwise takes four to
 # seven seconds: after twenty the app is relaunched, and the account picked once more if the
-# sign-in did not end behind. The caller says what it expects to find next.
+# sign-in did not end behind. Google's sheet belongs to another process: left open, it outlives the
+# app's own stop and covers the relaunched app, so it is dismissed first. The caller says what it expects to find next.
 appId: ${APP_ID}
 env:
   OPENED: "Accepter et partager|C'est le prénom.*|LUS EN .*|Ne ratez plus jamais le prochain tome|Une invitation vous attend"
@@ -16,8 +17,21 @@ env:
     when:
       notVisible: ${OPENED}
     commands:
+      - takeScreenshot: screens/google-sans-reponse
+      - back
       - launchApp:
           stopApp: true
+      - extendedWaitUntil:
+          visible: "${OPENED}|Continuer avec Google"
+          timeout: 10000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "${OPENED}|Continuer avec Google"
+          commands:
+            - back
+            - launchApp:
+                stopApp: true
       - extendedWaitUntil:
           visible: "${OPENED}|Continuer avec Google"
           timeout: 30000

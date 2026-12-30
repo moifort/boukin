@@ -1,6 +1,6 @@
 #!/bin/bash
 # The nightly end-to-end run of Shiori on the test Pixel:
-# - All 33 journeys and the 3,000-event monkey run locally against Firebase Auth + Firestore
+# - All 33 journeys, and the 3,000-event monkey when E2E_MONKEY=1, run locally against Firebase Auth + Firestore
 #   emulators and the Nitro dev server (scripts/e2e.sh), reached over USB (`adb reverse`). Zero
 #   production reads, zero AI calls.
 # - One short production smoke flow (< 3 min, no friend request) runs against production Cloud
@@ -296,7 +296,16 @@ restore() {
   if [ -n "$guard_pid" ]; then release_phone || exit 1; fi
 }
 trap restore EXIT
-trap 'exit 1' HUP INT TERM
+# The local stack, in a process group of its own: the guard's signal (the cable pulled, the phone taken
+# back) must end the journeys and the monkey at once, where bash would wait for a foreground child.
+local_pid=''
+stop_local() {
+  [ -n "$local_pid" ] || return 0
+  kill -TERM -- "-$local_pid" 2>/dev/null || true
+  wait "$local_pid" 2>/dev/null || true
+  local_pid=''
+}
+trap 'log "stopped: the phone no longer answers, or the run was interrupted"; stop_local; exit 1' HUP INT TERM
 guard_start || abort "could not arm the phone settings guard"
 log "phone settings guarded, animations disabled"
 # A night that died in the offline flow may have left airplane mode on.
@@ -392,17 +401,36 @@ if [ "$run_local" = 1 ]; then
   export REPO APP_ID RUN use_maestro fast_runner full_run
   local_cmd=$(printf '%q' "$REPO/android/e2e/play-local.sh")
   for flow in "${flows[@]}"; do local_cmd+=" $(printf '%q' "$flow")"; done
-  RESET=0 E2E_PROJECT_ID=demo-shiori E2E_SERVER_LOG="$RUN/server.log" E2E_COMMAND="$local_cmd" \
-    "$REPO/scripts/e2e.sh" >"$RUN/stack.log" 2>&1 9>&-
+  # The emulators' tools unpack in the temp directory: on disk, /tmp being a memory disk on pi6.
+  mkdir -p "$E2E_DATA/tmp"
+  set -m
+  TMPDIR=$E2E_DATA/tmp RESET=0 E2E_PROJECT_ID=demo-shiori E2E_SERVER_LOG="$RUN/server.log" E2E_COMMAND="$local_cmd" \
+    "$REPO/scripts/e2e.sh" </dev/null >"$RUN/stack.log" 2>&1 9>&- &
+  local_pid=$!
+  set +m
+  wait "$local_pid"
   local_rc=$?
-  [ -f "$RUN/.local-result" ] && . "$RUN/.local-result"
+  local_pid=''
+  local_from=$phase_start
+  if [ -f "$RUN/.local-result" ]; then
+    . "$RUN/.local-result"
+  else
+    log "the local stack never played the journeys: see stack.log and server.log"
+  fi
   [ "$local_rc" -ne 0 ] && status=1
   [ "$monkey_status" -ne 0 ] && status=1
 
   adb shell am force-stop "$APP_ID"
   adb reverse --remove tcp:3000 >/dev/null 2>&1 || true
   adb reverse --remove tcp:9099 >/dev/null 2>&1 || true
-  phase_done "Local journeys & monkey"
+  # The comparator of the routine reads « Deletion of A » as the mark of a whole night.
+  if [ "$full_run" = 1 ] && [ -f "$RUN/.local-result" ]; then
+    phases+=("Local stack|$(($(date +%s) - local_from - journeys_seconds - monkey_seconds - deletion_seconds))" \
+      "Journeys|$journeys_seconds" "Monkey|$monkey_seconds" "Deletion of A|$deletion_seconds")
+    phase_start=$(date +%s)
+  else
+    phase_done "Local journeys"
+  fi
 fi
 
 if [ "$run_prod_smoke" = 1 ]; then
@@ -506,7 +534,10 @@ for case in (c for path in sys.argv[1:] for c in ET.parse(path).iter('testcase')
 PY
   fi
   if [ "$full_run" = 1 ]; then
-    printf '| Monkey (3000 events, seed %s) | %s | |\n' "$seed" "$([ $monkey_status -eq 0 ] && echo pass || echo 'FAIL: crash or ANR, see monkey-crash.log')"
+    monkey_verdict=pass
+    [ "$monkey_status" -eq 0 ] || monkey_verdict='FAIL: crash or ANR, see monkey-crash.log'
+    [ -n "$monkey_from" ] || monkey_verdict='not played (E2E_MONKEY=1 plays it)'
+    printf '| Monkey (3000 events, seed %s) | %s | |\n' "$seed" "$monkey_verdict"
   fi
   total=$(( $(date +%s) - run_start ))
   printf '\n## Time\n\n- Started %s, ended %s: **%s** in all\n' \
