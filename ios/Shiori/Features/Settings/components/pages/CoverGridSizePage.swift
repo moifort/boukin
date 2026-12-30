@@ -41,12 +41,6 @@ struct CoverGridSizePage: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 26))
-            Text("S'applique à vos livres, à votre pile, à vos envies et à celles de vos amis, sur cet iPhone. Les séries et les genres ne changent pas.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)

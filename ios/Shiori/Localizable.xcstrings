@@ -18149,22 +18149,6 @@
         }
       }
     },
-    "S'applique à vos livres, à votre pile, à vos envies et à celles de vos amis, sur cet iPhone. Les séries et les genres ne changent pas." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Applies to your books, your pile, your wishlist and your friends' shelves, on this iPhone. Series and genres stay the same."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S'applique à vos livres, à votre pile, à vos envies et à celles de vos amis, sur cet iPhone. Les séries et les genres ne changent pas."
-          }
-        }
-      }
-    },
     "SF" : {
       "localizations" : {
         "en" : {
