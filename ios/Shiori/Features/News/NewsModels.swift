@@ -64,6 +64,13 @@ struct NarratorNews: Identifiable, Hashable, Codable, Sendable {
     var language: BookLanguage?
     /// Its page on Audible, once Audible confirmed it.
     var storeURL: URL? = nil
+    /// The key of each author's page, in the order of `authors`. Nil in a
+    /// snapshot kept before the server said it.
+    var authorKeys: [String]? = nil
+    /// Everybody who reads the recording, and the key of each one's page. Nil
+    /// in a snapshot kept before the server said it.
+    var narrators: [String]? = nil
+    var narratorKeys: [String]? = nil
 
     /// Where the feed files it: the first day the date can mean.
     func day(calendar: Calendar) -> Date? {
@@ -77,7 +84,13 @@ struct NarratorNews: Identifiable, Hashable, Codable, Sendable {
     }
 
     var cover: Book {
-        Book(id: "narrator-\(id)", title: title, authors: authors, format: .audiobook, coverURL: coverURL, status: .toRead)
+        var book = Book(
+            id: "narrator-\(id)", title: title, authors: authors, format: .audiobook, coverURL: coverURL, status: .toRead
+        )
+        book.authorKeys = authorKeys
+        book.narrators = narrators ?? [narrator]
+        book.narratorKeys = narrators == nil ? [narratorKey] : narratorKeys
+        return book
     }
 }
 
@@ -121,12 +134,19 @@ struct UpcomingRelease: Identifiable, Hashable, Codable, Sendable {
     /// Who announces it: the platform for a recording, the publishing house
     /// for a book. Nil once out, and when nobody is known.
     var announcer: String?
+    /// The key of each author's page, in the order of `authors`. Nil in a
+    /// snapshot kept before the server said it.
+    var authorKeys: [String]? = nil
+    /// Everybody who reads the recording, and the key of each one's page. Nil
+    /// in a snapshot kept before the server said it.
+    var narrators: [String]? = nil
+    var narratorKeys: [String]? = nil
 
     /// A favourite author's, as the server tells it.
     var isFavoriteAuthor: Bool { favoriteAuthor == true }
 
     var cover: Book {
-        Book(
+        var book = Book(
             id: "release-\(id)",
             title: title ?? "?",
             authors: authors,
@@ -134,6 +154,16 @@ struct UpcomingRelease: Identifiable, Hashable, Codable, Sendable {
             coverURL: coverURL,
             status: .toRead
         )
+        // What the hero's author and "Lu par" lines open.
+        book.authorKeys = authorKeys ?? author.flatMap { authors == [$0.name] ? [$0.key] : nil }
+        if let narrators, !narrators.isEmpty {
+            book.narrators = narrators
+            book.narratorKeys = narratorKeys
+        } else if let narrator {
+            book.narrators = [narrator]
+            book.narratorKeys = UpcomingReleaseDestination.narrator(of: self).map { [$0.key] }
+        }
+        return book
     }
 
     /// "Red Rising · Tome 6", empty outside a saga.

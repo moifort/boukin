@@ -6,7 +6,7 @@ enum NarratorsAPI {
     /// for a narrator nobody described, the AI not asked yet.
     static func page(key: String, offered: String?, waitForCatalogue: Bool = false) async throws -> NarratorPage? {
         #if DEBUG
-        if Showcase.isOn { return Showcase.narratorPage(key: key) }
+        if Showcase.isOn { return Showcase.narratorPage(key: key, offered: offered) }
         #endif
         let data = try await GraphQLHelpers.fetch(
             GraphQLClient.shared.apollo,
@@ -141,6 +141,7 @@ private extension NarratorPage {
                         recording.seriesName.map { SeriesMembership(id: id, name: $0, volume: recording.volume, kind: .main) }
                     },
                     author: recording.author,
+                    narrator: narrator.name,
                     format: .audiobook
                 )
             }

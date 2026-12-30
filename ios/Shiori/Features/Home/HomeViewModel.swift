@@ -866,23 +866,6 @@ enum HomeRelease: Identifiable, Codable, Sendable {
         }
     }
 
-    /// The author whose page the release's author line opens: the saga's,
-    /// the edition's first, a hearted author's. Nil while the server has not
-    /// said the key.
-    var authorPage: AuthorDestination? {
-        switch self {
-        case let .volume(volume):
-            let series = volume.saga.series
-            guard let name = series.author, let key = series.authorKey else { return nil }
-            return AuthorDestination(key: key, name: name)
-        case let .awaited(edition):
-            guard let name = edition.release.authors.first,
-                  let key = edition.release.authorKeys?.first else { return nil }
-            return AuthorDestination(key: key, name: name)
-        case let .announced(release): return UpcomingReleaseDestination.author(of: release)
-        }
-    }
-
     /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; nil for what is announced undated.
     var date: String? {
         switch self {

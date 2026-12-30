@@ -501,8 +501,8 @@ struct BookPage: View {
                 isPending: isPending(book.firstPublishedIn)
             ),
         ]
-        if let duration = book.durationLabel {
-            tiles.append(FactTile(id: "duration", title: "Durée", value: duration))
+        if book.durationLabel != nil || book.format == .audiobook {
+            tiles.append(FactTile(id: "duration", title: "Durée", value: book.durationLabel))
         } else {
             tiles.append(FactTile(
                 id: "pageCount",

@@ -371,7 +371,11 @@ struct HomeScreen: View {
                 isRecommended: true
             )
         case let .author(author):
-            AuthorScreen(key: author.key, name: author.name, isOffered: false)
+            // The author of an edition awaited, or of a recording a narrator
+            // read, may have no book in the library.
+            AuthorScreen(key: author.key, name: author.name, isOffered: true)
+        case let .narrator(narrator):
+            NarratorScreen(key: narrator.key, name: narrator.name)
         case .genres:
             GenreInsightsScreen(model: viewModel.statistics)
         case .statistics:
@@ -399,7 +403,7 @@ struct HomeScreen: View {
         case .popular: Task { await viewModel.loadPopular() }
         // Added or wished from the friend's page: the hero lets it go.
         case .recommendation: Task { await viewModel.load() }
-        case .book, .release, .awaited, .upcoming, .wish, .author, .genres, .statistics: break
+        case .book, .release, .awaited, .upcoming, .wish, .author, .narrator, .genres, .statistics: break
         }
     }
 
@@ -464,6 +468,7 @@ struct HomeScreen: View {
                     case let .openRelease(.awaited(edition)): detail = .awaited(edition)
                     case let .openRelease(.announced(release)): detail = .upcoming(release)
                     case let .openAuthor(author): detail = .author(author)
+                    case let .openNarrator(narrator): detail = .narrator(narrator)
                     case let .openDiscovery(suggestion): detail = .discovery(suggestion)
                     case let .openPopular(book): detail = .popular(book)
                     case let .seeRelease(release): viewModel.see(release)
@@ -528,6 +533,7 @@ private enum HomeDetail: Identifiable {
     /// A friend's recommendation: their copy's page.
     case recommendation(ReceivedRecommendation)
     case author(AuthorDestination)
+    case narrator(NarratorDestination)
     case genres
     case statistics
 
@@ -543,6 +549,7 @@ private enum HomeDetail: Identifiable {
         case let .popular(book): "popular-\(book.id)"
         case let .recommendation(recommendation): "recommendation-\(recommendation.id)"
         case let .author(author): "author-\(author.key)"
+        case let .narrator(narrator): "narrator-\(narrator.key)"
         case .genres: "genres"
         case .statistics: "statistics"
         }

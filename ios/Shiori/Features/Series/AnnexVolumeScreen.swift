@@ -11,6 +11,8 @@ struct AnnexVolumeScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.detailClosing) private var closing
     @State private var choosesCover = false
+    /// The author or narrator the hero's lines opened.
+    @State private var openPerson: BookPerson?
     @State private var addFailed: String?
     /// The cover picked here, drawn at once.
     @State private var drawnCover: URL?
@@ -38,6 +40,7 @@ struct AnnexVolumeScreen: View {
             }
         )
         .putsAway("annex-\(annex.author)-\(annex.id)", cover: shown) { asItStands }
+        .bookPersonDestinations($openPerson)
         .editionCoverPicker(
             isPresented: $choosesCover,
             book: shown,

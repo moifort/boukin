@@ -89,7 +89,8 @@ extension NarratorNews {
         id: "gabay~fondation", narratorKey: "bernard-gabay", narrator: "Bernard Gabay", title: "Fondation",
         authors: ["Isaac Asimov"], date: Date.now.formatted(.iso8601.year().month().day()),
         coverURL: amazonCover("2070360539"), format: .audiobook,
-        storeURL: URL(string: "https://www.audible.fr/pd/B0HNPC2DBH")
+        storeURL: URL(string: "https://www.audible.fr/pd/B0HNPC2DBH"),
+        authorKeys: ["isaac-asimov"]
     )
 }
 

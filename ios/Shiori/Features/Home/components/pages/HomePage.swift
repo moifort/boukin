@@ -38,6 +38,8 @@ enum HomeAction {
     case openRelease(HomeRelease)
     /// A release's author line: the author's page.
     case openAuthor(AuthorDestination)
+    /// A recording's "Lu par" line: the narrator's page.
+    case openNarrator(NarratorDestination)
     case openDiscovery(Suggestion)
     /// A popular book of the hero, on the page a book offered opens on.
     case openPopular(AcclaimedBook)
@@ -189,6 +191,7 @@ struct HomePage: View {
                         onUnseeRelease: { onAction(.unseeRelease($0)) },
                         onTakeRelease: onTakeRelease,
                         onOpenAuthor: { onAction(.openAuthor($0)) },
+                        onOpenNarrator: { onAction(.openNarrator($0)) },
                         onScanShelf: { onAction(.scanShelf) },
                         onRate: { onAction(.showLibrary(LibraryRequest(filter: .status(.read)))) },
                         lastFinished: dashboard.lastFinished,
@@ -228,7 +231,9 @@ struct HomePage: View {
                         discoveries: shownDiscoveries,
                         date: today,
                         isWide: isSideBySide,
-                        onOpen: { onAction(.openDiscovery($0)) }
+                        onOpen: { onAction(.openDiscovery($0)) },
+                        onOpenAuthor: { onAction(.openAuthor($0)) },
+                        onOpenNarrator: { onAction(.openNarrator($0)) }
                     )
                 }
                 if isTablet, !dashboard.libraryIsEmpty {
@@ -723,7 +728,7 @@ struct HomePage: View {
     private static func volumeTile(_ release: DiscoveryVolume) -> Book {
         let series = release.saga.series
         let volume = release.volume
-        return Book(
+        var book = Book(
             id: "release-\(series.id)-\(volume.number)",
             title: volume.title,
             authors: series.author.map { [$0] } ?? [],
@@ -734,6 +739,11 @@ struct HomePage: View {
             coverURL: volume.coverURL,
             status: .toRead
         )
+        // What the hero's author and "Lu par" lines open.
+        book.authorKeys = series.author == nil ? nil : series.authorKey.map { [$0] }
+        book.narrators = volume.release.narrators
+        book.narratorKeys = volume.release.narratorKeys
+        return book
     }
 
     /// A recording says how far the player got; a book says how long it has

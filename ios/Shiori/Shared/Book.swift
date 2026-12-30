@@ -781,6 +781,9 @@ struct BookSeries: Identifiable, Codable, Sendable {
     var language: BookLanguage? = nil
     let name: String
     let author: String
+    /// The key of the author's page. Nil in a copy kept before the server
+    /// said it.
+    var authorKey: String? = nil
     var description: String?
     /// The numbered main volumes, ascending.
     var spine: [Volume] = []

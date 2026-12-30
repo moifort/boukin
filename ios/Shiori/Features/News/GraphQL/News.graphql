@@ -105,6 +105,7 @@ fragment UpcomingReleaseFields on UpcomingRelease {
   format
   title
   authors
+  authorKeys
   date
   coverUrl
   series {
@@ -121,6 +122,8 @@ fragment UpcomingReleaseFields on UpcomingRelease {
   sagaRating
   sagaFavorite
   narrator
+  narrators
+  narratorKeys
   language
   announcer
 }
@@ -136,8 +139,11 @@ fragment NarratorNewsFields on NarratorNews {
   id
   narratorKey
   narrator
+  narrators
+  narratorKeys
   title
   authors
+  authorKeys
   date
   coverUrl
   storeUrl

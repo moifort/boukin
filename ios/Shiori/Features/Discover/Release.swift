@@ -56,6 +56,9 @@ struct Release: Hashable, Codable, Sendable {
     var subgenres: [String] = []
     var pageCount: Int?
     var narrators: [String] = []
+    /// The key of each narrator's page, in the order of `narrators`. Nil when
+    /// the server did not say, as in a snapshot kept before it did.
+    var narratorKeys: [String]? = nil
     var durationMinutes: Int?
     /// Whether its page's description is kept and fresh. False, opening its
     /// page asks the server to describe it.
@@ -83,6 +86,9 @@ struct Release: Hashable, Codable, Sendable {
         book.language = language
         book.series = series
         book.narrators = narrators
+        // What the hero's author and "Lu par" lines open.
+        book.authorKeys = authorKeys
+        book.narratorKeys = narratorKeys
         book.durationMinutes = durationMinutes
         return book
     }
@@ -165,6 +171,7 @@ extension Release {
             subgenres: fields.subgenres,
             pageCount: fields.pageCount,
             narrators: fields.narrators,
+            narratorKeys: fields.narratorKeys,
             durationMinutes: fields.durationMinutes,
             described: fields.described
         )

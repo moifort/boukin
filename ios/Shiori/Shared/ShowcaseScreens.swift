@@ -283,26 +283,66 @@ extension Showcase {
 
     /// An author's page, drawn from the shelf: their sagas and their other
     /// books, and one of each they do not hold.
-    static func authorPage(key: String) -> AuthorPage? {
-        guard let author = authorsPage(limit: 200, after: nil, order: .recent).items.first(where: { $0.key == key })
-        else { return nil }
+    static func authorPage(key: String, offered: String? = nil) -> AuthorPage? {
+        let held = authorsPage(limit: 200, after: nil, order: .recent).items
+            .first { narratorKey($0.key) == narratorKey(key) }
+        // An author the shelf holds nothing of has a page once named.
+        let unheld = offered.map { name in
+            FollowedAuthor(
+                key: key, name: name,
+                indexLetter: String(name.split(separator: " ").last?.prefix(1) ?? "#").uppercased(),
+                portraitURL: cover("portrait-" + key), bookCount: 0, seriesCount: 0, favoriteCount: 0,
+                averageRating: nil, shelvedAt: nil, books: []
+            )
+        }
+        guard let author = held ?? unheld else { return nil }
         let sagas = sagas.filter { $0.authors.contains(author.name) }.map(followed)
+        let facts = authorFacts[author.name]
         return AuthorPage(
             author: author,
             readCount: author.books.filter { $0.status == .read }.count,
+            nationality: facts?.nationality,
+            birthYear: facts?.born,
+            deathYear: facts?.died,
+            biography: facts?.biography,
+            sagas: sagas,
+            sagasNotHeld: [],
+            books: author.books.filter { $0.series == nil },
+            booksNotHeld: facts?.notHeld ?? []
+        )
+    }
+
+    private struct AuthorFacts {
+        let nationality: String
+        let born: Int
+        var died: Int?
+        let biography: String
+        let notHeld: [AuthorWork]
+    }
+
+    /// Who the authors a demo opens are. Another's page says nothing of them,
+    /// rather than somebody else's life.
+    private static let authorFacts: [String: AuthorFacts] = [
+        "Matt Dinniman": AuthorFacts(
             nationality: local("Américain", "American"),
-            birthYear: 1972,
-            deathYear: nil,
+            born: 1972,
             biography: local(
                 "Auteur américain, dessinateur de bandes dessinées avant de publier en ligne une série de science-fiction devenue un phénomène, traduite dans le monde entier et adaptée en livre audio.",
                 "American author, a cartoonist before he published online a science-fiction series that became a phenomenon, translated worldwide and adapted as an audiobook."
             ),
-            sagas: sagas,
-            sagasNotHeld: [],
-            books: author.books.filter { $0.series == nil },
-            booksNotHeld: [AuthorWork(title: local("Le Jour des morts", "The Day of the Dead"), publishedIn: 2015, coverURL: nil)]
-        )
-    }
+            notHeld: [AuthorWork(title: local("Le Jour des morts", "The Day of the Dead"), publishedIn: 2015, coverURL: nil)]
+        ),
+        "Isaac Asimov": AuthorFacts(
+            nationality: local("Américain", "American"),
+            born: 1920,
+            died: 1992,
+            biography: local(
+                "Écrivain américain né en Russie et professeur de biochimie, l'un des maîtres de la science-fiction. Il a imaginé les trois lois de la robotique et le cycle de Fondation.",
+                "American writer born in Russia and professor of biochemistry, one of the masters of science fiction. He devised the three laws of robotics and the Foundation series."
+            ),
+            notHeld: [AuthorWork(title: local("Les Robots", "I, Robot"), publishedIn: 1950, coverURL: nil)]
+        ),
+    ]
 
     /// A narrator's name folded roughly as the server folds it.
     static func narratorKey(_ name: String) -> String {
@@ -336,10 +376,18 @@ extension Showcase {
     }
 
     /// A narrator's page, drawn from the shelf's recordings in their voice.
-    static func narratorPage(key: String) -> NarratorPage? {
+    /// One the shelf hears nothing of has a page once named, bare.
+    static func narratorPage(key: String, offered: String? = nil) -> NarratorPage? {
         let fold = narratorKey
         let heard = books.filter { $0.format == .audiobook && $0.narrators.contains { fold($0) == key } }
-        guard let name = heard.first?.narrators.first(where: { fold($0) == key }) else { return nil }
+        guard let name = heard.first?.narrators.first(where: { fold($0) == key }) else {
+            return offered.map {
+                NarratorPage(
+                    key: key, name: $0, portraitURL: nil, favorite: false, bookCount: 0, readCount: 0,
+                    seriesCount: 0, averageRating: nil, sagas: [], books: []
+                )
+            }
+        }
         let narrated = sagas.filter { $0.isAudio && $0.narrators.contains(name) }
         let rated = heard.compactMap(\.rating)
         return NarratorPage(

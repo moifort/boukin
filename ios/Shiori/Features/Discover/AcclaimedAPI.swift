@@ -49,7 +49,11 @@ struct AcclaimedBook: Identifiable, Hashable, Sendable, Codable {
             language: release.language,
             series: release.series,
             author: authors.first,
-            format: format
+            format: format,
+            people: WorkPeople(
+                authors: authors, authorKeys: release.authorKeys,
+                narrators: release.narrators, narratorKeys: release.narratorKeys
+            )
         )
     }
 }

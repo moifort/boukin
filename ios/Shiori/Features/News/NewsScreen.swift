@@ -56,7 +56,8 @@ struct NewsScreen: View {
                 isRecommended: event.kind == .recommended
             )
         case let .author(author):
-            AuthorScreen(key: author.key, name: author.name, isOffered: false)
+            // Hearted from Découvrir, they may have no book in the library.
+            AuthorScreen(key: author.key, name: author.name, isOffered: true)
         case let .narrator(narrator):
             NarratorScreen(key: narrator.key, name: narrator.name)
         case let .library(destination):

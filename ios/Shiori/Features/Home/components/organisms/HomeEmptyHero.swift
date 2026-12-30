@@ -35,6 +35,9 @@ struct HomeEmptyHero: View {
 
     /// The two scan buttons share one width, wide enough for the longer label.
     private static let buttonWidth: CGFloat = 200
+    /// The smallest iPad's width: a larger one keeps the promise and the three
+    /// cards together in its middle.
+    private static let columnWidth: CGFloat = 744
 
     /// What the app does for the reader, and the two gestures that start it.
     private var promise: some View {
@@ -70,6 +73,7 @@ struct HomeEmptyHero: View {
         }
         .shadow(color: .black.opacity(0.25), radius: 12, y: 1)
         .padding(.horizontal, 26)
+        .readableColumn(maxWidth: Self.columnWidth)
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 12)
     }
@@ -95,6 +99,7 @@ struct HomeEmptyHero: View {
             }
         }
         .padding(.horizontal, 20)
+        .readableColumn(maxWidth: Self.columnWidth)
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 20)
     }

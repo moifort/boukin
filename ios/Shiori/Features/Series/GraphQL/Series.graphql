@@ -54,6 +54,7 @@ fragment SeriesCatalogue on Series {
   name
   audio
   author
+  authorKey
   description
   provisional
   awaitingCatalogue

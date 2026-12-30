@@ -31,7 +31,7 @@ extension Showcase {
                 release: Release(
                     key: "\(slug)~book~fr", title: title, authors: [author], releaseFormat: .book, language: .fr,
                     state: .available, watched: false, coverURL: cover(slug)
-                )
+                ).withPeople
             )
         }
         return [
@@ -132,7 +132,7 @@ extension Showcase {
             UpcomingRelease(
                 id: "saga~dungeon-crawler-carl~6", source: .saga, format: .book,
                 title: local("L'Œil de la Veuve du Chaos", "The Eye of the Bedlam Bride"),
-                authors: ["Matt Dinniman"], date: isoDay(40), coverURL: cover("dcc-06"),
+                authors: ["Matt Dinniman"], date: isoDay(heroIsDungeonCrawlerCarl ? -4 : 40), coverURL: cover("dcc-06"),
                 seriesName: "Dungeon Crawler Carl", volume: 6, author: nil, sagaRating: 5, sagaFavorite: true,
                 language: language, favoriteAuthor: true, announcer: local("Lorestone", "Ace")
             ),
@@ -150,7 +150,9 @@ extension Showcase {
                 id: "awaited~hyperion-audio-04", source: .awaited, format: .audiobook,
                 title: local("L'Éveil d'Endymion", "The Rise of Endymion"), authors: ["Dan Simmons"],
                 date: nil, coverURL: cover("hyperion-audio-04"), seriesName: nil, volume: nil, author: nil,
-                sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: true, announcer: "Audible"
+                sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: true, announcer: "Audible",
+                authorKeys: [narratorKey("Dan Simmons")],
+                narrators: [lateNarrator], narratorKeys: [narratorKey(lateNarrator)]
             ),
         ]
     }
@@ -166,17 +168,24 @@ extension Showcase {
             date: isoDay(days), coverURL: cover(slug), seriesName: nil, volume: nil,
             author: .init(key: slug, name: author, favorite: hearted, portraitURL: nil),
             sagaRating: nil, sagaFavorite: false, language: language, favoriteAuthor: hearted,
-            announcer: announcer
+            announcer: announcer, authorKeys: [narratorKey(author)],
+            narrators: format == .audiobook ? [lateNarrator] : nil,
+            narratorKeys: format == .audiobook ? [narratorKey(lateNarrator)] : nil
         )
     }
 
+    /// Who reads « L'Éveil d'Endymion » here.
+    private static let lateNarrator = "Matthieu Dahan"
+
     /// A narrator the reader follows lent their voice to a new recording.
-    private static var newsNarrator: NarratorNews {
+    static var newsNarrator: NarratorNews {
         let narrator = local("Frédéric Kneip", "Victor Bevine")
         return NarratorNews(
             id: "\(narratorKey(narrator))~fondation", narratorKey: narratorKey(narrator), narrator: narrator,
             title: local("Fondation", "Foundation"), authors: ["Isaac Asimov"], date: isoDay(-23),
-            coverURL: cover("fondation"), format: .audiobook, language: language
+            coverURL: cover("fondation"), format: .audiobook, language: language,
+            // As the shelf's authors are keyed here.
+            authorKeys: [narratorKey("Isaac Asimov")]
         )
     }
 

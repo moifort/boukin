@@ -147,7 +147,10 @@ enum NewsAPI {
             coverURL: row.coverUrl.flatMap(URL.init(string:)),
             format: .audiobook,
             language: row.language?.asDomain,
-            storeURL: row.storeUrl.flatMap(URL.init(string:))?.storeProductPage
+            storeURL: row.storeUrl.flatMap(URL.init(string:))?.storeProductPage,
+            authorKeys: row.authorKeys,
+            narrators: row.narrators,
+            narratorKeys: row.narratorKeys
         )
     }
 
@@ -214,7 +217,10 @@ enum NewsAPI {
             narrator: row.narrator,
             language: row.language?.asDomain,
             favoriteAuthor: row.favoriteAuthor,
-            announcer: row.announcer
+            announcer: row.announcer,
+            authorKeys: row.authorKeys,
+            narrators: row.narrators,
+            narratorKeys: row.narratorKeys
         )
     }
 }

@@ -482,7 +482,7 @@ struct SeriesPage: View {
                 // main volume does; the long press adds it at once on both.
                 let annex = AnnexVolume(
                     volume: volume, title: title, coverURL: coverURL, author: author, format: takenFormat,
-                    language: language
+                    language: language, authorKey: series?.authorKey
                 )
                 Button { Task { await onAction(.openAnnex(annex)) } } label: { cover }
                     .buttonStyle(.plain)
@@ -642,9 +642,10 @@ struct SeriesPage: View {
         return SeriesFan(volumes: volumes, centredOn: volumes.firstIndex { $0.coverURL != nil } ?? 0)
     }
 
-    /// The saga's author with the key of their page, from a volume held that
-    /// names them. Nil when none carries the key.
+    /// The saga's author with the key of their page: the catalogue's, else
+    /// from a volume held that names them. Nil when none carries the key.
     private func authorDestination(_ series: BookSeries) -> AuthorDestination? {
+        if let key = series.authorKey { return AuthorDestination(key: key, name: series.author) }
         let authors = owned.flatMap(\.authorDestinations)
         return authors.first { $0.name == series.author } ?? owned.first?.authorDestinations.first
     }

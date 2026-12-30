@@ -31,10 +31,11 @@ struct BookHero<Actions: View>: View {
     /// hours. Off where the facts under the hero say it and nothing else does.
     var showsLength = true
     /// Opens an author's page from the author line, a chevron after it. Nil
-    /// draws the line alone, as where the book came without its authors' keys.
+    /// leaves it to the screen's `openBookPerson`, and draws the line alone
+    /// where there is none or the book came without its authors' keys.
     var onOpenAuthor: ((AuthorDestination) -> Void)? = nil
     /// Opens a narrator's page from the "Lu par" line, as the author line
-    /// opens an author's. Nil draws the line alone.
+    /// opens an author's, nil included.
     var onOpenNarrator: ((NarratorDestination) -> Void)? = nil
     var coverWidth: CGFloat = 108
     /// The day a book to come is out, or one just out came out, as a calendar leaf on glass in the
@@ -64,6 +65,8 @@ struct BookHero<Actions: View>: View {
     /// past the calendar leaf.
     @State private var identityHeight: CGFloat = 0
     @Environment(\.communityRatingSource) private var communityRatingSource
+    /// Set by the screen of a book the reader does not hold.
+    @Environment(\.openBookPerson) private var openBookPerson
     /// What the source answered for a book its record does not rate yet.
     @State private var lookedUpRating: CommunityRating?
     @State private var coverHeight: CGFloat = 0
@@ -147,8 +150,8 @@ struct BookHero<Actions: View>: View {
             }
             .foregroundStyle(Color.primary)
             .padding(.trailing, besideLeaf)
-            authorLine
-            narratorLine
+            BookAuthorLine(book: book, onOpen: onOpenAuthor ?? openBookPerson.map { open in { open(.author($0)) } })
+            BookNarratorLine(book: book, onOpen: onOpenNarrator ?? openBookPerson.map { open in { open(.narrator($0)) } })
             communityLine
             detailLine
                 .padding(.top, 5)
@@ -173,82 +176,6 @@ struct BookHero<Actions: View>: View {
     private var besideLeaf: CGFloat {
         guard releaseDate != nil, identityHeight > coverHeight - Self.leafRoom else { return 0 }
         return Self.leafRoom
-    }
-
-    /// The authors, and the way to their page: a chevron after the line, as
-    /// the saga's row heads its name. One author opens at once; several
-    /// offer the choice, each by name.
-    @ViewBuilder private var authorLine: some View {
-        let line = Text(book.authorLine)
-            .font(.subheadline)
-            .foregroundStyle(Color.primary.opacity(0.85))
-            .lineLimit(2)
-        let authors = book.authorDestinations
-        if let onOpenAuthor, let first = authors.first {
-            let label = HStack(alignment: .firstTextBaseline, spacing: 4) {
-                line
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.heroInk(0.6))
-                    .accessibilityHidden(true)
-            }
-            .contentShape(.rect)
-            if authors.count == 1 {
-                Button { onOpenAuthor(first) } label: { label }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text("Ouvre la fiche de l'auteur"))
-                    .accessibilityIdentifier("book-author-link")
-            } else {
-                Menu {
-                    ForEach(authors) { author in
-                        Button { onOpenAuthor(author) } label: { Label(author.name, image: "author") }
-                    }
-                } label: { label }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("book-author-link")
-            }
-        } else {
-            line
-        }
-    }
-
-    /// Who reads the recording, and the way to their page, as the author line
-    /// leads to the author's: one narrator opens at once, several offer the
-    /// choice, each by name.
-    @ViewBuilder private var narratorLine: some View {
-        if let narratorLine = book.narratorLine {
-            let line = Text("Lu par \(narratorLine)")
-                .font(.caption)
-                .foregroundStyle(Color.primary.opacity(0.7))
-                .lineLimit(1)
-            let narrators = book.narratorDestinations
-            if let onOpenNarrator, let first = narrators.first {
-                let label = HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    line
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.heroInk(0.5))
-                        .accessibilityHidden(true)
-                }
-                .contentShape(.rect)
-                if narrators.count == 1 {
-                    Button { onOpenNarrator(first) } label: { label }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(Text("Ouvre la fiche du narrateur"))
-                        .accessibilityIdentifier("book-narrator-link")
-                } else {
-                    Menu {
-                        ForEach(narrators) { narrator in
-                            Button(narrator.name, systemImage: "music.mic") { onOpenNarrator(narrator) }
-                        }
-                    } label: { label }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("book-narrator-link")
-                }
-            } else {
-                line
-            }
-        }
     }
 
     /// What readers make of the book, under who wrote and who reads it: the
@@ -360,22 +287,6 @@ struct BookHero<Actions: View>: View {
         return parts.joined(separator: " · ")
     }
 
-}
-
-extension Book {
-    /// Each author with the key of their page, for the hero to open it. Empty
-    /// when the keys did not come with the book, or do not match its authors.
-    var authorDestinations: [AuthorDestination] {
-        guard let authorKeys, authorKeys.count == authors.count else { return [] }
-        return zip(authorKeys, authors).map { AuthorDestination(key: $0, name: $1) }
-    }
-
-    /// Each narrator with the key of their page, for the hero to open it.
-    /// Empty when the keys did not come with the book, or do not match.
-    var narratorDestinations: [NarratorDestination] {
-        guard let narratorKeys, narratorKeys.count == narrators.count else { return [] }
-        return zip(narratorKeys, narrators).map { NarratorDestination(key: $0, name: $1) }
-    }
 }
 
 extension BookHero where Actions == EmptyView {

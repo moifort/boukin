@@ -13,6 +13,8 @@ struct AnnexVolume: Identifiable, Hashable {
     let format: BookFormat
     /// The language of the edition opened, whose cover is picked.
     var language: BookLanguage? = nil
+    /// The key of the author's page.
+    var authorKey: String? = nil
 
     var id: String { volume.id }
 
@@ -20,6 +22,7 @@ struct AnnexVolume: Identifiable, Hashable {
     var book: Book {
         var book = Book(id: "annex-\(id)", title: title, authors: [author], format: format, coverURL: coverURL, status: .toRead)
         book.language = language
+        book.authorKeys = authorKey.map { [$0] }
         return book
     }
 }

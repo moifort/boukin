@@ -296,6 +296,7 @@ extension BookSeries {
             language: catalogue.language?.asDomain,
             name: catalogue.name,
             author: catalogue.author,
+            authorKey: catalogue.authorKey,
             description: catalogue.description,
             spine: catalogue.spine.map { $0.fragments.volumeEntry.asVolume },
             relatedWorks: catalogue.relatedWorks.map { $0.fragments.volumeEntry.asVolume },

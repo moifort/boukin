@@ -110,7 +110,8 @@ struct SeriesScreen: View {
             copyScreen(book)
         }
         .pushesDetail(item: $openAuthor) { author in
-            AuthorScreen(key: author.key, name: author.name)
+            // The reader may hold nothing of theirs, on a saga only offered.
+            AuthorScreen(key: author.key, name: author.name, isOffered: true)
         }
         .pushesDetail(item: $printed) { edition in
             SeriesScreen(seriesId: edition.seriesId, proposal: edition.proposal)

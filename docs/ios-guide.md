@@ -580,6 +580,11 @@ Previews check how a view looks; unit tests check what the app decides. They do 
 
 ## Design conventions
 
+- **Who wrote it, who reads it**: every page of a book, held or not, and every page of the
+  home's hero names them with `BookAuthorLine` and `BookNarratorLine`: a chevron, one person
+  opens their page, several open a menu. A recording always names its narrators. The screen of a
+  book the reader does not hold adds `.bookPersonDestinations($openPerson)`, and an author's page
+  opened from it takes `isOffered: true`, or it answers nothing for an author not held.
 - **Book pages look alike.** A screen showing a book (announced, awaited, suggested, a
   friend's) composes the shared book parts: the read-only header, `LabeledInfoRow` for facts,
   the orange "Sort en…" banner. Only known fields are drawn. Never a bespoke layout.

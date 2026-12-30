@@ -135,6 +135,70 @@ struct HomeViewModelTests {
         #expect(!lined.contains { $0.id.hasSuffix("old") || $0.id.hasSuffix("soon") })
     }
 
+    /// A recording says who reads it on the hero as on its page, whoever's
+    /// watch found it: an author's names its narrators too.
+    @Test func anAuthorsRecordingNamesWhoReadsIt() throws {
+        var release = UpcomingRelease(
+            id: "author~simmons~endymion", source: .author, format: .audiobook, title: "L'Éveil d'Endymion",
+            authors: ["Dan Simmons"], date: "2026-12-10", coverURL: nil, seriesName: nil, volume: nil,
+            author: .init(key: "dan-simmons", name: "Dan Simmons", favorite: true, portraitURL: nil),
+            sagaRating: nil, sagaFavorite: false, favoriteAuthor: true
+        )
+        release.narrators = ["Matthieu Dahan", "Kelly Marot"]
+        release.narratorKeys = ["matthieu-dahan", "kelly-marot"]
+
+        guard case let .work(work, _, author) = UpcomingReleaseDestination.immediate(release) else {
+            Issue.record("An author's titled recording opens on its page")
+            return
+        }
+        let opened = work.release(author: author).book(id: "opened")
+
+        for book in [release.cover, opened] {
+            #expect(book.authorDestinations.map(\.key) == ["dan-simmons"])
+            #expect(book.narratorDestinations.map(\.key) == ["matthieu-dahan", "kelly-marot"])
+        }
+    }
+
+    /// A popular book opens with the people its list already names.
+    @Test func aPopularBookOpensWithItsAuthorsAndNarrators() {
+        var book = AcclaimedBook.previews[0]
+        book.release.authors = ["Terry Pratchett", "Neil Gaiman"]
+        book.release.authorKeys = ["terry-pratchett", "neil-gaiman"]
+        book.release.narrators = ["Kelly Marot"]
+        book.release.narratorKeys = ["kelly-marot"]
+
+        let opened = book.work.release(author: "Terry Pratchett").book(id: "opened")
+
+        #expect(opened.authorDestinations.map(\.key) == ["terry-pratchett", "neil-gaiman"])
+        #expect(opened.narratorDestinations.map(\.key) == ["kelly-marot"])
+    }
+
+    /// A narrator's recording opens on its own page, never on the narrator,
+    /// and its author line on whoever wrote it, held in the library or not.
+    @Test func aNarratorsRecordingOpensItselfAndItsAuthor() {
+        let release = HomeReleaseSources.narratorsNews(NarratorNews(
+            id: "kneip~fondation", narratorKey: "kneip", narrator: "Frédéric Kneip", title: "Fondation",
+            authors: ["Isaac Asimov"], date: "2026-12-10", coverURL: nil, format: .audiobook,
+            authorKeys: ["isaac-asimov"]
+        ))
+
+        guard case let .recording(work, narratorKey, author) = UpcomingReleaseDestination.immediate(release) else {
+            Issue.record("opens something else than the recording")
+            return
+        }
+        #expect(work.title == "Fondation")
+        #expect(work.format == .audiobook)
+        #expect(work.release(author: author).narrators == ["Frédéric Kneip"])
+        // The hero's lines, as on the page of a book held.
+        let tile = HomePage.releaseTile(.announced(release))
+        #expect(tile.narratorDestinations == [NarratorDestination(key: "kneip", name: "Frédéric Kneip")])
+        #expect(tile.authorDestinations == [AuthorDestination(key: "isaac-asimov", name: "Isaac Asimov")])
+        #expect(narratorKey == "kneip")
+        #expect(author == "Isaac Asimov")
+        // The narrator's pill still leads to them.
+        #expect(UpcomingReleaseDestination.narrator(of: release)?.key == "kneip")
+    }
+
     /// A recording two hearted narrators read together is one release.
     @Test func aRecordingReadByTwoNarratorsIsShownOnce() {
         let news = ["kneip", "gallienne"].map { key in

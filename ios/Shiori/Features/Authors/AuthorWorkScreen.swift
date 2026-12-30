@@ -10,6 +10,8 @@ struct AuthorWorkScreen: View {
     private let item: ReleaseItem
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
+    /// The author or narrator the hero's lines opened.
+    @State private var openPerson: BookPerson?
     @State private var openedFromSaga: ReleaseSagaDestination?
     @State private var viewModel: AuthorWorkViewModel
     @Environment(\.dismiss) private var dismissPresentation
@@ -72,6 +74,7 @@ struct AuthorWorkScreen: View {
             onChooseCover: { choosesCover = true }
         )
         .putsAway("work-\(item)", cover: viewModel.shown) { Self(asItStands: self) }
+        .bookPersonDestinations($openPerson)
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .reloadsOnWideChange { await viewModel.saga.refresh() }

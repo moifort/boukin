@@ -11,6 +11,8 @@ struct AnnouncedVolumeScreen: View {
 
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
+    /// The author or narrator the hero's lines opened.
+    @State private var openPerson: BookPerson?
     @State private var viewModel: AnnouncedVolumeViewModel
     @State private var showsSaga = false
     @State private var openedVolume: Book?
@@ -79,6 +81,7 @@ struct AnnouncedVolumeScreen: View {
             }
         }
         .putsAway("volume-\(viewModel.opened.id)", cover: viewModel.shown) { Self(asItStands: self) }
+        .bookPersonDestinations($openPerson)
         .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .releaseCoverPicker(

@@ -14,7 +14,7 @@ enum AuthorsAPI {
     /// with `isAwaitingCatalogue` set; true waits while the AI builds it.
     static func page(key: String, offered: String? = nil, waitForCatalogue: Bool = false) async throws -> AuthorPage? {
         #if DEBUG
-        if Showcase.isOn { return Showcase.authorPage(key: key) }
+        if Showcase.isOn { return Showcase.authorPage(key: key, offered: offered) }
         #endif
         let data = try await GraphQLHelpers.fetch(
             GraphQLClient.shared.apollo,

@@ -117,6 +117,9 @@ fragment DashboardBookCard on DashboardBook {
   id
   title
   authors
+  authorKeys
+  narrators
+  narratorKeys
   format
   coverUrl
   rating

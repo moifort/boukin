@@ -127,6 +127,8 @@ fragment DiscoveredWorkFields on DiscoveredWork {
   audibleUrl
   seriesName
   volume
+  narrators
+  narratorKeys
 }
 
 # What the reader's friends hearted and the reader holds in no format, above

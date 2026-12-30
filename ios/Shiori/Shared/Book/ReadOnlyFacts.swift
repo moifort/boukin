@@ -11,8 +11,8 @@ extension Book {
             FactTile(id: "publisher", title: "Éditeur", value: publisher),
             FactTile(id: "firstPublishedIn", title: "Parution", value: firstPublishedIn.map(String.init)),
         ]
-        if let duration = durationLabel {
-            tiles.append(FactTile(id: "duration", title: "Durée", value: duration))
+        if durationLabel != nil || format == .audiobook {
+            tiles.append(FactTile(id: "duration", title: "Durée", value: durationLabel))
         } else {
             tiles.append(FactTile(id: "pageCount", title: "Pages", value: pageCount.map(String.init)))
         }

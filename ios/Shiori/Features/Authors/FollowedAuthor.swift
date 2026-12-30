@@ -130,6 +130,9 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
     /// Who wrote it, on a narrator's page, where the works are not one
     /// author's. Nil on an author's page.
     var author: String? = nil
+    /// Who reads it, on a recording a narrator's page or news offers: said on
+    /// its page before the server describes it.
+    var narrator: String? = nil
     /// Heard rather than read: a recording. Nil is a book.
     var format: ReleaseFormat? = nil
     /// The drawn format the server names, for an album, a comic or a manga
@@ -138,6 +141,9 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
     /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`: the day of a work announced or just
     /// out. Nil on an author's or a narrator's rail, whose works are out.
     var date: String? = nil
+    /// Everybody who wrote and reads it, when the list it comes from says so:
+    /// its page draws them from the first frame.
+    var people: WorkPeople? = nil
 
     /// The work as the rail drew it, until the server describes it for its page.
     func release(author: String) -> Release {
@@ -154,8 +160,23 @@ struct AuthorWork: Identifiable, Hashable, Codable, Sendable {
             series: series
         )
         release.firstPublishedIn = publishedIn
+        release.narrators = narrator.map { [$0] } ?? []
+        if let people {
+            release.authors = people.authors
+            release.authorKeys = people.authorKeys
+            release.narrators = people.narrators
+            release.narratorKeys = people.narratorKeys
+        }
         return release
     }
+}
+
+/// Who wrote a work and who reads it, with the key of each one's page.
+struct WorkPeople: Hashable, Codable, Sendable {
+    var authors: [String] = []
+    var authorKeys: [String]? = nil
+    var narrators: [String] = []
+    var narratorKeys: [String]? = nil
 }
 
 extension AuthorPage {

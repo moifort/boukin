@@ -20,7 +20,7 @@ final class AuthorWorkViewModel {
         self.author = work.author ?? author
         self.client = client
         saga = ReleaseSaga(sagaVolumes: client.sagaVolumes, cataloguedSagaVolumes: client.cataloguedSagaVolumes)
-        describer = ReleaseDescriber(release: work.release(author: author)) { try await client.describe(item) }
+        describer = ReleaseDescriber(release: work.release(author: author).naming(whoseList: item)) { try await client.describe(item) }
     }
 
     let work: AuthorWork
@@ -82,7 +82,7 @@ final class AuthorWorkViewModel {
     /// The book as it lands on the reader's side: what the page showed of it,
     /// found on its author's page.
     private func draft(status: ReadingStatus, format: BookFormat) -> BookDraft {
-        var draft = BookDraft(title: shown.title, authors: [author], format: format)
+        var draft = BookDraft(title: shown.title, authors: author.isEmpty ? [] : [author], format: format)
         draft.media = format == .audiobook ? [] : [.print]
         draft.language = shown.language ?? work.language
         draft.isbn13 = shown.isbn13
@@ -172,5 +172,20 @@ final class AuthorWorkViewModel {
         guard !isCancellation(error) else { return }
         refusals += 1
         actionError = reportError(error)
+    }
+}
+
+private extension Release {
+    /// The work with the key of whose list offers it, known before the server
+    /// describes it: its author's, or its narrator's.
+    func naming(whoseList item: ReleaseItem) -> Release {
+        var release = self
+        switch item {
+        case let .authorWork(authorKey, _, _) where authorKeys == nil: release.authorKeys = [authorKey]
+        case let .narratorWork(narratorKey, _) where narratorKeys == nil && narrators.count == 1:
+            release.narratorKeys = [narratorKey]
+        default: break
+        }
+        return release
     }
 }

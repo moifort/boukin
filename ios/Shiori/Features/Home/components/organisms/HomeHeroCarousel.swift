@@ -246,6 +246,8 @@ struct HomeHeroCarousel: View {
     var onTakeRelease: (HomeRelease, RecommendationTake?) async -> Bool = { _, _ in true }
     /// A release's author line: the author's page.
     var onOpenAuthor: (AuthorDestination) -> Void = { _ in }
+    /// A recording's "Lu par" line: the narrator's page.
+    var onOpenNarrator: (NarratorDestination) -> Void = { _ in }
     /// The scan of a whole shelf, from the page that counts the books missing.
     var onScanShelf: () -> Void = {}
     /// The books read, to rate them, from the page that asks for a rating:
@@ -536,9 +538,6 @@ struct HomeHeroCarousel: View {
     private func releasePage(_ release: HomeRelease, id: HomeHeroItem.ID) -> some View {
         let tile = HomePage.releaseTile(release)
         let isSeen = seen.contains(release.id)
-        // An author whose page is known gets a line of their own, with its
-        // chevron; the tome then goes under it.
-        let author = release.authorPage
         // The tome said again under a title that carries it ("Frieren, tome
         // 15") says nothing.
         let volume = tile.series.flatMap { series in
@@ -550,11 +549,7 @@ struct HomeHeroCarousel: View {
             cover: tile,
             badge: release.date.map { HomeHeroItem.releaseBadge($0) } ?? String(localized: "Bientôt"),
             title: tile.title,
-            author: author.map { author in (name: author.name, open: { onOpenAuthor(author) }) },
-            meta: (author == nil ? [tile.authorLine, volume] : [volume])
-                .compactMap { $0 }
-                .filter { !$0.isEmpty }
-                .joined(separator: " · "),
+            meta: volume,
             // The series named again under a title that already carries it
             // ("Frieren, tome 15") says nothing.
             reason: tile.series.flatMap { tile.title.localizedCaseInsensitiveContains($0.name) ? nil : $0.name },
@@ -700,11 +695,7 @@ struct HomeHeroCarousel: View {
                         .lineLimit(3)
                         .minimumScaleFactor(0.8)
                         .padding(.top, 10)
-                    Text(recommendation.authors.joined(separator: ", "))
-                        .font(.subheadline)
-                        .foregroundStyle(Color.primary.opacity(0.85))
-                        .lineLimit(2)
-                        .padding(.top, 5)
+                    peopleLines(recommendation.cover)
                     let tags = CoverTags(book: recommendation.cover, isFrosted: false)
                     if !tags.isEmpty { tags.padding(.top, 8) }
                     Text("Je te le conseille.")
@@ -813,7 +804,6 @@ struct HomeHeroCarousel: View {
             cover: suggestion.tile,
             badge: MonthlyDiscoveries.badge(month: discoveryMonth),
             title: suggestion.title,
-            meta: suggestion.authors.joined(separator: ", "),
             reason: nil,
             ratingAsked: suggestion.cover,
             whyChosen: suggestion,
@@ -834,7 +824,6 @@ struct HomeHeroCarousel: View {
             cover: book.cover,
             badge: String(localized: "Populaire · \(book.genre.shortLabel)"),
             title: book.title,
-            meta: book.authors.joined(separator: ", "),
             reason: nil,
             rating: CommunityRating(stars: book.stars, count: book.ratingsCount),
             isTurnedDown: choices.isTurnedDown(book),
@@ -893,11 +882,7 @@ struct HomeHeroCarousel: View {
     /// cover and title in place of a blank one. "Autre livre" opens the books
     /// read, to rate another.
     private func rateLastPage(_ book: Book, month: String, id: HomeHeroItem.ID) -> some View {
-        let meta = [book.authorLine, book.finishedAt.map { PosterLabel.readOn($0, now: .now) }]
-            .compactMap { $0 }
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
-        return layout(id: id) {
+        layout(id: id) {
             BookCover(book: book, width: coverWidth, showsAudioTag: false, isBound: true)
                 .shadow(color: .black.opacity(0.5), radius: 18, y: 12)
         } side: {
@@ -912,12 +897,12 @@ struct HomeHeroCarousel: View {
                 .lineLimit(3)
                 .minimumScaleFactor(0.8)
                 .padding(.top, 10)
-            if !meta.isEmpty {
-                Text(meta)
+            peopleLines(book)
+            if let finishedAt = book.finishedAt {
+                Text(PosterLabel.readOn(finishedAt, now: .now))
                     .font(.subheadline)
                     .foregroundStyle(Color.primary.opacity(0.85))
-                    .lineLimit(2)
-                    .padding(.top, 5)
+                    .padding(.top, 3)
             }
             let tags = CoverTags(book: book, isFrosted: false)
             if !tags.isEmpty { tags.padding(.top, 8) }
@@ -1124,9 +1109,8 @@ struct HomeHeroCarousel: View {
         cover: Book,
         badge: String,
         title: String,
-        /// The author on a line of their own that opens their page.
-        author: (name: String, open: () -> Void)? = nil,
-        meta: String,
+        /// Under who wrote it and who reads it: the tome.
+        meta: String? = nil,
         reason: String?,
         rating: CommunityRating? = nil,
         /// A book whose readers' line is asked once the page is drawn.
@@ -1162,33 +1146,13 @@ struct HomeHeroCarousel: View {
                         .lineLimit(3)
                         .minimumScaleFactor(0.8)
                         .padding(.top, 10)
-                    // As the book page heads its author: a chevron after
-                    // the name, which opens their page.
-                    if let author {
-                        Button(action: author.open) {
-                            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                Text(author.name)
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.primary.opacity(0.85))
-                                    .lineLimit(2)
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.heroInk(0.6))
-                                    .accessibilityHidden(true)
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(Text("Ouvre la fiche de l'auteur"))
-                        .accessibilityIdentifier("home-release-author")
-                        .padding(.top, 5)
-                    }
-                    if !meta.isEmpty {
+                    peopleLines(cover)
+                    if let meta {
                         Text(meta)
                             .font(.subheadline)
                             .foregroundStyle(Color.primary.opacity(0.85))
                             .lineLimit(2)
-                            .padding(.top, author == nil ? 5 : 2)
+                            .padding(.top, 3)
                     }
                     if isOnWishlist {
                         WishlistLine(font: .subheadline)
@@ -1242,6 +1206,19 @@ struct HomeHeroCarousel: View {
         }
         .background { pageBackdrop(cover.coverURL).saturation(isTurnedDown ? 0 : 1) }
         .animation(.smooth, value: isTurnedDown)
+    }
+
+    /// Who wrote it and who reads it, drawn and opened as the book page does.
+    @ViewBuilder
+    private func peopleLines(_ book: Book) -> some View {
+        if !book.authors.isEmpty {
+            BookAuthorLine(book: book, onOpen: onOpenAuthor)
+                .padding(.top, 5)
+        }
+        if book.narratorLine != nil {
+            BookNarratorLine(book: book, onOpen: onOpenNarrator)
+                .padding(.top, 3)
+        }
     }
 
     /// A page's cover colours, up under the bars and the status bar.

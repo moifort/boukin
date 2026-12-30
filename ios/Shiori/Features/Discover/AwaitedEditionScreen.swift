@@ -10,6 +10,8 @@ struct AwaitedEditionScreen: View {
 
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
+    /// The author or narrator the hero's lines opened.
+    @State private var openPerson: BookPerson?
     @State private var viewModel: AwaitedEditionViewModel
     @State private var openedFromSaga: ReleaseSagaDestination?
     @State private var editsRecommendation = false
@@ -94,6 +96,7 @@ struct AwaitedEditionScreen: View {
             }
         }
         .putsAway("awaited-\(viewModel.edition.id)", cover: viewModel.shown) { Self(asItStands: self) }
+        .bookPersonDestinations($openPerson)
         .opensRecommender($openedRecommender, portrait: portrait)
         .task(id: viewModel.edition.recommender) {
             known?.recognize([viewModel.edition.recommendedBy])

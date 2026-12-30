@@ -12,6 +12,8 @@ struct NarratedRecordingScreen: View {
     let onAction: (NewsAction) async -> Void
 
     @State private var choosesCover = false
+    /// The author or narrator the hero's lines opened.
+    @State private var openPerson: BookPerson?
     /// The cover picked here, drawn at once.
     @State private var drawnCover: URL?
 
@@ -35,6 +37,7 @@ struct NarratedRecordingScreen: View {
             onAction: onAction
         )
         .putsAway("recording-\(card.key)", cover: recording) { asItStands }
+        .bookPersonDestinations($openPerson)
         .editionCoverPicker(
             isPresented: $choosesCover,
             book: recording,

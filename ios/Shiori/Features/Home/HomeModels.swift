@@ -183,13 +183,16 @@ struct HomeReleaseSources: Sendable {
     }
 
     /// A narrator's recording out, in the shape Actualités gives a narrator's
-    /// release, so the home opens it as it does: on the narrator.
+    /// release, so the home opens it as it does: on the recording.
     static func narratorsNews(_ news: NarratorNews) -> UpcomingRelease {
         UpcomingRelease(
             id: "narrator~\(news.id)", source: .narrator, format: .audiobook,
             title: news.title, authors: news.authors, date: news.date, coverURL: news.coverURL,
             seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
-            narrator: news.narrator, language: news.language, favoriteAuthor: false
+            narrator: news.narrator, language: news.language, favoriteAuthor: false,
+            authorKeys: news.authorKeys,
+            narrators: news.narrators ?? [news.narrator],
+            narratorKeys: news.narrators == nil ? [news.narratorKey] : news.narratorKeys
         )
     }
 
@@ -216,7 +219,8 @@ struct HomeReleaseSources: Sendable {
                             key: row.author.key, name: row.author.name, favorite: true,
                             portraitURL: row.author.portraitURL
                         ),
-                        sagaRating: nil, sagaFavorite: false, favoriteAuthor: true
+                        sagaRating: nil, sagaFavorite: false, favoriteAuthor: true,
+                        narrators: next.narrators, narratorKeys: next.narratorKeys
                     ) }
             }
         }
@@ -226,7 +230,8 @@ struct HomeReleaseSources: Sendable {
                 format: edition.format == .audiobook ? .audiobook : .book,
                 title: edition.title, authors: edition.authors, date: edition.date, coverURL: edition.coverURL,
                 seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
-                favoriteAuthor: true
+                favoriteAuthor: true, authorKeys: edition.release.authorKeys,
+                narrators: edition.release.narrators, narratorKeys: edition.release.narratorKeys
             )
         }
         return works + editions

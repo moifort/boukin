@@ -10,6 +10,7 @@ struct NarratorShelfScreen: View {
 
     @State private var viewModel: NarratorListViewModel
     @State private var destination: LibraryDestination?
+    @State private var openedRelease: UpcomingRelease?
     @State private var quick: BookQuickRequest?
     /// What the hearted narrators recorded and is announced: "Prochaines
     /// sorties", opened on last session's snapshot and brought up to date
@@ -52,7 +53,7 @@ struct NarratorShelfScreen: View {
             hasMore: viewModel.hasMore,
             loadMoreFailed: viewModel.loadMoreFailed,
             releases: releases,
-            onOpenRelease: open
+            onOpenRelease: { openedRelease = $0 }
         ) { action in
             switch action {
             case let .openPerson(narrator):
@@ -68,6 +69,7 @@ struct NarratorShelfScreen: View {
         .scrollAwayBar(String(localized: "Narrateurs"))
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: library) }
         .performsBookQuickActions($quick, client: library) { destination = $0 }
+        .pushesDetail(item: $openedRelease) { UpcomingReleaseScreen(release: $0) }
         .task { await viewModel.loadOnAppear() }
         .task { await loadReleases() }
         .reloadsOnDataChange {
@@ -88,16 +90,6 @@ struct NarratorShelfScreen: View {
         withAnimation(releases.isEmpty ? nil : .smooth) { releases = fresh }
         let cache = Self.releasesCache
         Task.detached { cache.write(fresh) }
-    }
-
-    /// Opens what the release opens in Actualités: a recording on its narrator.
-    /// Named by the release itself: pushed in the frame of the tap.
-    private func open(_ release: UpcomingRelease) {
-        switch UpcomingReleaseDestination.immediate(release) {
-        case let .narrator(narrator): destination = .narrator(narrator)
-        case let .author(author): destination = .author(author)
-        case .announced, .awaited, .work, nil: break
-        }
     }
 }
 

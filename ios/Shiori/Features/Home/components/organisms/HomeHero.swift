@@ -14,6 +14,9 @@ struct HomeHero: View {
     /// Room for the month's other discoveries beside the first.
     var isWide = false
     let onOpen: (Suggestion) -> Void
+    /// The lines under the title, as on a book's page.
+    var onOpenAuthor: (AuthorDestination) -> Void = { _ in }
+    var onOpenNarrator: (NarratorDestination) -> Void = { _ in }
 
     var body: some View {
         if let lead = discoveries.first {
@@ -67,10 +70,8 @@ struct HomeHero: View {
                             .foregroundStyle(Color.primary)
                             .lineLimit(3)
                             .minimumScaleFactor(0.8)
-                        Text(suggestion.authors.joined(separator: ", "))
-                            .font(.subheadline)
-                            .foregroundStyle(Color.primary.opacity(0.85))
-                            .lineLimit(1)
+                        BookAuthorLine(book: suggestion.tile, onOpen: onOpenAuthor)
+                        BookNarratorLine(book: suggestion.tile, onOpen: onOpenNarrator)
                         Text(suggestion.reason)
                             .font(.footnote)
                             .foregroundStyle(Color.primary.opacity(0.75))
@@ -128,7 +129,7 @@ struct HomeHero: View {
 extension Suggestion {
     /// The suggestion as a cover draws it.
     var tile: Book {
-        Book(
+        var book = Book(
             id: "suggestion-\(id)",
             title: title,
             authors: authors,
@@ -136,6 +137,11 @@ extension Suggestion {
             coverURL: coverURL,
             status: .toRead
         )
+        // Who wrote it and who reads it, with what their lines open.
+        book.authorKeys = release.authorKeys
+        book.narrators = release.narrators
+        book.narratorKeys = release.narratorKeys
+        return book
     }
 }
 

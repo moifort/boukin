@@ -123,6 +123,7 @@ extension Showcase {
                 id: "showcase~camille~projet", sentAt: daysAgo(0.1), friendId: "camille",
                 friendName: local("Camille", "Camille"), avatarHero: .alice, bookId: "projet-derniere-chance",
                 title: local("Projet Dernière Chance", "Project Hail Mary"), authors: ["Andy Weir"],
+                authorKeys: [narratorKey("Andy Weir")],
                 format: .book, coverURL: cover("projet-derniere-chance"), awaitableFormats: [.audiobook]
             ),
         ]
@@ -494,7 +495,7 @@ extension Showcase {
             month: MonthlyDiscoveries.month(of: .now),
             // The first recorded already: its menu offers both sections.
             suggestions: discoveryPicks.enumerated().map { index, pick in
-                Suggestion(
+                var suggestion = Suggestion(
                     id: pick.slug, format: .book, title: pick.title, originalTitle: pick.original,
                     originalLanguage: .en, authors: pick.authors, reason: pick.reason, short: pick.short,
                     references: [pick.reference] + pick.others, state: .available, watched: false, date: nil,
@@ -503,13 +504,17 @@ extension Showcase {
                     wishable: index == 0 ? [.book, .audiobook] : [.book],
                     awaitedEditionId: nil
                 )
+                suggestion.release = suggestion.release.withPeople
+                return suggestion
             }
         )
     }
 
     /// What a suggestion's page tells once described: its release as the
     /// server would answer it. Nil for anything but a discovery of the month.
-    static func release(of item: ReleaseItem) -> Release? {
+    static func release(of item: ReleaseItem) -> Release? { described(item)?.withPeople }
+
+    private static func described(_ item: ReleaseItem) -> Release? {
         let wishId: String? = switch item {
         case let .wish(id), let .friendWish(_, id): id
         default: nil
@@ -537,6 +542,22 @@ extension Showcase {
             release.firstPublishedIn = 1997
             release.narrators = ["Matthieu Dahan"]
             release.durationMinutes = 1_830
+            release.storeURL = URL(string: "https://www.audible.fr")
+            release.described = true
+            return release
+        }
+        if case let .narratorWork(_, title) = item, title == newsNarrator.title {
+            let news = newsNarrator
+            var release = AuthorWork(
+                title: news.title, publishedIn: 1951, coverURL: news.coverURL, language: news.language,
+                format: .audiobook, date: news.date
+            ).release(author: news.authors.first ?? "")
+            release.synopsis = local(
+                "Le mathématicien Hari Seldon prédit la chute de l'Empire galactique et trente mille ans de barbarie. Pour abréger la nuit, il réunit savants et ingénieurs sur Terminus, une planète perdue au bord de la galaxie.",
+                "The mathematician Hari Seldon foresees the fall of the Galactic Empire and thirty thousand years of barbarism. To shorten the night, he gathers scholars and engineers on Terminus, a lost planet at the edge of the galaxy."
+            )
+            release.genre = .scienceFiction
+            release.narrators = [news.narrator]
             release.storeURL = URL(string: "https://www.audible.fr")
             release.described = true
             return release
@@ -571,6 +592,18 @@ extension Showcase {
         return release
     }
 }
+
+extension Release {
+    /// The showcase's release with the page of everybody it names, keyed as the
+    /// server keys them.
+    var withPeople: Release {
+        var release = self
+        release.authorKeys = authors.map(Showcase.narratorKey)
+        release.narratorKeys = narrators.map(Showcase.narratorKey)
+        return release
+    }
+}
+
 extension FriendSaga {
     /// A showcase saga as a friend's shelf carries it: their volumes, their
     /// heart and stars, nothing of the catalogue.

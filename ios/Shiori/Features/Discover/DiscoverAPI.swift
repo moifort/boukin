@@ -129,6 +129,10 @@ struct DiscoveredWork: Identifiable, Hashable, Codable, Sendable {
     /// The new saga it opens, when it is a volume of one.
     let seriesName: String?
     let volume: Int?
+    /// Who reads the recording, and the key of each one's page. Nil in a
+    /// snapshot kept before the server said it.
+    var narrators: [String]? = nil
+    var narratorKeys: [String]? = nil
 
     var id: String { title }
 }
@@ -336,7 +340,9 @@ private extension DiscoveredWork {
             coverURL: fields.coverUrl.flatMap(URL.init(string:)),
             audibleURL: fields.audibleUrl.flatMap(URL.init(string:))?.storeProductPage,
             seriesName: fields.seriesName,
-            volume: fields.volume
+            volume: fields.volume,
+            narrators: fields.narrators,
+            narratorKeys: fields.narratorKeys
         )
     }
 }

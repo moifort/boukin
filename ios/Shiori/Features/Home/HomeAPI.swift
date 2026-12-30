@@ -225,10 +225,13 @@ extension ShioriGraphQL.DashboardBookCard {
             id: id,
             title: title,
             authors: authors,
+            authorKeys: authorKeys,
             format: format.asDomain,
             pageCount: pageCount,
             currentPage: currentPage,
             durationMinutes: durationMinutes,
+            narrators: narrators,
+            narratorKeys: narratorKeys,
             listeningProgress: listeningProgress.map { Int($0) },
             audibleAsin: audibleAsin,
             series: series.map {

@@ -14,6 +14,8 @@ struct AwardWinnerScreen: View {
 
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
+    /// The author or narrator the hero's lines opened.
+    @State private var openPerson: BookPerson?
     @State private var openedFromSaga: ReleaseSagaDestination?
     @State private var viewModel: AwardWinnerViewModel
     @State private var choices = DiscoveryChoices()
@@ -71,7 +73,7 @@ struct AwardWinnerScreen: View {
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
             choices: choices,
-            isCovered: choosesCover,
+            isCovered: choosesCover || openPerson != nil,
             onChoice: choose
         ) { action in
             switch action {
@@ -84,6 +86,7 @@ struct AwardWinnerScreen: View {
             }
         }
         .putsAway("award-\(viewModel.winner.id)", cover: viewModel.shown) { Self(asItStands: self) }
+        .bookPersonDestinations($openPerson)
         .alert(
             "Action impossible",
             isPresented: Binding(get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } })

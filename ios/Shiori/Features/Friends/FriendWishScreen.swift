@@ -7,6 +7,8 @@ struct FriendWishScreen: View {
     private let coverClient: ReleaseCoverClient
     private let friendAvatar: AccountAvatar
     @State private var choosesCover = false
+    /// The author or narrator the hero's lines opened.
+    @State private var openPerson: BookPerson?
     @State private var openedFromSaga: ReleaseSagaDestination?
     @State private var openFriend: FriendPageDestination?
     private let friendId: String
@@ -73,6 +75,7 @@ struct FriendWishScreen: View {
             onChooseCover: { choosesCover = true }
         )
         .putsAway("friend-wish-\(friendId)-\(viewModel.wish.id)", cover: viewModel.shown) { Self(asItStands: self) }
+        .bookPersonDestinations($openPerson)
         .pushesDetail(item: $openFriend) { friend in
             FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
         }

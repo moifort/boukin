@@ -26,6 +26,9 @@ fragment ReceivedRecommendationFields on ReceivedRecommendation {
   bookId
   title
   authors
+  authorKeys
+  narrators
+  narratorKeys
   format
   language
   seriesName

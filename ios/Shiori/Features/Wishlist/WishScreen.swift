@@ -6,6 +6,8 @@ import SwiftUI
 struct WishScreen: View {
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
+    /// The author or narrator the hero's lines opened.
+    @State private var openPerson: BookPerson?
     @State private var openedFromSaga: ReleaseSagaDestination?
     @State private var editsRecommendation = false
     @State private var openedRecommender: Recommender?
@@ -63,6 +65,7 @@ struct WishScreen: View {
             onOpenRecommender: { openedRecommender = $0.resolved(among: Recommender.friendsKept) }
         )
         .putsAway("wish-\(viewModel.wish.id)", cover: viewModel.shown) { Self(asItStands: self) }
+        .bookPersonDestinations($openPerson)
         .opensRecommender($openedRecommender, portrait: portrait)
         .task(id: viewModel.wish.recommender) {
             known?.recognize([viewModel.wish.recommendedBy])

@@ -15,6 +15,11 @@ struct ReceivedRecommendation: Identifiable, Hashable, Codable, Sendable {
     let bookId: String
     let title: String
     let authors: [String]
+    /// The key of each author's page, in the order of `authors`.
+    var authorKeys: [String]? = nil
+    /// Who reads the recording, and the key of each one's page.
+    var narrators: [String]? = nil
+    var narratorKeys: [String]? = nil
     let format: BookFormat
     var language: BookLanguage?
     var seriesName: String?
@@ -37,10 +42,14 @@ struct ReceivedRecommendation: Identifiable, Hashable, Codable, Sendable {
 
     /// Drawn as the Books tab draws a book, the "Audio" tag on a recording.
     var cover: Book {
-        Book(
+        var book = Book(
             id: "recommended-\(id)", title: title, authors: authors, format: format,
             coverURL: coverURL, status: .toRead
         )
+        book.authorKeys = authorKeys
+        book.narrators = narrators ?? []
+        book.narratorKeys = narratorKeys
+        return book
     }
 }
 
@@ -115,6 +124,9 @@ extension ReceivedRecommendation {
             bookId: row.bookId,
             title: row.title,
             authors: row.authors,
+            authorKeys: row.authorKeys,
+            narrators: row.narrators,
+            narratorKeys: row.narratorKeys,
             format: row.format.asDomain,
             language: row.language?.asDomain,
             seriesName: row.seriesName,
@@ -149,6 +161,7 @@ extension ReceivedRecommendation {
         bookId: "projet",
         title: "Projet Dernière Chance",
         authors: ["Andy Weir"],
+        authorKeys: ["andy-weir"],
         format: .book,
         coverURL: URL(string: "https://covers.openlibrary.org/b/isbn/9780593135204-L.jpg"),
         awaitableFormats: [.audiobook]
