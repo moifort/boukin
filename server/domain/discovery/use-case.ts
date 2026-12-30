@@ -202,7 +202,10 @@ export namespace DiscoveryUseCase {
    *  ASIN only once Audible's catalogue answers for it, with Audible's release
    *  day and cover. */
   export const confirmedRecording = <
-    Found extends Pick<FoundVolume, 'asin' | 'title' | 'date' | 'coverUrl' | 'publisher'>,
+    Found extends Pick<
+      FoundVolume,
+      'asin' | 'title' | 'date' | 'coverUrl' | 'publisher' | 'narrators'
+    >,
   >(
     found: Found,
     known: Found | undefined,

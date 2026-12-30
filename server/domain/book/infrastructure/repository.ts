@@ -106,10 +106,20 @@ const stored = (book: Book): StoredBook =>
       : undefined,
   })
 
-const asBook = ({ shelvedAt: _, recommenderKey: __, format, media, ...book }: StoredBook): Book =>
-  format === 'ebook'
+/** A stored book as the domain reads it. One shelved before narrators were
+ *  recorded holds no list of them: it reads as naming none. */
+const asBook = ({
+  shelvedAt: _,
+  recommenderKey: __,
+  format,
+  media,
+  ...stored
+}: StoredBook): Book => {
+  const book = { ...stored, narrators: stored.narrators ?? [] }
+  return format === 'ebook'
     ? { ...book, format: 'book', media: mediaFor('book', [...(media ?? []), 'digital']) }
     : { ...book, format, media: mediaFor(format, media) }
+}
 
 const ownedBy = (userId: UserId) => books().where('userId', '==', userId)
 

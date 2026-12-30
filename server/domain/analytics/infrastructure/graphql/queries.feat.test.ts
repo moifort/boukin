@@ -43,6 +43,27 @@ describe('the dashboard through the API', () => {
     expect(recentFinishes).toHaveLength(18)
   })
 
+  test('names who wrote and who reads the last one finished, with the keys of their pages', async () => {
+    await addBook(
+      'title: "Fondation", status: READ, format: AUDIOBOOK, narrators: ["Frédéric Kneip"]',
+    )
+
+    const result = await execute(
+      '{ dashboard(timeZone: "Europe/Paris") { lastFinished { title authors authorKeys narrators narratorKeys } } }',
+    )
+
+    expect(result.errors).toBeUndefined()
+    const dashboard = result.data?.dashboard as { lastFinished: Record<string, string[]> }
+    expect(dashboard.lastFinished).toMatchObject({
+      title: 'Fondation',
+      narrators: ['Frédéric Kneip'],
+      narratorKeys: ['frederic-kneip'],
+    })
+    expect(dashboard.lastFinished.authorKeys).toHaveLength(
+      dashboard.lastFinished.authors?.length ?? 0,
+    )
+  })
+
   test('serves the shelves and statistics of the library', async () => {
     await addBook('title: "La Peur du sage", status: READING')
     await addBook('title: "Hypérion", status: TO_READ')

@@ -1040,6 +1040,7 @@ const onAudibleByTitle = async (
       ...((recording.publisher ?? found?.publisher)
         ? { publisher: recording.publisher ?? found?.publisher }
         : {}),
+      narrators: recording.narrators ?? [],
     }
   }
   return undefined

@@ -1,3 +1,4 @@
+import { authorKeyOf } from '~/domain/author/primitives'
 import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import type { BookLanguage } from '~/domain/book/types'
 import { DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
@@ -164,6 +165,14 @@ export const SeriesType = builder.objectRef<Series>('Series').implement({
       resolve: (series) => isAudioSeries(series.saga),
     }),
     author: t.field({ type: 'AuthorName', resolve: (series) => series.author }),
+    authorKey: t.field({
+      type: 'AuthorKey',
+      nullable: true,
+      description:
+        'The key of the author’s page, whether or not the reader holds a volume. Null for a ' +
+        'saga none of whose volumes names an author.',
+      resolve: (series) => (series.author ? authorKeyOf(series.author) : null),
+    }),
     description: t.field({
       type: 'SeriesDescription',
       nullable: true,

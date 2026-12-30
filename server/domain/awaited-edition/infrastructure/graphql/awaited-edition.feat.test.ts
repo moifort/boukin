@@ -202,16 +202,17 @@ describe('who announced an edition, and where it is ordered', () => {
       { bookId: await shelve(bob, 'Wind and Truth', 'en') },
     )
     const { data, errors } = await as(bob)(
-      `{ wishlist { awaited { release { ${RELEASE} } } } wishlistReleases { announcer } }`,
+      `{ wishlist { awaited { release { ${RELEASE} } } } wishlistReleases { announcer authorKeys } }`,
     )
     expect(errors).toBeUndefined()
     const { wishlist, wishlistReleases } = data as {
       wishlist: { awaited: { release: Record<string, unknown> }[] }
-      wishlistReleases: { announcer: string | null }[]
+      wishlistReleases: { announcer: string | null; authorKeys: string[] }[]
     }
     const release = wishlist.awaited[0]?.release
     // A list and the page it opens name the same one.
     expect(wishlistReleases[0]?.announcer).toBe(release?.announcer as string)
+    expect(wishlistReleases[0]?.authorKeys).toEqual(['brandon-sanderson'])
     return release
   }
 
@@ -549,7 +550,8 @@ describe('an awaited edition’s release', () => {
       'mutation ($bookId: BookId!) { awaitBookEdition(bookId: $bookId, format: AUDIOBOOK) { id } }',
       { bookId },
     )
-    const RELEASE = 'key title authors authorKeys date storeUrl synopsis narrators described state'
+    const RELEASE =
+      'key title authors authorKeys date storeUrl synopsis narrators narratorKeys described state'
 
     const listed = await as(bob)(`{ wishlist { awaited { id release { ${RELEASE} } } } }`)
     const wishlist = listed.data?.wishlist as
@@ -570,6 +572,7 @@ describe('an awaited edition’s release', () => {
       storeUrl: 'https://www.audible.fr/pd/B0DM67WR2V',
       synopsis: 'La guerre arrive.',
       narrators: ['Michael Kramer'],
+      narratorKeys: ['michael-kramer'],
       described: true,
       state: 'AVAILABLE',
     })

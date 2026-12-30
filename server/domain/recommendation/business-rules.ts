@@ -41,6 +41,7 @@ export const recommendationOf = (userId: UserId, book: Book, now: Date): Recomme
     format: book.format,
     ...(book.language ? { language: book.language } : {}),
     ...(book.series ? { series: book.series } : {}),
+    ...(book.narrators.length > 0 ? { narrators: book.narrators } : {}),
     ...coverSourcesOf(book),
   },
   sentAt: now,

@@ -16,12 +16,14 @@ import type {
 } from '~/domain/analytics/types'
 import { AnalyticsUseCase } from '~/domain/analytics/use-case'
 import { AudibleQuery } from '~/domain/audible/query'
+import { authorKeyOf } from '~/domain/author/primitives'
 import {
   BookFormatEnum,
   BookLanguageEnum,
   GenreEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
 import { SeriesMembershipType } from '~/domain/book/infrastructure/graphql/types'
+import { narratorKeyOf } from '~/domain/narrator/primitives'
 import { isAudioSeries, seriesReferenceOf } from '~/domain/series/primitives'
 import { builder } from '~/domain/shared/graphql/builder'
 import { Percentage } from '~/domain/shared/primitives'
@@ -34,6 +36,21 @@ const DashboardBookType = builder.objectRef<DashboardBook>('DashboardBook').impl
     id: t.field({ type: 'BookId', resolve: (book) => book.id }),
     title: t.field({ type: 'BookTitle', resolve: (book) => book.title }),
     authors: t.field({ type: ['AuthorName'], resolve: (book) => book.authors }),
+    authorKeys: t.field({
+      type: ['AuthorKey'],
+      description: 'The key of each author’s page, in the order of `authors`.',
+      resolve: (book) => book.authors.map(authorKeyOf),
+    }),
+    narrators: t.field({
+      type: ['NarratorName'],
+      description: 'Who reads the recording. Empty for a printed book.',
+      resolve: (book) => book.narrators ?? [],
+    }),
+    narratorKeys: t.field({
+      type: ['NarratorKey'],
+      description: 'The key of each narrator’s page, in the order of `narrators`.',
+      resolve: (book) => (book.narrators ?? []).map(narratorKeyOf),
+    }),
     format: t.field({ type: BookFormatEnum, resolve: (book) => book.format }),
     genre: t.field({
       type: GenreEnum,

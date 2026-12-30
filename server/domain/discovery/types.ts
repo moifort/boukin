@@ -90,6 +90,9 @@ export type FoundVolume = {
   coverUrl?: CoverUrl
   /** The house that brings it out: for a recording, its audio publisher. */
   publisher?: Publisher
+  /** Who reads the recording, as Audible lists them once it confirmed it.
+   *  Absent for a book, and for a recording it never answered for. */
+  narrators?: NarratorName[]
   seller?: Seller
 }
 
@@ -220,6 +223,9 @@ export type FoundWork = {
   coverUrl?: CoverUrl
   /** The house that brings it out: for a recording, its audio publisher. */
   publisher?: Publisher
+  /** Who reads the recording, as Audible lists them once it confirmed it.
+   *  Absent for a book, and for a recording it never answered for. */
+  narrators?: NarratorName[]
   seller?: Seller
   /** The saga it belongs to, as the web names it: what tells a new standalone
    *  from the next volume of a saga the reader already follows. */

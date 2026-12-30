@@ -12,6 +12,7 @@ import type {
   SagaReleases,
   ShownVolume,
 } from '~/domain/discovery/types'
+import { narratorKeyOf } from '~/domain/narrator/primitives'
 import { ReleaseType, releaseViewFor } from '~/domain/release/infrastructure/graphql/types'
 import { ScanResultType } from '~/domain/scan/infrastructure/graphql/types'
 import { FollowedSeriesType } from '~/domain/series/infrastructure/graphql/queries'
@@ -169,6 +170,18 @@ const DiscoveredWorkType = builder.objectRef<FoundWork>('DiscoveredWork').implem
         'recording Audible never confirmed, and without an Audible account.',
       resolve: async (work, _args, { userId }) =>
         work.asin ? ((await AudibleQuery.recordingUrlOf(userId, work.asin)) ?? null) : null,
+    }),
+    narrators: t.field({
+      type: ['NarratorName'],
+      description:
+        'Who reads the recording, as Audible lists them. Empty for a printed work, and for a ' +
+        'recording Audible never confirmed.',
+      resolve: (work) => work.narrators ?? [],
+    }),
+    narratorKeys: t.field({
+      type: ['NarratorKey'],
+      description: 'The key of each narrator’s page, in the order of `narrators`.',
+      resolve: (work) => (work.narrators ?? []).map(narratorKeyOf),
     }),
     seriesName: t.field({
       type: 'SeriesName',

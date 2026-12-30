@@ -248,8 +248,132 @@ describe('a recording an author’s release watch found, described for its page'
       now,
     )
 
-    expect(view).toMatchObject({ releaseFormat: 'audiobook', asin: 'B0HNPC2DBH' })
+    expect(view).toMatchObject({
+      releaseFormat: 'audiobook',
+      asin: 'B0HNPC2DBH',
+      narrators: ['Bernard Gabay'],
+    })
     expect(askedOfAudible).toEqual([{ narrator: 'Bernard Gabay' }])
+  })
+
+  const narrated = (work: object, language = 'fr') =>
+    fake.seed('narrator-watches', `bernard-gabay--${language}`, {
+      key: `bernard-gabay--${language}`,
+      narratorKey: 'bernard-gabay',
+      name: 'Bernard Gabay',
+      language,
+      checkedAt: new Date('2026-12-01'),
+      works: [work],
+    })
+  const opened = (named = title) =>
+    ReleaseUseCase.describeNarratorWork(reader, NarratorKey('bernard-gabay'), named, 'fr', now)
+
+  test('is what the narrator’s watch told, when their catalogue does not list it', async () => {
+    narrated({
+      title,
+      authors: ['Stuart Turton'],
+      date: '2026-11-20',
+      asin: 'B0HNPC2DBH',
+      coverUrl: 'https://covers.example/watch.jpg',
+    })
+    described('audiobook')
+
+    expect(await opened()).toMatchObject({
+      releaseFormat: 'audiobook',
+      state: 'available',
+      authors: ['Stuart Turton'],
+      date: '2026-11-20',
+      asin: 'B0HNPC2DBH',
+      coverUrl: 'https://covers.example/watch.jpg',
+      narrators: ['Bernard Gabay'],
+    })
+    // Audible named it when the narrator was looked up: nothing left to ask.
+    expect(askedOfAudible).toEqual([])
+  })
+
+  test('is still announced before its day, on the watch of another language too', async () => {
+    narrated({ title, authors: ['Stuart Turton'], date: '2027-01-15', asin: 'B0HNPC2DBH' }, 'en')
+    described('audiobook', title, 'en')
+
+    expect(await opened()).toMatchObject({ state: 'announced', date: '2027-01-15' })
+  })
+
+  // The app speaks French and English; a reader may hear a narrator in German.
+  test('is found in the language the reader hears the narrator in', async () => {
+    fake.seed('discovery-readers', reader, {
+      userId: reader,
+      language: 'fr',
+      sagas: [],
+      syncedAt: now,
+      notified: [],
+      narrators: [{ narratorKey: 'bernard-gabay', name: 'Bernard Gabay', language: 'de' }],
+    })
+    narrated({ title, authors: ['Stuart Turton'], date: '2026-11-20', asin: 'B0HNPC2DBH' }, 'de')
+    fake.seed('releases', releaseKeyOf(title, 'Stuart Turton', 'audiobook', 'de'), {
+      key: releaseKeyOf(title, 'Stuart Turton', 'audiobook', 'de'),
+      descriptions: {
+        fr: {
+          describedAt: now,
+          describedFrom: describedFromOf({ title, language: 'de' }),
+          description: { book: { title, authors: [], synopsis: 'Une boîte.' } },
+        },
+      },
+    })
+
+    expect(await opened()).toMatchObject({ asin: 'B0HNPC2DBH', language: 'de' })
+  })
+
+  // « Dune » bears one title in French and in English, and another reader's
+  // French watch of the same narrator may list it too.
+  test('is the one of the language the reader hears the narrator in first', async () => {
+    fake.seed('discovery-readers', reader, {
+      userId: reader,
+      language: 'fr',
+      sagas: [],
+      syncedAt: now,
+      notified: [],
+      narrators: [{ narratorKey: 'bernard-gabay', name: 'Bernard Gabay', language: 'en' }],
+    })
+    narrated({ title, authors: ['Stuart Turton'], date: '2026-10-01', asin: 'B0FRENCH00' }, 'fr')
+    narrated({ title, authors: ['Stuart Turton'], date: '2026-11-20', asin: 'B0HNPC2DBH' }, 'en')
+    described('audiobook', title, 'en')
+
+    expect(await opened()).toMatchObject({ asin: 'B0HNPC2DBH', language: 'en' })
+  })
+
+  test('names everybody who wrote and reads it', async () => {
+    narrated({
+      title,
+      authors: ['Stuart Turton', 'Neil Gaiman'],
+      narrators: ['Bernard Gabay', 'Kelly Marot'],
+      date: '2026-11-20',
+      asin: 'B0HNPC2DBH',
+    })
+    described('audiobook')
+
+    expect(await opened()).toMatchObject({
+      authors: ['Stuart Turton', 'Neil Gaiman'],
+      narrators: ['Bernard Gabay', 'Kelly Marot'],
+    })
+  })
+
+  test('is told as the watch dates it when the catalogue lists it by its title alone', async () => {
+    fake.seed('narrators', 'bernard-gabay', {
+      key: 'bernard-gabay',
+      name: 'Bernard Gabay',
+      recordings: [{ title, author: 'Stuart Turton', language: 'fr' }],
+    })
+    narrated({ title, authors: ['Stuart Turton'], date: '2027-01-15', asin: 'B0HNPC2DBH' })
+    described('audiobook')
+
+    expect(await opened()).toMatchObject({ state: 'announced', date: '2027-01-15' })
+    expect(askedOfAudible).toEqual([])
+  })
+
+  test('is not found when neither the narrator’s catalogue nor their watch lists it', async () => {
+    narrated({ title, authors: ['Stuart Turton'], date: '2026-11-20', asin: 'B0HNPC2DBH' })
+
+    expect(await opened(BookTitle('Inventé'))).toBe('not-found')
   })
 
   test('is asked of Audible once, however many times a narrator’s page opens it', async () => {

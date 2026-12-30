@@ -1823,6 +1823,9 @@ type DashboardBook {
   The recording's ASIN, for an audiobook imported from Audible, what `startAudiblePlayback` plays. Null on anything else and once the account is unlinked, as `Book.audibleAsin` is.
   """
   audibleAsin: AudibleAsin
+
+  """The key of each author’s page, in the order of `authors`."""
+  authorKeys: [AuthorKey!]!
   authors: [AuthorName!]!
 
   """Null without a photo or a published cover; draw the placeholder."""
@@ -1853,6 +1856,12 @@ type DashboardBook {
   How far into the recording the Audible player last stopped, in whole percent. Null on anything but an audiobook the player opened.
   """
   listeningProgress: Percentage
+
+  """The key of each narrator’s page, in the order of `narrators`."""
+  narratorKeys: [NarratorKey!]!
+
+  """Who reads the recording. Empty for a printed book."""
+  narrators: [NarratorName!]!
   pageCount: PageCount
   rating: StarRating
 
@@ -2027,6 +2036,14 @@ type DiscoveredWork {
   """
   date: String
   isbn13: Isbn13
+
+  """The key of each narrator’s page, in the order of `narrators`."""
+  narratorKeys: [NarratorKey!]!
+
+  """
+  Who reads the recording, as Audible lists them. Empty for a printed work, and for a recording Audible never confirmed.
+  """
+  narrators: [NarratorName!]!
 
   """The new saga it opens, when it is a volume of one."""
   seriesName: SeriesName
@@ -5067,6 +5084,10 @@ scalar NarratorName
 A narrator the reader follows lending their voice to a recording out in the last month, for the news feed.
 """
 type NarratorNews {
+  """
+  The key of each author, in the order of `authors`: what opens their page, folded as the author pages are keyed.
+  """
+  authorKeys: [AuthorKey!]!
   authors: [AuthorName!]!
   coverUrl: CoverUrl
 
@@ -5078,6 +5099,12 @@ type NarratorNews {
   language: BookLanguage
   narrator: String!
   narratorKey: NarratorKey!
+
+  """The key of each narrator’s page, in the order of `narrators`."""
+  narratorKeys: [NarratorKey!]!
+
+  """Everybody who reads it, the narrator followed among them."""
+  narrators: [NarratorName!]!
 
   """
   The recording’s page on the reader’s Audible store, or on the store of its language. Null while Audible has not confirmed it.
@@ -5116,7 +5143,7 @@ type NarratorPage {
 }
 
 """
-A recording a narrator’s page offers to discover, as `recordingsNotHeld` lists it: its page shows its saga when it belongs to one.
+A recording a narrator’s page offers to discover, as `recordingsNotHeld` lists it: its page shows its saga when it belongs to one. Or one `narratorNews` or a release of theirs tells, by the same narrator and title.
 """
 input NarratorWorkReleaseInput {
   narratorKey: NarratorKey!
@@ -6349,6 +6376,8 @@ type ReadingYear {
 A book a friend finished and recommended to the reader. Only the catalogue facts of their copy travel — never their stars, status or remarks.
 """
 type ReceivedRecommendation {
+  """The key of each author’s page, in the order of `authors`."""
+  authorKeys: [AuthorKey!]!
   authors: [AuthorName!]!
 
   """
@@ -6375,6 +6404,14 @@ type ReceivedRecommendation {
   """Whether the reader holds the story, on any shelf."""
   inLibrary: Boolean!
   language: BookLanguage
+
+  """The key of each narrator’s page, in the order of `narrators`."""
+  narratorKeys: [NarratorKey!]!
+
+  """
+  Who reads the recording. Empty for a printed book, and for a recording recommended before its narrators were kept.
+  """
+  narrators: [NarratorName!]!
   sentAt: DateTime!
   seriesName: SeriesName
   title: BookTitle!
@@ -6499,6 +6536,11 @@ type Release {
   The language of the book shown: the original’s while nobody announced the edition, the edition’s once found. An awaited edition is always drawn in the language awaited.
   """
   language: BookLanguage!
+
+  """
+  The key of each narrator, in the order of `narrators`: what opens their page, folded as the narrator pages are keyed.
+  """
+  narratorKeys: [NarratorKey!]!
 
   """
   Who reads the recording, as Audible lists them. Empty for a printed book.
@@ -6824,6 +6866,11 @@ type Series {
   """
   audio: Boolean!
   author: AuthorName!
+
+  """
+  The key of the author’s page, whether or not the reader holds a volume. Null for a saga none of whose volumes names an author.
+  """
+  authorKey: AuthorKey
 
   """
   Answered to `series(waitForCatalogue: false)` for a saga nobody has catalogued yet: only the reader's own volumes, at their numbers. The app shows them and asks `series` again, which builds the catalogue.
@@ -7303,6 +7350,9 @@ type UpcomingRelease {
 
   """Set on a work of an author the reader holds."""
   author: UpcomingReleaseAuthor
+
+  """The key of each author’s page, in the order of `authors`, held or not."""
+  authorKeys: [AuthorKey!]!
   authors: [AuthorName!]!
 
   """
@@ -7329,6 +7379,14 @@ type UpcomingRelease {
 
   """The narrator who lends their voice, on a recording found for one."""
   narrator: String
+
+  """The key of each narrator’s page, in the order of `narrators`."""
+  narratorKeys: [NarratorKey!]!
+
+  """
+  Everybody who reads the recording, as Audible lists them. Empty on a book, and on a recording Audible never confirmed.
+  """
+  narrators: [NarratorName!]!
 
   """Whether the reader hearted the saga."""
   sagaFavorite: Boolean!

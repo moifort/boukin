@@ -7,6 +7,7 @@ import type {
   CoverUrl,
   Genre,
   ListeningMinutes,
+  NarratorName,
   PageCount,
   SeriesMembership,
   StarRating,
@@ -32,6 +33,9 @@ export type BookCard = {
   id: BookId
   title: BookTitle
   authors: AuthorName[]
+  /** Who reads it, only on a recording: said under its author where the home
+   *  asks for its stars. */
+  narrators?: NarratorName[]
   /** A recording's cover carries the "Audio" tag, on the dashboard as anywhere. */
   format: BookFormat
   coverPath?: ObjectPath

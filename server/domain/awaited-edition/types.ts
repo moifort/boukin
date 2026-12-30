@@ -8,6 +8,7 @@ import type {
   DrawnFormat,
   Genre,
   Isbn13,
+  NarratorName,
   Publisher,
   Recommendation,
 } from '~/domain/book/types'
@@ -114,6 +115,9 @@ export type FoundEdition = {
   coverUrl?: CoverUrl
   /** The house that brings it out: for a recording, its audio publisher. */
   publisher?: Publisher
+  /** Who reads the recording, as Audible lists them once it confirmed it.
+   *  Absent for a book, and for a recording it never answered for. */
+  narrators?: NarratorName[]
   seller?: Seller
 }
 

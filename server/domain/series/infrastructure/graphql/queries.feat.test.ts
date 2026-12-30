@@ -333,7 +333,7 @@ describe('opening a saga nobody has catalogued', () => {
 
   const openSeries = async () => {
     const result = await execute(
-      '{ series(id: "dune--frank-herbert") { name author spine { number title } } }',
+      '{ series(id: "dune--frank-herbert") { name author authorKey spine { number title } } }',
     )
     expect(result.errors).toBeUndefined()
     return result.data?.series
@@ -342,6 +342,7 @@ describe('opening a saga nobody has catalogued', () => {
   const described = {
     name: 'Dune',
     author: 'Frank Herbert',
+    authorKey: 'frank-herbert',
     spine: [
       { number: 1, title: 'Dune' },
       { number: 2, title: 'Le Messie de Dune' },
@@ -484,7 +485,7 @@ describe('opening a saga nobody has catalogued', () => {
 
     const result = await execute(
       `{ series(id: "dune--frank-herbert", proposed: { name: "Dune", author: "Frank Herbert" })
-         { name author spine { number title } } }`,
+         { name author authorKey spine { number title } } }`,
     )
 
     expect(result.errors).toBeUndefined()

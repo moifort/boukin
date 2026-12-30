@@ -56,6 +56,7 @@ beforeEach(() => {
   book('Projet', {})
   book('Secret', { hidden: true })
   book('EnCours', { status: 'reading' })
+  book('Écoute', { format: 'audiobook', narrators: ['Nicolas Matthys'] })
 })
 
 const recommend = (bookId: string, friendIds: string[], userId = marc) =>
@@ -68,7 +69,7 @@ const recommend = (bookId: string, friendIds: string[], userId = marc) =>
   )
 
 const RECEIVED =
-  '{ receivedRecommendations { id friendFirstName friendAvatarHero title authors coverUrl inLibrary wished awaitableFormats wishableFormats } }'
+  '{ receivedRecommendations { id friendFirstName friendAvatarHero title authors authorKeys narrators narratorKeys coverUrl inLibrary wished awaitableFormats wishableFormats } }'
 
 describe('recommending a book to a friend', () => {
   test('reaches the friend, once, with the catalogue facts only', async () => {
@@ -86,6 +87,9 @@ describe('recommending a book to a friend', () => {
           friendAvatarHero: 'HOLMES',
           title: 'Projet',
           authors: ['Andy Weir'],
+          authorKeys: ['andy-weir'],
+          narrators: [],
+          narratorKeys: [],
           coverUrl: 'https://covers.example/pdc.jpg',
           inLibrary: false,
           wished: false,
@@ -101,6 +105,23 @@ describe('recommending a book to a friend', () => {
     )
     expect(JSON.stringify(stored)).not.toContain('Mes remarques')
     expect(stored).not.toHaveProperty('book.rating')
+  })
+
+  test('says who reads a recording, and the keys that open their page and its author’s', async () => {
+    await recommend('Écoute', [reader])
+
+    const { data, errors } = await as(reader)(RECEIVED)
+
+    expect(errors).toBeUndefined()
+    expect(data).toMatchObject({
+      receivedRecommendations: [
+        {
+          authorKeys: ['andy-weir'],
+          narrators: ['Nicolas Matthys'],
+          narratorKeys: ['nicolas-matthys'],
+        },
+      ],
+    })
   })
 
   test('greys the friends it went to already', async () => {

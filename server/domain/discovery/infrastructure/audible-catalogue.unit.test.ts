@@ -427,6 +427,7 @@ describe('audibleNarratedBy', () => {
         date: '2026-10-23' as never,
         asin: expect.any(String),
         authors: ['Martha Wells' as never],
+        narrators: ['Paul Bertin-Hugault' as never],
         coverUrl: 'https://m.media-amazon.com/images/I/roi.jpg' as never,
         seriesName: 'Les Chroniques' as never,
         volume: 2 as never,

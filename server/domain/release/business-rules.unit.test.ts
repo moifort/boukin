@@ -257,6 +257,52 @@ describe('releaseViewOf', () => {
     expect(publisherOf({ releaseFormat: 'book' }, [])).toBe('Longanesi')
   })
 
+  // One title may be sold in several readings; the description, shared by all of
+  // them, tells the first Audible sells.
+  test('names who reads the recording it was found with, never another reading', () => {
+    const found = { title: 'X', narrators: ['Alberto Angrisano'] } as never
+    const describedBy = (narrators: string[]) => ({
+      descriptions: {
+        fr: { ...kept(), description: { ...description, narrators } as ReleaseDescription },
+      },
+    })
+    const narratorsOf = (
+      overrides: Partial<ReleaseShown>,
+      release?: Parameters<typeof releaseViewOf>[1],
+    ) => releaseViewOf(shown(overrides), release, 'fr', now).narrators as string[]
+
+    expect(narratorsOf({})).toEqual([])
+    expect(narratorsOf({ found })).toEqual(['Alberto Angrisano'])
+    expect(narratorsOf({ found }, describedBy([]))).toEqual(['Alberto Angrisano'])
+    expect(narratorsOf({}, describedBy(['Jeff Hays']))).toEqual(['Jeff Hays'])
+    expect(narratorsOf({ found }, describedBy(['Jeff Hays']))).toEqual(['Alberto Angrisano'])
+    expect(narratorsOf({ found }, describedBy(['Jeff Hays', 'Alberto Angrisano']))).toEqual([
+      'Jeff Hays',
+      'Alberto Angrisano',
+    ])
+  })
+
+  test('leaves out the running time of another reading', () => {
+    const found = { title: 'X', narrators: ['Alberto Angrisano'] } as never
+    const lasting = (narrators: string[]) =>
+      releaseViewOf(
+        shown({ found }),
+        {
+          descriptions: {
+            fr: {
+              ...kept(),
+              description: { ...description, narrators, durationMinutes: 600 } as never,
+            },
+          },
+        },
+        'fr',
+        now,
+      ).durationMinutes as number | undefined
+
+    expect(lasting(['Alberto Angrisano'])).toBe(600)
+    expect(lasting(['Jeff Hays'])).toBeUndefined()
+  })
+
   test('keeps a complete description for good, however old', () => {
     const old = kept(new Date(now.getTime() - 400 * DAY))
     const view = releaseViewOf(shown(), { descriptions: { fr: old } }, 'fr', now)

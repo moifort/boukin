@@ -273,6 +273,44 @@ describe('the author page', () => {
     })
   })
 
+  // The key of a page a narrator opens on, whether or not the reader hears them.
+  test('names who reads a recording, and nobody on a book', async () => {
+    const key = `${dinniman}--audiobook--fr`
+    fake.seed('author-watches', key, {
+      key,
+      authorKey: dinniman,
+      name: 'Matt Dinniman',
+      format: 'audiobook',
+      language: 'fr',
+      checkedAt: new Date(),
+      works: [{ title: 'Kaiju', date: '2099-11-03', narrators: ['Jeff Hays', 'Kelly Marot'] }],
+    })
+    const heard = await BookUseCase.add(bob, {
+      title: BookTitle('Carl 1'),
+      authors: [AuthorName('Matt Dinniman')],
+      status: 'read',
+      language: 'fr',
+      format: 'audiobook',
+    })
+    if (typeof heard === 'object' && 'id' in heard)
+      await BookUseCase.rate(bob, heard.id, StarRating(5))
+    startFakeRequest()
+    const releases = (format: string) =>
+      run(`{ authorReleases(key: "${dinniman}", format: ${format}) {
+        next { title narrators narratorKeys } } }`)
+
+    expect((await releases('BOOK')).data?.authorReleases).toEqual({
+      next: { title: 'Kaiju Battlefield Surgeon', narrators: [], narratorKeys: [] },
+    })
+    expect((await releases('AUDIOBOOK')).data?.authorReleases).toEqual({
+      next: {
+        title: 'Kaiju',
+        narrators: ['Jeff Hays', 'Kelly Marot'],
+        narratorKeys: ['jeff-hays', 'kelly-marot'],
+      },
+    })
+  })
+
   test('has nothing in a format the reader does not hold the author in', async () => {
     const result = await run(
       `{ authorReleases(key: "${dinniman}", format: AUDIOBOOK) { next { title } recent { title } } }`,

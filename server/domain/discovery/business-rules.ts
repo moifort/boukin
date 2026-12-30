@@ -816,6 +816,7 @@ export const volumeShownOf = (volume: ShownVolume, today: string): ReleaseShown 
     ...(volume.asin ? { asin: volume.asin } : {}),
     ...(volume.coverUrl ? { coverUrl: volume.coverUrl } : {}),
     ...(volume.publisher ? { publisher: volume.publisher } : {}),
+    ...(volume.narrators ? { narrators: volume.narrators } : {}),
     ...(volume.seller ? { seller: volume.seller } : {}),
   }
   return {
@@ -1464,6 +1465,7 @@ export const mergedVolumes = (
       ...(volume.coverUrl || !known?.coverUrl ? {} : { coverUrl: known.coverUrl }),
       ...(volume.asin || !known?.asin ? {} : { asin: known.asin }),
       ...(volume.publisher || !known?.publisher ? {} : { publisher: known.publisher }),
+      ...(volume.narrators || !known?.narrators ? {} : { narrators: known.narrators }),
     })
   }
   return withoutRepeatedEditions([...merged.values()])
@@ -1496,6 +1498,7 @@ export const mergedWorks = <Work extends FoundWork>(
       ...(work.coverUrl || !known?.coverUrl ? {} : { coverUrl: known.coverUrl }),
       ...(work.asin || !known?.asin ? {} : { asin: known.asin }),
       ...(work.publisher || !known?.publisher ? {} : { publisher: known.publisher }),
+      ...(work.narrators || !known?.narrators ? {} : { narrators: known.narrators }),
     })
   }
   return [...merged.values()].sort((left, right) =>

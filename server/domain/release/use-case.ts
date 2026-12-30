@@ -13,6 +13,7 @@ import type { BookLanguage, CoverChoice, CoverUrl } from '~/domain/book/types'
 import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/command'
 import {
   authorWatchKeyOf,
+  narratorWatchKeyOf,
   releaseDescriptionOf,
   releaseEditionOf,
 } from '~/domain/discovery/business-rules'
@@ -184,8 +185,9 @@ export namespace ReleaseUseCase {
   /** A work an author's watch announced, which their bibliography may not
    *  list yet: the release Home and Actualités put forward for a hearted
    *  author, opened on its own page. The watches of the formats asked, in
-   *  every language the app speaks, are read at once: four reads at most, and
-   *  only when the bibliography had nothing of the title. The books' come
+   *  every language the app speaks and the ones the reader holds the author
+   *  in, are read at once: five reads for most readers, and only when the
+   *  bibliography had nothing of the title. The books' come
    *  before the recordings', whatever their language: a title both list is the
    *  book. */
   const describeWatchedWork = async (
@@ -196,7 +198,11 @@ export namespace ReleaseUseCase {
     now: Date,
     formats: readonly ReleaseFormat[] = RELEASE_FORMATS,
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
-    const languages = [...new Set([appLanguage, ...SUPPORTED_LANGUAGES])]
+    const followed = (await DiscoveryQuery.reader(userId))?.authors ?? []
+    const languages = languagesWatched(
+      appLanguage,
+      followed.filter((author) => author.authorKey === authorKey),
+    )
     const keys = formats.flatMap((format) =>
       languages.map((language) => authorWatchKeyOf({ authorKey, format, language })),
     )
@@ -218,8 +224,28 @@ export namespace ReleaseUseCase {
     return withListsRedrawn(userId, answer, work !== found.work)
   }
 
+  /** The languages an announcement may have been looked up in: those the
+   *  reader holds the person in, whose watches are the ones Home and Actualités
+   *  tell, the app's first among them; then the app's and the others it speaks,
+   *  another reader's watch of the same title being only a stand-in. */
+  const languagesWatched = (
+    appLanguage: Language,
+    followed: readonly { language: BookLanguage }[],
+  ): BookLanguage[] => {
+    const held = followed.map(({ language }) => language)
+    return [
+      ...new Set<BookLanguage>([
+        ...held.filter((language) => language === appLanguage),
+        ...held,
+        appLanguage,
+        ...SUPPORTED_LANGUAGES,
+      ]),
+    ]
+  }
+
   /** Describe a recording a narrator's page offers to discover — as
-   *  `NarratorPage.recordingsNotHeld` lists it — as any release is. */
+   *  `NarratorPage.recordingsNotHeld` lists it — or one their release watch
+   *  found, as Home and Actualités tell it, as any release is. */
   export const describeNarratorWork = async (
     userId: UserId,
     narratorKey: NarratorKey,
@@ -227,6 +253,10 @@ export namespace ReleaseUseCase {
     appLanguage: Language,
     now = new Date(),
   ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
+    // Their watch first: Audible gave it the day, the store page and the cover a
+    // catalogue made by title alone may lack, and says what is still to come.
+    const watched = await describeWatchedRecording(userId, narratorKey, title, appLanguage, now)
+    if (watched !== 'not-found') return watched
     const narrator = await NarratorQuery.byKey(narratorKey)
     const recording = narrator?.recordings?.find((listed) => listed.title === title)
     if (!narrator || !recording) return 'not-found'
@@ -249,8 +279,51 @@ export namespace ReleaseUseCase {
       'audiobook',
     )
     const asin = recording.asin ?? (await soldByAudible(narrator, recording, language))
-    const found = shown.found && asin ? { ...shown.found, asin } : shown.found
+    const found = shown.found && {
+      ...shown.found,
+      ...(asin ? { asin } : {}),
+      narrators: [narrator.name],
+    }
     return describeShown(userId, identity, { ...shown, found }, appLanguage, now)
+  }
+
+  /** A recording a narrator's watch found, which their catalogue may not list,
+   *  or which nobody asked for yet: the release Home and Actualités put forward
+   *  for a hearted narrator. The watches of every language the app speaks and
+   *  the ones the reader hears them in are read at once: three reads for most
+   *  readers. Audible named the recording, so its
+   *  store page, day and cover are already known. */
+  const describeWatchedRecording = async (
+    userId: UserId,
+    narratorKey: NarratorKey,
+    title: BookTitleValue,
+    appLanguage: Language,
+    now: Date,
+  ): Promise<ReleaseView | DescribeRefusal | 'not-found'> => {
+    const followed = (await DiscoveryQuery.reader(userId))?.narrators ?? []
+    const keys = languagesWatched(
+      appLanguage,
+      followed.filter((narrator) => narrator.narratorKey === narratorKey),
+    ).map((language) => narratorWatchKeyOf({ narratorKey, language }))
+    const watches = await DiscoveryQuery.narratorWatches(keys)
+    for (const key of keys) {
+      const watch = watches.get(key)
+      const work = watch?.works.find((listed) => listed.title === title)
+      if (!watch || !work) continue
+      const { identity, shown } = watchedWorkReleaseOf(
+        {
+          // A watch checked before narrators were kept names its own at least.
+          work: { ...work, narrators: work.narrators ?? [watch.name] },
+          author: work.authors[0],
+          authors: work.authors,
+          format: 'audiobook',
+          language: watch.language,
+        },
+        todayOf(now),
+      )
+      return describeShown(userId, identity, shown, appLanguage, now)
+    }
+    return 'not-found'
   }
 
   /** Where Audible sells this narrator's reading of a recording their catalogue

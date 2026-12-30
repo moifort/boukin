@@ -84,6 +84,9 @@ export type UpcomingRelease = {
   sagaFavorite: boolean
   /** The narrator who lends their voice, on a recording they were found for. */
   narrator?: NarratorName
+  /** Everybody who reads the recording, as Audible lists them. Absent on a
+   *  book, and on a recording Audible never confirmed. */
+  narrators?: NarratorName[]
   /** The edition's language, when the watch that announced it knows it. */
   language?: BookLanguage
   /** Who announced a work of an author or a recording of a narrator: a volume
@@ -117,6 +120,8 @@ export type NarratorNews = {
   id: string
   narratorKey: NarratorKey
   narrator: NarratorName
+  /** Everybody who reads it, the one followed among them. */
+  narrators?: NarratorName[]
   title: BookTitle
   authors: AuthorName[]
   date: ReleaseDate

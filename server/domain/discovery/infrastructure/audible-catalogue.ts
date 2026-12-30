@@ -10,6 +10,7 @@ import {
 import type {
   BookLanguage,
   CoverUrl as CoverUrlType,
+  NarratorName as NarratorNameType,
   Publisher as PublisherType,
 } from '~/domain/book/types'
 import type { AudibleRecording, FoundVolume, NarratedWork } from '~/domain/discovery/types'
@@ -84,6 +85,7 @@ type AudibleProduct = {
   releaseDate?: ReleaseDateType
   coverUrl?: CoverUrlType
   publisher?: PublisherType
+  narrators?: NarratorNameType[]
 }
 
 /** The recording Audible sells of a book in its language, found by its title
@@ -161,6 +163,7 @@ export const audibleProductTitled = async (
       const releaseDate = optionally(product.release_date, ReleaseDate)
       const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
       const publisher = publisherOf(product)
+      const narrators = narratorsOf(product)
       return [
         {
           asin,
@@ -168,6 +171,7 @@ export const audibleProductTitled = async (
           ...(releaseDate ? { releaseDate } : {}),
           ...(coverUrl ? { coverUrl } : {}),
           ...(publisher ? { publisher } : {}),
+          ...(narrators ? { narrators } : {}),
         },
       ]
     })
@@ -204,6 +208,16 @@ const publisherOf = (product: Product): PublisherType | undefined =>
     ? undefined
     : optionally(product.publisher_name, Publisher)
 
+/** The names Audible lists that make one here, the odd credit dropped. */
+const namesOf = <Name>(contributors: Contributor[] | undefined, make: (value: unknown) => Name) =>
+  (contributors ?? []).map((contributor) => optionally(contributor.name, make)).filter(isPresent)
+
+/** Who reads it, nothing when Audible does not say. */
+const narratorsOf = (product: Product): NarratorNameType[] | undefined => {
+  const narrators = namesOf(product.narrators, NarratorName).slice(0, MAX_NARRATORS)
+  return narrators.length > 0 ? narrators : undefined
+}
+
 /** A product described as a recording, when it has a title and is recorded in
  *  that language. */
 const recordingOf = (product: Product, language: BookLanguage): AudibleRecording | undefined => {
@@ -211,14 +225,12 @@ const recordingOf = (product: Product, language: BookLanguage): AudibleRecording
   if (!title) return undefined
   const expected = AUDIBLE_LANGUAGES[language]
   if (expected && product.language && product.language !== expected) return undefined
-  const names = <Name>(contributors: Contributor[] | undefined, make: (value: unknown) => Name) =>
-    (contributors ?? []).map((contributor) => optionally(contributor.name, make)).filter(isPresent)
   return {
     title,
     authors: authorsAmongCredits(creditedNames(product.authors))
       .map((author) => optionally(author, AuthorName))
       .filter(isPresent),
-    narrators: names(product.narrators, NarratorName).slice(0, MAX_NARRATORS),
+    narrators: narratorsOf(product) ?? [],
     publisher: publisherOf(product),
     synopsis: optionally(
       plainTextOf(product.publisher_summary ?? product.merchandising_summary),
@@ -364,6 +376,7 @@ const describedOf = (product: Product, language: BookLanguage): Described | unde
   const releaseDate = optionally(product.release_date, ReleaseDate)
   const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
   const publisher = publisherOf(product)
+  const narrators = narratorsOf(product)
   return {
     asin,
     title: product.title,
@@ -371,6 +384,7 @@ const describedOf = (product: Product, language: BookLanguage): Described | unde
     ...(releaseDate ? { releaseDate } : {}),
     ...(coverUrl ? { coverUrl } : {}),
     ...(publisher ? { publisher } : {}),
+    ...(narrators ? { narrators } : {}),
   }
 }
 
@@ -467,7 +481,7 @@ const seriesIn = async (
   if (numbers.size === 0) return 'unknown'
   const listed = await askAudible<{ products?: Product[] }>(
     language,
-    `products?asins=${[...numbers.keys()].join(',')}&response_groups=product_attrs,media&image_sizes=500`,
+    `products?asins=${[...numbers.keys()].join(',')}&response_groups=product_attrs,contributors,media&image_sizes=500`,
     domain,
   )
   if (listed === 'unreachable') return listed
@@ -481,6 +495,7 @@ const seriesIn = async (
     const date = optionally(product.release_date, ReleaseDate)
     const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
     const publisher = publisherOf(product)
+    const narrators = narratorsOf(product)
     return [
       {
         number: VolumeNumber(number),
@@ -489,6 +504,7 @@ const seriesIn = async (
         ...(date ? { date } : {}),
         ...(coverUrl ? { coverUrl } : {}),
         ...(publisher ? { publisher } : {}),
+        ...(narrators ? { narrators } : {}),
       },
     ]
   })
@@ -549,6 +565,7 @@ export const audibleNarratedBy = async (
     const number = Number(series?.sequence)
     const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
     const publisher = publisherOf(product)
+    const narrators = narratorsOf(product)
     return [
       {
         title,
@@ -559,6 +576,7 @@ export const audibleNarratedBy = async (
           .filter(isPresent),
         ...(coverUrl ? { coverUrl } : {}),
         ...(publisher ? { publisher } : {}),
+        ...(narrators ? { narrators } : {}),
         ...(seriesName ? { seriesName } : {}),
         ...(seriesName && Number.isInteger(number) && number > 0
           ? { volume: VolumeNumber(number) }

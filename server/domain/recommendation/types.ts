@@ -1,5 +1,6 @@
 import type { Brand } from 'ts-brand'
 import type { SharedFavorite } from '~/domain/analytics/types'
+import type { NarratorName } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import type { UserId } from '~/domain/shared/types'
 import type { Avatar } from '~/domain/user/types'
@@ -17,8 +18,9 @@ export type Recommendation = {
   /** The reader it was sent to. */
   userId: UserId
   fromUserId: UserId
-  /** The sender's copy, as a friend's shelf shows a book. */
-  book: SharedFavorite
+  /** The sender's copy, as a friend's shelf shows a book, and who reads it
+   *  when it is a recording: absent from one sent before it was kept. */
+  book: SharedFavorite & { narrators?: NarratorName[] }
   sentAt: Date
   /** Set when the reader turned it down from the home screen's eye: it leaves
    *  the hero and the headlines, and stays in the agenda at its day. */

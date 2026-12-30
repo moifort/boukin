@@ -137,6 +137,122 @@ describe('upcomingReleases', () => {
   })
 })
 
+describe('upcomingReleases of a narrator', () => {
+  test('names everybody who reads the recording, with the key of their pages', async () => {
+    // Followed for a recording held.
+    fake.seed('books', 'heard', {
+      id: 'heard',
+      userId: reader,
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+      narrators: ['Bernard Gabay'],
+      format: 'audiobook',
+      media: [],
+      language: 'fr',
+      subgenres: [],
+      status: 'read',
+      hidden: false,
+      addedAt: when,
+    })
+    fake.seed('discovery-readers', reader, {
+      userId: reader,
+      language: 'fr',
+      sagas: [],
+      syncedAt: when,
+      notified: [],
+      narrators: [{ narratorKey: 'bernard-gabay', name: 'Bernard Gabay', language: 'fr' }],
+    })
+    fake.seed('narrator-favorites', 'reader~bernard-gabay', {
+      userId: reader,
+      narratorKey: 'bernard-gabay',
+      favoritedAt: when,
+    })
+    fake.seed('narrator-watches', 'bernard-gabay--fr', {
+      key: 'bernard-gabay--fr',
+      narratorKey: 'bernard-gabay',
+      name: 'Bernard Gabay',
+      language: 'fr',
+      checkedAt: new Date(),
+      works: [
+        {
+          title: 'Fondation',
+          authors: ['Isaac Asimov'],
+          narrators: ['Bernard Gabay', 'Kelly Marot'],
+          date: '2099-01-10',
+        },
+      ],
+    })
+
+    const { data, errors } = await ask(
+      '{ upcomingReleases { title narrator narrators narratorKeys } }',
+    )
+
+    expect(errors).toBeUndefined()
+    expect(data).toEqual({
+      upcomingReleases: [
+        {
+          title: 'Fondation',
+          narrator: 'Bernard Gabay',
+          narrators: ['Bernard Gabay', 'Kelly Marot'],
+          narratorKeys: ['bernard-gabay', 'kelly-marot'],
+        },
+      ],
+    })
+  })
+})
+
+describe('narratorNews', () => {
+  test('names the key of the page of whoever wrote the recording', async () => {
+    fake.seed('discovery-readers', reader, {
+      userId: reader,
+      language: 'fr',
+      sagas: [],
+      syncedAt: when,
+      notified: [],
+      narrators: [{ narratorKey: 'bernard-gabay', name: 'Bernard Gabay', language: 'fr' }],
+    })
+    fake.seed('narrator-favorites', 'reader~bernard-gabay', {
+      userId: reader,
+      narratorKey: 'bernard-gabay',
+      favoritedAt: when,
+    })
+    fake.seed('narrator-watches', 'bernard-gabay--fr', {
+      key: 'bernard-gabay--fr',
+      narratorKey: 'bernard-gabay',
+      name: 'Bernard Gabay',
+      language: 'fr',
+      checkedAt: new Date(),
+      works: [
+        {
+          title: 'Fondation',
+          authors: ['Isaac Asimov'],
+          date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+          asin: 'B0HNPC2DBH',
+        },
+      ],
+    })
+
+    const { data, errors } = await ask(
+      '{ narratorNews { title authors authorKeys narratorKey narrators narratorKeys } }',
+    )
+
+    expect(errors).toBeUndefined()
+    expect(data).toEqual({
+      narratorNews: [
+        {
+          title: 'Fondation',
+          authors: ['Isaac Asimov'],
+          authorKeys: ['isaac-asimov'],
+          narratorKey: 'bernard-gabay',
+          // A watch checked before narrators were kept names its own.
+          narrators: ['Bernard Gabay'],
+          narratorKeys: ['bernard-gabay'],
+        },
+      ],
+    })
+  })
+})
+
 describe('missingFavorites', () => {
   const query = `{ missingFavorites {
     authors { key name portraitUrl favorite } authorsCoverUrl

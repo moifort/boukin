@@ -15,6 +15,7 @@ import {
   type CoverUrl,
   DEFAULT_BOOK_LANGUAGE,
   type Isbn13,
+  type NarratorName,
 } from '~/domain/book/types'
 import { announcerOf, lastDayOf } from '~/domain/discovery/business-rules'
 import type {
@@ -25,6 +26,7 @@ import type {
   SellerName,
   SellerPage,
 } from '~/domain/discovery/types'
+import { narratorKeyOf } from '~/domain/narrator/primitives'
 import type {
   KeptDescription,
   Release,
@@ -196,10 +198,29 @@ export const releaseViewOf = (
     ...((book?.genre ?? seed.genre) ? { genre: book?.genre ?? seed.genre } : {}),
     subgenres: book?.subgenres ?? [],
     ...(!heard && book?.pageCount ? { pageCount: book.pageCount } : {}),
-    narrators: described?.narrators ?? [],
-    ...(described?.durationMinutes ? { durationMinutes: described.durationMinutes } : {}),
+    ...readingOf(found?.narrators, described),
     described: kept !== undefined && isDescriptionFresh(kept, now, date),
     ...(found ? { found } : {}),
+  }
+}
+
+/** Who reads a recording, and how long. A title may be sold in several readings,
+ *  and its description, shared by all of them, tells the first Audible sells:
+ *  the narrators it was found with come first, and a running time told of
+ *  another reading is left out. */
+const readingOf = (
+  found: readonly NarratorName[] | undefined,
+  described: Pick<ReleaseDescription, 'narrators' | 'durationMinutes'> | undefined,
+): Pick<ReleaseView, 'narrators' | 'durationMinutes'> => {
+  const told = described?.narrators ?? []
+  const known = new Set((found ?? []).map(narratorKeyOf))
+  const isAnotherReading =
+    told.length > 0 && known.size > 0 && !told.some((name) => known.has(narratorKeyOf(name)))
+  return {
+    narrators: told.length > 0 && !isAnotherReading ? [...told] : [...(found ?? [])],
+    ...(described?.durationMinutes && !isAnotherReading
+      ? { durationMinutes: described.durationMinutes }
+      : {}),
   }
 }
 
@@ -430,7 +451,17 @@ export const offeredWorkOf = (
  *  recording when it is the recordings' watch, whose date is never the book's,
  *  announced until the last day of its date has passed. */
 export const watchedWorkReleaseOf = (
-  { work, author, format, language }: NonNullable<ReturnType<typeof watchedWorkOf>>,
+  {
+    work,
+    author,
+    authors = author ? [author] : [],
+    format,
+    language,
+  }: Omit<NonNullable<ReturnType<typeof watchedWorkOf>>, 'author'> & {
+    author?: AuthorName
+    /** Everybody who wrote it, when the watch says so: a narrator's does. */
+    authors?: AuthorName[]
+  },
   today: string,
 ): { identity: ReleaseIdentity; shown: ReleaseShown } => {
   const key = releaseKeyOf(work.title, author, format, language)
@@ -440,7 +471,7 @@ export const watchedWorkReleaseOf = (
     identity: {
       key,
       title: work.title,
-      author,
+      ...(author ? { author } : {}),
       originalLanguage: language,
       ...(series ? { series } : {}),
       format,
@@ -450,7 +481,7 @@ export const watchedWorkReleaseOf = (
       key,
       seed: {
         title: work.title,
-        authors: [author],
+        authors,
         format,
         language,
         ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
@@ -470,6 +501,7 @@ export const watchedWorkReleaseOf = (
         ...(work.asin ? { asin: work.asin } : {}),
         ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
         ...(work.publisher ? { publisher: work.publisher } : {}),
+        ...(work.narrators ? { narrators: work.narrators } : {}),
         ...(work.seller ? { seller: work.seller } : {}),
       },
       ...(work.coverUrl ? { fallbackCoverUrl: work.coverUrl } : {}),

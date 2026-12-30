@@ -8,6 +8,7 @@ import {
   GenreEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
+import { narratorKeyOf } from '~/domain/narrator/primitives'
 import { releaseAnnouncerOf, releaseSellerOf, releaseViewOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseShown, ReleaseView } from '~/domain/release/types'
@@ -185,6 +186,13 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
       type: ['NarratorName'],
       description: 'Who reads the recording, as Audible lists them. Empty for a printed book.',
       resolve: (view) => view.narrators,
+    }),
+    narratorKeys: t.field({
+      type: ['NarratorKey'],
+      description:
+        'The key of each narrator, in the order of `narrators`: what opens their page, folded ' +
+        'as the narrator pages are keyed.',
+      resolve: (view) => view.narrators.map(narratorKeyOf),
     }),
     durationMinutes: t.int({
       nullable: true,

@@ -107,7 +107,12 @@ mock.module('~/domain/discovery/infrastructure/audible-catalogue', () => ({
   audibleEditionOf: async () => 'unknown',
   audibleProductOf: async (asin: string) =>
     asin === 'B0DM67WR2V'
-      ? { asin, releaseDate: '2024-11-22', coverUrl: 'https://m.media-amazon.com/carl1.jpg' }
+      ? {
+          asin,
+          releaseDate: '2024-11-22',
+          coverUrl: 'https://m.media-amazon.com/carl1.jpg',
+          narrators: ['Jeff Hays'],
+        }
       : asin === 'B0USSTORE3'
         ? { asin: 'B0FRSTORE3' }
         : 'unknown',
@@ -630,6 +635,7 @@ describe('the hourly pass', () => {
         date: '2024-11-22' as never,
         asin: 'B0DM67WR2V' as never,
         coverUrl: 'https://m.media-amazon.com/carl1.jpg' as never,
+        narrators: ['Jeff Hays'] as never,
       },
       { number: VolumeNumber(2), title: BookTitle('Carl 2'), date: '2025-03-01' as never },
       {
@@ -637,8 +643,27 @@ describe('the hourly pass', () => {
         title: BookTitle('Carl 3'),
         date: '2027-05-01' as never,
         asin: 'B0FRSTORE3' as never,
+        // Audible answered and named nobody: not asked again.
+        narrators: [],
       },
     ])
+  })
+
+  test('asks Audible once who reads a recording confirmed before it was kept', async () => {
+    await stock(reader, 'audiobook')
+    await DiscoveryUseCase.watchDueSagas(now)
+    const key = `${carlHeard}--fr`
+    const watch = fake.data('saga-watches', key) as { volumes: { narrators?: string[] }[] }
+    fake.seed('saga-watches', key, {
+      ...watch,
+      volumes: watch.volumes.map(({ narrators: _narrators, ...volume }) => volume),
+    })
+
+    startFakeRequest()
+    await DiscoveryUseCase.watchDueSagas(new Date('2026-11-26T08:00:00Z'))
+
+    const again = (await DiscoveryQuery.watches([key])).get(key)
+    expect(again?.volumes[0]?.narrators).toEqual(['Jeff Hays'] as never)
   })
 
   // The web search names identifiers no store sells — a Kindle ASIN, an ISBN

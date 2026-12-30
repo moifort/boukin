@@ -150,7 +150,10 @@ export const withCover = async <Found extends Pick<FoundVolume, 'coverUrl' | 'is
  *  through a search; one Audible could not be asked about keeps the one confirmed last
  *  time, if any. */
 export const confirmedOnAudible = async <
-  Found extends Pick<FoundVolume, 'asin' | 'title' | 'date' | 'coverUrl' | 'publisher'>,
+  Found extends Pick<
+    FoundVolume,
+    'asin' | 'title' | 'date' | 'coverUrl' | 'publisher' | 'narrators'
+  >,
 >(
   volume: Found,
   known: Found | undefined,
@@ -158,13 +161,13 @@ export const confirmedOnAudible = async <
 ): Promise<Found> => {
   const { asin } = volume
   if (!asin) return volume
-  if (asin === known?.asin) {
-    const { coverUrl = known.coverUrl } = volume
-    const { publisher = volume.publisher } = known
-    return { ...volume, ...(coverUrl ? { coverUrl } : {}), ...(publisher ? { publisher } : {}) }
-  }
+  // One confirmed before its narrators were kept is asked for again, once.
+  if (asin === known?.asin && known.narrators) return keptAsConfirmed(volume, known)
   const product = await audibleProductOf(asin, language, volume.title)
-  if (product === 'unreachable') return { ...volume, asin: known?.asin }
+  if (product === 'unreachable')
+    return asin === known?.asin
+      ? keptAsConfirmed(volume, known)
+      : { ...volume, asin: known?.asin, narrators: known?.asin ? known.narrators : undefined }
   // The web search names a Kindle ASIN, or one no store sells, every run:
   // dropping it is what this check is for, not a failure anyone has to fix.
   if (product === 'unknown') {
@@ -177,6 +180,24 @@ export const confirmedOnAudible = async <
     date: product.releaseDate ?? volume.date,
     coverUrl: product.coverUrl ?? volume.coverUrl,
     publisher: product.publisher ?? volume.publisher,
+    // None listed is kept as such: Audible answered, and is not asked again.
+    narrators: product.narrators ?? [],
+  }
+}
+
+/** A recording found again under the ASIN already confirmed: with the cover,
+ *  the house and the narrators known of it. */
+const keptAsConfirmed = <Found extends Pick<FoundVolume, 'coverUrl' | 'publisher' | 'narrators'>>(
+  volume: Found,
+  known: Found,
+): Found => {
+  const { coverUrl = known.coverUrl } = volume
+  const { publisher = volume.publisher, narrators } = known
+  return {
+    ...volume,
+    ...(coverUrl ? { coverUrl } : {}),
+    ...(publisher ? { publisher } : {}),
+    ...(narrators ? { narrators } : {}),
   }
 }
 
@@ -482,6 +503,7 @@ export const confirmedByTitle = async (
     date: product.releaseDate ?? work.date,
     coverUrl: product.coverUrl ?? work.coverUrl,
     publisher: product.publisher ?? work.publisher,
+    narrators: product.narrators ?? [],
   }
 }
 

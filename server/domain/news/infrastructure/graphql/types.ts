@@ -1,10 +1,12 @@
 import { AudibleQuery } from '~/domain/audible/query'
 import { FollowedAuthorType } from '~/domain/author/infrastructure/graphql/queries'
+import { authorKeyOf } from '~/domain/author/primitives'
 import { storeUrlOf } from '~/domain/awaited-edition/business-rules'
 import { BookFormatEnum, BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import { FollowedNarratorType } from '~/domain/narrator/infrastructure/graphql/queries'
+import { narratorKeyOf } from '~/domain/narrator/primitives'
 import { FeedEventKindEnum, ReleaseSourceEnum } from '~/domain/news/infrastructure/graphql/enums'
 import type {
   FeedEvent,
@@ -137,6 +139,15 @@ const UpcomingSeriesType = builder
     }),
   })
 
+/** Who reads an announced recording: those its watch or the edition awaited
+ *  names, else the narrator it was found for. */
+const readersOfUpcoming = ({ release, narrators, narrator }: UpcomingRelease) => {
+  if (release && release.narrators.length > 0) return release.narrators
+  return narrators ?? (narrator ? [narrator] : [])
+}
+
+const readersOfNews = (news: NarratorNews) => news.narrators ?? [news.narrator]
+
 export const UpcomingReleaseType = builder.objectRef<UpcomingRelease>('UpcomingRelease').implement({
   description: 'One book announced, merged from the reader’s follows.',
   fields: (t) => ({
@@ -150,6 +161,11 @@ export const UpcomingReleaseType = builder.objectRef<UpcomingRelease>('UpcomingR
       resolve: (release) => release.title ?? null,
     }),
     authors: t.field({ type: ['AuthorName'], resolve: (release) => release.authors }),
+    authorKeys: t.field({
+      type: ['AuthorKey'],
+      description: 'The key of each author’s page, in the order of `authors`, held or not.',
+      resolve: (release) => release.authors.map(authorKeyOf),
+    }),
     date: t.string({
       nullable: true,
       description:
@@ -201,6 +217,18 @@ export const UpcomingReleaseType = builder.objectRef<UpcomingRelease>('UpcomingR
       description: 'The narrator who lends their voice, on a recording found for one.',
       resolve: (release) => release.narrator ?? null,
     }),
+    narrators: t.field({
+      type: ['NarratorName'],
+      description:
+        'Everybody who reads the recording, as Audible lists them. Empty on a book, and on a ' +
+        'recording Audible never confirmed.',
+      resolve: readersOfUpcoming,
+    }),
+    narratorKeys: t.field({
+      type: ['NarratorKey'],
+      description: 'The key of each narrator’s page, in the order of `narrators`.',
+      resolve: (release) => readersOfUpcoming(release).map(narratorKeyOf),
+    }),
     language: t.field({
       type: BookLanguageEnum,
       nullable: true,
@@ -226,8 +254,25 @@ export const NarratorNewsType = builder.objectRef<NarratorNews>('NarratorNews').
     id: t.string({ resolve: (news) => news.id }),
     narratorKey: t.field({ type: 'NarratorKey', resolve: (news) => news.narratorKey }),
     narrator: t.string({ resolve: (news) => news.narrator }),
+    narrators: t.field({
+      type: ['NarratorName'],
+      description: 'Everybody who reads it, the narrator followed among them.',
+      resolve: readersOfNews,
+    }),
+    narratorKeys: t.field({
+      type: ['NarratorKey'],
+      description: 'The key of each narrator’s page, in the order of `narrators`.',
+      resolve: (news) => readersOfNews(news).map(narratorKeyOf),
+    }),
     title: t.field({ type: 'BookTitle', resolve: (news) => news.title }),
     authors: t.field({ type: ['AuthorName'], resolve: (news) => news.authors }),
+    authorKeys: t.field({
+      type: ['AuthorKey'],
+      description:
+        'The key of each author, in the order of `authors`: what opens their page, folded ' +
+        'as the author pages are keyed.',
+      resolve: (news) => news.authors.map(authorKeyOf),
+    }),
     date: t.string({
       description: 'When it came out: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.',
       resolve: (news) => news.date,

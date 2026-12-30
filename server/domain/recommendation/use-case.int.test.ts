@@ -73,6 +73,18 @@ describe('a recommendation', () => {
 })
 
 describe('the recommendations received', () => {
+  // Books shelved before narrators were recorded hold no such field.
+  test('take a book stored without its narrators', async () => {
+    const { narrators: _, ...older } = fake.data('books', 'Projet') as { narrators: string[] }
+    fake.seed('books', 'Projet', older)
+    await RecommendationUseCase.recommend(marc, BookId('Projet'), [reader], 'fr', when)
+    startFakeRequest()
+
+    const received = await RecommendationUseCase.received(reader, {}, when)
+
+    expect(received.map((item) => item.book.title)).toEqual(['Projet'] as never)
+  })
+
   test('are read in one query each, whatever their number', async () => {
     await RecommendationUseCase.recommend(marc, BookId('Projet'), [reader], 'fr', when)
     await RecommendationUseCase.recommend(marc, BookId('Silo'), [reader], 'fr', when)

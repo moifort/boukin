@@ -84,7 +84,8 @@ const AuthorWorkReleaseInput = builder.inputType('AuthorWorkReleaseInput', {
 const NarratorWorkReleaseInput = builder.inputType('NarratorWorkReleaseInput', {
   description:
     'A recording a narrator’s page offers to discover, as `recordingsNotHeld` lists it: ' +
-    'its page shows its saga when it belongs to one.',
+    'its page shows its saga when it belongs to one. Or one `narratorNews` or a release of ' +
+    'theirs tells, by the same narrator and title.',
   fields: (t) => ({
     narratorKey: t.field({ type: 'NarratorKey', required: true }),
     title: t.field({ type: 'BookTitle', required: true }),

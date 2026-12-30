@@ -1,7 +1,9 @@
+import { authorKeyOf } from '~/domain/author/primitives'
 import { awaitableFormatsOf } from '~/domain/awaited-edition/business-rules'
 import { BookFormatEnum, BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
+import { narratorKeyOf } from '~/domain/narrator/primitives'
 import type { ReceivedRecommendation } from '~/domain/recommendation/types'
 import { ReleaseQuery } from '~/domain/release/query'
 import { builder } from '~/domain/shared/graphql/builder'
@@ -40,6 +42,23 @@ export const ReceivedRecommendationType = builder
       }),
       title: t.field({ type: 'BookTitle', resolve: (item) => item.book.title }),
       authors: t.field({ type: ['AuthorName'], resolve: (item) => item.book.authors }),
+      authorKeys: t.field({
+        type: ['AuthorKey'],
+        description: 'The key of each author’s page, in the order of `authors`.',
+        resolve: (item) => item.book.authors.map(authorKeyOf),
+      }),
+      narrators: t.field({
+        type: ['NarratorName'],
+        description:
+          'Who reads the recording. Empty for a printed book, and for a recording recommended ' +
+          'before its narrators were kept.',
+        resolve: (item) => item.book.narrators ?? [],
+      }),
+      narratorKeys: t.field({
+        type: ['NarratorKey'],
+        description: 'The key of each narrator’s page, in the order of `narrators`.',
+        resolve: (item) => (item.book.narrators ?? []).map(narratorKeyOf),
+      }),
       format: t.field({ type: BookFormatEnum, resolve: (item) => item.book.format }),
       language: t.field({
         type: BookLanguageEnum,

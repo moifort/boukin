@@ -245,6 +245,7 @@ const authorWorkRelease = (
   authors: [row.author.name],
   ...(work.date ? { date: work.date } : {}),
   ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
+  ...(work.narrators ? { narrators: work.narrators } : {}),
   ...(work.seriesName ? { series: { name: work.seriesName, volume: work.volume } } : {}),
   author: {
     key: row.author.key,
@@ -543,6 +544,7 @@ export const narratedWorksOf = (
           date: work.date,
           ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
           narrator: watch.name,
+          ...(work.narrators ? { narrators: work.narrators } : {}),
           sagaFavorite: false,
           language: watch.language,
           ...(announcer ? { announcer } : {}),
@@ -552,6 +554,7 @@ export const narratedWorksOf = (
           id: `${watch.narratorKey}~${slugify(work.title)}`,
           narratorKey: watch.narratorKey,
           narrator: watch.name,
+          ...(work.narrators ? { narrators: work.narrators } : {}),
           title: work.title,
           authors: work.authors,
           date: work.date,
