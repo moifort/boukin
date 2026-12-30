@@ -221,4 +221,84 @@ struct HomeHeroItemTests {
         let weekday = Calendar.current.date(byAdding: .day, value: 6, to: today)!.formatted(.dateTime.weekday(.wide))
         #expect(tuesday == String(localized: "Sort \(weekday) prochain"))
     }
+
+    @Test func prefetchesRatingsOnlyForShownPageAndNeighbours() {
+        let activeAtStart = (0 ..< 17).filter { HomeHeroItem.shouldPrefetchRating(at: $0, currentIndex: 0) }
+        #expect(activeAtStart == [0, 1])
+
+        let activeInMiddle = (0 ..< 17).filter { HomeHeroItem.shouldPrefetchRating(at: $0, currentIndex: 5) }
+        #expect(activeInMiddle == [4, 5, 6])
+    }
+
+    @Test func communityRatingCacheSharesHitsAbsencesAndInFlightRequests() async throws {
+        actor Counter {
+            var count = 0
+            func increment() -> Int {
+                count += 1
+                return count
+            }
+        }
+        enum StubError: Error { case offline }
+
+        let cache = CommunityRatingCache<NamedCommunityRatingKey>()
+        let rating = CommunityRating(stars: 4.6, count: 3_412, source: .goodreads)
+        let heroBook = Book(id: "suggestion-1", title: "Dune", authors: ["Frank Herbert"], format: .book, language: .fr, status: .toRead)
+        let detailBook = Book(id: "book-1", title: "Dune", authors: ["Frank Herbert"], format: .book, language: .fr, status: .toRead)
+        #expect(NamedCommunityRatingKey(book: heroBook) == NamedCommunityRatingKey(book: detailBook))
+
+        // Concurrent requests share a single loader call, and repeat hits reuse the cache.
+        let hitCounter = Counter()
+        let key = NamedCommunityRatingKey(book: heroBook)
+        let concurrent = try await withThrowingTaskGroup(of: CommunityRating?.self) { group in
+            for _ in 0 ..< 8 {
+                group.addTask {
+                    try await cache.rating(for: key) {
+                        _ = await hitCounter.increment()
+                        try await Task.sleep(for: .milliseconds(20))
+                        return rating
+                    }
+                }
+            }
+            var answers: [CommunityRating?] = []
+            for try await answer in group { answers.append(answer) }
+            return answers
+        }
+        #expect(concurrent == Array(repeating: rating, count: 8))
+        #expect(await hitCounter.count == 1)
+
+        let repeatHit = try await cache.rating(for: NamedCommunityRatingKey(book: detailBook)) {
+            _ = await hitCounter.increment()
+            return nil
+        }
+        #expect(repeatHit == rating)
+        #expect(await hitCounter.count == 1)
+
+        // Confirmed absence is cached too.
+        let missKey = NamedCommunityRatingKey(book: Book(id: "missing", title: "Unknown", authors: [], format: .book, language: .fr, status: .toRead))
+        let missCounter = Counter()
+        #expect(try await cache.rating(for: missKey) { _ = await missCounter.increment(); return nil } == nil)
+        #expect(try await cache.rating(for: missKey) { _ = await missCounter.increment(); return rating } == nil)
+        #expect(await missCounter.count == 1)
+
+        // A transient error is never cached, so the next lookup retries.
+        let retryKey = NamedCommunityRatingKey(book: Book(id: "retry", title: "Hyperion", authors: ["Dan Simmons"], format: .book, language: .fr, status: .toRead))
+        let retryCounter = Counter()
+        let failed: Bool
+        do {
+            _ = try await cache.rating(for: retryKey) {
+                _ = await retryCounter.increment()
+                throw StubError.offline
+            }
+            failed = false
+        } catch {
+            failed = true
+        }
+        #expect(failed)
+        let recovered = try await cache.rating(for: retryKey) {
+            _ = await retryCounter.increment()
+            return rating
+        }
+        #expect(recovered == rating)
+        #expect(await retryCounter.count == 2)
+    }
 }

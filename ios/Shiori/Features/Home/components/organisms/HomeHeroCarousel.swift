@@ -155,6 +155,13 @@ enum HomeHeroItem: Identifiable {
         }?.id
     }
 
+    /// Whether a page at `index` is close enough to `currentIndex` to prefetch
+    /// its community rating: the shown page and its immediate neighbours, so
+    /// swiping never waits without firing a burst for every off-screen card.
+    static func shouldPrefetchRating(at index: Int, currentIndex: Int) -> Bool {
+        abs(index - currentIndex) <= 1
+    }
+
     /// What a release's badge says, as near as the day allows: "Sortie
     /// aujourd'hui", "Sortie hier", "Sortie avant-hier", "Sortie cette
     /// semaine", "Sortie ce mois-ci", "Sortie en octobre" once that month is
@@ -413,6 +420,11 @@ struct HomeHeroCarousel: View {
 
     private var currentIndex: Int {
         items.firstIndex { $0.id == current } ?? 0
+    }
+
+    private func isNearShown(_ id: HomeHeroItem.ID) -> Bool {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
+        return HomeHeroItem.shouldPrefetchRating(at: index, currentIndex: currentIndex)
     }
 
     /// How much of a row's words its width holds.
@@ -1178,7 +1190,7 @@ struct HomeHeroCarousel: View {
                         CommunityRatingLine(rating: rating)
                             .padding(.top, 6)
                     } else if let ratingAsked {
-                        LookedUpCommunityRatingLine(book: ratingAsked, topPadding: 6)
+                        LookedUpCommunityRatingLine(book: ratingAsked, topPadding: 6, active: isNearShown(id))
                     }
                     // Always in full: the carousel grows to the longest.
                     if let reason, !reason.isEmpty {
