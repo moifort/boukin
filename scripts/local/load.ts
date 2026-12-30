@@ -27,13 +27,12 @@ await db
   .set({ userId: D, firstName: 'E2E-D', language: 'fr', onboardingCompletedAt: new Date() })
 
 // E2E-D holds what E2E-B holds.
+const held = db.batch()
 for (const book of (await db.collection('books').where('userId', '==', 'e2e-b').get()).docs) {
   const id = `${book.id}-d`
-  await db
-    .collection('books')
-    .doc(id)
-    .set({ ...book.data(), id, userId: D })
+  held.set(db.collection('books').doc(id), { ...book.data(), id, userId: D })
 }
+await held.commit()
 
 // Friends of E2E-B: E2E-D always, the real library's reader when it is there.
 const befriended = async (reader: string) => {

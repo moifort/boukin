@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AUTHOR_SCHEMA } from '~/domain/author/schemas'
@@ -18,7 +27,8 @@ import {
 import { suggestionsOf } from '~/domain/suggestion/parsing'
 import { answerShape } from '~/system/gemini/json-answer'
 import { answerTo, askedIn, type Schema, schemaIn } from './ai-answers'
-import { localDay, pruneOldEntries, serverBuildKey, snapshotKey } from './cache'
+import { buildServer } from './build'
+import { keptAt, localDay, pruneOldEntries, serverBuildKey, snapshotKey } from './cache'
 import { portsOf } from './space'
 
 const today = new Date('2027-01-01T12:00:00Z')
@@ -102,6 +112,37 @@ describe('the spaces', () => {
   })
 })
 
+describe('the server compiled by Bun', () => {
+  // Nitro's own bundler is not used: an update of Nitro that breaks this is seen here.
+  test('starts, and holds what Nitro imports by itself', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'boukin-build-test-'))
+    const folder = join(dir, 'server')
+    await buildServer(join(import.meta.dir, '../..'), folder)
+    const chunks = join(folder, 'server/chunks')
+    const route = readdirSync(chunks).find((name) => /^graphql-(?!server)/.test(name)) ?? ''
+    expect(readFileSync(join(chunks, route), 'utf8')).toMatch(/import \{[^}]*\bgetApollo\b/)
+
+    const port = 3190 + Math.floor(Math.random() * 9)
+    const server = Bun.spawn(['bun', '--no-env-file', join(folder, 'server/index.mjs')], {
+      env: { ...process.env, PORT: String(port), NITRO_GOOGLE_API_KEY: 'none' },
+      stdio: ['ignore', 'ignore', 'ignore'],
+    })
+    try {
+      const answer = async () =>
+        (await fetch(`http://127.0.0.1:${port}/app-config`).catch(() => undefined))?.status
+      let status = await answer()
+      for (let tries = 0; status === undefined && tries < 200; tries += 1) {
+        await Bun.sleep(50)
+        status = await answer()
+      }
+      expect(status).toBe(200)
+    } finally {
+      server.kill()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
+})
+
 describe('the local caches', () => {
   test('invalidate the snapshot when the day, project, or library changes', () => {
     const root = join(import.meta.dir, '../..')
@@ -126,6 +167,24 @@ describe('the local caches', () => {
     const first = serverBuildKey(root)
     expect(first).toHaveLength(16)
     expect(serverBuildKey(root)).toBe(first)
+  })
+
+  test('keep what was made whole, and nothing of what failed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'boukin-cache-test-'))
+    try {
+      const failed = keptAt(join(dir, 'a'), 2, async (staging) => {
+        writeFileSync(join(staging, 'half'), '')
+        throw new Error('stopped')
+      })
+      expect(await failed.catch((error: Error) => error.message)).toBe('stopped')
+      expect(readdirSync(dir)).toEqual([])
+      const write = async (staging: string) => writeFileSync(join(staging, 'f'), 'whole')
+      expect(await keptAt(join(dir, 'a'), 2, write)).toBe(false)
+      expect(await keptAt(join(dir, 'a'), 2, write)).toBe(true)
+      expect(readFileSync(join(dir, 'a/f'), 'utf8')).toBe('whole')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   test('prune old cache folders while keeping the newest and excluded ones', () => {

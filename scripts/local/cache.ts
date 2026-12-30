@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
 } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 
 const walk = (root: string, dir: string, ignore: (rel: string) => boolean, out: string[]) => {
   if (!existsSync(dir)) return
@@ -77,6 +78,7 @@ export const snapshotKey = ({
     'scripts/e2e-owner.ts',
     'scripts/e2e-owner-load.ts',
     'scripts/local/load.ts',
+    'scripts/local/emulators.ts',
     'android/e2e/assets/cover.jpg',
   ])
   hash.update(`day:${day}\0project:${projectId}\0`)
@@ -109,33 +111,23 @@ export const pruneOldEntries = (dir: string, keep: number, exclude?: string) => 
   }
 }
 
-/** Export the running Auth + Firestore emulators atomically into `targetDir` via the hub API. */
-export const saveSnapshot = async (hubPort: number, targetDir: string): Promise<boolean> => {
-  if (existsSync(join(targetDir, 'firebase-export-metadata.json'))) return true
-  const parent = dirname(targetDir)
+/** What `make` writes, made once and kept under `folder`: whole or not at all, whoever else makes the
+ *  same one meanwhile. Says whether it was already there. */
+export const keptAt = async (
+  folder: string,
+  keep: number,
+  make: (staging: string) => Promise<void>,
+): Promise<boolean> => {
+  if (existsSync(folder)) return true
+  const parent = dirname(folder)
   mkdirSync(parent, { recursive: true })
-  const tmp = `${targetDir}.tmp-${process.pid}-${Date.now()}`
-  rmSync(tmp, { recursive: true, force: true })
+  const staging = mkdtempSync(`${folder}.tmp-`)
   try {
-    const res = await fetch(`http://127.0.0.1:${hubPort}/_admin/export`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ path: tmp, initiatedBy: 'cli' }),
-    })
-    if (!res.ok || !existsSync(join(tmp, 'firebase-export-metadata.json'))) {
-      rmSync(tmp, { recursive: true, force: true })
-      return false
-    }
-    try {
-      renameSync(tmp, targetDir)
-    } catch {
-      // Another space saved the same snapshot concurrently.
-      rmSync(tmp, { recursive: true, force: true })
-    }
-    pruneOldEntries(parent, 2, targetDir.split('/').at(-1))
-    return existsSync(join(targetDir, 'firebase-export-metadata.json'))
-  } catch {
-    rmSync(tmp, { recursive: true, force: true })
-    return false
+    await make(staging)
+    if (!existsSync(folder)) renameSync(staging, folder)
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
   }
+  pruneOldEntries(parent, keep, basename(folder))
+  return false
 }

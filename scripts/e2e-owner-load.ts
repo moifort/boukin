@@ -28,7 +28,8 @@ await getAuth().createUser({
 })
 
 const documents = JSON.parse(gunzipSync(readFileSync(file)).toString()) as OwnedDocument[]
-const writer = db.bulkWriter()
+// Not throttled: nobody else writes to an emulator.
+const writer = db.bulkWriter({ throttling: false })
 for (const { collection, id, fields } of documents)
   void writer.set(db.collection(collection).doc(id), documentOf(fields))
 // The indexes the server builds from `releases` once: built again, the new ones in.

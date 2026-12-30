@@ -1,10 +1,23 @@
 # The local server
 
-`bun run local` starts the whole of Boukin on the machine: the server of the checkout, compiled as
-production is, its own Auth and Firestore emulators, several accounts, a real library, and simulated
-models. Nothing reaches production and nothing is billed. It is ready in 20–30 seconds on pi6 (under a
-minute on the first run of the day, which builds the day's emulator snapshot), takes about 850 MB, and
-refuses to start when the machine lacks the memory.
+`bun run local` starts the whole of Boukin on the machine: the server of the checkout, compiled, its own
+Auth and Firestore emulators, several accounts, a real library, and simulated models. Nothing reaches
+production and nothing is billed. It takes about 450 MB, and refuses to start when the machine lacks the
+memory.
+
+| On pi6 | Until the first request is answered |
+|---|---|
+| A start | 8 to 9 seconds |
+| A start with the server changed | 11 to 12 seconds |
+| `--rebuild` | 7 seconds, 1 of them without an answer |
+| The first start of the day, which writes its data | 22 seconds |
+| The first start on a machine, which prepares the emulators | 1 minute |
+
+The permanent site makes the day's first start just after midnight: the others then find its data.
+
+How it is kept that fast: Bun compiles the server in place of Rollup (`scripts/local/build.ts`), the
+emulators are started without the Firebase CLI (`scripts/local/emulators.ts`), everything starts at once,
+and the compiled server, the emulators and the day's data are kept in `~/.cache/boukin-local`.
 
 It runs on pi6, natively, without Docker. Elsewhere it needs `bun` and a JDK 21, and has no real library.
 
@@ -13,7 +26,7 @@ It runs on pi6, natively, without Docker. Elsewhere it needs `bun` and a JDK 21,
 ```sh
 bun run local                      # until Ctrl-C, two hours at most (--hours 8 for longer)
 bun run local '<command>'          # the command against it, then stops with the command's exit code
-bun run local --rebuild            # this checkout's code in the running server, its data kept (~18 s)
+bun run local --rebuild            # this checkout's code in the running server, its data kept
 bun run local:ask c '{ me { firstName } }'          # one GraphQL request as an account
 bun scripts/e2e-check.ts shiori.e2e.c@gmail.com --pages   # as the command: every page of the library
 ```
@@ -63,7 +76,7 @@ ones.
 
 `main` is always up on pi6, at `http://<pi6>:3100/graphql`, on the home network only: to look, never
 to work, a session having its own space. It follows a merge within five minutes, its data kept, and starts
-afresh once a day. It is a service of the user's session, in a clone nobody edits:
+afresh every night, just after midnight. It is a service of the user's session, in a clone nobody edits:
 
 ```sh
 git clone https://github.com/moifort/boukin.git ~/.local/share/boukin-local

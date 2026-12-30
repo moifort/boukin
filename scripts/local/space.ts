@@ -16,8 +16,6 @@ export const portsOf = (space: number) => ({
   firestore: 8200 + space,
   auth: 9200 + space,
   websocket: 9300 + space,
-  hub: 4410 + space,
-  logging: 4510 + space,
 })
 
 export const accountsTable = ({
@@ -48,9 +46,11 @@ Log       ${serverLog}
 /** Where each running space keeps its build, its log and the checkout it serves. */
 export const SPACES = join(homedir(), '.cache', 'boukin-local')
 
-/** The space a checkout is served by, if one runs. */
+/** The space a checkout is served by, if one runs: the caller's own, in a command it was given. */
 export const spaceOf = (checkout: string): number | undefined =>
-  (existsSync(SPACES) ? readdirSync(SPACES) : []).map(Number).find((space) => {
-    const file = join(SPACES, String(space), 'checkout')
-    return existsSync(file) && readFileSync(file, 'utf8') === checkout
-  })
+  process.env.LOCAL_SPACE
+    ? Number(process.env.LOCAL_SPACE)
+    : (existsSync(SPACES) ? readdirSync(SPACES) : []).map(Number).find((space) => {
+        const file = join(SPACES, String(space), 'checkout')
+        return existsSync(file) && readFileSync(file, 'utf8') === checkout
+      })

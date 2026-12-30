@@ -12,14 +12,29 @@
  *   bun run local --hours 8            # longer
  *   bun run local --site               # the permanent site of `main`, on the fixed ports
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:net'
 import { homedir, networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { AI_MODES, isAiMode, startAi } from './local/ai'
 import { buildServer } from './local/build'
-import { snapshotKey } from './local/cache'
+import { keptAt, snapshotKey } from './local/cache'
+import {
+  emulatorCommands,
+  exportTo,
+  loadAccounts,
+  loadDocuments,
+  PROJECT_ID,
+} from './local/emulators'
 import { accountsTable, portsOf, SITE, spaceOf, SPACES } from './local/space'
 
 const { values, positionals } = parseArgs({
@@ -38,32 +53,33 @@ if (!isAiMode(mode)) throw new Error(`--ai: ${AI_MODES.join(', ')}`)
 
 const ROOT = join(import.meta.dir, '..')
 
-/** The running server of this checkout replaced by a new build of it: ~18 s, then a
- *  second without an answer. A failed build leaves the running one alone. */
+const answers = async (url: string) =>
+  (await fetch(url, { headers: { 'apollo-require-preflight': 'true' } }).catch(() => undefined))
+    ?.ok === true
+/** Asked rather than `/app-config` alone: the whole server is loaded, and the first reader waits for
+ *  nothing. */
+const graphql = (port: number) => `http://127.0.0.1:${port}/graphql?query=%7B__typename%7D`
+
+/** The running server of this checkout replaced by a new build of it, in 4 seconds, the last of them
+ *  without an answer. A failed build leaves the running one alone. */
 const rebuild = async () => {
   const running = spaceOf(ROOT)
   if (running === undefined)
     throw new Error('no local server runs from this checkout: bun run local')
   const folder = join(SPACES, String(running))
-  const [server, next, old] = ['server', 'next', 'old'].map((name) => join(folder, name))
-  if (!server || !next || !old) throw new Error('unreachable')
-  rmSync(next, { recursive: true, force: true })
-  await buildServer(ROOT, next)
-  renameSync(server, old)
-  renameSync(next, server)
+  const server = join(folder, 'server')
+  await buildServer(ROOT, `${server}.next`)
+  rmSync(server, { recursive: true, force: true })
+  renameSync(`${server}.next`, server)
   writeFileSync(`${server}.restart`, '')
   process.kill(Number(readFileSync(`${server}.pid`, 'utf8')), 'SIGTERM')
-  const answers = async () => {
-    const answer = await fetch(`http://127.0.0.1:${portsOf(running).server}/app-config`).catch(
-      () => undefined,
-    )
-    return answer?.ok && !existsSync(`${server}.restart`)
+  const since = Date.now()
+  // The marker goes when the old server is gone: what answers after that is the new one.
+  while (existsSync(`${server}.restart`) || !(await answers(graphql(portsOf(running).server)))) {
+    if (Date.now() - since > 30_000)
+      throw new Error(`the new server does not answer: see ${folder}/server.log`)
+    await Bun.sleep(50)
   }
-  for (let second = 0; !(await answers()); second += 1) {
-    if (second === 30) throw new Error(`the new server does not answer: see ${folder}/server.log`)
-    await Bun.sleep(1_000)
-  }
-  rmSync(old, { recursive: true, force: true })
   console.log('==> LOCAL SERVER REBUILT, its data kept')
 }
 if (values.rebuild) {
@@ -71,9 +87,8 @@ if (values.rebuild) {
   process.exit(0)
 }
 
-// One stack takes about 850 MB, and the build of its server 1 GB for a minute: refused when the
-// machine would start swapping.
-const NEEDED_MB = 1_500
+// What one stack takes, twice over: refused when the machine would start swapping.
+const NEEDED_MB = 1_000
 const availableMb = () => {
   if (!existsSync('/proc/meminfo')) return Number.POSITIVE_INFINITY
   const [, kb] = readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m) ?? []
@@ -112,21 +127,6 @@ const folder = join(SPACES, String(space))
 rmSync(folder, { recursive: true, force: true })
 mkdirSync(folder, { recursive: true })
 writeFileSync(join(folder, 'checkout'), ROOT)
-const firebaseConfig = join(folder, 'firebase.json')
-writeFileSync(
-  firebaseConfig,
-  JSON.stringify({
-    emulators: {
-      // Reached by the simulators of the Mac and the phones; Firestore only by the server.
-      auth: { port: ports.auth, host: '0.0.0.0' },
-      firestore: { port: ports.firestore, websocketPort: ports.websocket },
-      hub: { port: ports.hub },
-      logging: { port: ports.logging },
-      ui: { enabled: false },
-    },
-  }),
-)
-
 // The task's data directory, as the host and as its containers see it.
 const LIBRARIES = [
   process.env.LOCAL_LIBRARY,
@@ -140,95 +140,185 @@ const host =
     .flat()
     .find((address) => address?.family === 'IPv4' && address.address.startsWith('192.168.'))
     ?.address ?? '127.0.0.1'
-const serverLog = join(folder, 'server.log')
-const ready = join(folder, 'ready')
-writeFileSync(ready, accountsTable({ host, ports, serverLog, hasLibrary: library !== undefined }))
 
-const PROJECT_ID = 'demo-shiori'
-const snapshotDir = join(
+// macOS ships a `java` that only prints an error.
+const JAVAS = [
+  '/opt/outils/jre21/bin',
+  '/srv/appdata/t3/outils/jre21/bin',
+  '/opt/homebrew/opt/openjdk@21/bin',
+  '/opt/homebrew/opt/openjdk/bin',
+  '/usr/local/opt/openjdk/bin',
+].filter((path) => existsSync(join(path, 'java')))
+
+// None of the server's settings come from the shell nor from a `.env`: the same server for everyone,
+// and never a production key.
+const env = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('NITRO_'))),
+  PATH: [...JAVAS, process.env.PATH].join(':'),
+  TMPDIR: folder,
+  GCLOUD_PROJECT: PROJECT_ID,
+  GOOGLE_CLOUD_PROJECT: PROJECT_ID,
+  FIRESTORE_EMULATOR_HOST: `127.0.0.1:${ports.firestore}`,
+  FIREBASE_AUTH_EMULATOR_HOST: `127.0.0.1:${ports.auth}`,
+  LOCAL_SPACE: String(space),
+  E2E_NITRO_PORT: String(ports.server),
+  LOCAL_SERVER_URL: `http://127.0.0.1:${ports.server}`,
+  LOCAL_AI_URL: `http://127.0.0.1:${ports.ai}`,
+}
+const PREMIUM = ['a', 'a+ios', 'b', 'c'].map((reader) => `shiori.e2e.${reader}@gmail.com`)
+const serverEnv = {
+  PORT: String(ports.server),
+  NITRO_GOOGLE_API_KEY: 'simulated',
+  NITRO_ANTHROPIC_API_KEY: 'simulated',
+  NITRO_AI_SIMULATOR_URL: `http://127.0.0.1:${ports.ai}`,
+  NITRO_DEV_USER_ID: library ? 'e2e-c' : 'e2e-b',
+  NITRO_PUBLIC_BASE_URL: `http://${host}:${ports.server}`,
+  // E2E-D has no subscription: the wall is what it sees.
+  NITRO_TEST_USER_EMAILS: [...PREMIUM, 'shiori.e2e.d@gmail.com'].join(','),
+  NITRO_PREMIUM_USER_EMAILS: PREMIUM.join(','),
+}
+
+const processes = new Set<Bun.Subprocess>()
+const end = Promise.withResolvers<number>()
+let isStopping = false
+/** Each in a group of its own, ended whole by `stop`, and by the system should this script be killed. */
+const start = (command: string[], options: { log?: string; env?: Record<string, string> } = {}) => {
+  const out = options.log ? openSync(join(folder, `${options.log}.log`), 'a') : 'inherit'
+  const child = Bun.spawn(
+    [...(Bun.which('setpriv') ? ['setpriv', '--pdeathsig', 'TERM'] : []), ...command],
+    {
+      cwd: ROOT,
+      detached: true,
+      env: { ...env, ...options.env },
+      stdio: ['ignore', out, out],
+    },
+  )
+  processes.add(child)
+  void child.exited.then(() => processes.delete(child))
+  return child
+}
+const stop = (status: number) => {
+  isStopping = true
+  end.resolve(status)
+}
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+  process.on(signal, () => stop(command ? 143 : 0))
+/** What must last as long as the stack: its end is the stack's. */
+const lasting = async (name: string, child: Bun.Subprocess) => {
+  const status = await child.exited
+  if (isStopping) return
+  console.error(`error: ${name} ended (exit ${status}): see ${join(folder, `${name}.log`)}`)
+  stop(1)
+}
+const answering = async (name: string, url: string) => {
+  const since = Date.now()
+  while (!isStopping && !(await answers(url))) {
+    if (Date.now() - since > 60_000)
+      throw new Error(`${name} does not answer: see ${join(folder, `${name}.log`)}`)
+    await Bun.sleep(25)
+  }
+}
+/** One step of the first start of the day. */
+const step = async (...script: string[]) => {
+  if (isStopping) return
+  if ((await start(['bun', '--no-env-file', ...script]).exited) !== 0 && !isStopping)
+    throw new Error(`${script[0]} failed`)
+}
+
+const snapshot = join(
   SPACES,
   'snapshots',
   snapshotKey({ root: ROOT, projectId: PROJECT_ID, library }),
 )
-const hasSnapshot = existsSync(join(snapshotDir, 'firebase-export-metadata.json'))
+const hasSnapshot = existsSync(snapshot)
 
-const steps = hasSnapshot
-  ? [`cat '${ready}'`]
-  : [
-      ...(library ? [`bun scripts/e2e-owner-load.ts '${library}'`] : []),
-      'bun scripts/local/load.ts',
-      `bun scripts/local/save-snapshot.ts ${ports.hub} '${snapshotDir}'`,
-      `cat '${ready}'`,
-    ]
-// `bash -c`, the command being the caller's own words.
-writeFileSync(
-  join(folder, 'run.sh'),
-  `set -e\n${steps.join('\n')}\nset +e\n${command ?? 'sleep infinity'}\n`,
-)
+const startEmulators = async () => {
+  const emulators = await emulatorCommands(ports, hasSnapshot ? snapshot : undefined)
+  void lasting('firestore', start(emulators.firestore, { log: 'firestore' }))
+  void lasting('auth', start(emulators.auth, { log: 'auth' }))
+  await Promise.all([
+    answering('firestore', `http://127.0.0.1:${ports.firestore}/`).then(() =>
+      isStopping ? undefined : loadDocuments(ports),
+    ),
+    answering('auth', `http://127.0.0.1:${ports.auth}/`).then(() =>
+      hasSnapshot && !isStopping ? loadAccounts(ports, snapshot) : undefined,
+    ),
+  ])
+  if (hasSnapshot) return
+  console.log('==> First start of the day: writing its data')
+  await step('scripts/e2e-seed.ts')
+  if (library) await step('scripts/e2e-owner-load.ts', library)
+  await step('scripts/local/load.ts')
+  if (!isStopping) await keptAt(snapshot, 2, (staging) => exportTo(ports, staging))
+}
 
-// Build the server in parallel with starting the Firebase emulators so the two overlap.
-const builtServer = join(folder, 'server')
-const buildMarker = join(folder, 'build')
-console.log(
-  `==> Starting local stack for ${ROOT} (build + emulators in parallel${hasSnapshot ? ', cached snapshot' : ''})`,
-)
-const buildPromise = buildServer(ROOT, builtServer)
-  .then(({ cached }) => {
-    console.log(`==> Server build ready (${cached ? 'cached' : 'compiled'})`)
-    writeFileSync(`${buildMarker}.ok`, '')
-  })
-  .catch((error: unknown) => {
-    writeFileSync(
-      `${buildMarker}.err`,
-      String(error instanceof Error ? (error.stack ?? error.message) : error),
+const startServer = async () => {
+  const server = join(folder, 'server')
+  const { cached } = await buildServer(ROOT, server)
+  if (!cached) console.log('==> Server compiled')
+  const serve = async () => {
+    do {
+      // Put there by `--rebuild`, a new build in place: started again, its data kept.
+      rmSync(`${server}.restart`, { force: true })
+      const child = start(['bun', '--no-env-file', join(server, 'server/index.mjs')], {
+        log: 'server',
+        env: serverEnv,
+      })
+      writeFileSync(`${server}.pid`, String(child.pid))
+      if (isStopping) return
+      await child.exited
+    } while (existsSync(`${server}.restart`) && !isStopping)
+    if (isStopping) return
+    console.error(`error: the server ended: see ${join(folder, 'server.log')}`)
+    stop(1)
+  }
+  void serve()
+  await answering('server', `http://127.0.0.1:${ports.server}/app-config`)
+  // Refused, but the schema and Firebase are loaded while the emulators still start.
+  await fetch(graphql(ports.server), { headers: { authorization: 'Bearer none' } }).catch(
+    () => undefined,
+  )
+}
+
+const up = async () => {
+  await Promise.all([startEmulators(), startServer()])
+  await answering('server', graphql(ports.server))
+  if (isStopping) return
+  console.log(
+    accountsTable({
+      host,
+      ports,
+      serverLog: join(folder, 'server.log'),
+      hasLibrary: Boolean(library),
+    }),
+  )
+  if (command) return stop(await start(['bash', '-c', command]).exited)
+  if (!values.site)
+    setTimeout(
+      () => {
+        console.log(`stopped after ${values.hours} h (--hours for longer)`)
+        stop(0)
+      },
+      Number(values.hours) * 3_600_000,
     )
-  })
-
-const stack = Bun.spawn(['bash', 'scripts/e2e.sh'], {
-  cwd: ROOT,
-  detached: true,
-  stdio: ['ignore', 'inherit', 'inherit'],
-  env: {
-    ...process.env,
-    TMPDIR: folder,
-    E2E_PROJECT_ID: PROJECT_ID,
-    E2E_NITRO_PORT: String(ports.server),
-    E2E_AUTH_PORT: String(ports.auth),
-    E2E_FIRESTORE_PORT: String(ports.firestore),
-    E2E_FIREBASE_CONFIG: firebaseConfig,
-    E2E_BUILT_SERVER: builtServer,
-    E2E_BUILD_MARKER: buildMarker,
-    E2E_SKIP_CHECK: '1',
-    ...(hasSnapshot ? { E2E_FIREBASE_IMPORT: snapshotDir, E2E_SKIP_SEED: '1' } : {}),
-    E2E_AI_SIMULATOR_URL: `http://127.0.0.1:${ports.ai}`,
-    E2E_DEV_USER_ID: library ? 'e2e-c' : 'e2e-b',
-    E2E_PUBLIC_URL: `http://${host}:${ports.server}`,
-    E2E_SERVER_LOG: serverLog,
-    E2E_COMMAND: `bash '${join(folder, 'run.sh')}'`,
-    LOCAL_SERVER_URL: `http://127.0.0.1:${ports.server}`,
-    LOCAL_AI_URL: `http://127.0.0.1:${ports.ai}`,
-  },
+}
+up().catch((error: unknown) => {
+  console.error(`error: ${error instanceof Error ? error.message : error}`)
+  stop(1)
 })
 
-// The whole group: a server left behind would hold its gigabyte and its ports.
-const stop = () => {
-  try {
-    process.kill(-stack.pid, 'SIGTERM')
-  } catch {
-    // Already gone.
-  }
-}
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, stop)
-if (!values.site && !command)
-  setTimeout(
-    () => {
-      console.log(`stopped after ${values.hours} h (--hours for longer)`)
-      stop()
-    },
-    Number(values.hours) * 3_600_000,
-  ).unref()
-
-const [status] = await Promise.all([stack.exited, buildPromise])
+const status = await end.promise
 rmSync(join(folder, 'checkout'), { force: true })
+const signalAll = (signal: 'SIGTERM' | 'SIGKILL') => {
+  for (const { pid } of processes)
+    try {
+      process.kill(-pid, signal)
+    } catch {
+      // Already gone.
+    }
+}
+signalAll('SIGTERM')
+await Promise.race([Promise.all([...processes].map(({ exited }) => exited)), Bun.sleep(10_000)])
+signalAll('SIGKILL')
 await ai.stop(true)
-process.exit(command ? status : 0)
+process.exit(status)

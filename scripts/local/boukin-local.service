@@ -8,7 +8,6 @@ Environment=PATH=/srv/appdata/t3/outils/bun/bin:/srv/appdata/t3/outils/jre21/bin
 ExecStart=%h/.local/share/boukin-local/scripts/local/site.sh
 Restart=always
 RestartSec=30
-RuntimeMaxSec=1d
 MemoryMax=2500M
 Nice=5
 
