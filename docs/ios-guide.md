@@ -216,8 +216,11 @@ window, where it takes the phone's layout once the width is compact.
   - an opening page, a form or a wide button outside a sheet: `readableColumn()`.
 - **A page that names itself uses `blankBarTitle()`**, never an empty `.principal` item: the iPad
   keeps its tabs in the middle of the bar, and the item would open a second, blank row.
-- **The add tab is a symbol alone on iPad** (`TabSelection.scanRole`): written out, five tabs are
-  wider than a mini's bar, which hides the last one behind a chevron.
+- **Adding a book is a large plus in the bottom trailing corner** (`FloatingAddButton`, over every tab),
+  never an entry of the bar at the top. Pages keep room at their foot for it (`TabPage`), and what else
+  floats in that corner, a cover put away, stands above it. Its sheet grows out of the button and
+  shrinks back into it; the button leaves while a page's field is typed in. A narrow window has the
+  phone's bar back, with its add entry.
 - **A tab's own page draws no name**: its tab, in the bar above, already says it. A pushed page's
   name is a large title under the bar (`scrollAwayBar`): the tabs leave it no room in the bar, where
   iOS would send it to an overflow menu.

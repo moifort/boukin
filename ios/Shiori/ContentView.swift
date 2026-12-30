@@ -1,3 +1,4 @@
+import Combine
 import PhotosUI
 import SwiftUI
 
@@ -32,10 +33,9 @@ enum TabSelection: Int, CaseIterable, Identifiable {
     /// The role that sets the "Scanner" entry apart from the content tabs. On a
     /// phone, iOS 26 detaches the `.search` role; iOS 27 folded it back into the
     /// row and introduced `.prominent` for a tab standing on its own. An iPad
-    /// writes a prominent tab out in words, and five of them are wider than a
-    /// mini's bar, which then hides adding a book behind a chevron: there the
-    /// search role keeps it to its symbol. `.prominent` sits behind the SDK that
-    /// defines it, so the app still builds with Xcode 26.
+    /// shows the entry only in a narrow window, as a symbol: on its whole
+    /// screen `FloatingAddButton` takes its place. `.prominent` sits behind the
+    /// SDK that defines it, so the app still builds with Xcode 26.
     @MainActor static var scanRole: TabRole {
         #if compiler(>=6.4)
         if #available(iOS 27.0, *), UIDevice.current.userInterfaceIdiom != .pad {
@@ -43,6 +43,12 @@ enum TabSelection: Int, CaseIterable, Identifiable {
         }
         #endif
         return .search
+    }
+
+    /// Whether adding a book is the large plus in the corner rather than an
+    /// entry of the bar: on an iPad's whole screen, whose bar stands at the top.
+    @MainActor static func addFloats(in sizeClass: UserInterfaceSizeClass?) -> Bool {
+        sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
     }
 }
 
@@ -93,12 +99,13 @@ struct ContentView: View {
     @State private var showPhotoPicker = false
     @State private var pickedPhoto: PhotosPickerItem?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// When the app last left the screen, so that a return after a while asks
     /// every list again. Nil while the app is in front.
     @State private var backgroundedAt: Date?
     /// The Audible player: one for the whole app, so the title plays on
     /// whatever tab is open.
-    @State private var player = Self.isShowcase ? AudiblePlayer() : WidgetPlayback.player()
+    @State private var player = Self.isShowcase ? Self.showcasePlayer : WidgetPlayback.player()
     @State private var showPlayer = false
     /// The book the player's three dots asked for, pushed on the tab in front
     /// once the player has closed.
@@ -134,6 +141,7 @@ struct ContentView: View {
                     focusesTitle: addSheetTypesTitle,
                     onChoose: choose
                 )
+                .modifier(GrownOutOfAdd(isOn: TabSelection.addFloats(in: sizeClass), zoom: floatZoom))
             }
             .fullScreenCover(item: openScan, onDismiss: finishScan) { scan in
                 ScanScreen(session: scan) { leave(scan, by: $0) }
@@ -386,6 +394,15 @@ struct ContentView: View {
         #endif
     }
 
+    /// `-showcase-playing`: a title paused in its pill, over the tabs.
+    private static var showcasePlayer: AudiblePlayer {
+        let player = AudiblePlayer()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-showcase-playing") { player.showcase(.preview) }
+        #endif
+        return player
+    }
+
     /// The tabs, or the one page a showcase capture names (`-showcase-screen`).
     @ViewBuilder private var root: some View {
         #if DEBUG
@@ -452,7 +469,7 @@ struct ContentView: View {
                     onScan: { showAddSheet = true },
                     onScanShelf: openShelf
                 )
-                .environment(\.hostTab, .home)
+                .modifier(TabPage(tab: .home))
             }
             Tab(
                 TabSelection.library.label,
@@ -464,20 +481,20 @@ struct ContentView: View {
                     libraryRequest: $libraryMode,
                     seriesRequest: $seriesMode
                 )
-                .environment(\.hostTab, .library)
+                .modifier(TabPage(tab: .library))
             }
             Tab(TabSelection.news.label, systemImage: TabSelection.news.symbol, value: .news) {
                 NewsScreen(onShowFriend: { friendId in
                     friendRequest = friendId
                     selectedTab = .friends
                 })
-                .environment(\.hostTab, .news)
+                .modifier(TabPage(tab: .news))
             }
             // The friends took the search's place; the search waits, hidden,
             // until it finds a new home.
             Tab(TabSelection.friends.label, systemImage: TabSelection.friends.symbol, value: .friends) {
                 FriendsScreen(friendRequest: $friendRequest, welcomedFriend: $welcomedFriend)
-                    .environment(\.hostTab, .friends)
+                    .modifier(TabPage(tab: .friends))
             }
             Tab(
                 TabSelection.scan.label,
@@ -489,6 +506,7 @@ struct ContentView: View {
                 // appears. The cover owns the camera.
                 Color.clear
             }
+            .hidden(TabSelection.addFloats(in: sizeClass))
         }
         // The bar folds away while a page scrolls down and comes back on the
         // way up, as in Vinarium.
@@ -503,6 +521,9 @@ struct ContentView: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                     playerPillFrame = $0
                 }
+        })
+        .modifier(AddCorner(player: player, pillPlacement: pillPlacement, zoom: floatZoom, isAdding: showAddSheet) {
+            showAddSheet = true
         })
         // Under the player while it is open.
         .modifier(ArrivalFloat(
@@ -684,6 +705,89 @@ private struct LightBarEdge: ViewModifier {
     }
 }
 
+/// The large plus in an iPad's corner, over every tab, where the bar holds no
+/// entry to add a book. It rises over the player's pill, which spans the
+/// screen, and comes back down with it. It leaves while something is typed on a
+/// page, whose field and its send button may stand in that corner.
+struct AddCorner: ViewModifier {
+    var player: AudiblePlayer?
+    var pillPlacement: PlayerPillPlacement?
+    /// Where the add sheet finds the button it grows out of.
+    var zoom: Namespace.ID?
+    /// While the add sheet is open, its own title field leaves the button where
+    /// the sheet shrinks back into it.
+    var isAdding = false
+    let onAdd: () -> Void
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var isTyping = false
+
+    /// The player's pill and the air over it.
+    static let pillRoom: CGFloat = 72
+
+    private var lift: CGFloat {
+        guard let player, pillPlacement?.isOverBar(of: player) == true else { return 0 }
+        return Self.pillRoom
+    }
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottomTrailing) {
+            ZStack {
+                if TabSelection.addFloats(in: sizeClass), !isTyping {
+                    FloatingAddButton(zoom: zoom, action: onAdd)
+                        .padding(.trailing, FloatingAddButton.margin)
+                        .padding(.bottom, FloatingAddButton.footMargin + lift)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .animation(.smooth, value: sizeClass)
+            .animation(.smooth, value: lift)
+            .animation(.smooth, value: isTyping)
+            .ignoresSafeArea(.keyboard)
+        }
+        .onReceive(Self.typing) { starts in isTyping = starts && !isAdding }
+    }
+
+    /// Whether a field takes or leaves the typing, one line or several. The
+    /// keyboard's own notices say nothing with a physical one attached.
+    private static var typing: some Publisher<Bool, Never> {
+        let center = NotificationCenter.default
+        return Publishers.Merge4(
+            center.publisher(for: UITextField.textDidBeginEditingNotification).map { _ in true },
+            center.publisher(for: UITextView.textDidBeginEditingNotification).map { _ in true },
+            center.publisher(for: UITextField.textDidEndEditingNotification).map { _ in false },
+            center.publisher(for: UITextView.textDidEndEditingNotification).map { _ in false }
+        )
+    }
+}
+
+/// The add sheet as the large plus opened up: it grows out of the button,
+/// which leaves its corner, and shrinks back into it.
+private struct GrownOutOfAdd: ViewModifier {
+    let isOn: Bool
+    let zoom: Namespace.ID
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.navigationTransition(.zoom(sourceID: FloatingAddButton.zoomID, in: zoom))
+        } else {
+            content
+        }
+    }
+}
+
+/// What every tab's pages are given: the tab they live under, and room at
+/// their foot for the large plus floating over them.
+struct TabPage: ViewModifier {
+    let tab: TabSelection
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaPadding(.bottom, TabSelection.addFloats(in: sizeClass) ? FloatingAddButton.clearance : 0)
+            .environment(\.hostTab, tab)
+    }
+}
+
 /// Reads the arrivals, the scans and the book pages put away in its own modifier, so a cover
 /// that comes or goes does not redraw every tab.
 private struct ArrivalFloat: ViewModifier {
@@ -696,11 +800,17 @@ private struct ArrivalFloat: ViewModifier {
     let player: AudiblePlayer
     let pillPlacement: PlayerPillPlacement
     @State private var opened: AwaitedEdition?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// Over the tab bar, or over the player's pill while it sits on the bar:
-    /// the covers come down with it when the bar folds.
+    /// the covers come down with it when the bar folds. Over the large plus
+    /// where an iPad draws it.
     private var bottomPadding: CGFloat {
-        pillPlacement.isOverBar(of: player) ? 126 : 61
+        let isOverPill = pillPlacement.isOverBar(of: player)
+        if TabSelection.addFloats(in: sizeClass) {
+            return FloatingAddButton.clearance + 16 + (isOverPill ? AddCorner.pillRoom : 0)
+        }
+        return isOverPill ? 126 : 61
     }
 
     /// What just landed in front, then the reviews and the book pages waiting

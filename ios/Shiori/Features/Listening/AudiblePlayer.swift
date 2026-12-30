@@ -196,6 +196,11 @@ final class AudiblePlayer {
         }
     }
 
+    #if DEBUG
+    /// A title in the pill for a capture: no licence asked, nothing plays.
+    func showcase(_ title: ListeningTitle) { self.title = title }
+    #endif
+
     /// The title back, paused where it stopped: its licence is asked as for a
     /// play, but nothing starts until the reader asks.
     private func prepare(_ title: ListeningTitle) {

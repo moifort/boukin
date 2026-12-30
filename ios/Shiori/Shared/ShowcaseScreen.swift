@@ -9,6 +9,7 @@ struct ShowcaseScreen: View {
     let name: String
     /// Live on the settings, so the whole window can be seen turning over.
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// The names this view draws; any other leaves the app on its tabs.
     static let names: Set<String> = Set([
@@ -114,7 +115,7 @@ struct ShowcaseScreen: View {
         return TabView(selection: .constant(tab)) {
             ForEach([TabSelection.home, .library, .news, .friends]) { item in
                 Tab(item.label, systemImage: item.symbol, value: item) {
-                    if item == tab { content } else { Color.clear }
+                    if item == tab { content.modifier(TabPage(tab: item)) } else { Color.clear }
                 }
             }
             Tab(
@@ -123,7 +124,9 @@ struct ShowcaseScreen: View {
             ) {
                 Color.clear
             }
+            .hidden(TabSelection.addFloats(in: sizeClass))
         }
+        .modifier(AddCorner {})
     }
 
     /// The scan's review, a volume read off its cover and filled in.
