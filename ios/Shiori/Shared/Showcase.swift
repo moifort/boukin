@@ -143,16 +143,16 @@ enum Showcase {
         }
     }
 
-    /// `-showcase-hero-dcc`: Dungeon Crawler Carl's sixth volume out this month,
-    /// in place of Frieren's, for the website's captures.
-    static let heroIsDungeonCrawlerCarl = ProcessInfo.processInfo.arguments.contains("-showcase-hero-dcc")
+    /// Dungeon Crawler Carl's sixth volume, out this month, leads Accueil unless
+    /// another `-showcase-hero-…` names what does.
+    static let heroIsDungeonCrawlerCarl = !heroIsTurton && !heroIsAuthor && !heroIsRecording
 
     /// `-showcase-hero-turton`: an awaited novel out this week on Accueil, in
-    /// place of Frieren's volume, for the website's captures.
+    /// place of Dungeon Crawler Carl's volume, for the website's captures.
     static let heroIsTurton = ProcessInfo.processInfo.arguments.contains("-showcase-hero-turton")
 
     /// `-showcase-hero-author`: a hearted author's novel just out on Accueil,
-    /// in place of Frieren's volume, for the captures of its author line.
+    /// in place of Dungeon Crawler Carl's volume, for the captures of its author line.
     static let heroIsAuthor = ProcessInfo.processInfo.arguments.contains("-showcase-hero-author")
 
     /// `-showcase-hero-recording`: a hearted author's novel just out as a
@@ -166,7 +166,7 @@ enum Showcase {
     /// The editions the reader awaits, as Accueil's releases read them.
     static var heroAwaited: [AwaitedEdition] {
         guard heroIsTurton else { return [] }
-        return [AwaitedEdition(
+        var edition = AwaitedEdition(
             id: "dernier-meurtre", format: .book, state: .available,
             title: local("Dernier meurtre au bout du monde", "The Last Murder at the End of the World"),
             originalTitle: "The Last Murder at the End of the World", originalLanguage: .en,
@@ -174,7 +174,9 @@ enum Showcase {
             date: daysAgo(3).formatted(.iso8601.year().month().day()),
             coverURL: cover("dernier-meurtre"), storeURL: nil, awaitedAt: daysAgo(40),
             bookId: "dernier-meurtre", ownerId: "me"
-        )]
+        )
+        edition.release = edition.release.withPeople
+        return [edition]
     }
 
     static let sagas: [Saga] = [
@@ -200,7 +202,6 @@ enum Showcase {
             authors: ["Kanehito Yamada", "Tsukasa Abe"],
             format: .manga, publisher: local("Ki-oon", "Viz Media"), genre: .fantasy, subgenres: ["Shōnen"], pages: 192,
             published: 15, owned: 14, read: 14, readBetween: (420, 45),
-            outDaysAgo: heroIsDungeonCrawlerCarl || heroIsTurton || heroIsAuthor || heroIsRecording ? nil : 9,
             rating: 5, favorite: true, slug: "frieren",
             firstPublishedIn: 2020
         ),
@@ -391,6 +392,7 @@ enum Showcase {
             id: id,
             title: title,
             authors: authors,
+            authorKeys: authors.map(narratorKey),
             publisher: publisher,
             firstPublishedIn: year,
             synopsis: synopsis,
