@@ -76,6 +76,7 @@ const shared = new Set([
   'influencers',
   'kindle-titles',
   'lost-covers',
+  'narrator-portraits',
   'narrator-watches',
   'narrators',
   'public-ratings',
@@ -86,6 +87,7 @@ const shared = new Set([
   'saga-watches',
   'scan-cache',
   'series',
+  'series-index',
   'series-misses',
   // Its documents name two readers in `userIds`, seeded apart below.
   'friendships',
