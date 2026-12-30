@@ -102,7 +102,8 @@ extension PlayerAccessory.Item {
             shortLine: player.phase == .ready || player.phase == .waiting ? ListeningText.shortLine(player.progress) : nil,
             coverURL: title.coverURL,
             isPlaying: player.isPlaying,
-            isLoading: player.phase == .loading || player.isBuffering
+            isLoading: player.phase == .loading || player.isBuffering,
+            hasBook: title.bookID != nil
         )
     }
 }

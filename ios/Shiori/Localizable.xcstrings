@@ -16949,6 +16949,22 @@
         }
       }
     },
+    "Rayons" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shelves"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rayons"
+          }
+        }
+      }
+    },
     "Recherche" : {
       "localizations" : {
         "en" : {

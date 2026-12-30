@@ -37,8 +37,17 @@ struct LibraryShelves: Codable, Sendable {
     /// library, so a format pill hides them. An empty list is left out.
     var shareLists: [ShareListSummary] = []
 
-    /// From the first account, the Library offers their list.
-    var showsInfluencers: Bool { influencerCount > 0 }
+    /// The lists offered, as on a friend's page: an empty one says so. The
+    /// narrators wait for an audiobook, the influencers for a first account.
+    var lists: [LibraryList] {
+        LibraryList.allCases.filter { list in
+            switch list {
+            case .narrators: !narrators.isEmpty
+            case .influencers: influencerCount > 0
+            case .books, .series, .authors, .pile, .wishlist: true
+            }
+        }
+    }
 
     /// Nothing at all in the view: the empty library.
     var isEmpty: Bool { recent.isEmpty }

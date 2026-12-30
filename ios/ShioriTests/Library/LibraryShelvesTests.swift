@@ -405,6 +405,28 @@ private func shelfRow(_ id: String) -> Book {
 
 @MainActor
 struct LibraryShelvesViewModelTests {
+    @Test func theNarratorsAndTheInfluencersWaitForTheirFirst() {
+        var shelves = LibraryShelves()
+        #expect(shelves.lists == [.books, .series, .authors, .pile, .wishlist])
+
+        shelves.influencerCount = 1
+        #expect(shelves.lists == [.books, .series, .authors, .influencers, .pile, .wishlist])
+    }
+
+    @Test func aPillLeavesTheSidebarsListsAlone() async {
+        var client = LibraryClient()
+        client.shelves = { view in
+            LibraryShelves(recent: [shelfRow("a")], influencerCount: view.format == nil ? 1 : 0)
+        }
+        let viewModel = LibraryShelvesViewModel(client: client, caching: false)
+        await viewModel.load()
+
+        await viewModel.select(format: .manga)
+
+        #expect(viewModel.lists.contains(.influencers))
+        #expect(!viewModel.shelves.lists.contains(.influencers))
+    }
+
     @Test func theRailsFollowThePillOnceItsViewAnswers() async {
         var client = LibraryClient()
         client.shelves = { view in

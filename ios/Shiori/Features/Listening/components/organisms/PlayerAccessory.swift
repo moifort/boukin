@@ -16,6 +16,8 @@ struct PlayerAccessory: View, Equatable {
         let coverURL: URL?
         let isPlaying: Bool
         let isLoading: Bool
+        /// Whether the title has a book in the library to open.
+        var hasBook = true
     }
 
     let item: Item

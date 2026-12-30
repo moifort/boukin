@@ -68,6 +68,9 @@ private struct PushedDetail<Item: Identifiable, Destination: View>: ViewModifier
             .navigationDestination(isPresented: isPushed) {
                 if let opened = item ?? shown {
                     destination(opened)
+                        // Another item asked for while one is open takes its
+                        // place, never its state.
+                        .id(opened.id)
                         .environment(\.detailClosing, .pushed)
                 }
             }

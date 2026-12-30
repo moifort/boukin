@@ -22,7 +22,9 @@ struct PlayerArtworkFrameKey: PreferenceKey {
 /// without shrinking; let go far enough, it slides down to the pill and draws
 /// itself in around its cover, which flies into the pill's round cover while
 /// the sheet narrows and rounds into the pill's glass. Opening runs the same
-/// way back, out of the pill.
+/// way back, out of the pill. On an iPad's whole screen it covers the screen to
+/// its very top, its cover from edge to edge, and draws itself straight into
+/// the capsule from wherever the thumb left it.
 ///
 /// `pillFrame` is the pill's frame in the window. The content is laid out at
 /// the sheet's full size whatever the animation does, so nothing reflows.
@@ -42,6 +44,7 @@ struct PlayerSheet<Content: View, Backdrop: View, Pill: View>: View {
     @State private var isClosing = false
     /// The big cover, measured while the sheet is open and still.
     @State private var artworkFrame: CGRect = .zero
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         GeometryReader { proxy in
@@ -53,8 +56,15 @@ struct PlayerSheet<Content: View, Backdrop: View, Pill: View>: View {
             let geometry = PlayerSheetGeometry(
                 screen: screen,
                 insets: insets,
-                pill: pillFrame.isEmpty ? PlayerSheetGeometry.fallbackPill(in: screen, bottom: insets.bottom) : pillFrame,
-                artwork: artworkFrame
+                pill: pillFrame.isEmpty ? fallbackPill(in: screen, bottom: insets.bottom) : pillFrame,
+                artwork: artworkFrame,
+                // The page's own answer, on the size it is given open.
+                coverFoot: PlayerPage.coverFoot(
+                    in: CGSize(width: screen.width, height: screen.height - insets.bottom),
+                    hasCover: coverURL != nil,
+                    sizeClass: sizeClass
+                ),
+                isCapsule: PlayerPillPlacement.floats(in: sizeClass)
             )
             PlayerSheetLayer(
                 morph: morph,
@@ -82,6 +92,20 @@ struct PlayerSheet<Content: View, Backdrop: View, Pill: View>: View {
         }
     }
 
+    /// Where the pill sits when nothing has drawn it yet.
+    private func fallbackPill(in screen: CGSize, bottom: CGFloat) -> CGRect {
+        guard PlayerPillPlacement.floats(in: sizeClass) else {
+            return CGRect(x: 21, y: screen.height - bottom - 120, width: screen.width - 42, height: 56)
+        }
+        let width = min(PlayerCapsule.maxWidth, screen.width - 42)
+        return CGRect(
+            x: (screen.width - width) / 2,
+            y: screen.height - bottom - PlayerCapsule.height - 13,
+            width: width,
+            height: PlayerCapsule.height
+        )
+    }
+
     /// Down only, from the tab or anywhere on the sheet: it follows the thumb
     /// whole. Let go past a quarter of the screen, or flicked, it closes;
     /// short of that it climbs back.
@@ -106,14 +130,19 @@ struct PlayerSheet<Content: View, Backdrop: View, Pill: View>: View {
     private func close(_ geometry: PlayerSheetGeometry) {
         guard !isClosing else { return }
         isClosing = true
+        guard pull < geometry.pullToPill else { return drawIn() }
         withAnimation(.easeIn(duration: 0.2)) {
-            pull = max(pull, geometry.pullToPill)
+            pull = geometry.pullToPill
         } completion: {
-            withAnimation(.spring(duration: 0.42, bounce: 0.08)) {
-                morph = 1
-            } completion: {
-                onClosed()
-            }
+            drawIn()
+        }
+    }
+
+    private func drawIn() {
+        withAnimation(.spring(duration: 0.42, bounce: 0.08)) {
+            morph = 1
+        } completion: {
+            onClosed()
         }
     }
 }
@@ -125,25 +154,39 @@ struct PlayerSheetGeometry {
     let pill: CGRect
     /// The big cover with the sheet open and still; empty before it is measured.
     let artwork: CGRect
+    /// Where the title starts over a cover drawn from edge to edge; nil for a
+    /// cover set in the page. With it, the sheet covers the status bar too.
+    let coverFoot: CGFloat?
+    /// Into an iPad's capsule, its cover square in the middle, rather than the
+    /// phone's pill.
+    let isCapsule: Bool
 
     static let cornerRadius: CGFloat = 38
     static let topGap: CGFloat = 8
 
-    var top: CGFloat { insets.top + Self.topGap }
+    var isFullBleed: Bool { coverFoot != nil }
+    var top: CGFloat { isFullBleed ? 0 : insets.top + Self.topGap }
     var sheetHeight: CGFloat { screen.height - top }
     /// The pull that brings the big cover down level with the pill, from
     /// where it draws itself into it; the sheet's top when it is not measured.
-    var pullToPill: CGFloat { max(0, pill.minY - (artwork.isEmpty ? top : artwork.minY)) }
-    /// The pill's round cover, at its leading end, inside its ring of glass.
+    /// None for a sheet over the whole screen: its cover is as wide as it.
+    var pullToPill: CGFloat { isFullBleed ? 0 : max(0, pill.minY - (artwork.isEmpty ? top : artwork.minY)) }
+    /// The sheet's corners at a pull: over the whole screen they are the
+    /// screen's own until it leaves its place.
+    func cornerRadius(at pull: CGFloat) -> CGFloat {
+        isFullBleed ? min(Self.cornerRadius, pull) : Self.cornerRadius
+    }
+    var grabberTop: CGFloat { isFullBleed ? insets.top + 6 : 6 }
+    var artworkRadius: CGFloat { isFullBleed ? 0 : 12 }
+    /// The pill's cover: round at its leading end, inside its ring of glass, or
+    /// the capsule's rounded square.
     var pillCover: CGRect {
-        CGRect(x: pill.minX, y: pill.minY, width: pill.height, height: pill.height)
+        if isCapsule { return PlayerCapsule.coverFrame(in: pill) }
+        return CGRect(x: pill.minX, y: pill.minY, width: pill.height, height: pill.height)
             .insetBy(dx: PlayerAccessory.artworkInset, dy: PlayerAccessory.artworkInset)
     }
 
-    /// Where a pill sits over the tab bar when the system has not drawn one.
-    static func fallbackPill(in screen: CGSize, bottom: CGFloat) -> CGRect {
-        CGRect(x: 21, y: screen.height - bottom - 120, width: screen.width - 42, height: 56)
-    }
+    var pillCoverRadius: CGFloat { isCapsule ? PlayerCapsule.coverRadius : pillCover.width / 2 }
 }
 
 /// The sheet drawn at one point of its trip. Animatable, so every frame is
@@ -173,7 +216,7 @@ private struct PlayerSheetLayer<Content: View, Backdrop: View, Pill: View>: View
         // The sheet narrows on the way in a little ahead of the cover, so the
         // cover is never cut by its edges.
         let frame = mix(sheet, geometry.pill, ease(morph))
-        let radius = mix(PlayerSheetGeometry.cornerRadius, geometry.pill.height / 2, ease(morph))
+        let radius = mix(geometry.cornerRadius(at: pull), geometry.pill.height / 2, ease(morph))
         let hasCover = !geometry.artwork.isEmpty
 
         ZStack(alignment: .topLeading) {
@@ -217,16 +260,27 @@ private struct PlayerSheetLayer<Content: View, Backdrop: View, Pill: View>: View
     }
 
     /// The big cover, lifted off the sheet: it flies from its place on the
-    /// sheet into the pill's round cover, rounding on the way.
+    /// sheet into the pill's cover, rounding on the way. One drawn from edge to
+    /// edge leaves as the page melts it, and comes whole within a third of the
+    /// trip, so it never lands on the title.
     private var flyingCover: some View {
         let start = geometry.artwork.offsetBy(dx: 0, dy: pull)
         let end = geometry.pillCover
         let rect = mix(start, end, morph)
         let side = start.width
         let scale = rect.width / side
+        // Given on the cover's own scale, which shrinks to the pill's.
+        let endRadius = geometry.pillCoverRadius * side / end.width
+        let lift = geometry.isFullBleed ? fade(morph, from: 0, to: 0.33, out: false) : 1
         return PlayerArtwork(url: coverURL, size: side, cornerRadius: 0)
-            .clipShape(RoundedRectangle(cornerRadius: mix(12 / 1, side / 2, ease(morph)), style: .continuous))
-            .shadow(color: .black.opacity(0.35 * Double(1 - morph)), radius: 20, y: 14)
+            .modifier(PlayerCoverBleed(
+                url: geometry.isFullBleed ? coverURL : nil,
+                side: side,
+                foot: geometry.coverFoot ?? side,
+                progress: morph
+            ))
+            .clipShape(RoundedRectangle(cornerRadius: mix(geometry.artworkRadius, endRadius, ease(morph)), style: .continuous))
+            .shadow(color: .black.opacity(0.35 * Double(1 - morph) * lift), radius: 20, y: 14)
             .scaleEffect(scale, anchor: .topLeading)
             .offset(x: rect.minX, y: rect.minY)
             .opacity(fade(morph, from: 0.9, to: 1, out: true))
@@ -237,8 +291,8 @@ private struct PlayerSheetLayer<Content: View, Backdrop: View, Pill: View>: View
         Capsule()
             .fill(.white.opacity(0.5))
             .frame(width: 36, height: 5)
-            .padding(.top, 6)
-            .frame(width: width, height: 30, alignment: .top)
+            .padding(.top, geometry.grabberTop)
+            .frame(width: width, height: geometry.grabberTop + 24, alignment: .top)
             .accessibilityHidden(true)
     }
 

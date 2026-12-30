@@ -17,6 +17,13 @@ final class LibraryShelvesViewModel {
         let shelves = Self.cache(for: view, caching: caching)?.read() ?? LibraryShelves()
         self.shelves = shelves
         formats = shelves.formats
+        lists = shelves.lists
+    }
+
+    /// The lists offered when the library was last on screen, for an iPad's
+    /// sidebar, which may open before it; nil before the first time.
+    static func listsLastOffered() -> [LibraryList]? {
+        cache(for: ShelvesView(), caching: true)?.read()?.lists
     }
 
     private let client: LibraryClient
@@ -36,6 +43,8 @@ final class LibraryShelvesViewModel {
     /// The pills offered, kept from the view without a pill: choosing one must
     /// not take the others away.
     private(set) var formats: [BookFormat] = []
+    /// The whole library's lists, whatever pill is chosen: the sidebar's.
+    private(set) var lists: [LibraryList]
 
     /// The server has answered once: coming back to the tab asks nothing.
     private var loaded = false
@@ -86,7 +95,10 @@ final class LibraryShelvesViewModel {
             withAnimation(shelves.isEmpty ? nil : .smooth) {
                 shelves = fetched
                 shownView = asked
-                if asked.format == nil { formats = fetched.formats }
+                if asked.format == nil {
+                    formats = fetched.formats
+                    lists = fetched.lists
+                }
                 // A pill chosen on a launch whose first answer was narrowed
                 // still offers what the server says the library holds.
                 if formats.isEmpty { formats = fetched.formats }

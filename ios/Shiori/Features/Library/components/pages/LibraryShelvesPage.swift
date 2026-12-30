@@ -39,6 +39,11 @@ struct LibraryShelvesPage: View {
     let isLoading: Bool
     let errorMessage: String?
     let onAction: (LibraryShelvesAction) -> Void
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// An iPad's sidebar holds the lists: the page does not say them twice. A
+    /// narrow window has no sidebar, and draws them as a phone does.
+    private var showsLists: Bool { !shelves.isEmpty && !TabSelection.standAtTop(in: sizeClass) }
 
     var body: some View {
         ScrollView {
@@ -71,21 +76,18 @@ struct LibraryShelvesPage: View {
     // MARK: - Header
 
     @ViewBuilder private var header: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if !shelves.isEmpty {
-                // Every list is offered, as on a friend's page: an empty one
-                // says so. The narrators wait for an audiobook.
-                LibraryLinkRows(
-                    showsNarrators: !shelves.narrators.isEmpty,
-                    showsInfluencers: shelves.showsInfluencers,
-                    onAction: onAction
-                )
-            }
-            if formats.count > 1 {
-                FilterPills(
-                    pills: formats.map { FilterPills.Pill(id: $0.rawValue, label: $0.shelfLabel) },
-                    selected: selectedFormat?.rawValue
-                ) { id in onAction(.selectFormat(id.flatMap(BookFormat.init(rawValue:)))) }
+        // Neither on an iPad whose books are all of one format: no gap either.
+        if showsLists || formats.count > 1 || !TabSelection.standAtTop(in: sizeClass) {
+            VStack(alignment: .leading, spacing: 16) {
+                if showsLists {
+                    LibraryLinkRows(lists: shelves.lists, onAction: onAction)
+                }
+                if formats.count > 1 {
+                    FilterPills(
+                        pills: formats.map { FilterPills.Pill(id: $0.rawValue, label: $0.shelfLabel) },
+                        selected: selectedFormat?.rawValue
+                    ) { id in onAction(.selectFormat(id.flatMap(BookFormat.init(rawValue:)))) }
+                }
             }
         }
     }

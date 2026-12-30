@@ -219,6 +219,21 @@ window, where it takes the phone's layout once the width is compact.
   - an opening page, a form or a wide button outside a sheet: `readableColumn()`.
 - **A page that names itself uses `blankBarTitle()`**, never an empty `.principal` item: the iPad
   keeps its tabs in the middle of the bar, and the item would open a second, blank row.
+- **The tabs open into a sidebar** (`SidebarStyle`, `.sidebarAdaptable`): the four tabs, the library's
+  lists under « Rayons » (`SidebarLists`), the account at the foot. The bar keeps the same four tabs
+  whatever is open. Nothing is said twice: the library page draws its lists' rows, and a page its
+  avatar, only where the sidebar does not. Names, symbols and order come from `LibraryList`, what is
+  offered from `LibraryShelves.lists`, for the phone's rows and the sidebar alike. A list is a row, never a tab: it opens inside the library, with its Back. As a tab
+  of a `TabSection`, the system adds the section to the bar once one is chosen, whatever its default
+  visibility. A row of the app's own closes the sidebar itself (`SidebarHandle`). The selected tab is a
+  plate of the tint under white words, so the tabs take a grey one in the dark and `TabPage` gives the
+  pages theirs back. A narrow window has no sidebar.
+- **The title playing floats in a capsule** (`PlayerCapsule`), centred in what the sidebar leaves of the
+  page and level with the plus, never in the system's slot, which spans the screen. `TabPage` floats
+  it over each tab.
+- **The open player draws its cover from edge to edge** (`PlayerCoverBleed`), melting at its foot into
+  its own blur where the title and the controls stand. A page too short to show most of the cover
+  keeps the centred column.
 - **Adding a book is a large plus in the bottom trailing corner** (`FloatingAddButton`, over every tab),
   never an entry of the bar at the top. Pages keep room at their foot for it (`TabPage`), and what else
   floats in that corner, a cover put away, stands above it. Its sheet grows out of the button and

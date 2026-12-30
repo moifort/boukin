@@ -81,6 +81,8 @@ struct ContentView: View {
     @State private var lastContentTab: TabSelection = Self.openingTab
     /// The Library view the dashboard asked for, handed to the Library tab.
     @State private var libraryMode: LibraryRequest?
+    /// What an iPad's sidebar offers under the tabs, as the library says it.
+    @State private var libraryLists = LibraryShelves().lists
     /// The same for the Library tab's series shelf.
     @State private var seriesMode: SeriesRequest?
     /// The friend a Découvrir pill asked for, handed to the Amis tab.
@@ -113,7 +115,6 @@ struct ContentView: View {
     /// The Audible player: one for the whole app, so the title plays on
     /// whatever tab is open.
     @State private var player = Self.isShowcase ? Self.showcasePlayer : WidgetPlayback.player()
-    @State private var showPlayer = false
     /// The book the player's three dots asked for, pushed on the tab in front
     /// once the player has closed.
     @State private var pendingPlayerBook: String?
@@ -126,10 +127,7 @@ struct ContentView: View {
     @State private var pages = Self.openingPages
     /// A scan or a book page shrinks into its floating cover, and grows out of it.
     @Namespace private var floatZoom
-    /// Where the pill sits over the tab bar, in the window: the player grows
-    /// out of it and goes back into it.
-    @State private var playerPillFrame: CGRect = .zero
-    /// Whether that pill has slid into the folded bar.
+    /// Where the player's pill sits, and whether the player is open over it.
     @State private var pillPlacement = PlayerPillPlacement()
 
     /// The shelf import's opening step, boxed so a cover can be keyed on it.
@@ -182,14 +180,15 @@ struct ContentView: View {
             .onChange(of: widgetRoute, initial: true) { _, route in
                 guard let route else { return }
                 widgetRoute = nil
-                showPlayer = false
+                pendingPlayerBook = nil
+                pillPlacement.isPlayerOpen = false
                 pages.putAwayOpen()
                 switch route.destination {
                 case .pile:
                     libraryMode = LibraryRequest(filter: .status(.toRead))
                     selectedTab = .library
                 case .audio where player.title != nil:
-                    showPlayer = true
+                    pillPlacement.isPlayerOpen = true
                 default:
                     selectedTab = .home
                     homeRoute = route
@@ -286,7 +285,8 @@ struct ContentView: View {
 
     private func openHomeFromAlert() {
         guard let route = PushRegistrar.shared.takePendingHomeRoute() else { return }
-        showPlayer = false
+        pendingPlayerBook = nil
+        pillPlacement.isPlayerOpen = false
         pages.putAwayOpen()
         selectedTab = .home
         homeRoute = route
@@ -405,7 +405,11 @@ struct ContentView: View {
     private static var showcasePlayer: AudiblePlayer {
         let player = AudiblePlayer()
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-showcase-playing") { player.showcase(.preview) }
+        if ProcessInfo.processInfo.arguments.contains("-showcase-playing") {
+            var title = ListeningTitle.preview
+            title.bookID = Showcase.books.first { $0.title == title.title && $0.format == .audiobook }?.id
+            player.showcase(title)
+        }
         #endif
         return player
     }
@@ -486,7 +490,8 @@ struct ContentView: View {
                 LibraryTab(
                     onAdd: { showAddSheet = true },
                     libraryRequest: $libraryMode,
-                    seriesRequest: $seriesMode
+                    seriesRequest: $seriesMode,
+                    onLists: { libraryLists = $0 }
                 )
                 .modifier(TabPage(tab: .library))
             }
@@ -515,21 +520,22 @@ struct ContentView: View {
             }
             .hidden(TabSelection.addFloats(in: sizeClass))
         }
+        .modifier(SidebarStyle(placement: pillPlacement, lists: $libraryLists, onOpen: open))
         // The bar folds away while a page scrolls down and comes back on the
         // way up, as in Vinarium.
         .tabBarMinimizeBehavior(.onScrollDown)
         // The title playing floats over the bar, and slides between the active
         // tab and the scan button when the bar folds away, as in Music.
         .modifier(PlayerAccessorySlot(player: player, placement: pillPlacement) {
-            PlayerAccessoryScreen(onOpen: { showPlayer = true })
+            PlayerAccessoryScreen(onOpen: { pillPlacement.isPlayerOpen = true })
                 // Under the player while it is open, so the sheet lands on
                 // it when it shrinks back.
-                .opacity(showPlayer ? 0 : 1)
+                .opacity(pillPlacement.isPlayerOpen ? 0 : 1)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                    playerPillFrame = $0
+                    pillPlacement.frame = $0
                 }
         })
-        .modifier(AddCorner(player: player, pillPlacement: pillPlacement, zoom: floatZoom, isAdding: showAddSheet) {
+        .modifier(AddCorner(zoom: floatZoom, isAdding: showAddSheet) {
             showAddSheet = true
         })
         // Under the player while it is open.
@@ -546,14 +552,20 @@ struct ContentView: View {
         // Not a system sheet: pulled down, the player follows the thumb whole,
         // then goes back into its pill, as in Music.
         .overlay {
-            if showPlayer {
-                PlayerSheet(pillFrame: playerPillFrame, coverURL: player.title?.coverURL, onClosed: closePlayer) {
+            if pillPlacement.isPlayerOpen {
+                PlayerSheet(pillFrame: pillPlacement.frame, coverURL: player.title?.coverURL, onClosed: closePlayer) {
                     PlayerScreen(onOpenBook: { pendingPlayerBook = $0 })
                 } backdrop: {
                     PlayerBackdrop(coverURL: player.title?.coverURL)
                 } pill: {
-                    PlayerAccessoryScreen(onOpen: {})
-                        .glassEffect(.regular, in: .capsule)
+                    Group {
+                        if PlayerPillPlacement.floats(in: sizeClass) {
+                            PlayerCapsuleScreen(onOpen: {}, onOpenBook: { _ in })
+                        } else {
+                            PlayerAccessoryScreen(onOpen: {})
+                        }
+                    }
+                    .glassEffect(.regular, in: .capsule)
                 }
                 .environment(player)
             }
@@ -562,6 +574,7 @@ struct ContentView: View {
         // whatever tab is open; raised further over the player's pill.
         .modifier(AIImportPill(player: player, pillPlacement: pillPlacement))
         .environment(\.playerBookRoute, playerBookRoute)
+        .environment(\.playerPillPlacement, pillPlacement)
         .environment(\.activeTab, selectedTab)
         // « Signaler une erreur » sends for real once inside the app.
         .environment(\.dataReporter, .live)
@@ -572,7 +585,7 @@ struct ContentView: View {
     /// The player gone back into its pill: the book its three dots asked for
     /// opens on the tab in front.
     private func closePlayer() {
-        showPlayer = false
+        pillPlacement.isPlayerOpen = false
         if let bookID = pendingPlayerBook {
             playerBookRoute.open(bookID, on: selectedTab)
         }
@@ -716,13 +729,66 @@ private struct LightBarEdge: ViewModifier {
     }
 }
 
+/// On an iPad, the tabs open into a sidebar, as Music's do: the four tabs, the
+/// library's lists under them, the reader at the foot. A list is a row, never a
+/// tab: it opens inside the library, whose Back leads out of it, as in Photos.
+/// As tabs of a section, the system adds that section to the bar as soon as one
+/// is chosen, and pushes « Amis » out of it. A phone keeps its bar, and so does
+/// the unfolded Duo.
+private struct SidebarStyle: ViewModifier {
+    let placement: PlayerPillPlacement
+    @Binding var lists: [LibraryList]
+    let onOpen: (LibraryDestination) -> Void
+    @State private var sidebar = SidebarHandle()
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private static let plate = Color(UIColor { UIColor(white: $0.userInterfaceStyle == .dark ? 0.45 : 0, alpha: 1) })
+
+    func body(content: Content) -> some View {
+        // Never switches while the app runs: an iPad stays one.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            content
+                .tabViewStyle(.sidebarAdaptable)
+                // The selected row is a plate of the tint under white words: the
+                // app's own tint is white in the dark. The pages take it back
+                // (`TabPage`).
+                .tint(TabSelection.standAtTop(in: sizeClass) ? Self.plate : .accentColor)
+                .tabViewSidebarFooter {
+                    SidebarLists(lists: lists) {
+                        onOpen($0.destination)
+                        sidebar.closeOverPage()
+                    }
+                    .reaches(sidebar)
+                }
+                // The sidebar may open before the library: it takes the lists
+                // offered last or, the very first time, asks for them.
+                .task {
+                    if let last = LibraryShelvesViewModel.listsLastOffered() {
+                        lists = last
+                    } else if let shelves = try? await LibraryClient.live.shelves(ShelvesView()) {
+                        lists = shelves.lists
+                    }
+                }
+                .tabViewSidebarBottomBar {
+                    SidebarSettingsButton()
+                        .tint(.accentColor)
+                        // Told from its foot: the system says nowhere how far
+                        // the sidebar comes over the page.
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: {
+                            placement.sidebarEdge = max(0, $0)
+                        }
+                        .onDisappear { placement.sidebarEdge = 0 }
+                }
+        } else {
+            content
+        }
+    }
+}
+
 /// The large plus in an iPad's corner, over every tab, where the bar holds no
-/// entry to add a book. It rises over the player's pill, which spans the
-/// screen, and comes back down with it. It leaves while something is typed on a
-/// page, whose field and its send button may stand in that corner.
+/// entry to add a book. It leaves while something is typed on a page, whose
+/// field and its send button may stand in that corner.
 struct AddCorner: ViewModifier {
-    var player: AudiblePlayer?
-    var pillPlacement: PlayerPillPlacement?
     /// Where the add sheet finds the button it grows out of.
     var zoom: Namespace.ID?
     /// While the add sheet is open, its own title field leaves the button where
@@ -732,26 +798,17 @@ struct AddCorner: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var isTyping = false
 
-    /// The player's pill and the air over it.
-    static let pillRoom: CGFloat = 72
-
-    private var lift: CGFloat {
-        guard let player, pillPlacement?.isOverBar(of: player) == true else { return 0 }
-        return Self.pillRoom
-    }
-
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottomTrailing) {
             ZStack {
                 if TabSelection.addFloats(in: sizeClass), !isTyping {
                     FloatingAddButton(zoom: zoom, action: onAdd)
                         .padding(.trailing, FloatingAddButton.margin)
-                        .padding(.bottom, FloatingAddButton.footMargin + lift)
+                        .padding(.bottom, FloatingAddButton.footMargin)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
             .animation(.smooth, value: sizeClass)
-            .animation(.smooth, value: lift)
             .animation(.smooth, value: isTyping)
             .ignoresSafeArea(.keyboard)
         }
@@ -760,7 +817,7 @@ struct AddCorner: ViewModifier {
 
     /// Whether a field takes or leaves the typing, one line or several. The
     /// keyboard's own notices say nothing with a physical one attached.
-    private static var typing: some Publisher<Bool, Never> {
+    static var typing: some Publisher<Bool, Never> {
         let center = NotificationCenter.default
         return Publishers.Merge4(
             center.publisher(for: UITextField.textDidBeginEditingNotification).map { _ in true },
@@ -787,7 +844,7 @@ private struct GrownOutOfAdd: ViewModifier {
 }
 
 /// What every tab's pages are given: the tab they live under, and room at
-/// their foot for the large plus floating over them.
+/// their foot for the large plus and the player's capsule floating over them.
 struct TabPage: ViewModifier {
     let tab: TabSelection
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -795,6 +852,8 @@ struct TabPage: ViewModifier {
     func body(content: Content) -> some View {
         content
             .safeAreaPadding(.bottom, TabSelection.addFloats(in: sizeClass) ? FloatingAddButton.clearance : 0)
+            .modifier(PlayerCapsuleFloat())
+            .tint(.accentColor)
             .environment(\.hostTab, tab)
     }
 }
@@ -817,11 +876,8 @@ private struct ArrivalFloat: ViewModifier {
     /// the covers come down with it when the bar folds. Over the large plus
     /// where an iPad draws it.
     private var bottomPadding: CGFloat {
-        let isOverPill = pillPlacement.isOverBar(of: player)
-        if TabSelection.addFloats(in: sizeClass) {
-            return FloatingAddButton.clearance + 16 + (isOverPill ? AddCorner.pillRoom : 0)
-        }
-        return isOverPill ? 126 : 61
+        if TabSelection.addFloats(in: sizeClass) { return FloatingAddButton.clearance + 16 }
+        return pillPlacement.isOverBar(of: player) ? 126 : 61
     }
 
     /// What just landed in front, then the reviews and the book pages waiting
@@ -965,8 +1021,11 @@ private struct AIImportPill: ViewModifier {
     let player: AudiblePlayer
     let pillPlacement: PlayerPillPlacement
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     private var bottomPadding: CGFloat {
-        pillPlacement.isOverBar(of: player) ? 120 : 64
+        if player.title != nil, PlayerPillPlacement.floats(in: sizeClass) { return FloatingAddButton.clearance + 12 }
+        return pillPlacement.isOverBar(of: player) ? 120 : 64
     }
 
     func body(content: Content) -> some View {

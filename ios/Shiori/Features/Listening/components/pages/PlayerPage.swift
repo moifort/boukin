@@ -23,6 +23,10 @@ enum PlayerAction {
 /// shrinks with the finger (the cover to a banner, the controls smaller, the
 /// sleep timer gone) and the audiobooks that follow this one rise in its
 /// place, each played with a touch.
+///
+/// On an iPad's whole screen the cover is the page: from edge to edge under the
+/// status bar, melting at its foot into its own blur, where the title and the
+/// controls stand (`PlayerCoverBleed`).
 struct PlayerPage: View {
     struct Item: Hashable {
         let title: String
@@ -62,6 +66,7 @@ struct PlayerPage: View {
     /// set, one less each time it is turned off.
     @State private var moonTurns: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// The queue as it stands under a finger dragging one of its titles.
     @State private var arranged: [ListeningQueueEntry] = []
     /// The title the finger holds by its grip.
@@ -85,6 +90,10 @@ struct PlayerPage: View {
     private static let sideMargin: CGFloat = 32
     /// The widest the player is drawn.
     private static let columnWidth: CGFloat = 600
+    /// The widest under a cover drawn from edge to edge.
+    private static let bleedColumnWidth: CGFloat = 820
+    /// The controls under such a cover, kept within one hand's reach.
+    private static let bleedControlsWidth: CGFloat = 460
     /// How close to an edge of the list the finger scrolls it.
     private static let autoScrollZone: CGFloat = 70
 
@@ -102,17 +111,29 @@ struct PlayerPage: View {
     var body: some View {
         GeometryReader { proxy in
             // A column on a wide screen: the controls stay under one hand.
-            let column = min(proxy.size.width, Self.columnWidth)
+            let foot = Self.coverFoot(in: proxy.size, hasCover: item.coverURL != nil, sizeClass: sizeClass)
+            let bleeds = foot != nil
+            let column = bleeds
+                ? min(proxy.size.width * 0.9, Self.bleedColumnWidth)
+                : min(proxy.size.width, Self.columnWidth)
             let width = column - 2 * Self.sideMargin
             let progress = queueProgress
-            let full = QueueRevealLayout.artworkSize(in: CGSize(width: width, height: proxy.size.height))
+            let full = bleeds
+                ? proxy.size.width
+                : QueueRevealLayout.artworkSize(in: CGSize(width: width, height: proxy.size.height))
             let scale = mix(1, QueueRevealLayout.bannerArtwork / full, progress)
             // The handle travels from the foot of the page to under the
             // controls: the finger and the handle move together.
             let travel = max(240, proxy.size.height - 330)
-            QueueRevealLayout(progress: progress) {
-                PlayerArtwork(url: item.coverURL, size: full, cornerRadius: mix(12, 8, progress) / scale)
-                    .shadow(color: .black.opacity(0.45), radius: mix(25, 10, progress) / scale, y: mix(22, 8, progress) / scale)
+            QueueRevealLayout(progress: progress, bleed: bleeds ? full : nil) {
+                PlayerArtwork(url: item.coverURL, size: full, cornerRadius: mix(bleeds ? 0 : 12, 8, progress) / scale)
+                    .modifier(PlayerCoverBleed(
+                        url: bleeds ? item.coverURL : nil,
+                        side: full,
+                        foot: foot ?? full,
+                        progress: progress
+                    ))
+                    .shadow(color: .black.opacity(bleeds ? 0.45 * progress : 0.45), radius: mix(25, 10, progress) / scale, y: mix(22, 8, progress) / scale)
                     // Where it shows, for the sheet to fly it into the pill.
                     .background {
                         GeometryReader { cover in
@@ -129,6 +150,8 @@ struct PlayerPage: View {
                     .accessibilityHidden(progress < 0.5)
                 chapterBar
                 controls
+                    .frame(maxWidth: bleeds ? Self.bleedControlsWidth : .infinity)
+                    .frame(maxWidth: .infinity)
                     .scaleEffect(mix(1, QueueRevealLayout.controlsScale, progress), anchor: .top)
                 VStack(spacing: 22) {
                     if item.failure != nil {
@@ -174,6 +197,16 @@ struct PlayerPage: View {
         .background { backdrop }
         // Dark in both schemes: over the cover backdrop, the player is immersive.
         .environment(\.colorScheme, .dark)
+    }
+
+    /// Where the title starts over a cover that spans the page: on an iPad's
+    /// whole screen, where the page is tall enough to show most of it over the
+    /// controls. Nil where the cover is set in the page. The sheet asks it too:
+    /// it covers the status bar only for such a cover.
+    static func coverFoot(in size: CGSize, hasCover: Bool, sizeClass: UserInterfaceSizeClass?) -> CGFloat? {
+        let foot = size.height - QueueRevealLayout.roomUnderHeading
+        guard hasCover, TabSelection.standAtTop(in: sizeClass), foot >= size.width * 0.8 else { return nil }
+        return foot
     }
 
     // MARK: - Pulling the queue
@@ -841,6 +874,9 @@ struct PlayerBackdrop: View {
 /// timer, the handle at the foot, the queue's header, the queue's list.
 private struct QueueRevealLayout: Layout {
     var progress: CGFloat
+    /// The cover's side when it spans the page, wider than the column: it then
+    /// starts at the page's very top, and the parts under it hang from the foot.
+    var bleed: CGFloat?
 
     var animatableData: CGFloat {
         get { progress }
@@ -864,6 +900,8 @@ private struct QueueRevealLayout: Layout {
     /// The cover's top margin, the heading, the bar, the controls, the sleep
     /// timer, a failure's line and the handle.
     private static let roomUnderCover: CGFloat = 540
+    /// From the heading's top to the page's foot, under a cover that spans it.
+    static let roomUnderHeading: CGFloat = 420
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -885,33 +923,41 @@ private struct QueueRevealLayout: Layout {
         }
 
         let width = bounds.width
-        let full = Self.artworkSize(in: bounds.size)
+        let full = bleed ?? Self.artworkSize(in: bounds.size)
         let small = Self.bannerArtwork
         let headingHeight = height(1, width: width)
         let bannerHeight = height(2, width: width - small - 14)
         let barHeight = height(3, width: width)
         let controlsHeight = height(4, width: width)
+        let sleepHeight = height(5, width: width)
         let headerHeight = height(7, width: width)
 
         // The whole player.
-        let foldedCover: CGFloat = 48
+        let foldedCover: CGFloat = bleed == nil ? 48 : 0
         let foldedHandle = bounds.height - Self.handleHeight
+        // Under a cover that spans the page, large text or a failure's line
+        // climbs over it rather than down onto the handle.
+        let underHeading = headingHeight + 22 + barHeight + 26 + controlsHeight + 26 + sleepHeight + 12
+        let foldedHeading = bleed == nil
+            ? foldedCover + full + 30
+            : min(bounds.height - Self.roomUnderHeading, foldedHandle - underHeading)
         // The queue pulled up.
-        let openCover: CGFloat = 40
+        // Clear of the status bar and the grabber where the page starts under them.
+        let openCover: CGFloat = bleed == nil ? 40 : 72
         let openBar = openCover + small + 30
         let openControls = openBar + barHeight + 14
         let openHeader = openControls + controlsHeight * Self.controlsScale + 10
 
-        // Every part hangs from the one above it, so nothing crosses on the
-        // way: the heading's room closes as it fades.
+        // Every part under the cover hangs from the one above it, so nothing
+        // crosses on the way: the heading's room closes as it fades.
         let coverSide = mix(full, small)
         let coverY = mix(foldedCover, openCover)
-        let coverBottom = coverY + coverSide
         place(0, x: mix((width - full) / 2, 0), y: coverY, width: full, height: full)
-        place(1, y: coverBottom + 30, width: width)
+        let headingY = mix(foldedHeading, openCover + small + 30)
+        place(1, y: headingY, width: width)
         let bannerLeft = coverSide + 14
         place(2, x: bannerLeft, y: coverY + (coverSide - bannerHeight) / 2, width: max(0, width - bannerLeft))
-        let barY = coverBottom + mix(30 + headingHeight + 22, 30)
+        let barY = headingY + mix(headingHeight + 22, 0)
         place(3, y: barY, width: width)
         let controlsY = barY + barHeight + mix(26, 14)
         place(4, y: controlsY, width: width)
@@ -922,6 +968,61 @@ private struct QueueRevealLayout: Layout {
         place(7, y: handleY, width: width)
         let listY = handleY + headerHeight + 10
         place(8, y: listY, width: width, height: max(0, bounds.height - listY))
+    }
+}
+
+/// A cover from edge to edge: its foot melts into its own blur, then into the
+/// player's ground, by where the heading starts. Baked once like every melt.
+/// It comes back whole as the queue shrinks it to a banner.
+struct PlayerCoverBleed: ViewModifier {
+    /// Nil leaves the cover as it is.
+    let url: URL?
+    let side: CGFloat
+    /// Where the heading starts, from the cover's top.
+    let foot: CGFloat
+    var progress: CGFloat = 0
+
+    /// How far over the heading the cover starts to melt.
+    private static let melting: CGFloat = 190
+
+    /// Never past the cover's own foot, which a tall window leaves over the heading.
+    private var end: CGFloat { min(foot, side) }
+
+    func body(content: Content) -> some View {
+        if let url {
+            content
+                .overlay {
+                    CoverEffectImage(url: url, effect: melt) { Color.clear }
+                        .frame(width: side, height: side)
+                        .clipped()
+                        .opacity(Double(max(0, 1 - progress * 3)))
+                        .allowsHitTesting(false)
+                }
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .black, location: min(1, (end - 70) / side)),
+                            .init(color: .black.opacity(Double(min(1, progress * 3))), location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+        } else {
+            content
+        }
+    }
+
+    private var melt: CoverEffect {
+        .melt(
+            width: Int(side / 2),
+            height: Int(side / 2),
+            blur: 16,
+            fadeStart: Double(max(0, end - Self.melting) / side),
+            fadeEnd: Double(max(0, end - 20) / side),
+            dimming: 0.15
+        )
     }
 }
 

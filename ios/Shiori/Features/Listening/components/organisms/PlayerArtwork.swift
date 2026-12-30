@@ -15,7 +15,7 @@ struct PlayerArtwork: View {
         Group {
             if let url {
                 CoverImage(url: url) { placeholder } fallback: { placeholder }
-                    .environment(\.coverMaxPixelSize, CoverImages.bucketedPixelSize(points: size, scale: displayScale))
+                    .environment(\.coverMaxPixelSize, maxPixelSize)
             } else {
                 placeholder
             }
@@ -23,6 +23,11 @@ struct PlayerArtwork: View {
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: isRound ? size / 2 : cornerRadius, style: .continuous))
         .accessibilityHidden(true)
+    }
+
+    /// Whole past the largest bucket: an iPad draws it across the screen.
+    private var maxPixelSize: Int? {
+        size * displayScale > 1080 ? nil : CoverImages.bucketedPixelSize(points: size, scale: displayScale)
     }
 
     private var placeholder: some View {

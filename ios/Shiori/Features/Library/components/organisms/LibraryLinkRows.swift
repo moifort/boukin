@@ -3,57 +3,36 @@ import SwiftUI
 /// The rows that open the library's lists, as Music and TV draw their
 /// library rows: a plain symbol, the title, a chevron, and a hairline under
 /// the title. They sit between the bar's title and the format pills, which
-/// narrow them too. A list with nothing in it offers no row, but for the
-/// wishlist, whose empty page says how to fill it.
+/// narrow them too.
 struct LibraryLinkRows: View {
-    var showsSeries = true
-    var showsAuthors = true
-    var showsNarrators = true
-    var showsInfluencers = false
-    var showsPile = true
+    let lists: [LibraryList]
     let onAction: (LibraryShelvesAction) -> Void
 
     var body: some View {
         LinkRowGrid {
-            LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) {
-                onAction(.openShelf(.all))
+            ForEach(lists) { list in
+                LibraryLinkRow(image: list.image, title: list.title) { onAction(action(of: list)) }
+                    .accessibilityIdentifier(identifier(of: list))
             }
-            .accessibilityIdentifier("library-all-books")
-            if showsSeries {
-                LibraryLinkRow(symbol: "square.stack", title: String(localized: "Séries")) {
-                    onAction(.openSeriesShelf)
-                }
-            }
-            if showsAuthors {
-                // The app's own quill (`Assets.xcassets/author`), drawn for the
-                // author everywhere the app names one.
-                LibraryLinkRow(image: Image("author"), title: String(localized: "Auteurs")) {
-                    onAction(.openAuthors)
-                }
-            }
-            if showsNarrators {
-                LibraryLinkRow(symbol: "music.mic", title: String(localized: "Narrateurs")) {
-                    onAction(.openNarrators)
-                }
-            }
-            if showsInfluencers {
-                LibraryLinkRow(symbol: "megaphone", title: String(localized: "Influenceurs")) {
-                    onAction(.openInfluencers)
-                }
-            }
-            if showsPile {
-                LibraryLinkRow(symbol: "books.vertical", title: BookShelf.toRead.title) {
-                    onAction(.openShelf(.toRead))
-                }
-                .accessibilityIdentifier("library-pile")
-            }
-            // Always offered: an empty wishlist says how to fill it.
-            LibraryLinkRow(symbol: "bookmark", title: String(localized: "Liste d'envies")) {
-                onAction(.openWishlist)
-            }
-            .accessibilityIdentifier("library-wishlist")
         }
         .padding(.horizontal, 20)
+    }
+
+    private func action(of list: LibraryList) -> LibraryShelvesAction {
+        switch list {
+        case .books: .openShelf(.all)
+        case .series: .openSeriesShelf
+        case .authors: .openAuthors
+        case .narrators: .openNarrators
+        case .influencers: .openInfluencers
+        case .pile: .openShelf(.toRead)
+        case .wishlist: .openWishlist
+        }
+    }
+
+    /// The end-to-end suites find the rows by these.
+    private func identifier(of list: LibraryList) -> String {
+        list == .books ? "library-all-books" : "library-\(list)"
     }
 }
 
@@ -100,7 +79,7 @@ struct LibraryLinkRow: View {
 }
 
 #Preview {
-    LibraryLinkRows(showsInfluencers: true) { _ in }
+    LibraryLinkRows(lists: LibraryList.allCases) { _ in }
         .padding(.vertical)
         .background(.black)
         .environment(\.colorScheme, .dark)

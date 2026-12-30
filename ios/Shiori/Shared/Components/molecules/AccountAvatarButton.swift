@@ -8,6 +8,10 @@ struct AccountAvatarButton: View {
     let avatar: AccountAvatar
     let firstName: String?
     let action: () -> Void
+    @Environment(\.playerPillPlacement) private var placement
+
+    /// An iPad's open sidebar holds the account at its foot: once is enough.
+    private var isInSidebar: Bool { (placement?.sidebarEdge ?? 0) > 0 }
 
     var body: some View {
         Button(action: action) {
@@ -17,6 +21,9 @@ struct AccountAvatarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Réglages")
+        .opacity(isInSidebar ? 0 : 1)
+        .accessibilityHidden(isInSidebar)
+        .animation(.smooth, value: isInSidebar)
     }
 }
 

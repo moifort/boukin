@@ -7,8 +7,9 @@ struct LibraryTab: View {
     let onAdd: () -> Void
     @Binding var libraryRequest: LibraryRequest?
     @Binding var seriesRequest: SeriesRequest?
+    let onLists: ([LibraryList]) -> Void
 
     var body: some View {
-        LibraryShelvesScreen(request: $libraryRequest, seriesRequest: $seriesRequest)
+        LibraryShelvesScreen(request: $libraryRequest, seriesRequest: $seriesRequest, onLists: onLists)
     }
 }

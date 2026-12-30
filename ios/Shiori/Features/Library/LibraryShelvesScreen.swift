@@ -11,6 +11,8 @@ struct LibraryShelvesScreen: View {
     var request: Binding<LibraryRequest?>?
     /// The same for the series: the home's "Séries en cours".
     var seriesRequest: Binding<SeriesRequest?>?
+    /// Told the lists the whole library offers: an iPad's sidebar draws them.
+    var onLists: (([LibraryList]) -> Void)?
     var client: LibraryClient = .live
 
     @State private var viewModel: LibraryShelvesViewModel
@@ -26,10 +28,12 @@ struct LibraryShelvesScreen: View {
     init(
         request: Binding<LibraryRequest?>? = nil,
         seriesRequest: Binding<SeriesRequest?>? = nil,
+        onLists: (([LibraryList]) -> Void)? = nil,
         client: LibraryClient = .live
     ) {
         self.request = request
         self.seriesRequest = seriesRequest
+        self.onLists = onLists
         self.client = client
         _viewModel = State(initialValue: LibraryShelvesViewModel(client: client))
     }
@@ -42,6 +46,7 @@ struct LibraryShelvesScreen: View {
             LibraryDestinationScreen(destination: opened, client: client)
         }
         .id(visit)
+        .onChange(of: viewModel.lists, initial: true) { onLists?(viewModel.lists) }
         .onChange(of: request?.wrappedValue, initial: true) { takeRequest() }
         .onChange(of: seriesRequest?.wrappedValue, initial: true) { takeSeriesRequest() }
     }
