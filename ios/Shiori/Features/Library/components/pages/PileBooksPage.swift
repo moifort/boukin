@@ -10,8 +10,8 @@ enum PileBooksAction {
     case refresh
 }
 
-/// The pile's "Livres", as the wish list's: the covers alone, five by row,
-/// edge to edge, under the month each was added in. A cover says at its foot
+/// The pile's "Livres", as the wish list's: the covers alone, as many to
+/// a row (`CoverGridSize`), edge to edge, under the month each was added in. A cover says at its foot
 /// where it came from, as a wish does — never a date, which the months
 /// already give. The pills narrow it to a genre, the
 /// toolbar's menu to one reason: the pile's sections, "À finir" to "Nouveaux
@@ -26,7 +26,7 @@ struct PileBooksPage: View {
     var errorMessage: String?
     let onAction: (PileBooksAction) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 5)
+    @Environment(\.coverGridSize) private var gridSize
 
     var body: some View {
         ScrollView {
@@ -46,7 +46,7 @@ struct PileBooksPage: View {
                         .padding(.bottom, 8)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
-                    LazyVGrid(columns: columns, spacing: 2) {
+                    LazyVGrid(columns: gridSize.gridItems, spacing: 2) {
                         ForEach(month.entries) { entry in
                             Button { onAction(.openBook(entry.book)) } label: { cell(entry.book, entry.footCaption) }
                                 .buttonStyle(.plain)

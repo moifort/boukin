@@ -704,6 +704,12 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   **Every new or changed screen is captured in both schemes** (`-showcase-appearance light`
   and `dark`) before it is shown for validation, and gets a showcase screen if it has none.
 
+- **A grid of covers takes its columns from the reader's choice**: `gridItems` of
+  `@Environment(\.coverGridSize)` (`CoverGridSize`, « Taille des grilles » in the settings, set once
+  by `AuthRoot`), never a count of its own; its covers' feet grow with it. The rails, the series'
+  cards and the genres' tiles keep their size. `-- -cover-grid-size large` captures a screen at
+  another size.
+
 ## Localisation
 
 Strings are written in French in Swift and are the catalogue keys (`sourceLanguage: fr`); the

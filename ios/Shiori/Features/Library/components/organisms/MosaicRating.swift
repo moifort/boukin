@@ -35,7 +35,7 @@ struct MosaicRating: View {
     var body: some View {
         if let foot = LibraryMosaicFoot(book) {
             CoverFoot { MosaicFootMark(foot: foot) }
-                // Five stars must hold across a fifth of the screen.
+                // Five stars must hold across the cover, whatever its size.
                 .dynamicTypeSize(...DynamicTypeSize.large)
         }
     }
@@ -44,7 +44,10 @@ struct MosaicRating: View {
 private struct MosaicFootMark: View {
     let foot: LibraryMosaicFoot
 
-    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 10
+    @ScaledMetric(relativeTo: .caption2) private var textSize: CGFloat = 10
+    @Environment(\.coverGridSize) private var gridSize
+    /// Grown with the covers, so the stars keep their share of the width.
+    private var size: CGFloat { textSize * gridSize.footScale }
 
     var body: some View {
         switch foot {

@@ -10,8 +10,8 @@ import SwiftUI
 /// by the same measure. A friend's page shows its last few years instead, and
 /// « Voir plus » unfolds every other.
 ///
-/// A tap anywhere on a year enlarges its covers in place, five to a row across
-/// the width with their heart or stars: too small to aim at before, they open
+/// A tap anywhere on a year enlarges its covers in place, as many to a row as
+/// in « Livres » (`CoverGridSize`), across the width with their heart or stars: too small to aim at before, they open
 /// their book only then. Its figure folds them back, and so does a tap outside
 /// the year (`foldsEnlargedYearOnTap`). One year at a time.
 ///
@@ -31,8 +31,6 @@ struct ReadingYearsGrid: View {
     var shownEnlarged: Int?
 
     static let columns = 9
-    /// The covers to a row of the year enlarged, as in « Livres ».
-    static let enlargedColumns = 5
     /// About the covers a page of years holds before « Voir plus ».
     static let coversPerPage = 80
     /// The covers downloaded ahead of the scroll: a year can hold hundreds, and
@@ -52,6 +50,7 @@ struct ReadingYearsGrid: View {
     /// Where the years stand on the page, whatever its scroll.
     @State private var frame: CGRect = .null
     @Environment(\.enlargedYearPageTap) private var pageTap
+    @Environment(\.coverGridSize) private var gridSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How many of `years` the first `pages` pages hold: a year joins a page
@@ -216,7 +215,7 @@ struct ReadingYearsGrid: View {
     }
 
     private func covers(_ year: ReadingYear, isEnlarged: Bool) -> some View {
-        let columns = isEnlarged ? Self.enlargedColumns : Self.columns
+        let columns = isEnlarged ? gridSize.columns : Self.columns
         let tile = tileWidth(columns: columns, in: isEnlarged ? width : width - 72)
         // Not before the width is known: tiles of no size would all fit on the
         // screen, and a big year would load every cover at once.

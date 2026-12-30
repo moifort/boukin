@@ -52,6 +52,7 @@ struct SettingsHomeScreen: View {
                 switch destination {
                 case .profile: ProfileSettingsScreen(client: client)
                 case .notifications: NotificationSettingsScreen(client: client)
+                case .gridSize: CoverGridSizeScreen()
                 case .changelog: ChangelogScreen(client: client)
                 }
             }
