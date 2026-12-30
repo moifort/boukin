@@ -1,0 +1,20 @@
+# Production smoke test on iOS (< 3 minutes, no friend request, no account B):
+# Signs in the throwaway iOS reader against production Cloud Run and Firestore, completes
+# onboarding, verifies the home screen loads, and deletes the account cleanly.
+appId: ${APP_ID}
+name: Smoke production iOS (création et suppression du lecteur iOS)
+---
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      ACCOUNT: "shiori.e2e.a+ios@gmail.com"
+      NAME: "E2E-iOS"
+- runFlow:
+    when:
+      visible: "Une invitation vous attend"
+    commands:
+      - tapOn: "Plus tard"
+- extendedWaitUntil:
+    visible: "Accueil"
+    timeout: 30000
+- runFlow: ../common/delete-account.yaml
