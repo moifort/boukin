@@ -48,8 +48,13 @@ export const buildServer = async (root: string, folder: string): Promise<{ cache
     output: { dir: staging },
   })
   // Override nitro.config.ts's prod-only externals/treeshake (defu merges arrays in createNitro).
-  nitro.options.externals = { trace: false, external: [/.*/], inline: [] }
-  nitro.options.rollupConfig = { ...nitro.options.rollupConfig, treeshake: false }
+  nitro.options.externals = {
+    ...nitro.options.externals,
+    trace: false,
+    external: [/.*/],
+    inline: [],
+  }
+  if (nitro.options.rollupConfig) nitro.options.rollupConfig.treeshake = false
   await prepare(nitro)
   await copyPublicAssets(nitro)
   await build(nitro)
