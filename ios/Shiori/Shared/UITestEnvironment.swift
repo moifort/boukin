@@ -21,19 +21,22 @@ enum UITestEnvironment {
     private static let password = "e2e-password"
     private static let emulatorDefaultsKey = "uiTestAuthEmulator"
 
-    /// True once `bootstrapIfNeeded()` pointed Firebase Auth at the local emulator
-    /// (via `-uiTestAuthEmulator` launch argument or persisted `UserDefaults` during a
-    /// local Maestro run).
-    private(set) static var isUsingAuthEmulator = false
+    /// The configured local Auth emulator (`host:port`), from `-uiTestAuthEmulator` launch
+    /// argument or persisted `UserDefaults` during a local Maestro run.
+    private static var configuredEmulator: (String, Int)? {
+        let raw = value(for: "-uiTestAuthEmulator")
+            ?? UserDefaults.standard.string(forKey: Self.emulatorDefaultsKey)
+        return raw.flatMap(split)
+    }
+
+    /// True when this run targets the local Auth emulator.
+    static var isUsingAuthEmulator: Bool { configuredEmulator != nil }
 
     /// Called from `ShioriApp.init()` right after `FirebaseApp.configure()`,
     /// before anything touches `Auth.auth()`.
     static func bootstrapIfNeeded() {
-        let emulator = value(for: "-uiTestAuthEmulator")
-            ?? UserDefaults.standard.string(forKey: Self.emulatorDefaultsKey)
-        if let emulator, let (host, port) = split(emulator) {
+        if let (host, port) = configuredEmulator {
             Auth.auth().useEmulator(withHost: host, port: port)
-            isUsingAuthEmulator = true
         }
 
         #if E2E
