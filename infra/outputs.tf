@@ -40,7 +40,7 @@ output "wif_provider" {
 
 
 output "attachments_bucket" {
-  value       = google_storage_bucket.attachments.name
+  value       = google_storage_bucket.attachments_regional.name
   description = "Private bucket holding the cover and avatar photos."
 }
 
