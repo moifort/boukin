@@ -403,4 +403,43 @@ describe('chosen covers index read budget', () => {
     expect(afterWrites.get(freshKey)?.translation?.edition?.title).toBe(BookTitle('Livre frais'))
     expect(afterWrites.get(freshKey)?.descriptions?.fr?.describedFrom).toBe('fresh-book~en')
   })
+
+  test('release-summaries is decoded once for the requests that read it unchanged', async () => {
+    const fake = resetFakeFirestore()
+    const keys = ['One', 'Two'].map((title) => releaseKeyOf(title, 'Author', 'book', 'fr'))
+    for (const [index, k] of keys.entries())
+      fake.seed('releases', k, {
+        key: k,
+        title: `Book ${index}`,
+        author: 'Author',
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: new Date('2026-12-01'),
+        found: { title: `Livre ${index}`, date: '2026-12-15' },
+      })
+    const readAnew = async () => {
+      startFakeRequest()
+      return (await ReleaseQuery.watchSummaries(keys)).get(keys[0])?.found
+    }
+    await readAnew()
+
+    const first = await readAnew()
+    expect(first).toMatchObject({ date: '2026-12-15' })
+    expect(await readAnew()).toBe(first)
+
+    // A look that moves the date shows at once, and leaves what was handed out alone.
+    await ReleaseCommand.saveWatch({
+      key: keys[0],
+      title: BookTitle('Book 0'),
+      author: AuthorName('Author'),
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      checkedAt: new Date('2026-12-20'),
+      found: { title: 'Livre 0', date: '2027-01-08' } as never,
+    })
+    expect(await readAnew()).toMatchObject({ date: '2027-01-08' })
+    expect(first).toMatchObject({ date: '2026-12-15' })
+  })
 })
