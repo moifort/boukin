@@ -9,8 +9,12 @@
  *   series, pile, and wishlist asserted by the Android & iOS journeys.
  * - `scan-cache` entry for `android/e2e/assets/cover.jpg` (`Bel-Ami` by Guy de Maupassant) in
  *   both French and English, so cover-scan flows answer cleanly with zero Gemini calls.
- * - Shared catalogues (`series`, `authors`, `narrators`) referenced by the journeys (including
- *   A Court of Thorns and Roses with an upcoming Tome 7 release date, Beth Brower, Pierre Forest).
+ * - Shared catalogues (`series`, `authors`, `narrators`) and the release watch (`saga-watches`)
+ *   the journeys read: A Court of Thorns and Roses with its announced seventh volume, Zodiac
+ *   Academy, Beth Brower, Pierre Forest; and the described volumes A opens (`releases`).
+ *
+ * What a journey looks for by name is written here under that very name
+ * (`scripts/e2e-seed.unit.test.ts`), and dates that must stay recent or to come follow today's.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,9 +22,23 @@ import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { authorKeyOf } from '~/domain/author/primitives'
+import { releaseDaysOf, watchKeyOf } from '~/domain/discovery/business-rules'
+import type { Author } from '~/domain/author/types'
+import { CoverUrl, Isbn13, Publisher, Subgenre, Synopsis } from '~/domain/book/primitives'
+import type { Book } from '~/domain/book/types'
+import type { SagaWatch } from '~/domain/discovery/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
+import type { Narrator } from '~/domain/narrator/types'
+import { describedFromOf, editionIdentityOf } from '~/domain/release/business-rules'
+import { ReleaseCommand } from '~/domain/release/command'
 import { hashImage } from '~/domain/scan/primitives'
-import { seriesIdOf, seriesKeyOf } from '~/domain/series/primitives'
+import type { CachedScan } from '~/domain/scan/types'
+import { SagaKey, seriesIdOf, seriesKeyOf } from '~/domain/series/primitives'
+import type { Series } from '~/domain/series/types'
+import { AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
+import type { UserProfile } from '~/domain/user/types'
+import type { Wish } from '~/domain/wish/types'
+import { ensureFirebase } from '~/system/firebase'
 import { compositeId } from '~/utils/firestore'
 
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
@@ -28,6 +46,18 @@ if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_
     'Refusing to seed: both FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST must be set.',
   )
 }
+
+/** A stored document as it is written here, its branded values plain: what the server's own type
+ *  would refuse (a field missing or misnamed, an unknown value) does not compile. */
+type Seeded<T> = T extends { __witness__: infer Base }
+  ? Base
+  : T extends Date
+    ? T
+    : T extends readonly (infer Item)[]
+      ? readonly Seeded<Item>[]
+      : T extends object
+        ? { [Key in keyof T]: Seeded<T[Key]> }
+        : T
 
 const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || 'demo-shiori'
 if (getApps().length === 0) initializeApp({ projectId })
@@ -53,20 +83,23 @@ const futureDate = (daysFromNow: number): string => {
 }
 
 const now = new Date()
+const daysAgo = (days: number): Date => new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
 
 // 1. Auth + profile for permanent friend reader E2E-B.
 await upsertAuthUser(B_UID, B_EMAIL, 'Shiori Test B')
+// A has an account and no profile: what a Google account is to the app before its first launch, its
+// name already there for the onboarding to offer. iOS's reader has no name, as with Apple.
+await upsertAuthUser('e2e-a', 'shiori.e2e.a@gmail.com', 'Shiori Test A')
 await db
   .collection('users')
   .doc(B_UID)
   .set({
     userId: B_UID,
     firstName: 'E2E-B',
-    avatar: 'ulysses',
+    avatar: { kind: 'hero', hero: 'ulysses' },
     language: 'fr',
     onboardingCompletedAt: new Date('2025-01-01T10:00:00Z'),
-    libraryVersion: 1,
-  })
+  } satisfies Seeded<UserProfile>)
 
 // 2. Shared series catalogues so series, news, and wishlist flows never hit Gemini.
 const acotarSaga = seriesKeyOf('A Court of Thorns and Roses', 'Sarah J. Maas', 'book')
@@ -79,7 +112,27 @@ const duneIdFr = seriesIdOf(duneSaga, 'fr')
 const threeBodySaga = seriesKeyOf('Le Problème à trois corps', 'Liu Cixin', 'book')
 const threeBodyIdFr = seriesIdOf(threeBodySaga, 'fr')
 
-const seriesDocs = [
+// Two volumes come with the Goodreads import, which names no ISBN: French, the reader's language.
+const zodiacSaga = seriesKeyOf('Zodiac Academy', 'Caroline Peckham', 'book')
+
+const seriesDocs: Seeded<Series>[] = [
+  {
+    id: seriesIdOf(zodiacSaga, 'fr'),
+    saga: zodiacSaga,
+    language: 'fr',
+    name: 'Zodiac Academy',
+    author: 'Caroline Peckham',
+    description: 'Deux jumelles découvrent qu’elles sont les héritières d’un royaume fae.',
+    catalogedAt: now,
+    volumes: [
+      { number: 1, title: 'The Awakening', publishedIn: 2019, kind: 'main' },
+      { number: 2, title: 'Ruthless Fae', publishedIn: 2019, kind: 'main' },
+      { number: 3, title: 'The Reckoning', publishedIn: 2019, kind: 'main' },
+      { number: 4, title: 'Shadow Princess', publishedIn: 2020, kind: 'main' },
+      { number: 5, title: 'Cursed Fates', publishedIn: 2020, kind: 'main' },
+      { number: 6, title: 'Fated Throne', publishedIn: 2020, kind: 'main' },
+    ],
+  },
   {
     id: acotarIdEn,
     saga: acotarSaga,
@@ -133,7 +186,7 @@ const seriesDocs = [
       },
       {
         number: 7,
-        title: 'A Court of Dawn',
+        title: 'A Court of Forgotten Melody',
         publishedIn: Number(acotarUpcoming.slice(0, 4)),
         kind: 'main',
         releases: { en: acotarUpcoming },
@@ -190,8 +243,84 @@ for (const doc of seriesDocs) {
   await db.collection('series').doc(doc.id).set(doc)
 }
 
+// The home's « Prochaines sorties » reads the release watch, never the catalogue above; a series'
+// page looks for one, by a paid call, when it finds none.
+const watchDocs: Omit<Seeded<SagaWatch>, 'key' | 'releaseDays'>[] = [
+  {
+    seriesId: acotarSaga,
+    name: 'A Court of Thorns and Roses',
+    author: 'Sarah J. Maas',
+    language: 'en',
+    checkedAt: now,
+    volumes: [{ number: 7, title: 'A Court of Forgotten Melody', date: acotarUpcoming }],
+  },
+  {
+    seriesId: zodiacSaga,
+    name: 'Zodiac Academy',
+    author: 'Caroline Peckham',
+    language: 'fr',
+    checkedAt: now,
+    volumes: [],
+  },
+]
+for (const watch of watchDocs) {
+  const key = watchKeyOf({ seriesId: SagaKey(watch.seriesId), language: watch.language })
+  await db
+    .collection('saga-watches')
+    .doc(key)
+    .set({ ...watch, key, releaseDays: releaseDaysOf(watch.volumes.map(({ date }) => date)) })
+}
+
+// The volumes A opens without holding them, described: their ISBN is what « Commander » needs, and
+// the scan's stub would describe another book in their place.
+await ensureFirebase()
+for (const { title, isbn13, publishedIn, synopsis } of [
+  {
+    title: 'A Court of Thorns and Roses',
+    isbn13: '9781619634442',
+    publishedIn: 2015,
+    synopsis: 'Feyre tue un loup dans la forêt et doit suivre un seigneur fae à Prythian.',
+  },
+  {
+    title: 'A Court of Wings and Ruin',
+    isbn13: '9781619634480',
+    publishedIn: 2017,
+    synopsis: 'Feyre retourne à la Cour du Printemps pour préparer la guerre.',
+  },
+]) {
+  const edition = {
+    title: BookTitle(title),
+    author: AuthorName('Sarah J. Maas'),
+    format: 'book',
+    language: 'en',
+  } as const
+  await ReleaseCommand.keepDescription(editionIdentityOf(edition), 'fr', {
+    describedAt: now,
+    describedFrom: describedFromOf(edition),
+    description: {
+      book: {
+        recognized: true,
+        title: edition.title,
+        authors: [edition.author],
+        format: 'book',
+        language: 'en',
+        publisher: Publisher('Bloomsbury'),
+        firstPublishedIn: Year(publishedIn),
+        isbn13: Isbn13(isbn13),
+        coverUrl: CoverUrl(
+          `https://covers.openlibrary.org/b/isbn/${isbn13}-M.jpg?default=false`,
+        ),
+        genre: 'fantasy',
+        subgenres: [Subgenre('Romantasy')],
+        synopsis: Synopsis(synopsis),
+      },
+      narrators: [],
+    },
+  })
+}
+
 // 3. Books and wishlist for E2E-B (covering flows 50, 54, 63, 74, 75, and iOS 50).
-const bBooks = [
+const bBooks: Seeded<Book>[] = [
   {
     id: 'e2e-b-22-11-63',
     userId: B_UID,
@@ -204,16 +333,17 @@ const bBooks = [
     firstPublishedIn: 2011,
     durationMinutes: 1840,
     listenedMinutes: 420,
-    listenedAt: new Date('2026-12-20T10:00:00Z'),
+    listenedAt: daysAgo(10),
     narrators: ['Pierre Forest'],
     genre: 'science-fiction',
     subgenres: [{ label: 'Voyage dans le temps', language: 'fr' }],
     synopsis: 'Jake Epping remonte le temps pour empêcher l’assassinat de John F. Kennedy.',
     status: 'reading',
-    startedAt: new Date('2026-12-01T10:00:00Z'),
+    hidden: false,
+    startedAt: daysAgo(29),
     origin: { kind: 'manual' },
-    createdAt: new Date('2026-12-01T10:00:00Z'),
-    updatedAt: new Date('2026-12-20T10:00:00Z'),
+    addedAt: daysAgo(29),
+    updatedAt: daysAgo(10),
   },
   {
     id: 'e2e-b-dune',
@@ -232,12 +362,13 @@ const bBooks = [
     synopsis: 'Sur Arrakis, l’épice commande l’univers.',
     series: { id: duneIdFr, saga: duneSaga, name: 'Dune', volume: 1, kind: 'main' },
     status: 'read',
+    hidden: false,
     rating: 2.5,
-    startedAt: new Date('2026-11-01T10:00:00Z'),
-    finishedAt: new Date('2026-11-15T10:00:00Z'),
+    startedAt: daysAgo(59),
+    finishedAt: daysAgo(45),
     origin: { kind: 'manual' },
-    createdAt: new Date('2026-11-01T10:00:00Z'),
-    updatedAt: new Date('2026-11-15T10:00:00Z'),
+    addedAt: daysAgo(59),
+    updatedAt: daysAgo(45),
   },
   {
     id: 'e2e-b-three-body',
@@ -262,13 +393,14 @@ const bBooks = [
       kind: 'main',
     },
     status: 'read',
+    hidden: false,
     rating: 5,
     favorite: true,
-    startedAt: new Date('2026-10-01T10:00:00Z'),
-    finishedAt: new Date('2026-10-10T10:00:00Z'),
+    startedAt: daysAgo(90),
+    finishedAt: daysAgo(81),
     origin: { kind: 'manual' },
-    createdAt: new Date('2026-10-01T10:00:00Z'),
-    updatedAt: new Date('2026-10-10T10:00:00Z'),
+    addedAt: daysAgo(90),
+    updatedAt: daysAgo(81),
   },
   {
     id: 'e2e-b-chasseur-epaves',
@@ -286,12 +418,38 @@ const bBooks = [
     subgenres: [{ label: 'Post-apocalyptique', language: 'fr' }],
     synopsis: 'Nailer désosse des pétroliers échoués sur la côte du Golfe.',
     status: 'read',
+    hidden: false,
     rating: 4.5,
     startedAt: new Date('2025-06-01T10:00:00Z'),
     finishedAt: new Date('2025-06-15T10:00:00Z'),
     origin: { kind: 'manual' },
-    createdAt: new Date('2025-06-01T10:00:00Z'),
+    addedAt: new Date('2025-06-01T10:00:00Z'),
     updatedAt: new Date('2025-06-15T10:00:00Z'),
+  },
+  // Finished today: in January too, B has read a book this year.
+  {
+    id: 'e2e-b-zone-du-dehors',
+    userId: B_UID,
+    title: 'La Zone du dehors',
+    authors: ['Alain Damasio'],
+    format: 'book',
+    media: ['print'],
+    language: 'fr',
+    publisher: 'La Volte',
+    firstPublishedIn: 1999,
+    pageCount: 496,
+    narrators: [],
+    genre: 'science-fiction',
+    subgenres: [{ label: 'Dystopie', language: 'fr' }],
+    synopsis: 'Sur un satellite de Saturne, la Volte défie une démocratie sans défaut.',
+    status: 'read',
+    hidden: false,
+    rating: 4,
+    startedAt: daysAgo(12),
+    finishedAt: now,
+    origin: { kind: 'manual' },
+    addedAt: daysAgo(12),
+    updatedAt: now,
   },
   {
     id: 'e2e-b-hyperion',
@@ -309,9 +467,10 @@ const bBooks = [
     subgenres: [{ label: 'Space opera', language: 'fr' }],
     synopsis: 'Sept pèlerins partent vers les Tombeaux du Temps.',
     status: 'to-read',
+    hidden: false,
     origin: { kind: 'manual' },
-    createdAt: new Date('2026-09-01T10:00:00Z'),
-    updatedAt: new Date('2026-09-01T10:00:00Z'),
+    addedAt: daysAgo(120),
+    updatedAt: daysAgo(120),
   },
 ]
 
@@ -330,12 +489,12 @@ await db
     format: 'book',
     language: 'fr',
     genre: 'fantasy',
-    origin: { kind: 'manual' },
-    wishedAt: new Date('2026-09-15T10:00:00Z'),
-  })
+    origin: { kind: 'discovery' },
+    wishedAt: daysAgo(106),
+  } satisfies Seeded<Wish>)
 
 // 4. Shared authors & narrator catalogues (used by flow 56-author-narrator).
-const authorDocs = [
+const authorDocs: Omit<Seeded<Author>, 'key' | 'cataloguedAt'>[] = [
   {
     name: 'Beth Brower',
     nationality: 'Américaine',
@@ -411,16 +570,16 @@ await db
     name: 'Pierre Forest',
     nationality: 'Française',
     biography: 'Comédien et narrateur français de livres audio.',
-    recordings: [{ title: '22/11/63', authors: ['Stephen King'], language: 'fr' }],
+    recordings: [{ title: '22/11/63', author: 'Stephen King', language: 'fr' }],
     cataloguedAt: now,
-  })
+  } satisfies Seeded<Narrator>)
 
 // 5. Scan cache for `android/e2e/assets/cover.jpg` -> Bel-Ami (Guy de Maupassant).
 const coverBytes = readFileSync(
   join(import.meta.dir, '..', 'android', 'e2e', 'assets', 'cover.jpg'),
 )
 const coverHash = hashImage(coverBytes)
-const belAmiScan = {
+const belAmiScan: Seeded<CachedScan>['result'] = {
   recognized: true,
   title: 'Bel-Ami',
   authors: ['Guy de Maupassant'],
@@ -442,7 +601,7 @@ for (const language of ['fr', 'en'] as const) {
     language,
     result: belAmiScan,
     cachedAt: now,
-  })
+  } satisfies Seeded<CachedScan>)
 }
 
 console.log(

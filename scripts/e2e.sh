@@ -96,6 +96,7 @@ if [ "${1:-}" = "--inner" ]; then
   if [ "${E2E_SKIP_SEED:-0}" != "1" ]; then
     echo "==> Seeding local emulators (scripts/e2e-seed.ts)"
     bun scripts/e2e-seed.ts
+    bun scripts/e2e-check.ts shiori.e2e.b@gmail.com
   fi
 
   if [ -z "$COMMAND" ]; then
