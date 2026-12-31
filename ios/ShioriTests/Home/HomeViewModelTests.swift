@@ -80,9 +80,9 @@ struct HomeViewModelTests {
         #expect(lined.map(\.id) == ["announced-by-author"])
     }
 
-    /// A work out lately, which the morning alert told, leads the line: the
-    /// alert's tap opens the home.
-    @Test func favouriteAuthorsWorkOutLatelyLeads() {
+    /// A work out lately, which the morning alert told, joins the ones out
+    /// by its day: the alert's tap opens the home.
+    @Test func favouriteAuthorsWorkOutLatelyJoinsTheOnesOut() {
         let out = UpcomingRelease(
             id: "out", source: .author, format: .book, title: "Out", authors: ["Martha Wells"], date: "2026-12-10",
             coverURL: nil, seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
@@ -91,12 +91,35 @@ struct HomeViewModelTests {
         let lined = HomeViewModel.withFavouriteAuthorsNews(
             [.volume(.preview)], announced: [out], today: "2026-12-11", since: "2026-11-11"
         )
-        #expect(lined.first?.id == "announced-out")
+        #expect(lined.map(\.id) == [HomeRelease.volume(.preview).id, "announced-out"])
     }
 
-    /// A hearted narrator's recording out lately leads the line, as its alert
+    /// The rail reads as one line of days: the ones out, oldest first, then
+    /// what is to come, soonest first.
+    @Test func releasesLineUpByDay() {
+        let work = { (id: String, date: String) in
+            UpcomingRelease(
+                id: id, source: .author, format: .book, title: id, authors: ["Martha Wells"], date: date,
+                coverURL: nil, seriesName: nil, volume: nil, author: nil, sagaRating: nil, sagaFavorite: false,
+                favoriteAuthor: true
+            )
+        }
+        let lined = HomeViewModel.withFavouriteAuthorsNews(
+            [],
+            announced: [
+                work("dec-24", "2026-12-24"), work("dec-11", "2026-12-11"), work("jan-07", "2999-01-07"),
+                work("dec-03", "2026-12-03"), work("jan-02", "2999-01-02"),
+            ],
+            today: "2026-12-28", since: "2026-11-28"
+        )
+        #expect(lined.map(\.id) == [
+            "announced-dec-03", "announced-dec-11", "announced-dec-24", "announced-jan-02", "announced-jan-07",
+        ])
+    }
+
+    /// A hearted narrator's recording out lately joins the line, as its alert
     /// told; one still to come, or out before the window, stays Actualités'.
-    @Test func narratorsRecordingOutLatelyLeads() {
+    @Test func narratorsRecordingOutLatelyJoinsTheLine() {
         let news = { (id: String, date: String) in
             HomeReleaseSources.narratorsNews(NarratorNews(
                 id: "kneip~\(id)", narratorKey: "kneip", narrator: "Frédéric Kneip", title: id,
@@ -108,7 +131,7 @@ struct HomeViewModelTests {
             announced: [news("out", "2026-12-10"), news("old", "2026-10-01"), news("soon", "2099-01-01")],
             today: "2026-12-11", since: "2026-11-11"
         )
-        #expect(lined.first?.id == "announced-narrator~kneip~out")
+        #expect(lined.map(\.id) == [HomeRelease.volume(.preview).id, "announced-narrator~kneip~out"])
         #expect(!lined.contains { $0.id.hasSuffix("old") || $0.id.hasSuffix("soon") })
     }
 

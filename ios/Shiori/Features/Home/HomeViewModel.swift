@@ -77,7 +77,7 @@ final class HomeViewModel {
         return prompts.first { !dismissedPrompts.contains($0) || heldPrompts.contains($0) }
     }
     /// What is new in the sagas followed, read or heard: the volumes just out,
-    /// the newest first, then what is announced, the soonest first — the next
+    /// the oldest first, then what is announced, the soonest first — the next
     /// volume of each saga, both formats together, and the recordings the
     /// reader awaits once they have a date.
     private(set) var releases: [HomeRelease] = []
@@ -565,7 +565,7 @@ final class HomeViewModel {
     }
 
     /// Découvrir's rows in both formats and the editions the reader awaits: the
-    /// volumes and the editions awaited out in the last month, the newest
+    /// volumes and the editions awaited out in the last month, the oldest
     /// first, then the volumes and the editions awaited still to come, the
     /// soonest first. An edition awaited moves from one to the other the day
     /// it comes out, rather than leaving the card.
@@ -613,7 +613,7 @@ final class HomeViewModel {
     /// out — a work their own watch found, an edition awaited still undated —
     /// slotted among the dated by their day, the undated after everything,
     /// however many: what Actualités' "Auteurs préférés" holds is on the home
-    /// too. A work out since `since` joins the ones out, newest first: the
+    /// too. A work out since `since` joins the ones out by its day: the
     /// morning alert told it, and its tap opens the home. So does a hearted
     /// narrator's recording out since `since`. Their followed
     /// sagas' volumes and the dated editions are already there.
@@ -647,13 +647,16 @@ final class HomeViewModel {
         }
         let dated = news.filter { $0.date != nil }.map(HomeRelease.announced)
         let undated = news.filter { $0.date == nil }.map(HomeRelease.announced)
-        guard !dated.isEmpty else { return releases + undated }
-        // The ones out lead, newest first; what is to come follows, soonest
-        // first: an announcement takes its place among the latter.
+        // One line of days, as the rail reads: the ones out, oldest first, up
+        // to today, then what is to come, soonest first. An announcement takes
+        // its place among them by its day.
         let all = releases + dated
         let out = all
             .filter { release in release.date.map { !isComing($0) } ?? false }
-            .sorted { ($0.date ?? "", $1.name) > ($1.date ?? "", $0.name) }
+            .sorted { left, right in
+                let (l, r) = (left.date ?? "", right.date ?? "")
+                return l != r ? l < r : left.name.localizedStandardCompare(right.name) == .orderedAscending
+            }
         let coming = all.filter { release in !out.map(\.id).contains(release.id) }
             .sorted { left, right in
                 let (l, r) = (ReleaseDateText.lastDay(left.date ?? "9999"), ReleaseDateText.lastDay(right.date ?? "9999"))

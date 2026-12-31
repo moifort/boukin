@@ -67,7 +67,7 @@ enum HomeAction {
 /// one column under the same hero.
 struct HomePage: View {
     let dashboard: Dashboard
-    /// The volumes just out, the newest first, then the next one announced of
+    /// The volumes just out, the oldest first, then the next one announced of
     /// each saga followed and the recordings awaited, the soonest first.
     /// The books friends recommended that lead the hero.
     var recommendations: [ReceivedRecommendation] = []
