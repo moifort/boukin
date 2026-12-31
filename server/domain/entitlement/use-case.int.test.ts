@@ -594,6 +594,14 @@ describe('settling the tester check of the requests of an opening', () => {
     expect(testerCalls).toBe(1)
   })
 
+  test('a request that names no email settles nothing for the one that does', async () => {
+    testerEmails = ['reader@example.com']
+    await EntitlementUseCase.settleTestFlightTester(user('u1'), undefined, now)
+    startFakeRequest()
+    await settle()
+    expect(await EntitlementQuery.planOf(user('u1'))).toBe('premium')
+  })
+
   test('is asked again once the few minutes are over, and for another account at once', async () => {
     await settle()
     startFakeRequest()

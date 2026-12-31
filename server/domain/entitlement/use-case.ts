@@ -43,7 +43,10 @@ const currentTesterList = (now: Date): Promise<TesterList> => {
 // The accounts whose tester check this instance has settled, or is settling, and when.
 const TESTER_SETTLED_MS = 10 * 60 * 1000
 const MAX_SETTLED_TESTERS = 1_000
-const settledTesters = new Map<UserId, { at: number; check: Promise<void> }>()
+const settledTesters = new Map<
+  UserId,
+  { at: number; email: string | undefined; check: Promise<void> }
+>()
 
 // A transaction we can act on: signed by Apple, naming an account, and granting
 // time (a one-off purchase would carry no expiry — there is none in this app, but
@@ -210,10 +213,12 @@ export namespace EntitlementUseCase {
     now = new Date(),
   ): Promise<void> => {
     const known = settledTesters.get(userId)
-    if (known && now.getTime() - known.at < TESTER_SETTLED_MS) return known.check
+    // The check stands on the sign-in's email: made with another one, or none, it says nothing here.
+    if (known && known.email === email && now.getTime() - known.at < TESTER_SETTLED_MS)
+      return known.check
     const check = checkTestFlightTester(userId, email, now)
     settledTesters.delete(userId)
-    settledTesters.set(userId, { at: now.getTime(), check })
+    settledTesters.set(userId, { at: now.getTime(), email, check })
     check.catch(() => {
       if (settledTesters.get(userId)?.check === check) settledTesters.delete(userId)
     })

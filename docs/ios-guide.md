@@ -432,8 +432,8 @@ scripts/local-app.sh --shot build/captures/book.png
 ```
 
 - **The page is reached as a reader reaches it**, by taps, with the session's simulator tool. In a
-  session that has T3's device tools, `--no-launch` prints the launch arguments, and the tool opens
-  the app, taps and captures.
+  session that has T3's device tools, `--no-launch` prints the launch arguments, one a line: each
+  goes in a `--launch-args` of the tool's `open … --relaunch`, which then taps and captures.
 - **A state is made, not faked**: a book is added, a friend invited, a scan sent. The space is thrown
   away at the end, and `curl -X POST …/mode/slow` (or `down`, `refused`) gives the waits and the failures.
 - One simulator at a time on the Mac: the one already up is used, else the shared iPhone 17.
