@@ -131,7 +131,7 @@ const shelfCacheKey = (userId: UserId) => `books:shelf:${userId}`
  *  library read. The synopsis is a third of a record and no list draws it.
  *  Checked against the stored record below, so a field added to the book is
  *  read here too, or the build says so. */
-const SHELF_FIELDS = [
+export const SHELF_FIELDS = [
   'id',
   'userId',
   'title',
@@ -188,7 +188,12 @@ type FieldsLeftOut = Exclude<keyof StoredBook, 'synopsis' | (typeof SHELF_FIELDS
 const everyFieldButTheSynopsis: [FieldsLeftOut] extends [never] ? true : FieldsLeftOut = true
 void everyFieldButTheSynopsis
 
-const SHELF_FIELDS_MARK = fieldsMark(SHELF_FIELDS)
+/** How a stored book is read into the domain (`asBook`), raised with a rule that
+ *  gives a field another shape: a snapshot holds books already read, and one
+ *  made under the rule before would answer with the old shape. */
+const SHELF_READING = 'narrators-always-listed'
+
+const SHELF_FIELDS_MARK = fieldsMark([...SHELF_FIELDS, SHELF_READING])
 
 /** The books this request read only without their synopsis, by reader. Saving
  *  one of them would write the record back without it, so `save` refuses to;

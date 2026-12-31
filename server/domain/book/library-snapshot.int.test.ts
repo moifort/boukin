@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import type { BookId } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
 import {
@@ -14,7 +15,8 @@ const { BookCommand } = await import('~/domain/book/command')
 const { BookQuery } = await import('~/domain/book/query')
 const { BookUseCase } = await import('~/domain/book/use-case')
 const { clearLibraryCache } = await import('~/domain/book/infrastructure/library-cache')
-const { SNAPSHOT_FROM_BOOKS } = await import('~/domain/book/infrastructure/library-snapshot')
+const { fieldsMark, SNAPSHOT_FROM_BOOKS } =
+  await import('~/domain/book/infrastructure/library-snapshot')
 const { readUserDoc } = await import('~/system/library-version')
 const bookRepository = await import('~/domain/book/infrastructure/repository')
 const { BookTitle, AuthorName } = await import('~/domain/shared/primitives')
@@ -102,6 +104,27 @@ describe('the library snapshot', () => {
       const read = await onColdInstance(() => BookQuery.shelf(reader))
       expect(read.books).toBe(SNAPSHOT_FROM_BOOKS)
     }
+  })
+
+  test('is not read when made before every book listed its narrators', async () => {
+    seedLibrary(SNAPSHOT_FROM_BOOKS)
+    await onColdInstance(() => BookQuery.shelf(reader))
+    const kept = fake.data('library-snapshots', reader)
+    if (!kept) throw new Error('no snapshot kept')
+    const older: Record<string, unknown>[] = JSON.parse(
+      gunzipSync(Buffer.from(kept.rows as string, 'base64')).toString('utf8'),
+    )
+    for (const book of older) delete book.narrators
+    fake.seed('library-snapshots', reader, {
+      ...kept,
+      // The fields a build before that rule marked its snapshots with.
+      fields: fieldsMark(bookRepository.SHELF_FIELDS),
+      rows: gzipSync(JSON.stringify(older)).toString('base64'),
+    })
+
+    const { answer } = await onColdInstance(() => BookQuery.shelf(reader))
+
+    expect(answer.every((book) => Array.isArray(book.narrators))).toBe(true)
   })
 
   test('keeps the synopsis out of what a save may write back', async () => {
