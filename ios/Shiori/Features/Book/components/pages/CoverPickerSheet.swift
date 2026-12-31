@@ -59,6 +59,7 @@ struct CoverPickerSheet: View {
                 Text(errorMessage ?? "")
             }
         }
+        .fittedSheet()
     }
 
     // MARK: - Covers

@@ -306,6 +306,7 @@ struct BookEditSheet: View {
         .interactiveDismissDisabled(
             correction != BookCorrection() || status != book.status || (rating == 0 ? nil : rating) != book.rating
         )
+        .fittedSheet()
     }
 
     /// No picker is bounded by its neighbours, only by today: the date just

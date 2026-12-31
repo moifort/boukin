@@ -53,6 +53,7 @@ struct FeedbackSheet: View {
                 dismiss()
             }
         }
+        .fittedSheet()
     }
 
     private var composer: some View {

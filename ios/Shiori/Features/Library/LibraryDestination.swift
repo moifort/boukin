@@ -164,7 +164,7 @@ private struct BookQuickActions: ViewModifier {
                 } onCancel: {
                     finishing = nil
                 }
-                .presentationDetents([.medium])
+                .phoneDetents([.medium])
             }
             .sheet(item: $rating) { book in
                 RatingPromptSheet(
@@ -178,7 +178,7 @@ private struct BookQuickActions: ViewModifier {
                         write { _ = try await client.rate(book.id, stars) }
                     }
                 )
-                .presentationDetents([.medium])
+                .phoneDetents([.medium])
             }
             .confirmationDialog(
                 "Supprimer ce livre ?",

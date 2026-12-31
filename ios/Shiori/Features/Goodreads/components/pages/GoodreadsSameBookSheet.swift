@@ -37,7 +37,8 @@ struct GoodreadsSameBookSheet: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
-        .presentationDetents([.height(560)])
+        .fittedToContent()
+        .phoneDetents([.height(560)])
         .groupedSheet()
     }
 

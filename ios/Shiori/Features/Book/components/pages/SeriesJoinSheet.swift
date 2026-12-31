@@ -95,7 +95,7 @@ struct SeriesJoinSheet: View {
             // plain rather than the sheet unusable.
             .task { suggestions = await loadVocabulary()?.sagas ?? [] }
         }
-        .presentationDetents([.medium, .large])
+        .fittedSheet([.medium, .large])
         .groupedSheet()
     }
 

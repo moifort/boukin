@@ -63,7 +63,7 @@ struct ScanIdentitySheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .fittedSheet([.medium])
         .groupedSheet()
     }
 

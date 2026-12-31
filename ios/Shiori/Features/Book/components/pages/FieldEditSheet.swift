@@ -120,6 +120,7 @@ struct FieldEditSheet: View {
             }
             .padding()
             .frame(maxHeight: .infinity, alignment: .top)
+            .fittedToContent()
             .navigationTitle(field.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -142,7 +143,7 @@ struct FieldEditSheet: View {
                 Text(errorMessage ?? "")
             }
         }
-        .presentationDetents([.height(field.isDate ? 480 : 200)])
+        .phoneDetents([.height(field.isDate ? 480 : 200)])
         .groupedSheet()
     }
 

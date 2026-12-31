@@ -106,6 +106,7 @@ struct SeriesEditSheet: View {
             }
         }
         .interactiveDismissDisabled(!correction.isEmpty)
+        .fittedSheet()
     }
 
     private var correction: SeriesCorrection {

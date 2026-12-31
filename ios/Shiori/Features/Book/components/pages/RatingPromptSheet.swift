@@ -61,6 +61,7 @@ struct RatingPromptSheet: View {
             }
             .padding()
             .frame(maxHeight: .infinity, alignment: .top)
+            .fittedToContent()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -89,7 +90,7 @@ struct RatingPromptSheet: View {
             }
             #endif
         }
-        .presentationDetents([.height((current != nil && onRemove != nil ? 240 : 200) * scale)])
+        .phoneDetents([.height((current != nil && onRemove != nil ? 240 : 200) * scale)])
         .groupedSheet()
     }
 

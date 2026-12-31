@@ -100,6 +100,7 @@ struct MergeSeriesSheet: View {
             }
         }
         .task { await load() }
+        .fittedSheet()
     }
 
     /// The candidates the search keeps, the author's own sagas first.

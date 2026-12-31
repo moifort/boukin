@@ -23,7 +23,7 @@ struct ShareListScreen: View {
                 .presentationDetents([.medium, .large])
                 .ignoresSafeArea()
         }
-        .presentationDetents([.height(680)])
+        .fittedSheet([.height(680)])
         .presentationDragIndicator(.visible)
         .groupedSheet()
     }

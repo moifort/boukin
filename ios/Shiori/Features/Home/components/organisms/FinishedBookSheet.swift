@@ -27,6 +27,7 @@ struct FinishedBookSheet: View {
     var body: some View {
         NavigationStack {
             content
+                .fittedToContent()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         ToolbarIconButton(title: "Annuler", systemImage: "xmark", role: .cancel) {
@@ -42,7 +43,7 @@ struct FinishedBookSheet: View {
                     }
                 }
         }
-        .presentationDetents([.height(friends.isEmpty ? 460 : 580)])
+        .phoneDetents([.height(friends.isEmpty ? 460 : 580)])
         .groupedSheet()
         .animation(.smooth, value: friends.isEmpty)
         .task { if !book.hidden { friends = await loadFriends() } }

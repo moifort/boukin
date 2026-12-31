@@ -58,6 +58,7 @@ struct VolumeCountSheet: View {
                 Text(errorMessage ?? "")
             }
         }
+        .fittedSheet()
     }
 
     private func save() async {

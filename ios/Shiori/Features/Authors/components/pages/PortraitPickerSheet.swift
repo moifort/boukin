@@ -61,6 +61,7 @@ struct PortraitPickerSheet: View {
                 Text(errorMessage ?? "")
             }
         }
+        .fittedSheet()
     }
 
     // MARK: - Portraits

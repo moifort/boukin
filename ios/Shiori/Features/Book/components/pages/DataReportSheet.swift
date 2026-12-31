@@ -93,7 +93,7 @@ struct DataReportSheet: View {
             drawnHeight = height
             if !writesNote { restingHeight = height }
         }
-        .presentationDetents([.height(keptDetent ?? Self.height)])
+        .fittedSheet([.height(keptDetent ?? Self.height)])
         .groupedSheet()
     }
 

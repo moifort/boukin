@@ -55,7 +55,7 @@ struct RecommendToFriendSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(560)])
+        .fittedSheet([.height(560)])
         .groupedSheet()
         .onAppear { if picked.isEmpty { picked = shownPicked } }
         .sensoryFeedback(.success, trigger: sent != nil)

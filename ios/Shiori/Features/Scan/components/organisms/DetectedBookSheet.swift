@@ -62,7 +62,7 @@ struct DetectedBookSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .fittedSheet([.medium, .large])
         .groupedSheet()
     }
 }

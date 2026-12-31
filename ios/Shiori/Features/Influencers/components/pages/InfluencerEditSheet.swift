@@ -87,6 +87,7 @@ struct InfluencerEditSheet: View {
             }
         }
         .interactiveDismissDisabled(!correction.isEmpty)
+        .fittedSheet()
     }
 
     private func handle(of platform: SocialPlatform) -> Binding<String> {

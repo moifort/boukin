@@ -87,6 +87,7 @@ struct AvatarPickerSheet: View {
             guard let item else { return }
             Task { await loadPhoto(item) }
         }
+        .fittedSheet()
     }
 
     private var isPhoto: Bool {

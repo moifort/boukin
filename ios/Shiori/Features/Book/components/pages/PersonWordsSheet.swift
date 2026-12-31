@@ -117,7 +117,7 @@ struct PersonWordsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .fittedSheet([.medium, .large])
         .groupedSheet()
     }
 

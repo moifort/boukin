@@ -86,6 +86,7 @@ struct PersonEditSheet: View {
             }
         }
         .interactiveDismissDisabled(!correction.isEmpty)
+        .fittedSheet()
     }
 
     /// A year the server would refuse, said in the form rather than after a

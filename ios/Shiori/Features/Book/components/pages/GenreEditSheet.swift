@@ -90,7 +90,7 @@ struct GenreEditSheet: View {
             // plain rather than the sheet unusable.
             .task { suggestions = await loadSubgenres() }
         }
-        .presentationDetents([.medium, .large])
+        .fittedSheet([.medium, .large])
         .groupedSheet()
     }
 

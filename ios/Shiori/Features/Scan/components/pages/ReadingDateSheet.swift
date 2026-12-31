@@ -27,6 +27,7 @@ struct ReadingDateSheet: View {
                 .padding(.horizontal)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .accessibilityIdentifier("review-date-picker")
+                .fittedToContent()
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -42,7 +43,7 @@ struct ReadingDateSheet: View {
                     }
                 }
         }
-        .presentationDetents([.height(480 * scale)])
+        .phoneDetents([.height(480 * scale)])
         .groupedSheet()
     }
 }
