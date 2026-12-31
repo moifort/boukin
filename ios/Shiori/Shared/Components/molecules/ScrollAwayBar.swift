@@ -139,10 +139,11 @@ extension View {
     /// called back over the page: at the top the bar stays clear. `always`
     /// keeps the blur wherever the page is, for a page without a hero.
     /// `leavesWhole` says every item of the bar is a `ScrollBarItem`: sent
-    /// away, the bar then lets the finger reach the page under it.
+    /// away, the bar then lets the finger reach the page under it. `isEmpty`
+    /// says the bar holds nothing at all, called or not.
     /// Read in a modifier of its own, so a call of the bar rebuilds only it.
-    func scrollBarGround(_ bar: ScrollBarState, always: Bool = false, leavesWhole: Bool = false) -> some View {
-        modifier(ScrollBarGround(bar: bar, always: always, leavesWhole: leavesWhole))
+    func scrollBarGround(_ bar: ScrollBarState, always: Bool = false, leavesWhole: Bool = false, isEmpty: Bool = false) -> some View {
+        modifier(ScrollBarGround(bar: bar, always: always, leavesWhole: leavesWhole, isEmpty: isEmpty))
     }
 }
 
@@ -150,6 +151,7 @@ private struct ScrollBarGround: ViewModifier {
     let bar: ScrollBarState
     let always: Bool
     let leavesWhole: Bool
+    let isEmpty: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -166,7 +168,7 @@ private struct ScrollBarGround: ViewModifier {
         content
             .scrollEdgeEffectStyle(light ? .hard : .soft, for: .top)
             .scrollEdgeEffectHidden(isBare || (light ? !bar.isOffTop : !always && !bar.coversPage), for: .top)
-            .background { NavigationBarTouches(passThrough: leavesWhole && !bar.isCalled) }
+            .background { NavigationBarTouches(passThrough: isEmpty || (leavesWhole && !bar.isCalled)) }
     }
 }
 

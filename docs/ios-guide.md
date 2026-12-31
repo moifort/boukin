@@ -224,10 +224,17 @@ phone's layout once the width is compact.
   whatever is open. Nothing is said twice: the library page leaves its lists' rows out while the
   sidebar stands beside it (`PlayerPillPlacement.isSidebarBeside`), and a page its avatar while the
   sidebar shows it; both come back once it is closed. Names, symbols and order come from `LibraryList`, what is
-  offered from `LibraryShelves.lists`, for the phone's rows and the sidebar alike. A list is a row, never a tab: it opens inside the library, with its Back. As a tab
+  offered from `LibraryShelves.lists`, for the phone's rows and the sidebar alike. A list is a row, never a tab: as a tab
   of a `TabSection`, the system adds the section to the bar once one is chosen, whatever its default
-  visibility. A row of the app's own closes the sidebar itself (`SidebarHandle`). The selected tab is a
-  plate of the tint under white words, so the tabs take a grey one in the dark and `TabPage` gives the
+  visibility. A row of the app's own closes the sidebar itself (`SidebarHandle`).
+- **A list chosen in the sidebar is a page of the sidebar**, as in Music: its row takes the selection
+  from « Bibliothèque » (`SidebarSelection`), it replaces the page without a push, and it draws no Back
+  while the sidebar stands beside it (`LibraryShelvesScreen.standsOn`). « Bibliothèque » leads to the
+  library's own page. Its Back returns once the sidebar is closed, where nothing else leads out of it.
+  The same list opened from a rail of the library page is a push, with its Back.
+- **The home starts in the bar's place beside the sidebar** (`HomePage.startsInBar`): the tabs and the
+  account are in the sidebar, and the bar holds nothing.
+- **The selected row is a plate** of the tint under white words, so the tabs take a grey one in the dark and `TabPage` gives the
   pages theirs back. A narrow window has no sidebar. Held wide, the sidebar opens beside the page and
   stays there when a row is chosen; upright, it covers the page and closes.
 - **The title playing floats in a capsule** (`PlayerCapsule`), centred in what the sidebar leaves of the
@@ -246,7 +253,9 @@ phone's layout once the width is compact.
   phone's bar back, with its add entry.
 - **A page's foot clears what floats over it** (`pageFootRoom`, set once by `TabPage`): it sets the
   navigation stack's own additional safe area, since a `safeAreaPadding` around a stack reaches none
-  of its pages. No page adds a margin of its own.
+  of its pages. `DetailSplit` applies it (`leavesPageFootRoom`) on its root and on the page it may open
+  on; no page adds a margin of its own. **A tab holds no controller beside its stack**: the tab chosen
+  again would no longer find the stack to take back to its root.
 - **A bar holds two trailing buttons at most, a menu one level.** The tabs take the middle of the bar,
   and iOS folds a third button into an overflow menu, which puts the page's menu inside another. What
   does not fit goes into the page's menu, as « Réduire la fiche » does (`PutAwayMenuButton`).

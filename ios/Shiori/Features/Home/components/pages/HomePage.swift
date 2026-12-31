@@ -141,6 +141,14 @@ struct HomePage: View {
     @State private var openedUnderBar = false
     /// How tall an iPad's figures stand, which the hero's colours run behind.
     @State private var figuresHeight: CGFloat = 0
+    @Environment(\.playerPillPlacement) private var placement
+
+    /// An iPad's sidebar beside the page holds the tabs and the account: the bar
+    /// is left empty, and the page starts in its place, level with the sidebar's
+    /// own button.
+    private var startsInBar: Bool { isTablet && placement?.isSidebarBeside == true }
+    /// How far up that is: the bar and the room it keeps around it.
+    private static let barRoom: CGFloat = 64
 
     /// How far a page that opens on a hero is scrolled as it opens: the
     /// bar's height, so the page starts just under the status bar with the
@@ -236,7 +244,8 @@ struct HomePage: View {
                     // Drawn over the backdrop, which runs down behind them.
                     figures
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 18)
+                        .padding(.top, startsInBar && !showsCarousel ? 8 : 18)
+                        .padding(.bottom, 18)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { figuresHeight = $0 }
                 }
                 VStack(alignment: .leading, spacing: 30) {
@@ -269,6 +278,8 @@ struct HomePage: View {
                 .padding(.top, opensOnHero ? 16 : 14)
                 .padding(.bottom, 32)
             }
+            .padding(.top, startsInBar && !dashboard.libraryIsEmpty ? -Self.barRoom : 0)
+            .animation(.smooth, value: startsInBar)
             .background(alignment: .top) {
                 if opensOnBareBackdrop {
                     CoverBackdrop(url: dashboard.leadCoverURL, fadeHeight: Self.bareFadeHeight)

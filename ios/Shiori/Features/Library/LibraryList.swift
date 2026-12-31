@@ -44,4 +44,19 @@ enum LibraryList: CaseIterable, Identifiable {
         case .wishlist: .wishlist
         }
     }
+
+    /// The list a destination shows whole; nil for a page of its own, a book or
+    /// a series, and for a shelf narrowed to a genre or a status.
+    init?(_ destination: LibraryDestination) {
+        switch destination {
+        case let .shelf(.all, view, nil, _, _) where view.genre == nil: self = .books
+        case .shelf(.toRead, _, nil, _, _): self = .pile
+        case .seriesShelf: self = .series
+        case .authors: self = .authors
+        case .narrators: self = .narrators
+        case .influencers: self = .influencers
+        case .wishlist: self = .wishlist
+        default: return nil
+        }
+    }
 }

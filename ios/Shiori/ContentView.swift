@@ -83,6 +83,10 @@ struct ContentView: View {
     @State private var libraryMode: LibraryRequest?
     /// What an iPad's sidebar offers under the tabs, as the library says it.
     @State private var libraryLists = LibraryShelves().lists
+    /// The list the library stands on: its row is the sidebar's selected one.
+    @State private var libraryStandsOn: LibraryList?
+    /// Grows when the library is asked to leave that list for its own page.
+    @State private var libraryLeavesList = 0
     /// The same for the Library tab's series shelf.
     @State private var seriesMode: SeriesRequest?
     /// The friend a Découvrir pill asked for, handed to the Amis tab.
@@ -463,8 +467,18 @@ struct ContentView: View {
         return BookPageDesk()
     }
 
+    /// The tab in front, as the bar and the sidebar choose it. The library chosen
+    /// while it stands on one of its lists goes back to its own page: in the
+    /// sidebar, that list is a page beside it, which nothing else leads out of.
+    private var tabChosen: Binding<TabSelection> {
+        Binding(get: { selectedTab }, set: { tab in
+            if tab == .library, libraryStandsOn != nil, pillPlacement.sidebarEdge > 0 { libraryLeavesList += 1 }
+            selectedTab = tab
+        })
+    }
+
     private var tabs: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: tabChosen) {
             Tab(TabSelection.home.label, systemImage: TabSelection.home.symbol, value: .home) {
                 HomeScreen(
                     widgetRoute: $homeRoute,
@@ -492,7 +506,9 @@ struct ContentView: View {
                     onAdd: { showAddSheet = true },
                     libraryRequest: $libraryMode,
                     seriesRequest: $seriesMode,
-                    onLists: { libraryLists = $0 }
+                    onLists: { libraryLists = $0 },
+                    onStandsOn: { libraryStandsOn = $0 },
+                    leavesList: libraryLeavesList
                 )
                 .modifier(TabPage(tab: .library))
             }
@@ -521,7 +537,12 @@ struct ContentView: View {
             }
             .hidden(TabSelection.addFloats(in: sizeClass))
         }
-        .modifier(SidebarStyle(placement: pillPlacement, lists: $libraryLists, onOpen: open))
+        .modifier(SidebarStyle(
+            placement: pillPlacement,
+            lists: $libraryLists,
+            selected: selectedTab == .library ? libraryStandsOn : nil,
+            onOpen: open
+        ))
         // The bar folds away while a page scrolls down and comes back on the
         // way up, as in Vinarium.
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -732,13 +753,14 @@ private struct LightBarEdge: ViewModifier {
 
 /// On an iPad, the tabs open into a sidebar, as Music's do: the four tabs, the
 /// library's lists under them, the reader at the foot. A list is a row, never a
-/// tab: it opens inside the library, whose Back leads out of it, as in Photos.
+/// tab: it opens inside the library, and its row takes the selection.
 /// As tabs of a section, the system adds that section to the bar as soon as one
 /// is chosen, and pushes « Amis » out of it. A phone keeps its bar, and so does
 /// the unfolded Duo.
 private struct SidebarStyle: ViewModifier {
     let placement: PlayerPillPlacement
     @Binding var lists: [LibraryList]
+    let selected: LibraryList?
     let onOpen: (LibraryDestination) -> Void
     @State private var sidebar = SidebarHandle()
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -758,11 +780,11 @@ private struct SidebarStyle: ViewModifier {
                 // (`TabPage`).
                 .tint(TabSelection.standAtTop(in: sizeClass) ? Self.plate : .accentColor)
                 .tabViewSidebarFooter {
-                    SidebarLists(lists: lists) {
+                    SidebarLists(lists: lists, selected: selected) {
                         onOpen($0.destination)
                         sidebar.closeOverPage()
                     }
-                    .reaches(sidebar)
+                    .reaches(sidebar, holdsSelection: selected != nil)
                 }
                 // The sidebar may open before the library: it takes the lists
                 // offered last or, the very first time, asks for them.
@@ -776,16 +798,28 @@ private struct SidebarStyle: ViewModifier {
                 .tabViewSidebarBottomBar {
                     SidebarSettingsButton()
                         .tint(.accentColor)
-                        // Told from its foot: the system says nowhere how far
-                        // the sidebar comes over the page.
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: {
-                            placement.sidebarEdge = max(0, $0)
-                        }
-                        .onDisappear { placement.sidebarEdge = 0 }
+                        .modifier(SidebarEdgeReport(placement: placement))
                 }
         } else {
             content
         }
+    }
+}
+
+/// Says how far the sidebar comes over the page, told from its foot: the system
+/// says it nowhere. Opened again, the sidebar shows the same foot in the same
+/// place, which changes no geometry: the place is kept, and said again.
+private struct SidebarEdgeReport: ViewModifier {
+    let placement: PlayerPillPlacement
+    @State private var edge: CGFloat = 0
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { edge = $0 }
+            .onAppear { isShown = true }
+            .onDisappear { isShown = false }
+            .onChange(of: isShown ? edge : 0, initial: true) { _, edge in placement.sidebarEdge = max(0, edge) }
     }
 }
 

@@ -13,14 +13,24 @@ struct LibraryShelvesScreen: View {
     var seriesRequest: Binding<SeriesRequest?>?
     /// Told the lists the whole library offers: an iPad's sidebar draws them.
     var onLists: (([LibraryList]) -> Void)?
+    /// Told the list the tab stands on, nil once it is back on its own page: the
+    /// sidebar selects its row.
+    var onStandsOn: ((LibraryList?) -> Void)?
+    /// Grows when the tab is chosen again while it stands on a list.
+    var leavesList = 0
     var client: LibraryClient = .live
 
+    @Environment(\.playerPillPlacement) private var placement
     @State private var viewModel: LibraryShelvesViewModel
     @State private var destination: LibraryDestination?
     /// Grows when a request from elsewhere finds a page already open: the tab
     /// starts on a fresh stack. Its page swapped in place would open under
     /// whatever was left pushed over the last one.
     @State private var visit = 0
+    /// The list asked for from outside the tab. While an iPad's sidebar stands
+    /// beside the page, it is a page of the sidebar, not one of the library's:
+    /// nothing is under it to go back to.
+    @State private var standsOn: LibraryList?
     @State private var quick: BookQuickRequest?
     /// The list whose message the share sheet shows.
     @State private var sharing: ShareList?
@@ -29,11 +39,15 @@ struct LibraryShelvesScreen: View {
         request: Binding<LibraryRequest?>? = nil,
         seriesRequest: Binding<SeriesRequest?>? = nil,
         onLists: (([LibraryList]) -> Void)? = nil,
+        onStandsOn: ((LibraryList?) -> Void)? = nil,
+        leavesList: Int = 0,
         client: LibraryClient = .live
     ) {
         self.request = request
         self.seriesRequest = seriesRequest
         self.onLists = onLists
+        self.onStandsOn = onStandsOn
+        self.leavesList = leavesList
         self.client = client
         _viewModel = State(initialValue: LibraryShelvesViewModel(client: client))
     }
@@ -44,9 +58,13 @@ struct LibraryShelvesScreen: View {
                 .pushesPlayerBook()
         } detail: { opened in
             LibraryDestinationScreen(destination: opened, client: client)
+                .navigationBarBackButtonHidden(standsOn != nil && placement?.isSidebarBeside == true)
         }
         .id(visit)
         .onChange(of: viewModel.lists, initial: true) { onLists?(viewModel.lists) }
+        .onChange(of: destination == nil) { if destination == nil { standsOn = nil } }
+        .onChange(of: leavesList) { open(nil) }
+        .onChange(of: standsOn) { onStandsOn?(standsOn) }
         .onChange(of: request?.wrappedValue, initial: true) { takeRequest() }
         .onChange(of: seriesRequest?.wrappedValue, initial: true) { takeSeriesRequest() }
     }
@@ -113,10 +131,13 @@ struct LibraryShelvesScreen: View {
         open(LibraryDestination(asked))
     }
 
-    /// What another tab asked for, on a fresh stack when a page is open.
+    /// What another tab asked for, on a fresh stack when a page is open. A list
+    /// chosen in the sidebar beside the page takes its place, pushed over nothing.
     private func open(_ asked: LibraryDestination?) {
-        if destination != nil { visit += 1 }
+        let list = asked.flatMap(LibraryList.init)
+        if destination != nil || (list != nil && placement?.isSidebarBeside == true) { visit += 1 }
         destination = asked
+        standsOn = list
     }
 }
 

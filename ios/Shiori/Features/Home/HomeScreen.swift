@@ -58,6 +58,7 @@ struct HomeScreen: View {
     @State private var finishedRecommendTo: [String] = []
     /// The Audible player, in a build that carries it.
     @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
+    @Environment(\.playerPillPlacement) private var placement
     @Environment(\.accountAvatar) private var accountAvatar
     @Environment(\.accountFirstName) private var accountFirstName
     @Environment(\.discoveryTips) private var discoveryTips
@@ -260,7 +261,12 @@ struct HomeScreen: View {
             // The bar stays clear over the hero, as the TV app's does, the
             // buttons on their own glass. Called back over the rails, the page
             // blurs under it so its name sits on no rail's title.
-            .scrollBarGround(bar, always: !opensOnHero, leavesWhole: opensOnHero)
+            .scrollBarGround(
+                bar,
+                always: !opensOnHero,
+                leavesWhole: opensOnHero,
+                isEmpty: isTablet && placement?.isSidebarBeside == true
+            )
             // Over the hero, the page opens with its figures tucked where its
             // empty bar stands.
             .discoveryTips([.statistics], clearBar: opensOnHero ? HomePage.openingOffset : 0)
