@@ -1,4 +1,6 @@
 import {
+  editionWatchKeyOf,
+  isAwaitedAs,
   isRecommended,
   mayTell,
   recommendedAwaitedOf,
@@ -68,6 +70,49 @@ export namespace AwaitedEditionQuery {
     if (recommended.length === 0) return undefined
     const releases = await ReleaseQuery.byKeys(recommended.map((edition) => edition.watchKey))
     return recommendedAwaitedOf(recommended, releases, book)
+  }
+
+  /** These editions by watch key: each under its own, and under the one each of
+   *  these books would be awaited under when it is the same work told by another
+   *  title, the original or its translation (see `isAwaitedAs`). Reads what the
+   *  watch found of the same author's editions and books, one document for them
+   *  all; nothing when the reader awaits no other of those authors. */
+  export const byWatchKey = async (
+    editions: readonly AwaitedEdition[],
+    books: readonly Pick<Book, 'title' | 'authors' | 'series'>[],
+  ): Promise<Map<string, AwaitedEdition>> => {
+    const byKey = new Map(editions.map((edition) => [edition.watchKey, edition]))
+    const candidates = editions.flatMap((edition) =>
+      books
+        .filter((book) => mayTell(edition, { authors: book.authors }))
+        .map((book) => ({
+          edition,
+          book,
+          key: editionWatchKeyOf(book, edition.format, edition.language),
+        }))
+        .filter(({ key }) => !byKey.has(key)),
+    )
+    if (candidates.length === 0) return byKey
+    const keys = [...new Set(candidates.flatMap(({ edition, key }) => [edition.watchKey, key]))]
+    const [watches, overlays] = await Promise.all([
+      ReleaseQuery.watchSummaries(keys),
+      ReleaseQuery.viewOverlays(keys),
+    ])
+    const releaseAt = (key: string) => {
+      const watch = watches.get(key)
+      return watch && { ...overlays.get(key), ...watch }
+    }
+    for (const { edition, book, key } of candidates) {
+      // A list names no volume: the release knows which one the book is.
+      const series = book.series ?? overlays.get(key)?.series
+      const volumed = { title: book.title, authors: book.authors, ...(series ? { series } : {}) }
+      if (
+        !byKey.has(key) &&
+        isAwaitedAs(edition, releaseAt(edition.watchKey), volumed, releaseAt(key))
+      )
+        byKey.set(key, edition)
+    }
+    return byKey
   }
 
   export const all = (): Promise<AwaitedEdition[]> => repository.findAll()

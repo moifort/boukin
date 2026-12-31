@@ -164,7 +164,8 @@ export namespace AcclaimedUseCase {
 }
 
 /** What the charts of these genres acclaim and the reader does not hold,
- *  `size` at most. Five queries of what they set aside, one read a chart. */
+ *  `size` at most. Five queries of what they set aside, one read a chart, and
+ *  one of the releases when they await another book of an author charted. */
 const offeredOf = async (
   userId: UserId,
   books: readonly Book[],
@@ -187,15 +188,20 @@ const offeredOf = async (
       AcclaimedQuery.chartsByIds(picked.map(({ chart }) => chart.id)),
     ])
   const charts = new Map(keptCharts.map((chart) => [chart.id, chart]))
+  const shown = picked.flatMap(({ chart, genre }) => {
+    const kept = charts.get(chart.id)
+    return kept ? [{ chart: kept, genre }] : []
+  })
+  const awaitedByKey = await AwaitedEditionQuery.byWatchKey(
+    awaited,
+    shown.flatMap(({ chart }) => chart.books),
+  )
   return railOf(
-    picked.flatMap(({ chart, genre }) => {
-      const kept = charts.get(chart.id)
-      return kept ? [{ chart: kept, genre }] : []
-    }),
+    shown,
     [...books, ...wishes, ...discoveriesDismissed],
     new Set<string>([...dismissed, ...prizesDismissed]),
     appLanguage,
-    new Set(awaited.map((edition) => edition.watchKey)),
+    new Set(awaitedByKey.keys()),
     size,
   )
 }

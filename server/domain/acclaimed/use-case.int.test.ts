@@ -335,10 +335,79 @@ describe('the rail', () => {
       id: 'awaited-pdc',
       userId: reader,
       watchKey: editionWatchKeyOf(pdc, 'audiobook', 'fr'),
+      format: 'audiobook',
+      language: 'fr',
+      source: { ...pdc, ownerId: reader, language: 'fr' },
     })
     expect(
       (await AcclaimedUseCase.rail(reader, 'fr')).map(({ book }) => String(book.title)),
     ).toEqual(['Silo'])
+  })
+
+  /** « Projet Dernière Chance » awaited under its original title, and what the
+   *  watch found of each title: one recording, by its ASIN. */
+  const awaitTheOriginal = (chartedVolume?: number) => {
+    const release = (title: string, extra: Record<string, unknown> = {}) => {
+      const key = editionWatchKeyOf(
+        { title: BookTitle(title), authors: [AuthorName('Andy Weir')] },
+        'audiobook',
+        'fr',
+      )
+      fake.seed('releases', key, {
+        key,
+        title,
+        author: 'Andy Weir',
+        originalLanguage: 'en',
+        format: 'audiobook',
+        language: 'fr',
+        checkedAt: now,
+        found: { title: 'Un titre de magasin', asin: 'B0ABCDEFGH' },
+        ...extra,
+      })
+      return key
+    }
+    release(
+      'Projet Dernière Chance',
+      chartedVolume ? { series: { name: 'Projet', volume: chartedVolume } } : {},
+    )
+    fake.seed('awaited-editions', 'awaited-phm', {
+      id: 'awaited-phm',
+      userId: reader,
+      watchKey: release('Project Hail Mary'),
+      format: 'audiobook',
+      language: 'fr',
+      awaitedAt: now,
+      source: {
+        ownerId: reader,
+        title: 'Project Hail Mary',
+        authors: ['Andy Weir'],
+        language: 'en',
+        series: { name: 'Projet', volume: 1 },
+      },
+    })
+  }
+  const railTitles = async () =>
+    (await AcclaimedUseCase.rail(reader, 'fr')).map(({ book }) => String(book.title))
+
+  test('leaves out a book awaited under its original title, on one more read', async () => {
+    awaitTheOriginal()
+    // The compact index of the releases, built once, is there for good.
+    await AcclaimedUseCase.rail(reader, 'fr')
+    startFakeRequest()
+    const [docsBefore, queriesBefore] = [fake.docReads, fake.queryReads]
+
+    expect(await railTitles()).toEqual(['Silo'])
+
+    // The profile and the chart, as without anything awaited, and the releases' index.
+    expect(fake.docReads - docsBefore).toBe(3)
+    expect(fake.queryReads - queriesBefore).toBeLessThanOrEqual(6)
+  })
+
+  test('still offers another volume than the one awaited, though one number was found for both', async () => {
+    awaitTheOriginal(2)
+    startFakeRequest()
+
+    expect(await railTitles()).toEqual(['Silo', 'Projet Dernière Chance'])
   })
 
   test('leaves out a book turned down among the discoveries or the prizes', async () => {

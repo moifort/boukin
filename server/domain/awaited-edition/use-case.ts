@@ -15,8 +15,8 @@ import {
   inShelfOrder,
   isAwaitedAs,
   isNoLongerAwaited,
+  isOneAwaited,
   isOutUnconfirmed,
-  isSameEdition,
   lookupDeferredUntilOf,
   MAX_SEARCHED,
   mayTell,
@@ -646,15 +646,19 @@ export namespace AwaitedEditionUseCase {
     // the edition was awaited in: one getAll for the pass.
     const languages = await UserQuery.languagesOf(all.map((awaited) => awaited.userId))
     const reached = new Set<UserId>()
-    const told: AwaitedEditionView[] = []
-    for (const awaited of all) {
-      const view = viewOf(awaited, watches.get(awaited.watchKey), today)
+    const views = all.map((awaited) => ({
+      awaited,
+      view: viewOf(awaited, watches.get(awaited.watchKey), today),
+    }))
+    // Those told on an earlier morning count: a translation found later than
+    // its original is still the edition the reader heard of.
+    const told = views.flatMap(({ view }) => (view.notifiedAt ? [view] : []))
+    for (const { awaited, view } of views) {
       if (view.notifiedAt || view.state !== 'available') continue
       try {
         // One edition awaited under two titles is told once.
         const isTold = told.some(
-          ({ userId, format, found }) =>
-            userId === view.userId && format === view.format && isSameEdition(found, view.found),
+          (other) => other.userId === view.userId && isOneAwaited(other, view),
         )
         if (alertIsDue(view, today) && !isTold) {
           const delivery = await NotificationUseCase.notify(awaited.userId, {

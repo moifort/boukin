@@ -352,6 +352,55 @@ describe('the award sections', () => {
     expect(annie?.awaitableFormats).toEqual(['book', 'audiobook'])
     expect(annie?.state).toBe('unannounced')
   })
+
+  test('says a winner is awaited under the title of its translation', async () => {
+    sfReader()
+    deathOfTheAuthorFound()
+    fake.seed('awaited-editions', 'awaited-translation', {
+      id: 'awaited-translation',
+      userId: reader,
+      watchKey: watchKeyOf(
+        { title: BookTitle('La Mort de l’auteur'), authors: deathOfTheAuthor.authors },
+        'book',
+        'fr',
+      ),
+      format: 'book',
+      language: 'fr',
+      awaitedAt: now,
+      source: {
+        title: 'La Mort de l’auteur',
+        authors: ['Nnedi Okorafor'],
+        ownerId: reader,
+        language: 'fr',
+      },
+    })
+    const key = watchKeyOf(
+      { title: BookTitle('La Mort de l’auteur'), authors: deathOfTheAuthor.authors },
+      'book',
+      'fr',
+    )
+    fake.seed('releases', key, {
+      key,
+      title: 'La Mort de l’auteur',
+      author: 'Nnedi Okorafor',
+      format: 'book',
+      language: 'fr',
+      checkedAt: now,
+      found: { title: 'Un titre de magasin', isbn13: '9782266320481' },
+    })
+    const original = watchKeyOf(deathOfTheAuthor, 'book', 'fr')
+    fake.seed('releases', original, {
+      ...(fake.data('releases', original) as object),
+      found: { title: 'Un titre de magasin', isbn13: '9782266320481' },
+    })
+    startFakeRequest()
+
+    const [section] = await AwardUseCase.sections(reader, 'book', 'fr', now)
+    const death = section?.winners.find((view) => view.work.title === 'Death of the Author')
+
+    expect(death?.awaitedId).toBe('awaited-translation' as never)
+    expect(death?.awaitableFormats).toEqual(['audiobook'])
+  })
 })
 
 describe('the daily winners pass', () => {

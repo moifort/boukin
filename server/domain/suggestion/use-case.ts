@@ -114,7 +114,8 @@ export namespace SuggestionUseCase {
     const { books, opinions, dismissals, awaited } = library
     const booksNeeded = booksNeededOf(books)
     const needsRatings = books.length > 0 && !tasteDigestOf(books, opinions, dismissals)
-    let suggestions = queue?.month === month ? keptOf(queue.suggestions, library, appLanguage) : []
+    let suggestions =
+      queue?.month === month ? await keptOf(queue.suggestions, library, appLanguage) : []
     let nextStatus = status
     const mayCall = isDue && booksNeeded === 0 && !needsRatings
     if (
@@ -336,19 +337,26 @@ const libraryOf = async (userId: UserId): Promise<Library> => {
 }
 
 /** The suggestions the reader neither holds, dismissed here or elsewhere in
- *  Découvrir nor awaits in any format. */
-const keptOf = (
+ *  Découvrir nor awaits in any format, under either of their titles. */
+const keptOf = async (
   candidates: readonly Suggestion[],
   { books, dismissals, awaited, wishes, turnedDownElsewhere }: Library,
   language: Language,
-): Suggestion[] => {
+): Promise<Suggestion[]> => {
   const dismissed = new Set(dismissals.map((dismissal) => dismissal.key))
-  const awaitedKeys = new Set(awaited.map((edition) => edition.watchKey))
   // A book on the wishlist has had its answer, as one on the shelf has.
-  return shownOf(candidates, [...books, ...wishes], dismissed).filter(
+  const shown = shownOf(candidates, [...books, ...wishes], dismissed)
+  const titledOf = ({ title, originalTitle, authors }: Suggestion) => [
+    { title: originalTitle, authors },
+    { title, authors },
+  ]
+  const awaitedByKey = await AwaitedEditionQuery.byWatchKey(awaited, shown.flatMap(titledOf))
+  return shown.filter(
     (suggestion) =>
-      !RELEASE_FORMATS.some((candidate) =>
-        awaitedKeys.has(watchKeyOf(suggestion, candidate, language)),
+      !titledOf(suggestion).some((book) =>
+        RELEASE_FORMATS.some((candidate) =>
+          awaitedByKey.has(editionWatchKeyOf(book, candidate, language)),
+        ),
       ) &&
       ![suggestion.title, suggestion.originalTitle].some((title) =>
         turnedDownElsewhere.has(shelfKeyOf(title, suggestion.authors[0])),
@@ -370,7 +378,7 @@ const newSelection = async (
     await SuggestionCommand.endGeneration(userId)
     return undefined
   }
-  const suggestions = keptOf(answered, library, language)
+  const suggestions = await keptOf(answered, library, language)
   await SuggestionCommand.saveQueue({
     userId,
     month: monthOf(now),

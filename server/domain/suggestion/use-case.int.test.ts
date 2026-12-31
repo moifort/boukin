@@ -425,6 +425,8 @@ describe('the month’s discoveries', () => {
       userId: reader,
       watchKey: 'silo--hugh-howey--book--fr',
       format: 'book',
+      language: 'fr',
+      source: { title: 'Silo', authors: ['Hugh Howey'], ownerId: reader, language: 'en' },
     })
     const { clearAwaitedCache } =
       await import('~/domain/awaited-edition/infrastructure/awaited-cache')
@@ -432,6 +434,55 @@ describe('the month’s discoveries', () => {
     startFakeRequest()
 
     expect(titles(await look())).toEqual(['Hypérion', 'Ilium', 'Seveneves', 'Expiration'])
+  })
+
+  test('a book awaited under another title leaves the line, another volume stays', async () => {
+    await look()
+    const release = (title: string, extra: Record<string, unknown> = {}) => {
+      const key = releaseKeyOf(title, 'Dan Simmons', 'audiobook', 'fr')
+      fake.seed('releases', key, {
+        key,
+        title,
+        author: 'Dan Simmons',
+        format: 'audiobook',
+        language: 'fr',
+        checkedAt: october,
+        found: { title: 'Un titre de magasin', asin: 'B0ABCDEFGH' },
+        ...extra,
+      })
+      return key
+    }
+    release('Hypérion')
+    release('Ilium', { series: { name: 'Saga', volume: 2 } })
+    fake.seed('awaited-editions', 'awaited-original', {
+      id: 'awaited-original',
+      userId: reader,
+      watchKey: release('The Original'),
+      format: 'audiobook',
+      language: 'fr',
+      awaitedAt: october,
+      source: {
+        title: 'The Original',
+        authors: ['Dan Simmons'],
+        ownerId: reader,
+        language: 'en',
+        series: { name: 'Saga', volume: 1 },
+      },
+    })
+    // The compact index the first look built knows nothing of what is seeded here.
+    await fakeDb().collection('release-summaries').doc('current').delete()
+    const { clearAwaitedCache } =
+      await import('~/domain/awaited-edition/infrastructure/awaited-cache')
+    clearAwaitedCache()
+    startFakeRequest()
+
+    expect(titles(await look())).toEqual([
+      'La Sanction',
+      'Silo',
+      'Ilium',
+      'Seveneves',
+      'Expiration',
+    ])
   })
 
   test('a book put on the wishlist leaves the line', async () => {

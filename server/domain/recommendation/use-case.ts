@@ -1,3 +1,4 @@
+import { editionWatchKeyOf } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import { BookQuery } from '~/domain/book/query'
 import type { BookId } from '~/domain/book/types'
@@ -102,7 +103,8 @@ export namespace RecommendationUseCase {
    *  the latest first, each with its sender and whether the reader holds the
    *  story, wishes for it or awaits an edition of it. One read of the
    *  recommendations, the friendships, the senders' profiles, the library's
-   *  keys, the wishes and the editions awaited. `putForward`
+   *  keys, the wishes and the editions awaited, and one of the releases when
+   *  they await another book of an author recommended. `putForward`
    *  narrows it to what the home screen and the headlines lead with. */
   export const received = async (
     userId: UserId,
@@ -118,9 +120,14 @@ export namespace RecommendationUseCase {
       AwaitedEditionQuery.byUser(userId),
     ])
     const current = all.filter((item) => friends.includes(item.fromUserId))
-    const profiles = await UserQuery.profilesOf([...new Set(current.map((i) => i.fromUserId))])
+    const [profiles, awaitedByKey] = await Promise.all([
+      UserQuery.profilesOf([...new Set(current.map((i) => i.fromUserId))]),
+      AwaitedEditionQuery.byWatchKey(
+        editions,
+        current.map((item) => item.book),
+      ),
+    ])
     const wished = new Set(wishes.map((wish) => storyOf(wish)))
-    const awaited = new Set(editions.map((edition) => storyOf(edition.source)))
     const shown = current.map((item): ReceivedRecommendation => {
       const profile = profiles.get(item.fromUserId)
       const story = storyOf(item.book)
@@ -134,7 +141,9 @@ export namespace RecommendationUseCase {
         },
         inLibrary: held.has(story),
         wished: wished.has(story),
-        awaited: awaited.has(story),
+        awaited: editions.some(({ format, language }) =>
+          awaitedByKey.has(editionWatchKeyOf(item.book, format, language)),
+        ),
       }
     })
     return newestFirst(options.putForward ? shown.filter((item) => isPutForward(item, now)) : shown)
