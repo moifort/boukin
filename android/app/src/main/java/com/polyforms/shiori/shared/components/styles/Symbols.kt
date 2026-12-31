@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowCircleRight
 import androidx.compose.material.icons.filled.ArrowCircleUp
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -86,7 +87,6 @@ import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.ViewComfy
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -297,7 +297,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "text.quote" -> Icons.Outlined.FormatQuote
     "square.grid.3x3" -> Icons.Outlined.GridView
     "square.grid.2x2.fill" -> Icons.Filled.GridView
-    "square.grid.4x3.fill" -> Icons.Filled.ViewComfy
+    "square.grid.4x3.fill" -> Icons.Filled.Apps
     "person", "person.fill" -> Icons.Outlined.Person
     "person.crop.circle" -> Icons.Outlined.AccountCircle
     "person.crop.circle.fill" -> Icons.Filled.AccountCircle
