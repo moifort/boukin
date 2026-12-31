@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowCircleRight
 import androidx.compose.material.icons.filled.ArrowCircleUp
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Email
@@ -61,8 +63,10 @@ import androidx.compose.material.icons.filled.Euro
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Map
@@ -162,6 +166,7 @@ import androidx.compose.material.icons.outlined.SentimentSatisfied
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.StarHalf
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.SportsScore
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tag
@@ -291,11 +296,16 @@ fun Symbol(name: String): ImageVector = when (name) {
     "text.bubble" -> Icons.Outlined.ChatBubbleOutline
     "text.quote" -> Icons.Outlined.FormatQuote
     "square.grid.3x3" -> Icons.Outlined.GridView
+    "square.grid.2x2.fill" -> Icons.Filled.GridView
+    "square.grid.4x3.fill" -> Icons.Filled.Apps
     "person", "person.fill" -> Icons.Outlined.Person
     "person.crop.circle" -> Icons.Outlined.AccountCircle
     "person.crop.circle.fill" -> Icons.Filled.AccountCircle
     "key.fill" -> Icons.Filled.Key
     "ipad" -> Icons.Outlined.TabletAndroid
+    "iphone" -> Icons.Outlined.Smartphone
+    "sun.max.fill" -> Icons.Filled.LightMode
+    "circle.lefthalf.filled" -> Icons.Filled.Contrast
     "exclamationmark.triangle" -> Icons.Outlined.Warning
     "exclamationmark.triangle.fill" -> Icons.Filled.Warning
     "exclamationmark.circle" -> Icons.Outlined.ErrorOutline

@@ -4,7 +4,6 @@ import com.polyforms.shiori.features.wishlist.WishlistAvailability
 import androidx.compose.material3.CircularProgressIndicator
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.platform.PullToRefreshSurface
-import com.polyforms.shiori.shared.components.molecules.CoverFoot
 import com.polyforms.shiori.shared.components.styles.Symbol
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
@@ -69,11 +68,14 @@ import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.book.PosterLabel
 import com.polyforms.shiori.shared.book.WishContextMenuBox
+import com.polyforms.shiori.shared.components.CoverGridSize
+import com.polyforms.shiori.shared.components.LocalCoverGridSize
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FilterPill
 import com.polyforms.shiori.shared.components.molecules.FilterPills
 import com.polyforms.shiori.shared.components.molecules.FilterSwitch
 import com.polyforms.shiori.shared.components.organisms.BookCover
+import com.polyforms.shiori.shared.components.organisms.CoverFoot
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.components.styles.plainClickable
 import com.polyforms.shiori.shared.components.styles.saturation
@@ -105,8 +107,8 @@ sealed interface WishlistBooksAction {
 }
 
 /**
- * The wishlist's "Livres", as the library's: the covers alone, five by row, edge to edge, under
- * the month each came onto the list. Every cover says where it came from at its foot, an edition
+ * The wishlist's "Livres", as the library's: the covers alone, as many to a row
+ * ([CoverGridSize]), edge to edge, under the month each came onto the list. Every cover says where it came from at its foot, an edition
  * announced its day instead; one not to be had yet is greyed. The pills narrow it to what can be had
  * now and to a genre, behind the chip of "À paraître" or "Pas encore sortis" when opened from it; the
  * bar's menu ([WishlistBooksFilterMenu]) sorts it — by month added, or under
@@ -139,11 +141,11 @@ fun WishlistBooksPage(
     val chip = availability?.takeIf { it != WishlistAvailability.AVAILABLE }?.label
     PullToRefreshSurface({ onAction(WishlistBooksAction.Refresh) }) {
         LazyVerticalGrid(
-            GridCells.Fixed(5),
+            GridCells.Fixed(LocalCoverGridSize.current.columns),
             Modifier.fillMaxSize().statusBarsPadding(),
             contentPadding = PaddingValues(top = 60.dp, bottom = pageEndRoom()),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(CoverGridSize.SPACING),
+            verticalArrangement = Arrangement.spacedBy(CoverGridSize.SPACING),
         ) {
             if (genres.isNotEmpty() || offersAvailable || chip != null) {
                 fullWidth("pills") {
@@ -230,7 +232,7 @@ private fun MosaicCell(entry: WishlistEntry, foot: WishlistFoot) {
             if (width > 0.dp) BookCover(entry.cover, width, showsAudioTag = false, cornerRadius = 0.dp)
         }
         if (entry.isUnavailable) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PosterLabel.SET_ASIDE_DIMMING.toFloat())))
-        CoverFoot(entry.cover.coverURL, foot.text, Modifier.align(Alignment.BottomCenter))
+        CoverFoot(entry.cover, foot.text, Modifier.align(Alignment.BottomCenter), isGreyed = entry.isUnavailable)
     }
 }
 

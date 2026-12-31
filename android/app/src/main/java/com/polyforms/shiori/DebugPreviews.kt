@@ -187,8 +187,13 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.goodreads.components.pages.GoodreadsSourcePage(com.polyforms.shiori.features.goodreads.GoodreadsFixtures.summary, false, {}, {})
             }
             "settings" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
-                com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, com.polyforms.shiori.shared.NotificationAuthorization.AUTHORIZED, false, com.polyforms.shiori.features.settings.LibraryExportState.READY, "1.0", "1") {}
+                com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, com.polyforms.shiori.shared.NotificationAuthorization.AUTHORIZED, false, com.polyforms.shiori.features.settings.LibraryExportState.READY, "1.0", "1") { action ->
+                    // Live, so the whole window can be seen turning over.
+                    if (action is com.polyforms.shiori.features.settings.components.pages.SettingsHomeAction.SetAppearance) com.polyforms.shiori.shared.DisplayChoices.keep(action.appearance)
+                }
             }
+            // Over the showcase library: `--ez showcase true --es preview grid-size`.
+            "grid-size" -> com.polyforms.shiori.features.settings.CoverGridSizeScreen()
             "friends" -> FriendsPreview(null)
             "friends-one" -> FriendsPreview("sophie")
             "friends-only" -> FriendsPreview("sophie", onlyPicked = true)

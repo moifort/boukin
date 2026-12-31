@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.onClick
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import androidx.compose.animation.Crossfade
@@ -119,6 +120,7 @@ import com.polyforms.shiori.shared.book.CoverBackdrop
 import com.polyforms.shiori.shared.components.atoms.CoverTags
 import com.polyforms.shiori.shared.components.atoms.OutlinedTag
 import com.polyforms.shiori.shared.components.atoms.coverTagsAreEmpty
+import com.polyforms.shiori.shared.components.molecules.LocalCommunityRating
 import com.polyforms.shiori.shared.components.molecules.ReleaseDateBadge
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import com.polyforms.shiori.shared.components.styles.Motion
@@ -153,6 +155,10 @@ sealed interface RecommendationTake {
             is AwaitEdition -> TakenState.Awaited(format)
         }
 }
+
+/** The book whose readers' rating a page looks up: a discovery's that comes without one. */
+private val HomeHeroItem.ratingAsked: Book?
+    get() = (this as? HomeHeroItem.Discovery)?.suggestion?.takeIf { it.chartKey == null }?.tile?.takeIf { it.communityRating == null }
 
 /**
  * One page of the Home hero: a release, a discovery, the page that shows how far a shelf just begun
@@ -196,6 +202,12 @@ sealed interface HomeHeroItem {
 
         /** How many popular books follow the discoveries: the rail of Découvrir holds the rest. */
         const val POPULAR_LIMIT = 3
+
+        /**
+         * Whether a page at `index` is close enough to the one shown for its readers' rating to be
+         * asked: the page and its neighbours, so a swipe never waits and the line never asks for all.
+         */
+        fun prefetchesRating(index: Int, shown: Int): Boolean = abs(index - shown) <= 1
 
         /**
          * Releases of the week around today first, then the month's discoveries. A month with no
@@ -432,6 +444,15 @@ fun HomeHeroCarousel(
             }
         }
         lined.value = ids.toSet()
+    }
+
+    // The pager composes the page shown alone: its neighbours' ratings are asked ahead of the swipe.
+    val ratingSource = LocalCommunityRating.current
+    LaunchedEffect(ids, pager.currentPage, ratingSource) {
+        if (ratingSource == null) return@LaunchedEffect
+        latestItems.filterIndexed { index, _ -> HomeHeroItem.prefetchesRating(index, pager.currentPage) }
+            .mapNotNull { it.ratingAsked }
+            .forEach { book -> launch { ratingSource(book) } }
     }
 
     // The page shown leaves the line once its neighbour has slid into its place: the next one, or the

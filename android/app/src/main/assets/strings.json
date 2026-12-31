@@ -597,6 +597,9 @@
  "Année d'édition": {
   "en": "Edition year"
  },
+ "Apparence": {
+  "en": "Appearance"
+ },
  "Appellation": {
   "en": "Name"
  },
@@ -1118,6 +1121,9 @@
  },
  "Choisissez une série de votre bibliothèque pour y ranger ce livre avec les autres tomes. Un hors-série — préquelle, nouvelle, guide — se range à part, sous son propre numéro. Videz le nom pour le sortir de sa série.": {
   "en": "Pick a series from your library to file this book with its other volumes. A spin-off — prequel, novella, guide — is filed apart, under its own number. Clear the name to take it out of its series."
+ },
+ "Clair": {
+  "en": "Light"
  },
  "Clarice Starling": {
   "en": "Clarice Starling"
@@ -1764,6 +1770,9 @@
  },
  "Goûts": {
   "en": "Tastes"
+ },
+ "Grande": {
+  "en": "Large"
  },
  "Grands classiques": {
   "en": "Classics"
@@ -2701,6 +2710,9 @@
  "Non traduit": {
   "en": "Not translated"
  },
+ "Normale": {
+  "en": "Standard"
+ },
  "Note": {
   "en": "Rating"
  },
@@ -2975,6 +2987,9 @@
  },
  "Peter Pan": {
   "en": "Peter Pan"
+ },
+ "Petite": {
+  "en": "Small"
  },
  "Peut-être déjà chez vous": {
   "en": "Maybe already yours"
@@ -3543,6 +3558,9 @@
  "Signaler une erreur": {
   "en": "Report an error"
  },
+ "Sombre": {
+  "en": "Dark"
+ },
  "Son Goku": {
   "en": "Son Goku"
  },
@@ -3681,6 +3699,9 @@
  "Synchroniser maintenant": {
   "en": "Sync now"
  },
+ "Système": {
+  "en": "System"
+ },
  "Sélectionnez des livres": {
   "en": "Select books"
  },
@@ -3740,6 +3761,9 @@
  },
  "S’abonner": {
   "en": "Subscribe"
+ },
+ "Taille des grilles": {
+  "en": "Grid Size"
  },
  "Tendances": {
   "en": "Trends"
@@ -3924,6 +3948,9 @@
  },
  "Trier par": {
   "en": "Sort by"
+ },
+ "Très grande": {
+  "en": "Extra Large"
  },
  "Type": {
   "en": "Type"
