@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -14,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.polyforms.shiori.DebugFixtures
@@ -22,8 +24,9 @@ import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.components.atoms.RatingStars
-import com.polyforms.shiori.shared.components.molecules.CoverFoot
+import com.polyforms.shiori.shared.components.LocalCoverGridSize
 import com.polyforms.shiori.shared.components.organisms.BookCover
+import com.polyforms.shiori.shared.components.organisms.CoverFoot
 import com.polyforms.shiori.shared.components.styles.Symbol
 
 /**
@@ -48,23 +51,32 @@ sealed interface LibraryMosaicFoot {
 
 /** A cover's foot: its progress, heart or stars, in white on a blur of the cover. Shared by "Livres" and the enlarged year of the statistics. */
 @Composable
-fun MosaicRating(book: Book, modifier: Modifier = Modifier) {
+fun MosaicRating(
+    book: Book,
+    modifier: Modifier = Modifier,
+    /** Over a cover drawn in black and white. */
+    isGreyed: Boolean = false,
+) {
     val foot = LibraryMosaicFoot.of(book) ?: return
-    // Grown with the reader's text size, as the line of the pile and the wishlist.
-    val size = with(LocalDensity.current) { 10.sp.toDp() }
-    CoverFoot(book.coverURL, modifier) {
-        when (foot) {
-            is LibraryMosaicFoot.Progress -> Text(
-                foot.label,
-                color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-            )
-            LibraryMosaicFoot.Favorite ->
-                Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(size), tint = Color.White)
-            is LibraryMosaicFoot.Stars ->
-                RatingStars(foot.rating, size = size * 0.8f, monochrome = true, tint = Color.White)
+    // Five stars must hold across the cover, whatever its size: the text size never grows them, the grid does.
+    val density = LocalDensity.current
+    val scale = LocalCoverGridSize.current.footScale
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1f))) {
+        val size = with(LocalDensity.current) { (10.sp * scale).toDp() }
+        CoverFoot(book, modifier, isGreyed) {
+            when (foot) {
+                is LibraryMosaicFoot.Progress -> Text(
+                    foot.label,
+                    color = Color.White,
+                    fontSize = 10.sp * scale,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                )
+                LibraryMosaicFoot.Favorite ->
+                    Icon(Symbol("heart.fill"), L("Coup de cœur"), Modifier.size(size), tint = Color.White)
+                is LibraryMosaicFoot.Stars ->
+                    RatingStars(foot.rating, size = size * 0.8f, monochrome = true, tint = Color.White)
+            }
         }
     }
 }

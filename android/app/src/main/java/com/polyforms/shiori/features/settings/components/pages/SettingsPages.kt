@@ -67,6 +67,7 @@ import androidx.compose.animation.scaleOut
 import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.molecules.LabeledInfoRow
+import com.polyforms.shiori.shared.components.LocalCoverGridSize
 import com.polyforms.shiori.shared.components.organisms.AvatarPickerSheet
 import com.polyforms.shiori.shared.components.styles.FormRow
 import com.polyforms.shiori.shared.components.styles.FormSection
@@ -153,7 +154,7 @@ private fun ProfileRow(firstName: String?, avatar: AccountAvatar, subtitle: Stri
     }
 }
 
-enum class SettingsDestination { PROFILE, NOTIFICATIONS, CHANGELOG }
+enum class SettingsDestination { PROFILE, NOTIFICATIONS, GRID_SIZE, CHANGELOG }
 
 sealed interface SettingsHomeAction {
     data class Open(val destination: SettingsDestination) : SettingsHomeAction
@@ -166,7 +167,7 @@ sealed interface SettingsHomeAction {
 
 /**
  * The settings: profile (the subscription lives on its page), notifications, Audible as the only
- * proof a recording is out, the sources, the reader's data, the version, a word to us.
+ * proof a recording is out, the size of the grids of covers, the sources, the reader's data, the version, a word to us.
  */
 @Composable
 fun SettingsHomePage(
@@ -208,10 +209,14 @@ fun SettingsHomePage(
                     "headphones",
                     L("Audible uniquement"),
                     L("Pour les livres audio disponibles"),
-                    divider = false,
                     trailing = { ShioriSwitch(audibleOnly, null) },
                     onClick = null,
                 )
+            }
+            Box(Modifier.testTag("settings-grid-size")) {
+                SettingsRow("square.grid.2x2.fill", L("Taille des grilles"), LocalCoverGridSize.current.label, divider = false) {
+                    onAction(SettingsHomeAction.Open(SettingsDestination.GRID_SIZE))
+                }
             }
         }
         FormSection(L("Sources")) {

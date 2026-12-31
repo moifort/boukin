@@ -96,6 +96,7 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
                     when (action.destination) {
                         SettingsDestination.PROFILE -> ProfileSettingsScreen()
                         SettingsDestination.NOTIFICATIONS -> NotificationSettingsScreen()
+                        SettingsDestination.GRID_SIZE -> CoverGridSizeScreen()
                         SettingsDestination.CHANGELOG -> ChangelogScreen()
                     }
                 }

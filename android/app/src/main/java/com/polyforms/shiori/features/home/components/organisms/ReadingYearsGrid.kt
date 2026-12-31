@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.polyforms.shiori.features.library.components.organisms.MosaicRating
+import com.polyforms.shiori.shared.components.CoverGridSize
+import com.polyforms.shiori.shared.components.LocalCoverGridSize
 import com.polyforms.shiori.shared.components.styles.reduceMotion
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -92,9 +94,6 @@ import com.polyforms.shiori.shared.grouped
 /** The grid's measures, shared with its placeholder. */
 object ReadingYearsLayout {
     const val COLUMNS = 9
-
-    /** The covers to a row of the year enlarged, as in « Livres ». */
-    const val ENLARGED_COLUMNS = 5
     val spacing = 4.dp
 
     /** The covers of a year drawn on its first frame, before the page knows where it stands: five rows. */
@@ -166,8 +165,8 @@ private val enlargeSpring = spring(dampingRatio = 0.92f, stiffness = 160f, visib
  * shown stay under eighty: the year that starts below the line is shown whole, past it if need be.
  * « Voir plus » adds the next years by the same measure.
  *
- * A tap anywhere on a year enlarges its covers in place, five to a row across the width with their
- * heart or stars: too small to aim at before, they open their book only then. Its figure folds them
+ * A tap anywhere on a year enlarges its covers in place, as many to a row as in « Livres »
+ * ([CoverGridSize]), across the width with their heart or stars: too small to aim at before, they open their book only then. Its figure folds them
  * back, and so does a tap outside the year ([foldsEnlargedYearOnTap]). One year at a time.
  *
  * Plain thumbnails, decoded at the size they are drawn, each drawn once the page comes near it: a
@@ -337,7 +336,8 @@ private fun YearRow(
 ) {
     fun tileOf(columns: Int, room: Dp) = maxOf(0.dp, (room - ReadingYearsLayout.spacing * (columns - 1)) / columns)
     val foldedTile = tileOf(ReadingYearsLayout.COLUMNS, width - FigureWidth - FigureGap)
-    val enlargedTile = tileOf(ReadingYearsLayout.ENLARGED_COLUMNS, width)
+    val enlargedColumns = LocalCoverGridSize.current.columns
+    val enlargedTile = tileOf(enlargedColumns, width)
     val tile = if (isEnlarged) enlargedTile else foldedTile
     val shape = RoundedCornerShape(if (isEnlarged) 4.dp else 2.dp)
     val opening = animateFloatAsState(if (isEnlarged) 1f else 0f, if (still) snap() else enlargeSpring, label = "enlarged")
@@ -349,7 +349,7 @@ private fun YearRow(
     fun reach(row: LayoutCoordinates) = with(density) {
         // Half a screen ahead of the scroll.
         val room = row.findRootCoordinates().size.height * 1.5f - row.positionInRoot().y
-        val columns = if (isEnlarged) ReadingYearsLayout.ENLARGED_COLUMNS else ReadingYearsLayout.COLUMNS
+        val columns = if (isEnlarged) enlargedColumns else ReadingYearsLayout.COLUMNS
         reached = maxOf(reached, ReadingYearsLayout.coversReached(room, columns, tile.toPx(), ReadingYearsLayout.spacing.toPx()))
     }
     Layout(
@@ -384,7 +384,7 @@ private fun YearRow(
         val left = (FigureWidth + FigureGap).toPx()
         val underHeader = header.height + 12.dp.toPx()
         val foldedHeight = ReadingYearsLayout.gridHeight(year.books.size, ReadingYearsLayout.COLUMNS, folded, gap)
-        val largeHeight = underHeader + ReadingYearsLayout.gridHeight(year.books.size, ReadingYearsLayout.ENLARGED_COLUMNS, large, gap)
+        val largeHeight = underHeader + ReadingYearsLayout.gridHeight(year.books.size, enlargedColumns, large, gap)
         val covering = between(foldedHeight, largeHeight, done)
         val height = maxOf(covering + between(0f, 10.dp.toPx(), done), header.height.toFloat())
         layout(constraints.maxWidth, height.roundToInt()) {
@@ -393,8 +393,8 @@ private fun YearRow(
             placed.forEachIndexed { index, cover ->
                 val fromX = left + (index % ReadingYearsLayout.COLUMNS) * (folded + gap)
                 val fromY = (index / ReadingYearsLayout.COLUMNS) * (folded * 1.5f + gap)
-                val toX = (index % ReadingYearsLayout.ENLARGED_COLUMNS) * (large + gap)
-                val toY = underHeader + (index / ReadingYearsLayout.ENLARGED_COLUMNS) * (large * 1.5f + gap)
+                val toX = (index % enlargedColumns) * (large + gap)
+                val toY = underHeader + (index / enlargedColumns) * (large * 1.5f + gap)
                 val size = if (cover.width == 0) 1f else between(folded, large, done) / cover.width
                 cover.placeRelativeWithLayer(between(fromX, toX, done).roundToInt(), between(fromY, toY, done).roundToInt()) {
                     transformOrigin = TransformOrigin(0f, 0f)

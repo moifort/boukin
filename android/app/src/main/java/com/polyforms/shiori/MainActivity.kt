@@ -9,10 +9,14 @@ import com.polyforms.shiori.features.friends.InvitationLink
 import com.polyforms.shiori.widgets.WidgetRoute
 import com.polyforms.shiori.shared.PushRegistrar
 import kotlinx.coroutines.flow.MutableSharedFlow
+import com.polyforms.shiori.shared.DisplayChoices
 import com.polyforms.shiori.shared.Showcase
+import com.polyforms.shiori.shared.components.LocalCoverGridSize
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import com.polyforms.shiori.shared.platform.tagsAreIdentifiers
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 
 class MainActivity : ComponentActivity() {
@@ -33,23 +37,10 @@ class MainActivity : ComponentActivity() {
         // to dark mode or a return after the process was ended: only the first one is an arrival.
         if (savedInstanceState == null) route(intent)
         setContent {
-            ShioriTheme(dark = appearance?.let { it == "dark" } ?: androidx.compose.foundation.isSystemInDarkTheme()) {
-                if (preview != null) DebugPreviews(preview) else androidx.compose.runtime.CompositionLocalProvider(
-                    com.polyforms.shiori.features.discover.LocalEditionPicker provides { book, dismiss, choose ->
-                        com.polyforms.shiori.features.discover.ReleaseCoverPicker(book, null, dismiss, onChosen = choose)
-                    },
-                    com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides
-                        com.polyforms.shiori.features.book.CommunityRatingSources.named,
-                    com.polyforms.shiori.features.book.components.pages.LocalReporter provides { report ->
-                        try {
-                            report.send()
-                            null
-                        } catch (failure: Exception) {
-                            if (com.polyforms.shiori.shared.isCancellation(failure)) throw failure
-                            com.polyforms.shiori.shared.reportError(failure)
-                        }
-                    },
-                ) { Box(Modifier.tagsAreIdentifiers(), propagateMinConstraints = true) { ShioriRoot() } }
+            CompositionLocalProvider(LocalCoverGridSize provides DisplayChoices.gridSize) {
+                ShioriTheme(dark = appearance?.let { it == "dark" } ?: androidx.compose.foundation.isSystemInDarkTheme()) {
+                    if (preview != null) DebugPreviews(preview) else Box(Modifier.tagsAreIdentifiers(), propagateMinConstraints = true) { ConnectedRoot() }
+                }
             }
         }
     }
@@ -126,6 +117,25 @@ class MainActivity : ComponentActivity() {
         val shared = MutableSharedFlow<SharedIntake>(replay = 1, extraBufferCapacity = 1)
     }
 }
+
+/** The app, with what its pure components ask of the server handed to them. */
+@Composable
+private fun ConnectedRoot() = CompositionLocalProvider(
+    com.polyforms.shiori.features.discover.LocalEditionPicker provides { book, dismiss, choose ->
+        com.polyforms.shiori.features.discover.ReleaseCoverPicker(book, null, dismiss, onChosen = choose)
+    },
+    com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides
+        com.polyforms.shiori.features.book.CommunityRatingSources.named,
+    com.polyforms.shiori.features.book.components.pages.LocalReporter provides { report ->
+        try {
+            report.send()
+            null
+        } catch (failure: Exception) {
+            if (com.polyforms.shiori.shared.isCancellation(failure)) throw failure
+            com.polyforms.shiori.shared.reportError(failure)
+        }
+    },
+) { ShioriRoot() }
 
 /** A page or a photo shared from another app, opened on the scan. */
 sealed interface SharedIntake {

@@ -189,6 +189,8 @@ fun DebugPreviews(name: String) {
             "settings" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
                 com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, com.polyforms.shiori.shared.NotificationAuthorization.AUTHORIZED, false, com.polyforms.shiori.features.settings.LibraryExportState.READY, "1.0", "1") {}
             }
+            // Over the showcase library: `--ez showcase true --es preview grid-size`.
+            "grid-size" -> com.polyforms.shiori.features.settings.CoverGridSizeScreen()
             "friends" -> FriendsPreview(null)
             "friends-one" -> FriendsPreview("sophie")
             "friends-only" -> FriendsPreview("sophie", onlyPicked = true)

@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.Euro
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -83,6 +84,7 @@ import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.ViewComfy
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -291,6 +293,8 @@ fun Symbol(name: String): ImageVector = when (name) {
     "text.bubble" -> Icons.Outlined.ChatBubbleOutline
     "text.quote" -> Icons.Outlined.FormatQuote
     "square.grid.3x3" -> Icons.Outlined.GridView
+    "square.grid.2x2.fill" -> Icons.Filled.GridView
+    "square.grid.4x3.fill" -> Icons.Filled.ViewComfy
     "person", "person.fill" -> Icons.Outlined.Person
     "person.crop.circle" -> Icons.Outlined.AccountCircle
     "person.crop.circle.fill" -> Icons.Filled.AccountCircle
