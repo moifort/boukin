@@ -40,6 +40,7 @@ enum UITestEnvironment {
         }
 
         #if E2E
+        dropSessionOfAnotherBackend()
         if signInTestReaderIfAsked() { return }
         #endif
 
@@ -76,6 +77,24 @@ enum UITestEnvironment {
     }
 
     #if E2E
+    private static let sessionBackendDefaultsKey = "e2eSessionBackend"
+
+    /// The keychain keeps a session whatever server it was opened on. The local journeys and the
+    /// production smoke test share one email, so an emulator session left behind would pass for a
+    /// production one: the sign-in would do nothing, and the server would refuse its token. A
+    /// session is therefore dropped as soon as the app starts on another backend.
+    private static func dropSessionOfAnotherBackend() {
+        let backend = configuredEmulator.map { "\($0.0):\($0.1)" } ?? "production"
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: sessionBackendDefaultsKey) != backend else { return }
+        do {
+            try Auth.auth().signOut()
+            defaults.set(backend, forKey: sessionBackendDefaultsKey)
+        } catch {
+            print("[E2E] the session of another backend could not be dropped: \(error)")
+        }
+    }
+
     /// The iOS end-to-end run (`ios/e2e/run.sh`): signs a test reader in with
     /// Firebase email and password, Apple's sheet being out of a test's reach.
     /// In local mode (`isUsingAuthEmulator == true`), authenticates against the
